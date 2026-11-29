@@ -196,6 +196,7 @@ function go(tab) {
   if (tab === "stats") { renderStats(); renderBrowse(); }
   if (tab === "port") renderCalendar();
   if (tab === "board") setTimeout(() => renderBoard()); // 게시판 코드가 아래에 있어서 한 박자 뒤에
+  setTimeout(() => loadBoardNews()); // 게시판 새 글 표시 (1분에 한 번만 물어봄)
   if (tab === "home") setTimeout(() => { renderPopular(); renderNbRow(); });
   if (tab === "blog") setTimeout(() => renderMyBlog());
   window.scrollTo(0, 0);
@@ -2484,12 +2485,42 @@ async function renderBoard(force = false) {
         <b>${p.pinned ? `<span class="pin">공지</span>` : ""}${esc(p.title)}</b>
         <small><span class="who">${avatar(p.nick, p.face, "av xs")}${esc(p.nick)}</span><span>${ago(p.created_at)}</span>${p.views ? `<span>${ico("eye")} ${p.views}</span>` : ""}${p.nComments ? `<span>${ico("message")} ${p.nComments}</span>` : ""}${p.nLikes ? `<span>${ico("heart")} ${p.nLikes}</span>` : ""}</small>
       </button></li>`).join("") : `<li class="muted">아직 글이 없어요. 첫 글을 써 보세요!</li>`;
+    if (document.querySelector('.tab[data-tab="board"]:not([hidden])')) markBoardSeen(board); // 목록을 봤으니 새 글 표시 지움
   } catch {
     boardLoaded = "";
     $("postList").innerHTML = `<li class="muted">불러오지 못했어요. 인터넷 연결을 확인해 주세요.</li>`;
   }
 }
-$("boardPick").addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (b) { board = b.dataset.b; renderBoard(); } });
+$("boardPick").addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (b) { board = b.dataset.b; renderBoard(b.classList.contains("has-new")); } });
+
+// ---------- 게시판 새 글 표시 (N) ----------
+// 게시판마다 마지막으로 목록을 본 시각을 이 기기에 적어 두고, 그 뒤에 남이 올린 글이 있으면 버튼에 N, 아래 메뉴에 점
+const BOARD_SEEN = "kbc:boardSeen";
+let boardNews = {}, boardNewsAt = 0;
+const boardSeen = () => { try { return JSON.parse(localStorage.getItem(BOARD_SEEN)) || {}; } catch { return {}; } };
+function paintBoardNew() {
+  const seen = boardSeen(); let any = false;
+  for (const b of $("boardPick").children) {
+    const at = Date.parse(boardNews[b.dataset.b] || "") || 0, isNew = at > (Date.parse(seen[b.dataset.b] || "") || 0);
+    b.classList.toggle("has-new", isNew); any = any || isNew;
+  }
+  document.querySelector('.tabbar button[data-go="board"]')?.classList.toggle("has-new", any);
+}
+function markBoardSeen(b) {
+  const s = boardSeen(); s[b] = new Date().toISOString();
+  try { localStorage.setItem(BOARD_SEEN, JSON.stringify(s)); } catch { /* 저장 못 해도 넘어감 */ }
+  paintBoardNew();
+}
+async function loadBoardNews() {
+  if (PEEK || !AUTH.user || AUTH.offline) return;
+  if (Date.now() - boardNewsAt < 60000) { paintBoardNew(); return; }
+  boardNewsAt = Date.now();
+  try { boardNews = await sync.boardNews(); } catch { boardNewsAt = 0; return; }
+  paintBoardNew();
+  // 게시판을 보고 있는데 지금 게시판에 새 글이 왔으면 목록을 새로 불러옴
+  if (document.querySelector('.tab[data-tab="board"]:not([hidden])') && !$("postView").open && [...$("boardPick").children].some((x) => x.dataset.b === board && x.classList.contains("has-new"))) renderBoard(true);
+}
+setTimeout(() => loadBoardNews(), 1500);
 $("postList").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) openPost(b.dataset.id); });
 
 async function openPost(id) {

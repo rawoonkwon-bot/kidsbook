@@ -1613,3 +1613,8 @@ i.lk .ico { width: 13px; height: 13px; }
 
 /* 내 책장: 두 줄만 보이고 더 보기 */
 .shelf-more { display: block; width: 100%; margin: 8px 0 0; padding: 10px; border: 0; border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: var(--raise-s); }
+
+/* 게시판 새 글 표시 */
+#boardPick button, .tabbar button { position: relative; }
+#boardPick button.has-new::after { content: "N"; position: absolute; top: 3px; right: 5px; width: 16px; height: 16px; border-radius: 50%; background: #E5484D; color: #fff; font-size: 10px; font-weight: 800; line-height: 16px; text-align: center; }
+.tabbar button.has-new::after { content: ""; position: absolute; top: 8px; left: calc(50% + 9px); width: 8px; height: 8px; border-radius: 50%; background: #E5484D; }
