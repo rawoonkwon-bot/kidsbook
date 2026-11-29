@@ -1640,3 +1640,12 @@ i.lk .ico { width: 13px; height: 13px; }
 .file-list small { margin-left: auto; flex: none; color: var(--muted); font-size: 12px; }
 .file-list .file-x { flex: none; border: 0; background: none; font-size: 15px; color: var(--muted); padding: 2px 4px; cursor: pointer; }
 .file-note { margin: 6px 2px 0; font-size: 12px; line-height: 1.5; color: #B95A26; }
+
+/* 제목 아래 한 줄: 교과서 수록 알약 + 수준·주제 띠 */
+#recordPage .r-info p.tag-row, p.tag-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+#recordPage .r-info p.tag-row[hidden], p.tag-row[hidden] { display: none; }
+.tg { display: inline-block; padding: 3px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700; line-height: 1.4; white-space: nowrap; }
+.tg.tb { background: #E1EEDF; color: #2A5A36; }
+.tg.tb.m { background: #E2ECF7; color: #24558A; }
+.tg.tb.h { background: #ECE4F5; color: #5E3A8A; }
+.tg.mid { background: #FFE08A; color: #6B4300; white-space: normal; }
