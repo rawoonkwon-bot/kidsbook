@@ -125,6 +125,8 @@ const pct = (r) => (r.totalPages ? Math.min(100, Math.round((readTo(r) / r.total
 const sessionText = (s) => (s.from && s.to ? `${s.from}~${s.to}쪽` : s.to ? `~${s.to}쪽` : "쪽수 없음") + (s.minutes ? ` · ${fmtMin(s.minutes)}` : "");
 const firstDay = (r) => r.sessions.map((s) => s.day).sort()[0];
 const lastDay = (r) => r.sessions.map((s) => s.day).sort().at(-1);
+// 책장 순서: 마지막으로 읽은 날이 최근인 책부터 (같은 날이면 원래 순서)
+const byLastDay = (a, b) => (lastDay(b) || "").localeCompare(lastDay(a) || "");
 function progressText(r) {
   const to = readTo(r);
   if (r.done) return `✅ 다 ${isFo(r) ? "들었어요" : "읽었어요"}!${r.totalPages ? ` (${r.totalPages}쪽)` : ""}${timesRead(r) > 1 ? ` · ${timesRead(r)}번 ${isFo(r) ? "들음" : "읽음"}` : ""}`;
@@ -262,7 +264,7 @@ function render() {
   filter.value = months.includes(cur) || cur === "home" ? cur : "all";
   const list = filter.value === "all" ? records : filter.value === "home" ? records.filter((r) => r.home) : records.filter((r) => inMonth(r, filter.value));
   for (const [key, suffix] of [["ko", "Ko"], ["en", "En"], ["focus", "Fo"]]) {
-    const items = list.filter((r) => shelfOf(r) === key);
+    const items = list.filter((r) => shelfOf(r) === key).sort(byLastDay);
     $("shelf" + suffix).innerHTML = items.map(cardHtml).join("");
     $("count" + suffix).textContent = `${items.length}권`;
     $("empty" + suffix).hidden = items.length > 0;
@@ -2278,7 +2280,7 @@ $("importFile").addEventListener("change", async (e) => {
 // ---------- 내 책장: 골라서 지우기 (지금 고른 자녀의 책만) ----------
 let bulkF = "all";
 const bulkSel = new Set();
-const bulkShown = () => records.filter((r) => bulkF === "all" || shelfOf(r) === bulkF);
+const bulkShown = () => records.filter((r) => bulkF === "all" || shelfOf(r) === bulkF).sort(byLastDay);
 function paintBulkMeta() {
   const list = bulkShown(), n = bulkSel.size;
   $("bulkCount").textContent = n ? `${n}권 골랐어요` : `${list.length}권`;
