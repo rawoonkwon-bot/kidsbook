@@ -77,12 +77,12 @@ export function splitStage(title) {
 
 // 엑셀 행 → 앱 기록 모양. existing: 이 자녀의 기존 기록들
 export function buildSujuNetRecords(rows, kidId, existing) {
-  const seen = new Set();
+  const seen = new Map(); // "제목|날짜" → 이미 있는 기록 (이번 엑셀 안에서 겹친 줄은 null)
   for (const r of existing) {
-    for (const f of r.finishes || []) seen.add(`${r.title}|${f.day}`);
-    for (const s of r.sessions || []) seen.add(`${r.title}|${s.day}`);
+    for (const f of r.finishes || []) seen.set(`${r.title}|${f.day}`, r);
+    for (const s of r.sessions || []) seen.set(`${r.title}|${s.day}`, r);
   }
-  const toAdd = [], skipped = [];
+  const toAdd = [], skipped = [], fills = []; // fills: 이미 있는 책에 빠진 단계만 채워 넣기 { id, jk }
   for (const row of rows) {
     const { title, jk } = splitStage(row["책제목"]);
     const day = toDay(row["읽은날짜"]);
@@ -90,8 +90,12 @@ export function buildSujuNetRecords(rows, kidId, existing) {
     const reads = Math.max(1, parseInt(row["횟수"], 10) || 1);
     if (!title) continue;
     if (!day) { skipped.push({ title, why: "읽은 날짜 없음" }); continue; }
-    if (seen.has(`${title}|${day}`)) { skipped.push({ title, why: "이미 있는 기록" }); continue; }
-    seen.add(`${title}|${day}`);
+    if (seen.has(`${title}|${day}`)) {
+      const had = seen.get(`${title}|${day}`);
+      if (had && jk && !had.srcLevel && !fills.some((f) => f.id === had.id)) fills.push({ id: had.id, jk });
+      skipped.push({ title, why: "이미 있는 기록" }); continue;
+    }
+    seen.set(`${title}|${day}`, null);
 
     const sessions = [], finishes = [];
     for (let k = 1; k <= reads; k++) {
@@ -126,5 +130,5 @@ export function buildSujuNetRecords(rows, kidId, existing) {
     if (jk) rec.srcLevel = jk; // 숨은 칸: 화면·백업·계정 업로드에서 뺌
     toAdd.push(rec);
   }
-  return { toAdd, skipped };
+  return { toAdd, skipped, fills };
 }

@@ -838,6 +838,7 @@ function fillView(r) {
   $("vTitle").innerHTML = esc(r.title) + tbHtml(tbGrades(r.isbn, r.title, r.authors));
   $("vAuthor").textContent = r.authors || "";
   $("vSeries").textContent = r.series || "";
+  $("vLevel").textContent = !PEEK && r.srcLevel ? `잠수네 단계 ${r.srcLevel} · 나만 보여요` : ""; // 내 책장에서만 (계정의 비공개 칸에 보관)
   $("vMeta").textContent = [SHELVES[shelfOf(r)], r.totalPages && `${r.totalPages}쪽`, (minsOf(r) + bookMins(r)) && `${fmtMin(minsOf(r) + bookMins(r))} ${isFo(r) ? "들음" : "읽음"}`, !isFo(r) && `${pointsOf(r)}점`].filter(Boolean).join(" · ");
   $("vProgress").innerHTML = progressText(r)
     ? `<b>${esc(progressText(r))}</b>${r.totalPages ? `<div class="bar"><i style="width:${pct(r)}%"></i></div>` : ""}` : "";
@@ -2353,8 +2354,9 @@ async function sujuRefresh() {
     ? `<b>${esc(kidName)}의 기록으로 ${plan.toAdd.length}권을 가져올까요?</b>` +
       (plan.skipped.length ? `<br>이미 있어서 건너뛸 ${plan.skipped.length}권` : "") +
       `<br><small>${esc(ex)}${plan.toAdd.length > 3 ? "\n· …" : ""}</small>`.replace(/\n/g, "<br>")
-    : `가져올 새 기록이 없어요. (건너뛸 ${plan.skipped.length}권)`;
-  $("sujuSave").disabled = !plan.toAdd.length;
+    : plan.fills.length ? `<b>새로 가져올 책은 없어요.</b>` : `가져올 새 기록이 없어요. (건너뛸 ${plan.skipped.length}권)`;
+  if (plan.fills.length) $("sujuPreview").innerHTML += `<br>이미 있는 책 ${plan.fills.length}권에 잠수네 단계를 채워 넣어요 (나만 보여요)`;
+  $("sujuSave").disabled = !plan.toAdd.length && !plan.fills.length;
 }
 $("setSuju").addEventListener("click", () => {
   if (!kids.length) { toast("먼저 자녀를 추가해 주세요"); return; }
@@ -2369,13 +2371,14 @@ $("setSuju").addEventListener("click", () => {
 $("sujuFile").addEventListener("change", sujuRefresh);
 $("sujuKid").addEventListener("change", sujuRefresh);
 $("sujuSave").addEventListener("click", () => {
-  const p = sujuPlan; if (!p?.toAdd.length) return;
+  const p = sujuPlan; if (!p || (!p.toAdd.length && !p.fills.length)) return;
+  for (const f of p.fills) { const r = allRecords.find((x) => x.id === f.id); if (r && !r.srcLevel) r.srcLevel = f.jk; } // 이미 있는 책에 단계만 채움
   allRecords = [...p.toAdd, ...allRecords];
   store.setItem(REC_KEY, JSON.stringify(allRecords)); // 기록은 동기화 대상
   viewRecords(); render();
   sujuPlan = null;
   $("sujuDialog").close("saved");
-  toast(`📚 ${p.toAdd.length}권을 가져왔어요!`, 3200);
+  toast(p.toAdd.length ? `📚 ${p.toAdd.length}권을 가져왔어요!` : `잠수네 단계 ${p.fills.length}권을 채웠어요`, 3200);
 });
 
 // ---------- 시작 ----------

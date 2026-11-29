@@ -37,7 +37,12 @@ function writeLocal(d) {
 }
 // '나만보기'(비밀 메모)는 공개 기록(userdata)에 넣지 않고, 나만 읽을 수 있는 userprivate 표에 따로 저장
 const isSecret = (j) => j.cat === "secret";
-const withSecrets = (d, priv) => ({ ...(d || {}), journal: [...((d || {}).journal || []).filter((j) => !isSecret(j)), ...((priv?.data?.journal) || [])] });
+// 잠수네 단계(srcLevel)도 공개 기록에는 넣지 않고 userprivate 의 levels { 기록 id: 단계 } 에 따로 두었다가, 내 기기로 불러올 때만 기록에 다시 붙임
+const withSecrets = (d, priv) => {
+  const lv = priv?.data?.levels || {};
+  return { ...(d || {}), records: ((d || {}).records || []).map((r) => (lv[r.id] ? { ...r, srcLevel: lv[r.id] } : r)),
+    journal: [...((d || {}).journal || []).filter((j) => !isSecret(j)), ...((priv?.data?.journal) || [])] };
+};
 const hasData = (d) => (d.kids?.length || 0) + (d.records?.length || 0) + (d.journal?.length || 0) > 0;
 
 // 두 기록 합치기 (같은 자녀·같은 책·같은 날 기록은 한 번만)
@@ -62,6 +67,7 @@ function mergeData(base, extra) {
     for (const f of ["totalPages", "score", "note", "bonus", "category", "cover", "description", "home"]) if (!same[f] && r[f]) same[f] = r[f];
     for (const f of r.finishes || []) if (!(same.finishes || []).some((x) => x.round === f.round)) same.finishes = [...(same.finishes || []), f];
     if (r.bonusRounds) same.bonusRounds = [...new Set([...(same.bonusRounds || []), ...r.bonusRounds])];
+    if (!same.srcLevel && r.srcLevel) same.srcLevel = r.srcLevel;
     if ((r.round || 1) > (same.round || 1)) { same.round = r.round; same.done = !!r.done; same.doneAt = r.doneAt; same.doneDay = r.doneDay; }
     else if (r.done && !same.done && (r.round || 1) === (same.round || 1)) { same.done = true; same.doneAt = r.doneAt; same.doneDay = r.doneDay; }
   }
@@ -76,7 +82,8 @@ async function pushNow() {
   const local = readLocal();
   const secrets = (local.journal || []).filter(isSecret);
   const pub = { ...local, records: (local.records || []).map(({ srcLevel, ...r }) => r), journal: (local.journal || []).filter((j) => !isSecret(j)) };
-  const { error: e2 } = await sb.from("userprivate").upsert({ user_id: user.id, data: { journal: secrets } }, { onConflict: "user_id" });
+  const levels = Object.fromEntries((local.records || []).filter((r) => r.srcLevel).map((r) => [r.id, String(r.srcLevel).slice(0, 12)]));
+  const { error: e2 } = await sb.from("userprivate").upsert({ user_id: user.id, data: { journal: secrets, ...(Object.keys(levels).length ? { levels } : {}) } }, { onConflict: "user_id" });
   if (e2) throw e2;
   const { data, error } = await sb.from("userdata").upsert({ user_id: user.id, data: pub }, { onConflict: "user_id" })
     .select("updated_at, is_public").single();
