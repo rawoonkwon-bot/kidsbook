@@ -11,24 +11,27 @@ import { MID, MID_LABELS } from "./mid.js";
 // 수준·주제 목록에 있는 책인지: 긴 제목은 제목만, 짧은 제목은 지은이까지 맞아야 해요
 const MID_LONG = new Map(), MID_SHORT = new Map();
 for (const l of MID.split("\n")) { const [t, au, c] = l.split("\t"); if (!t || !c) continue; if (au) MID_SHORT.set(t, [...(MID_SHORT.get(t) || []), [au, c]]); else MID_LONG.set(t, c); }
-function midLabel(title, authors) {
+const MID_LV = ["초저", "초중", "초고", "중등", "고등"]; // 수준은 이 순서로, 나머지는 주제
+function midLabel(title, authors, publisher = "") {
   const au = String(Array.isArray(authors) ? authors.join(",") : authors || "").replace(/\s/g, "");
+  const pb = String(publisher || "").replace(/[^0-9a-zA-Z가-힣]/g, "");
+  const pubOk = (x) => x.length >= 2 && pb.length >= 2 && (pb.includes(x) || x.includes(pb)); // 지은이를 모르는 짧은 제목은 출판사로 맞춤
   for (const nt of new Set([nT(title), nT(String(title || "").split(/[:：]| - /)[0])])) {
     if (!nt) continue;
     let c = MID_LONG.get(nt);
-    if (!c) { const s = (MID_SHORT.get(nt) || []).find(([x]) => au.includes(x) || au.includes(x.replace(/(외|글|원작|원저)$/, "") || x)); c = s && s[1]; }
-    if (c) { // 수준(초고·중등·고등)은 한데 묶어 "○○ 수준", 그 뒤에 주제
-      const ix = [...c].map((ch) => ch.charCodeAt(0) - 97), lv = ix.filter((i) => i < 3).map((i) => MID_LABELS[i]), tp = ix.filter((i) => i >= 3).map((i) => MID_LABELS[i]).filter(Boolean);
+    if (!c) c = (MID_SHORT.get(nt) || []).filter(([x]) => (x[0] === "@" ? pubOk(x.slice(1)) : au.includes(x) || au.includes(x.replace(/(외|글|원작|원저)$/, "") || x))).map((s) => s[1]).join(""); // 같은 책이 두 줄이면 합쳐서
+    if (c) { // 수준(초저~고등)은 한데 묶어 "○○ 수준", 그 뒤에 주제
+      const ls = [...c].map((ch) => MID_LABELS[ch.charCodeAt(0) - 97]).filter(Boolean), lv = MID_LV.filter((x) => ls.includes(x)), tp = ls.filter((x) => !MID_LV.includes(x));
       return [lv.length ? `${lv.join("·")} 수준` : "", ...tp].filter(Boolean).join(" · ");
     }
   }
   return "";
 }
 // 제목 아래 한 줄: 교과서 수록 학년(연한 알약) + 수준·주제(노란 띠)
-function paintMid(id, title, authors, isbn) {
+function paintMid(id, title, authors, isbn, publisher) {
   const el = $(id); if (!el) return;
   let gs = []; try { gs = tbGrades(isbn || "", title, Array.isArray(authors) ? authors.join(",") : authors); } catch { /* 목록을 아직 못 읽음 */ }
-  const s = midLabel(title, authors);
+  const s = midLabel(title, authors, publisher);
   el.innerHTML = gs.map((g) => `<span class="tg tb${g === "중" ? " m" : g === "고" ? " h" : ""}">${g === "중" ? "중등" : g === "고" ? "고등" : `${g}학년`} 교과서</span>`).join("") + (s ? `<span class="tg mid">${esc(s)}</span>` : "");
   el.hidden = !gs.length && !s;
 }
@@ -367,7 +370,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
     if (!qb || fullDone || !sheet || sheet.isbn !== isbn || sheet.book) return;
     sheet.book = qb; sheet.partial = true;
     $("sCat").textContent = qb.category || (isKoTitle(qb.title) ? "한글책" : "영어책");
-    $("sTitle").textContent = qb.title; paintMid("sMid", qb.title, qb.authors, isbn);
+    $("sTitle").textContent = qb.title; paintMid("sMid", qb.title, qb.authors, isbn, qb.publisher);
     $("sAuthor").textContent = `〈작가〉 ${(qb.authors || []).join(", ") || "모름"}`;
     $("sPages").textContent = qb.pages ? `〈페이지〉 ${qb.pages} pages` : "〈페이지〉 찾는 중…";
     setImg($("sCover"), qb.cover);
@@ -407,7 +410,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   const b = book || {};
   if (opts.us == null) usChip(usHit(isbn, ex0?.title || b.title, ex0?.authors || b.authors));
   $("sCat").textContent = b.category || ex0?.category || (isKoTitle(b.title || ex0?.title) ? "한글책" : "영어책");
-  $("sTitle").textContent = ex0?.title || b.title; paintMid("sMid", ex0?.title || b.title, ex0?.authors || b.authors, isbn);
+  $("sTitle").textContent = ex0?.title || b.title; paintMid("sMid", ex0?.title || b.title, ex0?.authors || b.authors, isbn, ex0?.publisher || b.publisher);
   $("sAuthor").textContent = `〈작가〉 ${ex0?.authors || (b.authors || []).join(", ") || "모름"}`;
   const pages = ex0?.totalPages || b.pages;
   $("sPages").textContent = `〈페이지〉 ${pages ? `${pages} pages${!ex0?.totalPages && b.pagesBy ? " (회원이 적은 쪽수)" : ""}` : "정보 없음"}`;
@@ -530,7 +533,7 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
   $("rTitleText").textContent = title;
   $("rTitleText").hidden = self;
   $("rTitle").hidden = !self; $("rAuthor").hidden = !self;
-  paintMid("rMid", title, authors, rec.isbn);
+  paintMid("rMid", title, authors, rec.isbn, publisher);
   $("rTitle").value = title; $("rAuthor").value = authors;
   $("rFind").hidden = !self; $("rFindList").hidden = true; $("rFindList").innerHTML = "";
   $("rMeta").textContent = [publisher && `(출판사) ${publisher}`, !self && authors && `(작가) ${authors}`, category && `(분야) ${category}`, total && `${total} pages`]
@@ -864,7 +867,7 @@ function fillView(r) {
   $("vTitle").textContent = r.title;
   $("vAuthor").textContent = r.authors || "";
   $("vSeries").textContent = r.series || "";
-  paintMid("vMid", r.title, r.authors, r.isbn);
+  paintMid("vMid", r.title, r.authors, r.isbn, r.publisher);
   $("vLevel").innerHTML = !PEEK && r.srcLevel ? `잠수네 단계 ${esc(r.srcLevel)} <span class="only-me">(나만 보여요)</span>` : ""; // 내 책장에서만 (계정의 비공개 칸에 보관)
   $("vMeta").textContent = [SHELVES[shelfOf(r)], r.totalPages && `${r.totalPages}쪽`, (minsOf(r) + bookMins(r)) && `${fmtMin(minsOf(r) + bookMins(r))} ${isFo(r) ? "들음" : "읽음"}`, !isFo(r) && `${pointsOf(r)}점`].filter(Boolean).join(" · ");
   $("vProgress").innerHTML = progressText(r)
