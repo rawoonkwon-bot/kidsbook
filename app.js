@@ -2275,6 +2275,52 @@ $("importFile").addEventListener("change", async (e) => {
   toast(`가져왔어요! 자녀 ${n.k}명 · 책 ${n.r}권 · 읽은 기록 ${n.s}개 · 하루 기록 ${n.j}개`, 4500);
 });
 
+// ---------- 내 책장: 골라서 지우기 (지금 고른 자녀의 책만) ----------
+let bulkF = "all";
+const bulkSel = new Set();
+const bulkShown = () => records.filter((r) => bulkF === "all" || shelfOf(r) === bulkF);
+function paintBulkMeta() {
+  const list = bulkShown(), n = bulkSel.size;
+  $("bulkCount").textContent = n ? `${n}권 골랐어요` : `${list.length}권`;
+  $("bulkAll").checked = list.length > 0 && list.every((r) => bulkSel.has(r.id));
+  $("bulkDel").disabled = !n; $("bulkDel").textContent = n ? `${n}권 지우기` : "지우기";
+}
+function paintBulk() {
+  const list = bulkShown();
+  [...$("bulkFilter").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.f === bulkF)));
+  $("bulkList").innerHTML = list.length ? list.map((r) => `<li><label class="bulk-row"><input type="checkbox" data-id="${esc(r.id)}"${bulkSel.has(r.id) ? " checked" : ""} /><span><b>${esc(r.title)}</b><small>${esc([r.authors, (lastDay(r) || "").replaceAll("-", "."), SHELVES[shelfOf(r)]].filter(Boolean).join(" · "))}</small></span></label></li>`).join("")
+    : `<li class="muted">여기에 해당하는 책이 없어요.</li>`;
+  paintBulkMeta();
+}
+$("bulkOpen").hidden = !!PEEK;
+$("bulkOpen").addEventListener("click", () => {
+  if (PEEK) return;
+  if (!records.length) { toast("아직 책장에 책이 없어요"); return; }
+  bulkF = "all"; bulkSel.clear(); paintBulk();
+  $("bulkDialog").showModal(); $("bulkDialog").scrollTop = 0;
+});
+$("bulkClose").addEventListener("click", () => $("bulkDialog").close());
+$("bulkFilter").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (!b) return; bulkF = b.dataset.f; paintBulk(); });
+$("bulkList").addEventListener("change", (e) => {
+  const id = e.target.dataset?.id; if (!id) return;
+  if (e.target.checked) bulkSel.add(id); else bulkSel.delete(id);
+  paintBulkMeta();
+});
+$("bulkAll").addEventListener("change", () => {
+  for (const r of bulkShown()) { if ($("bulkAll").checked) bulkSel.add(r.id); else bulkSel.delete(r.id); }
+  paintBulk();
+});
+$("bulkDel").addEventListener("click", () => {
+  const n = records.filter((r) => bulkSel.has(r.id)).length;
+  if (!n) return;
+  if (!confirm(`${n}권의 기록을 지울까요?\n읽은 날짜 · 별점 · 독후활동 글이 함께 지워지고 되돌릴 수 없어요.`)) return;
+  records = records.filter((r) => !bulkSel.has(r.id));
+  saveRecords(); render();
+  bulkSel.clear();
+  $("bulkDialog").close();
+  toast(`${n}권의 기록을 지웠어요`, 3000);
+});
+
 // ---------- 잠수네 엑셀 가져오기 ----------
 let sujuPlan = null;
 async function sujuRefresh() {
