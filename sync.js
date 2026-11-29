@@ -345,6 +345,15 @@ export async function listPosts(board) {
   if (error) throw error;
   return (data || []).map((p) => ({ ...p, nick: p.profiles?.nick || "(알 수 없음)", face: p.profiles?.face || null, nComments: cnt(p.comments), nLikes: cnt(p.likes) }));
 }
+// 게시판마다 남이 올린 가장 최근 글의 시각 (새 글 표시용)
+export async function boardNews() {
+  const c = await client();
+  const { data, error } = await c.from("posts").select("board, created_at, user_id").order("created_at", { ascending: false }).limit(40);
+  if (error) throw error;
+  const out = {};
+  for (const p of data || []) if (p.user_id !== user?.id && !out[p.board]) out[p.board] = p.created_at;
+  return out;
+}
 export async function getPost(id) {
   const c = await client();
   const [{ data: post, error }, { data: comments }, { data: mine }] = await Promise.all([

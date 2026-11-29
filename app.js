@@ -125,6 +125,10 @@ const pct = (r) => (r.totalPages ? Math.min(100, Math.round((readTo(r) / r.total
 const sessionText = (s) => (s.from && s.to ? `${s.from}~${s.to}쪽` : s.to ? `~${s.to}쪽` : "쪽수 없음") + (s.minutes ? ` · ${fmtMin(s.minutes)}` : "");
 const firstDay = (r) => r.sessions.map((s) => s.day).sort()[0];
 const lastDay = (r) => r.sessions.map((s) => s.day).sort().at(-1);
+const SHELF_SHOW = 8; // 책장 한 칸에 먼저 보여 주는 권수 (한 줄 4권 × 두 줄)
+const shelfOpen = {}; // 「더 보기」로 펼친 칸
+// 책장 순서: 마지막으로 읽은 날이 최근인 책부터 (같은 날이면 원래 순서)
+const byLastDay = (a, b) => (lastDay(b) || "").localeCompare(lastDay(a) || "");
 function progressText(r) {
   const to = readTo(r);
   if (r.done) return `✅ 다 ${isFo(r) ? "들었어요" : "읽었어요"}!${r.totalPages ? ` (${r.totalPages}쪽)` : ""}${timesRead(r) > 1 ? ` · ${timesRead(r)}번 ${isFo(r) ? "들음" : "읽음"}` : ""}`;
@@ -192,6 +196,7 @@ function go(tab) {
   if (tab === "stats") { renderStats(); renderBrowse(); }
   if (tab === "port") renderCalendar();
   if (tab === "board") setTimeout(() => renderBoard()); // 게시판 코드가 아래에 있어서 한 박자 뒤에
+  setTimeout(() => loadBoardNews()); // 게시판 새 글 표시 (1분에 한 번만 물어봄)
   if (tab === "home") setTimeout(() => { renderPopular(); renderNbRow(); });
   if (tab === "blog") setTimeout(() => renderMyBlog());
   window.scrollTo(0, 0);
@@ -262,8 +267,17 @@ function render() {
   filter.value = months.includes(cur) || cur === "home" ? cur : "all";
   const list = filter.value === "all" ? records : filter.value === "home" ? records.filter((r) => r.home) : records.filter((r) => inMonth(r, filter.value));
   for (const [key, suffix] of [["ko", "Ko"], ["en", "En"], ["focus", "Fo"]]) {
-    const items = list.filter((r) => shelfOf(r) === key);
-    $("shelf" + suffix).innerHTML = items.map(cardHtml).join("");
+    const items = list.filter((r) => shelfOf(r) === key).sort(byLastDay);
+    // 칸마다 두 줄(8권)만 먼저 보여 주고 나머지는 「더 보기」로
+    $("shelf" + suffix).innerHTML = (shelfOpen[key] ? items : items.slice(0, SHELF_SHOW)).map(cardHtml).join("");
+    let more = $("more" + suffix);
+    if (!more) {
+      more = document.createElement("button"); more.type = "button"; more.id = "more" + suffix; more.className = "shelf-more";
+      $("shelf" + suffix).after(more);
+      more.addEventListener("click", () => { shelfOpen[key] = !shelfOpen[key]; render(); });
+    }
+    more.hidden = items.length <= SHELF_SHOW;
+    more.textContent = shelfOpen[key] ? "접기" : `더 보기 (${items.length - SHELF_SHOW}권)`;
     $("count" + suffix).textContent = `${items.length}권`;
     $("empty" + suffix).hidden = items.length > 0;
   }
@@ -2276,11 +2290,9 @@ $("importFile").addEventListener("change", async (e) => {
 });
 
 // ---------- 내 책장: 골라서 지우기 (지금 고른 자녀의 책만) ----------
-// 잠수네에서 가져온 책: 숨은 단계 칸이 있거나(이 기기), 바코드 없이 시리즈 칸과 가져온 날짜 모양을 가진 기록
-const isSuju = (r) => !!r.srcLevel || (!r.isbn && "series" in r && /T12:00:00\+09:00$/.test(r.date || ""));
 let bulkF = "all";
 const bulkSel = new Set();
-const bulkShown = () => records.filter((r) => (bulkF === "all" ? true : bulkF === "suju" ? isSuju(r) : shelfOf(r) === bulkF));
+const bulkShown = () => records.filter((r) => bulkF === "all" || shelfOf(r) === bulkF).sort(byLastDay);
 function paintBulkMeta() {
   const list = bulkShown(), n = bulkSel.size;
   $("bulkCount").textContent = n ? `${n}권 골랐어요` : `${list.length}권`;
@@ -2473,12 +2485,42 @@ async function renderBoard(force = false) {
         <b>${p.pinned ? `<span class="pin">공지</span>` : ""}${esc(p.title)}</b>
         <small><span class="who">${avatar(p.nick, p.face, "av xs")}${esc(p.nick)}</span><span>${ago(p.created_at)}</span>${p.views ? `<span>${ico("eye")} ${p.views}</span>` : ""}${p.nComments ? `<span>${ico("message")} ${p.nComments}</span>` : ""}${p.nLikes ? `<span>${ico("heart")} ${p.nLikes}</span>` : ""}</small>
       </button></li>`).join("") : `<li class="muted">아직 글이 없어요. 첫 글을 써 보세요!</li>`;
+    if (document.querySelector('.tab[data-tab="board"]:not([hidden])')) markBoardSeen(board); // 목록을 봤으니 새 글 표시 지움
   } catch {
     boardLoaded = "";
     $("postList").innerHTML = `<li class="muted">불러오지 못했어요. 인터넷 연결을 확인해 주세요.</li>`;
   }
 }
-$("boardPick").addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (b) { board = b.dataset.b; renderBoard(); } });
+$("boardPick").addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (b) { board = b.dataset.b; renderBoard(b.classList.contains("has-new")); } });
+
+// ---------- 게시판 새 글 표시 (N) ----------
+// 게시판마다 마지막으로 목록을 본 시각을 이 기기에 적어 두고, 그 뒤에 남이 올린 글이 있으면 버튼에 N, 아래 메뉴에 점
+const BOARD_SEEN = "kbc:boardSeen";
+let boardNews = {}, boardNewsAt = 0;
+const boardSeen = () => { try { return JSON.parse(localStorage.getItem(BOARD_SEEN)) || {}; } catch { return {}; } };
+function paintBoardNew() {
+  const seen = boardSeen(); let any = false;
+  for (const b of $("boardPick").children) {
+    const at = Date.parse(boardNews[b.dataset.b] || "") || 0, isNew = at > (Date.parse(seen[b.dataset.b] || "") || 0);
+    b.classList.toggle("has-new", isNew); any = any || isNew;
+  }
+  document.querySelector('.tabbar button[data-go="board"]')?.classList.toggle("has-new", any);
+}
+function markBoardSeen(b) {
+  const s = boardSeen(); s[b] = new Date().toISOString();
+  try { localStorage.setItem(BOARD_SEEN, JSON.stringify(s)); } catch { /* 저장 못 해도 넘어감 */ }
+  paintBoardNew();
+}
+async function loadBoardNews() {
+  if (PEEK || !AUTH.user || AUTH.offline) return;
+  if (Date.now() - boardNewsAt < 60000) { paintBoardNew(); return; }
+  boardNewsAt = Date.now();
+  try { boardNews = await sync.boardNews(); } catch { boardNewsAt = 0; return; }
+  paintBoardNew();
+  // 게시판을 보고 있는데 지금 게시판에 새 글이 왔으면 목록을 새로 불러옴
+  if (document.querySelector('.tab[data-tab="board"]:not([hidden])') && !$("postView").open && [...$("boardPick").children].some((x) => x.dataset.b === board && x.classList.contains("has-new"))) renderBoard(true);
+}
+setTimeout(() => loadBoardNews(), 1500);
 $("postList").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) openPost(b.dataset.id); });
 
 async function openPost(id) {
