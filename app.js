@@ -7,20 +7,21 @@ import { ico, toIcon, ICON_EMOJI, PICK } from "./icons.js";
 import { faceSvg, validFace, FACE_COLORS, FACE_COUNT } from "./faces.js";
 import { makeRich, makeRichCE, richHtml, plainText, MARK } from "./rich.js";
 import { TEXTBOOK } from "./textbook.js";
-import { MID } from "./mid.js";
-// 중등수준 목록에 있는 책인지: 긴 제목은 제목만, 짧은 제목은 지은이까지 맞아야 해요
-const MID_LONG = new Set(), MID_SHORT = new Map();
-{ const [a, b] = MID.split("\n\n"); for (const t of a.split("\n")) if (t) MID_LONG.add(t); for (const l of (b || "").split("\n")) { const [t, au] = l.split("\t"); if (t) MID_SHORT.set(t, [...(MID_SHORT.get(t) || []), au || ""]); } }
-function isMid(title, authors) {
+import { MID, MID_LABELS } from "./mid.js";
+// 수준·주제 목록에 있는 책인지: 긴 제목은 제목만, 짧은 제목은 지은이까지 맞아야 해요
+const MID_LONG = new Map(), MID_SHORT = new Map();
+for (const l of MID.split("\n")) { const [t, au, c] = l.split("\t"); if (!t || !c) continue; if (au) MID_SHORT.set(t, [...(MID_SHORT.get(t) || []), [au, c]]); else MID_LONG.set(t, c); }
+function midLabel(title, authors) {
   const au = String(Array.isArray(authors) ? authors.join(",") : authors || "").replace(/\s/g, "");
   for (const nt of new Set([nT(title), nT(String(title || "").split(/[:：]| - /)[0])])) {
     if (!nt) continue;
-    if (MID_LONG.has(nt)) return true;
-    const s = MID_SHORT.get(nt); if (s && s.some((x) => x && au.includes(x))) return true;
+    let c = MID_LONG.get(nt);
+    if (!c) { const s = (MID_SHORT.get(nt) || []).find(([x]) => au.includes(x) || au.includes(x.replace(/(외|글|원작|원저)$/, "") || x)); c = s && s[1]; }
+    if (c) return [...c].map((ch) => MID_LABELS[ch.charCodeAt(0) - 97]).filter(Boolean).join(" · ");
   }
-  return false;
+  return "";
 }
-function paintMid(id, title, authors) { const el = $(id); if (el) el.hidden = !isMid(title, authors); }
+function paintMid(id, title, authors) { const el = $(id); if (!el) return; const s = midLabel(title, authors); el.textContent = s; el.hidden = !s; }
 
 const $ = (id) => document.getElementById(id);
 
