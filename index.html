@@ -912,6 +912,7 @@
         <p class="post-meta" id="pMeta"></p>
         <div id="pTopic"></div>
         <div class="post-body" id="pBody"></div>
+        <ul class="file-list" id="pFiles"></ul>
         <div class="rx-bar" id="pRx" hidden><button type="button" class="rx-like" id="pLike"></button><button type="button" class="rx-cmt" id="pCmtGo"></button></div>
       </article>
       <h4 class="r-sub">댓글 <span id="pCnt"></span></h4>
@@ -935,10 +936,13 @@
       </div>
       <input id="peTitle" class="title-input" maxlength="100" placeholder="제목" />
       <div class="rt-box">
-        <div class="rt-bar"><button type="button" class="rt-ic" id="pePhotoAdd" aria-label="사진 넣기" title="사진 넣기"><span data-ico="camera"></span></button><button type="button" class="rt-ic" id="peBookAdd" aria-label="책 넣기" title="책 넣기"><span data-ico="book"></span></button><small id="pePhotoCount">0/10</small></div>
+        <div class="rt-bar"><button type="button" class="rt-ic" id="pePhotoAdd" aria-label="사진 넣기" title="사진 넣기"><span data-ico="camera"></span></button><button type="button" class="rt-ic" id="peBookAdd" aria-label="책 넣기" title="책 넣기"><span data-ico="book"></span></button><button type="button" class="rt-ic" id="peFileAdd" aria-label="파일 붙이기" title="파일 붙이기"><span data-ico="upload"></span></button><small id="pePhotoCount">0/10</small></div>
         <div class="rt" id="peRich"></div>
         <input type="file" id="pePhotoFile" accept="image/*" multiple hidden />
+        <input type="file" id="peFile" accept=".pdf,.xlsx,.xls,.docx,.doc,.pptx,.ppt,.hwp,.hwpx,.txt,.csv" multiple hidden />
       </div>
+      <ul class="file-list" id="peFiles"></ul>
+      <p class="file-note" id="peFileNote" hidden>직접 만든 자료만 올려 주세요. 문서 파일만, 하나에 10MB · 3개까지 붙일 수 있고 회원이면 누구나 내려받을 수 있어요.</p>
       <div class="field">
         <span>글감 <small>책·영화·공연·방송 중 하나를 붙일 수 있어요</small></span>
         <div id="peTopic"></div>

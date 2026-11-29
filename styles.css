@@ -1626,3 +1626,17 @@ i.lk .ico { width: 13px; height: 13px; }
 #boardPick button, .tabbar button { position: relative; }
 #boardPick button.has-new::after { content: "N"; position: absolute; top: 3px; right: 5px; width: 16px; height: 16px; border-radius: 50%; background: #E5484D; color: #fff; font-size: 10px; font-weight: 800; line-height: 16px; text-align: center; }
 .tabbar button.has-new::after { content: ""; position: absolute; top: 8px; left: calc(50% + 9px); width: 8px; height: 8px; border-radius: 50%; background: #E5484D; }
+
+/* 게시판 첨부 파일 */
+.file-list { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
+.file-list:empty { display: none; }
+.file-list li, .file-list .file-dl { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.file-list li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font-size: 14px; }
+.file-list li:has(.file-dl) { padding: 0; }
+.file-list .file-dl { width: 100%; padding: 10px 12px; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 12px; }
+.file-list .file-dl:active { background: var(--sage-l); }
+.file-list .ico { width: 20px; height: 20px; flex: none; color: var(--forest); }
+.file-list b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.file-list small { margin-left: auto; flex: none; color: var(--muted); font-size: 12px; }
+.file-list .file-x { flex: none; border: 0; background: none; font-size: 15px; color: var(--muted); padding: 2px 4px; cursor: pointer; }
+.file-note { margin: 6px 2px 0; font-size: 12px; line-height: 1.5; color: #B95A26; }

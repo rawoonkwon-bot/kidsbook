@@ -310,6 +310,35 @@ export async function deletePhotos(paths) {
   if (!mine.length) return;
   try { const c = await client(); await c.storage.from(BUCKET).remove(mine); } catch { /* 다음에 */ }
 }
+// ---------- 게시판 첨부 파일 (문서만, 회원끼리 내려받기) ----------
+const FILES = "files";
+export const FILE_TYPES = { pdf: "application/pdf", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xls: "application/vnd.ms-excel",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", doc: "application/msword",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation", ppt: "application/vnd.ms-powerpoint",
+  hwp: "application/x-hwp", hwpx: "application/hwp+zip", txt: "text/plain", csv: "text/csv" };
+export const fileExt = (name) => (String(name || "").match(/\.([a-z0-9]+)$/i)?.[1] || "").toLowerCase();
+export async function uploadFile(file) {
+  if (!user) throw new Error("login");
+  const ext = fileExt(file.name), type = FILE_TYPES[ext];
+  if (!type) throw new Error("type");
+  const c = await client();
+  const path = `${user.id}/board/${crypto.randomUUID()}.${ext}`;
+  const { error } = await c.storage.from(FILES).upload(path, file, { contentType: type, upsert: false });
+  if (error) throw error;
+  return path;
+}
+// 내려받기 주소 (2분 동안 쓸 수 있는 링크, 원래 파일 이름으로 받아져요)
+export async function fileUrl(path, name) {
+  const c = await client();
+  const { data, error } = await c.storage.from(FILES).createSignedUrl(path, 120, { download: name || true });
+  if (error) throw error;
+  return data.signedUrl;
+}
+export async function deleteFiles(paths) {
+  const mine = (paths || []).filter((p) => user && (admin || p.startsWith(`${user.id}/`)));
+  if (!mine.length) return;
+  try { const c = await client(); await c.storage.from(FILES).remove(mine); } catch { /* 다음에 */ }
+}
 
 // ---------- 엄마 별명 · 게시판 ----------
 let profile = null, admin = false;
@@ -390,6 +419,8 @@ export async function deletePost(post) {
   if (error) throw error;
   const files = [...(post.photos || []), ...(post.topic?.photo ? [post.topic.photo] : [])];
   if (files.length) { try { await c.storage.from(BUCKET).remove(files); } catch { /* 무시 */ } }
+  const docs = (post.topic?.files || []).map((f) => f.path).filter(Boolean);
+  if (docs.length) { try { await c.storage.from(FILES).remove(docs); } catch { /* 무시 */ } }
 }
 export async function setPinned(id, pinned) {
   const c = await client();

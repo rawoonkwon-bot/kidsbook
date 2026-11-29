@@ -2571,6 +2571,7 @@ function paintPost() {
   fillTopicImgs($("pTopic"));
   $("pBody").innerHTML = richHtml(p.body, p.photos || [], "ph-row inl", "rt-p", p.topic?.books || []); // 사진·책 카드는 글 사이에 (예전 글 사진은 맨 아래)
   fillPhotoRows($("pBody"));
+  $("pFiles").innerHTML = (p.topic?.files || []).map((f, i) => `<li><button type="button" class="file-dl" data-i="${i}">${ico("download")}<b>${esc(f.name)}</b><small>${fmtSize(f.size)}</small></button></li>`).join("");
   $("pRx").hidden = false;
   paintRx($("pLike"), $("pCmtGo"), p.nLikes, p.liked, p.comments.length);
   $("pActions").innerHTML = [
@@ -2656,6 +2657,27 @@ function paintWPhotos() {
   $("pePhotoCount").textContent = `${n}/${MAX_PHOTOS}`;
   $("pePhotoAdd").disabled = n >= MAX_PHOTOS;
 }
+// 첨부 파일: 문서만, 한 개 10MB · 글 하나에 3개까지
+const MAX_FILES = 3, MAX_FILE_BYTES = 10 * 1024 * 1024;
+let wFiles = [];
+const fmtSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round((n || 0) / 1024))}KB`);
+function paintWFiles() {
+  $("peFiles").innerHTML = wFiles.map((f, i) => `<li>${ico("upload")}<b>${esc(f.name)}</b><small>${fmtSize(f.size)}</small><button type="button" class="file-x" data-i="${i}" aria-label="빼기">✕</button></li>`).join("");
+  $("peFileAdd").disabled = wFiles.length >= MAX_FILES;
+  $("peFileNote").hidden = !wFiles.length;
+}
+$("peFileAdd").addEventListener("click", () => $("peFile").click());
+$("peFile").addEventListener("change", () => {
+  for (const f of [...$("peFile").files]) {
+    if (wFiles.length >= MAX_FILES) { toast(`파일은 ${MAX_FILES}개까지 붙일 수 있어요`); break; }
+    if (!sync.FILE_TYPES[sync.fileExt(f.name)]) { toast("PDF·엑셀·한글·워드·파워포인트 파일만 붙일 수 있어요", 3000); continue; }
+    if (f.size > MAX_FILE_BYTES) { toast("파일 하나는 10MB까지 붙일 수 있어요", 3000); continue; }
+    wFiles.push({ file: f, name: f.name.slice(0, 120), size: f.size });
+  }
+  $("peFile").value = "";
+  paintWFiles();
+});
+$("peFiles").addEventListener("click", (e) => { const b = e.target.closest(".file-x"); if (!b) return; wFiles.splice(Number(b.dataset.i), 1); paintWFiles(); });
 function openWrite(p = null) {
   if (!AUTH.user || AUTH.offline) { toast("게시판은 인터넷에 연결돼 있을 때 쓸 수 있어요"); return; }
   if (!sync.myNick()) { openNick(false); return; }
@@ -2673,6 +2695,7 @@ function openWrite(p = null) {
   $("peTitle").value = p?.title || "";
   $("peSave").textContent = p ? "고치기" : "올리기";
   paintWPhotos();
+  wFiles = (p?.topic?.files || []).map((f) => ({ ...f })); paintWFiles();
   if (wTopic?.url) URL.revokeObjectURL(wTopic.url);
   topicTo = "peTopic"; wTopic = p?.topic?.title ? { ...p.topic } : null;
   paintWTopic();
@@ -2691,6 +2714,16 @@ for (const ev of ["mousedown", "pointerdown"]) $("peBookAdd").addEventListener(e
 $("peBookAdd").addEventListener("click", () => {
   if (pRich.books().length >= MAX_POST_BOOKS) { toast(`책은 ${MAX_POST_BOOKS}권까지 넣을 수 있어요`); return; }
   openTopicPick("book");
+});
+// 첨부 파일 내려받기 (회원만)
+$("pFiles").addEventListener("click", async (e) => {
+  const b = e.target.closest(".file-dl"); if (!b || !postNow) return;
+  const f = postNow.topic?.files?.[Number(b.dataset.i)]; if (!f) return;
+  if (!sync.myId()) { toast("로그인한 회원만 내려받을 수 있어요"); return; }
+  b.disabled = true;
+  try { const a = document.createElement("a"); a.href = await sync.fileUrl(f.path, f.name); a.download = f.name; a.rel = "noopener"; document.body.append(a); a.click(); a.remove(); }
+  catch { toast("내려받지 못했어요. 인터넷 연결을 확인해 주세요", 3000); }
+  b.disabled = false;
 });
 // 글 속 책 카드를 누르면 책 소개 + 읽은 친구들 별점
 $("pBody").addEventListener("click", (e) => {
@@ -2735,7 +2768,18 @@ $("peSave").addEventListener("click", async () => {
     // 글 사이에 넣은 책 카드: topic.books 에 쓴 순서대로
     const bks = (rich.books || []).slice(0, MAX_POST_BOOKS).map((b) => { const o = { title: String(b.title || "").slice(0, 200) }; for (const k of ["by", "pub", "cover", "isbn"]) if (b[k]) o[k] = String(b[k]).slice(0, 300); return o; });
     if (bks.length) topic = { ...(topic || {}), books: bks };
+    // 첨부 파일: 새 파일만 올리고, 뺀 파일은 글을 고친 뒤에 지움
+    const docs = []; let docFail = 0;
+    for (const f of wFiles.slice(0, MAX_FILES)) {
+      if (f.path) { docs.push({ path: f.path, name: f.name, size: f.size }); continue; }
+      try { docs.push({ path: await sync.uploadFile(f.file), name: f.name, size: f.size }); } catch { docFail++; }
+    }
+    if (docFail) toast(`파일 ${docFail}개는 올리지 못했어요`, 3000);
+    if (docs.length) topic = { ...(topic || {}), files: docs };
+    const goneDocs = (writing?.topic?.files || []).map((f) => f.path).filter((x) => x && !docs.some((d) => d.path === x));
     const id = await sync.savePost({ id: writing?.id, board: bd, title, body, photos: paths, topic });
+    if (goneDocs.length) sync.deleteFiles(goneDocs);
+    wFiles = [];
     if (wTopic?.url) URL.revokeObjectURL(wTopic.url);
     wTopic = null;
     if (removed.length) sync.deletePhotos(removed);
