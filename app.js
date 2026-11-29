@@ -838,7 +838,7 @@ function fillView(r) {
   $("vTitle").innerHTML = esc(r.title) + tbHtml(tbGrades(r.isbn, r.title, r.authors));
   $("vAuthor").textContent = r.authors || "";
   $("vSeries").textContent = r.series || "";
-  $("vLevel").textContent = !PEEK && r.srcLevel ? `잠수네 단계 ${r.srcLevel} · 나만 보여요` : ""; // 내 책장에서만 (계정의 비공개 칸에 보관)
+  $("vLevel").innerHTML = !PEEK && r.srcLevel ? `잠수네 단계 ${esc(r.srcLevel)} <span class="only-me">(나만 보여요)</span>` : ""; // 내 책장에서만 (계정의 비공개 칸에 보관)
   $("vMeta").textContent = [SHELVES[shelfOf(r)], r.totalPages && `${r.totalPages}쪽`, (minsOf(r) + bookMins(r)) && `${fmtMin(minsOf(r) + bookMins(r))} ${isFo(r) ? "들음" : "읽음"}`, !isFo(r) && `${pointsOf(r)}점`].filter(Boolean).join(" · ");
   $("vProgress").innerHTML = progressText(r)
     ? `<b>${esc(progressText(r))}</b>${r.totalPages ? `<div class="bar"><i style="width:${pct(r)}%"></i></div>` : ""}` : "";

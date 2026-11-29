@@ -1614,6 +1614,10 @@ i.lk .ico { width: 13px; height: 13px; }
 /* 내 책장: 두 줄만 보이고 더 보기 */
 .shelf-more { display: block; width: 100%; margin: 8px 0 0; padding: 10px; border: 0; border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: var(--raise-s); }
 
+/* 잠수네: 나만 보이는 단계 표시, 엑셀 고르기 버튼 */
+.only-me { color: #B95A26; font-size: .88em; }
+.suju-pick { display: flex; align-items: center; gap: 8px; background: #fff; border: 2px dashed var(--forest); border-radius: 16px; padding: 10px 18px; margin: 8px 0; font-size: 15px; font-weight: 700; color: var(--forest-d); cursor: pointer; }
+.suju-pick .ico { width: 20px; height: 20px; flex: none; }
 /* 게시판 새 글 표시 */
 #boardPick button, .tabbar button { position: relative; }
 #boardPick button.has-new::after { content: "N"; position: absolute; top: 3px; right: 5px; width: 16px; height: 16px; border-radius: 50%; background: #E5484D; color: #fff; font-size: 10px; font-weight: 800; line-height: 16px; text-align: center; }
