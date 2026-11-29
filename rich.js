@@ -1,6 +1,9 @@
 // 사진이 글 사이에 들어가는 글쓰기 (블로그 · 메모 같이 씀)
 // 저장 모양: 글(body) 안에서 사진 자리는 한 줄짜리 "￼" 표시, 사진 경로는 photos 배열에 같은 순서로
 export const MARK = "￼";
+// 글 사이에 넣는 책 카드 자리 표시 (책 정보는 글의 topic.books 에 같은 순서로)
+export const BMARK = "\uE003";
+export const bookCardHtml = (b, i, tag = "button") => `<${tag}${tag === "button" ? ' type="button"' : ""} class="bk-card" data-bk="${i}">${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy">` : `<span class="noimg"></span>`}<span><b>${esc(b.title)}</b>${b.by || b.pub ? `<small>${esc([b.by, b.pub].filter(Boolean).join(" · "))}</small>` : ""}</span></${tag}>`;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // 글씨 꾸미기(블로그): 고른 글자를 "\uE000 s3c2 \uE001 글자 \uE002" 로 저장. 크기 s1(작게)/s3(크게), 색 c1~c4 만 허용
@@ -10,16 +13,17 @@ const stripTok = (t) => String(t || "").replace(TOK, "$3").replace(/[\uE000-\uE0
 const tokHtml = (h) => h.replace(TOK, (m, sz, c, t) => (sz || c ? `<span class="${[sz ? "fs-" + sz[1] : "", c ? "fc-" + c[1] : ""].filter(Boolean).join(" ")}">${t}</span>` : t)).replace(/[\uE000-\uE002]/g, "");
 
 // 사진 표시를 뺀 글만 (목록 미리보기 · 기록장 내보내기용)
-export const plainText = (body) => stripTok(String(body || "").split("\n").filter((l) => l.trim() !== MARK).join("\n")).replace(/\n{3,}/g, "\n\n").trim();
+export const plainText = (body) => stripTok(String(body || "").split("\n").filter((l) => l.trim() !== MARK && l.trim() !== BMARK).join("\n")).replace(/\n{3,}/g, "\n\n").trim();
 
 // 글 + 사진을 쓴 순서대로 html 로. 이어진 사진은 한 줄에 모음. 표시보다 사진이 많으면(예전 글) 남은 사진은 맨 뒤에
-export function richHtml(body, photos = [], rowCls = "ph-row", textCls = "rt-p") {
+export function richHtml(body, photos = [], rowCls = "ph-row", textCls = "rt-p", books = []) {
   const lines = String(body || "").split("\n");
-  const out = []; let text = [], pics = [], i = 0;
+  const out = []; let text = [], pics = [], i = 0, j = 0;
   const flushText = () => { const t = text.join("\n").trim(); if (stripTok(t).trim()) out.push(`<p class="${textCls}">${tokHtml(esc(t))}</p>`); text = []; };
   const flushPics = () => { if (pics.length) out.push(`<div class="${rowCls}" data-paths="${esc(pics.join("|"))}"></div>`); pics = []; };
   for (const l of lines) {
     if (l.trim() === MARK) { flushText(); if (i < photos.length) pics.push(photos[i++]); }
+    else if (l.trim() === BMARK) { flushText(); flushPics(); if (j < books.length) { out.push(bookCardHtml(books[j], j)); j++; } }
     else { flushPics(); text.push(l); }
   }
   flushText(); flushPics();
@@ -47,9 +51,17 @@ export function makeRich(root, { placeholder = "", max = 10, onChange = () => {}
     f.querySelector(".rt-x").addEventListener("click", () => remove(f));
     return f;
   };
+  const bookBox = (b) => {
+    const f = document.createElement("aside");
+    f.className = "rt-bk"; f._b = b;
+    f.innerHTML = `${bookCardHtml(b, 0, "div")}<button type="button" class="rt-x" aria-label="책 빼기">✕</button>`;
+    f.querySelector(".rt-x").addEventListener("click", () => { f.remove(); tidy(); onChange(); });
+    return f;
+  };
   const blocks = () => [...root.children];
   const photos = () => blocks().filter((b) => b.tagName === "FIGURE").map((b) => b._p);
-  const placeholders = () => { const tas = blocks().filter((b) => b.tagName === "TEXTAREA"); tas.forEach((t, k) => (t.placeholder = k === 0 && tas.length === 1 && !photos().length ? placeholder : "")); };
+  const books = () => blocks().filter((b) => b.tagName === "ASIDE").map((b) => b._b);
+  const placeholders = () => { const tas = blocks().filter((b) => b.tagName === "TEXTAREA"); tas.forEach((t, k) => (t.placeholder = k === 0 && tas.length === 1 && !photos().length && !books().length ? placeholder : "")); };
   // 사진 앞뒤에는 항상 글칸이 있게, 붙은 글칸은 합침
   function tidy() {
     let bs = blocks();
@@ -64,13 +76,13 @@ export function makeRich(root, { placeholder = "", max = 10, onChange = () => {}
     if (!bs.length || bs[0].tagName !== "TEXTAREA") root.prepend(textBox());
     bs = blocks();
     if (bs.at(-1).tagName !== "TEXTAREA") root.append(textBox());
-    blocks().forEach((b, k, arr) => { if (b.tagName === "FIGURE" && arr[k + 1]?.tagName === "FIGURE") b.after(textBox()); });
+    blocks().forEach((b, k, arr) => { if (b.tagName !== "TEXTAREA" && arr[k + 1] && arr[k + 1].tagName !== "TEXTAREA") b.after(textBox()); });
     blocks().filter((b) => b.tagName === "TEXTAREA").forEach(grow);
     placeholders();
   }
   function remove(f) { const p = f._p; f.remove(); tidy(); onChange(p); }
-  function set(body = "", list = []) {
-    root.innerHTML = ""; last = null;
+  function set(body = "", list = [], bookList = []) {
+    root.innerHTML = ""; last = null; let j = 0;
     const lines = String(body || "").split("\n");
     const marks = lines.filter((l) => l.trim() === MARK).length;
     let i = 0;
@@ -79,6 +91,7 @@ export function makeRich(root, { placeholder = "", max = 10, onChange = () => {}
     let buf = [];
     for (const l of lines) {
       if (l.trim() === MARK) { root.append(textBox(buf.join("\n"))); buf = []; if (i < list.length) root.append(photoBox(list[i++])); }
+      else if (l.trim() === BMARK) { root.append(textBox(buf.join("\n"))); buf = []; if (j < bookList.length) root.append(bookBox(bookList[j++])); }
       else buf.push(l);
     }
     root.append(textBox(buf.join("\n")));
@@ -101,14 +114,28 @@ export function makeRich(root, { placeholder = "", max = 10, onChange = () => {}
     onChange();
     return list.length;
   }
-  // 저장할 값: body(사진 자리 표시 포함), items(쓴 순서의 사진)
+  // 글 쓰던 자리에 책 카드 넣기
+  function insertBook(b) {
+    let ta = last && root.contains(last) ? last : blocks().filter((x) => x.tagName === "TEXTAREA").at(-1);
+    const pos = ta === last ? Math.min(lastPos, ta.value.length) : ta.value.length;
+    const before = ta.value.slice(0, pos).replace(/\n+$/, ""), after = ta.value.slice(pos).replace(/^\n+/, "");
+    ta.value = before;
+    const f = bookBox(b); ta.after(f);
+    const next = textBox(after); f.after(next);
+    tidy();
+    last = next; lastPos = 0;
+    setTimeout(() => { if (root.isConnected) next.focus({ preventScroll: true }); }, 30);
+    onChange();
+  }
+  // 저장할 값: body(사진·책 자리 표시 포함), items(쓴 순서의 사진), books(쓴 순서의 책)
   function get() {
-    const parts = [], items = [];
+    const parts = [], items = [], bks = [];
     for (const b of blocks()) {
       if (b.tagName === "FIGURE") { parts.push(MARK); items.push(b._p); }
+      else if (b.tagName === "ASIDE") { parts.push(BMARK); bks.push(b._b); }
       else if (b.value.trim()) parts.push(b.value.replace(/\s+$/, ""));
     }
-    return { body: parts.join("\n").trim(), items, text: parts.filter((x) => x !== MARK).join("\n").trim() };
+    return { body: parts.join("\n").trim(), items, books: bks, text: parts.filter((x) => x !== MARK && x !== BMARK).join("\n").trim() };
   }
   // 사진 주소를 나중에 채울 때 (고치기)
   function refresh() { for (const b of blocks()) if (b.tagName === "FIGURE") b.querySelector("img").src = b._p.url || ""; }
@@ -119,7 +146,7 @@ export function makeRich(root, { placeholder = "", max = 10, onChange = () => {}
   set("");
   // 창을 연 뒤 다시 맞춤 (고치기로 열 때 본문 전체가 보이게)
   const fit = () => blocks().filter((b) => b.tagName === "TEXTAREA").forEach(grow);
-  return { set, get, insert, photos, refresh, focus, fit, clear: () => set("") };
+  return { set, get, insert, insertBook, books, photos, refresh, focus, fit, clear: () => set("") };
 }
 
 // ---------- 블로그용: 글씨 크기·색까지 되는 편집기 (contenteditable) ----------
