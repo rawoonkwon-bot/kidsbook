@@ -76,7 +76,7 @@
 
       <div class="shelf-head">
         <h3 class="sec-title">📚 내 책장</h3>
-        <select id="monthFilter" aria-label="월별 보기"></select>
+        <span class="shelf-tools"><button type="button" class="bulk-open" id="bulkOpen">골라서 지우기</button><select id="monthFilter" aria-label="월별 보기"></select></span>
       </div>
       <section class="shelf-sec">
         <h4 class="shelf-title ko"><span data-ico="book"></span>한글책 <span id="countKo"></span></h4>
@@ -747,6 +747,23 @@
     </form>
   </dialog>
   <input type="file" id="importFile" accept=".zip,.json,application/zip,application/json" hidden />
+
+  <!-- 내 책장: 골라서 지우기 -->
+  <dialog id="bulkDialog" class="page">
+    <div class="page-in">
+      <div class="page-top"><button type="button" class="x-btn" id="bulkClose" aria-label="닫기">✕</button><b>골라서 지우기</b><span></span></div>
+      <div class="seg small" id="bulkFilter" role="radiogroup" aria-label="책 골라 보기">
+        <button type="button" role="radio" data-f="all" aria-checked="true">전체</button>
+        <button type="button" role="radio" data-f="ko" aria-checked="false">한글책</button>
+        <button type="button" role="radio" data-f="en" aria-checked="false">영어책</button>
+        <button type="button" role="radio" data-f="focus" aria-checked="false">집중듣기</button>
+        <button type="button" role="radio" data-f="suju" aria-checked="false">잠수네</button>
+      </div>
+      <div class="bulk-bar"><label class="bulk-all"><input type="checkbox" id="bulkAll" /><span>전체 선택</span></label><small id="bulkCount"></small></div>
+      <ul class="bulk-list" id="bulkList"></ul>
+      <div class="bulk-foot"><button type="button" class="btn dark" id="bulkDel" disabled>지우기</button></div>
+    </div>
+  </dialog>
 
   <!-- 잠수네 엑셀 가져오기 -->
   <dialog id="sujuDialog">
