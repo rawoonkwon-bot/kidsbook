@@ -233,6 +233,22 @@ export async function bookRatings(isbn, title) {
   if (error) throw error;
   return data;
 }
+// 우리가 정리한 추천 도서 목록(book_intros)에 있는 책이면 한 줄 소개를 돌려줌 (로그인 없이도 읽기 가능)
+// 제목은 띄어쓰기·기호를 빼고 맞춤. "(양장본)" 같은 괄호와 ":", " - " 뒤 부제는 빼고 한 번 더 찾음
+const titleKey = (t) => (t || "").replace(/[^0-9A-Za-z가-힣]/g, "");
+export async function bookIntro(title) {
+  const t = (title || "").trim();
+  if (!t) return null;
+  const noParen = t.replace(/\([^)]*\)|\[[^\]]*\]/g, " ");
+  const keys = [...new Set([t, noParen, noParen.split(/\s*[:：=]\s*|\s+-\s+/)[0]].map(titleKey).filter((k) => k.length >= 2))];
+  if (!keys.length) return null;
+  try {
+    const c = await client();
+    const { data, error } = await withTimeout(c.from("book_intros").select("one_line").in("title_key", keys).limit(1), 3000);
+    if (error || !data?.length) return null;
+    return data[0].one_line || null;
+  } catch { return null; }
+}
 export async function sharedBook(isbn) {
   if (!user || !/^\d{13}$/.test(isbn || "")) return null;
   const c = await client();

@@ -1330,6 +1330,10 @@ body.peek #wsOpen { display: none; }
 #recordPage .r-book img { width: 72px; }
 #recordPage .r-info h3 { font-size: 18px; margin: 0; }
 #recordPage .r-info p { font-size: 13px; margin: 2px 0 0; }
+/* 추천 도서 목록에 있는 책: 제목 아래 한 줄 소개 */
+#recordPage .r-info p.r-intro { margin-top: 6px; font-size: 12.5px; line-height: 1.4; font-weight: 700; color: var(--forest);
+  background: var(--sage-l); border-radius: 10px; padding: 4px 10px; display: inline-block; white-space: normal; }
+#recordPage .r-info p.r-intro[hidden] { display: none; }
 #recordPage .page-in { gap: 14px; }
 #recordPage .field { gap: 6px; }
 #recordPage .date-say { font-size: 13px; margin: 0; }

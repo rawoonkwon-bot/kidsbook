@@ -494,6 +494,14 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
   $("rFind").hidden = !self; $("rFindList").hidden = true; $("rFindList").innerHTML = "";
   $("rMeta").textContent = [publisher && `(출판사) ${publisher}`, !self && authors && `(작가) ${authors}`, category && `(분야) ${category}`, total && `${total} pages`]
     .filter(Boolean).join("\n") || (rec.isbn ? `ISBN ${rec.isbn}` : "");
+  // 한 줄 소개: 화면은 먼저 열고, 추천 도서 목록에 있으면 나중에 채움 (스캔이 느려지지 않게)
+  $("rIntro").hidden = true; $("rIntro").textContent = "";
+  if (title && !self) {
+    const mine = rec;
+    sync.bookIntro(title).then((line) => {
+      if (line && rec === mine) { $("rIntro").textContent = line; $("rIntro").hidden = false; }
+    });
+  }
   $("rDesc").textContent = desc; $("rDesc").classList.remove("open");
   $("rDescHead").hidden = !desc;
 
