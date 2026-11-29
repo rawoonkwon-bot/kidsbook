@@ -752,7 +752,21 @@
   <dialog id="sujuDialog">
     <form method="dialog" class="sheet">
       <h3>잠수네 기록 가져오기</h3>
-      <p class="k-help">잠수네 엑셀 파일(.xlsx)을 고르고, 어느 아이 기록인지 골라 주세요. 저장 전에 미리 보여 드려요.</p>
+      <ol class="k-help" style="margin:0 0 8px;padding-left:22px;text-align:left;line-height:1.6">
+        <li>잠수네에서 책벌레 읽은책 목록 엑셀 내려받기</li>
+        <li>아래에서 엑셀 파일 고르기</li>
+        <li>어느 아이 기록인지 고르기</li>
+        <li>"○권을 가져올까요?"를 확인하고 저장</li>
+      </ol>
+      <details class="k-help" style="margin:0 0 8px;text-align:left">
+        <summary>알아 두면 좋아요</summary>
+        <ul style="margin:6px 0 0;padding-left:22px;line-height:1.6">
+          <li>읽은 날짜, 쪽수, 횟수, 시리즈가 그대로 들어와요.</li>
+          <li>평가는 별점으로 바뀌어요. 아주 재미있다 5 · 재미있다 4 · 보통이다 3 · 재미없다 2</li>
+          <li>같은 책·같은 날짜는 건너뛰어서, 다시 올려도 겹치지 않아요.</li>
+          <li>표지는 처음엔 비어 있어요.</li>
+        </ul>
+      </details>
       <label class="btn ghost add-row" for="sujuFile">엑셀 파일 고르기</label>
       <input type="file" id="sujuFile" accept=".xlsx" hidden />
       <p class="k-help" id="sujuFileName"></p>
