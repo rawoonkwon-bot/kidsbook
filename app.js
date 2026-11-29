@@ -8,6 +8,24 @@ import { faceSvg, validFace, FACE_COLORS, FACE_COUNT } from "./faces.js";
 import { makeRich, makeRichCE, richHtml, plainText, MARK } from "./rich.js";
 import { TEXTBOOK } from "./textbook.js";
 import { MID, MID_LABELS } from "./mid.js";
+import { EN, EN_LABELS } from "./enrec.js";
+// 영어책 주제·수준 목록: 제목(관사 빼고)으로 맞추고, 짧은 제목·시리즈는 지은이 성까지 맞아야 해요. 시리즈는 제목이 그 이름으로 시작하면 맞음
+const enN = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\[[^\]]*\]|\([^)]*\)/g, "").replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
+const enKey = (t) => enN(String(t || "").trim().replace(/^(the|a|an)\s+/i, ""));
+const EN_ONE = new Map(), EN_SER = [];
+for (const l of EN.split("\n")) { const [t, su, c, s] = l.split("\t"); if (!t || !c) continue; if (s) EN_SER.push([t, su, c]); else EN_ONE.set(t, [...(EN_ONE.get(t) || []), [su, c]]); }
+function enLabels(title, authors) {
+  if (!/[a-z]/i.test(String(title || "")) || /[가-힣]/.test(String(title || ""))) return [];
+  const au = enN(Array.isArray(authors) ? authors.join(",") : authors), out = new Set();
+  const add = (c) => { for (const i of c.split(",")) if (EN_LABELS[i]) out.add(EN_LABELS[i]); };
+  const full = enKey(title);
+  for (const k of new Set([full, enKey(String(title || "").split(/[:：]| - /)[0])])) {
+    if (!k) continue;
+    for (const [su, c] of EN_ONE.get(k) || []) if (!su || au.includes(su)) add(c);
+  }
+  for (const [t, su, c] of EN_SER) if (full.startsWith(t) && (!su || au.includes(su))) add(c);
+  return [...out];
+}
 // 수준·주제 목록에 있는 책인지: 긴 제목은 제목만, 짧은 제목은 지은이까지 맞아야 해요
 const MID_LONG = new Map(), MID_SHORT = new Map();
 for (const l of MID.split("\n")) { const [t, au, c] = l.split("\t"); if (!t || !c) continue; if (au) MID_SHORT.set(t, [...(MID_SHORT.get(t) || []), [au, c]]); else MID_LONG.set(t, c); }
@@ -16,14 +34,17 @@ function midLabel(title, authors, publisher = "") {
   const au = String(Array.isArray(authors) ? authors.join(",") : authors || "").replace(/\s/g, "");
   const pb = String(publisher || "").replace(/[^0-9a-zA-Z가-힣]/g, "");
   const pubOk = (x) => x.length >= 2 && pb.length >= 2 && (pb.includes(x) || x.includes(pb)); // 지은이를 모르는 짧은 제목은 출판사로 맞춤
+  const fmt = (ls) => { // 수준(초저~고등)은 한데 묶어 "○○ 수준", 그 뒤에 주제 (주제는 네 개까지)
+    const lv = MID_LV.filter((x) => ls.includes(x)), tp = [...new Set(ls.filter((x) => !MID_LV.includes(x)))].slice(0, 4);
+    return [lv.length ? `${lv.join("·")} 수준` : "", ...tp].filter(Boolean).join(" · ");
+  };
+  const en = enLabels(title, authors);
+  if (en.length) return fmt(en);
   for (const nt of new Set([nT(title), nT(String(title || "").split(/[:：]| - /)[0])])) {
     if (!nt) continue;
     let c = MID_LONG.get(nt);
     if (!c) c = (MID_SHORT.get(nt) || []).filter(([x]) => (x[0] === "@" ? pubOk(x.slice(1)) : au.includes(x) || au.includes(x.replace(/(외|글|원작|원저)$/, "") || x))).map((s) => s[1]).join(""); // 같은 책이 두 줄이면 합쳐서
-    if (c) { // 수준(초저~고등)은 한데 묶어 "○○ 수준", 그 뒤에 주제
-      const ls = [...c].map((ch) => MID_LABELS[ch.charCodeAt(0) - 97]).filter(Boolean), lv = MID_LV.filter((x) => ls.includes(x)), tp = ls.filter((x) => !MID_LV.includes(x));
-      return [lv.length ? `${lv.join("·")} 수준` : "", ...tp].filter(Boolean).join(" · ");
-    }
+    if (c) return fmt([...c].map((ch) => MID_LABELS[ch.charCodeAt(0) - 97]).filter(Boolean));
   }
   return "";
 }
