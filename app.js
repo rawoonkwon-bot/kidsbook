@@ -125,6 +125,8 @@ const pct = (r) => (r.totalPages ? Math.min(100, Math.round((readTo(r) / r.total
 const sessionText = (s) => (s.from && s.to ? `${s.from}~${s.to}쪽` : s.to ? `~${s.to}쪽` : "쪽수 없음") + (s.minutes ? ` · ${fmtMin(s.minutes)}` : "");
 const firstDay = (r) => r.sessions.map((s) => s.day).sort()[0];
 const lastDay = (r) => r.sessions.map((s) => s.day).sort().at(-1);
+const SHELF_SHOW = 8; // 책장 한 칸에 먼저 보여 주는 권수 (한 줄 4권 × 두 줄)
+const shelfOpen = {}; // 「더 보기」로 펼친 칸
 // 책장 순서: 마지막으로 읽은 날이 최근인 책부터 (같은 날이면 원래 순서)
 const byLastDay = (a, b) => (lastDay(b) || "").localeCompare(lastDay(a) || "");
 function progressText(r) {
@@ -265,7 +267,16 @@ function render() {
   const list = filter.value === "all" ? records : filter.value === "home" ? records.filter((r) => r.home) : records.filter((r) => inMonth(r, filter.value));
   for (const [key, suffix] of [["ko", "Ko"], ["en", "En"], ["focus", "Fo"]]) {
     const items = list.filter((r) => shelfOf(r) === key).sort(byLastDay);
-    $("shelf" + suffix).innerHTML = items.map(cardHtml).join("");
+    // 칸마다 두 줄(8권)만 먼저 보여 주고 나머지는 「더 보기」로
+    $("shelf" + suffix).innerHTML = (shelfOpen[key] ? items : items.slice(0, SHELF_SHOW)).map(cardHtml).join("");
+    let more = $("more" + suffix);
+    if (!more) {
+      more = document.createElement("button"); more.type = "button"; more.id = "more" + suffix; more.className = "shelf-more";
+      $("shelf" + suffix).after(more);
+      more.addEventListener("click", () => { shelfOpen[key] = !shelfOpen[key]; render(); });
+    }
+    more.hidden = items.length <= SHELF_SHOW;
+    more.textContent = shelfOpen[key] ? "접기" : `더 보기 (${items.length - SHELF_SHOW}권)`;
     $("count" + suffix).textContent = `${items.length}권`;
     $("empty" + suffix).hidden = items.length > 0;
   }

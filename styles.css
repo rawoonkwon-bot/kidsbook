@@ -1609,3 +1609,6 @@ i.lk .ico { width: 13px; height: 13px; }
 .bulk-row small { font-size: 12px; color: var(--muted); }
 .bulk-foot { position: sticky; bottom: 0; padding: 12px 0 calc(env(safe-area-inset-bottom) + 4px); background: var(--bg); }
 .bulk-foot .btn { width: 100%; }
+
+/* 내 책장: 두 줄만 보이고 더 보기 */
+.shelf-more { display: block; width: 100%; margin: 8px 0 0; padding: 10px; border: 0; border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: var(--raise-s); }
