@@ -1,6 +1,7 @@
 import { Scanner, warmUpDetector } from "./scanner.js";
 import { lookupBook, lookupQuick } from "./lookup.js";
 import { toIsbn13 } from "./isbn.js";
+import { readSujuNetRows, buildSujuNetRecords } from "./sujunet.js";
 import * as sync from "./sync.js";
 import { ico, toIcon, ICON_EMOJI, PICK } from "./icons.js";
 import { faceSvg, validFace, FACE_COLORS, FACE_COUNT } from "./faces.js";
@@ -822,6 +823,7 @@ function fillView(r) {
   setImg($("vCover"), r.cover);
   $("vTitle").innerHTML = esc(r.title) + tbHtml(tbGrades(r.isbn, r.title, r.authors));
   $("vAuthor").textContent = r.authors || "";
+  $("vSeries").textContent = r.series || "";
   $("vMeta").textContent = [SHELVES[shelfOf(r)], r.totalPages && `${r.totalPages}쪽`, (minsOf(r) + bookMins(r)) && `${fmtMin(minsOf(r) + bookMins(r))} ${isFo(r) ? "들음" : "읽음"}`, !isFo(r) && `${pointsOf(r)}점`].filter(Boolean).join(" · ");
   $("vProgress").innerHTML = progressText(r)
     ? `<b>${esc(progressText(r))}</b>${r.totalPages ? `<div class="bar"><i style="width:${pct(r)}%"></i></div>` : ""}` : "";
@@ -2094,7 +2096,7 @@ const plainDay = (day) => {
 function backupData() {
   saveRecords(); saveJournal();
   return { format: BACKUP_FORMAT, version: BACKUP_VERSION, app: "바나나북코드", site: location.origin, exportedAt: new Date().toISOString(),
-    about: ABOUT, kids, categories: catList, records: allRecords, journal: allJournal };
+    about: ABOUT, kids, categories: catList, records: allRecords.map(({ srcLevel, ...r }) => r), journal: allJournal };
 }
 function diaryHtml(d) {
   const catOf = Object.fromEntries(d.categories.map((c) => [c.key, c]));
@@ -2271,6 +2273,49 @@ $("importFile").addEventListener("change", async (e) => {
   $("settingsDialog").close();
   const n = mergeBackup(d);
   toast(`가져왔어요! 자녀 ${n.k}명 · 책 ${n.r}권 · 읽은 기록 ${n.s}개 · 하루 기록 ${n.j}개`, 4500);
+});
+
+// ---------- 잠수네 엑셀 가져오기 ----------
+let sujuPlan = null;
+async function sujuRefresh() {
+  sujuPlan = null; $("sujuSave").disabled = true;
+  const file = $("sujuFile").files[0], kidId = $("sujuKid").value;
+  $("sujuFileName").textContent = file ? file.name : "";
+  if (!file || !kidId) { $("sujuPreview").textContent = ""; return; }
+  let rows;
+  try { rows = await readSujuNetRows(await file.arrayBuffer()); }
+  catch { $("sujuPreview").textContent = "엑셀 파일을 읽지 못했어요. 잠수네에서 내려받은 .xlsx 파일인지 확인해 주세요."; return; }
+  const plan = buildSujuNetRecords(rows, kidId, allRecords.filter((r) => r.kid === kidId));
+  sujuPlan = plan;
+  const kidName = kids.find((k) => k.id === kidId)?.nick || "자녀";
+  const ex = plan.toAdd.slice(0, 3).map((r) => `· ${r.title}`).join("\n");
+  $("sujuPreview").innerHTML = plan.toAdd.length
+    ? `<b>${esc(kidName)}의 기록으로 ${plan.toAdd.length}권을 가져올까요?</b>` +
+      (plan.skipped.length ? `<br>이미 있어서 건너뛸 ${plan.skipped.length}권` : "") +
+      `<br><small>${esc(ex)}${plan.toAdd.length > 3 ? "\n· …" : ""}</small>`.replace(/\n/g, "<br>")
+    : `가져올 새 기록이 없어요. (건너뛸 ${plan.skipped.length}권)`;
+  $("sujuSave").disabled = !plan.toAdd.length;
+}
+$("setSuju").addEventListener("click", () => {
+  if (!kids.length) { toast("먼저 자녀를 추가해 주세요"); return; }
+  $("settingsDialog").close("away");
+  $("sujuFile").value = "";
+  $("sujuKid").innerHTML = kids.map((k) => `<option value="${k.id}">${esc(k.nick)}</option>`).join("");
+  $("sujuKid").value = activeKid && kids.some((k) => k.id === activeKid) ? activeKid : kids[0].id;
+  $("sujuPreview").textContent = ""; $("sujuFileName").textContent = ""; $("sujuSave").disabled = true;
+  sujuPlan = null;
+  $("sujuDialog").showModal();
+});
+$("sujuFile").addEventListener("change", sujuRefresh);
+$("sujuKid").addEventListener("change", sujuRefresh);
+$("sujuSave").addEventListener("click", () => {
+  const p = sujuPlan; if (!p?.toAdd.length) return;
+  allRecords = [...p.toAdd, ...allRecords];
+  store.setItem(REC_KEY, JSON.stringify(allRecords)); // 기록은 동기화 대상
+  viewRecords(); render();
+  sujuPlan = null;
+  $("sujuDialog").close("saved");
+  toast(`📚 ${p.toAdd.length}권을 가져왔어요!`, 3200);
 });
 
 // ---------- 시작 ----------
