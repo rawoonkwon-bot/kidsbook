@@ -7,6 +7,20 @@ import { ico, toIcon, ICON_EMOJI, PICK } from "./icons.js";
 import { faceSvg, validFace, FACE_COLORS, FACE_COUNT } from "./faces.js";
 import { makeRich, makeRichCE, richHtml, plainText, MARK } from "./rich.js";
 import { TEXTBOOK } from "./textbook.js";
+import { MID } from "./mid.js";
+// 중등수준 목록에 있는 책인지: 긴 제목은 제목만, 짧은 제목은 지은이까지 맞아야 해요
+const MID_LONG = new Set(), MID_SHORT = new Map();
+{ const [a, b] = MID.split("\n\n"); for (const t of a.split("\n")) if (t) MID_LONG.add(t); for (const l of (b || "").split("\n")) { const [t, au] = l.split("\t"); if (t) MID_SHORT.set(t, [...(MID_SHORT.get(t) || []), au || ""]); } }
+function isMid(title, authors) {
+  const au = String(Array.isArray(authors) ? authors.join(",") : authors || "").replace(/\s/g, "");
+  for (const nt of new Set([nT(title), nT(String(title || "").split(/[:：]| - /)[0])])) {
+    if (!nt) continue;
+    if (MID_LONG.has(nt)) return true;
+    const s = MID_SHORT.get(nt); if (s && s.some((x) => x && au.includes(x))) return true;
+  }
+  return false;
+}
+function paintMid(id, title, authors) { const el = $(id); if (el) el.hidden = !isMid(title, authors); }
 
 const $ = (id) => document.getElementById(id);
 
@@ -326,7 +340,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   const ex0 = existing || foRec; // 화면에 보여 줄 내 기록
   sheet = { isbn, book: null, existing, fo: foRec };
   $("sCat").textContent = "책 정보";
-  $("sTitle").textContent = "책 정보를 찾는 중…";
+  $("sTitle").textContent = "책 정보를 찾는 중…"; $("sMid").hidden = true;
   $("sAuthor").textContent = ""; $("sPages").textContent = "";
   $("sDesc").textContent = ""; $("sDesc").classList.remove("open");
   $("sTiming").textContent = "";
@@ -342,7 +356,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
     if (!qb || fullDone || !sheet || sheet.isbn !== isbn || sheet.book) return;
     sheet.book = qb; sheet.partial = true;
     $("sCat").textContent = qb.category || (isKoTitle(qb.title) ? "한글책" : "영어책");
-    $("sTitle").textContent = qb.title;
+    $("sTitle").textContent = qb.title; paintMid("sMid", qb.title, qb.authors);
     $("sAuthor").textContent = `〈작가〉 ${(qb.authors || []).join(", ") || "모름"}`;
     $("sPages").textContent = qb.pages ? `〈페이지〉 ${qb.pages} pages` : "〈페이지〉 찾는 중…";
     setImg($("sCover"), qb.cover);
@@ -370,7 +384,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   $("sOk").disabled = false;
 
   if (!book && !ex0 && opts.info) { // 교과서 목록: 목록의 제목·지은이로라도 보여 줌
-    $("sTitle").textContent = opts.title; $("sAuthor").textContent = `〈작가〉 ${opts.author || "모름"}`;
+    $("sTitle").textContent = opts.title; $("sAuthor").textContent = `〈작가〉 ${opts.author || "모름"}`; paintMid("sMid", opts.title, opts.author);
     setImg($("sCover"), opts.cover); return;
   }
   if (!book && !ex0) {
@@ -382,7 +396,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   const b = book || {};
   if (opts.us == null) usChip(usHit(isbn, ex0?.title || b.title, ex0?.authors || b.authors));
   $("sCat").textContent = b.category || ex0?.category || (isKoTitle(b.title || ex0?.title) ? "한글책" : "영어책");
-  $("sTitle").textContent = ex0?.title || b.title;
+  $("sTitle").textContent = ex0?.title || b.title; paintMid("sMid", ex0?.title || b.title, ex0?.authors || b.authors);
   $("sAuthor").textContent = `〈작가〉 ${ex0?.authors || (b.authors || []).join(", ") || "모름"}`;
   const pages = ex0?.totalPages || b.pages;
   $("sPages").textContent = `〈페이지〉 ${pages ? `${pages} pages${!ex0?.totalPages && b.pagesBy ? " (회원이 적은 쪽수)" : ""}` : "정보 없음"}`;
@@ -505,6 +519,7 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
   $("rTitleText").innerHTML = esc(title) + tbHtml(tbGrades(rec.isbn, title, authors));
   $("rTitleText").hidden = self;
   $("rTitle").hidden = !self; $("rAuthor").hidden = !self;
+  paintMid("rMid", title, authors);
   $("rTitle").value = title; $("rAuthor").value = authors;
   $("rFind").hidden = !self; $("rFindList").hidden = true; $("rFindList").innerHTML = "";
   $("rMeta").textContent = [publisher && `(출판사) ${publisher}`, !self && authors && `(작가) ${authors}`, category && `(분야) ${category}`, total && `${total} pages`]
@@ -838,6 +853,7 @@ function fillView(r) {
   $("vTitle").innerHTML = esc(r.title) + tbHtml(tbGrades(r.isbn, r.title, r.authors));
   $("vAuthor").textContent = r.authors || "";
   $("vSeries").textContent = r.series || "";
+  paintMid("vMid", r.title, r.authors);
   $("vLevel").innerHTML = !PEEK && r.srcLevel ? `잠수네 단계 ${esc(r.srcLevel)} <span class="only-me">(나만 보여요)</span>` : ""; // 내 책장에서만 (계정의 비공개 칸에 보관)
   $("vMeta").textContent = [SHELVES[shelfOf(r)], r.totalPages && `${r.totalPages}쪽`, (minsOf(r) + bookMins(r)) && `${fmtMin(minsOf(r) + bookMins(r))} ${isFo(r) ? "들음" : "읽음"}`, !isFo(r) && `${pointsOf(r)}점`].filter(Boolean).join(" · ");
   $("vProgress").innerHTML = progressText(r)
@@ -2681,7 +2697,7 @@ $("pBody").addEventListener("click", (e) => {
   const b = postNow.topic?.books?.[Number(c.dataset.bk)]; if (!b) return;
   if (b.isbn) { openSheet(b.isbn, null, { info: true, title: b.title, author: b.by || "", cover: b.cover || "" }); return; }
   sheet = { isbn: "", book: null, existing: null, fo: null }; sheetMode(true);
-  $("sCat").textContent = "추천 도서"; $("sTitle").textContent = b.title; $("sAuthor").textContent = b.by ? `〈작가〉 ${b.by}` : "";
+  $("sCat").textContent = "추천 도서"; paintMid("sMid", b.title, b.by); $("sTitle").textContent = b.title; $("sAuthor").textContent = b.by ? `〈작가〉 ${b.by}` : "";
   $("sPages").textContent = ""; $("sDesc").textContent = ""; $("sMine").hidden = true;
   setImg($("sCover"), b.cover || ""); $("scanSheet").showModal();
   paintRates("", b.title);
@@ -3751,7 +3767,7 @@ $("tbList").addEventListener("click", async (e) => {
   const cover = r?.cover || TB_COVER[t + "|" + a] || "";
   if (isbn) { openSheet(isbn, null, { info: true, title: t, author: a, cover }); return; }
   sheet = { isbn: "", book: null, existing: null, fo: null }; sheetMode(true);
-  $("sCat").textContent = "교과서 수록도서"; $("sTitle").textContent = t; $("sAuthor").textContent = `〈작가〉 ${a}`;
+  $("sCat").textContent = "교과서 수록도서"; paintMid("sMid", t, a); $("sTitle").textContent = t; $("sAuthor").textContent = `〈작가〉 ${a}`;
   $("sPages").textContent = ""; $("sDesc").textContent = "책 소개를 찾지 못했어요"; $("sMine").hidden = true;
   setImg($("sCover"), cover); $("scanSheet").showModal();
   paintRates("", t);
@@ -3814,7 +3830,7 @@ $("snuList").addEventListener("click", (e) => {
   const isbn = r?.isbn || SNU_COVER[i]?.[2], cover = r?.cover || SNU_COVER[i]?.[0] || "";
   if (isbn) { openSheet(isbn, null, { info: true, title: t, author: a, cover, snu: i }); return; }
   sheet = { isbn: "", book: null, existing: null, fo: null }; sheetMode(true);
-  $("sCat").textContent = "서울대 추천도서"; $("sTitle").textContent = t; $("sAuthor").textContent = a ? `〈작가〉 ${a}` : "";
+  $("sCat").textContent = "서울대 추천도서"; paintMid("sMid", t, a); $("sTitle").textContent = t; $("sAuthor").textContent = a ? `〈작가〉 ${a}` : "";
   $("sPages").textContent = ""; $("sDesc").textContent = ""; $("sMine").hidden = true;
   setImg($("sCover"), cover); paintSnu(i); $("scanSheet").showModal();
   paintRates("", t);
@@ -3917,7 +3933,7 @@ $("usList").addEventListener("click", (e) => {
   const isbn = r?.isbn || US_COVER[i]?.[1], cover = r?.cover || US_COVER[i]?.[0] || "";
   if (isbn) { openSheet(isbn, null, { info: true, title: t, author: a, cover, us: i }); return; }
   sheet = { isbn: "", book: null, existing: null, fo: null }; sheetMode(true);
-  $("sCat").textContent = "미국 학교 추천"; $("sTitle").textContent = t; $("sAuthor").textContent = `〈작가〉 ${a}`;
+  $("sCat").textContent = "미국 학교 추천"; paintMid("sMid", t, a); $("sTitle").textContent = t; $("sAuthor").textContent = `〈작가〉 ${a}`;
   $("sPages").textContent = ""; $("sDesc").textContent = ""; $("sMine").hidden = true;
   setImg($("sCover"), cover); paintUs(i); $("scanSheet").showModal();
   paintRates("", t);

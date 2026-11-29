@@ -238,6 +238,7 @@
         <div>
           <h3 id="sTitle"></h3>
           <p id="sAuthor"></p>
+          <p class="mid-band" id="sMid" hidden>중등수준</p>
           <p id="sPages"></p>
           <button type="button" class="us-chip" id="sUs" hidden aria-label="미국 학교 추천 도서 · 눌러서 자세히"></button>
         </div>
@@ -268,6 +269,7 @@
             <input id="rAuthor" class="sub-input" placeholder="지은이" hidden />
             <button type="button" class="btn mini find-btn" id="rFind" hidden><span data-ico="search"></span> 제목으로 표지·쪽수 찾기</button>
             <p id="rMeta"></p>
+            <p class="mid-band" id="rMid" hidden>중등수준</p>
             <p class="r-intro" id="rIntro" hidden></p>
           </div>
         </div>
@@ -504,6 +506,7 @@
           <p id="vMeta"></p>
           <p id="vSeries" class="v-series"></p>
           <p id="vLevel" class="v-series"></p>
+          <p class="mid-band" id="vMid" hidden>중등수준</p>
         </div>
       </div>
       <div class="progress" id="vProgress"></div>
@@ -776,7 +779,7 @@
         <li>"○권을 가져올까요?"를 확인하고 저장</li>
       </ol>
       <details class="k-help" style="margin:0 0 8px;text-align:left">
-        <summary>알아 두면 좋아요</summary>
+        <summary style="color:var(--forest);font-weight:700;cursor:pointer">알아 두면 좋아요</summary>
         <ul style="margin:6px 0 0;padding-left:22px;line-height:1.6">
           <li>읽은 날짜, 쪽수, 횟수, 시리즈가 그대로 들어와요.</li>
           <li>평가는 별점으로 바뀌어요. 아주 재미있다 5 · 재미있다 4 · 보통이다 3 · 재미없다 2</li>
@@ -784,6 +787,7 @@
           <li>표지는 처음엔 비어 있어요.</li>
         </ul>
       </details>
+      <p class="k-help" style="margin:0 0 8px;text-align:left;color:#B95A26;font-weight:700">잠수네 책 단계는 저작권 문제로 본인에게만 보여요.</p>
       <label class="suju-pick" for="sujuFile"><span data-ico="upload"></span>엑셀 파일 고르기</label>
       <input type="file" id="sujuFile" accept=".xlsx" hidden />
       <p class="k-help" id="sujuFileName"></p>
