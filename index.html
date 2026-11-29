@@ -913,7 +913,7 @@
       </div>
       <input id="peTitle" class="title-input" maxlength="100" placeholder="제목" />
       <div class="rt-box">
-        <div class="rt-bar"><button type="button" class="rt-ic" id="pePhotoAdd" aria-label="사진 넣기" title="사진 넣기"><span data-ico="camera"></span></button><small id="pePhotoCount">0/10</small></div>
+        <div class="rt-bar"><button type="button" class="rt-ic" id="pePhotoAdd" aria-label="사진 넣기" title="사진 넣기"><span data-ico="camera"></span></button><button type="button" class="rt-ic" id="peBookAdd" aria-label="책 넣기" title="책 넣기"><span data-ico="book"></span></button><small id="pePhotoCount">0/10</small></div>
         <div class="rt" id="peRich"></div>
         <input type="file" id="pePhotoFile" accept="image/*" multiple hidden />
       </div>
@@ -927,7 +927,7 @@
   <!-- 게시판: 글감 고르기 -->
   <dialog id="topicDialog" class="page">
     <div class="page-in">
-      <div class="page-top"><button type="button" class="x-btn" id="tdClose" aria-label="닫기">✕</button><b>글감 붙이기</b><span></span></div>
+      <div class="page-top"><button type="button" class="x-btn" id="tdClose" aria-label="닫기">✕</button><b id="tdHead">글감 붙이기</b><span></span></div>
       <div class="seg small" id="tdType" role="radiogroup" aria-label="글감 종류">
         <button type="button" role="radio" data-t="book" aria-checked="true">책</button>
         <button type="button" role="radio" data-t="movie" aria-checked="false">영화</button>

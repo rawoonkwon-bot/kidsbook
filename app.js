@@ -2459,7 +2459,7 @@ function paintPost() {
   paintMeta();
   $("pTopic").innerHTML = p.topic?.title ? topicCardHtml(p.topic) : "";
   fillTopicImgs($("pTopic"));
-  $("pBody").innerHTML = richHtml(p.body, p.photos || [], "ph-row inl"); // 사진은 글 사이에 (예전 글은 맨 아래)
+  $("pBody").innerHTML = richHtml(p.body, p.photos || [], "ph-row inl", "rt-p", p.topic?.books || []); // 사진·책 카드는 글 사이에 (예전 글 사진은 맨 아래)
   fillPhotoRows($("pBody"));
   $("pRx").hidden = false;
   paintRx($("pLike"), $("pCmtGo"), p.nLikes, p.liked, p.comments.length);
@@ -2539,6 +2539,7 @@ $("pCSend").addEventListener("click", async () => {
 function actBtn(a, icon, label, on = false) { return `<button type="button" class="act-ic${on ? " on" : ""}" data-a="${a}" title="${label}" aria-label="${label}">${ico(icon)}</button>`; }
 // 글쓰기 · 고치기 — 사진은 글 쓰던 자리에 들어가요 (블로그처럼)
 let writing = null;
+const MAX_POST_BOOKS = 20; // 글 하나에 넣는 책 카드 수
 const pRich = makeRich($("peRich"), { placeholder: "내용을 적어 주세요", max: MAX_PHOTOS, onChange: (gone) => { if (gone?.file) URL.revokeObjectURL(gone.url); paintWPhotos(); } });
 function paintWPhotos() {
   const n = pRich.photos().length;
@@ -2555,7 +2556,7 @@ function openWrite(p = null) {
   let body = p?.body || "";
   const marks = body.split("\n").filter((l) => l.trim() === MARK).length;
   if (items.length > marks) body = [body.trim(), ...Array(items.length - marks).fill(MARK)].filter(Boolean).join("\n");
-  pRich.set(body, items);
+  pRich.set(body, items, (p?.topic?.books || []).map((b) => ({ ...b })));
   if (p?.photos?.length) sync.photoUrls(p.photos).then((urls) => { const m = new Map(p.photos.map((pa, i) => [pa, urls[i]])); items.forEach((x) => { if (x.path) x.url = m.get(x.path) || ""; }); pRich.refresh(); });
   const bd = p?.board || board;
   [...$("peBoard").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.b === bd)));
@@ -2576,6 +2577,22 @@ $("peClose").addEventListener("click", () => {
 });
 for (const ev of ["mousedown", "pointerdown"]) $("pePhotoAdd").addEventListener(ev, (e) => e.preventDefault()); // 글 쓰던 자리를 놓치지 않게
 $("pePhotoAdd").addEventListener("click", () => $("pePhotoFile").click());
+for (const ev of ["mousedown", "pointerdown"]) $("peBookAdd").addEventListener(ev, (e) => e.preventDefault());
+$("peBookAdd").addEventListener("click", () => {
+  if (pRich.books().length >= MAX_POST_BOOKS) { toast(`책은 ${MAX_POST_BOOKS}권까지 넣을 수 있어요`); return; }
+  openTopicPick("book");
+});
+// 글 속 책 카드를 누르면 책 소개 + 읽은 친구들 별점
+$("pBody").addEventListener("click", (e) => {
+  const c = e.target.closest(".bk-card"); if (!c || !postNow) return;
+  const b = postNow.topic?.books?.[Number(c.dataset.bk)]; if (!b) return;
+  if (b.isbn) { openSheet(b.isbn, null, { info: true, title: b.title, author: b.by || "", cover: b.cover || "" }); return; }
+  sheet = { isbn: "", book: null, existing: null, fo: null }; sheetMode(true);
+  $("sCat").textContent = "추천 도서"; $("sTitle").textContent = b.title; $("sAuthor").textContent = b.by ? `〈작가〉 ${b.by}` : "";
+  $("sPages").textContent = ""; $("sDesc").textContent = ""; $("sMine").hidden = true;
+  setImg($("sCover"), b.cover || ""); $("scanSheet").showModal();
+  paintRates("", b.title);
+});
 $("pePhotoFile").addEventListener("change", () => {
   const files = pickImages($("pePhotoFile"));
   const room = MAX_PHOTOS - pRich.photos().length;
@@ -2605,6 +2622,9 @@ $("peSave").addEventListener("click", async () => {
     }
     const oldTp = writing?.topic?.photo;
     if (oldTp && oldTp !== topic?.photo) removed.push(oldTp);
+    // 글 사이에 넣은 책 카드: topic.books 에 쓴 순서대로
+    const bks = (rich.books || []).slice(0, MAX_POST_BOOKS).map((b) => { const o = { title: String(b.title || "").slice(0, 200) }; for (const k of ["by", "pub", "cover", "isbn"]) if (b[k]) o[k] = String(b[k]).slice(0, 300); return o; });
+    if (bks.length) topic = { ...(topic || {}), books: bks };
     const id = await sync.savePost({ id: writing?.id, board: bd, title, body, photos: paths, topic });
     if (wTopic?.url) URL.revokeObjectURL(wTopic.url);
     wTopic = null;
@@ -2645,9 +2665,11 @@ $("peTopic").addEventListener("click", (e) => {
   if (e.target.closest("#peTopicRm")) { if (wTopic?.url) URL.revokeObjectURL(wTopic.url); wTopic = null; paintWTopic(); return; }
   if (e.target.closest("#peTopicAdd") || e.target.closest(".topic-card")) openTopicPick();
 });
-let tdType = "book", tdFile = null, tdItems = [];
-function openTopicPick() {
-  tdType = wTopic ? tType(wTopic) : "book"; tdFile = null;
+let tdType = "book", tdFile = null, tdItems = [], tdFor = "topic"; // tdFor: "topic" 글감 / "book" 글 사이 책 카드
+function openTopicPick(forWhat = "topic") {
+  tdFor = forWhat;
+  $("tdType").hidden = tdFor === "book"; $("tdHead").textContent = tdFor === "book" ? "책 넣기" : "글감 붙이기";
+  tdType = tdFor === "book" ? "book" : wTopic ? tType(wTopic) : "book"; tdFile = null;
   $("tdTitle").value = wTopic && tdType !== "book" ? wTopic.title : "";
   $("tdQ").value = "";
   paintTd();
@@ -2662,7 +2684,7 @@ function myBooks() {
   const q = $("tdQ").value.trim().toLowerCase();
   const seen = new Set();
   tdItems = allRecords.filter((r) => r.title && (!q || r.title.toLowerCase().includes(q)) && !seen.has(r.title) && seen.add(r.title))
-    .slice(0, 40).map((r) => ({ title: r.title, cover: r.cover || "", by: r.authors || "" }));
+    .slice(0, 40).map((r) => ({ title: r.title, cover: r.cover || "", by: r.authors || "", pub: r.publisher || "", isbn: r.isbn || "" }));
   $("tdHelp").textContent = "내 책장에 있는 책이에요. 없으면 제목을 적고 찾기를 눌러요.";
   paintTdList();
 }
@@ -2682,7 +2704,7 @@ $("tdFind").addEventListener("click", async () => {
   try {
     const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
     const found = r.ok ? (await r.json()).results || [] : [];
-    tdItems = found.map((b) => ({ title: b.title, cover: b.cover || "", by: (b.authors || []).join(", ") }));
+    tdItems = found.map((b) => ({ title: b.title, cover: b.cover || "", by: (b.authors || []).join(", "), pub: b.publisher || "", isbn: b.isbn || "" }));
     $("tdHelp").textContent = "찾은 책이에요. 맞는 책을 골라 주세요.";
     if (!tdItems.length) tdItems = [{ title: q, cover: "", by: "" }];
     paintTdList();
@@ -2691,6 +2713,7 @@ $("tdFind").addEventListener("click", async () => {
 $("tdList").addEventListener("click", (e) => {
   const b = e.target.closest("[data-i]"); if (!b) return;
   const it = tdItems[Number(b.dataset.i)];
+  if (tdFor === "book") { pRich.insertBook({ title: it.title, ...(it.by ? { by: it.by } : {}), ...(it.pub ? { pub: it.pub } : {}), ...(it.cover ? { cover: it.cover } : {}), ...(it.isbn ? { isbn: it.isbn } : {}) }); $("topicDialog").close(); return; }
   if (wTopic?.url) URL.revokeObjectURL(wTopic.url);
   wTopic = { type: "book", title: it.title, ...(it.cover ? { cover: it.cover } : {}), ...(it.by ? { by: it.by } : {}) };
   $("topicDialog").close(); paintWTopic();
