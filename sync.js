@@ -373,13 +373,16 @@ export async function markTutorialSeen() {
   if (profile) profile.tu_seen = true;
 }
 const cnt = (x) => (Array.isArray(x) ? x[0]?.count || 0 : 0);
+// 하트 개수는 서버가 세어 준 숫자(like_count)만 받아요. 누가 눌렀는지는 글 주인만 읽을 수 있어요 (예전 방식은 예비)
+async function withLikes(run) { let r = await run("like_count"); if (r.error) r = await run("likes(count)"); return r; }
+const nLike = (p) => (typeof p.like_count === "number" ? p.like_count : cnt(p.likes));
 export async function listPosts(board) {
   const c = await client();
-  const { data, error } = await c.from("posts")
-    .select("id, board, title, pinned, views, topic, created_at, user_id, profiles(nick, face), comments(count), likes(count)")
-    .eq("board", board).order("pinned", { ascending: false }).order("created_at", { ascending: false }).limit(60);
+  const { data, error } = await withLikes((lc) => c.from("posts")
+    .select(`id, board, title, pinned, views, topic, created_at, user_id, profiles(nick, face), comments(count), ${lc}`)
+    .eq("board", board).order("pinned", { ascending: false }).order("created_at", { ascending: false }).limit(60));
   if (error) throw error;
-  return (data || []).map((p) => ({ ...p, nick: p.profiles?.nick || "(알 수 없음)", face: p.profiles?.face || null, nComments: cnt(p.comments), nLikes: cnt(p.likes) }));
+  return (data || []).map((p) => ({ ...p, nick: p.profiles?.nick || "(알 수 없음)", face: p.profiles?.face || null, nComments: cnt(p.comments), nLikes: nLike(p) }));
 }
 // 게시판마다 남이 올린 가장 최근 글의 시각 (새 글 표시용)
 export async function boardNews() {
@@ -393,13 +396,13 @@ export async function boardNews() {
 export async function getPost(id) {
   const c = await client();
   const [{ data: post, error }, { data: comments }, { data: mine }] = await Promise.all([
-    c.from("posts").select("id, board, title, body, photos, pinned, views, topic, created_at, updated_at, user_id, profiles(nick, face), likes(count)").eq("id", id).maybeSingle(),
+    withLikes((lc) => c.from("posts").select(`id, board, title, body, photos, pinned, views, topic, created_at, updated_at, user_id, profiles(nick, face), ${lc}`).eq("id", id).maybeSingle()),
     c.from("comments").select("id, parent_id, body, created_at, user_id, profiles(nick, face)").eq("post_id", id).order("created_at"),
     c.from("likes").select("post_id").eq("post_id", id).eq("user_id", user.id).maybeSingle(),
   ]);
   if (error) throw error;
   if (!post) return null;
-  return { ...post, nick: post.profiles?.nick || "(알 수 없음)", face: post.profiles?.face || null, nLikes: cnt(post.likes), liked: !!mine,
+  return { ...post, nick: post.profiles?.nick || "(알 수 없음)", face: post.profiles?.face || null, nLikes: nLike(post), liked: !!mine,
     comments: (comments || []).map((x) => ({ ...x, nick: x.profiles?.nick || "(알 수 없음)", face: x.profiles?.face || null })) };
 }
 export async function savePost({ id, board, title, body, photos, topic = null }) {
@@ -455,11 +458,11 @@ export async function bumpView(id) {
 export async function listPopular(n = 6) {
   const c = await client();
   const since = new Date(Date.now() - 14 * 86400000).toISOString();
-  const { data, error } = await c.from("posts")
-    .select("id, board, title, body, photos, topic, views, created_at, user_id, profiles(nick, face), comments(count), likes(count)")
-    .gte("created_at", since).order("created_at", { ascending: false }).limit(200);
+  const { data, error } = await withLikes((lc) => c.from("posts")
+    .select(`id, board, title, body, photos, topic, views, created_at, user_id, profiles(nick, face), comments(count), ${lc}`)
+    .gte("created_at", since).order("created_at", { ascending: false }).limit(200));
   if (error) throw error;
-  return (data || []).map((p) => ({ ...p, nick: p.profiles?.nick || "(알 수 없음)", face: p.profiles?.face || null, nComments: cnt(p.comments), nLikes: cnt(p.likes) }))
+  return (data || []).map((p) => ({ ...p, nick: p.profiles?.nick || "(알 수 없음)", face: p.profiles?.face || null, nComments: cnt(p.comments), nLikes: nLike(p) }))
     .map((p) => ({ ...p, score: p.nLikes * 3 + p.nComments * 2 + (p.views || 0) }))
     .filter((p) => p.score > 0)
     .sort((a, b) => b.score - a.score || b.created_at.localeCompare(a.created_at)).slice(0, n);
@@ -545,11 +548,11 @@ export async function getBlog(id) {
   const { data, error } = await c.from("blogs").select(BLOG_COLS + ", profiles(nick, face)").eq("id", id).maybeSingle();
   if (error) throw error;
   if (!data) return null;
-  const [{ count }, { data: mine }] = await Promise.all([
-    c.from("blog_likes").select("blog_id", { count: "exact", head: true }).eq("blog_id", id),
+  const [lc, { data: mine }] = await Promise.all([
+    c.from("blogs").select("like_count").eq("id", id).maybeSingle().then((r) => (r.error ? c.from("blog_likes").select("blog_id", { count: "exact", head: true }).eq("blog_id", id).then((o) => o.count || 0) : r.data?.like_count || 0)),
     c.from("blog_likes").select("blog_id").eq("blog_id", id).eq("user_id", user.id).maybeSingle(),
-  ]).catch(() => [{ count: 0 }, { data: null }]);
-  return { ...data, nick: data.profiles?.nick || "(알 수 없음)", face: data.profiles?.face || null, nLikes: count || 0, liked: !!mine };
+  ]).catch(() => [0, { data: null }]);
+  return { ...data, nick: data.profiles?.nick || "(알 수 없음)", face: data.profiles?.face || null, nLikes: lc || 0, liked: !!mine };
 }
 export async function likeBlog(id, on) {
   const c = await client();
@@ -715,14 +718,29 @@ export async function recReacts(owner, ids) {
   const out = new Map(ids.map((id) => [id, { n: 0, mine: false, c: 0 }]));
   if (!ids.length) return out;
   const c = await client();
-  const [{ data: ls, error }, { data: cs }] = await Promise.all([
-    c.from("rec_likes").select("rec_id, user_id").eq("owner", owner).in("rec_id", ids),
+  const [ls, { data: cs }] = await Promise.all([
+    c.rpc("rec_like_counts", { p_owner: owner, p_ids: ids }).then((r) => (r.error ? c.from("rec_likes").select("rec_id, user_id").eq("owner", owner).in("rec_id", ids) : r)),
     c.from("rec_comments").select("rec_id").eq("owner", owner).in("rec_id", ids),
   ]);
-  if (error) throw error;
-  for (const l of ls || []) { const o = out.get(l.rec_id); if (o) { o.n++; if (l.user_id === user?.id) o.mine = true; } }
+  if (ls.error) throw ls.error;
+  for (const l of ls.data || []) { const o = out.get(l.rec_id); if (!o) continue; if (typeof l.n === "number") { o.n = l.n; o.mine = !!l.mine; } else { o.n++; if (l.user_id === user?.id) o.mine = true; } }
   for (const x of cs || []) { const o = out.get(x.rec_id); if (o) o.c++; }
   return out;
+}
+// 하트를 누른 회원 (글·기록 주인에게만 읽혀요) → [{ user_id, nick, face }]
+export async function likers(kind, id, owner = null) {
+  const c = await client();
+  const q = kind === "post" ? c.from("likes").select("user_id").eq("post_id", id)
+    : kind === "blog" ? c.from("blog_likes").select("user_id").eq("blog_id", id)
+    : c.from("rec_likes").select("user_id").eq("owner", owner).eq("rec_id", id).order("created_at", { ascending: false });
+  const { data, error } = await q.limit(200);
+  if (error) throw error;
+  const ids = [...new Set((data || []).map((x) => x.user_id))];
+  if (!ids.length) return [];
+  const { data: ps, error: e2 } = await c.from("profiles").select("user_id, nick, face").in("user_id", ids);
+  if (e2) throw e2;
+  const pm = new Map((ps || []).map((p) => [p.user_id, p]));
+  return ids.filter((u) => pm.has(u)).map((u) => ({ user_id: u, nick: pm.get(u).nick, face: pm.get(u).face || null }));
 }
 export async function likeRec(owner, recId, on) {
   const c = await client();

@@ -1661,3 +1661,13 @@ i.lk .ico { width: 13px; height: 13px; }
 .kb-tile div.kb-cv { padding: 6px; font-size: 11px; line-height: 1.35; color: var(--muted); text-align: left; word-break: break-all; }
 .kb-tile:active { transform: scale(.96); }
 .kb-all { display: block; margin: 4px 0 0 auto; }
+
+/* 하트를 누른 회원 말풍선 (글·기록 주인에게만) */
+.rx-chev { font-style: normal; font-size: 11px; opacity: .6; margin-left: -2px; }
+.who-bub { position: relative; width: fit-content; max-width: 100%; flex-basis: 100%; margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; background: #FCE9E6; color: #8A2F27; font-size: 13px; line-height: 1.6; text-align: left; }
+.who-bub[hidden] { display: none; }
+.who-bub::before { content: ""; position: absolute; top: -5px; left: 8px; width: 10px; height: 10px; background: inherit; transform: rotate(45deg); }
+.who-bub button { border: 0; background: none; padding: 0; font: inherit; color: inherit; font-weight: 700; cursor: pointer; }
+.who-bub i { font-style: normal; opacity: .6; }
+.who-bub .who-more { font-weight: 500; text-decoration: underline; margin-left: 6px; }
+.who-bub .muted { color: inherit; opacity: .7; }

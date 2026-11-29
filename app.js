@@ -2584,7 +2584,8 @@ function paintPost() {
   fillPhotoRows($("pBody"));
   $("pFiles").innerHTML = (p.topic?.files || []).map((f, i) => `<li><button type="button" class="file-dl" data-i="${i}">${ico("download")}<b>${esc(f.name)}</b><small>${fmtSize(f.size)}</small></button></li>`).join("");
   $("pRx").hidden = false;
-  paintRx($("pLike"), $("pCmtGo"), p.nLikes, p.liked, p.comments.length);
+  paintRx($("pLike"), $("pCmtGo"), p.nLikes, p.liked, p.comments.length, mine);
+  if ($("pWho").dataset.id !== p.id || !mine) { $("pWho").hidden = true; $("pWho").dataset.id = p.id; }
   $("pActions").innerHTML = [
     adm ? actBtn("pin", "pin", p.pinned ? "공지 풀기" : "공지로 고정", p.pinned) : "",
     mine ? actBtn("edit", "pencil", "고치기") : "",
@@ -2619,6 +2620,7 @@ $("postView").addEventListener("close", () => { if (!boardLoaded) renderBoard();
 $("pCmtGo").addEventListener("click", () => { $("pCIn").scrollIntoView({ block: "center", behavior: "smooth" }); setTimeout(() => $("pCIn").focus(), 250); });
 $("pLike").addEventListener("click", async () => {
   const p = postNow; if (!p) return;
+  if (p.user_id === sync.myId()) { if (p.nLikes) toggleWho($("pWho"), "post", p.id); return; } // 내 글: 누가 눌렀는지 펼치기
   const on = !p.liked;
   p.liked = on; p.nLikes = Math.max(0, (p.nLikes || 0) + (on ? 1 : -1)); paintPost();
   try { await sync.toggleLike(p.id, on); boardLoaded = ""; }
@@ -3330,7 +3332,8 @@ function paintBlogPost() {
   // 댓글은 공개 글에만
   $("bvCmtWrap").hidden = !b.is_public;
   $("bvRx").hidden = !b.is_public || !sync.myId();
-  paintRx($("bvLike"), $("bvCmtGo"), b.nLikes, b.liked, b.nCmts);
+  paintRx($("bvLike"), $("bvCmtGo"), b.nLikes, b.liked, b.nCmts, b.user_id === sync.myId());
+  if ($("bvWho").dataset.id !== b.id || b.user_id !== sync.myId()) { $("bvWho").hidden = true; $("bvWho").dataset.id = b.id; }
   $("bvComments").innerHTML = ""; $("bvCnt").textContent = ""; setReTo("bv", null);
   if (b.is_public) loadBlogCmts();
 }
@@ -3341,7 +3344,7 @@ async function loadBlogCmts() {
     if (blogNow?.id !== b.id) return;
     const me = sync.myId(), owner = b.user_id === me, adm = sync.amAdmin();
     $("bvCnt").textContent = list.length || "";
-    b.nCmts = list.length; paintRx($("bvLike"), $("bvCmtGo"), b.nLikes, b.liked, b.nCmts);
+    b.nCmts = list.length; paintRx($("bvLike"), $("bvCmtGo"), b.nLikes, b.liked, b.nCmts, b.user_id === sync.myId());
     $("bvComments").innerHTML = cmtTree(list, (c) => c.user_id === me || owner || adm, !adm);
   } catch { $("bvComments").innerHTML = `<li class="muted">댓글을 불러오지 못했어요</li>`; }
 }
@@ -4025,12 +4028,30 @@ import("./us.js").then((m) => { usLoaded(m); try { render(); } catch {} }).catch
 // ---------- 하트 · 댓글 (인스타처럼 간결한 기호) ----------
 function HEART_() { return `<svg class="rx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3s-7.6-4.5-9.4-9.1C1.4 8 3.5 4.4 7.1 4.4c2.1 0 3.7 1.1 4.9 2.9 1.2-1.8 2.8-2.9 4.9-2.9 3.6 0 5.7 3.6 4.5 6.8-1.8 4.6-9.4 9.1-9.4 9.1z"/></svg>`; }
 function BUBBLE_() { return `<svg class="rx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.3 16.9A9 9 0 1 1 7.1 19.7L2.6 21.4Z"/></svg>`; }
-function paintRx(likeBtn, cmtBtn, n, liked, c) {
+// own: 내 글·내 기록 → 하트를 누르면 누가 눌렀는지 펼쳐져요 (숫자 옆 작은 화살표)
+function paintRx(likeBtn, cmtBtn, n, liked, c, own = false) {
   likeBtn.classList.toggle("on", !!liked);
-  likeBtn.innerHTML = `${HEART_()}${n ? `<span>${n}</span>` : ""}`;
+  likeBtn.innerHTML = `${HEART_()}${n ? `<span>${n}</span>${own ? `<i class="rx-chev">▾</i>` : ""}` : ""}`;
   likeBtn.setAttribute("aria-label", `좋아요${n ? ` ${n}` : ""}`);
   if (cmtBtn) { cmtBtn.innerHTML = `${BUBBLE_()}${c ? `<span>${c}</span>` : ""}`; cmtBtn.setAttribute("aria-label", `댓글${c ? ` ${c}` : ""}`); }
 }
+// 하트를 누른 회원 말풍선 (주인에게만): 별명을 누르면 그 집으로
+const WHO_SHOW = 5;
+function whoHtml(list, all) {
+  const show = all ? list : list.slice(0, WHO_SHOW);
+  return show.map((m) => `<button type="button" class="who-n" data-u="${esc(m.user_id)}">${esc(m.nick)}</button>`).join(`<i> · </i>`)
+    + (list.length > show.length ? `<button type="button" class="who-more">외 ${list.length - show.length}명</button>` : "");
+}
+async function toggleWho(box, kind, id, owner = null) {
+  if (!box.hidden) { box.hidden = true; return; }
+  box.hidden = false; box.innerHTML = `<span class="muted">불러오는 중…</span>`;
+  try { const list = await sync.likers(kind, id, owner); box._list = list; box.innerHTML = list.length ? whoHtml(list, false) : `<span class="muted">아직 없어요</span>`; }
+  catch { box.innerHTML = `<span class="muted">불러오지 못했어요</span>`; }
+}
+document.addEventListener("click", (e) => {
+  const n = e.target.closest(".who-bub .who-n"); if (n) { openMom(n.dataset.u); return; }
+  const m = e.target.closest(".who-bub .who-more"); if (m) { const b = m.closest(".who-bub"); b.innerHTML = whoHtml(b._list || [], true); }
+});
 // 포트폴리오 기록 하나하나: 구경 중이면 그 집, 아니면 내 것 (로그인했을 때만)
 function rxOwner() { return !sync.myId() || AUTH.offline ? null : PEEK ? PEEK_UID || null : sync.myId(); }
 function rxSlot(id, title, cls = "") { return rxOwner() ? `<div class="rx ${cls}" data-rx="${esc(id)}" data-t="${esc(String(title || "").slice(0, 200))}"><button type="button" class="rx-like">${HEART_()}</button><button type="button" class="rx-cmt">${BUBBLE_()}</button></div>` : ""; }
@@ -4043,13 +4064,19 @@ async function fillReacts(root) {
     for (const el of els) {
       const v = m.get(el.dataset.rx); if (!v || !el.isConnected) continue;
       rxState.set(el.dataset.rx, v);
-      paintRx(el.querySelector(".rx-like"), el.querySelector(".rx-cmt"), v.n, v.mine, v.c);
+      paintRx(el.querySelector(".rx-like"), el.querySelector(".rx-cmt"), v.n, v.mine, v.c, owner === sync.myId());
     }
   } catch { /* 하트 · 댓글 수는 다음에 */ }
 }
 async function rxClick(btn) {
   const el = btn.closest("[data-rx]"), id = el.dataset.rx, owner = rxOwner(); if (!owner) return;
   if (btn.classList.contains("rx-cmt")) { openRc(owner, id, el.dataset.t); return; }
+  if (owner === sync.myId()) { // 내 기록: 누가 눌렀는지 펼치기
+    if (!rxState.get(id)?.n) return;
+    let box = el.nextElementSibling;
+    if (!box?.classList.contains("who-bub")) { box = document.createElement("div"); box.className = "who-bub"; box.hidden = true; el.after(box); }
+    toggleWho(box, "rec", id, owner); return;
+  }
   if (!sync.myNick()) { toast("하트를 누르려면 엄마 별명을 먼저 정해 주세요"); openNick(false); return; }
   const v = rxState.get(id) || { n: 0, mine: false, c: 0 }, on = !v.mine;
   v.mine = on; v.n = Math.max(0, v.n + (on ? 1 : -1)); rxState.set(id, v);
@@ -4075,7 +4102,7 @@ async function paintRc() {
     const me = sync.myId();
     $("rcList").innerHTML = list.map((c) => `<li><div><button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button><small>${ago(c.created_at)}</small>${c.user_id === me || r.owner === me || sync.amAdmin() ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : ""}</div><p>${esc(c.body)}</p></li>`).join("")
       || `<li class="muted">첫 댓글을 남겨 보세요</li>`;
-    const v = rxState.get(r.recId); if (v) { v.c = list.length; const el = document.querySelector(`#diList [data-rx="${CSS.escape(r.recId)}"]`); if (el) paintRx(el.querySelector(".rx-like"), el.querySelector(".rx-cmt"), v.n, v.mine, v.c); }
+    const v = rxState.get(r.recId); if (v) { v.c = list.length; const el = document.querySelector(`#diList [data-rx="${CSS.escape(r.recId)}"]`); if (el) paintRx(el.querySelector(".rx-like"), el.querySelector(".rx-cmt"), v.n, v.mine, v.c, r.owner === sync.myId()); }
   } catch { $("rcList").innerHTML = `<li class="muted">댓글을 불러오지 못했어요. 이 집이 책장을 나만 보기로 바꿨을 수 있어요</li>`; }
 }
 $("rcSend").addEventListener("click", async () => {
@@ -4094,6 +4121,7 @@ $("rcList").addEventListener("click", async (e) => {
 $("bvCmtGo").addEventListener("click", () => { $("bvCIn").scrollIntoView({ block: "center", behavior: "smooth" }); setTimeout(() => $("bvCIn").focus(), 250); });
 $("bvLike").addEventListener("click", async () => {
   const b = blogNow; if (!b) return;
+  if (b.user_id === sync.myId()) { if (b.nLikes) toggleWho($("bvWho"), "blog", b.id); return; } // 내 글: 누가 눌렀는지 펼치기
   if (!sync.myNick()) { toast("하트를 누르려면 엄마 별명을 먼저 정해 주세요"); openNick(false); return; }
   const on = !b.liked;
   b.liked = on; b.nLikes = Math.max(0, (b.nLikes || 0) + (on ? 1 : -1)); paintRx($("bvLike"), $("bvCmtGo"), b.nLikes, b.liked, b.nCmts);
