@@ -2112,6 +2112,7 @@ function exitPeek() {
   PEEK = null; PEEK_UID = null; store = localStore; mem.clear();
   loadState();
   document.body.classList.remove("peek"); $("peekBar").hidden = true;
+  popAt = 0; nbAt = 0; // 구경하는 동안 숨겼던 홈의 인기글·요즘 책 읽는 집을 돌아오면 바로 다시 그림
   renderKids(); render(); go("stats");
 }
 $("peekBack").addEventListener("click", exitPeek);
