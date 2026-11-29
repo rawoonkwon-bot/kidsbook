@@ -75,7 +75,7 @@ async function pushNow() {
   const startEdits = edits;
   const local = readLocal();
   const secrets = (local.journal || []).filter(isSecret);
-  const pub = { ...local, journal: (local.journal || []).filter((j) => !isSecret(j)) };
+  const pub = { ...local, records: (local.records || []).map(({ srcLevel, ...r }) => r), journal: (local.journal || []).filter((j) => !isSecret(j)) };
   const { error: e2 } = await sb.from("userprivate").upsert({ user_id: user.id, data: { journal: secrets } }, { onConflict: "user_id" });
   if (e2) throw e2;
   const { data, error } = await sb.from("userdata").upsert({ user_id: user.id, data: pub }, { onConflict: "user_id" })
