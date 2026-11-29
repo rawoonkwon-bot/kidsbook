@@ -1649,3 +1649,15 @@ i.lk .ico { width: 13px; height: 13px; }
 .tg.tb.m { background: #E2ECF7; color: #24558A; }
 .tg.tb.h { background: #ECE4F5; color: #5E3A8A; }
 .tg.mid { background: #FFE08A; color: #6B4300; white-space: normal; }
+
+/* 다른 집 블로그: 아이 책 미리 보기 (한글책·영어책 한 줄씩) */
+.blog .browse .kid.on { background: var(--forest); color: #F3EFE6; box-shadow: none; }
+.kb-lab { margin: 12px 0 6px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.kb-lab small { font-weight: 500; }
+.kb-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; margin: 0 -2px; scrollbar-width: none; }
+.kb-row::-webkit-scrollbar { display: none; }
+.kb-tile { flex: none; width: 72px; padding: 0; border: 0; background: none; cursor: pointer; }
+.kb-tile .kb-cv { display: block; width: 72px; height: 104px; object-fit: cover; border-radius: 8px; background: var(--pt); box-sizing: border-box; overflow: hidden; }
+.kb-tile div.kb-cv { padding: 6px; font-size: 11px; line-height: 1.35; color: var(--muted); text-align: left; word-break: break-all; }
+.kb-tile:active { transform: scale(.96); }
+.kb-all { display: block; margin: 4px 0 0 auto; }

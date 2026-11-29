@@ -2996,12 +2996,27 @@ function catChips(st) {
   if (cnt.get(NOCAT) && st.cats.length) rows.push(chip(NOCAT, "미분류", cnt.get(NOCAT)));
   return rows.join("");
 }
+// 다른 집 블로그: 고른 아이의 책을 바로 보여 줌 (한글책·영어책 한 줄씩, 최근 읽은 순) → 「책장 전체 보기」는 구경 화면
+const KID_ROW = 12;
+function kidRecs(st, kl, kid) { return (st.data?.records || []).filter((r) => r.kid === kid || (!r.kid && kid === kl[0]?.id)); }
+function kidShelfHtml(st, kl, kid) {
+  if (!kid) return "";
+  const recs = kidRecs(st, kl, kid);
+  const row = (key) => {
+    const items = recs.filter((r) => shelfOf(r) === key).sort(byLastDay);
+    return items.length ? `<p class="kb-lab">${SHELVES[key]} <small>${items.length}</small></p><div class="kb-row">${items.slice(0, KID_ROW).map((r) =>
+      `<button type="button" class="kb-tile" data-act="kbook" data-r="${esc(r.id)}" title="${esc(r.title)}">${imgOr(r.cover, r.title, "kb-cv")}</button>`).join("")}</div>` : "";
+  };
+  const body = row("ko") + row("en");
+  return (body || `<p class="muted bl-msg sm">아직 기록한 책이 없어요.</p>`) + `<button type="button" class="link-btn kb-all" data-act="kid" data-k="${esc(kid)}">책장 전체 보기 ›</button>`;
+}
 function paintBlog(root, st) {
   if (!st) { root.innerHTML = `<p class="muted bl-msg">불러오는 중…</p>`; return; }
   const tops = blogTops(st), tags = blogTags(st);
   const n = (t) => tops.filter((x) => tType(x.topic) === t).length;
   const pop = [...st.list].filter((b) => b.views > 0).sort((a, b) => b.views - a.views).slice(0, 6);
   const kl = st.me ? [] : st.data?.kids || [];
+  const kidSel = kl.some((k) => k.id === st.kid) ? st.kid : kl[0]?.id; // 먼저 보여 줄 아이 (이름을 누르면 바뀜)
   const nb = follows.has(st.uid);
   if (st.cat && st.cat !== NOCAT && !st.cats.some((c) => c.id === st.cat)) st.cat = "";
   const shown = st.cat ? st.list.filter((b) => catOf(st, b) === st.cat) : st.list;
@@ -3010,8 +3025,8 @@ function paintBlog(root, st) {
       ${st.me ? `<button type="button" class="pt-btn" data-act="write" aria-label="글쓰기" title="글쓰기">${ico("pencil")}</button>` : `<button type="button" class="follow-btn${nb ? " on" : ""}" data-act="follow">${nb ? "이웃 ✓" : "＋ 이웃 추가"}</button>`}</div>
     <section class="gb-sec">${gbPreview(st)}</section>
     ${st.me ? "" : `<section><h3 class="sec-title">아이 책장</h3><div class="browse">${kl.length
-      ? kl.map((k) => `<button type="button" class="kid" data-act="kid" data-k="${esc(k.id)}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("")
-      : `<small class="muted">${st.data ? "아직 등록한 아이가 없어요." : "책장을 나만 보기로 해 둔 집이에요."}</small>`}</div></section>`}
+      ? kl.map((k) => `<button type="button" class="kid${k.id === kidSel ? " on" : ""}" data-act="kidpick" data-k="${esc(k.id)}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("")
+      : `<small class="muted">${st.data ? "아직 등록한 아이가 없어요." : "책장을 나만 보기로 해 둔 집이에요."}</small>`}</div>${kidShelfHtml(st, kl, kidSel)}</section>`}
     ${st.cats.length || st.me ? `<section><div class="pop-head"><h3 class="sec-title">카테고리</h3>${st.me ? `<button type="button" class="link-btn" data-act="cats">${ico("pencil")} 편집</button>` : ""}</div>
       ${st.cats.length ? `<div class="bl-cats">${catChips(st)}</div>` : `<p class="muted bl-msg sm">카테고리를 만들어 글을 나눠 보세요. 예: 그림책 · 영어 원서 · 도서관 나들이</p>`}</section>` : ""}
     ${tops.length && !st.cat ? `<section><div class="pop-head"><h3 class="sec-title">글감</h3><button type="button" class="link-btn" data-act="topics" data-t="all">전체보기 ›</button></div>
@@ -3160,6 +3175,16 @@ async function blogAct(e, st, root) {
   else if (a === "guest") openGuest(st);
   else if (a === "topics") openGrid(st, { mode: "topic", type: b.dataset.t });
   else if (a === "tag") openGrid(st, { mode: "tag", tag: b.dataset.tag });
+  else if (a === "kidpick") { st.kid = b.dataset.k; paintBlog(root, st); }
+  else if (a === "kbook") {
+    const r = (st.data?.records || []).find((x) => x.id === b.dataset.r); if (!r) return;
+    if (r.isbn) { openSheet(r.isbn, null, { info: true, title: r.title, author: r.authors || "", cover: r.cover || "" }); return; }
+    sheet = { isbn: "", book: null, existing: null, fo: null }; sheetMode(true);
+    $("sCat").textContent = "책 정보"; paintMid("sMid", r.title, r.authors); $("sTitle").textContent = r.title; $("sAuthor").textContent = r.authors ? `〈작가〉 ${r.authors}` : "";
+    $("sPages").textContent = ""; $("sDesc").textContent = ""; $("sMine").hidden = true;
+    setImg($("sCover"), r.cover || ""); $("scanSheet").showModal();
+    paintRates("", r.title);
+  }
   else if (a === "kid") {
     const { data } = st;
     for (const id of ["topicsPage", "postView", "blogView", "momPage"]) if ($(id).open) $(id).close();
