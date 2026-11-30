@@ -742,6 +742,7 @@
       <button type="button" class="set-row" id="setCats"><span class="si" data-ico="folder"></span><span class="st"><b>포트폴리오 카테고리 편집</b><small>이름 · 아이콘 · 순서 · 숨기기 · 추가</small></span><span>›</span></button>
       <button type="button" class="set-row" id="setExport"><span class="si" data-ico="download"></span><span class="st"><b>내 기록 모두 내려받기</b><small id="lastExport">모든 자녀의 기록을 파일 하나(ZIP)로 저장해요</small></span><span>›</span></button>
       <button type="button" class="set-row" id="setSuju"><span class="si" data-ico="upload"></span><span class="st"><b>잠수네 기록 가져오기</b><small>잠수네 엑셀(.xlsx) 파일의 책 기록을 아이 기록으로 옮겨요</small></span><span>›</span></button>
+      <button type="button" class="set-row" id="setJin"><span class="si" data-ico="upload"></span><span class="st"><b>잠수네 진행글 가져오기</b><small>진행글 PDF를 내 블로그 글로 옮겨요</small></span><span>›</span></button>
       <button type="button" class="set-row" id="setImport"><span class="si" data-ico="upload"></span><span class="st"><b>기록 파일 다시 올리기</b><small>내려받은 파일(.zip 또는 .json)로 복원해요</small></span><span>›</span></button>
       <p class="set-note" id="acctEmail"></p>
       <p class="set-note">흘려듣기 영상 정보·포스터: TMDB (The Movie Database)<br>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
@@ -797,6 +798,37 @@
       <div class="row">
         <button class="btn ghost" value="cancel">취소</button>
         <button type="button" class="btn dark" id="sujuSave" disabled>저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 잠수네 진행글 PDF 가져오기 -->
+  <dialog id="jinDialog">
+    <form method="dialog" class="sheet">
+      <h3>잠수네 진행글 가져오기</h3>
+      <ol class="k-help" style="margin:0 0 8px;padding-left:22px;text-align:left;line-height:1.6">
+        <li>잠수네에서 내 진행글을 PDF로 저장</li>
+        <li>아래에서 PDF 고르기 (여러 개 가능)</li>
+        <li>제목과 분류를 확인하고 블로그에 올리기</li>
+      </ol>
+      <details class="k-help" style="margin:0 0 8px;text-align:left">
+        <summary style="color:var(--forest);font-weight:700;cursor:pointer">알아 두면 좋아요</summary>
+        <ul style="margin:6px 0 0;padding-left:22px;line-height:1.6">
+          <li>글과 사진은 원래 자리대로 들어와요.</li>
+          <li>책 그림은 한글책 · 영어책 · 집중듣기 · 흘려듣기로 한 장씩 모아요.</li>
+          <li>옛날 글부터 차례로 올라가고, 원래 쓴 날은 글 첫머리에 적혀요.</li>
+          <li>이미 올린 글은 건너뛰어요.</li>
+        </ul>
+      </details>
+      <p class="k-help" style="margin:0 0 8px;text-align:left;color:#B95A26;font-weight:700">내가 쓴 글만 올려 주세요. 가져온 글은 나만 보기로 저장돼요.</p>
+      <label class="suju-pick" for="jinFile"><span data-ico="upload"></span>PDF 고르기</label>
+      <input type="file" id="jinFile" accept=".pdf,application/pdf" multiple hidden />
+      <p class="k-help" id="jinStatus"></p>
+      <ul class="jin-list" id="jinList"></ul>
+      <label class="k-help" id="jinCatRow" hidden>분류<select id="jinCat"></select></label>
+      <div class="row">
+        <button class="btn ghost" value="cancel">닫기</button>
+        <button type="button" class="btn dark" id="jinSave" disabled>블로그에 올리기</button>
       </div>
     </form>
   </dialog>

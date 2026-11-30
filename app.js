@@ -2422,6 +2422,72 @@ $("setSuju").addEventListener("click", () => {
   $("sujuDialog").showModal();
 });
 $("sujuFile").addEventListener("change", sujuRefresh);
+// 잠수네 진행글 PDF → 내 블로그 글 (기기 안에서 처리, 나만 보기로 저장)
+const JIN_MAX = 40, JIN_NEW = "__jin_new";
+let jinItems = [], jinBusy = false;
+const jinHead = (it) => `${it.date ? `원래 쓴 날: ${it.date.join(".")}\n` : ""}원래 제목: ${it.orig}\n\n`;
+const jinDay = (it) => (it.date ? it.date[0] * 10000 + it.date[1] * 100 + it.date[2] : 99999999);
+function jinPaint(msg) {
+  const n = jinItems.filter((x) => !x.dup).length;
+  $("jinList").innerHTML = jinItems.map((it, i) => `<li${it.dup ? ' class="dup"' : ""}><input type="text" data-i="${i}" maxlength="100" value="${esc(it.title)}"${it.dup ? " disabled" : ""} aria-label="제목" /><small>${it.dup ? "이미 올린 글" : `${it.date ? it.date.join(".") : "날짜 없음"}${it.pics.length ? ` · 그림 ${it.pics.length}` : ""}`}</small></li>`).join("");
+  $("jinStatus").textContent = msg ?? (jinItems.length ? (n ? `${n}편을 올릴 수 있어요. 제목은 여기서 고칠 수 있어요.` : "모두 이미 올린 글이에요.") : "");
+  $("jinCatRow").hidden = !n; $("jinSave").disabled = jinBusy || !n;
+}
+$("setJin").addEventListener("click", () => {
+  if (!AUTH.user || AUTH.offline) { toast("로그인하고 인터넷에 연결돼 있을 때 쓸 수 있어요"); return; }
+  $("settingsDialog").close("away");
+  const cats = sync.myBlogCats(); const jin = cats.find((c) => c.name === "진행글");
+  $("jinCat").innerHTML = `<option value="">미분류</option>` + cats.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("") + (jin ? "" : `<option value="${JIN_NEW}">진행글 (새로 만들기)</option>`);
+  $("jinCat").value = jin ? jin.id : JIN_NEW;
+  $("jinFile").value = ""; jinItems = []; jinPaint();
+  $("jinDialog").showModal();
+});
+$("jinList").addEventListener("input", (e) => { const i = e.target.dataset?.i; if (i != null && jinItems[i]) jinItems[i].title = e.target.value; });
+$("jinFile").addEventListener("change", async () => {
+  const all = [...$("jinFile").files].filter((f) => /\.pdf$/i.test(f.name)); const files = all.slice(0, JIN_MAX);
+  if (all.length > JIN_MAX) toast(`한 번에 ${JIN_MAX}개까지 가져올 수 있어요`);
+  $("jinFile").value = ""; if (!files.length || jinBusy) return;
+  jinBusy = true; jinItems = []; jinPaint("PDF 읽을 준비를 하는 중…");
+  let bad = 0;
+  try {
+    const J = await import("./jinpdf.js"); await J.loadLib();
+    let mine = []; try { mine = await sync.blogList(sync.myId()); } catch { /* 겹침 확인만 못 함 */ }
+    const have = new Set(mine.map((b) => String(b.body || "").split("\n\n")[0]));
+    for (let i = 0; i < files.length; i++) {
+      jinPaint(`읽는 중… ${i + 1} / ${files.length}`);
+      try {
+        const p = await J.parsePdf(new Uint8Array(await files[i].arrayBuffer()), { maxPics: BLOG_MAX_PHOTOS });
+        const pics = [];
+        for (const x of p.pics) { let b = null; try { b = x.kind === "col" ? await J.collageBlob(x.label, x.imgs) : await J.photoBlob(x.img); } catch { /* 이 그림만 뺌 */ } pics.push(b); }
+        let c = -1; const body = p.body.split("\n").filter((l) => (l === J.MARK ? !!pics[++c] : true)).join("\n");
+        const it = { title: p.title, orig: p.title, date: p.date, body, pics: pics.filter(Boolean) };
+        it.dup = have.has(jinHead(it).trim());
+        jinItems.push(it);
+      } catch { bad++; }
+    }
+    jinItems.sort((a, b) => jinDay(a) - jinDay(b));
+  } catch { toast("PDF를 읽지 못했어요. 인터넷 연결을 확인해 주세요", 3500); }
+  jinBusy = false; jinPaint();
+  if (bad) toast(`${bad}개는 읽지 못했어요. 잠수네 글을 저장한 PDF인지 확인해 주세요`, 4000);
+});
+$("jinSave").addEventListener("click", async () => {
+  const todo = jinItems.filter((x) => !x.dup); if (!todo.length || jinBusy) return;
+  if (todo.some((x) => !x.title.trim())) { toast("제목이 빈 글이 있어요"); return; }
+  jinBusy = true; $("jinSave").disabled = true; let done = 0;
+  try {
+    let cat = $("jinCat").value || null;
+    if (cat === JIN_NEW) { const list = [...sync.myBlogCats(), { id: uid(), name: "진행글" }]; await sync.setBlogCats(list); cat = list[list.length - 1].id; $("jinCat").innerHTML = `<option value="${esc(cat)}">진행글</option>`; $("jinCat").value = cat; }
+    for (const it of todo) {
+      $("jinStatus").textContent = `올리는 중… ${done + 1} / ${todo.length}`;
+      const paths = []; for (const b of it.pics) paths.push(await sync.uploadPhoto(b, "blog"));
+      await sync.saveBlog({ title: it.title.trim().slice(0, 100), body: (jinHead(it) + it.body).slice(0, 20000), photos: paths, topic: null, tags: [], cat, is_public: false });
+      it.dup = true; done++;
+    }
+    jinItems = []; myBlog = null;
+    $("jinDialog").close(); toast(`${done}편을 블로그에 올렸어요. 지금은 나만 볼 수 있어요`, 4000);
+  } catch (e) { toast(sync.isBanErr(e) ? BAN_MSG : `${done}편까지 올렸어요. 인터넷 연결을 확인하고 다시 눌러 주세요`, 4000); }
+  jinBusy = false; if (jinItems.length) jinPaint();
+});
 $("sujuKid").addEventListener("change", sujuRefresh);
 $("sujuSave").addEventListener("click", () => {
   const p = sujuPlan; if (!p || (!p.toAdd.length && !p.fills.length)) return;
@@ -3422,6 +3488,8 @@ $("bvActions").addEventListener("click", async (e) => {
 let bEditing = null, bTags = [];
 const bRich = makeRichCE($("beRich"), { placeholder: "오늘 이야기를 적어 보세요", max: BLOG_MAX_PHOTOS, onChange: (gone) => { if (gone?.file) URL.revokeObjectURL(gone.url); paintBPhotos(); } });
 const MAX_TAGS = 10;
+// 가져온 진행글을 공개로 바꿀 때: 책 표지 그림이 들어 있다고 한 번 알려 줌
+$("bePublic").addEventListener("change", () => { if ($("bePublic").checked && /^원래 (쓴 날|제목):/.test(bEditing?.body || "")) toast("책 표지 그림이 들어 있을 수 있어요. 공개해도 괜찮은지 한 번 봐 주세요", 4500); });
 const cleanTag = (t) => String(t || "").replace(/^#+/, "").replace(/[\s,#]+/g, "").slice(0, 20);
 function paintBPhotos() {
   const n = bRich.photos().length;

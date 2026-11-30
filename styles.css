@@ -1622,6 +1622,11 @@ i.lk .ico { width: 13px; height: 13px; }
 #recordPage .r-info p.mid-band[hidden], p.mid-band[hidden] { display: none; }
 .suju-pick { display: flex; align-items: center; gap: 8px; background: #fff; border: 2px dashed var(--forest); border-radius: 16px; padding: 10px 18px; margin: 8px 0; font-size: 15px; font-weight: 700; color: var(--forest-d); cursor: pointer; }
 .suju-pick .ico { width: 20px; height: 20px; flex: none; }
+.jin-list { list-style: none; margin: 8px 0; padding: 0; max-height: 34vh; overflow: auto; text-align: left; }
+.jin-list li { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+.jin-list input { flex: 1; min-width: 0; font-size: 14px; padding: 6px 8px; border: 1px solid #ddd; border-radius: 8px; background: #fff; }
+.jin-list small { flex: none; font-size: 11px; color: #888; white-space: nowrap; }
+.jin-list li.dup input { opacity: .5; }
 /* 게시판 새 글 표시 */
 #boardPick button, .tabbar button { position: relative; }
 #boardPick button.has-new::after { content: "N"; position: absolute; top: 3px; right: 5px; width: 16px; height: 16px; border-radius: 50%; background: #E5484D; color: #fff; font-size: 10px; font-weight: 800; line-height: 16px; text-align: center; }
