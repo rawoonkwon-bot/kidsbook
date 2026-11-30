@@ -2437,7 +2437,7 @@ function jinPaint(msg) {
   const n = jinItems.filter((x) => !x.dup).length;
   $("jinList").innerHTML = jinItems.map((it, i) => `<li${it.dup ? ' class="dup"' : ""}><input type="text" data-i="${i}" maxlength="100" value="${esc(it.title)}"${it.dup ? " disabled" : ""} aria-label="제목" /><small>${it.dup ? "이미 올린 글" : `${it.date ? it.date.join(".") : "날짜 없음"}${it.pics.length ? ` · 그림 ${it.pics.length}` : ""}${it.dropped ? ` · 사진 ${it.dropped}장 빠짐` : ""}`}</small></li>`).join("");
   $("jinStatus").textContent = msg ?? (jinItems.length ? (n ? `${n}편을 올릴 수 있어요. 제목은 여기서 고칠 수 있어요.${jinItems.some((x) => !x.dup && x.dropped) ? ` 그림은 한 글에 ${BLOG_MAX_PHOTOS}장까지라, 넘는 글은 뒤쪽 사진이 빠져요.` : ""}` : "모두 이미 올린 글이에요.") : "");
-  $("jinCatRow").hidden = !n; $("jinSave").disabled = jinBusy || !n;
+  $("jinCatRow").hidden = !n; $("jinPubRow").hidden = !n; $("jinPubNote").hidden = !n || $("jinPub").value !== "1"; $("jinSave").disabled = jinBusy || !n;
 }
 $("setJin").addEventListener("click", () => {
   if (!AUTH.user || AUTH.offline) { toast("로그인하고 인터넷에 연결돼 있을 때 쓸 수 있어요"); return; }
@@ -2445,9 +2445,10 @@ $("setJin").addEventListener("click", () => {
   const cats = sync.myBlogCats(); const jin = cats.find((c) => c.name === "진행글");
   $("jinCat").innerHTML = `<option value="">미분류</option>` + cats.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("") + (jin ? "" : `<option value="${JIN_NEW}">진행글 (새로 만들기)</option>`);
   $("jinCat").value = jin ? jin.id : JIN_NEW;
-  $("jinFile").value = ""; jinItems = []; jinPaint();
+  $("jinFile").value = ""; $("jinPub").value = "0"; jinItems = []; jinPaint();
   $("jinDialog").showModal();
 });
+$("jinPub").addEventListener("change", () => jinPaint($("jinStatus").textContent));
 $("jinList").addEventListener("input", (e) => { const i = e.target.dataset?.i; if (i != null && jinItems[i]) jinItems[i].title = e.target.value; });
 $("jinFile").addEventListener("change", async () => {
   const all = [...$("jinFile").files].filter((f) => /\.pdf$/i.test(f.name)); const files = all.slice(0, JIN_MAX);
@@ -2480,17 +2481,18 @@ $("jinSave").addEventListener("click", async () => {
   const todo = jinItems.filter((x) => !x.dup); if (!todo.length || jinBusy) return;
   if (todo.some((x) => !x.title.trim())) { toast("제목이 빈 글이 있어요"); return; }
   jinBusy = true; $("jinSave").disabled = true; let done = 0;
+  const pub = $("jinPub").value === "1";
   try {
     let cat = $("jinCat").value || null;
     if (cat === JIN_NEW) { const list = [...sync.myBlogCats(), { id: uid(), name: "진행글" }]; await sync.setBlogCats(list); cat = list[list.length - 1].id; $("jinCat").innerHTML = `<option value="${esc(cat)}">진행글</option>`; $("jinCat").value = cat; }
     for (const it of todo) {
       $("jinStatus").textContent = `올리는 중… ${done + 1} / ${todo.length}`;
       const paths = []; for (const b of it.pics) paths.push(await sync.uploadPhoto(b, "blog"));
-      await sync.saveBlog({ title: it.title.trim().slice(0, 100), body: (jinHead(it) + it.body).slice(0, 20000), photos: paths, topic: null, tags: [], cat, is_public: false });
+      await sync.saveBlog({ title: it.title.trim().slice(0, 100), body: (jinHead(it) + it.body).slice(0, 20000), photos: paths, topic: null, tags: [], cat, is_public: pub });
       it.dup = true; done++;
     }
     jinItems = []; myBlog = null;
-    $("jinDialog").close(); toast(`${done}편을 블로그에 올렸어요. 지금은 나만 볼 수 있어요`, 4000);
+    $("jinDialog").close(); toast(pub ? `${done}편을 블로그에 공개로 올렸어요` : `${done}편을 블로그에 올렸어요. 지금은 나만 볼 수 있어요`, 4000);
   } catch (e) { toast(sync.isBanErr(e) ? BAN_MSG : `${done}편까지 올렸어요. 인터넷 연결을 확인하고 다시 눌러 주세요`, 4000); }
   jinBusy = false; if (jinItems.length) jinPaint();
 });

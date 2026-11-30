@@ -865,12 +865,14 @@
           <li>이미 올린 글은 건너뛰어요.</li>
         </ul>
       </details>
-      <p class="k-help" style="margin:0 0 8px;text-align:left;color:#B95A26;font-weight:700">내가 쓴 글만 올려 주세요. 가져온 글은 나만 보기로 저장돼요.</p>
+      <p class="k-help" style="margin:0 0 8px;text-align:left;color:#B95A26;font-weight:700">내가 쓴 글만 올려 주세요. 공개할지는 올리기 전에 고를 수 있어요.</p>
       <label class="suju-pick" for="jinFile"><span data-ico="upload"></span>PDF 고르기</label>
       <input type="file" id="jinFile" accept=".pdf,application/pdf" multiple hidden />
       <p class="k-help" id="jinStatus"></p>
       <ul class="jin-list" id="jinList"></ul>
       <label class="k-help" id="jinCatRow" hidden>분류<select id="jinCat"></select></label>
+      <label class="k-help" id="jinPubRow" hidden>공개 범위<select id="jinPub"><option value="0">나만 보기</option><option value="1">공개</option></select></label>
+      <p class="k-help" id="jinPubNote" hidden style="margin:4px 0 0;text-align:left;color:#B95A26">공개하면 글과 사진, 책 표지가 다른 회원에게 보여요.</p>
       <div class="row">
         <button class="btn ghost" value="cancel">닫기</button>
         <button type="button" class="btn dark" id="jinSave" disabled>블로그에 올리기</button>
