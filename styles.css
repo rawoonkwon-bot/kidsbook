@@ -970,7 +970,7 @@ body.peek .tabbar [data-go="blog"] { display: none; }
   #blogView .post h2 { font-size: 28px; }
   #blogView .post-body { --base: 17px; font-size: 17px; line-height: 1.85; }
   /* 글쓰기: 왼쪽은 글, 오른쪽은 카테고리 · 태그 · 공개 */
-  #blogEdit .page-in { max-width: 1100px; display: grid; grid-template-columns: minmax(0, 1fr) 280px; column-gap: 28px; align-items: start; }
+  #blogEdit .page-in { max-width: 1240px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; column-gap: 28px; align-items: start; }
   #blogEdit .page-top { grid-column: 1 / -1; }
   #blogEdit #beTitle, #blogEdit .rt-box { grid-column: 1; }
   #blogEdit #beCatRow, #blogEdit .field, #blogEdit .be-pub { grid-column: 2; }
@@ -980,6 +980,8 @@ body.peek .tabbar [data-go="blog"] { display: none; }
   #blogEdit #beCatRow { grid-row: 2; margin: 0; align-self: center; }
   #blogEdit .field { grid-row: 3; }
   #blogEdit .be-pub { grid-row: 4; }
+  #blogEdit .be-fo { display: block; grid-column: 2; grid-row: 5 / span 4; max-height: calc(100dvh - 300px); overflow: auto; background: var(--card); box-shadow: var(--raise-s); border-radius: 16px; padding: 14px; }
+  #blogEdit #beFolioBtn { display: none; }
 }
 .tp-ph.t-none { background: var(--sage-l); color: var(--forest); }
 .blog .pop-card .pop-im { height: 84px; }
@@ -1710,3 +1712,22 @@ i.lk .ico { width: 13px; height: 13px; }
 .fo-chips button small { font-weight: 500; opacity: .8; }
 .fo-dates { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
 .fo-dates input { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid #ddd; border-radius: 8px; background: #fff; }
+
+/* 컴퓨터 화면 글쓰기 옆 포트폴리오 칸 (휴대폰에서는 숨김) */
+.be-fo { display: none; }
+.be-fo .sec-title { margin: 0 0 8px; }
+.be-fo .fo-chips { margin: 0 0 8px; }
+.be-fo .fo-chips button { padding: 5px 10px; font-size: 12px; }
+.fs-range { font-size: 12px; color: var(--muted); margin: 0 0 10px; }
+.fs-g { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+.fs-g .grow { flex: 1; min-width: 0; }
+.fs-g b { display: block; font-size: 14px; }
+.fs-g small { font-size: 12px; color: var(--muted); }
+.fs-add { flex: none; border: 0; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 12px; font-weight: 700; background: var(--forest); color: #fff; cursor: pointer; }
+.fs-add:disabled { opacity: .5; }
+.fs-h { margin: 12px 0 6px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 700; color: var(--muted); }
+.fs-memo { background: var(--bg); border-radius: 12px; padding: 10px; margin: 0 0 8px; }
+.fs-top { display: flex; align-items: center; justify-content: space-between; margin: 0 0 4px; font-size: 13px; }
+.fs-t { margin: 0; font-size: 13px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+.fs-t.open { display: block; }
+.fs-memo .ph-row { margin-top: 6px; }
