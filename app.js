@@ -1398,7 +1398,7 @@ function openEntry(cat, entry = null, total = false) {
 }
 // 일기 사진: 최대 10장, 올리기 전에 작게 줄임(긴 쪽 1280px)
 const MAX_PHOTOS = 10; // 한 글에 사진 최대 장수
-const BLOG_MAX_PHOTOS = 15; // 블로그 글은 15장까지
+const BLOG_MAX_PHOTOS = 30; // 블로그 글은 30장까지
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 한 장 최대 5MB (올리기 전에 긴 쪽 1280px로 줄여서 보통 0.5MB 아래)
 // 메모: 사진이 글 사이에 들어감 (도구줄의 카메라 버튼)
 const eRich = makeRich($("eRich"), { placeholder: "오늘 있었던 일을 적어 보세요", max: MAX_PHOTOS, onChange: (gone) => { if (gone?.file) URL.revokeObjectURL(gone.url); paintPhotos(); } });
@@ -2429,8 +2429,8 @@ const jinHead = (it) => `${it.date ? `원래 쓴 날: ${it.date.join(".")}\n` : 
 const jinDay = (it) => (it.date ? it.date[0] * 10000 + it.date[1] * 100 + it.date[2] : 99999999);
 function jinPaint(msg) {
   const n = jinItems.filter((x) => !x.dup).length;
-  $("jinList").innerHTML = jinItems.map((it, i) => `<li${it.dup ? ' class="dup"' : ""}><input type="text" data-i="${i}" maxlength="100" value="${esc(it.title)}"${it.dup ? " disabled" : ""} aria-label="제목" /><small>${it.dup ? "이미 올린 글" : `${it.date ? it.date.join(".") : "날짜 없음"}${it.pics.length ? ` · 그림 ${it.pics.length}` : ""}`}</small></li>`).join("");
-  $("jinStatus").textContent = msg ?? (jinItems.length ? (n ? `${n}편을 올릴 수 있어요. 제목은 여기서 고칠 수 있어요.` : "모두 이미 올린 글이에요.") : "");
+  $("jinList").innerHTML = jinItems.map((it, i) => `<li${it.dup ? ' class="dup"' : ""}><input type="text" data-i="${i}" maxlength="100" value="${esc(it.title)}"${it.dup ? " disabled" : ""} aria-label="제목" /><small>${it.dup ? "이미 올린 글" : `${it.date ? it.date.join(".") : "날짜 없음"}${it.pics.length ? ` · 그림 ${it.pics.length}` : ""}${it.dropped ? ` · 사진 ${it.dropped}장 빠짐` : ""}`}</small></li>`).join("");
+  $("jinStatus").textContent = msg ?? (jinItems.length ? (n ? `${n}편을 올릴 수 있어요. 제목은 여기서 고칠 수 있어요.${jinItems.some((x) => !x.dup && x.dropped) ? ` 그림은 한 글에 ${BLOG_MAX_PHOTOS}장까지라, 넘는 글은 뒤쪽 사진이 빠져요.` : ""}` : "모두 이미 올린 글이에요.") : "");
   $("jinCatRow").hidden = !n; $("jinSave").disabled = jinBusy || !n;
 }
 $("setJin").addEventListener("click", () => {
@@ -2460,7 +2460,7 @@ $("jinFile").addEventListener("change", async () => {
         const pics = [];
         for (const x of p.pics) { let b = null; try { b = x.kind === "col" ? await J.collageBlob(x.label, x.imgs) : await J.photoBlob(x.img); } catch { /* 이 그림만 뺌 */ } pics.push(b); }
         let c = -1; const body = p.body.split("\n").filter((l) => (l === J.MARK ? !!pics[++c] : true)).join("\n");
-        const it = { title: p.title, orig: p.title, date: p.date, body, pics: pics.filter(Boolean) };
+        const it = { title: p.title, orig: p.title, date: p.date, body, pics: pics.filter(Boolean), dropped: p.dropped || 0 };
         it.dup = have.has(jinHead(it).trim());
         jinItems.push(it);
       } catch { bad++; }

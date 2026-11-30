@@ -157,17 +157,18 @@ export async function parsePdf(data, { maxPics = 15 } = {}) {
   while (out.length && (out[out.length - 1] === "" || TAIL.test(out[out.length - 1].trim()))) out.pop();
   while (out.length && out[0] === "") out.shift();
   // 사진이 너무 많으면 뒤쪽 큰 사진부터 뺌 (책 그림 묶음과 표는 남김)
-  let lines = out;
+  let lines = out, dropped = 0;
   if (pics.length > maxPics) {
     let over = pics.length - maxPics; const drop = new Set();
     for (let i = pics.length - 1; i >= 0 && over > 0; i--) if (pics[i].kind === "big") { drop.add(i); over--; }
     for (let i = pics.length - 1; i >= 0 && over > 0; i--) if (!drop.has(i)) { drop.add(i); over--; }
+    dropped = drop.size;
     let c = -1; lines = out.filter((l) => (l === MARK ? !drop.has(++c) : true));
     for (const i of [...drop].sort((a, b) => b - a)) pics.splice(i, 1);
   }
   const body = lines.join("\n").replace(/\n{3,}/g, "\n\n");
   try { await pdf.destroy(); } catch { /* 무시 */ }
-  return { title, date, body, pics, isZam };
+  return { title, date, body, pics, isZam, dropped };
 }
 
 // ----- 아래는 브라우저에서만: 그림을 JPEG 로 -----
