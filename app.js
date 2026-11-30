@@ -3653,7 +3653,7 @@ if (PEEK) {
 // 바탕화면 아이콘(앱)으로 연 게 아니면, 휴대폰에서 처음 한 번만 보여 줌. 닫으면 다시 저절로 뜨지 않음
 const A2_KEY = "kbc:a2hsSeen";
 const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-const a2Os = () => (/android/i.test(navigator.userAgent) ? "and" : "ios");
+const a2Os = () => (/android/i.test(navigator.userAgent) ? "and" : /iphone|ipad|ipod/i.test(navigator.userAgent) ? "ios" : "pc");
 let a2 = { os: "ios", at: 0 };
 function a2Cards() { return [...$("a2Wrap").querySelectorAll(`.a2c[data-os="${a2.os}"]`)]; }
 function a2Paint() {
