@@ -5,7 +5,7 @@ import { readSujuNetRows, buildSujuNetRecords } from "./sujunet.js";
 import * as sync from "./sync.js";
 import { ico, toIcon, ICON_EMOJI, PICK } from "./icons.js";
 import { faceSvg, validFace, FACE_COLORS, FACE_COUNT } from "./faces.js";
-import { makeRich, makeRichCE, richHtml, plainText, MARK } from "./rich.js";
+import { makeRich, makeRichCE, richHtml, plainText, folioHtml, MARK } from "./rich.js";
 import { TEXTBOOK } from "./textbook.js";
 import { MID, MID_LABELS } from "./mid.js";
 import { EN, EN_LABELS } from "./enrec.js";
@@ -3750,7 +3750,7 @@ $("bvBody").addEventListener("click", (e) => {
 });
 
 // 컴퓨터 화면: 글쓰기 옆에 포트폴리오를 펼쳐 놓고, 보면서 넣고 싶은 것만 골라 넣기
-let fs = { kid: null, range: "month", groups: [] };
+let fs = { kid: null, range: "month", groups: [], open: new Set() };
 async function foMemoParts(name, j) {
   const parts = [{ text: `[${shortDay(j.day)} ${name}]` }];
   const paths = j.photos || []; let urls = [];
@@ -3764,7 +3764,7 @@ async function foMemoParts(name, j) {
   return parts;
 }
 function foSide() {
-  const box = $("beFolio");
+  const box = $("beFolio"), y = box.scrollTop;
   if (!kids.length) { box.innerHTML = ""; return; }
   if (!kids.some((k) => k.id === fs.kid)) fs.kid = activeKid || kids[0].id;
   const t = localDay(), ca = $("fsFrom")?.value || t.slice(0, 8) + "01", cb = $("fsTo")?.value || t;
@@ -3776,16 +3776,19 @@ function foSide() {
     <div class="fo-dates"${fs.range === "custom" ? "" : " hidden"}><input type="date" id="fsFrom" value="${esc(ca)}" aria-label="시작 날짜" /><span>~</span><input type="date" id="fsTo" value="${esc(cb)}" aria-label="끝 날짜" /></div>
     <p class="fs-range">${d0 && d1 ? `${shortDay(d0)} ~ ${shortDay(d1)}` : "날짜를 골라 주세요"} · 넣기를 누르면 글 쓰던 자리에 들어가요</p>
     ${fs.groups.length ? fs.groups.map((g) => (g.folio
-      ? `<div class="fs-g"><span class="grow"><b>${esc(g.name)}</b><small>${esc(g.folio.s)}</small></span><button type="button" class="fs-add" data-fg="${esc(g.key)}">넣기</button></div>`
+      ? `<div class="fs-g"><span class="grow"><b>${esc(g.name)}</b><small>${esc(g.folio.s)}</small></span><button type="button" class="fs-see${fs.open.has(g.key) ? " on" : ""}" data-fv="${esc(g.key)}">${fs.open.has(g.key) ? "접기" : "보기"}</button><button type="button" class="fs-add" data-fg="${esc(g.key)}">넣기</button></div>${fs.open.has(g.key) ? `<div class="fs-pv">${folioHtml(g.folio)}</div>` : ""}`
       : `<p class="fs-h">${esc(g.name)} <small>${g.n}</small></p>` + g.memo.map((j) => `<div class="fs-memo"><div class="fs-top"><b>${shortDay(j.day)}</b><button type="button" class="fs-add" data-fm="${esc(j.id)}">넣기</button></div><p class="fs-t" title="눌러서 펼치기">${esc(plainText(j.text || ""))}</p>${j.photos?.length ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}</div>`).join(""))).join("")
       : `<p class="muted bl-msg sm">이 기간에는 기록이 없어요.</p>`}`;
   fillPhotoRows(box);
+  box.querySelectorAll(".fs-pv details").forEach((d) => (d.open = true)); // 미리보기는 목록을 펼친 채로
+  box.scrollTop = y;
 }
 $("beFolio").addEventListener("mousedown", (e) => { if (e.target.closest(".fs-add")) e.preventDefault(); }); // 글 쓰던 자리를 놓치지 않게
 $("beFolio").addEventListener("change", (e) => { if (e.target.id === "fsFrom" || e.target.id === "fsTo") foSide(); });
 $("beFolio").addEventListener("click", async (e) => {
   const k = e.target.closest("[data-fk]"); if (k) { fs.kid = k.dataset.fk; foSide(); return; }
   const r = e.target.closest("[data-fr]"); if (r) { fs.range = r.dataset.fr; foSide(); return; }
+  const v = e.target.closest("[data-fv]"); if (v) { if (fs.open.has(v.dataset.fv)) fs.open.delete(v.dataset.fv); else fs.open.add(v.dataset.fv); foSide(); return; }
   const t = e.target.closest(".fs-t"); if (t) { t.classList.toggle("open"); return; }
   const b = e.target.closest(".fs-add"); if (!b || b.disabled) return;
   b.disabled = true;
