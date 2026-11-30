@@ -82,13 +82,15 @@ async function pageItems(page, pi, OPS) {
   return out;
 }
 
+const KW = [["집중듣기", /집듣|집중\s*듣기/], ["흘려듣기", /흘듣|흘려\s*듣기|DVD|dvd|영상/], ["한글책", /한글\s*책|한책|우리말/], ["영어책", /영책|영어\s*책|책\s*읽기|읽기/]];
+const KEY = "(DVD\\s*)?(집듣|집중\\s*듣기|흘듣|흘려\\s*듣기|한글\\s*책|한책|영책|영어\\s*책)";
+const BARE = new RegExp("^[:\\s]*" + KEY + "(\\s*읽기)?[.:\\s]*$"), SHORT = new RegExp("^" + KEY + "[은는도]?\\s*$");
+// 소제목만 묶음을 바꿈: "1. 흘려듣기"처럼 번호가 붙었거나, "한글책" "집듣은"처럼 낱말만 있는 줄 (본문 속 문장은 아님)
 const head = (t) => {
   t = t.trim();
   if (t.length > 40) return null;
-  if (/집듣|집중\s*듣기/.test(t)) return "집중듣기";
-  if (/흘듣|흘려\s*듣기|DVD|dvd|영상/.test(t)) return "흘려듣기";
-  if (/한글\s*책|한책|우리말/.test(t)) return "한글책";
-  if (/영책|영어\s*책|책\s*읽기|읽기/.test(t)) return "영어책";
+  if (!(/^(\d{1,2}\s*[.)]|[①-⑩]|#+|<)\s*\S/.test(t) || BARE.test(t) || (t.length <= 8 && SHORT.test(t)))) return null;
+  for (const [c, re] of KW) if (re.test(t)) return c;
   return null;
 };
 
@@ -119,14 +121,14 @@ export async function parsePdf(data, { maxPics = 15 } = {}) {
   }
   if (n < txt.length && /^\d+$/.test(clean(txt[n].t))) n++;
   const isZam = /작성자\s*:|조회\s*\d|조회수/.test(txt.slice(1, 5).map((r) => r.t).join(" "));
-  // 책 그림마다 한글책(JK)·영어책(J) 표시 찾기
+  // 책 그림마다 한글책(JK)·영상(JD)·영어책(J) 표시 찾기
   const tags = new Map();
   for (let i = 0; i < rows.length;) {
     if (rows[i].kind !== "cov") { i++; continue; }
     let j = i; while (j < rows.length && rows[j].kind === "cov") j++;
     const tg = [];
     for (let m = j; m < rows.length && rows[m].kind !== "cov" && tg.length < j - i; m++) {
-      if (rows[m].kind === "txt") { const mm = rows[m].t.match(/^\s*\[(JK|J)\d/); if (mm) tg.push(mm[1]); }
+      if (rows[m].kind === "txt") { const mm = rows[m].t.match(/^\s*\[(JK|JD|J)\d/); if (mm) tg.push(mm[1]); }
     }
     for (let q = i; q < j; q++) tags.set(q, q - i < tg.length ? tg[q - i] : (tg.length ? tg[tg.length - 1] : null));
     i = j;
@@ -146,7 +148,7 @@ export async function parsePdf(data, { maxPics = 15 } = {}) {
     } else if (k >= n) {
       if (r.kind === "cov") {
         const tg = tags.get(qi);
-        const cat = tg === "JK" ? "한글책" : (["집중듣기", "흘려듣기", "영어책"].includes(state) ? state : (tg === "J" ? "영어책" : (state || "책")));
+        const cat = tg === "JK" ? "한글책" : tg === "JD" ? "흘려듣기" : (["집중듣기", "흘려듣기", "영어책"].includes(state) ? state : (tg === "J" ? "영어책" : (state || "책")));
         if (!groups.has(cat)) { const g = { kind: "col", label: cat, imgs: [] }; groups.set(cat, g); out.push(MARK); pics.push(g); }
         groups.get(cat).imgs.push(r.img);
       } else { out.push(MARK); pics.push({ kind: r.kind, img: r.img }); prev = r; }
