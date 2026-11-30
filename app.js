@@ -1398,6 +1398,7 @@ function openEntry(cat, entry = null, total = false) {
 }
 // 일기 사진: 최대 10장, 올리기 전에 작게 줄임(긴 쪽 1280px)
 const MAX_PHOTOS = 10; // 한 글에 사진 최대 장수
+const BLOG_MAX_PHOTOS = 15; // 블로그 글은 15장까지
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 한 장 최대 5MB (올리기 전에 긴 쪽 1280px로 줄여서 보통 0.5MB 아래)
 // 메모: 사진이 글 사이에 들어감 (도구줄의 카메라 버튼)
 const eRich = makeRich($("eRich"), { placeholder: "오늘 있었던 일을 적어 보세요", max: MAX_PHOTOS, onChange: (gone) => { if (gone?.file) URL.revokeObjectURL(gone.url); paintPhotos(); } });
@@ -3419,13 +3420,13 @@ $("bvActions").addEventListener("click", async (e) => {
 
 // 블로그 글쓰기 · 고치기
 let bEditing = null, bTags = [];
-const bRich = makeRichCE($("beRich"), { placeholder: "오늘 이야기를 적어 보세요", max: MAX_PHOTOS, onChange: (gone) => { if (gone?.file) URL.revokeObjectURL(gone.url); paintBPhotos(); } });
+const bRich = makeRichCE($("beRich"), { placeholder: "오늘 이야기를 적어 보세요", max: BLOG_MAX_PHOTOS, onChange: (gone) => { if (gone?.file) URL.revokeObjectURL(gone.url); paintBPhotos(); } });
 const MAX_TAGS = 10;
 const cleanTag = (t) => String(t || "").replace(/^#+/, "").replace(/[\s,#]+/g, "").slice(0, 20);
 function paintBPhotos() {
   const n = bRich.photos().length;
-  $("bePhotoCount").textContent = `${n}/${MAX_PHOTOS}`;
-  $("bePhotoAdd").disabled = n >= MAX_PHOTOS;
+  $("bePhotoCount").textContent = `${n}/${BLOG_MAX_PHOTOS}`;
+  $("bePhotoAdd").disabled = n >= BLOG_MAX_PHOTOS;
 }
 function paintBTags() {
   $("beTags").innerHTML = bTags.map((t, i) => `<button type="button" data-rm="${i}" aria-label="태그 빼기">#${esc(t)} ✕</button>`).join("");
@@ -3469,8 +3470,8 @@ $("bePhotoAdd").addEventListener("mousedown", (e) => e.preventDefault()); // 글
 $("bePhotoAdd").addEventListener("click", () => $("bePhotoFile").click());
 $("bePhotoFile").addEventListener("change", () => {
   const files = pickImages($("bePhotoFile"));
-  const room = MAX_PHOTOS - bRich.photos().length;
-  if (files.length > room) toast(`사진은 ${MAX_PHOTOS}장까지 넣을 수 있어요`);
+  const room = BLOG_MAX_PHOTOS - bRich.photos().length;
+  if (files.length > room) toast(`사진은 ${BLOG_MAX_PHOTOS}장까지 넣을 수 있어요`);
   bRich.insert(files.slice(0, room).map((f) => ({ file: f, url: URL.createObjectURL(f) })));
   $("bePhotoFile").value = "";
   paintBPhotos();
