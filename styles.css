@@ -980,7 +980,7 @@ body.peek .tabbar [data-go="blog"] { display: none; }
   #blogEdit #beCatRow { grid-row: 2; margin: 0; align-self: center; }
   #blogEdit .field { grid-row: 3; }
   #blogEdit .be-pub { grid-row: 4; }
-  #blogEdit .be-fo { display: block; grid-column: 2; grid-row: 5 / span 4; max-height: calc(100dvh - 300px); overflow: auto; background: var(--card); box-shadow: var(--raise-s); border-radius: 16px; padding: 14px; }
+  #blogEdit.jin .be-fo { display: block; grid-column: 2; grid-row: 5 / span 4; max-height: calc(100dvh - 300px); overflow: auto; background: var(--card); box-shadow: var(--raise-s); border-radius: 16px; padding: 14px; }
   #blogEdit #beFolioBtn { display: none; }
 }
 .tp-ph.t-none { background: var(--sage-l); color: var(--forest); }
@@ -1737,3 +1737,4 @@ i.lk .ico { width: 13px; height: 13px; }
 .fs-pv .fo { margin: 0; }
 .fs-pv .fo-h { display: none; }
 .fs-pv .fo-ls { margin-top: 6px; }
+#blogEdit:not(.jin) #beFolioBtn { display: none; }

@@ -2455,7 +2455,7 @@ function jinPaint(msg) {
 $("setJin").addEventListener("click", () => {
   if (!AUTH.user || AUTH.offline) { toast("로그인하고 인터넷에 연결돼 있을 때 쓸 수 있어요"); return; }
   $("settingsDialog").close("away");
-  const cats = sync.myBlogCats(); const jin = cats.find((c) => c.name === "진행글");
+  const cats = withJin(sync.myBlogCats()); const jin = cats.find((c) => c.name === JIN_NAME);
   $("jinCat").innerHTML = `<option value="">미분류</option>` + cats.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("") + (jin ? "" : `<option value="${JIN_NEW}">진행글 (새로 만들기)</option>`);
   $("jinCat").value = jin ? jin.id : JIN_NEW;
   $("jinFile").value = ""; $("jinPub").value = "0"; jinItems = []; jinPaint();
@@ -3101,16 +3101,20 @@ async function loadBlog(uid) {
     sync.blogList(uid),
     me ? null : sync.blogCount(uid).catch(() => null),
   ]);
-  return { uid, me, nick: prof?.nick || "(알 수 없음)", face: prof?.face || null, cats: Array.isArray(prof?.blog_cats) ? prof.blog_cats : [], data, list, total, view: "list", cat: "" };
+  return { uid, me, nick: prof?.nick || "(알 수 없음)", face: prof?.face || null, cats: withJin(prof?.blog_cats), data, list, total, view: "list", cat: "" };
 }
 // 블로그 카테고리: 글의 cat 이 목록에 없으면(지운 카테고리) 미분류
 const NOCAT = "_none";
+// "진행글" 카테고리는 누구에게나 처음부터 있음 (지우거나 이름을 바꿀 수 없음). 이름에 "진행글"이 들어간 카테고리에서는 글쓰기 옆에 포트폴리오가 보임
+const JIN_NAME = "진행글";
+const withJin = (cats) => { const l = Array.isArray(cats) ? cats : []; return l.some((c) => c.name === JIN_NAME) ? l : [{ id: "jin", name: JIN_NAME }, ...l]; };
+const isJinCat = (cats, id) => !!id && String(cats.find((c) => c.id === id)?.name || "").includes(JIN_NAME);
 const catOf = (st, b) => (b.cat && st.cats.some((c) => c.id === b.cat) ? b.cat : NOCAT);
 function catChips(st) {
   const cnt = new Map();
   for (const b of st.list) { const k = catOf(st, b); cnt.set(k, (cnt.get(k) || 0) + 1); }
   const chip = (id, name, n) => `<button type="button" data-act="cat" data-c="${esc(id)}" class="${st.cat === id ? "on" : ""}">${esc(name)} <small>${n}</small></button>`;
-  const rows = [chip("", "전체", st.list.length), ...st.cats.map((c) => chip(c.id, c.name, cnt.get(c.id) || 0))];
+  const rows = [chip("", "전체", st.list.length), ...st.cats.filter((c) => st.me || c.name !== JIN_NAME || cnt.get(c.id)).map((c) => chip(c.id, c.name, cnt.get(c.id) || 0))];
   if (cnt.get(NOCAT) && st.cats.length) rows.push(chip(NOCAT, "미분류", cnt.get(NOCAT)));
   return rows.join("");
 }
@@ -3148,7 +3152,7 @@ function paintBlog(root, st) {
       ${st.me ? `<button type="button" class="pt-btn" data-act="write" aria-label="글쓰기" title="글쓰기">${ico("pencil")}</button>` : `<button type="button" class="follow-btn${nb ? " on" : ""}" data-act="follow">${nb ? "이웃 ✓" : "＋ 이웃 추가"}</button>`}</div>
     <section class="gb-sec">${gbPreview(st)}</section>
     ${shelfSec("ks-side", KID_ROW)}
-    ${st.cats.length || st.me ? `<section><div class="pop-head"><h3 class="sec-title">카테고리</h3>${st.me ? `<button type="button" class="link-btn" data-act="cats">${ico("pencil")} 편집</button>` : ""}</div>
+    ${st.me || st.cats.some((c) => c.name !== JIN_NAME) || st.list.some((b) => catOf(st, b) !== NOCAT) ? `<section><div class="pop-head"><h3 class="sec-title">카테고리</h3>${st.me ? `<button type="button" class="link-btn" data-act="cats">${ico("pencil")} 편집</button>` : ""}</div>
       ${st.cats.length ? `<div class="bl-cats">${catChips(st)}</div>` : `<p class="muted bl-msg sm">카테고리를 만들어 글을 나눠 보세요. 예: 그림책 · 영어 원서 · 도서관 나들이</p>`}</section>` : ""}
     ${tops.length && !st.cat ? `<section><div class="pop-head"><h3 class="sec-title">글감</h3><button type="button" class="link-btn" data-act="topics" data-t="all">전체보기 ›</button></div>
       <div class="tchips">${Object.keys(TOPIC).filter(n).map((t) => `<button type="button" class="tchip" data-act="topics" data-t="${t}">${ico(TOPIC[t][1])}${TOPIC[t][0]} <span>${n(t)}</span></button>`).join("")}</div></section>` : ""}
@@ -3332,14 +3336,14 @@ $("myBlog").addEventListener("click", (e) => blogAct(e, myBlog, $("myBlog")));
 const MAX_BCATS = 20;
 let bcDraft = [];
 function paintBcEdit() {
-  $("bcList").innerHTML = bcDraft.map((c, i) => `<li data-i="${i}"><input class="bc-name" maxlength="20" value="${esc(c.name)}" aria-label="카테고리 이름" />
-    <button type="button" class="ic-sm" data-mv="-1" title="위로" aria-label="위로"${i ? "" : " disabled"}>${ico("chevron-up")}</button><button type="button" class="ic-sm" data-mv="1" title="아래로" aria-label="아래로"${i < bcDraft.length - 1 ? "" : " disabled"}>${ico("chevron-down")}</button><button type="button" class="ic-sm del" data-rm title="지우기" aria-label="지우기">${ico("trash")}</button></li>`).join("")
+  $("bcList").innerHTML = bcDraft.map((c, i) => `<li data-i="${i}"><input class="bc-name" maxlength="20" value="${esc(c.name)}" aria-label="카테고리 이름"${c.fixed ? ` disabled title="기본 카테고리라 바꿀 수 없어요"` : ""} />
+    <button type="button" class="ic-sm" data-mv="-1" title="위로" aria-label="위로"${i ? "" : " disabled"}>${ico("chevron-up")}</button><button type="button" class="ic-sm" data-mv="1" title="아래로" aria-label="아래로"${i < bcDraft.length - 1 ? "" : " disabled"}>${ico("chevron-down")}</button>${c.fixed ? `<span class="ic-sm" style="visibility:hidden"></span>` : `<button type="button" class="ic-sm del" data-rm title="지우기" aria-label="지우기">${ico("trash")}</button>`}</li>`).join("")
     || `<li class="muted bc-empty">아직 카테고리가 없어요</li>`;
   $("bcCnt").textContent = `${bcDraft.length}/${MAX_BCATS}`;
   $("bcAddRow").hidden = bcDraft.length >= MAX_BCATS;
 }
 function openBcEdit() {
-  bcDraft = sync.myBlogCats().map((c) => ({ ...c }));
+  bcDraft = withJin(sync.myBlogCats()).map((c) => ({ ...c, fixed: c.name === JIN_NAME })); // 진행글은 고정
   $("bcNew").value = "";
   paintBcEdit();
   $("bcEdit").showModal();
@@ -3516,6 +3520,9 @@ $("bvActions").addEventListener("click", async (e) => {
 let bEditing = null, bTags = [];
 const bRich = makeRichCE($("beRich"), { placeholder: "오늘 이야기를 적어 보세요", max: BLOG_MAX_PHOTOS, onChange: (gone) => { if (gone?.file) URL.revokeObjectURL(gone.url); paintBPhotos(); } });
 const MAX_TAGS = 10;
+// 진행글 카테고리를 골랐을 때만 포트폴리오 칸(컴퓨터)·단추(휴대폰)를 보여 줌
+const beJin = () => $("blogEdit").classList.toggle("jin", isJinCat(withJin(sync.myBlogCats()), $("beCat").value));
+$("beCat").addEventListener("change", beJin);
 // 가져온 진행글을 공개로 바꿀 때: 책 표지 그림이 들어 있다고 한 번 알려 줌
 $("bePublic").addEventListener("change", () => { if ($("bePublic").checked && /^원래 (쓴 날|제목):/.test(bEditing?.body || "")) toast("책 표지 그림이 들어 있을 수 있어요. 공개해도 괜찮은지 한 번 봐 주세요", 4500); });
 const cleanTag = (t) => String(t || "").replace(/^#+/, "").replace(/[\s,#]+/g, "").slice(0, 20);
@@ -3544,10 +3551,11 @@ function openBlogEdit(b = null) {
   bRich.set(b?.body || "", items, (b?.topic?.folio || []).map((f) => ({ ...f })));
   if (b?.photos?.length) sync.photoUrls(b.photos).then((urls) => { const m = new Map(b.photos.map((pa, i) => [pa, urls[i]])); items.forEach((x) => { if (x.path) x.url = m.get(x.path) || ""; }); bRich.refresh(); });
   bTags = [...(b?.tags || [])];
-  const cats = sync.myBlogCats();
+  const cats = withJin(sync.myBlogCats());
   $("beCatRow").hidden = !cats.length;
   $("beCat").innerHTML = `<option value="">미분류</option>` + cats.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
   $("beCat").value = b?.cat && cats.some((c) => c.id === b.cat) ? b.cat : (!b && myBlog?.cat && myBlog.cat !== NOCAT ? myBlog.cat : "");
+  beJin();
   $("beTitle").value = b?.title || ""; $("beTagIn").value = "";
   $("bePublic").checked = b ? !!b.is_public : true;
   $("beSave").textContent = b ? "고치기" : "올리기";
