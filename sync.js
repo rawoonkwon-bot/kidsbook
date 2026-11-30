@@ -603,6 +603,14 @@ export async function deleteBlogComment(id) {
   if (error) throw error;
 }
 // ---------- 방명록 (블로그마다 · 비밀글은 주인과 쓴 사람만) ----------
+// 블로그 글 수 (나만 보기 글도 숫자만 셈)
+export async function blogCount(uid) {
+  if (!user) throw new Error("login");
+  const c = await client();
+  const { data, error } = await c.rpc("blog_count", { p_user: uid });
+  if (error) throw error;
+  return data;
+}
 export async function guestbook(owner) {
   const c = await client();
   const { data, error } = await c.from("guestbook").select("id, owner, parent_id, body, secret, created_at, user_id, profiles!guestbook_user_id_fkey(nick, face)").eq("owner", owner).order("created_at", { ascending: false }).limit(200);

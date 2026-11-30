@@ -943,6 +943,12 @@ body.peek .tabbar [data-go="blog"] { display: none; }
   main:has(> .tab[data-tab="blog"]:not([hidden])) { max-width: 1140px; }
   #momPage .page-in { max-width: 1140px; }
   .bl-wrap { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 36px; align-items: start; }
+  .ks-side { display: none; }
+  .ks-main { display: block; margin: 0 0 18px; }
+  .ks-main .sec-title { margin-top: 0; }
+  .ks-main .kb-row { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 12px; overflow: visible; margin: 0; padding: 2px 0 8px; }
+  .ks-main .kb-tile { width: auto; }
+  .ks-main .kb-tile .kb-cv { width: 100%; height: auto; aspect-ratio: 72 / 104; }
   .bl-side { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 4px; background: var(--card); box-shadow: var(--raise-s); border-radius: 20px; padding: 18px 18px 20px; }
   .bl-side .bl-head { flex-direction: column; align-items: flex-start; text-align: left; margin: 0 0 6px; }
   .bl-side .bl-head .follow-btn { width: 100%; }
@@ -1671,6 +1677,7 @@ i.lk .ico { width: 13px; height: 13px; }
 .kb-tile div.kb-cv { padding: 6px; font-size: 11px; line-height: 1.35; color: var(--muted); text-align: left; word-break: break-all; }
 .kb-tile:active { transform: scale(.96); }
 .kb-all { display: block; margin: 4px 0 0 auto; }
+.ks-main { display: none; }
 
 /* 하트를 누른 회원 말풍선 (글·기록 주인에게만) */
 .rx-chev { display: inline-block; font-size: 0; width: 10px; height: 10px; border-right: 2.4px solid currentColor; border-bottom: 2.4px solid currentColor; border-radius: 1px; transform: rotate(45deg); margin: -5px 2px 0 5px; opacity: .8; }

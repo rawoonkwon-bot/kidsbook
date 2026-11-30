@@ -3091,14 +3091,17 @@ function blogTags(st) {
   for (const p of st?.list || []) for (const t of p.tags || []) m.set(t, (m.get(t) || 0) + 1);
   return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([t, n]) => ({ t, n }));
 }
+// 글 수: 나만 보기 글까지 센 숫자 + 공개 글 수 (남의 블로그는 전체 숫자만 서버에서 받아 옴)
+const blogCountText = (st) => `글 ${st.me ? st.list.length : Math.max(st.total || 0, st.list.length)} · 공개 ${st.list.filter((b) => b.is_public).length}`;
 async function loadBlog(uid) {
   const me = uid === sync.myId(), known = momCache.get(uid);
-  const [prof, data, list] = await Promise.all([
+  const [prof, data, list, total] = await Promise.all([
     me ? { nick: sync.myNick(), face: sync.myFace(), blog_cats: sync.myBlogCats() } : sync.profileOf(uid).catch(() => known?.nick ? known : null),
     me ? null : prefetchPeek(uid),
     sync.blogList(uid),
+    me ? null : sync.blogCount(uid).catch(() => null),
   ]);
-  return { uid, me, nick: prof?.nick || "(알 수 없음)", face: prof?.face || null, cats: Array.isArray(prof?.blog_cats) ? prof.blog_cats : [], data, list, view: "list", cat: "" };
+  return { uid, me, nick: prof?.nick || "(알 수 없음)", face: prof?.face || null, cats: Array.isArray(prof?.blog_cats) ? prof.blog_cats : [], data, list, total, view: "list", cat: "" };
 }
 // 블로그 카테고리: 글의 cat 이 목록에 없으면(지운 카테고리) 미분류
 const NOCAT = "_none";
@@ -3114,12 +3117,13 @@ function catChips(st) {
 // 다른 집 블로그: 고른 아이의 책을 바로 보여 줌 (한글책·영어책 한 줄씩, 최근 읽은 순) → 「책장 전체 보기」는 구경 화면
 const KID_ROW = 12;
 function kidRecs(st, kl, kid) { return (st.data?.records || []).filter((r) => r.kid === kid || (!r.kid && kid === kl[0]?.id)); }
-function kidShelfHtml(st, kl, kid) {
+const KID_ROW_WIDE = 18; // 컴퓨터 넓은 칸: 두 줄쯤
+function kidShelfHtml(st, kl, kid, n = KID_ROW) {
   if (!kid) return "";
   const recs = kidRecs(st, kl, kid);
   const row = (key) => {
     const items = recs.filter((r) => shelfOf(r) === key).sort(byLastDay);
-    return items.length ? `<p class="kb-lab">${SHELVES[key]} <small>${items.length}</small></p><div class="kb-row">${items.slice(0, KID_ROW).map((r) =>
+    return items.length ? `<p class="kb-lab">${SHELVES[key]} <small>${items.length}</small></p><div class="kb-row">${items.slice(0, n).map((r) =>
       `<button type="button" class="kb-tile" data-act="kbook" data-r="${esc(r.id)}" title="${esc(r.title)}">${imgOr(r.cover, r.title, "kb-cv")}</button>`).join("")}</div>` : "";
   };
   const body = row("ko") + row("en");
@@ -3135,19 +3139,22 @@ function paintBlog(root, st) {
   const nb = follows.has(st.uid);
   if (st.cat && st.cat !== NOCAT && !st.cats.some((c) => c.id === st.cat)) st.cat = "";
   const shown = st.cat ? st.list.filter((b) => catOf(st, b) === st.cat) : st.list;
+  // 아이 책장: 휴대폰은 옆 칸(프로필 아래), 컴퓨터는 넓은 칸 맨 위에 크게
+  const shelfSec = (cls, n) => (st.me ? "" : `<section class="${cls}"><h3 class="sec-title">아이 책장</h3><div class="browse">${kl.length
+      ? kl.map((k) => `<button type="button" class="kid${k.id === kidSel ? " on" : ""}" data-act="kidpick" data-k="${esc(k.id)}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("")
+      : `<small class="muted">${st.data ? "아직 등록한 아이가 없어요." : "책장을 나만 보기로 해 둔 집이에요."}</small>`}</div>${kidShelfHtml(st, kl, kidSel, n)}</section>`);
   root.innerHTML = `<div class="bl-wrap"><aside class="bl-side">
-    <div class="bl-head">${avatar(st.nick, st.face, "av big")}<div class="grow"><h2>${esc(st.nick)}님의 블로그</h2><p>글 ${st.list.length}</p></div>
+    <div class="bl-head">${avatar(st.nick, st.face, "av big")}<div class="grow"><h2>${esc(st.nick)}님의 블로그</h2><p>${blogCountText(st)}</p></div>
       ${st.me ? `<button type="button" class="pt-btn" data-act="write" aria-label="글쓰기" title="글쓰기">${ico("pencil")}</button>` : `<button type="button" class="follow-btn${nb ? " on" : ""}" data-act="follow">${nb ? "이웃 ✓" : "＋ 이웃 추가"}</button>`}</div>
     <section class="gb-sec">${gbPreview(st)}</section>
-    ${st.me ? "" : `<section><h3 class="sec-title">아이 책장</h3><div class="browse">${kl.length
-      ? kl.map((k) => `<button type="button" class="kid${k.id === kidSel ? " on" : ""}" data-act="kidpick" data-k="${esc(k.id)}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("")
-      : `<small class="muted">${st.data ? "아직 등록한 아이가 없어요." : "책장을 나만 보기로 해 둔 집이에요."}</small>`}</div>${kidShelfHtml(st, kl, kidSel)}</section>`}
+    ${shelfSec("ks-side", KID_ROW)}
     ${st.cats.length || st.me ? `<section><div class="pop-head"><h3 class="sec-title">카테고리</h3>${st.me ? `<button type="button" class="link-btn" data-act="cats">${ico("pencil")} 편집</button>` : ""}</div>
       ${st.cats.length ? `<div class="bl-cats">${catChips(st)}</div>` : `<p class="muted bl-msg sm">카테고리를 만들어 글을 나눠 보세요. 예: 그림책 · 영어 원서 · 도서관 나들이</p>`}</section>` : ""}
     ${tops.length && !st.cat ? `<section><div class="pop-head"><h3 class="sec-title">글감</h3><button type="button" class="link-btn" data-act="topics" data-t="all">전체보기 ›</button></div>
       <div class="tchips">${Object.keys(TOPIC).filter(n).map((t) => `<button type="button" class="tchip" data-act="topics" data-t="${t}">${ico(TOPIC[t][1])}${TOPIC[t][0]} <span>${n(t)}</span></button>`).join("")}</div></section>` : ""}
     ${tags.length && !st.cat ? `<section><h3 class="sec-title">태그</h3><div class="bl-tags">${tags.slice(0, 20).map((x) => `<button type="button" data-act="tag" data-tag="${esc(x.t)}">#${esc(x.t)} <small>${x.n}</small></button>`).join("")}</div></section>` : ""}
     </aside><div class="bl-main">
+    ${shelfSec("ks-main", KID_ROW_WIDE)}
     ${pop.length && !st.cat ? `<section><h3 class="sec-title">인기글</h3><div class="pop-row">${pop.map((b) => `<button type="button" class="pop-card" data-act="post" data-id="${b.id}">
         <span class="pop-im">${blogThumb(b, "pop-img")}</span><b>${esc(b.title)}</b><small>조회 ${b.views}</small></button>`).join("")}</div></section>` : ""}
     <section><div class="pop-head"><h3 class="sec-title">${st.cat ? esc(st.cat === NOCAT ? "미분류" : st.cats.find((c) => c.id === st.cat)?.name || "전체글") : "전체글"}${st.cat ? ` <small class="muted">${shown.length}</small>` : ""}</h3>${st.list.length ? `<span class="bl-view"><button type="button" data-act="view" data-v="list" class="${st.view === "list" ? "on" : ""}">목록</button><button type="button" data-act="view" data-v="grid" class="${st.view === "grid" ? "on" : ""}">사진</button></span>` : ""}</div>
