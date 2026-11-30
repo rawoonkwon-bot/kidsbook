@@ -644,7 +644,12 @@ function saveRecord() {
   if (done && !total) { toast("전체 쪽수를 적어 주세요"); $("rTotal").focus(); return; }
   if (!to) { toast("몇 쪽까지 읽었는지 적어 주세요"); $("rTo").focus(); return; }
   if (total && to > total) { toast(`전체 쪽수(${total}쪽)보다 클 수 없어요`); return; }
-  if (to <= prev) { toast(`지난번(${prev}쪽)보다 뒤의 쪽을 적어 주세요`); return; }
+  // 지난 날짜를 뒤늦게 적을 때는 앞쪽 쪽수도 받음 (읽은 날짜가 마지막 기록보다 앞일 때만)
+  const rs0 = r0 && !rec.reread ? roundSessions(r0) : [];
+  const lastDay = rs0.reduce((m, s) => (s.day && s.day > m ? s.day : m), "");
+  const backfill = !!prev && to <= prev && !!lastDay && rDay < lastDay;
+  if (to <= prev && !backfill) { toast(`지난번(${prev}쪽)보다 뒤의 쪽을 적어 주세요. 지난 날 기록이면 읽은 날짜를 먼저 골라 주세요`, 3500); return; }
+  const ov = backfill && rs0.some((s) => (s.from || 1) <= to && (s.to || 0) >= from) ? " · 이미 기록한 쪽과 겹쳐요" : "";
   if (from < 1 || from > to) { toast(`시작 쪽(${from}쪽)이 끝 쪽(${to}쪽)보다 클 수 없어요`); $("rFrom").focus(); return; }
 
   const minutes = chosenShelf === "focus" ? ((parseInt($("rHour").value, 10) || 0) * 60 + (parseInt($("rMin").value, 10) || 0)) || null : null;
@@ -662,6 +667,7 @@ function saveRecord() {
     if (rec.reread) { r.round = roundOf(r) + 1; r.done = false; delete r.doneAt; delete r.doneDay; }
     if (roundOf(r) > 1) session.round = roundOf(r);
     r.sessions.push(session);
+    if (backfill) r.sessions.sort((a, b) => (a.round || 1) - (b.round || 1) || String(a.day || "").localeCompare(String(b.day || ""))); // 날짜순으로 제자리에
     delete r.stopped; // 그만 읽었던 책도 다시 기록하면 읽는 중으로
     r.shelf = chosenShelf;
     if (total) r.totalPages = total;
@@ -690,7 +696,7 @@ function saveRecord() {
     // 바코드로 못 찾은 책은 함께 쓰는 책 목록에 올려 두기 → 다음부터 누구나 바로 찾음
     if (rec.self && rec.isbn && !PEEK) sync.shareBook({ isbn: rec.isbn, title, authors: r.authors, publisher: r.publisher, cover: r.cover, pages: total }).catch(() => {});
   }
-  const gained = to - prev;
+  const gained = backfill ? Math.max(0, to - from + 1) : to - prev;
   const finished = !!(r.totalPages && to >= r.totalPages);
   if (finished && !r.done) {
     r.done = true; r.doneAt = Date.now(); r.doneDay = rDay;
@@ -703,13 +709,13 @@ function saveRecord() {
   if (isFo(r)) { // 집중듣기: 포인트·스탬프·독후활동 없이 기록만
     flow = null;
     $("recordPage").close("saved");
-    toast(finished ? `👂 끝까지 들었어요! (${fmtMin(minutes)})` : `👂 ${to}쪽까지 들었어요 · ${fmtMin(minutes)}`);
+    toast(finished ? `👂 끝까지 들었어요! (${fmtMin(minutes)})` : `👂 ${to}쪽까지 들었어요 · ${fmtMin(minutes)}${ov}`, ov ? 3500 : undefined);
     return;
   }
   flow = { r, pages: gained };
   $("recordPage").close("saved");
   if (finished) $("finishSheet").showModal();
-  else burst(gained, () => toast(`📖 ${to}쪽까지 읽었어요!${minutes ? ` · ${fmtMin(minutes)}` : ""}`));
+  else burst(gained, () => toast(`📖 ${to}쪽까지 읽었어요!${minutes ? ` · ${fmtMin(minutes)}` : ""}${ov}`, ov ? 3500 : undefined));
 }
 $("rSave").type = "button";
 $("rSave").addEventListener("click", saveRecord);
