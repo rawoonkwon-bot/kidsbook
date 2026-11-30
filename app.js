@@ -171,6 +171,17 @@ const readRecs = () => records.filter((r) => !isFo(r));
 const pointsOf = (r) => isFo(r) ? 0 : pagesOf(r) + BONUS * (r.bonusRounds || (r.bonus ? [1] : [])).length;
 const totalPoints = () => records.reduce((a, r) => a + pointsOf(r), 0);
 const pct = (r) => (r.totalPages ? Math.min(100, Math.round((readTo(r) / r.totalPages) * 100)) : 0);
+// 같은 날 같은 책을 여러 번 적었을 때: 이어진 쪽은 한 구간으로, 시간은 더해서 한 줄로
+function sessionsText(ss) {
+  if (ss.length === 1) return sessionText(ss[0]);
+  const rg = [];
+  for (const s of ss.filter((x) => x.to).sort((a, b) => (a.from || a.to) - (b.from || b.to))) {
+    const f = s.from || s.to, l = rg[rg.length - 1];
+    if (l && f <= l[1] + 1) l[1] = Math.max(l[1], s.to); else rg.push([f, s.to]);
+  }
+  const m = ss.reduce((a, s) => a + (s.minutes || 0), 0);
+  return (rg.length ? rg.map(([f, t]) => (f === t ? `${t}쪽` : `${f}~${t}쪽`)).join(", ") : "쪽수 없음") + (m ? ` · ${fmtMin(m)}` : "");
+}
 const sessionText = (s) => (s.from && s.to ? `${s.from}~${s.to}쪽` : s.to ? `~${s.to}쪽` : "쪽수 없음") + (s.minutes ? ` · ${fmtMin(s.minutes)}` : "");
 const firstDay = (r) => r.sessions.map((s) => s.day).sort()[0];
 const lastDay = (r) => r.sessions.map((s) => s.day).sort().at(-1);
@@ -1175,14 +1186,16 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
   for (const c of CATS) {
     let rows = "", n = 0;
     if (c.book || c.hybrid) {
-      for (const { r, s } of booksOn(day, c.key)) {
+      const byBook = new Map(); // 같은 책은 한 줄로
+      for (const x of booksOn(day, c.key)) { const g = byBook.get(x.r.id); if (g) g.ss.push(x.s); else byBook.set(x.r.id, { r: x.r, ss: [x.s] }); }
+      for (const { r, ss } of byBook.values()) {
         n++;
         // 한글책·영어책: 그날 따로 적은 읽은 시간은 책 줄에 같이 (집중듣기처럼 한 줄로)
         const tj = c.book ? journalOn(day, c.key).filter((j) => j.book === r.id && j.minutes) : [];
         const chips = tj.map((j) => `<button type="button" class="t-chip" data-edit="${j.id}" aria-label="읽은 시간 고치기">${ico("clock")} ${fmtMin(j.minutes)}</button>`).join("");
         rows += `<div class="day-item link" data-view="${r.id}">
           ${r.cover ? `<img src="${esc(r.cover)}" alt="">` : `<span class="noc"></span>`}
-          <div class="grow"><b>${esc(r.title)}</b><small>${sessionText(s)}${chips}</small></div></div>`;
+          <div class="grow"><b>${esc(r.title)}</b><small>${sessionsText(ss)}${chips}</small></div></div>`;
       }
     }
     {
