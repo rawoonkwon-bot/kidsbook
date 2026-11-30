@@ -847,6 +847,25 @@
     </form>
   </dialog>
 
+  <!-- 블로그 글쓰기: 포트폴리오 불러오기 -->
+  <dialog id="folioDialog">
+    <form method="dialog" class="sheet">
+      <h3>포트폴리오 불러오기</h3>
+      <div id="foKidRow"><p class="k-help fo-lab">아이</p><div class="fo-chips" id="foKids"></div></div>
+      <p class="k-help fo-lab">기간</p>
+      <div class="fo-chips" id="foRange"><button type="button" data-r="week">이번 주</button><button type="button" data-r="month">이번 달</button><button type="button" data-r="prev">지난달</button><button type="button" data-r="custom">직접 고르기</button></div>
+      <div class="fo-dates" id="foCustom" hidden><input type="date" id="foFrom" aria-label="시작 날짜" /><span>~</span><input type="date" id="foTo" aria-label="끝 날짜" /></div>
+      <p class="k-help fo-lab" id="foRangeTxt"></p>
+      <p class="k-help fo-lab">불러올 것 <small>(누르면 빼거나 넣어요)</small></p>
+      <div class="fo-chips" id="foCats"></div>
+      <p class="k-help fo-lab">책은 작은 표지와 목록으로, 메모는 글과 사진으로 들어가요. 비공개 메모는 불러오지 않아요.</p>
+      <div class="row">
+        <button class="btn ghost" value="cancel">닫기</button>
+        <button type="button" class="btn dark" id="foAdd" disabled>글에 넣기</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- 잠수네 진행글 PDF 가져오기 -->
   <dialog id="jinDialog">
     <form method="dialog" class="sheet">
@@ -1132,7 +1151,7 @@
       <label class="be-cat" id="beCatRow" hidden><span>카테고리</span><select id="beCat"></select></label>
       <input id="beTitle" class="title-input" maxlength="100" placeholder="제목" />
       <div class="rt-box">
-        <div class="rt-bar"><button type="button" class="rt-ic" id="bePhotoAdd" aria-label="사진 넣기" title="사진 넣기"><span data-ico="camera"></span></button><button type="button" class="rt-btn" id="beTopicBtn"><span data-ico="book"></span> 글감</button><small id="bePhotoCount">0/30</small>
+        <div class="rt-bar"><button type="button" class="rt-ic" id="bePhotoAdd" aria-label="사진 넣기" title="사진 넣기"><span data-ico="camera"></span></button><button type="button" class="rt-btn" id="beTopicBtn"><span data-ico="book"></span> 글감</button><button type="button" class="rt-btn" id="beFolioBtn"><span data-ico="folder"></span> 포트폴리오</button><small id="bePhotoCount">0/30</small>
           <div class="rt-fmt" id="beFmt"><span class="rt-sz" role="group" aria-label="글씨 크기"><button type="button" data-s="1" aria-label="작은 글씨">가</button><button type="button" data-s="2" aria-label="보통 글씨">가</button><button type="button" data-s="3" aria-label="큰 글씨">가</button></span><span class="rt-cl" role="group" aria-label="글씨 색"><button type="button" data-c="0" class="fc-0" aria-label="기본 색"></button><button type="button" data-c="1" class="fc-1" aria-label="주황"></button><button type="button" data-c="2" class="fc-2" aria-label="초록"></button><button type="button" data-c="3" class="fc-3" aria-label="파랑"></button><button type="button" data-c="4" class="fc-4" aria-label="금색"></button></span></div></div>
         <div id="beTopic" class="rt-topic"></div>
         <div class="rt" id="beRich"></div>

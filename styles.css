@@ -944,7 +944,7 @@ body.peek .tabbar [data-go="blog"] { display: none; }
   #momPage .page-in { max-width: 1140px; }
   .bl-wrap { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 36px; align-items: start; }
   .ks-side { display: none; }
-  .ks-main { display: block; margin: 0 0 18px; }
+  .bl-main .ks-main { display: block; margin: 0 0 18px; }
   .ks-main .sec-title { margin-top: 0; }
   .ks-main .kb-row { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 12px; overflow: visible; margin: 0; padding: 2px 0 8px; }
   .ks-main .kb-tile { width: auto; }
@@ -1688,3 +1688,25 @@ i.lk .ico { width: 13px; height: 13px; }
 .who-bub i { font-style: normal; opacity: .6; }
 .who-bub .who-more { font-weight: 500; text-decoration: underline; margin-left: 6px; }
 .who-bub .muted { color: inherit; opacity: .7; }
+
+/* 블로그 글 속 포트폴리오 묶음 */
+.fo { margin: 10px 0; padding: 12px; background: var(--bg); border-radius: 14px; }
+.fo-h { margin: 0 0 8px; font-size: 15px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.fo-h span { font-size: 13px; color: var(--muted); }
+.fo-cv { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 6px; }
+.fo-t { padding: 0; border: 0; background: none; cursor: pointer; }
+.fo-t img { display: block; width: 100%; aspect-ratio: 72 / 104; object-fit: cover; border-radius: 6px; background: var(--pt); }
+.fo-ls { margin-top: 8px; font-size: 14px; }
+.fo-ls summary { cursor: pointer; color: var(--forest); font-weight: 700; font-size: 13px; }
+.fo-ls ul { list-style: none; margin: 6px 0 0; padding: 0; line-height: 1.7; }
+.fo-ls li small { color: var(--muted); margin-left: 6px; }
+.fo-lv { display: inline-block; font-size: 11px; font-weight: 700; background: #FBEFC4; color: #7A5A00; border-radius: 6px; padding: 0 6px; margin-right: 6px; line-height: 1.6; }
+.rt-fo { position: relative; display: block; margin: 6px 0; -webkit-user-select: none; user-select: none; }
+.rt-fo .fo { margin: 0; padding-right: 44px; }
+.fo-lab { text-align: left; margin: 0 0 6px; }
+.fo-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.fo-chips button { padding: 7px 12px; border-radius: 999px; border: 0; font: inherit; font-size: 13px; font-weight: 700; background: #E7E2D6; color: #555; cursor: pointer; }
+.fo-chips button.on { background: var(--forest); color: #fff; }
+.fo-chips button small { font-weight: 500; opacity: .8; }
+.fo-dates { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
+.fo-dates input { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid #ddd; border-radius: 8px; background: #fff; }

@@ -3443,7 +3443,7 @@ function paintBlogPost() {
   $("bvTopic").innerHTML = b.topic?.title ? topicCardHtml(b.topic) : "";
   fillTopicImgs($("bvTopic"));
   // 글 사이사이에 쓴 순서대로 사진 (예전 글은 사진이 맨 뒤)
-  $("bvBody").innerHTML = richHtml(b.body, b.photos || [], "ph-row inl");
+  $("bvBody").innerHTML = richHtml(b.body, b.photos || [], "ph-row inl", "rt-p", [], b.topic?.folio || []);
   $("bvPhotos").innerHTML = "";
   fillPhotoRows($("bvBody"));
   $("bvTags").innerHTML = (b.tags || []).map((t) => `<button type="button" data-tag="${esc(t)}">#${esc(t)}</button>`).join("");
@@ -3541,7 +3541,7 @@ function openBlogEdit(b = null) {
   bEditing = b;
   bRich.photos().forEach((x) => x.file && URL.revokeObjectURL(x.url));
   const items = (b?.photos || []).map((path) => ({ path, url: "" }));
-  bRich.set(b?.body || "", items);
+  bRich.set(b?.body || "", items, (b?.topic?.folio || []).map((f) => ({ ...f })));
   if (b?.photos?.length) sync.photoUrls(b.photos).then((urls) => { const m = new Map(b.photos.map((pa, i) => [pa, urls[i]])); items.forEach((x) => { if (x.path) x.url = m.get(x.path) || ""; }); bRich.refresh(); });
   bTags = [...(b?.tags || [])];
   const cats = sync.myBlogCats();
@@ -3606,6 +3606,8 @@ $("beSave").addEventListener("click", async () => {
       for (const k of ["cover", "by", "photo"]) if (wTopic[k]) topic[k] = wTopic[k];
       if (wTopic.file) { try { topic.photo = await sync.uploadPhoto(await shrinkPhoto(wTopic.file), "blog"); } catch { /* 사진 없이 */ } }
     }
+    const fos = (rich.folios || []).slice(0, FOLIO_MAX); // 글 속 포트폴리오 묶음은 topic.folio 에 쓴 순서대로
+    if (fos.length) topic = { ...(topic || {}), folio: fos };
     const oldTp = bEditing?.topic?.photo;
     if (oldTp && oldTp !== topic?.photo) removed.push(oldTp);
     const id = await sync.saveBlog({ id: bEditing?.id, title, body, photos: paths, topic, tags: bTags, cat: $("beCat").value || null, is_public: $("bePublic").checked });
@@ -3619,6 +3621,129 @@ $("beSave").addEventListener("click", async () => {
     openBlogPost(id, myBlog);
   } catch (e) { toast(sync.isBanErr(e) ? BAN_MSG : "올리지 못했어요. 인터넷 연결을 확인해 주세요", 3500); }
   $("beSave").disabled = false;
+});
+
+// ---------- 블로그: 포트폴리오 불러오기 (아이 · 기간을 골라 읽은 책 · 들은 것 · 메모를 글에 넣음) ----------
+const FOLIO_MAX = 12, FOLIO_MAX_ITEMS = 60; // 한 글에 묶음 12개, 묶음마다 60개까지
+let fo = { kid: null, range: "month", off: new Set(), groups: [] };
+function foDays() {
+  const t = new Date(), y = t.getFullYear(), m = t.getMonth(), d = t.getDate();
+  if (fo.range === "week") return [localDay(new Date(y, m, d - t.getDay())), localDay(new Date(y, m, d - t.getDay() + 6)), "이번 주"];
+  if (fo.range === "prev") { const p = new Date(y, m - 1, 1); return [localDay(p), localDay(new Date(y, m, 0)), `${p.getFullYear()}년 ${p.getMonth() + 1}월`]; }
+  if (fo.range === "custom") { let a = $("foFrom").value, b = $("foTo").value; if (a && b && a > b) [a, b] = [b, a]; return [a, b, a && b ? `${shortDay(a)} ~ ${shortDay(b)}` : ""]; }
+  return [localDay(new Date(y, m, 1)), localDay(new Date(y, m + 1, 0)), `${y}년 ${m + 1}월`];
+}
+// 책 제목 앞에 붙일 우리 앱 수준 표시 (초저~고등, 없으면 영어책은 렉사일)
+function foLevel(r) {
+  let s = ""; try { s = midLabel(r.title, r.authors, r.publisher) || ""; } catch { /* 목록을 아직 못 읽음 */ }
+  if (s.includes(" 수준")) return s.split(" 수준")[0];
+  if (!isKoTitle(r.title)) { try { const i = usHit(r.isbn, r.title, r.authors); if (i >= 0 && usLexTxt(i)) return usLexTxt(i); } catch { /* 없음 */ } }
+  return "";
+}
+// 그 아이의 그 기간 기록을 카테고리마다 한 묶음으로 (비공개 메모는 뺌)
+function foGather(kid, d0, d1) {
+  const mine = (x) => x.kid === kid || (!x.kid && kid === kids[0]?.id);
+  const inR = (day) => !!day && day >= d0 && day <= d1;
+  const recs = allRecords.filter(mine), jr = allJournal.filter((j) => mine(j) && inR(j.day));
+  const out = [];
+  for (const c of catList.map((x) => CAT[x.key]).filter(Boolean)) {
+    if (c.key === "secret") continue;
+    const js = jr.filter((j) => j.cat === c.key);
+    if (c.kind === "note") {
+      const memo = js.filter((j) => (j.text || "").trim() || j.photos?.length).sort((a, b) => a.day.localeCompare(b.day));
+      if (memo.length) out.push({ key: c.key, name: c.name, n: memo.length, memo });
+      continue;
+    }
+    const items = [], days = new Map();
+    const day = (k) => { if (!days.has(k)) days.set(k, { tot: null, etc: 0 }); return days.get(k); };
+    if (c.book || c.hybrid) for (const r of recs) {
+      if (shelfOf(r) !== c.key) continue;
+      const ss = r.sessions.filter((s) => inR(s.day)); if (!ss.length) continue;
+      for (const s of ss) day(s.day).etc += s.minutes || 0;
+      const lv = foLevel(r);
+      items.push({ day: ss.reduce((a, s) => (s.day < a ? s.day : a), ss[0].day), it: { t: String(r.title || "").slice(0, 200), ...(r.cover ? { c: r.cover } : {}), ...(lv ? { l: lv } : {}), ...(r.isbn ? { n: r.isbn } : {}), ...(r.authors ? { a: String(r.authors).slice(0, 80) } : {}) } });
+    }
+    const byWhat = new Map();
+    for (const j of js) {
+      if (j.total) day(j.day).tot = (day(j.day).tot || 0) + (j.minutes || 0); else day(j.day).etc += j.minutes || 0;
+      if (!j.what) continue;
+      const g = byWhat.get(j.what) || { day: j.day, m: 0, c: "" };
+      g.m += j.minutes || 0; if (j.day < g.day) g.day = j.day; if (j.cover && !g.c) g.c = j.cover;
+      byWhat.set(j.what, g);
+    }
+    for (const [what, g] of byWhat) {
+      if (items.some((x) => x.it.t === what)) continue;
+      items.push({ day: g.day, it: { t: String(what).slice(0, 200), ...(g.c ? { c: g.c } : {}), ...(c.kind === "time" && c.key !== "listen" && g.m ? { m: fmtMin(g.m) } : {}) } });
+    }
+    // 그날 전체 시간을 따로 적은 날은 그 시간을, 아니면 하나씩 적은 시간을 더함
+    let mins = 0; for (const v of days.values()) mins += c.tot && v.tot != null ? v.tot : v.etc + (v.tot || 0);
+    if (!items.length && !mins) continue;
+    items.sort((a, b) => a.day.localeCompare(b.day));
+    const unit = c.book || c.hybrid ? "권" : c.key === "listen" ? "편" : "가지";
+    out.push({ key: c.key, name: c.name, n: items.length, folio: { n: c.name, s: [items.length ? `${items.length}${unit}` : "", mins ? fmtMin(mins) : ""].filter(Boolean).join(" · "), i: items.slice(0, FOLIO_MAX_ITEMS).map((x) => x.it) } });
+  }
+  return out;
+}
+function foPaint() {
+  $("foKidRow").hidden = kids.length < 2;
+  $("foKids").innerHTML = kids.map((k) => `<button type="button" class="${k.id === fo.kid ? "on" : ""}" data-k="${esc(k.id)}">${esc(k.nick)}</button>`).join("");
+  [...$("foRange").children].forEach((b) => b.classList.toggle("on", b.dataset.r === fo.range));
+  $("foCustom").hidden = fo.range !== "custom";
+  const [d0, d1] = foDays();
+  fo.groups = d0 && d1 ? foGather(fo.kid, d0, d1) : [];
+  $("foRangeTxt").textContent = d0 && d1 ? `${shortDay(d0)} ~ ${shortDay(d1)}` : "날짜를 골라 주세요";
+  $("foCats").innerHTML = fo.groups.length
+    ? fo.groups.map((g) => `<button type="button" class="${fo.off.has(g.key) ? "" : "on"}" data-c="${esc(g.key)}">${esc(g.name)} <small>${g.n}</small></button>`).join("")
+    : `<small class="muted">이 기간에는 기록이 없어요.</small>`;
+  $("foAdd").disabled = !fo.groups.some((g) => !fo.off.has(g.key));
+}
+$("beFolioBtn").addEventListener("mousedown", (e) => e.preventDefault()); // 글 쓰던 자리를 놓치지 않게
+$("beFolioBtn").addEventListener("click", () => {
+  if (!kids.length) { toast("먼저 아이를 등록해 주세요"); return; }
+  if (!kids.some((k) => k.id === fo.kid)) fo.kid = activeKid || kids[0].id;
+  fo.off = new Set();
+  if (!$("foFrom").value) { const t = localDay(); $("foFrom").value = t.slice(0, 8) + "01"; $("foTo").value = t; }
+  foPaint(); $("folioDialog").showModal();
+});
+$("foKids").addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b) { fo.kid = b.dataset.k; foPaint(); } });
+$("foRange").addEventListener("click", (e) => { const b = e.target.closest("[data-r]"); if (b) { fo.range = b.dataset.r; foPaint(); } });
+$("foCats").addEventListener("click", (e) => { const b = e.target.closest("[data-c]"); if (!b) return; if (fo.off.has(b.dataset.c)) fo.off.delete(b.dataset.c); else fo.off.add(b.dataset.c); foPaint(); });
+["foFrom", "foTo"].forEach((id) => $(id).addEventListener("change", foPaint));
+$("foAdd").addEventListener("click", async () => {
+  const [d0, d1, label] = foDays(), picks = fo.groups.filter((g) => !fo.off.has(g.key));
+  if (!picks.length) return;
+  $("foAdd").disabled = true;
+  const kid = kids.find((k) => k.id === fo.kid);
+  const parts = [{ text: `${kid && kids.length > 1 ? `${kid.nick} · ` : ""}${label} 포트폴리오` }];
+  let room = FOLIO_MAX - bRich.folios().length, cut = 0;
+  try {
+    for (const g of picks) {
+      if (g.folio) { if (room > 0) { parts.push({ folio: g.folio }); room--; } else cut++; continue; }
+      // 메모: 글은 고칠 수 있게 그대로 넣고, 사진은 블로그용으로 새로 복사 (메모를 지워도 블로그 사진은 남게)
+      for (const j of g.memo) {
+        parts.push({ text: `[${shortDay(j.day)} ${g.name}]` });
+        const paths = j.photos || []; let urls = [];
+        if (paths.length) { try { urls = await sync.photoUrls(paths); } catch { /* 사진 없이 */ } }
+        const pic = async (k) => { if (!urls[k]) return; try { const b = await (await fetch(urls[k])).blob(); parts.push({ photo: { file: b, url: URL.createObjectURL(b) } }); } catch { /* 이 사진만 뺌 */ } };
+        let k = 0, buf = [];
+        const flush = () => { const t = buf.join("\n").trim(); if (t) parts.push({ text: t }); buf = []; };
+        for (const l of String(j.text || "").split("\n")) { if (l.trim() === MARK) { flush(); await pic(k++); } else buf.push(l); }
+        flush();
+        for (; k < paths.length; k++) await pic(k);
+        parts.push({ text: "" });
+      }
+    }
+    const skipped = bRich.insertParts(parts);
+    $("folioDialog").close(); paintBPhotos();
+    toast(skipped || cut ? `글에 넣었어요. ${[skipped ? `사진 ${skipped}장` : "", cut ? `묶음 ${cut}개` : ""].filter(Boolean).join(", ")}은 자리가 없어 빠졌어요` : "글에 넣었어요", skipped || cut ? 4000 : undefined);
+  } catch { toast("불러오지 못했어요. 다시 눌러 주세요", 3000); }
+  $("foAdd").disabled = false;
+});
+// 글 속 포트폴리오 묶음의 표지를 누르면 책 소개
+$("bvBody").addEventListener("click", (e) => {
+  const t = e.target.closest(".fo-t"); if (!t || !blogNow) return;
+  const it = blogNow.topic?.folio?.[Number(t.closest(".fo")?.dataset.fg)]?.i?.[Number(t.dataset.fi)]; if (!it) return;
+  if (it.n) openSheet(it.n, null, { info: true, title: it.t, author: it.a || "", cover: it.c || "" }); else toast(it.t);
 });
 
 // ---------- 첫 화면 · 로그인 ----------
