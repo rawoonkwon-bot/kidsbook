@@ -17,11 +17,20 @@ const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0
 // 그림 한 장의 지문 (쪽이 넘어가며 두 번 찍힌 같은 사진을 가려내려고)
 function finger(img) {
   if (!img) return "";
+  if (img.fp) return img.fp;
   const d = img.data;
   if (!d) return `b${img.width}x${img.height}`;
   let h = 0; const step = Math.max(1, Math.floor(d.length / 997));
   for (let i = 0; i < d.length; i += step) h = (h * 31 + d[i]) >>> 0;
   return `${img.width}x${img.height}:${d.length}:${h}`;
+}
+
+// 브라우저는 그림을 잠깐 쓰고 닫아 버려서, 받자마자 내 캔버스로 옮겨 둠 (지문도 같이)
+function snap(bm) {
+  const c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height; const x = c.getContext("2d");
+  x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(bm, 0, 0);
+  const s = document.createElement("canvas"); s.width = s.height = 8; const y = s.getContext("2d", { willReadFrequently: true }); y.drawImage(c, 0, 0, 8, 8);
+  return { width: c.width, height: c.height, canvas: c, fp: `${c.width}x${c.height}:${Array.from(y.getImageData(0, 0, 8, 8).data).filter((v, i) => i % 4 !== 3).join(".")}` };
 }
 
 // 한 쪽에서 글줄과 그림을 자리와 함께 꺼냄
@@ -61,6 +70,7 @@ async function pageItems(page, pi, OPS) {
       img = await new Promise((res) => { try { store.get(w.id, res); } catch { res(null); } setTimeout(() => res(null), 4000); });
     }
     if (!img || !img.width) continue;
+    if (img.bitmap && typeof document !== "undefined") { try { img = snap(img.bitmap); } catch { continue; } }
     const pw = img.width, ph = img.height;
     let kind = null;
     if (pw >= 300 && ph >= 150) kind = "big";
@@ -160,6 +170,7 @@ export async function parsePdf(data, { maxPics = 15 } = {}) {
 
 // ----- 아래는 브라우저에서만: 그림을 JPEG 로 -----
 function toCanvas(img) {
+  if (img.canvas) return img.canvas;
   const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d");
   x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
   if (img.bitmap) { x.drawImage(img.bitmap, 0, 0); return c; }
