@@ -1738,3 +1738,9 @@ i.lk .ico { width: 13px; height: 13px; }
 .fs-pv .fo-h { display: none; }
 .fs-pv .fo-ls { margin-top: 6px; }
 #blogEdit:not(.jin) #beFolioBtn { display: none; }
+/* 카테고리 편집 단추 (포트폴리오 · 블로그 같은 모양) */
+.ed-pill { display: inline-flex; align-items: center; gap: 4px; flex: none; border: 0; border-radius: 999px; padding: 7px 13px; font: inherit; font-size: 13px; font-weight: 700; background: #F2D2B0; color: #6B3F12; cursor: pointer; white-space: nowrap; }
+.ed-pill.sm { font-size: 12px; padding: 4px 10px; }
+.ed-pill .ico { width: 15px; height: 15px; }
+.ed-pill:active { transform: scale(.97); }
+body.peek .ed-pill.own { display: none !important; }

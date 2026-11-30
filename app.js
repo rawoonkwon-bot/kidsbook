@@ -2162,7 +2162,9 @@ function exitPeek() {
 $("peekBack").addEventListener("click", exitPeek);
 $("gearBtn").addEventListener("click", openSettings);
 $("setKids").addEventListener("click", () => { $("settingsDialog").close("away"); openKids(false); });
-$("setCats").addEventListener("click", () => { $("settingsDialog").close("away"); openCats(); });
+// 포트폴리오 카테고리 편집은 포트폴리오 화면에서 (제목 옆 · 날짜 창의 카테고리 옆)
+$("portCats").addEventListener("click", () => { if (!PEEK) openCats(); });
+$("dayCatsEdit").addEventListener("click", () => { if (PEEK) return; $("dayDialog").close(); openCats(); });
 $("setExport").addEventListener("click", () => { exportAll(); });
 $("setImport").addEventListener("click", () => $("importFile").click());
 
@@ -3170,7 +3172,7 @@ function paintBlog(root, st) {
       ${st.me ? `<button type="button" class="pt-btn" data-act="write" aria-label="글쓰기" title="글쓰기">${ico("pencil")}</button>` : `<button type="button" class="follow-btn${nb ? " on" : ""}" data-act="follow">${nb ? "이웃 ✓" : "＋ 이웃 추가"}</button>`}</div>
     <section class="gb-sec">${gbPreview(st)}</section>
     ${shelfSec("ks-side", KID_ROW)}
-    ${st.me || st.cats.some((c) => !c.kid) || st.list.some((b) => catOf(st, b) !== NOCAT) ? `<section><div class="pop-head"><h3 class="sec-title">카테고리</h3>${st.me ? `<button type="button" class="link-btn" data-act="cats">${ico("pencil")} 편집</button>` : ""}</div>
+    ${st.me || st.cats.some((c) => !c.kid) || st.list.some((b) => catOf(st, b) !== NOCAT) ? `<section><div class="pop-head"><h3 class="sec-title">카테고리</h3>${st.me ? `<button type="button" class="ed-pill sm" data-act="cats">${ico("pencil")}편집</button>` : ""}</div>
       ${st.cats.length ? `<div class="bl-cats">${catChips(st)}</div>` : `<p class="muted bl-msg sm">카테고리를 만들어 글을 나눠 보세요. 예: 그림책 · 영어 원서 · 도서관 나들이</p>`}</section>` : ""}
     ${tops.length && !st.cat ? `<section><div class="pop-head"><h3 class="sec-title">글감</h3><button type="button" class="link-btn" data-act="topics" data-t="all">전체보기 ›</button></div>
       <div class="tchips">${Object.keys(TOPIC).filter(n).map((t) => `<button type="button" class="tchip" data-act="topics" data-t="${t}">${ico(TOPIC[t][1])}${TOPIC[t][0]} <span>${n(t)}</span></button>`).join("")}</div></section>` : ""}

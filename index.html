@@ -97,7 +97,7 @@
 
     <!-- ===== 포트폴리오 ===== -->
     <section class="tab" data-tab="port" hidden>
-      <h2 class="page-title">포트폴리오</h2>
+      <div class="board-head"><h2 class="page-title">포트폴리오</h2><button type="button" class="ed-pill own" id="portCats"><span data-ico="pencil"></span>카테고리 편집</button></div>
       <div class="cal-head">
         <button class="cal-nav" id="calPrev" aria-label="이전 달">‹</button>
         <b id="calTitle"></b>
@@ -543,7 +543,7 @@
   <dialog id="dayDialog" class="bottom">
     <form method="dialog" class="sheet">
       <h2 class="day-title" id="dayTitle"></h2>
-      <p class="day-sub">카테고리</p>
+      <div class="pop-head"><p class="day-sub">카테고리</p><button type="button" class="ed-pill sm own" id="dayCatsEdit"><span data-ico="pencil"></span>편집</button></div>
       <div class="cats" id="dayCats"></div>
       <div class="day-list" id="dayList"></div>
       <button class="btn dark" value="close">닫기</button>
@@ -784,7 +784,6 @@
       <button type="button" class="set-row" id="setTutorial"><span class="si" data-ico="help-circle"></span><span class="st"><b>사용법 다시 보기</b><small>처음에 본 6장짜리 안내</small></span><span>›</span></button>
       <button type="button" class="set-row" id="setNick"><span class="si" data-ico="pencil"></span><span class="st"><b>엄마 별명</b><small id="setNickTxt"></small></span><span>›</span></button>
       <button type="button" class="set-row" id="setKids"><span class="si" data-ico="mood-kid"></span><span class="st"><b>자녀 관리</b><small>닉네임 추가 · 수정 · 삭제</small></span><span>›</span></button>
-      <button type="button" class="set-row" id="setCats"><span class="si" data-ico="folder"></span><span class="st"><b>포트폴리오 카테고리 편집</b><small>이름 · 아이콘 · 순서 · 숨기기 · 추가</small></span><span>›</span></button>
       <button type="button" class="set-row" id="setSuju"><span class="si" data-ico="upload"></span><span class="st"><b>잠수네 책벌레 가져오기 (엑셀)</b><small>잠수네 엑셀(.xlsx) 파일의 책 기록을 아이 기록으로 옮겨요</small></span><span>›</span></button>
       <button type="button" class="set-row" id="setJin"><span class="si" data-ico="upload"></span><span class="st"><b>잠수네 진행글 가져오기</b><small>영어교실·수학교실 진행글 PDF를 내 블로그 글로 옮겨요</small></span><span>›</span></button>
       <button type="button" class="set-row" id="setExport"><span class="si" data-ico="download"></span><span class="st"><b>내 기록 모두 내려받기</b><small id="lastExport">모든 자녀의 기록을 파일 하나(ZIP)로 저장해요</small></span><span>›</span></button>
