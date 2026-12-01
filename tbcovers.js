@@ -670,4 +670,10 @@ export const TB_COVER = {"(진정한 삶의 의미를 전하는) 인디언의 �
 "훈민정음 구출 작전|서지원":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F672895%3Ftimestamp%3D20251211110650",
 "흑설공주 이야기|바바라 G. 워커":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F1233889%3Ftimestamp%3D20261107110831",
 "희망의 이유|제인구달":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F774258%3Ftimestamp%3D20230204153636",
-"히스토리카 세계사8|J. M. 로버츠":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F788253%3Ftimestamp%3D20240122195544"};
+"히스토리카 세계사8|J. M. 로버츠":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F788253%3Ftimestamp%3D20240122195544",
+"완희와 털복숭이 괴물|수잔 지더(김정호 옮김)":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F1460523%3Ftimestamp%3D20250911110428",
+"학교 가는 길|이보나 흐미엘레프스카(이지원 옮김)":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F1178483%3Ftimestamp%3D20260830111034",
+"께롱께롱 놀이 노래|편해문":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F1181528%3Ftimestamp%3D20251106111002",
+"이따 만나|김유진 외":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F3943439%3Ftimestamp%3D20260611113950",
+"세상을 잘 알게 도와주는 기행문|심상우 외":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F1450028%3Ftimestamp%3D20250531114446"
+};
