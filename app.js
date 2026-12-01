@@ -724,31 +724,47 @@ $("rDesc").addEventListener("click", () => $("rDesc").classList.toggle("open"));
 // 시리즈: 제목 끝 괄호가 시리즈처럼 보이면 "시리즈인가요?" 물어보기 · ✎로 제목·시리즈 직접 고치기 (고친 내용은 같은 책을 찍는 회원 모두에게)
 const SER_NO_KEY = "kbc-ser-no";
 const SER_SKIP = /세이펜|CD|DVD|MP3|오디오|양장|포함|부록|구성|세트|합본|개정|특별|한정|보급|원서|번역|\bPb\b|paperback|hardcover|board\s*book|book\s*&|=|판$/i;
-function guessSeries(title) {
-  const m = String(title || "").match(/^(.*\S)\s*\(([^()]{2,40})\)\s*$/);
-  if (!m || SER_SKIP.test(m[2])) return null;
-  const n = m[2].trim().match(/^(.*?)[\s#:.\-]*(\d{1,4})\s*(권|편|호)?$/);
-  const name = (n ? n[1] : m[2]).trim();
-  if (name.length < 2) return null;
-  return { title: m[1].trim(), name, no: n ? n[2] : "" };
+// 단서 순서: 제목 끝 괄호 → 책 소개 글(『…』제N권, …N권인) → 제목 모양(이름 N: 부제 · 이름 N · 이름: 부제)
+function guessSeries(title, desc = "") {
+  title = String(title || "").trim();
+  const m = title.match(/^(.*\S)\s*\(([^()]{2,40})\)\s*$/);
+  if (m && !SER_SKIP.test(m[2])) {
+    const n = m[2].trim().match(/^(.*?)[\s#:.\-]*(\d{1,4})\s*(권|편|호)?$/);
+    const name = (n ? n[1] : m[2]).trim();
+    if (name.length >= 2) return { title: m[1].trim(), name, no: n ? n[2] : "" };
+  }
+  const d = String(desc || "").slice(0, 600);
+  let x = d.match(/『([^』]{2,40})』\s*(?:시리즈\s*)?(?:의\s*)?(?:제\s*)?(\d{1,4})\s*(?:권|번째)/)
+    || d.match(/(?:^|[\s,.'"‘“])([가-힣A-Za-z][가-힣A-Za-z0-9 ]{1,28}?)\s+(?:시리즈\s*)?(?:제\s*)?(\d{1,4})권(?:인|이|으로|째|은|의)/);
+  if (x && x[1].trim().length >= 2) return { title, name: x[1].trim(), no: x[2] };
+  if ((x = title.match(/^(.{2,40}?)\s*(\d{1,4})\s*권?\s*[:：]\s*\S/)) && /[가-힣A-Za-z]/.test(x[1])) return { title, name: x[1].trim(), no: x[2] };
+  if ((x = title.match(/^(.{2,40}?)\s+(\d{1,3})\s*권?$/)) && /[가-힣A-Za-z]/.test(x[1])) return { title, name: x[1].trim(), no: x[2] };
+  if ((x = title.match(/^([^:：]{2,25}?)\s*[:：]\s*\S/)) && /[가-힣A-Za-z]/.test(x[1])) return { title, name: x[1].trim(), no: "" };
+  return null;
 }
 const serSplit = (s) => { const m = String(s || "").match(/^(.*?)\s*(\d{1,4})\s*(권|편|호)?$/); return m && m[1] ? { name: m[1].trim(), no: m[2] } : { name: String(s || "").trim(), no: "" }; };
 const serNoList = () => { try { return JSON.parse(localStorage.getItem(SER_NO_KEY)) || []; } catch { return []; } };
 const recTitle = () => rec?.existing?.title || rec?.book?.title || "";
 const recSeries = () => rec?.existing?.series || rec?.book?.series || "";
+const recDesc = () => rec?.existing?.description || rec?.book?.description || "";
 function paintRecSeries() {
   const ok = rec && !rec.self && !PEEK;
   $("rPen").hidden = !ok; $("rEdBox").hidden = true;
   const ser = recSeries();
   $("rSerTag").hidden = !ser;
   if (ser) { const s = serSplit(ser); $("rSerTag").textContent = `📚 ${s.name}${s.no ? ` · ${s.no}권` : ""}`; }
-  const g = ok && !ser ? guessSeries(recTitle()) : null;
+  // 이미 기록한 책: 알라딘·국립중앙도서관에 시리즈 정보가 있으면 저절로 넣음 (책 한 권만 조회)
+  if (ok && !ser && rec.isbn && rec.existing && !rec.serLooked) {
+    rec.serLooked = true; const mine = rec;
+    lookupBook(rec.isbn).then(({ book }) => { if (book?.series && rec === mine && !recSeries()) applyRecSeries(recTitle(), book.series, true); }).catch(() => {});
+  }
+  const g = ok && !ser ? guessSeries(recTitle(), recDesc()) : null;
   const key = rec?.isbn || recTitle();
   rec && (rec.serGuess = g && !serNoList().includes(key) ? g : null);
   $("rSerSug").hidden = !rec?.serGuess;
   if (rec?.serGuess) $("rSerQ").innerHTML = `📚 시리즈인가요? <b>${esc(g.name)}</b>${g.no ? ` ${esc(g.no)}권` : ""}`;
 }
-function applyRecSeries(title, series) {
+function applyRecSeries(title, series, quiet = false) {
   title = String(title || "").trim().slice(0, 200); series = String(series || "").trim().slice(0, 100);
   if (!title) { toast("제목을 적어 주세요"); return false; }
   if (rec.existing) { rec.existing.title = title; if (series) rec.existing.series = series; else delete rec.existing.series; saveRecords(); }
@@ -756,7 +772,7 @@ function applyRecSeries(title, series) {
   if (!series) delete rec.book.series;
   $("rTitleText").textContent = title;
   paintMid("rMid", title, rec.existing?.authors || (rec.book.authors || []).join?.(", ") || "", rec.isbn, rec.existing?.publisher || rec.book.publisher);
-  if (rec.isbn) sync.fixBookTitle(rec.isbn, title, series).then(() => toast("고쳤어요 · 같은 책을 찍는 회원에게도 이렇게 보여요", 2600)).catch(() => toast("이 기록만 고쳤어요 (인터넷 연결을 확인해 주세요)"));
+  if (rec.isbn && !quiet) sync.fixBookTitle(rec.isbn, title, series).then(() => toast("고쳤어요 · 같은 책을 찍는 회원에게도 이렇게 보여요", 2600)).catch(() => toast("이 기록만 고쳤어요 (인터넷 연결을 확인해 주세요)"));
   paintRecSeries();
   return true;
 }

@@ -5,7 +5,8 @@
 //  3) 요청마다 타임아웃 → 느린 서버 하나 때문에 전체가 멈추지 않음
 import { isbn13to10 } from "./isbn.js";
 
-const CACHE_KEY = "kbc:bookcache:v5";
+const CACHE_KEY = "kbc:bookcache:v6";
+try { localStorage.removeItem("kbc:bookcache:v5"); } catch {}
 const TIMEOUT_MS = 5000;
 
 function readCache() {
@@ -100,7 +101,7 @@ const DESC_PRIORITY = ["카카오 책", "알라딘", "Google Books", "Open Libra
 
 // 한글책: 카카오 책 검색 (우리 서버 /api/book 경유, 키 숨김)
 async function fromKakao(isbn, signal) {
-  const res = await fetch(`/api/book?isbn=${isbn}&v=2`, { signal });
+  const res = await fetch(`/api/book?isbn=${isbn}&v=3`, { signal });
   if (!res.ok) throw new Error(`kakao ${res.status}`);
   const b = await res.json();
   if (!b.title) throw new Error("not found");
