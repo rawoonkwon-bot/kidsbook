@@ -2860,32 +2860,68 @@ const ago = (iso) => {
   if (localDay(d) === localDay(now)) return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   return d.getFullYear() === now.getFullYear() ? `${d.getMonth() + 1}/${d.getDate()}` : `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`;
 };
+// 게시판: 카드 · 목록 · 사진 보기 + 쪽 넘기기 (보기 방식과 목록 줄 수는 이 기기에 기억)
+const BV_KEY = "kbc-board-view", BR_KEY = "kbc-board-rows";
+let bView = (() => { try { const v = localStorage.getItem(BV_KEY); return ["card", "list", "photo"].includes(v) ? v : "card"; } catch { return "card"; } })();
+let bRows = (() => { try { return [10, 20, 30].includes(Number(localStorage.getItem(BR_KEY))) ? Number(localStorage.getItem(BR_KEY)) : 10; } catch { return 10; } })();
+let bList = [], bPg = 1;
 async function renderBoard(force = false) {
   [...$("boardPick").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.b === board)));
-  if (!AUTH.user || AUTH.offline) { $("postList").innerHTML = `<li class="muted">게시판은 인터넷에 연결돼 있을 때 볼 수 있어요.</li>`; return; }
+  if (!AUTH.user || AUTH.offline) { $("postList").innerHTML = `<li class="muted">게시판은 인터넷에 연결돼 있을 때 볼 수 있어요.</li>`; $("bPg").innerHTML = ""; return; }
   if (!force && boardLoaded === board) return;
   boardLoaded = board;
-  $("postList").innerHTML = `<li class="muted">불러오는 중…</li>`;
+  $("postList").className = "post-list"; $("postList").innerHTML = `<li class="muted">불러오는 중…</li>`; $("bPg").innerHTML = "";
   try {
     const list = await sync.listPosts(board);
     if (boardLoaded !== board) return;
-    $("postList").innerHTML = list.length ? list.map((p) => `<li><button type="button" class="post-row${p.pinned ? " pinned" : ""}" data-id="${p.id}">
-        ${p.photos?.[0] ? `<span class="pr-th" data-ph="${esc(p.photos[0])}"></span>` : p.topic?.title ? `<span class="pr-th">${topicCover(p.topic, "pop-img")}</span>` : ""}<span class="pr-tx">
-        <b>${p.pinned ? `<span class="pin">공지</span>` : ""}${esc(p.title)}</b>
-        <span class="pr-pv">${esc(plainText(p.body || "").replace(/\s+/g, " ").slice(0, 90))}</span>
-        <small><span class="who">${avatar(p.nick, p.face, "av xs")}${esc(p.nick)}</span><span>${ago(p.created_at)}</span>${p.views ? `<span>${ico("eye")} ${p.views}</span>` : ""}${p.nComments ? `<span>${ico("message")} ${p.nComments}</span>` : ""}${p.nLikes ? `<span>${ico("heart")} ${p.nLikes}</span>` : ""}</small></span>
-      </button></li>`).join("") : `<li class="muted">아직 글이 없어요. 첫 글을 써 보세요!</li>`;
-    if (WIDE.matches) { // 컴퓨터: 글 카드에 작은 사진
-      const ths = [...$("postList").querySelectorAll("[data-ph]")];
-      if (ths.length) sync.photoUrls(ths.map((x) => x.dataset.ph)).then((u) => ths.forEach((x, i) => { if (u[i]) x.innerHTML = `<img src="${esc(u[i])}" alt="" loading="lazy">`; })).catch(() => {});
-      fillTopicImgs($("postList"));
-    }
+    bList = list; bPg = 1; paintBoard();
     if (document.querySelector('.tab[data-tab="board"]:not([hidden])')) markBoardSeen(board); // 목록을 봤으니 새 글 표시 지움
   } catch {
     boardLoaded = "";
     $("postList").innerHTML = `<li class="muted">불러오지 못했어요. 인터넷 연결을 확인해 주세요.</li>`;
   }
 }
+const bThumb = (p, cls, none = false) => p.photos?.[0] ? `<span class="${cls}" data-ph="${esc(p.photos[0])}"></span>` : p.topic?.title ? `<span class="${cls}">${topicCover(p.topic, "pop-img")}</span>` : none ? `<span class="${cls} none">${esc(p.title)}</span>` : "";
+const bPin = (p) => (p.pinned ? `<span class="pin">공지</span>` : "");
+function paintBoard() {
+  document.querySelectorAll("#bvBar [data-v]").forEach((b) => { const on = b.dataset.v === bView; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+  $("bRows").hidden = bView !== "list"; $("bRows").value = String(bRows);
+  const el = $("postList");
+  el.className = "post-list pv-" + bView;
+  const per = bView === "list" ? bRows : bView === "photo" ? 16 : 12, pages = Math.max(1, Math.ceil(bList.length / per));
+  bPg = Math.min(Math.max(1, bPg), pages);
+  $("bPg").innerHTML = pagerHtml(bPg, pages);
+  if (!bList.length) { el.innerHTML = `<li class="muted">아직 글이 없어요. 첫 글을 써 보세요!</li>`; return; }
+  const l = bList.slice((bPg - 1) * per, bPg * per);
+  if (bView === "list") {
+    el.innerHTML = l.map((p) => `<li><button type="button" class="pl-row${p.pinned ? " pinned" : ""}" data-id="${p.id}"><span class="plr-t">${bPin(p)}${esc(p.title)}${p.nComments ? ` <em>(${p.nComments})</em>` : ""}</span><span class="plr-w">${esc(p.nick)}</span><span class="plr-d">${ago(p.created_at)}</span></button></li>`).join("");
+  } else if (bView === "photo") {
+    el.innerHTML = l.map((p) => `<li><button type="button" class="ph-card" data-id="${p.id}">${bThumb(p, "ph-im", true)}<b>${bPin(p)}${esc(p.title)}</b><small>${esc(p.nick)} · ${ago(p.created_at)}${p.nComments ? ` · ${ico("message")}${p.nComments}` : ""}</small></button></li>`).join("");
+  } else {
+    el.innerHTML = l.map((p) => `<li><button type="button" class="post-row${p.pinned ? " pinned" : ""}" data-id="${p.id}">
+        ${bThumb(p, "pr-th")}<span class="pr-tx">
+        <b>${bPin(p)}${esc(p.title)}</b>
+        <span class="pr-pv">${esc(plainText(p.body || "").replace(/\s+/g, " ").slice(0, 90))}</span>
+        <small><span class="who">${avatar(p.nick, p.face, "av xs")}${esc(p.nick)}</span><span>${ago(p.created_at)}</span>${p.views ? `<span>${ico("eye")} ${p.views}</span>` : ""}${p.nComments ? `<span>${ico("message")} ${p.nComments}</span>` : ""}${p.nLikes ? `<span>${ico("heart")} ${p.nLikes}</span>` : ""}</small></span>
+      </button></li>`).join("");
+  }
+  if (bView === "photo" || (bView === "card" && WIDE.matches)) { // 사진: 글의 첫 번째 사진 (없으면 책 표지)
+    const ths = [...el.querySelectorAll("[data-ph]")];
+    if (ths.length) sync.photoUrls(ths.map((x) => x.dataset.ph)).then((u) => ths.forEach((x, i) => { if (u[i]) x.innerHTML = `<img src="${esc(u[i])}" alt="" loading="lazy">`; })).catch(() => {});
+    fillTopicImgs(el);
+  }
+}
+$("bvBar").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-v]"); if (!b || b.dataset.v === bView) return;
+  bView = b.dataset.v; try { localStorage.setItem(BV_KEY, bView); } catch {}
+  bPg = 1; paintBoard();
+});
+$("bRows").addEventListener("change", () => { bRows = Number($("bRows").value) || 10; try { localStorage.setItem(BR_KEY, String(bRows)); } catch {} bPg = 1; paintBoard(); });
+$("bPg").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-p]"); if (!b || b.disabled) return;
+  bPg = Number(b.dataset.p); paintBoard();
+  $("boardPick").scrollIntoView({ block: "start", behavior: "smooth" });
+});
 $("boardPick").addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (b) { board = b.dataset.b; renderBoard(b.classList.contains("has-new")); } });
 
 // ---------- 게시판 새 글 표시 (N) ----------
