@@ -1530,7 +1530,7 @@ i.lk .ico { width: 13px; height: 13px; }
 .ico[data-n="camera"], .ico[data-n="search"], .ico[data-n="message-circle"], .ico[data-n="device-mobile"] { --pt: var(--p-bl); }
 .ico[data-n="clock"], .ico[data-n="help-circle"] { --pt: var(--p-lv); }
 .ico[data-n="book"], .ico[data-n="notebook"] { --pt: var(--p-sg); }
-.ico[data-n="school"], .ico[data-n="plus"], .ico[data-n="download"], .ico[data-n="upload"] { --pt: var(--p-mt); }
+.ico[data-n="school"], .ico[data-n="plus"], .ico[data-n="download"], .ico[data-n="upload"], .ico[data-n="paperclip"] { --pt: var(--p-mt); }
 .ico[data-n="gift"], .ico[data-n="mood-kid"] { --pt: var(--p-pk); }
 .ico[data-n="thumb-up"], .ico[data-n="folder"] { --pt: var(--p-ap); }
 .ico[data-n="lock"], .ico[data-n="lock-open"], .ico[data-n="logout"] { --pt: var(--p-sd); }
