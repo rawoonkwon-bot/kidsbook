@@ -675,5 +675,11 @@ export const TB_COVER = {"(진정한 삶의 의미를 전하는) 인디언의 �
 "학교 가는 길|이보나 흐미엘레프스카(이지원 옮김)":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F1178483%3Ftimestamp%3D20260830111034",
 "께롱께롱 놀이 노래|편해문":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F1181528%3Ftimestamp%3D20251106111002",
 "이따 만나|김유진 외":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F3943439%3Ftimestamp%3D20260611113950",
-"세상을 잘 알게 도와주는 기행문|심상우 외":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F1450028%3Ftimestamp%3D20250531114446"
+"세상을 잘 알게 도와주는 기행문|심상우 외":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F1450028%3Ftimestamp%3D20250531114446",
+"역사교육자료집|김한식 외":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F1107127%3Ftimestamp%3D20221025150153",
+"어린왕자|앙투안 드 생텍쥐페리":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F507587%3Ftimestamp%3D20251119111036",
+"사료로 읽는 서양사1|김창성":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F1494439%3Ftimestamp%3D20261029111427",
+"사회 계약론|장 자크 루소":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F1555477%3Ftimestamp%3D20240709112801",
+"명상록|마르쿠스 아우렐리우스":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F1643320%3Ftimestamp%3D20260204111131",
+"한국 고전 시가선|임형택 엮음":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F534168%3Ftimestamp%3D20231108172023"
 };
