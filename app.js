@@ -427,6 +427,31 @@ function sheetMode(info) {
   $("sSelf").hidden = $("sNote").hidden = $("sOk").hidden = $("sTiming").hidden = info;
   $("sRates").hidden = !info; if (info) $("sRates").innerHTML = `<small>읽은 친구들의 별점을 불러오는 중…</small>`;
 }
+// 같은 시리즈 책: 권 번호 순으로 옆으로 넘겨 보기 (✓ 우리 아이가 읽은 책 · 노란 테두리 = 지금 보는 책)
+const serName = (s) => String(s || "").replace(/\s*\d+\s*(권|편)?\s*$/, "").trim();
+async function paintSeries(el, series, isbn, title) {
+  if (!series || !sync.myId()) { el.hidden = true; return; }
+  const tok = (el._tok = (el._tok || 0) + 1);
+  el.hidden = false;
+  el.innerHTML = `<h4>📚 같은 시리즈 <small>· ${esc(serName(series))}</small></h4><small class="muted">불러오는 중…</small>`;
+  let list = []; try { list = await sync.seriesBooks(series); } catch { list = null; }
+  if (tok !== el._tok) return;
+  if (!list) { el.innerHTML = `<h4>📚 같은 시리즈</h4><small class="muted">인터넷에 연결돼 있을 때 볼 수 있어요</small>`; return; }
+  const norm = (t) => String(t || "").replace(/\s+/g, "");
+  const mine = (b) => records.some((r) => (b.isbn && r.isbn === b.isbn) || norm(r.title) === norm(b.title));
+  const cur = (b) => (isbn && b.isbn === isbn) || (!b.isbn && norm(b.title) === norm(title));
+  el._list = list;
+  el.innerHTML = `<h4>📚 같은 시리즈 <small>· ${esc(serName(series))}${list.length ? ` · ${list.length}권` : ""}</small></h4>` + (list.length > 1 || (list.length === 1 && !cur(list[0]))
+    ? `<div class="ser-row">${list.map((b, i) => `<button type="button" class="ser-it${cur(b) ? " me" : ""}" data-si="${i}"${b.isbn ? "" : " disabled"} title="${esc(b.title)}"><span class="ser-cv">${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy" onerror="this.remove()">` : ""}${b.no != null ? `<i class="ser-no">${b.no}</i>` : ""}${mine(b) ? `<i class="ser-ck">✓</i>` : ""}</span><span class="ser-t">${esc(b.title)}</span></button>`).join("")}</div><small class="muted ser-help">✓ ${PEEK ? "이 집 아이가" : "우리 아이가"} 읽은 책 · 노란 테두리 = 지금 보는 책</small>`
+    : `<small class="muted">같은 시리즈 책을 회원들이 기록하면 여기에 모여요. 시리즈 이름은 "✏️ 제목·시리즈 고치기"로 적을 수 있어요.</small>`);
+}
+for (const id of ["sSeries", "vSeriesBox"]) $(id).addEventListener("click", (e) => {
+  const b = e.target.closest("[data-si]"); if (!b || b.disabled) return;
+  const it = $(id)._list?.[Number(b.dataset.si)]; if (!it?.isbn) return;
+  if (b.classList.contains("me")) return;
+  $(id).closest("dialog")?.close();
+  setTimeout(() => openSheet(it.isbn, null, { info: true, title: it.title, author: "", cover: it.cover || "" }), 50);
+});
 // 이 책을 읽은 친구들: 별점 평균 + 생각 (엄마 별명·얼굴 · 아이 학년 · 누르면 그 집 블로그)
 function ratesHtml(d, full = false) {
   const notes = (d.notes || []).map((x) => `<li><div class="sr-who">${x.uid ? `<button type="button" class="sr-mom" data-u="${esc(x.uid)}">${avatar(x.nick || "친구", x.face, "av xs")}<b>${esc(x.nick || "친구")}</b></button>` : `<b>친구</b>`}${x.grade ? `<small>${esc(x.grade)}</small>` : ""}${x.score ? starsHtml(Number(x.score)) : ""}</div><span>${esc(plainText(x.note || ""))}</span></li>`).join("");
@@ -461,6 +486,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   const { read: existing, fo: foRec } = recsOf(isbn);
   const ex0 = existing || foRec; // 화면에 보여 줄 내 기록
   sheet = { isbn, book: null, existing, fo: foRec };
+  $("sSeries").hidden = true; $("sSeries")._tok = ($("sSeries")._tok || 0) + 1;
   $("sCat").textContent = "책 정보";
   $("sTitle").textContent = "책 정보를 찾는 중…"; $("sMid").hidden = true;
   $("sAuthor").textContent = ""; $("sPages").textContent = "";
@@ -529,6 +555,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   $("sPages").textContent = `〈페이지〉 ${pages ? `${pages} pages${!ex0?.totalPages && b.pagesBy ? " (회원이 적은 쪽수)" : ""}` : "정보 없음"}`;
   setImg($("sCover"), ex0?.cover || b.cover);
   $("sDesc").textContent = b.description || ex0?.description || "";
+  if (!PEEK) paintSeries($("sSeries"), ex0?.series || b.series, isbn, ex0?.title || b.title);
   if (existing) {
     $("sMine").hidden = false;
     const fo = isFo(existing); // 집중듣기 책은 "듣기"로
@@ -978,7 +1005,7 @@ let entryBook = null; // 책 기록 보기에서 시간 적기를 눌렀을 때 
 $("vCat").innerHTML = `<option value="">미분류</option>` + BOOK_CATS.map((c) => `<option>${c}</option>`).join("");
 function openView(id) {
   const r = records.find((x) => x.id === id); if (!r) return;
-  viewing = r; $("vRates")._for = null;
+  viewing = r; $("vRates")._for = null; $("vSeriesBox")._for = null;
   fillView(r);
   $("viewDialog").showModal();
 }
@@ -1015,6 +1042,7 @@ function fillView(r) {
   $("vScore").innerHTML = r.score ? `${starsHtml(r.score)} ${r.score}점` : "주지 않았어요";
   $("vNote").textContent = r.note || "적지 않았어요";
   $("vRates").hidden = !sync.myId();
+  if ($("vSeriesBox")._for !== r.id + "|" + (r.series || "")) { $("vSeriesBox")._for = r.id + "|" + (r.series || ""); paintSeries($("vSeriesBox"), r.series, r.isbn, r.title); }
   if (!$("vRates").hidden && $("vRates")._for !== r.id) { $("vRates")._for = r.id; $("vRates").innerHTML = `<small>읽은 친구들의 생각을 불러오는 중…</small>`; fillRates($("vRates"), r.isbn, r.title); }
   paintCheer(r);
   $("vCat").value = BOOK_CATS.includes(r.category) ? r.category : "";

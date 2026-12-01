@@ -832,3 +832,12 @@ export async function fixBookTitle(isbn, title, series) {
   const { error } = await c.rpc("fix_book_title", { p_isbn: isbn, p_title: title.slice(0, 200), p_series: (series || "").slice(0, 100) });
   if (error) throw error;
 }
+
+// 같은 시리즈 책 (공개 책장 기록 + 회원이 고친 제목) · 권 번호 순
+export async function seriesBooks(series) {
+  if (!user || !series) return [];
+  const c = await client();
+  const { data, error } = await c.rpc("series_books", { p_series: String(series).slice(0, 100) });
+  if (error) throw error;
+  return Array.isArray(data) ? data : [];
+}

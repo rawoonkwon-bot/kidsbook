@@ -1840,3 +1840,19 @@ body.peek .ed-pill.own { display: none !important; }
 .sr-more { display: block; width: 100%; margin: 10px 0 2px; padding: 9px; border: 0; border-radius: 12px; background: var(--soft); color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .sr-more:disabled { opacity: .5; }
 .v-rates { margin-top: 4px; }
+
+/* 같은 시리즈 */
+.ser-box { margin: 12px 0 6px; padding: 12px 12px 10px; border-radius: 16px; background: var(--card); box-shadow: var(--raise-s); }
+.ser-box h4 { margin: 0 0 8px; font-size: 15px; }
+.ser-box h4 small { font-weight: 400; color: var(--muted); font-size: 12.5px; }
+.ser-row { display: flex; gap: 8px; overflow-x: auto; padding: 3px 2px 6px; -webkit-overflow-scrolling: touch; }
+.ser-it { flex: none; width: 70px; border: 0; background: none; padding: 0; font: inherit; cursor: pointer; text-align: center; color: var(--ink); }
+.ser-it:disabled { cursor: default; opacity: .8; }
+.ser-cv { position: relative; display: block; width: 70px; aspect-ratio: 3 / 4; border-radius: 7px; background: var(--soft); overflow: hidden; }
+.ser-cv img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ser-it.me .ser-cv { box-shadow: 0 0 0 3px #FFCC00; }
+.ser-no { position: absolute; left: 3px; top: 3px; font-style: normal; font-size: 10.5px; font-weight: 800; background: rgba(0,0,0,.6); color: #fff; border-radius: 4px; padding: 0 4px; }
+.ser-ck { position: absolute; right: 3px; top: 3px; font-style: normal; width: 17px; height: 17px; border-radius: 50%; background: #3B6D11; color: #fff; font-size: 10px; display: flex; align-items: center; justify-content: center; }
+.ser-t { display: block; margin-top: 4px; font-size: 11.5px; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ser-help { display: block; font-size: 11.5px; }
+.ser-box > small.muted { font-size: 12.5px; color: var(--muted); }
