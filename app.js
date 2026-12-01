@@ -4450,6 +4450,24 @@ function tbKidTab() {
   const g = gradeOf(kids.find((k) => k.id === activeKid) || {});
   return /^초[1-6]$/.test(g) ? g[1] : /^(중|고|졸업)/.test(g) ? "중" : "1";
 }
+// 추천 목록(교과서·서울대·미국 학교): 표지로 보기 / 목록으로 보기 (세 목록이 함께 기억)
+const REC_VIEW_KEY = "kbc-rec-view";
+const recView = () => { try { return localStorage.getItem(REC_VIEW_KEY) === "l" ? "l" : "g"; } catch { return "g"; } };
+function recTools(countId, listId) {
+  const tools = $(countId).parentElement, v = recView();
+  if (!tools.querySelector(".rec-vt")) tools.insertAdjacentHTML("beforeend", `<div class="sp-vt rec-vt" role="group" aria-label="보기 방식"><button type="button" data-v="g">${ico("layout-grid")}표지로 보기</button><button type="button" data-v="l">${ico("list")}목록으로 보기</button></div>`);
+  tools.querySelectorAll(".rec-vt [data-v]").forEach((b) => { b.classList.toggle("on", b.dataset.v === v); b.setAttribute("aria-pressed", String(b.dataset.v === v)); });
+  $(listId).className = v === "l" ? "sp-list rec-list" : "shelf tb-shelf";
+  return v === "l";
+}
+const recRow = (i, t, a, c, done, tags) => `<li data-i="${i}" title="${esc(t)}${a ? ` · ${esc(a)}` : ""}">${c ? `<img class="sp-cv" src="${esc(c)}" alt="" loading="lazy">` : `<div class="sp-cv">${esc(t)}</div>`}<span class="sp-t"><b>${esc(t)}</b><small>${esc(a)}${tags.map((x) => `<i class="rec-tag">${esc(x)}</i>`).join("")}</small></span>${done ? `<span class="rec-ok">✓ 읽음</span>` : ""}</li>`;
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".rec-vt [data-v]"); if (!b) return;
+  try { localStorage.setItem(REC_VIEW_KEY, b.dataset.v); } catch { /* 이번만 */ }
+  if ($("tbPage").open) renderTb();
+  if ($("snuPage").open) renderSnu();
+  if ($("usPage").open) renderUs();
+});
 function renderTbCard() {} // 홈 카드는 정보용 (읽은 권수는 목록 안에서만)
 let TB_COVER = {}; // "제목|지은이" → 표지 주소 (tbcovers.js, 목록을 열 때 한 번 불러옴)
 function renderTb() {
@@ -4464,7 +4482,9 @@ function renderTb() {
   list.sort((p, q) => (mine.has(q.i) - mine.has(p.i)) || (!!TB_COVER[q.x[0] + "|" + q.x[1]] - !!TB_COVER[p.x[0] + "|" + p.x[1]]));
   const got = list.filter(({ i }) => mine.has(i)).length;
   $("tbCount").textContent = `${tbName(tbTab)} ${list.length}권 · 읽은 책 ${got}권`;
-  $("tbList").innerHTML = list.map(({ x: [t, a], i }) => {
+  if (recTools("tbCount", "tbList")) {
+    $("tbList").innerHTML = list.map(({ x: [t, a, gs], i }) => { const r = mine.get(i); return recRow(i, t, a, r?.cover || TB_COVER[t + "|" + a], !!r, [...String(gs || "")].map((g) => (g === "중" ? "중학교" : g === "고" ? "고등학교" : `초${g}`))); }).join("");
+  } else $("tbList").innerHTML = list.map(({ x: [t, a], i }) => {
     const r = mine.get(i), c = r?.cover || TB_COVER[t + "|" + a];
     return `<li data-i="${i}" title="${esc(t)} · ${esc(a)}">
       ${c ? `<img class="cover" src="${esc(c)}" alt="${esc(t)}" loading="lazy">` : `<div class="cover tb-nocover"><b>${esc(t)}</b><small>${esc(a)}</small></div>`}
@@ -4535,7 +4555,9 @@ function renderSnu() {
   }).join("");
   const list = SNU.map((x, i) => i).filter((i) => snuTab === "전체" || SNU[i][2] === snuTab);
   $("snuCount").textContent = `${snuTab === "전체" ? "전체" : snuTab} ${list.length}권 · 읽은 책 ${list.filter((i) => mine.has(i)).length}권`;
-  $("snuList").innerHTML = list.map((i) => {
+  if (recTools("snuCount", "snuList")) {
+    $("snuList").innerHTML = list.map((i) => { const r = mine.get(i); return recRow(i, SNU[i][0], snuAu(i), r?.cover || SNU_COVER[i]?.[0], !!r, SNU[i][2] ? [SNU[i][2]] : []); }).join("");
+  } else $("snuList").innerHTML = list.map((i) => {
     const t = SNU[i][0], a = snuAu(i), r = mine.get(i), c = r?.cover || SNU_COVER[i]?.[0];
     return `<li data-i="${i}" title="${esc(t)}${a ? ` · ${esc(a)}` : ""}">
       ${c ? `<img class="cover" src="${esc(c)}" alt="${esc(t)}" loading="lazy">` : `<div class="cover tb-nocover"><b>${esc(t)}</b><small>${esc(a)}</small></div>`}
@@ -4633,7 +4655,9 @@ function renderUs() {
   const bandRank = (i) => (US[i][2].includes("35") ? 0 : US[i][2].includes("36") ? 1 : US[i][2].includes("68") ? 2 : 3);
   list.sort((p, q) => ((usLexN(p) ?? 9999) - (usLexN(q) ?? 9999)) || (bandRank(p) - bandRank(q)) || (!!US_COVER[q]?.[0] - !!US_COVER[p]?.[0]));
   $("usCount").textContent = `${usTab} ${list.length}권 · 읽은 책 ${list.filter((i) => mine.has(i)).length}권`;
-  $("usList").innerHTML = list.map((i) => {
+  if (recTools("usCount", "usList")) {
+    $("usList").innerHTML = list.map((i) => { const r = mine.get(i), x = [usBandTxt(i), usLexTxt(i)].filter(Boolean).join(" · "); return recRow(i, US[i][0], US[i][1], r?.cover || US_COVER[i]?.[0], !!r, x ? [x] : []); }).join("");
+  } else $("usList").innerHTML = list.map((i) => {
     const [t, a] = US[i], r = mine.get(i), c = r?.cover || US_COVER[i]?.[0];
     return `<li data-i="${i}" title="${esc(t)} · ${esc(a)}">
       ${c ? `<img class="cover" src="${esc(c)}" alt="${esc(t)}" loading="lazy">` : `<div class="cover tb-nocover"><b>${esc(t)}</b><small>${esc(a)}</small></div>`}
