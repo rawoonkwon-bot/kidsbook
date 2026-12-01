@@ -1776,3 +1776,4 @@ body.peek .ed-pill.own { display: none !important; }
 /* 카테고리 편집: 아이 고르기 */
 .cat-kids { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 4px; }
 .cat-kids .kid { padding: 7px 16px; font-size: 15px; }
+.cat-who { font-size: 13px; font-weight: 700; color: var(--ink); }

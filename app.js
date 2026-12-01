@@ -1952,9 +1952,8 @@ function paintCatKids() {
   $("cKids").hidden = kids.length < 2;
   $("cKids").innerHTML = kids.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === catKid ? " on" : ""}" data-ck="${esc(k.id)}">${esc(k.nick)}</button>`).join("");
   const nick = kids.find((k) => k.id === catKid)?.nick || "이 아이";
-  $("cScope").hidden = kids.length < 2;
-  $("cScope").querySelector('[data-scope="me"]').textContent = `${nick}만`;
-  [...$("cScope").children].forEach((b) => b.setAttribute("aria-checked", String(b.dataset.scope === newScope)));
+  $("cWho").hidden = kids.length < 2;
+  $("cWho").textContent = `${nick}의 카테고리예요. 고치거나 추가하면 ${nick}에게만 적용돼요.`;
 }
 function openCats() {
   catWork = catList.map((c) => ({ ...c, icon: toIcon(c.icon), ...(c.per ? { per: JSON.parse(JSON.stringify(c.per)) } : {}), ...(c.only ? { only: [...c.only] } : {}) }));
@@ -1993,10 +1992,7 @@ $("cKids").addEventListener("click", (e) => {
   catKid = b.dataset.ck; catDraft = draftFor(catKid); pickFor = "new";
   paintCatKids(); paintCats(); paintPick();
 });
-$("cScope").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-scope]"); if (!b) return;
-  newScope = b.dataset.scope; paintCatKids();
-});
+
 function syncCats() {
   $("cList").querySelectorAll("li").forEach((li, i) => {
     catDraft[i].name = li.querySelector(".nm-in").value;
@@ -2028,7 +2024,7 @@ $("cAdd").addEventListener("click", () => {
   const name = $("cNewName").value.trim();
   if (!name) { toast("새 카테고리 이름을 적어 주세요"); $("cNewName").focus(); return; }
   if (catDraft.some((c) => c.name === name)) { toast("같은 이름이 있어요"); return; }
-  catDraft.push({ key: "c_" + uid().replace(/-/g, "").slice(0, 10), icon: newIcon, name, kind: newKind, scope: kids.length < 2 ? "all" : newScope });
+  catDraft.push({ key: "c_" + uid().replace(/-/g, "").slice(0, 10), icon: newIcon, name, kind: newKind, scope: "me" });
   newIcon = "star"; pickFor = "new"; $("cNewName").value = "";
   paintCats(); paintPick();
   toast(`‘${name}’을(를) 추가했어요. 저장을 눌러 주세요`);
