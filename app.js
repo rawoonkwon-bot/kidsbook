@@ -715,11 +715,70 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
   $("pagesLabel").textContent = prev ? "오늘 읽은 쪽 (몇 쪽부터 ~ 몇 쪽까지) / 전체" : "읽은 쪽 (몇 쪽부터 ~ 몇 쪽까지) / 전체";
   syncDone();
   $("rTiming").textContent = rec.isbn ? `ISBN ${rec.isbn}` : "";
+  paintRecSeries();
   $("recordPage").showModal();
   $("recordPage").scrollTop = 0;
   if (self) setTimeout(() => $("rTitle").focus(), 50);
 }
 $("rDesc").addEventListener("click", () => $("rDesc").classList.toggle("open"));
+// 시리즈: 제목 끝 괄호가 시리즈처럼 보이면 "시리즈인가요?" 물어보기 · ✎로 제목·시리즈 직접 고치기 (고친 내용은 같은 책을 찍는 회원 모두에게)
+const SER_NO_KEY = "kbc-ser-no";
+const SER_SKIP = /세이펜|CD|DVD|MP3|오디오|양장|포함|부록|구성|세트|합본|개정|특별|한정|보급|원서|번역|\bPb\b|paperback|hardcover|board\s*book|book\s*&|=|판$/i;
+function guessSeries(title) {
+  const m = String(title || "").match(/^(.*\S)\s*\(([^()]{2,40})\)\s*$/);
+  if (!m || SER_SKIP.test(m[2])) return null;
+  const n = m[2].trim().match(/^(.*?)[\s#:.\-]*(\d{1,4})\s*(권|편|호)?$/);
+  const name = (n ? n[1] : m[2]).trim();
+  if (name.length < 2) return null;
+  return { title: m[1].trim(), name, no: n ? n[2] : "" };
+}
+const serSplit = (s) => { const m = String(s || "").match(/^(.*?)\s*(\d{1,4})\s*(권|편|호)?$/); return m && m[1] ? { name: m[1].trim(), no: m[2] } : { name: String(s || "").trim(), no: "" }; };
+const serNoList = () => { try { return JSON.parse(localStorage.getItem(SER_NO_KEY)) || []; } catch { return []; } };
+const recTitle = () => rec?.existing?.title || rec?.book?.title || "";
+const recSeries = () => rec?.existing?.series || rec?.book?.series || "";
+function paintRecSeries() {
+  const ok = rec && !rec.self && !PEEK;
+  $("rPen").hidden = !ok; $("rEdBox").hidden = true;
+  const ser = recSeries();
+  $("rSerTag").hidden = !ser;
+  if (ser) { const s = serSplit(ser); $("rSerTag").textContent = `📚 ${s.name}${s.no ? ` · ${s.no}권` : ""}`; }
+  const g = ok && !ser ? guessSeries(recTitle()) : null;
+  const key = rec?.isbn || recTitle();
+  rec && (rec.serGuess = g && !serNoList().includes(key) ? g : null);
+  $("rSerSug").hidden = !rec?.serGuess;
+  if (rec?.serGuess) $("rSerQ").innerHTML = `📚 시리즈인가요? <b>${esc(g.name)}</b>${g.no ? ` ${esc(g.no)}권` : ""}`;
+}
+function applyRecSeries(title, series) {
+  title = String(title || "").trim().slice(0, 200); series = String(series || "").trim().slice(0, 100);
+  if (!title) { toast("제목을 적어 주세요"); return false; }
+  if (rec.existing) { rec.existing.title = title; if (series) rec.existing.series = series; else delete rec.existing.series; saveRecords(); }
+  rec.book = { ...(rec.book || {}), title, ...(series ? { series } : {}) };
+  if (!series) delete rec.book.series;
+  $("rTitleText").textContent = title;
+  paintMid("rMid", title, rec.existing?.authors || (rec.book.authors || []).join?.(", ") || "", rec.isbn, rec.existing?.publisher || rec.book.publisher);
+  if (rec.isbn) sync.fixBookTitle(rec.isbn, title, series).then(() => toast("고쳤어요 · 같은 책을 찍는 회원에게도 이렇게 보여요", 2600)).catch(() => toast("이 기록만 고쳤어요 (인터넷 연결을 확인해 주세요)"));
+  paintRecSeries();
+  return true;
+}
+$("rSerYes").addEventListener("click", () => { const g = rec?.serGuess; if (g) applyRecSeries(g.title, `${g.name}${g.no ? ` ${g.no}` : ""}`); });
+$("rSerNo").addEventListener("click", () => {
+  const key = rec?.isbn || recTitle(); if (!key) return;
+  try { localStorage.setItem(SER_NO_KEY, JSON.stringify([...serNoList(), key].slice(-300))); } catch {}
+  $("rSerSug").hidden = true;
+});
+$("rPen").addEventListener("click", () => {
+  if (!$("rEdBox").hidden) { $("rEdBox").hidden = true; return; }
+  const g = rec.serGuess, s = serSplit(recSeries());
+  $("rEdTitle").value = g ? g.title : recTitle();
+  $("rEdSer").value = g ? g.name : s.name; $("rEdNo").value = g ? g.no : s.no;
+  $("rEdBox").hidden = false; $("rEdTitle").focus();
+});
+$("rEdCancel").addEventListener("click", () => { $("rEdBox").hidden = true; });
+$("rEdSave").addEventListener("click", () => {
+  const name = $("rEdSer").value.trim(), no = $("rEdNo").value.replace(/[^0-9]/g, "");
+  if (applyRecSeries($("rEdTitle").value, name ? `${name}${no ? ` ${no}` : ""}` : "")) $("rEdBox").hidden = true;
+});
+for (const id of ["rEdTitle", "rEdSer", "rEdNo"]) $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("rEdSave").click(); } });
 // 셀프등록: 제목으로 비슷한 책을 찾아 표지·쪽수 채우기
 let findResults = [];
 $("rFind").addEventListener("click", async () => {

@@ -288,10 +288,12 @@
         <button class="pill-btn" value="save" id="rSave">기록</button>
       </div>
       <div class="r-card">
+        <button type="button" class="r-pen" id="rPen" aria-label="제목·시리즈 고치기" title="제목·시리즈 고치기" hidden><span data-ico="pencil"></span></button>
         <div class="r-book">
           <img id="rCover" alt="" />
           <div class="r-info">
             <h3 id="rTitleText"></h3>
+            <span class="r-ser" id="rSerTag" hidden></span>
             <input id="rTitle" class="title-input" placeholder="책 제목" hidden />
             <input id="rAuthor" class="sub-input" placeholder="지은이" hidden />
             <button type="button" class="btn mini find-btn" id="rFind" hidden><span data-ico="search"></span> 제목으로 표지·쪽수 찾기</button>
@@ -299,6 +301,12 @@
             <p class="tag-row" id="rMid" hidden></p>
             <p class="r-intro" id="rIntro" hidden></p>
           </div>
+        </div>
+        <div class="ser-sug" id="rSerSug" hidden><span id="rSerQ"></span><button type="button" class="ss-yes" id="rSerYes">맞아요</button><button type="button" class="ss-no" id="rSerNo">아니에요</button></div>
+        <div class="r-edit" id="rEdBox" hidden>
+          <label>제목<input id="rEdTitle" class="sub-input" maxlength="200" /></label>
+          <div class="r-edit-row"><label>시리즈 이름<input id="rEdSer" class="sub-input" maxlength="90" placeholder="없으면 비워 두세요" /></label><label class="no">몇 권<input id="rEdNo" class="sub-input" inputmode="numeric" maxlength="5" /></label></div>
+          <div class="r-edit-btns"><button type="button" class="btn ghost" id="rEdCancel">취소</button><button type="button" class="btn dark" id="rEdSave">저장</button></div>
         </div>
         <div class="find-list" id="rFindList" hidden></div>
         <h4 class="r-sub" id="rDescHead">책소개</h4>
