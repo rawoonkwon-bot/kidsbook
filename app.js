@@ -471,11 +471,15 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   $("sOk").disabled = true; $("sOk").textContent = "확인";
   $("scanSheet").showModal();
 
+  // 회원이 고친 제목·시리즈가 있으면 그것으로 (시리즈 책이 시리즈 이름으로만 나올 때)
+  let fx = null; const fixP = PEEK ? Promise.resolve(null) : sync.bookFix(isbn).catch(() => null); fixP.then((v) => { fx = v; });
+  const withFix = (b, f) => (b && f ? { ...b, title: f.title, ...(f.series ? { series: f.series } : {}) } : b);
   // 제목·표지를 먼저 보여 주고(빠른 조회), 쪽수·소개는 전체 조회가 끝나면 채움
   const full = lookupBook(isbn, { needDescription: true });
   let fullDone = false; full.then(() => { fullDone = true; }, () => {});
   if (!ex0) lookupQuick(isbn).then((qb) => {
     if (!qb || fullDone || !sheet || sheet.isbn !== isbn || sheet.book) return;
+    qb = withFix(qb, fx);
     sheet.book = qb; sheet.partial = true;
     $("sCat").textContent = qb.category || (isKoTitle(qb.title) ? "한글책" : "영어책");
     $("sTitle").textContent = qb.title; paintMid("sMid", qb.title, qb.authors, isbn, qb.publisher);
@@ -492,6 +496,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   // 쪽수만 없으면, 다른 회원이 적어 둔 쪽수로 채움
   else if (book && !book.pages && !PEEK) { const sb = await sync.sharedBook(isbn).catch(() => null); if (sb?.pages) book = { ...book, pages: sb.pages, pagesBy: "member" }; }
   if (!book && sheet?.partial && sheet.isbn === isbn) book = sheet.book; // 전체 조회가 실패해도 먼저 찾은 정보는 살림
+  { const f = await fixP; if (f) book = book ? withFix(book, f) : { title: f.title, ...(f.series ? { series: f.series } : {}), authors: [], publisher: "", cover: "", pages: null, description: "", category: "", source: "회원이 고친 책" }; }
   // 제목만 보고 먼저 [확인]을 눌러 기록 화면으로 갔다면, 늦게 온 쪽수를 그 화면에 채워 줌
   if ((!sheet || sheet.isbn !== isbn) && book && rec && rec.isbn === isbn && !rec.existing) {
     rec.book = { ...(rec.book || {}), ...book };
@@ -1030,10 +1035,14 @@ $("vEdSave").addEventListener("click", () => {
   if (!viewing || PEEK) return;
   const t = $("vEdTitle").value.trim(), s = $("vEdSeries").value.trim();
   if (!t) { toast("제목을 적어 주세요"); $("vEdTitle").focus(); return; }
+  const changed = viewing.title !== t.slice(0, 200) || (viewing.series || "") !== s.slice(0, 100);
   viewing.title = t.slice(0, 200);
   if (s) viewing.series = s.slice(0, 100); else delete viewing.series;
   saveRecords(); render(); fillView(viewing);
-  toast("책 정보를 고쳤어요");
+  // ISBN 이 있는 책이면 다른 회원도 같은 책을 찍을 때 고친 제목으로 보이게 남김
+  if (changed && /^\d{13}$/.test(viewing.isbn || "") && sync.myId()) {
+    sync.fixBookTitle(viewing.isbn, viewing.title, viewing.series || "").then(() => toast("책 정보를 고쳤어요 · 다른 회원도 이 제목으로 보여요", 3000)).catch(() => toast("내 기록만 고쳤어요 (인터넷 연결을 확인해 주세요)"));
+  } else toast("책 정보를 고쳤어요");
 });
 $("vHome").addEventListener("change", () => {
   if (!viewing || PEEK) return;

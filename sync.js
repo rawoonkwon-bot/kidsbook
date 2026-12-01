@@ -817,3 +817,18 @@ export async function myFollowers() {
   if (error) throw error;
   return (data || []).map((x) => x.uid);
 }
+
+// ---------- 회원이 고친 책 제목·시리즈 (같은 ISBN을 찍는 다른 회원에게도) ----------
+export async function bookFix(isbn) {
+  if (!user || !/^\d{13}$/.test(isbn || "")) return null;
+  const c = await client();
+  const { data, error } = await c.from("book_fixes").select("title, series").eq("isbn", isbn).maybeSingle();
+  if (error) throw error;
+  return data || null;
+}
+export async function fixBookTitle(isbn, title, series) {
+  if (!user || !/^\d{13}$/.test(isbn || "") || !title) return;
+  const c = await client();
+  const { error } = await c.rpc("fix_book_title", { p_isbn: isbn, p_title: title.slice(0, 200), p_series: (series || "").slice(0, 100) });
+  if (error) throw error;
+}
