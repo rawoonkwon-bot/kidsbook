@@ -1830,3 +1830,13 @@ body.peek .ed-pill.own { display: none !important; }
 .sp-pg button:disabled { opacity: .35; cursor: default; }
 .sp-pg .gap { color: var(--muted); padding: 0 2px; }
 .sp-cnt { text-align: center; font-size: 13px; color: var(--muted); margin: 0; }
+
+/* 이 책을 읽은 친구들: 누가 썼는지 */
+.sr-who { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sr-mom { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 0; font: inherit; cursor: pointer; color: inherit; }
+.sr-mom b { font-size: 13px; color: var(--forest); }
+.sr-mom .av { width: 24px; height: 24px; }
+.sr-who > small { font-size: 12px; color: var(--muted); background: var(--soft); border-radius: 999px; padding: 1px 7px; }
+.sr-more { display: block; width: 100%; margin: 10px 0 2px; padding: 9px; border: 0; border-radius: 12px; background: var(--soft); color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.sr-more:disabled { opacity: .5; }
+.v-rates { margin-top: 4px; }

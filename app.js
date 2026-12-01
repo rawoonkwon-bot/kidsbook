@@ -427,17 +427,32 @@ function sheetMode(info) {
   $("sSelf").hidden = $("sNote").hidden = $("sOk").hidden = $("sTiming").hidden = info;
   $("sRates").hidden = !info; if (info) $("sRates").innerHTML = `<small>읽은 친구들의 별점을 불러오는 중…</small>`;
 }
-async function paintRates(isbn, title) {
-  let d = null;
-  try { d = await sync.bookRatings(isbn, title); } catch { d = null; }
-  if ($("sRates").hidden) return;
-  if (!d) { $("sRates").innerHTML = `<small>별점은 로그인하고 인터넷에 연결돼 있을 때 볼 수 있어요</small>`; return; }
-  const notes = (d.notes || []).map((x) => `<li><b>${esc(x.grade ? `${x.grade} 친구` : "친구")}</b>${x.score ? ` ${starsHtml(Number(x.score))}` : ""}<span>${esc(x.note)}</span></li>`).join("");
-  $("sRates").innerHTML = `<h4>이 책을 읽은 친구들</h4>` + (d.n
+// 이 책을 읽은 친구들: 별점 평균 + 생각 (엄마 별명·얼굴 · 아이 학년 · 누르면 그 집 블로그)
+function ratesHtml(d, full = false) {
+  const notes = (d.notes || []).map((x) => `<li><div class="sr-who">${x.uid ? `<button type="button" class="sr-mom" data-u="${esc(x.uid)}">${avatar(x.nick || "친구", x.face, "av xs")}<b>${esc(x.nick || "친구")}</b></button>` : `<b>친구</b>`}${x.grade ? `<small>${esc(x.grade)}</small>` : ""}${x.score ? starsHtml(Number(x.score)) : ""}</div><span>${esc(plainText(x.note || ""))}</span></li>`).join("");
+  return `<h4>이 책을 읽은 친구들</h4>` + (d.n
     ? `<div class="sr-avg">${starsHtml(Number(d.avg))}<b>${Number(d.avg).toFixed(1)}</b><small>${d.n}명이 별점을 줬어요${d.readers > d.n ? ` · 읽은 친구 ${d.readers}명` : ""}</small></div>`
     : `<p class="sr-none">${d.readers ? `읽은 친구 ${d.readers}명 · 아직 별점이 없어요` : "아직 이 책을 읽은 친구가 없어요"}</p>`) +
-    (notes ? `<ul class="sr-notes">${notes}</ul>` : "");
+    (notes ? `<ul class="sr-notes">${notes}</ul>` : "") +
+    (!full && (d.nn || 0) > (d.notes || []).length ? `<button type="button" class="sr-more" data-more>생각 더 보기 (모두 ${d.nn}개)</button>` : "");
 }
+async function fillRates(el, isbn, title, limit = 5) {
+  const tok = (el._tok = (el._tok || 0) + 1);
+  el._q = [isbn, title];
+  let d = null;
+  try { d = await sync.bookRatings(isbn, title, limit); } catch { d = null; }
+  if (tok !== el._tok || el.hidden) return;
+  if (!d) { el.innerHTML = `<small>읽은 친구들의 생각은 로그인하고 인터넷에 연결돼 있을 때 볼 수 있어요</small>`; return; }
+  el.innerHTML = ratesHtml(d, limit >= 20);
+}
+const paintRates = (isbn, title) => fillRates($("sRates"), isbn, title);
+for (const id of ["sRates", "vRates"]) $(id).addEventListener("click", (e) => {
+  const el = $(id);
+  if (e.target.closest("[data-more]")) { e.target.closest("[data-more]").disabled = true; fillRates(el, ...(el._q || ["", ""]), 20); return; }
+  const m = e.target.closest(".sr-mom[data-u]"); if (!m) return;
+  el.closest("dialog")?.close();
+  openMom(m.dataset.u);
+});
 async function openSheet(isbn, scanInfo, opts = {}) {
   sheetMode(!!opts.info);
   if (opts.info) paintRates(isbn, opts.title);
@@ -958,7 +973,7 @@ let entryBook = null; // 책 기록 보기에서 시간 적기를 눌렀을 때 
 $("vCat").innerHTML = `<option value="">미분류</option>` + BOOK_CATS.map((c) => `<option>${c}</option>`).join("");
 function openView(id) {
   const r = records.find((x) => x.id === id); if (!r) return;
-  viewing = r;
+  viewing = r; $("vRates")._for = null;
   fillView(r);
   $("viewDialog").showModal();
 }
@@ -994,6 +1009,8 @@ function fillView(r) {
   $("vActivity").hidden = isFo(r) || !(r.done && !(r.bonusRounds || []).includes(rounds));
   $("vScore").innerHTML = r.score ? `${starsHtml(r.score)} ${r.score}점` : "주지 않았어요";
   $("vNote").textContent = r.note || "적지 않았어요";
+  $("vRates").hidden = !sync.myId();
+  if (!$("vRates").hidden && $("vRates")._for !== r.id) { $("vRates")._for = r.id; $("vRates").innerHTML = `<small>읽은 친구들의 생각을 불러오는 중…</small>`; fillRates($("vRates"), r.isbn, r.title); }
   paintCheer(r);
   $("vCat").value = BOOK_CATS.includes(r.category) ? r.category : "";
   [...$("vShelf").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.shelf === shelfOf(r))));
