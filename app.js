@@ -3312,11 +3312,22 @@ async function renderPopular(force = false) {
 let hrAll = [], hrOpen = false, h5Top = [];
 const auStr = (a) => (Array.isArray(a) ? a.join(", ") : String(a || ""));
 const hrAgo = (iso) => { const n = dayDiff(localDay(new Date(iso)), localDay()); return n <= 0 ? "오늘" : n === 1 ? "어제" : `${n}일 전`; };
+const olNoDefault = (u) => (/covers\.openlibrary\.org/.test(u || "") && !/default=/.test(u) ? u + (u.includes("?") ? "&" : "?") + "default=false" : u || "");
+const imgOk = (u) => new Promise((res) => {
+  if (!u) { res(false); return; }
+  const im = new Image(), t = setTimeout(() => res(false), 5000);
+  im.onload = () => { clearTimeout(t); res(im.naturalWidth > 10); };
+  im.onerror = () => { clearTimeout(t); res(false); };
+  im.src = u;
+});
 async function renderHomeFeed() {
   try {
-    const f = await sync.homeFeed(10, 60, 8);
+    const f = await sync.homeFeed(10, 60, 12);
     hrAll = f?.notes || []; paintHr();
-    h5Top = (f?.top || []).slice(0, WIDE.matches ? 8 : 4);
+    // 표지가 실제로 있는 책만 (Open Library는 표지가 없으면 빈 그림을 주므로 default=false로 확인)
+    const cand = (f?.top || []).map((b) => ({ ...b, cover: olNoDefault(b.cover) }));
+    const oks = await Promise.all(cand.map((b) => imgOk(b.cover)));
+    h5Top = cand.filter((_, i) => oks[i]).slice(0, WIDE.matches ? 8 : 4);
     $("h5Wrap").hidden = !h5Top.length;
     $("h5Row").innerHTML = h5Top.map((b, i) => `<li><button type="button" data-k="${i}" title="${esc(b.title)}"><span class="h5-cv">${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy">` : `<em>${esc(b.title)}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(b.title)}</b><small>${b.n}명이 ★5</small></button></li>`).join("");
   } catch { $("hrWrap").hidden = true; $("h5Wrap").hidden = true; }
