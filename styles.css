@@ -1916,3 +1916,16 @@ body.peek .ed-pill.own { display: none !important; }
   .home-duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
   .h5-row { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }
+
+/* 컴퓨터 홈 화면 넓게 (v180): 블로그처럼 1140px, 버튼 한 줄, 책장 한 줄 10권 */
+@media (min-width: 900px) {
+  main:has(> .tab[data-tab="home"]:not([hidden])) { max-width: 1140px; }
+  .tab[data-tab="home"] .rings { gap: 12px; }
+  .tab[data-tab="home"] .ring { width: 72px; height: 72px; }
+  .tab[data-tab="home"] .ring-card small { font-size: 12.5px; }
+  .tab[data-tab="home"] .tb-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .tab[data-tab="home"] .tb-row .tb-card { padding: 12px 14px; }
+  .tab[data-tab="home"] .tb-row .tb-txt b { font-size: 14.5px; }
+  main .tab[data-tab="home"] .shelf { grid-template-columns: repeat(10, 1fr); }
+  .home-duo { gap: 24px; }
+}
