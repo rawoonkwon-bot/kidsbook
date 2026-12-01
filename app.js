@@ -3313,7 +3313,7 @@ function paintBlog(root, st) {
       : `<small class="muted">${st.data ? "아직 등록한 아이가 없어요." : "책장을 나만 보기로 해 둔 집이에요."}</small>`}</div>${kidShelfHtml(st, kl, kidSel, n)}</section>`);
   root.innerHTML = `<div class="bl-wrap"><aside class="bl-side">
     <div class="bl-head">${avatar(st.nick, st.face, "av big")}<div class="grow"><h2>${esc(st.nick)}님의 블로그</h2><p>${blogCountText(st)}</p></div>
-      ${st.me ? `<button type="button" class="pt-btn" data-act="write" aria-label="글쓰기" title="글쓰기">${ico("pencil")}</button>` : `<button type="button" class="follow-btn${nb ? " on" : ""}" data-act="follow">${nb ? (followers.has(st.uid) ? "♥ 서로 이웃" : "이웃 ✓") : followers.has(st.uid) ? "＋ 맞이웃 추가" : "＋ 이웃 추가"}</button>`}</div>
+      ${st.me ? `<button type="button" class="pt-btn" data-act="write" aria-label="글쓰기" title="글쓰기">${ico("pencil")}</button>` : `<button type="button" class="follow-btn${nb ? " on" : ""}" data-act="follow">${nb ? (followers.has(st.uid) ? "♥ 서로 이웃" : "이웃 ✓") : followers.has(st.uid) ? "＋ 서로 이웃 추가" : "＋ 이웃 추가"}</button>`}</div>
     <section class="gb-sec">${gbPreview(st)}</section>
     ${shelfSec("ks-side", KID_ROW)}
     ${st.me || st.cats.some((c) => !c.kid) || st.list.some((b) => catOf(st, b) !== NOCAT) ? `<section><div class="pop-head"><h3 class="sec-title">카테고리</h3>${st.me ? `<button type="button" class="ed-pill sm" data-act="cats">${ico("pencil")}편집</button>` : ""}</div>
@@ -4246,7 +4246,7 @@ $("bellBtn").addEventListener("click", async () => {
   $("alList").innerHTML = alerts.map((a) => `<li><button type="button" class="al-row${Date.parse(a.created_at) > seen ? " new" : ""}" data-src="${a.src}" data-ref="${esc(a.ref)}">
       <span class="al-ic">${ico({ blog: "notebook", guest: "book", cheer: "thumb-up", rcmt: "message-circle", follow: "heart" }[a.src] || "message-circle")}</span>
       <span class="al-tx"><span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 ${a.src === "follow" ? "나를 이웃으로 추가했어요" : a.src === "guest" ? (a.reply ? "방명록에 답글을" : "내 방명록에 글을") : a.src === "cheer" ? "책 기록에 응원을" : a.src === "rcmt" ? (a.reply ? "같이 댓글 단 기록에 댓글을" : "내 기록에 댓글을") : a.reply ? "내 댓글에 답글을" : `내 ${a.src === "blog" ? "블로그 글" : "글"}에 댓글을`} ${a.src === "follow" ? "" : a.src === "cheer" ? "보냈어요" : "남겼어요"}</span>
-        <small>${a.title ? `「${esc(a.title)}」 · ` : ""}${ago(a.created_at)}</small>${a.body ? `<em>${esc(a.body.length > 60 ? a.body.slice(0, 60) + "…" : a.body)}</em>` : ""}</span></button>${a.src === "follow" ? `<button type="button" class="al-fb${follows.has(a.ref) ? " on" : ""}" data-fb="${esc(a.ref)}" data-n="${esc(a.nick || "")}"${follows.has(a.ref) ? " disabled" : ""}>${follows.has(a.ref) ? "♥ 서로 이웃" : "나도 추가"}</button>` : ""}</li>`).join("")
+        <small>${a.title ? `「${esc(a.title)}」 · ` : ""}${ago(a.created_at)}</small>${a.body ? `<em>${esc(a.body.length > 60 ? a.body.slice(0, 60) + "…" : a.body)}</em>` : ""}</span></button>${a.src === "follow" ? `<button type="button" class="al-fb${follows.has(a.ref) ? " on" : ""}" data-fb="${esc(a.ref)}" data-n="${esc(a.nick || "")}"${follows.has(a.ref) ? " disabled" : ""}>${follows.has(a.ref) ? "♥ 서로 이웃" : "＋ 서로 이웃 추가"}</button>` : ""}</li>`).join("")
     || `<li class="muted">최근 30일 동안 새 소식이 없어요</li>`;
   const now = Date.now();
   localStorage.setItem(seenKey(), String(now)); sync.markAlertSeen(now);
