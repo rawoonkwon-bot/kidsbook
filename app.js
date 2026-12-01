@@ -2242,7 +2242,7 @@ function makeZip(files) {
   const dosD = ((t.getFullYear() - 1980) << 9) | ((t.getMonth() + 1) << 5) | t.getDate();
   let off = 0;
   for (const f of files) {
-    const name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+    const name = enc.encode(f.name), data = typeof f.data === "string" ? enc.encode(f.data) : f.data, crc = crc32(data);
     const h = new DataView(new ArrayBuffer(30));
     h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);
     h.setUint16(10, dosT, true); h.setUint16(12, dosD, true); h.setUint32(14, crc, true);
@@ -2294,16 +2294,33 @@ async function saveFile(blob, name) {
   document.body.append(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
 }
+// 책 기록 → 엑셀 (잠수네 책벌레처럼)
+async function bookXlsx() {
+  saveRecords();
+  const { buildBookXlsx } = await import("./xlsx.js");
+  return buildBookXlsx(kids, allRecords, { shelfName: (r) => SHELVES[shelfOf(r)] || "", shelfKey: (r) => shelfOf(r), plain: (t) => plainText(t || "") });
+}
+$("setXlsx").addEventListener("click", async () => {
+  if (!allRecords.length) { toast("아직 기록한 책이 없어요"); return; }
+  try {
+    const bytes = await bookXlsx();
+    await saveFile(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `바나나북코드-책기록-${localDay()}.xlsx`);
+    toast(`📗 책 기록 ${allRecords.length}권을 엑셀로 저장했어요`);
+  } catch { toast("엑셀 파일을 만들지 못했어요. 앱을 껐다 켜고 다시 해 주세요"); }
+});
 async function exportAll() {
   const d = backupData();
+  let xl = null; try { if (allRecords.length) xl = await bookXlsx(); } catch { /* 엑셀 없이 */ }
   const json = JSON.stringify(d, null, 2);
   const readme = `바나나북코드 기록 파일 (${localDay()})\r\n\r\n` +
     `1. 바나나북코드-백업.json : 모든 기록이 들어 있는 보관용 파일이에요.\r\n   앱의 설정 → '기록 파일 다시 올리기'에서 이 ZIP 파일이나 JSON 파일을 올리면 복원돼요.\r\n   AI(Claude, ChatGPT 등)에게 보여 주면 내용을 정리하거나 다른 형식으로 바꿀 수 있어요.\r\n\r\n` +
-    `2. 바나나북코드-기록장.html : 날짜별 일기처럼 읽을 수 있는 기록장이에요.\r\n   브라우저로 열어서 인쇄하면 PDF로 저장할 수 있어요.\r\n`;
+    `2. 바나나북코드-기록장.html : 날짜별 일기처럼 읽을 수 있는 기록장이에요.\r\n   브라우저로 열어서 인쇄하면 PDF로 저장할 수 있어요.\r\n` +
+    `3. 바나나북코드-책기록.xlsx : 책 기록을 엑셀로 정리한 파일이에요. 아이마다 시트 한 장, 마지막 시트에 합계가 있어요.\r\n`;
   const blob = makeZip([
     { name: "바나나북코드-백업.json", data: json },
     { name: "바나나북코드-기록장.html", data: diaryHtml(d) },
     { name: "읽어주세요.txt", data: readme },
+    ...(xl ? [{ name: "바나나북코드-책기록.xlsx", data: xl }] : []),
   ]);
   await saveFile(blob, `바나나북코드-기록-${localDay()}.zip`);
   store.setItem(EXPORT_KEY, localDay());
