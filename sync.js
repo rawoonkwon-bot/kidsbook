@@ -442,6 +442,13 @@ export async function latestPopup() {
   if (error) throw error;
   return data || null;
 }
+// 전체 백업 (관리자만 받아요)
+export async function adminBackup() {
+  const c = await client();
+  const { data, error } = await c.rpc("admin_backup");
+  if (error) throw error;
+  return data || null;
+}
 // 서버 사용량 (관리자만 숫자를 받아요)
 export async function adminUsage() {
   const c = await client();

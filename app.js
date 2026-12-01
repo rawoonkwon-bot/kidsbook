@@ -4687,6 +4687,23 @@ $("gbSecret").addEventListener("change", (e) => toast(e.target.checked ? "비밀
 
 // ---------- 책 등록 모드 (관리자): 도서관에서 바코드를 찍어 함께 쓰는 책 목록에만 넣음 (내 책장에는 기록 안 남음) ----------
 let regMode = false, regCount = 0, regIsbn = null;
+$("admBackup").addEventListener("click", async () => {
+  if (!sync.amAdmin() || PEEK) return;
+  const b = $("admBackup"), sm = b.querySelector("small"), was = sm.textContent;
+  b.disabled = true; sm.textContent = "백업을 만드는 중이에요…";
+  try {
+    const d = await sync.adminBackup();
+    if (!d) throw new Error("no");
+    const t = d.tables || {}, n = (k) => (Array.isArray(t[k]) ? t[k].length : 0);
+    const day = new Date(), p = (x) => String(x).padStart(2, "0");
+    const name = `바나나북코드_백업_${day.getFullYear()}${p(day.getMonth() + 1)}${p(day.getDate())}_${p(day.getHours())}${p(day.getMinutes())}.json`;
+    const blob = new Blob([JSON.stringify(d)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    toast(`백업을 내려받았어요 · 회원 ${n("userdata")}명 · 블로그 ${n("blogs")}편 · 게시판 ${n("posts")}개 (${fmtSize(blob.size)})`, 4500);
+  } catch { toast("백업을 만들지 못했어요. 인터넷 연결을 확인해 주세요"); }
+  b.disabled = false; sm.textContent = was;
+});
 $("admReg").addEventListener("click", () => {
   if (!sync.amAdmin() || PEEK) return;
   $("adminPage").close(); regMode = true; regCount = 0; openScanner();
