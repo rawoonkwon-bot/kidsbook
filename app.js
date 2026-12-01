@@ -445,6 +445,29 @@ async function paintSeries(el, series, isbn, title) {
     ? `<div class="ser-row">${list.map((b, i) => `<button type="button" class="ser-it${cur(b) ? " me" : ""}" data-si="${i}"${b.isbn ? "" : " disabled"} title="${esc(b.title)}"><span class="ser-cv">${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy" onerror="this.remove()">` : ""}${b.no != null ? `<i class="ser-no">${b.no}</i>` : ""}${mine(b) ? `<i class="ser-ck">✓</i>` : ""}</span><span class="ser-t">${esc(b.title)}</span></button>`).join("")}</div><small class="muted ser-help">✓ ${PEEK ? "이 집 아이가" : "우리 아이가"} 읽은 책 · 노란 테두리 = 지금 보는 책</small>`
     : `<small class="muted">같은 시리즈 책을 회원들이 기록하면 여기에 모여요. 시리즈 이름은 "✏️ 제목·시리즈 고치기"로 적을 수 있어요.</small>`);
 }
+// 책 정보 화면: 시리즈 정보가 없으면 제목·소개 글을 보고 "시리즈인가요?" 물어보기
+function sheetSerGuess(isbn, title, desc) {
+  const g = guessSeries(title, desc), el = $("sSeries");
+  if (!g || serNoList().includes(isbn || title)) return;
+  el._guess = { isbn, ...g }; el.hidden = false;
+  el.innerHTML = `<div class="ser-sug"><span>📚 시리즈인가요? <b>${esc(g.name)}</b>${g.no ? ` ${esc(g.no)}권` : ""}</span><button type="button" class="ss-yes" data-sy>맞아요</button><button type="button" class="ss-no" data-sn>아니에요</button></div>`;
+}
+$("sSeries").addEventListener("click", (e) => {
+  const g = $("sSeries")._guess;
+  if (e.target.closest("[data-sn]") && g) {
+    try { localStorage.setItem(SER_NO_KEY, JSON.stringify([...serNoList(), g.isbn || g.title].slice(-300))); } catch {}
+    $("sSeries").hidden = true; $("sSeries")._guess = null; return;
+  }
+  if (!e.target.closest("[data-sy]") || !g || !sheet) return;
+  const series = `${g.name}${g.no ? ` ${g.no}` : ""}`.slice(0, 100), title = g.title.slice(0, 200);
+  if (sheet.book) sheet.book = { ...sheet.book, title, series };
+  for (const r of [sheet.existing, sheet.fo]) if (r) { r.title = title; r.series = series; }
+  if (sheet.existing || sheet.fo) saveRecords();
+  $("sTitle").textContent = title;
+  $("sSeries")._guess = null;
+  if (g.isbn) sync.fixBookTitle(g.isbn, title, series).then(() => toast("시리즈로 등록했어요 · 같은 책을 찍는 회원에게도 보여요", 2600)).catch(() => {});
+  paintSeries($("sSeries"), series, g.isbn, title);
+});
 for (const id of ["sSeries", "vSeriesBox"]) $(id).addEventListener("click", (e) => {
   const b = e.target.closest("[data-si]"); if (!b || b.disabled) return;
   const it = $(id)._list?.[Number(b.dataset.si)]; if (!it?.isbn) return;
@@ -556,6 +579,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   setImg($("sCover"), ex0?.cover || b.cover);
   $("sDesc").textContent = b.description || ex0?.description || "";
   if (!PEEK) paintSeries($("sSeries"), ex0?.series || b.series, isbn, ex0?.title || b.title);
+  if (!PEEK && !(ex0?.series || b.series)) sheetSerGuess(isbn, ex0?.title || b.title, b.description || ex0?.description || "");
   if (existing) {
     $("sMine").hidden = false;
     const fo = isFo(existing); // 집중듣기 책은 "듣기"로
@@ -739,7 +763,8 @@ function guessSeries(title, desc = "") {
   if (x && x[1].trim().length >= 2) return { title, name: x[1].trim(), no: x[2] };
   if ((x = title.match(/^(.{2,40}?)\s*(\d{1,4})\s*권?\s*[:：]\s*\S/)) && /[가-힣A-Za-z]/.test(x[1])) return { title, name: x[1].trim(), no: x[2] };
   if ((x = title.match(/^(.{2,40}?)\s+(\d{1,3})\s*권?$/)) && /[가-힣A-Za-z]/.test(x[1])) return { title, name: x[1].trim(), no: x[2] };
-  if ((x = title.match(/^([^:：]{2,25}?)\s*[:：]\s*\S/)) && /[가-힣A-Za-z]/.test(x[1])) return { title, name: x[1].trim(), no: "" };
+  // "이름: 부제"는 부제일 때가 많아서, 소개 글에 시리즈·권 이야기가 있을 때만
+  if (/시리즈|\d+\s*권/.test(d) && (x = title.match(/^([^:：]{2,25}?)\s*[:：]\s*\S/)) && /[가-힣A-Za-z]/.test(x[1])) return { title, name: x[1].trim(), no: "" };
   return null;
 }
 const serSplit = (s) => { const m = String(s || "").match(/^(.*?)\s*(\d{1,4})\s*(권|편|호)?$/); return m && m[1] ? { name: m[1].trim(), no: m[2] } : { name: String(s || "").trim(), no: "" }; };
