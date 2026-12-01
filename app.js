@@ -1065,10 +1065,18 @@ if (catList.some((c) => c.icon !== toIcon(c.icon))) {
   store.setItem(CATS_KEY, JSON.stringify(catList));
 }
 const saveCats = () => store.setItem(CATS_KEY, JSON.stringify(catList));
+// 아이마다 카테고리: only=[아이 id] 이면 그 아이만, per[아이 id]={name, icon, hidden, o(순서)} 는 그 아이만 바꾼 것
+const kidOwns = (c, kid) => !Array.isArray(c.only) || c.only.includes(kid);
+const catForKid = (c, kid) => { const p = c.per?.[kid]; if (!p) return c; const { o, ...rest } = p; return { ...c, ...rest }; };
+function catsFor(kid, list = catList) {
+  const mine = list.map((c, i) => ({ c, i })).filter(({ c }) => kidOwns(c, kid));
+  const ord = ({ c, i }) => (Number.isFinite(c.per?.[kid]?.o) ? c.per[kid].o : 10000 + i);
+  return mine.sort((a, b) => ord(a) - ord(b)).map(({ c }) => catForKid(c, kid));
+}
 let CATS = [], CAT = {};
 const refreshCats = () => {
-  CAT = Object.fromEntries(catList.map((c) => [c.key, decorate(c)]));
-  CATS = catList.filter((c) => !c.hidden).map((c) => CAT[c.key]);
+  CAT = Object.fromEntries(catList.map((c) => [c.key, decorate(catForKid(c, activeKid))]));
+  CATS = catsFor(activeKid).filter((c) => !c.hidden).map((c) => CAT[c.key]);
 };
 refreshCats();
 
@@ -1836,7 +1844,7 @@ function renderKids() {
 }
 function setKid(id) {
   activeKid = id; saveKids();
-  viewRecords(); viewJournal();
+  viewRecords(); viewJournal(); refreshCats();
   $("monthFilter").value = "all";
   renderKids(); render();
 }
@@ -1937,12 +1945,58 @@ $("cNewKind").addEventListener("click", (e) => {
   newKind = b.dataset.kind;
   [...$("cNewKind").children].forEach((x) => x.setAttribute("aria-checked", String(x === b)));
 });
+// 편집 중인 아이: 아이를 바꾸면 그 아이 목록을 catWork 에 적어 두고, 저장할 때 한꺼번에 반영
+let catWork = [], catKid = null, catGone = [], newScope = "me";
+const draftFor = (kid) => catsFor(kid, catWork).map((c) => ({ key: c.key, name: c.name, icon: toIcon(c.icon), kind: c.kind, hidden: !!c.hidden }));
+function paintCatKids() {
+  $("cKids").hidden = kids.length < 2;
+  $("cKids").innerHTML = kids.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === catKid ? " on" : ""}" data-ck="${esc(k.id)}">${esc(k.nick)}</button>`).join("");
+  const nick = kids.find((k) => k.id === catKid)?.nick || "이 아이";
+  $("cScope").hidden = kids.length < 2;
+  $("cScope").querySelector('[data-scope="me"]').textContent = `${nick}만`;
+  [...$("cScope").children].forEach((b) => b.setAttribute("aria-checked", String(b.dataset.scope === newScope)));
+}
 function openCats() {
-  catDraft = catList.map((c) => ({ ...c, icon: toIcon(c.icon) }));
+  catWork = catList.map((c) => ({ ...c, icon: toIcon(c.icon), ...(c.per ? { per: JSON.parse(JSON.stringify(c.per)) } : {}), ...(c.only ? { only: [...c.only] } : {}) }));
+  catKid = kids.some((k) => k.id === activeKid) ? activeKid : kids[0]?.id || null; catGone = []; newScope = "me";
+  catDraft = draftFor(catKid);
   newIcon = "star"; pickFor = "new"; $("cNewName").value = "";
-  paintCats(); paintPick();
+  paintCatKids(); paintCats(); paintPick();
   $("catsDialog").showModal();
 }
+// 지금 보고 있는 아이의 목록(catDraft)을 catWork 에 반영
+function commitCats() {
+  syncCats();
+  const kid = catKid, keep = new Set(catDraft.map((c) => c.key)), others = kids.filter((k) => k.id !== kid).map((k) => k.id);
+  for (const c of catWork.filter((x) => kidOwns(x, kid) && !keep.has(x.key))) {
+    catGone.push({ kid, key: c.key, name: catForKid(c, kid).name });
+    if (!kid) { c.gone = true; continue; }
+    if (c.per) delete c.per[kid];
+    c.only = (Array.isArray(c.only) ? c.only : others).filter((id) => id !== kid);
+  }
+  catWork = catWork.filter((c) => !c.gone && (!Array.isArray(c.only) || c.only.length));
+  catDraft.forEach((d, i) => {
+    let c = catWork.find((x) => x.key === d.key);
+    if (!c) { c = { key: d.key, icon: d.icon, name: d.name.trim(), kind: d.kind, ...(d.scope === "me" && kid ? { only: [kid] } : {}) }; catWork.push(c); }
+    if (!kid) { Object.assign(c, { name: d.name.trim(), icon: d.icon, hidden: !!d.hidden }); return; }
+    const p = { o: i };
+    if (d.name.trim() !== c.name) p.name = d.name.trim();
+    if (d.icon !== toIcon(c.icon)) p.icon = d.icon;
+    if (!!d.hidden !== !!c.hidden) p.hidden = !!d.hidden;
+    c.per = { ...(c.per || {}), [kid]: p };
+  });
+}
+$("cKids").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ck]"); if (!b || b.dataset.ck === catKid) return;
+  if (catDraft.some((c) => !c.name.trim())) { toast("이름이 빈 카테고리가 있어요"); return; }
+  commitCats();
+  catKid = b.dataset.ck; catDraft = draftFor(catKid); pickFor = "new";
+  paintCatKids(); paintCats(); paintPick();
+});
+$("cScope").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-scope]"); if (!b) return;
+  newScope = b.dataset.scope; paintCatKids();
+});
 function syncCats() {
   $("cList").querySelectorAll("li").forEach((li, i) => {
     catDraft[i].name = li.querySelector(".nm-in").value;
@@ -1974,7 +2028,7 @@ $("cAdd").addEventListener("click", () => {
   const name = $("cNewName").value.trim();
   if (!name) { toast("새 카테고리 이름을 적어 주세요"); $("cNewName").focus(); return; }
   if (catDraft.some((c) => c.name === name)) { toast("같은 이름이 있어요"); return; }
-  catDraft.push({ key: "c_" + uid().replace(/-/g, "").slice(0, 10), icon: newIcon, name, kind: newKind });
+  catDraft.push({ key: "c_" + uid().replace(/-/g, "").slice(0, 10), icon: newIcon, name, kind: newKind, scope: kids.length < 2 ? "all" : newScope });
   newIcon = "star"; pickFor = "new"; $("cNewName").value = "";
   paintCats(); paintPick();
   toast(`‘${name}’을(를) 추가했어요. 저장을 눌러 주세요`);
@@ -1982,17 +2036,22 @@ $("cAdd").addEventListener("click", () => {
 $("cSave").addEventListener("click", () => {
   syncCats();
   if (catDraft.some((c) => !c.name.trim())) { toast("이름이 빈 카테고리가 있어요"); return; }
-  const keep = new Set(catDraft.map((c) => c.key));
-  const removed = catList.filter((c) => !keep.has(c.key));
-  if (removed.length) {
+  const snap = JSON.stringify({ catWork, catGone });
+  commitCats();
+  // 아이마다 지운 카테고리 → 그 아이의 그 카테고리 기록만 지움
+  const ownKid = (j) => j.kid || kids[0]?.id || null;
+  const hit = (j) => catGone.some((g) => g.key === j.cat && (!g.kid || g.kid === ownKid(j)));
+  if (catGone.length) {
     saveJournal();
-    const gone = new Set(removed.map((c) => c.key));
-    const n = allJournal.filter((j) => gone.has(j.cat)).length;
-    if (n && !confirm(`${removed.map((c) => c.name).join(", ")} 카테고리를 지우면 기록 ${n}개(모든 자녀)도 함께 지워져요. 되돌릴 수 없어요.\n지울까요?`)) return;
-    allJournal = allJournal.filter((j) => !gone.has(j.cat));
+    const n = allJournal.filter(hit).length;
+    const label = catGone.map((g) => `${g.name}${g.kid && kids.length > 1 ? `(${kids.find((k) => k.id === g.kid)?.nick || "자녀"})` : ""}`).join(", ");
+    if (n && !confirm(`${label} 카테고리를 지우면 그 아이의 기록 ${n}개도 함께 지워져요. 되돌릴 수 없어요.\n지울까요?`)) {
+      ({ catWork, catGone } = JSON.parse(snap)); return;
+    }
+    allJournal = allJournal.filter((j) => !hit(j));
     writeAll(); viewJournal();
   }
-  catList = catDraft.map((c) => ({ ...c, name: c.name.trim() }));
+  catList = catWork.map((c) => ({ ...c, name: c.name.trim() }));
   saveCats(); refreshCats();
   $("catsDialog").close("saved");
   render();
@@ -2203,7 +2262,7 @@ function diaryHtml(d) {
     const add = (day, html) => (days[day] ||= []).push(html);
     for (const r of recs) for (const s of r.sessions) add(s.day, `<li>${shelfLabel[shelfOf(r)] || "📚"} <b>${esc(r.title)}</b> · ${esc(sessionText(s))}</li>`);
     for (const j of jr) {
-      const c = catOf[j.cat] || { icon: "", name: j.cat };
+      const c0 = catOf[j.cat], c = c0 ? { ...c0, ...(c0.per?.[k.id] || {}) } : { icon: "", name: j.cat };
       add(j.day, `<li>${ICON_EMOJI[toIcon(c.icon)] || "•"} ${esc(c.name)}${j.what ? ` · <b>${esc(j.what)}</b>` : ""}${j.minutes ? ` · ${fmtMin(j.minutes)}` : ""}${plainText(j.text) ? `<div class="memo">${esc(plainText(j.text))}</div>` : ""}${j.photos?.length ? `<div class="memo">📷 사진 ${j.photos.length}장 (앱에서 볼 수 있어요)</div>` : ""}</li>`);
     }
     const rr = recs.filter((r) => shelfOf(r) !== "focus"), foMin = recs.reduce((a, r) => a + (shelfOf(r) === "focus" ? minsOf(r) : 0), 0) + jr.filter((j) => j.cat === "focus").reduce((a, j) => a + (j.minutes || 0), 0);
@@ -3736,7 +3795,7 @@ function foGather(kid, d0, d1) {
   const inR = (day) => !!day && day >= d0 && day <= d1;
   const recs = allRecords.filter(mine), jr = allJournal.filter((j) => mine(j) && inR(j.day));
   const out = [];
-  for (const c of catList.map((x) => CAT[x.key]).filter(Boolean)) {
+  for (const c of catsFor(kid).map((x) => decorate(x))) {
     if (c.key === "secret") continue;
     const js = jr.filter((j) => j.cat === c.key);
     if (c.kind === "note") {
