@@ -480,6 +480,14 @@ export async function bumpView(id) {
   if (error) throw error;
   return typeof data === "number" ? data : null;
 }
+// 홈: 방금 올라온 한줄평 + 요즘 별 다섯 개 인기책 (공개 책장만)
+export async function homeFeed(notes = 3, days = 60, top = 8) {
+  if (!user) return null;
+  const c = await client();
+  const { data, error } = await c.rpc("home_feed", { p_notes: notes, p_days: days, p_top: top });
+  if (error) throw error;
+  return data;
+}
 // 최근 2주 글 가운데 좋아요·댓글·조회수가 많은 글
 export async function listPopular(n = 6) {
   const c = await client();

@@ -3291,28 +3291,57 @@ $("tdClose").addEventListener("click", () => { $("topicDialog").close(); if (tdF
 // ---------- 홈: 인기글 ----------
 let popAt = 0;
 async function renderPopular(force = false) {
-  if (PEEK || !AUTH.user || AUTH.offline) { $("popWrap").hidden = true; return; }
+  if (PEEK || !AUTH.user || AUTH.offline) { for (const id of ["popWrap", "hrWrap", "h5Wrap"]) $(id).hidden = true; return; }
   if (!force && Date.now() - popAt < 120000) return;
   popAt = Date.now();
+  renderHomeFeed();
   try {
-    const list = await sync.listPopular();
+    const list = await sync.listPopular(5);
     $("popWrap").hidden = !list.length;
-    if (!list.length) return;
-    const paths = [...new Set(list.map((p) => p.photos?.[0] || "").filter(Boolean))];
-    const urls = paths.length ? await sync.photoUrls(paths) : [];
-    const u = new Map(paths.map((p, i) => [p, urls[i]]));
-    $("popRow").innerHTML = list.map((p) => {
-      const ph = p.photos?.[0] ? u.get(p.photos[0]) : "";
-      const img = ph ? `<img src="${esc(ph)}" alt="" loading="lazy">` : p.topic?.title ? topicCover(p.topic, "pop-img") : "";
-      return `<button type="button" class="pop-card" data-id="${p.id}">
-        ${img ? `<span class="pop-im">${img}</span>` : ""}
-        <b>${esc(p.title)}</b>
-        ${img ? "" : `<p>${esc(plainText(p.body || "").replace(/\s+/g, " ").slice(0, 70))}</p>`}
-        <small>${avatar(p.nick, p.face, "av xs")}${esc(p.nick)} · 조회 ${p.views || 0}</small></button>`;
-    }).join("");
-    fillTopicImgs($("popRow"));
+    $("popRow").innerHTML = list.map((p, i) => `<li><button type="button" data-id="${p.id}"><span class="pl-n">${i + 1}</span><i class="pl-tg ${esc(p.board || "")}">${esc(BOARDS[p.board] || "글")}</i><span class="pl-t">${esc(p.title)}</span><small>${ico("message")}${p.nComments || 0}</small></button></li>`).join("");
   } catch { popAt = 0; $("popWrap").hidden = true; }
 }
+// 홈: 방금 올라온 한줄평 (공개 책장의 한 줄 생각, 한 집에 하나씩) · 요즘 별 다섯 개 인기책
+let hrAll = [], hrOpen = false, h5Top = [];
+const auStr = (a) => (Array.isArray(a) ? a.join(", ") : String(a || ""));
+const hrAgo = (iso) => { const n = dayDiff(localDay(new Date(iso)), localDay()); return n <= 0 ? "오늘" : n === 1 ? "어제" : `${n}일 전`; };
+async function renderHomeFeed() {
+  try {
+    const f = await sync.homeFeed(10, 60, 8);
+    hrAll = f?.notes || []; paintHr();
+    h5Top = (f?.top || []).slice(0, WIDE.matches ? 8 : 4);
+    $("h5Wrap").hidden = !h5Top.length;
+    $("h5Row").innerHTML = h5Top.map((b, i) => `<li><button type="button" data-k="${i}" title="${esc(b.title)}"><span class="h5-cv">${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy">` : `<em>${esc(b.title)}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(b.title)}</b><small>${b.n}명이 ★5</small></button></li>`).join("");
+  } catch { $("hrWrap").hidden = true; $("h5Wrap").hidden = true; }
+}
+function paintHr() {
+  const show = hrAll.slice(0, hrOpen ? 10 : 3);
+  $("hrWrap").hidden = !show.length;
+  $("hrMore").hidden = hrAll.length <= 3;
+  $("hrMore").textContent = hrOpen ? "접기 ‹" : "더 보기 ›";
+  $("hrList").innerHTML = show.map((n, i) => `<li><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${n.cover ? `<img class="hr-cv" src="${esc(n.cover)}" alt="" loading="lazy">` : `<span class="hr-cv"></span>`}</button>
+    <div class="hr-tx"><button type="button" class="hr-q" data-k="${i}">“${esc(String(n.note || "").replace(/\s+/g, " "))}”</button>
+    <small><span class="hr-bt">${esc(n.title)}</span>${Number(n.score) > 0 ? starsHtml(Number(n.score)) : ""}</small>
+    <small><button type="button" class="hr-who" data-u="${esc(n.uid)}">${avatar(n.nick, n.face, "av xs")}${esc(n.nick || "")}</button> · ${hrAgo(n.at)}</small></div></li>`).join("");
+}
+function openBookInfo(isbn, t, a, cover) {
+  if (/^\d{10,13}$/.test(isbn || "")) { openSheet(isbn, null, { info: true, title: t, author: a, cover }); return; }
+  sheet = { isbn: "", book: null, existing: null, fo: null }; sheetMode(true);
+  $("sCat").textContent = "책 정보"; paintMid("sMid", t, a); $("sTitle").textContent = t; $("sAuthor").textContent = a ? `〈작가〉 ${a}` : "";
+  $("sPages").textContent = ""; $("sDesc").textContent = ""; $("sMine").hidden = true;
+  setImg($("sCover"), cover); $("scanSheet").showModal();
+  paintRates("", t);
+}
+$("hrList").addEventListener("click", (e) => {
+  const u = e.target.closest("[data-u]"); if (u) { openMom(u.dataset.u); return; }
+  const k = e.target.closest("[data-k]"); if (!k) return;
+  const n = hrAll[Number(k.dataset.k)]; if (n) openBookInfo(n.isbn, n.title, "", n.cover);
+});
+$("hrMore").addEventListener("click", () => { hrOpen = !hrOpen; paintHr(); });
+$("h5Row").addEventListener("click", (e) => {
+  const k = e.target.closest("[data-k]"); if (!k) return;
+  const b = h5Top[Number(k.dataset.k)]; if (b) openBookInfo(b.isbn, b.title, auStr(b.authors), b.cover);
+});
 $("popRow").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) openPost(b.dataset.id); });
 $("popMore").addEventListener("click", () => go("board"));
 // 홈: 요즘 책 읽는 집 (인스타 스토리처럼 얼굴 한 줄, 공개 책장만) → 누르면 그 집 블로그·책장
