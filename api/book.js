@@ -63,6 +63,7 @@ async function fromNL(isbn, key) {
   const m = String(doc.PAGE || "").match(/\d+/);
   const pages = m ? parseInt(m[0], 10) : null;
   return {
+    series: String(doc.SERIES_TITLE || "").trim(), seriesNo: String(doc.SERIES_NO || "").trim(),
     title: doc.TITLE || "", authors: doc.AUTHOR ? [doc.AUTHOR] : [], publisher: doc.PUBLISHER || "",
     pages: pages && pages < 5000 ? pages : null, cover: https(doc.TITLE_URL || ""), description: doc.BOOK_SUMMARY || doc.BOOK_INTRODUCTION || "",
     // 분야: KDC 가 없으면 부가기호(5자리, 셋째 자리 = 내용분류 첫 숫자)로
@@ -100,6 +101,15 @@ export default async function handler(req, res) {
   const base = kb || ab || nb;
   const book = { ...base, pages: nb?.pages || ab?.pages || base.pages || null, category: nb?.category || ab?.category || base.category || "",
     description: base.description || ab?.description || nb?.description || "" };
+  delete book.seriesNo;
+  // 시리즈 책: 카카오 제목이 시리즈 이름뿐이면 국립중앙도서관의 낱권 제목을 씀 (예: 한국을 이끄는 사람들 → 방정환)
+  if (nb?.series) {
+    book.series = `${nb.series}${nb.seriesNo ? ` ${nb.seriesNo}` : ""}`.slice(0, 100);
+    const norm = (s) => String(s || "").replace(/[\s()[\]{}·:;,.\-~!?'"“”‘’<>〈〉《》]/g, "").toLowerCase();
+    const nt = String(nb.title || "").replace(/^\s*[([][^)\]]*[)\]]\s*/, "").trim();
+    const kt = norm(book.title), ns = norm(nb.series), nn = norm(nt);
+    if (nn && kt && nn !== kt && !kt.includes(nn) && (ns.includes(kt) || kt.includes(ns))) book.title = nt;
+  } else delete book.series;
   res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
   return res.status(200).json(book);
 }
