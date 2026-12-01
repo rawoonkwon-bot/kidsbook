@@ -185,8 +185,10 @@ function sessionsText(ss) {
 const sessionText = (s) => (s.from && s.to ? `${s.from}~${s.to}쪽` : s.to ? `~${s.to}쪽` : "쪽수 없음") + (s.minutes ? ` · ${fmtMin(s.minutes)}` : "");
 const firstDay = (r) => r.sessions.map((s) => s.day).sort()[0];
 const lastDay = (r) => r.sessions.map((s) => s.day).sort().at(-1);
-const SHELF_SHOW = 8; // 책장 한 칸에 먼저 보여 주는 권수 (한 줄 4권 × 두 줄)
-const shelfOpen = {}; // 「더 보기」로 펼친 칸
+// 책장 한 칸에 먼저 보여 주는 권수: 두 줄 (휴대폰 한 줄 4권 · 컴퓨터는 표지를 작게 해서 한 줄 8권)
+const WIDE = matchMedia("(min-width: 900px)");
+const shelfShow = () => (WIDE.matches ? 16 : 8);
+const shelfItems = {}; // 「더 보기」로 여는 책장 화면에 넘길 칸별 목록
 // 책장 순서: 마지막으로 읽은 날이 최근인 책부터 (같은 날이면 원래 순서)
 const byLastDay = (a, b) => (lastDay(b) || "").localeCompare(lastDay(a) || "");
 function progressText(r) {
@@ -329,15 +331,16 @@ function render() {
   for (const [key, suffix] of [["ko", "Ko"], ["en", "En"], ["focus", "Fo"]]) {
     const items = list.filter((r) => shelfOf(r) === key).sort(byLastDay);
     // 칸마다 두 줄(8권)만 먼저 보여 주고 나머지는 「더 보기」로
-    $("shelf" + suffix).innerHTML = (shelfOpen[key] ? items : items.slice(0, SHELF_SHOW)).map(cardHtml).join("");
+    shelfItems[key] = items;
+    $("shelf" + suffix).innerHTML = items.slice(0, shelfShow()).map(cardHtml).join("");
     let more = $("more" + suffix);
     if (!more) {
       more = document.createElement("button"); more.type = "button"; more.id = "more" + suffix; more.className = "shelf-more";
       $("shelf" + suffix).after(more);
-      more.addEventListener("click", () => { shelfOpen[key] = !shelfOpen[key]; render(); });
+      more.addEventListener("click", () => openShelfPage(key));
     }
-    more.hidden = items.length <= SHELF_SHOW;
-    more.textContent = shelfOpen[key] ? "접기" : `더 보기 (${items.length - SHELF_SHOW}권)`;
+    more.hidden = items.length <= shelfShow();
+    more.textContent = `더 보기 (${items.length - shelfShow()}권) ›`;
     $("count" + suffix).textContent = `${items.length}권`;
     $("empty" + suffix).hidden = items.length > 0;
   }
@@ -345,8 +348,66 @@ function render() {
   if (!document.querySelector('.tab[data-tab="port"]').hidden) renderCalendar();
   if (!document.querySelector('.tab[data-tab="stats"]').hidden) renderStats();
   if ($("dayDialog").open && openDayKey) fillDay(openDayKey);
+  if ($("shelfPage").open) paintShelfPage();
 }
 $("monthFilter").addEventListener("change", render);
+WIDE.addEventListener("change", () => render());
+
+// ---------- 책장 전체 보기: 「더 보기」로 여는 화면 (표지·목록 · 정렬 · 페이지 번호) ----------
+const SP_VIEW_KEY = "kbc-shelf-view";
+let spKey = "ko", spPageNo = 1, spSortBy = "recent";
+const spPer = () => (WIDE.matches ? 48 : 24);
+const spView = () => { try { return localStorage.getItem(SP_VIEW_KEY) === "l" ? "l" : "g"; } catch { return "g"; } };
+function openShelfPage(key) {
+  spKey = key; spPageNo = 1; spSortBy = "recent"; $("spSort").value = "recent";
+  paintShelfPage();
+  $("shelfPage").showModal();
+  $("shelfPage").querySelector(".page-in").scrollTop = 0;
+}
+function spSorted() {
+  const items = [...(shelfItems[spKey] || [])];
+  if (spSortBy === "title") items.sort((a, b) => String(a.title || "").localeCompare(String(b.title || ""), "ko"));
+  else if (spSortBy === "score") items.sort((a, b) => (b.score || 0) - (a.score || 0) || byLastDay(a, b));
+  else items.sort(byLastDay);
+  return items;
+}
+const spStatus = (r) => {
+  const fo = isFo(r), d = lastDay(r);
+  const st = r.done ? `다 ${fo ? "들음" : "읽음"}${timesRead(r) > 1 ? ` · ${timesRead(r)}번` : ""}` : r.totalPages ? `${fo ? "듣는" : "읽는"} 중 · ${pct(r)}%` : `${fo ? "듣는" : "읽는"} 중`;
+  return d ? `${st} · ${shortDay(d)}` : st;
+};
+function paintShelfPage() {
+  const items = spSorted(), per = spPer(), pages = Math.max(1, Math.ceil(items.length / per));
+  spPageNo = Math.min(Math.max(1, spPageNo), pages);
+  const s = (spPageNo - 1) * per, part = items.slice(s, s + per), v = spView();
+  const f = $("monthFilter").value;
+  $("spHead").textContent = `${SHELVES[spKey] || ""} · ${items.length}권${f === "home" ? " (우리 집 책장)" : f !== "all" ? ` (${f.replace("-", "년 ")}월)` : ""}`;
+  [...$("spView").children].forEach((b) => { b.classList.toggle("on", b.dataset.v === v); b.setAttribute("aria-pressed", String(b.dataset.v === v)); });
+  $("spList").className = v === "l" ? "sp-list" : "shelf sp-grid";
+  $("spList").innerHTML = v === "l"
+    ? part.map((r) => `<li data-id="${r.id}" tabindex="0" role="button">${imgOr(r.cover, r.title, "sp-cv")}<span class="sp-t"><b>${esc(r.title)}</b><small>${esc(spStatus(r))}</small></span>${r.score ? `<span class="sp-st" aria-label="별점 ${r.score}점">${"★".repeat(r.score)}</span>` : ""}</li>`).join("")
+    : part.map(cardHtml).join("");
+  // 페이지 번호: 처음 · 지금 앞뒤 · 끝 (사이는 …)
+  const show = [...new Set([1, spPageNo - 1, spPageNo, spPageNo + 1, pages])].filter((x) => x >= 1 && x <= pages).sort((a, b) => a - b);
+  let h = "", last = 0;
+  for (const x of show) { if (x - last > 1) h += `<span class="gap">…</span>`; h += `<button type="button" data-p="${x}"${x === spPageNo ? ' class="on" aria-current="page"' : ""}>${x}</button>`; last = x; }
+  $("spPages").innerHTML = pages > 1 ? `<button type="button" data-p="${spPageNo - 1}" aria-label="이전 쪽"${spPageNo === 1 ? " disabled" : ""}>‹</button>${h}<button type="button" data-p="${spPageNo + 1}" aria-label="다음 쪽"${spPageNo === pages ? " disabled" : ""}>›</button>` : "";
+  $("spCnt").textContent = items.length ? `${s + 1}~${Math.min(items.length, s + per)}권 / ${items.length}권` : "책이 없어요";
+}
+$("spClose").addEventListener("click", () => $("shelfPage").close());
+$("spView").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-v]"); if (!b) return;
+  try { localStorage.setItem(SP_VIEW_KEY, b.dataset.v); } catch { /* 이번만 */ }
+  paintShelfPage();
+});
+$("spSort").addEventListener("change", () => { spSortBy = $("spSort").value; spPageNo = 1; paintShelfPage(); });
+$("spPages").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-p]"); if (!b || b.disabled) return;
+  spPageNo = Number(b.dataset.p); paintShelfPage();
+  $("shelfPage").querySelector(".page-in").scrollIntoView({ block: "start" }); $("shelfPage").scrollTop = 0;
+});
+$("spList").addEventListener("click", (e) => { const i = e.target.closest("[data-id]")?.dataset.id; if (i) openView(i); });
+$("spList").addEventListener("keydown", (e) => { if (e.key === "Enter") { const i = e.target.closest("[data-id]")?.dataset.id; if (i) openView(i); } });
 for (const id of ["shelfKo", "shelfEn", "shelfFo", "reading"]) {
   const pick = (e) => e.target.closest("[data-id]")?.dataset.id;
   $(id).addEventListener("click", (e) => { const i = pick(e); if (i) openView(i); });

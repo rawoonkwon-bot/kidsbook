@@ -492,6 +492,20 @@
   </div>
 
   <!-- 책장에서 책 눌렀을 때 -->
+  <!-- 책장 전체 보기 (「더 보기」) -->
+  <dialog id="shelfPage" class="page">
+    <div class="page-in sp-in">
+      <div class="page-top"><button type="button" class="x-btn" id="spClose" aria-label="닫기">‹</button><b id="spHead"></b><span></span></div>
+      <div class="sp-bar">
+        <div class="sp-vt" id="spView" role="group" aria-label="보기 방식"><button type="button" data-v="g">표지</button><button type="button" data-v="l">목록</button></div>
+        <select id="spSort" aria-label="정렬"><option value="recent">최근 읽은 순</option><option value="title">제목순</option><option value="score">별점순</option></select>
+      </div>
+      <ul class="shelf sp-grid" id="spList"></ul>
+      <nav class="sp-pg" id="spPages" aria-label="쪽 넘기기"></nav>
+      <p class="sp-cnt" id="spCnt"></p>
+    </div>
+  </dialog>
+
   <dialog id="viewDialog" class="bottom">
     <form method="dialog" class="sheet">
       <div class="sheet-top">
