@@ -4487,7 +4487,9 @@ for (const key of ["tb", "snu", "us"]) {
     const b = e.target.closest("[data-p]"); if (!b || b.disabled) return;
     recPg[key] = Number(b.dataset.p); recRender[key](); $(key + "Page").scrollTop = 0;
   });
-  $(key + "Page").addEventListener("close", () => { recQ[key] = ""; $(key + "Q").value = ""; recPg[key] = 1; });
+  const reset = () => { recQ[key] = ""; $(key + "Q").value = ""; recPg[key] = 1; };
+  $(key + "Page").addEventListener("close", reset);
+  $(key + "Open")?.addEventListener("click", reset, true); // 열 때 찾기 칸·쪽을 처음으로
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest(".rec-vt [data-v]"); if (!b) return;
