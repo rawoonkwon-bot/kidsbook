@@ -1744,3 +1744,17 @@ i.lk .ico { width: 13px; height: 13px; }
 .ed-pill .ico { width: 15px; height: 15px; }
 .ed-pill:active { transform: scale(.97); }
 body.peek .ed-pill.own { display: none !important; }
+
+/* 앱을 켤 때 소식 팝업 · 서버 사용량 띠 (관리자) */
+.news-dlg { width: min(420px, 92vw); }
+.news-btns #newsMore { background: #F2D2B0; color: #6B3F12; }
+.news-tag { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: #B95A26; }
+.news-dlg h3 { margin: 0 0 8px; }
+.news-body { margin: 0 0 14px; white-space: pre-line; line-height: 1.6; color: var(--ink, #1E2420); max-height: 40vh; overflow: auto; }
+.news-btns { display: flex; gap: 8px; }
+.news-btns .btn { flex: 1; }
+.usage-band { flex-basis: 100%; display: flex; align-items: center; gap: 6px; background: #FFF3C4; color: #5A4300; border-radius: 14px; padding: 6px 8px 6px 12px; margin-top: 8px; font-size: 13px; font-weight: 700; }
+.usage-band.hot { background: #FDE2DD; color: #9A2A16; }
+.usage-band button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.usage-band #usageText { flex: 1; text-align: left; padding: 2px 0; }
+.usage-band #usageClose { flex: none; padding: 2px 6px; }

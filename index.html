@@ -27,6 +27,7 @@
       <button type="button" class="gear" id="gearBtn" aria-label="설정"><span data-ico="settings"></span></button>
     </div>
     <nav class="kidbar" id="kidBar" aria-label="자녀 고르기" hidden></nav>
+    <div class="usage-band" id="usageBand" hidden><button type="button" id="usageText"></button><button type="button" id="usageClose" aria-label="닫기">✕</button></div>
     <div class="peek-bar" id="peekBar" hidden><span id="peekWho">👀 다른 집 책장 구경 중 · 보기만 할 수 있어요</span><button type="button" id="peekBack">← 내 책장</button></div>
   </header>
 
@@ -1186,6 +1187,15 @@
     </form>
   </dialog>
 
+  <!-- 앱을 켤 때 중요한 소식 -->
+  <dialog id="newsDialog" class="news-dlg">
+    <div class="sheet">
+      <p class="news-tag">📢 바나나북코드 소식</p>
+      <h3 id="newsTitle"></h3>
+      <p class="news-body" id="newsBody"></p>
+      <div class="news-btns"><button type="button" class="btn" id="newsMore">자세히 보기</button><button type="button" class="btn dark" id="newsOk">확인</button></div>
+    </div>
+  </dialog>
   <div class="toast" id="toast" hidden></div>
 
   <div class="welcome" id="welcome">

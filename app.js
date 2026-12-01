@@ -2733,6 +2733,7 @@ function paintPost() {
   if ($("pWho").dataset.id !== p.id || !mine) { $("pWho").hidden = true; $("pWho").dataset.id = p.id; }
   $("pActions").innerHTML = [
     adm ? actBtn("pin", "pin", p.pinned ? "공지 풀기" : "공지로 고정", p.pinned) : "",
+    adm ? actBtn("pop", "bell", p.popup ? "팝업 끄기" : "앱 켤 때 팝업으로 알리기", p.popup) : "",
     mine ? actBtn("edit", "pencil", "고치기") : "",
     mine || adm ? actBtn("del", "trash", "지우기") : "",
     !mine && !adm && sync.myId() ? actBtn("report", "flag", "신고") : "",
@@ -2779,6 +2780,12 @@ $("pActions").addEventListener("click", async (e) => {
     if (!confirm("이 글을 지울까요? 댓글도 함께 지워져요. 되돌릴 수 없어요.")) return;
     try { await sync.deletePost(p); $("postView").close(); toast("글을 지웠어요"); renderBoard(true); }
     catch { toast("지우지 못했어요. 인터넷 연결을 확인해 주세요"); }
+    return;
+  }
+  if (b.dataset.a === "pop") {
+    const on = !p.popup;
+    try { await sync.setPopup(p.id, on); p.popup = on; if (on) p.pinned = true; paintPost(); boardLoaded = ""; toast(on ? "앱을 켤 때 이 글을 팝업으로 알려요 (공지로도 고정했어요)" : "팝업을 껐어요", 3000); }
+    catch { toast("바꾸지 못했어요"); }
     return;
   }
   if (b.dataset.a === "pin") {
@@ -3919,8 +3926,45 @@ if (PEEK) {
   else if (PROFILE === null) setTimeout(() => { hideWelcome(); openTutorial(() => openNick(true)); }, 900); // 처음 가입: 사용법 → 엄마 별명 → 아이 등록
   else if (!kids.length) setTimeout(() => { hideWelcome(); openKids(true); }, 900);
   else if (PROFILE && PROFILE.tu_seen === false) setTimeout(() => { hideWelcome(); openTutorial(); }, 900); // 이미 가입한 회원: 사용법 한 번
-  else { welcome.addEventListener("click", hideWelcome); setTimeout(hideWelcome, 1300); setTimeout(() => maybeA2(), 1800); }
+  else { welcome.addEventListener("click", hideWelcome); setTimeout(hideWelcome, 1300); setTimeout(() => maybeNews().finally(() => setTimeout(() => maybeA2(), 400)), 1500); }
+  if (AUTH.user && sync.amAdmin()) setTimeout(checkUsage, 2500);
 }
+
+// ---------- 앱을 켤 때 중요한 소식 팝업 ----------
+const NEWS_KEY = "kbc-news-seen";
+let newsNow = null;
+async function maybeNews() {
+  if (PEEK || !AUTH.user || AUTH.offline) return;
+  let n; try { n = await sync.latestPopup(); } catch { return; }
+  if (!n) return;
+  try { if (localStorage.getItem(NEWS_KEY) === n.id) return; } catch { return; }
+  if (document.querySelector("dialog[open]")) return;
+  newsNow = n;
+  $("newsTitle").textContent = n.title || "새 소식";
+  const txt = plainText(n.body || "").trim();
+  $("newsBody").textContent = txt.length > 220 ? txt.slice(0, 220) + "…" : txt;
+  $("newsDialog").showModal();
+}
+function newsDone() { try { if (newsNow) localStorage.setItem(NEWS_KEY, newsNow.id); } catch { /* 다음에 */ } $("newsDialog").close(); }
+$("newsOk").addEventListener("click", newsDone);
+$("newsMore").addEventListener("click", () => { const id = newsNow?.id; newsDone(); if (id) openPost(id); });
+$("newsDialog").addEventListener("cancel", (e) => { e.preventDefault(); newsDone(); });
+
+// ---------- 서버 사용량 알림 (관리자만) ----------
+const usePct = (n, max) => Math.round((100 * (+n || 0)) / (+max || 1));
+async function checkUsage() {
+  let u; try { u = await sync.adminUsage(); } catch { return; }
+  if (!u) return;
+  const f = usePct(u.files, u.files_max), d = usePct(u.db, u.db_max), top = Math.max(f, d);
+  if (top < 70) return;
+  const what = f >= d ? `사진 공간을 ${f}% 썼어요 (${fmtSize(u.files)} / 1GB)` : `기록 공간을 ${d}% 썼어요 (${fmtSize(u.db)} / 500MB)`;
+  const band = $("usageBand");
+  band.classList.toggle("hot", top >= 90);
+  $("usageText").textContent = `⚠️ 서버 ${what}${top >= 90 ? " · 곧 가득 차요" : ""}`;
+  band.hidden = false;
+}
+$("usageClose").addEventListener("click", () => ($("usageBand").hidden = true));
+$("usageText").addEventListener("click", () => { $("usageBand").hidden = true; openAdmin(); });
 
 // ---------- 바탕화면에 고정하기 안내 (카드뉴스) ----------
 // 바탕화면 아이콘(앱)으로 연 게 아니면, 휴대폰에서 처음 한 번만 보여 줌. 닫으면 다시 저절로 뜨지 않음
@@ -4519,6 +4563,7 @@ async function openAdmin() {
     admMembers = ms;
     const now = Date.now();
     const tiles = [[ms.length, "전체 회원"], [ms.filter((m) => now - Date.parse(m.joined) < 7 * DAY).length, "이번 주 가입"], [ms.filter((m) => m.last_record && now - Date.parse(m.last_record) < 7 * DAY).length, "이번 주 기록"]];
+    try { const u = await sync.adminUsage(); if (u) tiles.push([`${usePct(u.files, u.files_max)}%`, `사진 공간 (${fmtSize(u.files)} / 1GB)`], [`${usePct(u.db, u.db_max)}%`, `기록 공간 (${fmtSize(u.db)} / 500MB)`]); } catch { /* 숫자 없이 */ }
     $("admTiles").innerHTML = tiles.map(([n, t]) => `<div><b>${n}</b><small>${t}</small></div>`).join("");
     $("admRep").hidden = !reps.length;
     $("admRep").innerHTML = `🚨 신고된 글 <b>${reps.length}개</b> 확인하기 ›`;

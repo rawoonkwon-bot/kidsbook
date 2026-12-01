@@ -396,7 +396,7 @@ export async function boardNews() {
 export async function getPost(id) {
   const c = await client();
   const [{ data: post, error }, { data: comments }, { data: mine }] = await Promise.all([
-    withLikes((lc) => c.from("posts").select(`id, board, title, body, photos, pinned, views, topic, created_at, updated_at, user_id, profiles(nick, face), ${lc}`).eq("id", id).maybeSingle()),
+    withLikes((lc) => c.from("posts").select(`id, board, title, body, photos, pinned, popup, views, topic, created_at, updated_at, user_id, profiles(nick, face), ${lc}`).eq("id", id).maybeSingle()),
     c.from("comments").select("id, parent_id, body, created_at, user_id, profiles(nick, face)").eq("post_id", id).order("created_at"),
     c.from("likes").select("post_id").eq("post_id", id).eq("user_id", user.id).maybeSingle(),
   ]);
@@ -429,6 +429,25 @@ export async function setPinned(id, pinned) {
   const c = await client();
   const { error } = await c.from("posts").update({ pinned }).eq("id", id);
   if (error) throw error;
+}
+// 앱을 켤 때 띄울 소식 (관리자가 '팝업으로 알리기'를 켠 글 중 가장 최근 것)
+export async function setPopup(id, popup) {
+  const c = await client();
+  const { error } = await c.from("posts").update(popup ? { popup, pinned: true } : { popup }).eq("id", id);
+  if (error) throw error;
+}
+export async function latestPopup() {
+  const c = await client();
+  const { data, error } = await c.from("posts").select("id, title, body, created_at").eq("popup", true).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw error;
+  return data || null;
+}
+// 서버 사용량 (관리자만 숫자를 받아요)
+export async function adminUsage() {
+  const c = await client();
+  const { data, error } = await c.rpc("admin_usage");
+  if (error) throw error;
+  return data || null;
 }
 export async function toggleLike(id, on) {
   const c = await client();
