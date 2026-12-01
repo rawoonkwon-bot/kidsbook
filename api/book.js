@@ -25,6 +25,7 @@ async function fromAladin(isbn, key) {
     title: it.title, authors: it.author ? [it.author.replace(/\s*\([^)]*\)/g, "").trim()] : [], publisher: it.publisher || "",
     pages: it.subInfo?.itemPage || null, cover: https(it.cover), description: it.description || "", link: https(it.link), source: "알라딘",
     category: aladinCat(it.categoryName),
+    series: String(it.seriesInfo?.seriesName || "").trim(),
   };
 }
 
@@ -109,6 +110,11 @@ export default async function handler(req, res) {
     const nt = String(nb.title || "").replace(/^\s*[([][^)\]]*[)\]]\s*/, "").trim();
     const kt = norm(book.title), ns = norm(nb.series), nn = norm(nt);
     if (nn && kt && nn !== kt && !kt.includes(nn) && (ns.includes(kt) || kt.includes(ns))) book.title = nt;
+  } else if (ab?.series) {
+    // 알라딘 시리즈 이름 + 제목에 있는 권 번호 (예: 세상에 대하여 우리가 더 잘 알아야 할 교양 + 44)
+    const no = String(book.title || "").match(/(?:^|\s)(\d{1,4})\s*(?:권)?\s*(?:[:：]|$|[-–—]\s)/);
+    const has = new RegExp(`\\b${no ? no[1] : "x"}\\s*$`).test(ab.series);
+    book.series = `${ab.series}${no && !has ? ` ${no[1]}` : ""}`.slice(0, 100);
   } else delete book.series;
   res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
   return res.status(200).json(book);
