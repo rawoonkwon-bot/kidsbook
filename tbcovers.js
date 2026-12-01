@@ -97,7 +97,6 @@ export const TB_COVER = {"(진정한 삶의 의미를 전하는) 인디언의 �
 "꽃에서 나온 코끼리|황 K":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F1585487%3Ftimestamp%3D20260904111036",
 "꽃에서 나온 코끼리|황K(케이)":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F1585487%3Ftimestamp%3D20260904111036",
 "꽃을 보듯 너를 본다|나태주":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F1573637%3Ftimestamp%3D20261014111035",
-"꾸물꾸물꿈|신경림 외":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F1634728%3Ftimestamp%3D20250606113231",
 "꿀항아리|홍은순":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F100808%3Ftimestamp%3D20251205122502",
 "끌려가다 버려지다 우리 앞에 서다 1|서울대인권센터정진성연구팀":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F1561235%3Ftimestamp%3D20231007162244",
 "끝과 시작|비스와바 쉼보르스카":"https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F5756580%3Ftimestamp%3D20250605145425",
