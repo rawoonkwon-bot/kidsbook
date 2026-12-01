@@ -809,3 +809,11 @@ export async function editComment(table, id, body) {
   if (!data?.length) throw new Error("not mine");
   return data[0];
 }
+
+// ---------- 서로 이웃: 나를 이웃으로 추가한 사람 (서로 이웃 기능을 켠 뒤에 추가한 것만) ----------
+export async function myFollowers() {
+  const c = await client();
+  const { data, error } = await c.rpc("follower_events", { since: "2000-01-01T00:00:00Z" });
+  if (error) throw error;
+  return (data || []).map((x) => x.uid);
+}

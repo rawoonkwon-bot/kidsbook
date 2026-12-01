@@ -2117,8 +2117,9 @@ const agoDay = (iso) => {
   const n = dayDiff(localDay(new Date(iso)), localDay());
   return n <= 0 ? "오늘 기록" : n === 1 ? "어제 기록" : n < 30 ? `${n}일 전 기록` : "한 달 넘게 쉬는 중";
 };
-const momRow = (m, nbMark = true) => `<li><button type="button" class="nb-face${nbMark && follows.has(m.user_id) ? " nb" : ""}" data-u="${esc(m.user_id)}" title="${esc(m.nick)}">${avatar(m.nick, m.face, "av nb-av")}<small>${esc(m.nick)}</small>${m.tag ? `<small class="nb-tag">${esc(m.tag)}</small>` : ""}</button></li>`;
-let follows = new Map(), followsLoaded = false, momOffset = 0;
+const isMutual = (uid) => follows.has(uid) && followers.has(uid);
+const momRow = (m, nbMark = true) => `<li><button type="button" class="nb-face${nbMark && follows.has(m.user_id) ? " nb" : ""}" data-u="${esc(m.user_id)}" title="${esc(m.nick)}">${avatar(m.nick, m.face, "av nb-av")}<small>${esc(m.nick)}</small>${isMutual(m.user_id) ? `<small class="nb-mu">♥ 서로 이웃</small>` : ""}${m.tag ? `<small class="nb-tag">${esc(m.tag)}</small>` : ""}</button></li>`;
+let follows = new Map(), followsLoaded = false, momOffset = 0, followers = new Set();
 async function renderBrowse() {
   $("browseWrap").hidden = !!(PEEK || !AUTH.user || AUTH.offline);
   if ($("browseWrap").hidden) return;
@@ -2137,7 +2138,7 @@ async function renderBrowse() {
   }
 }
 function paintFollows() {
-  $("nbList").innerHTML = [...follows.values()].map((m) => momRow({ ...m, updated_at: null }, false)).join("")
+  $("nbList").innerHTML = [...follows.values()].sort((a, b) => isMutual(b.user_id) - isMutual(a.user_id)).map((m) => momRow({ ...m, updated_at: null }, false)).join("")
     || `<li class="muted">아직 이웃이 없어요. 위의 학년이나 같은 책으로 친구를 찾아 이웃으로 추가해 보세요.</li>`;
 }
 
@@ -3312,7 +3313,7 @@ function paintBlog(root, st) {
       : `<small class="muted">${st.data ? "아직 등록한 아이가 없어요." : "책장을 나만 보기로 해 둔 집이에요."}</small>`}</div>${kidShelfHtml(st, kl, kidSel, n)}</section>`);
   root.innerHTML = `<div class="bl-wrap"><aside class="bl-side">
     <div class="bl-head">${avatar(st.nick, st.face, "av big")}<div class="grow"><h2>${esc(st.nick)}님의 블로그</h2><p>${blogCountText(st)}</p></div>
-      ${st.me ? `<button type="button" class="pt-btn" data-act="write" aria-label="글쓰기" title="글쓰기">${ico("pencil")}</button>` : `<button type="button" class="follow-btn${nb ? " on" : ""}" data-act="follow">${nb ? "이웃 ✓" : "＋ 이웃 추가"}</button>`}</div>
+      ${st.me ? `<button type="button" class="pt-btn" data-act="write" aria-label="글쓰기" title="글쓰기">${ico("pencil")}</button>` : `<button type="button" class="follow-btn${nb ? " on" : ""}" data-act="follow">${nb ? (followers.has(st.uid) ? "♥ 서로 이웃" : "이웃 ✓") : followers.has(st.uid) ? "＋ 맞이웃 추가" : "＋ 이웃 추가"}</button>`}</div>
     <section class="gb-sec">${gbPreview(st)}</section>
     ${shelfSec("ks-side", KID_ROW)}
     ${st.me || st.cats.some((c) => !c.kid) || st.list.some((b) => catOf(st, b) !== NOCAT) ? `<section><div class="pop-head"><h3 class="sec-title">카테고리</h3>${st.me ? `<button type="button" class="ed-pill sm" data-act="cats">${ico("pencil")}편집</button>` : ""}</div>
@@ -3487,7 +3488,7 @@ async function blogAct(e, st, root) {
     try {
       await sync.setFollow(uid, on);
       if (on) follows = new Map([[uid, { user_id: uid, nick, face }], ...follows]); else follows.delete(uid);
-      toast(on ? `${nick}님을 이웃으로 추가했어요` : "이웃에서 뺐어요");
+      toast(on ? (followers.has(uid) ? `${nick}님과 서로 이웃이 됐어요 ♥` : `${nick}님을 이웃으로 추가했어요 (${nick}님에게 알림이 가요)`) : "이웃에서 뺐어요", 3000);
       browseLoaded = false; if (!document.querySelector('.tab[data-tab="stats"]').hidden) renderBrowse();
     } catch { toast("바꾸지 못했어요. 인터넷 연결을 확인해 주세요"); }
     paintBlog(root, st);
@@ -4227,6 +4228,7 @@ async function checkAlerts() {
   $("bellBtn").hidden = !sync.myId();
   if (!sync.myId()) return;
   try {
+    sync.myFollowers().then((ids) => { followers = new Set(ids); }).catch(() => {});
     const [list, srv] = await Promise.all([sync.myAlerts(Date.now() - 30 * 864e5), sync.alertSeen().catch(() => 0)]);
     alerts = list;
     // 다른 기기(휴대폰·컴퓨터)에서 이미 봤으면 여기서도 본 것으로
@@ -4239,18 +4241,31 @@ $("bellBtn").addEventListener("click", async () => {
   $("alList").innerHTML = `<li class="muted">불러오는 중…</li>`;
   $("alertPage").showModal();
   await checkAlerts();
+  if (!followsLoaded && alerts.some((a) => a.src === "follow")) { try { follows = new Map((await sync.myFollows()).map((m) => [m.user_id, m])); followsLoaded = true; } catch { /* 버튼만 안 맞음 */ } }
   const seen = Number(localStorage.getItem(seenKey()) || 0);
   $("alList").innerHTML = alerts.map((a) => `<li><button type="button" class="al-row${Date.parse(a.created_at) > seen ? " new" : ""}" data-src="${a.src}" data-ref="${esc(a.ref)}">
-      <span class="al-ic">${ico({ blog: "notebook", guest: "book", cheer: "thumb-up", rcmt: "message-circle" }[a.src] || "message-circle")}</span>
-      <span class="al-tx"><span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 ${a.src === "guest" ? (a.reply ? "방명록에 답글을" : "내 방명록에 글을") : a.src === "cheer" ? "책 기록에 응원을" : a.src === "rcmt" ? (a.reply ? "같이 댓글 단 기록에 댓글을" : "내 기록에 댓글을") : a.reply ? "내 댓글에 답글을" : `내 ${a.src === "blog" ? "블로그 글" : "글"}에 댓글을`} ${a.src === "cheer" ? "보냈어요" : "남겼어요"}</span>
-        <small>${a.title ? `「${esc(a.title)}」 · ` : ""}${ago(a.created_at)}</small>${a.body ? `<em>${esc(a.body.length > 60 ? a.body.slice(0, 60) + "…" : a.body)}</em>` : ""}</span></button></li>`).join("")
+      <span class="al-ic">${ico({ blog: "notebook", guest: "book", cheer: "thumb-up", rcmt: "message-circle", follow: "heart" }[a.src] || "message-circle")}</span>
+      <span class="al-tx"><span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 ${a.src === "follow" ? "나를 이웃으로 추가했어요" : a.src === "guest" ? (a.reply ? "방명록에 답글을" : "내 방명록에 글을") : a.src === "cheer" ? "책 기록에 응원을" : a.src === "rcmt" ? (a.reply ? "같이 댓글 단 기록에 댓글을" : "내 기록에 댓글을") : a.reply ? "내 댓글에 답글을" : `내 ${a.src === "blog" ? "블로그 글" : "글"}에 댓글을`} ${a.src === "follow" ? "" : a.src === "cheer" ? "보냈어요" : "남겼어요"}</span>
+        <small>${a.title ? `「${esc(a.title)}」 · ` : ""}${ago(a.created_at)}</small>${a.body ? `<em>${esc(a.body.length > 60 ? a.body.slice(0, 60) + "…" : a.body)}</em>` : ""}</span></button>${a.src === "follow" ? `<button type="button" class="al-fb${follows.has(a.ref) ? " on" : ""}" data-fb="${esc(a.ref)}" data-n="${esc(a.nick || "")}"${follows.has(a.ref) ? " disabled" : ""}>${follows.has(a.ref) ? "♥ 서로 이웃" : "나도 추가"}</button>` : ""}</li>`).join("")
     || `<li class="muted">최근 30일 동안 새 소식이 없어요</li>`;
   const now = Date.now();
   localStorage.setItem(seenKey(), String(now)); sync.markAlertSeen(now);
   $("bellN").hidden = true;
 });
 $("alClose").addEventListener("click", () => $("alertPage").close());
-$("alList").addEventListener("click", (e) => {
+$("alList").addEventListener("click", async (e) => {
+  // 나를 이웃으로 추가한 사람 → 나도 추가하면 서로 이웃
+  const fb = e.target.closest("[data-fb]");
+  if (fb) {
+    fb.disabled = true;
+    try {
+      await sync.setFollow(fb.dataset.fb, true);
+      follows = new Map([[fb.dataset.fb, { user_id: fb.dataset.fb, nick: fb.dataset.n, face: null }], ...follows]); followers.add(fb.dataset.fb);
+      fb.textContent = "♥ 서로 이웃"; fb.classList.add("on"); browseLoaded = false;
+      toast(`${fb.dataset.n}님과 서로 이웃이 됐어요 ♥`);
+    } catch { fb.disabled = false; toast("추가하지 못했어요. 인터넷 연결을 확인해 주세요"); }
+    return;
+  }
   const b = e.target.closest("[data-ref]"); if (!b) return;
   $("alertPage").close();
   const { src, ref } = b.dataset;
@@ -4259,6 +4274,7 @@ $("alList").addEventListener("click", (e) => {
     if (ref === sync.myId()) { go("blog"); renderMyBlog().then(() => myBlog && openGuest(myBlog)); }
     else loadBlog(ref).then((st) => openGuest(st)).catch(() => toast("불러오지 못했어요"));
   } else if (src === "cheer") { go("home"); openView(ref); }
+  else if (src === "follow") openMom(ref);
   else if (src === "rcmt") { const [owner, recId] = ref.split("/"); openRc(owner, recId, b.querySelector("small")?.textContent.match(/「(.+)」/)?.[1] || ""); }
   else openPost(ref);
 });

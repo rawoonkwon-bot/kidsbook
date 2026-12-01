@@ -1796,3 +1796,9 @@ body.peek .ed-pill.own { display: none !important; }
 .v-ed-box { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .v-ed-box input { font: inherit; font-size: 15px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); color: var(--ink); padding: 8px 10px; min-width: 0; }
 .v-ed-box .btn { align-self: flex-end; }
+
+/* 서로 이웃 */
+.nb-face .nb-mu { font-size: 10.5px; color: #C2557A; font-weight: 700; margin-top: -3px; }
+#alList li:has(.al-fb) { display: flex; align-items: center; gap: 8px; }
+.al-fb { flex: none; border: 0; border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 800; background: #2F4F3A; color: #fff; cursor: pointer; }
+.al-fb.on { background: #FBE1E6; color: #C2557A; cursor: default; }
