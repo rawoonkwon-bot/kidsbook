@@ -1784,3 +1784,9 @@ body.peek .ed-pill.own { display: none !important; }
 .cmt-ed { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
 .cmt-ed textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line, #ddd); resize: vertical; }
 .cmt-ed > div { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+
+/* 게시판 글쓰기: 팝업 체크 */
+.pop-chk { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 10px 2px 0; font-size: 15px; font-weight: 700; color: var(--ink); }
+.pop-chk input { width: 20px; height: 20px; accent-color: #2F4F3A; }
+.pop-chk small { font-weight: 400; color: var(--muted); font-size: 12px; }
+.pop-chk [data-ico] svg { width: 18px; height: 18px; }

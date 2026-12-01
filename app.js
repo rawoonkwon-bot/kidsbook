@@ -2896,7 +2896,7 @@ function actBtn(a, icon, label, on = false) { return `<button type="button" clas
 // 글쓰기 · 고치기 — 사진은 글 쓰던 자리에 들어가요 (블로그처럼)
 let writing = null;
 const MAX_POST_BOOKS = 20; // 글 하나에 넣는 책 카드 수
-const pRich = makeRich($("peRich"), { placeholder: "내용을 적어 주세요", max: MAX_PHOTOS, onChange: (gone) => { if (gone?.file) URL.revokeObjectURL(gone.url); paintWPhotos(); } });
+const pRich = makeRichCE($("peRich"), { placeholder: "내용을 적어 주세요", max: MAX_PHOTOS, onChange: (gone) => { if (gone?.file) URL.revokeObjectURL(gone.url); paintWPhotos(); } });
 function paintWPhotos() {
   const n = pRich.photos().length;
   $("pePhotoCount").textContent = `${n}/${MAX_PHOTOS}`;
@@ -2933,7 +2933,8 @@ function openWrite(p = null) {
   let body = p?.body || "";
   const marks = body.split("\n").filter((l) => l.trim() === MARK).length;
   if (items.length > marks) body = [body.trim(), ...Array(items.length - marks).fill(MARK)].filter(Boolean).join("\n");
-  pRich.set(body, items, (p?.topic?.books || []).map((b) => ({ ...b })));
+  pRich.set(body, items, [], (p?.topic?.books || []).map((b) => ({ ...b })));
+  $("pePopRow").hidden = !sync.amAdmin(); $("pePop").checked = !!p?.popup;
   if (p?.photos?.length) sync.photoUrls(p.photos).then((urls) => { const m = new Map(p.photos.map((pa, i) => [pa, urls[i]])); items.forEach((x) => { if (x.path) x.url = m.get(x.path) || ""; }); pRich.refresh(); });
   const bd = p?.board || board;
   [...$("peBoard").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.b === bd)));
@@ -2955,7 +2956,12 @@ $("peClose").addEventListener("click", () => {
 });
 for (const ev of ["mousedown", "pointerdown"]) $("pePhotoAdd").addEventListener(ev, (e) => e.preventDefault()); // 글 쓰던 자리를 놓치지 않게
 $("pePhotoAdd").addEventListener("click", () => $("pePhotoFile").click());
-for (const ev of ["mousedown", "pointerdown"]) $("peBookAdd").addEventListener(ev, (e) => e.preventDefault());
+for (const ev of ["mousedown", "pointerdown"]) { $("peBookAdd").addEventListener(ev, (e) => e.preventDefault()); $("peFmt").addEventListener(ev, (e) => e.preventDefault()); }
+// 게시판도 글씨 크기·색 (블로그와 같은 방식)
+$("peFmt").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.s) pRich.style("s", b.dataset.s); else pRich.style("c", b.dataset.c);
+});
 $("peBookAdd").addEventListener("click", () => {
   if (pRich.books().length >= MAX_POST_BOOKS) { toast(`책은 ${MAX_POST_BOOKS}권까지 넣을 수 있어요`); return; }
   openTopicPick("book");
@@ -3023,6 +3029,8 @@ $("peSave").addEventListener("click", async () => {
     if (docs.length) topic = { ...(topic || {}), files: docs };
     const goneDocs = (writing?.topic?.files || []).map((f) => f.path).filter((x) => x && !docs.some((d) => d.path === x));
     const id = await sync.savePost({ id: writing?.id, board: bd, title, body, photos: paths, topic });
+    // 관리자: 앱 켤 때 팝업으로 알리기 (체크를 바꿨을 때만)
+    if (sync.amAdmin() && $("pePop").checked !== !!writing?.popup) { try { await sync.setPopup(id, $("pePop").checked); } catch { toast("팝업은 켜지 못했어요. 글을 열어 종 단추를 눌러 주세요", 3500); } }
     if (goneDocs.length) sync.deleteFiles(goneDocs);
     wFiles = [];
     if (wTopic?.url) URL.revokeObjectURL(wTopic.url);

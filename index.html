@@ -1039,12 +1039,14 @@
       </div>
       <input id="peTitle" class="title-input" maxlength="100" placeholder="제목" />
       <div class="rt-box">
-        <div class="rt-bar"><button type="button" class="rt-ic" id="pePhotoAdd" aria-label="사진 넣기" title="사진 넣기"><span data-ico="camera"></span></button><button type="button" class="rt-ic" id="peBookAdd" aria-label="책 넣기" title="책 넣기"><span data-ico="book"></span></button><button type="button" class="rt-ic" id="peFileAdd" aria-label="파일 붙이기" title="파일 붙이기"><span data-ico="upload"></span></button><small id="pePhotoCount">0/10</small></div>
+        <div class="rt-bar"><button type="button" class="rt-ic" id="pePhotoAdd" aria-label="사진 넣기" title="사진 넣기"><span data-ico="camera"></span></button><button type="button" class="rt-ic" id="peBookAdd" aria-label="책 넣기" title="책 넣기"><span data-ico="book"></span></button><button type="button" class="rt-ic" id="peFileAdd" aria-label="파일 붙이기" title="파일 붙이기"><span data-ico="paperclip"></span></button><small id="pePhotoCount">0/10</small>
+          <div class="rt-fmt" id="peFmt"><span class="rt-sz" role="group" aria-label="글씨 크기"><button type="button" data-s="1" aria-label="작은 글씨">가</button><button type="button" data-s="2" aria-label="보통 글씨">가</button><button type="button" data-s="3" aria-label="큰 글씨">가</button></span><span class="rt-cl" role="group" aria-label="글씨 색"><button type="button" data-c="0" class="fc-0" aria-label="기본 색"></button><button type="button" data-c="1" class="fc-1" aria-label="주황"></button><button type="button" data-c="2" class="fc-2" aria-label="초록"></button><button type="button" data-c="3" class="fc-3" aria-label="파랑"></button><button type="button" data-c="4" class="fc-4" aria-label="금색"></button></span></div></div>
         <div class="rt" id="peRich"></div>
         <input type="file" id="pePhotoFile" accept="image/*" multiple hidden />
         <input type="file" id="peFile" accept=".pdf,.xlsx,.xls,.docx,.doc,.pptx,.ppt,.hwp,.hwpx,.txt,.csv" multiple hidden />
       </div>
       <ul class="file-list" id="peFiles"></ul>
+      <label class="pop-chk" id="pePopRow" hidden><input type="checkbox" id="pePop" /> <span data-ico="bell"></span> 앱 켤 때 팝업으로 알리기 <small>(관리자만 · 공지로도 고정돼요)</small></label>
       <p class="file-note" id="peFileNote" hidden>직접 만든 자료만 올려 주세요. 문서 파일만, 하나에 10MB · 3개까지 붙일 수 있고 회원이면 누구나 내려받을 수 있어요.</p>
       <div class="field">
         <span>글감 <small>책·영화·공연·방송 중 하나를 붙일 수 있어요</small></span>

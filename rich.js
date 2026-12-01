@@ -170,8 +170,9 @@ export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => 
   let saved = null, prev = [];
   const figs = () => [...root.querySelectorAll(":scope > figure.rt-ph")];
   const photos = () => figs().map((f) => f._p);
-  const asides = () => [...root.querySelectorAll(":scope > aside.rt-fo")];
-  const folios = () => asides().map((a) => a._f);
+  const asides = () => [...root.querySelectorAll(":scope > aside")];
+  const folios = () => asides().filter((a) => a._f).map((a) => a._f);
+  const books = () => asides().filter((a) => a._b).map((a) => a._b);
   const isBox = (el) => !!el && (el.tagName === "FIGURE" || el.tagName === "ASIDE");
   const line = (html) => { const d = document.createElement("div"); d.innerHTML = html || "<br>"; return d; };
   const photoBox = (p) => {
@@ -186,6 +187,14 @@ export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => 
     const a = document.createElement("aside");
     a.className = "rt-fo"; a.contentEditable = "false"; a._f = f;
     a.innerHTML = `${folioHtml(f)}<button type="button" class="rt-x" aria-label="묶음 빼기">✕</button>`;
+    a.querySelector(".rt-x").addEventListener("click", () => { a.remove(); tidy(); changed(); });
+    return a;
+  };
+  // 책 카드 (게시판): 글 사이에 통째로 들어가는 칸
+  const bookBox = (b) => {
+    const a = document.createElement("aside");
+    a.className = "rt-bk"; a.contentEditable = "false"; a._b = b;
+    a.innerHTML = `${bookCardHtml(b, 0, "div")}<button type="button" class="rt-x" aria-label="책 빼기">✕</button>`;
     a.querySelector(".rt-x").addEventListener("click", () => { a.remove(); tidy(); changed(); });
     return a;
   };
@@ -226,15 +235,16 @@ export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => 
   };
   const topOf = (n) => { while (n && n.parentNode !== root) n = n.parentNode; return n; };
 
-  function set(body = "", list = [], fl = []) {
+  function set(body = "", list = [], fl = [], bl = []) {
     root.innerHTML = "";
     const lines = String(body || "").split("\n");
     const marks = lines.filter((l) => l.trim() === MARK).length;
-    let i = 0, q = 0;
+    let i = 0, q = 0, j = 0;
     for (; i < list.length - marks; i++) root.append(photoBox(list[i]));
     for (const l of lines) {
       if (l.trim() === MARK) { if (i < list.length) root.append(photoBox(list[i++])); }
       else if (l.trim() === FMARK) { if (q < fl.length) root.append(folioBox(fl[q++])); }
+      else if (l.trim() === BMARK) { if (j < bl.length) root.append(bookBox(bl[j++])); }
       else root.append(line(tokHtml(esc(l))));
     }
     saved = null; tidy(); prev = photos();
@@ -285,6 +295,7 @@ export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => 
     let skipped = 0;
     for (const p of parts) {
       if (p.folio) { const a = folioBox(p.folio); at.after(a); at = a; }
+      else if (p.book) { const a = bookBox(p.book); at.after(a); at = a; }
       else if (p.photo) { if (figs().length >= max) { skipped++; continue; } const f = photoBox(p.photo); at.after(f); at = f; }
       else for (const t of String(p.text ?? "").split("\n")) { const d = line(tokHtml(esc(t))); at.after(d); at = d; }
     }
@@ -321,7 +332,7 @@ export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => 
   }
   // 화면 → 저장 모양
   function get() {
-    const lines = [], items = [], fos = []; let cur = [], just = true;
+    const lines = [], items = [], fos = [], bks = []; let cur = [], just = true;
     const flush = () => { lines.push(cur); cur = []; just = true; };
     const styleOf = (el, st) => {
       const c = el.classList; const n = { ...st };
@@ -335,7 +346,7 @@ export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => 
         const tag = ch.tagName;
         if (tag === "BR") { flush(); continue; }
         if (tag === "FIGURE") { if (cur.length) flush(); if (ch._p) { lines.push(MARK); items.push(ch._p); } just = true; continue; }
-        if (tag === "ASIDE") { if (cur.length) flush(); if (ch._f) { lines.push(FMARK); fos.push(ch._f); } just = true; continue; }
+        if (tag === "ASIDE") { if (cur.length) flush(); if (ch._f) { lines.push(FMARK); fos.push(ch._f); } else if (ch._b) { lines.push(BMARK); bks.push(ch._b); } just = true; continue; }
         if (tag === "DIV" || tag === "P") { if (cur.length) flush(); walk(ch, st); if (cur.length || !just) flush(); continue; }
         walk(ch, tag === "SPAN" ? styleOf(ch, st) : st);
       }
@@ -344,18 +355,19 @@ export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => 
     if (cur.length) flush();
     const code = (st) => (st.s === "1" || st.s === "3" ? "s" + st.s : "") + (st.c && st.c !== "0" ? "c" + st.c : "");
     const txt = lines.map((l) => {
-      if (l === MARK || l === FMARK) return l;
+      if (l === MARK || l === FMARK || l === BMARK) return l;
       const runs = [];
       for (const [t, st] of l) { const k = code(st); if (runs.length && runs.at(-1)[1] === k) runs.at(-1)[0] += t; else runs.push([t, k]); }
       return runs.map(([t, k]) => (k ? `\uE000${k}\uE001${t}\uE002` : t)).join("");
     });
-    const isM = (x) => x === MARK || x === FMARK;
+    const isM = (x) => x === MARK || x === FMARK || x === BMARK;
     while (txt.length && !stripTok(txt.at(-1)).trim() && !isM(txt.at(-1))) txt.pop();
     while (txt.length && !stripTok(txt[0]).trim() && !isM(txt[0])) txt.shift();
     const body = txt.join("\n");
-    return { body, items, folios: fos, text: plainText(body) };
+    return { body, items, folios: fos, books: bks, text: plainText(body) };
   }
   function refresh() { for (const f of figs()) f.querySelector("img").src = f._p.url || ""; }
   set("");
-  return { set, get, insert, insertParts, photos, folios, refresh, style, clear: () => set(""), focus: () => root.focus() };
+  const insertBook = (b) => insertParts([{ book: b }]);
+  return { set, get, insert, insertParts, insertBook, photos, folios, books, refresh, style, fit: () => {}, clear: () => set(""), focus: () => root.focus() };
 }
