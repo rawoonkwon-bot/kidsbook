@@ -1541,7 +1541,7 @@ function renderStats() {
   $("statsTitle").textContent = kidNow ? `${kidNow.nick} 독서 통계` : "독서 통계";
   // 통계 볼 아이 고르기 (아이가 둘 이상일 때)
   $("statKids").hidden = kids.length < 2;
-  $("statKids").innerHTML = kids.map((k) => `<button type="button" class="kid${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("");
+  $("statKids").innerHTML = kids.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("");
   const pages = readRecs().reduce((a, r) => a + pagesOf(r), 0);
   // 책 읽은 시간: 포트폴리오에 적은 한글책·영어책 시간 (+ 예전에 책 기록에 적은 시간)
   const readMins = readRecs().reduce((a, r) => a + minsOf(r), 0) + journal.filter((j) => (j.cat === "ko" || j.cat === "en") && j.minutes).reduce((a, j) => a + j.minutes, 0);
@@ -1824,12 +1824,14 @@ function gradeIdx(k) {
   if (k.grade == null || k.gradeYear == null) return -1;
   return Math.min(GRADES.length - 1, Math.max(0, k.grade + schoolYear() - k.gradeYear));
 }
+// 남아 파랑 · 여아 분홍 (안 고르면 기본 색)
+function kidSx(k) { return k?.sex === "m" ? " boy" : k?.sex === "f" ? " girl" : ""; }
 function gradeOf(k) { const i = gradeIdx(k); return i < 0 ? "" : GRADES[i]; }
 
 // ---------- 자녀 바 ----------
 function renderKids() {
   $("kidBar").hidden = !kids.length;
-  $("kidBar").innerHTML = kids.map((k) => `<button type="button" class="kid${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("") +
+  $("kidBar").innerHTML = kids.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("") +
     `<button type="button" class="kid add" data-kid="+" aria-label="자녀 추가·관리">＋</button>`;
 }
 function setKid(id) {
@@ -1851,8 +1853,8 @@ $("kidBar").addEventListener("click", (e) => {
 let kidsFirst = false, kidDraft = [];
 function openKids(first) {
   kidsFirst = first;
-  kidDraft = kids.map((k) => ({ id: k.id, nick: k.nick, g: gradeIdx(k) }));
-  if (!kidDraft.length) kidDraft.push({ id: uid(), nick: "", g: -1 });
+  kidDraft = kids.map((k) => ({ id: k.id, nick: k.nick, g: gradeIdx(k), sex: k.sex || "" }));
+  if (!kidDraft.length) kidDraft.push({ id: uid(), nick: "", g: -1, sex: "" });
   $("kTitle").textContent = first ? "반가워요! 자녀를 등록해 주세요" : "자녀 관리";
   $("kCancel").hidden = first;
   paintKids();
@@ -1866,15 +1868,18 @@ function syncKids() {
 function paintKids() {
   $("kList").innerHTML = kidDraft.map((k, i) => `<li><input class="sub-input" value="${esc(k.nick)}" maxlength="10" placeholder="닉네임 (예: 시운)" aria-label="${i + 1}번째 자녀 닉네임" />
     <select class="grade-pick" aria-label="${i + 1}번째 자녀 학년"><option value="-1"${k.g < 0 ? " selected" : ""}>학년</option>${GRADES.map((g, j) => `<option value="${j}"${k.g === j ? " selected" : ""}>${g}</option>`).join("")}</select>
+    <span class="sx-pick" role="group" aria-label="${i + 1}번째 자녀 남아·여아"><button type="button" class="m" data-sx="m" data-i="${i}" aria-pressed="${k.sex === "m"}">남</button><button type="button" class="f" data-sx="f" data-i="${i}" aria-pressed="${k.sex === "f"}">여</button></span>
     ${kidDraft.length > 1 ? `<button type="button" class="x" data-rm="${i}" aria-label="${esc(k.nick || "이 자녀")} 지우기">✕</button>` : ""}</li>`).join("");
 }
 $("kList").addEventListener("click", (e) => {
+  const s = e.target.closest("[data-sx]");
+  if (s) { syncKids(); const k = kidDraft[Number(s.dataset.i)]; if (k) k.sex = k.sex === s.dataset.sx ? "" : s.dataset.sx; paintKids(); return; }
   const b = e.target.closest("[data-rm]"); if (!b) return;
   syncKids(); kidDraft.splice(Number(b.dataset.rm), 1); paintKids();
 });
 $("kList").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("kSave").click(); } });
 $("kAdd").addEventListener("click", () => {
-  syncKids(); kidDraft.push({ id: uid(), nick: "", g: -1 }); paintKids();
+  syncKids(); kidDraft.push({ id: uid(), nick: "", g: -1, sex: "" }); paintKids();
   const ins = $("kList").querySelectorAll("input"); ins[ins.length - 1].focus();
 });
 $("kidsDialog").addEventListener("cancel", (e) => { if (kidsFirst) e.preventDefault(); });
@@ -1895,7 +1900,7 @@ $("kSave").addEventListener("click", () => {
     allJournal = allJournal.filter((j) => !gone.has(j.kid));
   }
   const sy = schoolYear();
-  kids = kidDraft.map((k) => ({ id: k.id, nick: k.nick.trim(), grade: k.g, gradeYear: sy }));
+  kids = kidDraft.map((k) => ({ id: k.id, nick: k.nick.trim(), grade: k.g, gradeYear: sy, ...(k.sex ? { sex: k.sex } : {}) }));
   // 자녀 등록 전에 만든 기록은 첫째 자녀에게
   for (const x of [...allRecords, ...allJournal]) if (!x.kid) x.kid = kids[0].id;
   writeAll();
@@ -2172,7 +2177,7 @@ $("setImport").addEventListener("click", () => $("importFile").click());
 const BACKUP_FORMAT = "banana-bookcode-backup", BACKUP_VERSION = 1;
 const ABOUT = {
   "이 파일은": "바나나북코드(아이 독서기록 앱)의 모든 기록을 담은 보관용 파일이에요. 앱의 '설정 → 기록 파일 다시 올리기'로 복원할 수 있어요.",
-  kids: "자녀 목록. id, nick(닉네임), grade(학년 번호: 0=3세 … 4=7세, 5=초1 … 10=초6, 11=중1 … 13=중3, 14=고1 … 16=고3, 17=졸업), gradeYear(그 학년이었던 학년도, 3월 시작). 지금 학년 = grade + (올해 학년도 - gradeYear)",
+  kids: "자녀 목록. id, nick(닉네임), grade(학년 번호: 0=3세 … 4=7세, 5=초1 … 10=초6, 11=중1 … 13=중3, 14=고1 … 16=고3, 17=졸업), gradeYear(그 학년이었던 학년도, 3월 시작), sex(m=남아, f=여아, 없으면 안 고름). 지금 학년 = grade + (올해 학년도 - gradeYear)",
   categories: "포트폴리오 카테고리. kind: book=책장(한글책/영어책), focus=집중듣기(책+시간), time=한 것+시간, note=메모. hidden=숨김",
   records: "책 기록(책 한 권 = 1개). kid=자녀 id, shelf: ko 한글책 / en 영어책 / focus 집중듣기. sessions=읽은 날(day, YYYY-MM-DD)마다 읽은 쪽(from~to)과 집중듣기 시간(minutes, 분), round=몇 번째 읽기였는지(없으면 1). round=지금 몇 번째 읽는 중인지, finishes=끝까지 읽은 회차와 날짜 목록(읽은 횟수), totalPages=전체 쪽수, done=지금 회차를 끝까지 읽음, score=별점(1~5), note=독후활동 글, bonusRounds=독후활동 포인트(+50)를 받은 회차, category=분야",
   journal: "포트폴리오 하루 기록. kid=자녀 id, day=날짜, cat=카테고리 key, what=한 것, minutes=시간(분), text=메모(일기), photos=사진 보관함 경로 목록(사진 파일은 이 백업에 들어 있지 않고 계정 보관함에 있어요)",
@@ -2311,7 +2316,7 @@ function mergeBackup(d) {
   for (const k of d.kids || []) {
     const same = kids.find((x) => x.id === k.id) || kids.find((x) => x.nick === k.nick);
     if (same) kidMap[k.id] = same.id;
-    else { kids.push({ id: k.id || uid(), nick: k.nick || "자녀", ...(k.grade != null && k.gradeYear != null ? { grade: k.grade, gradeYear: k.gradeYear } : {}) }); kidMap[k.id] = kids.at(-1).id; n.k++; }
+    else { kids.push({ id: k.id || uid(), nick: k.nick || "자녀", ...(k.grade != null && k.gradeYear != null ? { grade: k.grade, gradeYear: k.gradeYear } : {}), ...(k.sex === "m" || k.sex === "f" ? { sex: k.sex } : {}) }); kidMap[k.id] = kids.at(-1).id; n.k++; }
     if (same && same.grade == null && k.grade != null && k.gradeYear != null) { same.grade = k.grade; same.gradeYear = k.gradeYear; }
   }
   if (!kids.length) kids.push({ id: uid(), nick: "자녀" });
@@ -3201,7 +3206,7 @@ function paintBlog(root, st) {
   const shown = st.cat ? st.list.filter((b) => catOf(st, b) === st.cat) : st.list;
   // 아이 책장: 휴대폰은 옆 칸(프로필 아래), 컴퓨터는 넓은 칸 맨 위에 크게
   const shelfSec = (cls, n) => (st.me ? "" : `<section class="${cls}"><h3 class="sec-title">아이 책장</h3><div class="browse">${kl.length
-      ? kl.map((k) => `<button type="button" class="kid${k.id === kidSel ? " on" : ""}" data-act="kidpick" data-k="${esc(k.id)}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("")
+      ? kl.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === kidSel ? " on" : ""}" data-act="kidpick" data-k="${esc(k.id)}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("")
       : `<small class="muted">${st.data ? "아직 등록한 아이가 없어요." : "책장을 나만 보기로 해 둔 집이에요."}</small>`}</div>${kidShelfHtml(st, kl, kidSel, n)}</section>`);
   root.innerHTML = `<div class="bl-wrap"><aside class="bl-side">
     <div class="bl-head">${avatar(st.nick, st.face, "av big")}<div class="grow"><h2>${esc(st.nick)}님의 블로그</h2><p>${blogCountText(st)}</p></div>

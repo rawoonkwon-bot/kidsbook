@@ -1758,3 +1758,17 @@ body.peek .ed-pill.own { display: none !important; }
 .usage-band button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .usage-band #usageText { flex: 1; text-align: left; padding: 2px 0; }
 .usage-band #usageClose { flex: none; padding: 2px 6px; }
+
+/* 자녀 남아·여아: 평소 파스텔, 고르면 진한 색 (구경하는 사람에게도 보여요) */
+.kid-list .sx-pick { flex: none; display: flex; gap: 4px; }
+.kid-list .sx-pick button { width: 34px; height: 44px; border: 0; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 700; background: var(--card); box-shadow: var(--inset); color: var(--muted); cursor: pointer; padding: 0; }
+.kid-list .sx-pick .m[aria-pressed="true"] { background: #2F5D8A; color: #fff; box-shadow: none; }
+.kid-list .sx-pick .f[aria-pressed="true"] { background: #C2557A; color: #fff; box-shadow: none; }
+.kid-list li > .sub-input { min-width: 0; flex: 1; }
+.kid.boy, #momPage .kid.boy { background: #DCEBFA; color: #0C447C; box-shadow: none; }
+.kid.boy.on, #momPage .kid.boy.on { background: #2F5D8A; color: #fff; }
+.kid.girl, #momPage .kid.girl { background: #FBE1E6; color: #72243E; box-shadow: none; }
+.kid.girl.on, #momPage .kid.girl.on { background: #C2557A; color: #fff; }
+.kid.boy .grade, .kid.girl .grade { color: inherit; opacity: .8; }
+.kid.boy.on .grade { color: #CFE4FA; opacity: 1; }
+.kid.girl.on .grade { color: #FCE3EB; opacity: 1; }
