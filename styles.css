@@ -1998,3 +1998,12 @@ body.peek .ed-pill.own { display: none !important; }
   .port-cal .cal-grid .ig .ico { width: 14px; height: 14px; }
   .port-cal .cal-legend { font-size: 14px; margin-top: 12px; }
 }
+
+/* 홈 칸 아래 "전체 보기 →" 줄로 통일 (v185) */
+.sec-card { background: var(--card); border-radius: 16px; box-shadow: var(--raise-s); margin: 0 0 16px; overflow: hidden; }
+.sec-card .pop-list, .sec-card .hr-list { margin: 0; background: none; box-shadow: none; border-radius: 0; }
+.sec-card .nb-row { margin: 0; padding: 12px 12px 10px; }
+.sec-foot { display: flex; width: 100%; align-items: center; justify-content: center; gap: 5px; border: 0; border-top: 1px solid var(--line); background: none; padding: 11px 0; font: inherit; font-size: 13.5px; font-weight: 700; color: var(--forest); cursor: pointer; }
+.sec-foot:hover { background: var(--soft); }
+.sec-foot[hidden] { display: none; }
+.pl-tg { width: 52px; padding: 2px 0; text-align: center; }

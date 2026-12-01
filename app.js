@@ -3375,7 +3375,7 @@ function paintHr() {
   const show = hrAll.slice(0, hrOpen ? 10 : 3);
   $("hrWrap").hidden = !show.length;
   $("hrMore").hidden = hrAll.length <= 3;
-  $("hrMore").textContent = hrOpen ? "접기 ‹" : "더 보기 ›";
+  $("hrMore").innerHTML = hrOpen ? `접기 <span aria-hidden="true">↑</span>` : `한줄평 더 보기 <span aria-hidden="true">→</span>`;
   $("hrList").innerHTML = show.map((n, i) => `<li><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${n.cover ? `<img class="hr-cv" src="${esc(n.cover)}" alt="" loading="lazy">` : `<span class="hr-cv"></span>`}</button>
     <div class="hr-tx"><button type="button" class="hr-q" data-k="${i}">“${esc(String(n.note || "").replace(/\s+/g, " "))}”</button>
     <small><span class="hr-bt">${esc(n.title)}</span>${Number(n.score) > 0 ? starsHtml(Number(n.score)) : ""}</small>
