@@ -507,6 +507,12 @@
           <p id="vMeta"></p>
           <p id="vSeries" class="v-series"></p>
           <p id="vLevel" class="v-series"></p>
+          <button type="button" class="ed-btn v-ed-btn" id="vEditBtn">✏️ 제목·시리즈 고치기</button>
+          <div class="v-ed-box" id="vEditBox" hidden>
+            <input id="vEdTitle" maxlength="200" placeholder="책 제목" aria-label="책 제목" />
+            <input id="vEdSeries" maxlength="100" placeholder="시리즈 (예: 한국을 이끄는 사람들 15)" aria-label="시리즈" />
+            <button type="button" class="btn mini" id="vEdSave">저장</button>
+          </div>
           <p class="tag-row" id="vMid" hidden></p>
         </div>
       </div>

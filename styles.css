@@ -1790,3 +1790,9 @@ body.peek .ed-pill.own { display: none !important; }
 .pop-chk input { width: 20px; height: 20px; accent-color: #2F4F3A; }
 .pop-chk small { font-weight: 400; color: var(--muted); font-size: 12px; }
 .pop-chk [data-ico] svg { width: 18px; height: 18px; }
+
+/* 책 기록: 제목·시리즈 고치기 */
+.v-ed-btn { padding: 2px 0; margin-top: 2px; }
+.v-ed-box { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.v-ed-box input { font: inherit; font-size: 15px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); color: var(--ink); padding: 8px 10px; min-width: 0; }
+.v-ed-box .btn { align-self: flex-end; }

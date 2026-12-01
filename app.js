@@ -696,6 +696,7 @@ function saveRecord() {
       cover: b.cover || "",
       description: (b.description || "").slice(0, 2000),
       category: b.category || "",
+      ...(b.series ? { series: String(b.series).slice(0, 100) } : {}),
       shelf: chosenShelf,
       totalPages: total,
       sessions: [session],
@@ -904,7 +905,8 @@ function fillView(r) {
   setImg($("vCover"), r.cover);
   $("vTitle").textContent = r.title;
   $("vAuthor").textContent = r.authors || "";
-  $("vSeries").textContent = r.series || "";
+  $("vSeries").textContent = r.series ? `시리즈 · ${r.series}` : "";
+  $("vEditBtn").hidden = !!PEEK; $("vEditBox").hidden = true;
   paintMid("vMid", r.title, r.authors, r.isbn, r.publisher);
   $("vLevel").innerHTML = !PEEK && r.srcLevel ? `잠수네 단계 ${esc(r.srcLevel)} <span class="only-me">(나만 보여요)</span>` : ""; // 내 책장에서만 (계정의 비공개 칸에 보관)
   $("vMeta").textContent = [SHELVES[shelfOf(r)], r.totalPages && `${r.totalPages}쪽`, (minsOf(r) + bookMins(r)) && `${fmtMin(minsOf(r) + bookMins(r))} ${isFo(r) ? "들음" : "읽음"}`, !isFo(r) && `${pointsOf(r)}점`].filter(Boolean).join(" · ");
@@ -938,6 +940,23 @@ function fillView(r) {
   $("vTotalRow").hidden = !!r.totalPages;
   $("vTotal").value = "";
 }
+// 제목·시리즈 직접 고치기 (내 기록만)
+$("vEditBtn").addEventListener("click", () => {
+  if (!viewing || PEEK) return;
+  $("vEditBox").hidden = !$("vEditBox").hidden;
+  $("vEdTitle").value = viewing.title || ""; $("vEdSeries").value = viewing.series || "";
+  if (!$("vEditBox").hidden) $("vEdTitle").focus();
+});
+for (const id of ["vEdTitle", "vEdSeries"]) $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("vEdSave").click(); } });
+$("vEdSave").addEventListener("click", () => {
+  if (!viewing || PEEK) return;
+  const t = $("vEdTitle").value.trim(), s = $("vEdSeries").value.trim();
+  if (!t) { toast("제목을 적어 주세요"); $("vEdTitle").focus(); return; }
+  viewing.title = t.slice(0, 200);
+  if (s) viewing.series = s.slice(0, 100); else delete viewing.series;
+  saveRecords(); render(); fillView(viewing);
+  toast("책 정보를 고쳤어요");
+});
 $("vHome").addEventListener("change", () => {
   if (!viewing || PEEK) return;
   if ($("vHome").checked) viewing.home = true; else delete viewing.home;
