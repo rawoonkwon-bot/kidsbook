@@ -1871,3 +1871,9 @@ body.peek .ed-pill.own { display: none !important; }
   #entryDialog #eText { min-height: 30vh; }
   dialog#dayDialog, dialog#viewDialog { max-width: 820px; }
 }
+
+/* 컴퓨터 화면: 교과서·서울대·미국 학교 추천 목록을 넓게 (표지 한 줄 8권) */
+@media (min-width: 900px) {
+  #tbPage .page-in, #usPage .page-in, #snuPage .page-in { max-width: 900px; }
+  #tbList.shelf, #usList.shelf, #snuList.shelf { grid-template-columns: repeat(8, 1fr); }
+}
