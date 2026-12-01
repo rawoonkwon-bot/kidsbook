@@ -1877,3 +1877,7 @@ body.peek .ed-pill.own { display: none !important; }
   #tbPage .page-in, #usPage .page-in, #snuPage .page-in { max-width: 900px; }
   #tbList.shelf, #usList.shelf, #snuList.shelf { grid-template-columns: repeat(8, 1fr); }
 }
+
+/* 추천 목록: 찾기 칸 · 컴퓨터에서 게시판 글 넓게 */
+.rec-q { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+@media (min-width: 900px) { #postView .page-in { max-width: 820px; } }

@@ -4461,6 +4461,34 @@ function recTools(countId, listId) {
   return v === "l";
 }
 const recRow = (i, t, a, c, done, tags) => `<li data-i="${i}" title="${esc(t)}${a ? ` · ${esc(a)}` : ""}">${c ? `<img class="sp-cv" src="${esc(c)}" alt="" loading="lazy">` : `<div class="sp-cv">${esc(t)}</div>`}<span class="sp-t"><b>${esc(t)}</b><small>${esc(a)}${tags.map((x) => `<i class="rec-tag">${esc(x)}</i>`).join("")}</small></span>${done ? `<span class="rec-ok">✓ 읽음</span>` : ""}</li>`;
+// 추천 목록: 쪽 번호(컴퓨터 48권 · 휴대폰 24권) + 제목·지은이로 찾기
+const recQ = { tb: "", snu: "", us: "" }, recPg = { tb: 1, snu: 1, us: 1 };
+const recRender = { tb: () => renderTb(), snu: () => renderSnu(), us: () => renderUs() };
+function pagerHtml(cur, pages) {
+  if (pages <= 1) return "";
+  const show = [...new Set([1, cur - 1, cur, cur + 1, pages])].filter((x) => x >= 1 && x <= pages).sort((a, b) => a - b);
+  let h = "", last = 0;
+  for (const x of show) { if (x - last > 1) h += `<span class="gap">…</span>`; h += `<button type="button" data-p="${x}"${x === cur ? ' class="on" aria-current="page"' : ""}>${x}</button>`; last = x; }
+  return `<button type="button" data-p="${cur - 1}" aria-label="이전 쪽"${cur === 1 ? " disabled" : ""}>‹</button>${h}<button type="button" data-p="${cur + 1}" aria-label="다음 쪽"${cur === pages ? " disabled" : ""}>›</button>`;
+}
+function recPage(key, list, txt) {
+  const q = nT(recQ[key]), l = q ? list.filter((it) => nT(txt(it)).includes(q)) : list;
+  const per = WIDE.matches ? 48 : 24, pages = Math.max(1, Math.ceil(l.length / per));
+  recPg[key] = Math.min(Math.max(1, recPg[key] || 1), pages);
+  $(key + "Pg").innerHTML = pagerHtml(recPg[key], pages);
+  if (q) $(key + "Count").textContent += ` · "${recQ[key].trim()}" ${l.length}권 찾음`;
+  const s = (recPg[key] - 1) * per;
+  return l.slice(s, s + per);
+}
+for (const key of ["tb", "snu", "us"]) {
+  let t;
+  $(key + "Q").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { recQ[key] = $(key + "Q").value; recPg[key] = 1; recRender[key](); }, 200); });
+  $(key + "Pg").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-p]"); if (!b || b.disabled) return;
+    recPg[key] = Number(b.dataset.p); recRender[key](); $(key + "Page").scrollTop = 0;
+  });
+  $(key + "Page").addEventListener("close", () => { recQ[key] = ""; $(key + "Q").value = ""; recPg[key] = 1; });
+}
 document.addEventListener("click", (e) => {
   const b = e.target.closest(".rec-vt [data-v]"); if (!b) return;
   try { localStorage.setItem(REC_VIEW_KEY, b.dataset.v); } catch { /* 이번만 */ }
@@ -4482,9 +4510,10 @@ function renderTb() {
   list.sort((p, q) => (mine.has(q.i) - mine.has(p.i)) || (!!TB_COVER[q.x[0] + "|" + q.x[1]] - !!TB_COVER[p.x[0] + "|" + p.x[1]]));
   const got = list.filter(({ i }) => mine.has(i)).length;
   $("tbCount").textContent = `${tbName(tbTab)} ${list.length}권 · 읽은 책 ${got}권`;
+  const pageL = recPage("tb", list, ({ x }) => x[0] + " " + x[1]);
   if (recTools("tbCount", "tbList")) {
-    $("tbList").innerHTML = list.map(({ x: [t, a, gs], i }) => { const r = mine.get(i); return recRow(i, t, a, r?.cover || TB_COVER[t + "|" + a], !!r, [...String(gs || "")].map((g) => (g === "중" ? "중학교" : g === "고" ? "고등학교" : `초${g}`))); }).join("");
-  } else $("tbList").innerHTML = list.map(({ x: [t, a], i }) => {
+    $("tbList").innerHTML = pageL.map(({ x: [t, a, gs], i }) => { const r = mine.get(i); return recRow(i, t, a, r?.cover || TB_COVER[t + "|" + a], !!r, [...String(gs || "")].map((g) => (g === "중" ? "중학교" : g === "고" ? "고등학교" : `초${g}`))); }).join("");
+  } else $("tbList").innerHTML = pageL.map(({ x: [t, a], i }) => {
     const r = mine.get(i), c = r?.cover || TB_COVER[t + "|" + a];
     return `<li data-i="${i}" title="${esc(t)} · ${esc(a)}">
       ${c ? `<img class="cover" src="${esc(c)}" alt="${esc(t)}" loading="lazy">` : `<div class="cover tb-nocover"><b>${esc(t)}</b><small>${esc(a)}</small></div>`}
@@ -4498,7 +4527,7 @@ $("tbOpen").addEventListener("click", async () => {
   if (!Object.keys(TB_COVER).length) { try { TB_COVER = (await import("./tbcovers.js")).TB_COVER; renderTb(); } catch {} }
 });
 $("tbClose").addEventListener("click", () => $("tbPage").close());
-$("tbTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-g]"); if (!b) return; tbTab = b.dataset.g; renderTb(); });
+$("tbTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-g]"); if (!b) return; tbTab = b.dataset.g; recPg.tb = 1; renderTb(); });
 $("tbList").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-i]"); if (!b) return;
   const i = Number(b.dataset.i), [t, a, , is] = TEXTBOOK[i], r = tbMine().get(i);
@@ -4555,9 +4584,10 @@ function renderSnu() {
   }).join("");
   const list = SNU.map((x, i) => i).filter((i) => snuTab === "전체" || SNU[i][2] === snuTab);
   $("snuCount").textContent = `${snuTab === "전체" ? "전체" : snuTab} ${list.length}권 · 읽은 책 ${list.filter((i) => mine.has(i)).length}권`;
+  const pageL = recPage("snu", list, (i) => SNU[i][0] + " " + snuAu(i));
   if (recTools("snuCount", "snuList")) {
-    $("snuList").innerHTML = list.map((i) => { const r = mine.get(i); return recRow(i, SNU[i][0], snuAu(i), r?.cover || SNU_COVER[i]?.[0], !!r, SNU[i][2] ? [SNU[i][2]] : []); }).join("");
-  } else $("snuList").innerHTML = list.map((i) => {
+    $("snuList").innerHTML = pageL.map((i) => { const r = mine.get(i); return recRow(i, SNU[i][0], snuAu(i), r?.cover || SNU_COVER[i]?.[0], !!r, SNU[i][2] ? [SNU[i][2]] : []); }).join("");
+  } else $("snuList").innerHTML = pageL.map((i) => {
     const t = SNU[i][0], a = snuAu(i), r = mine.get(i), c = r?.cover || SNU_COVER[i]?.[0];
     return `<li data-i="${i}" title="${esc(t)}${a ? ` · ${esc(a)}` : ""}">
       ${c ? `<img class="cover" src="${esc(c)}" alt="${esc(t)}" loading="lazy">` : `<div class="cover tb-nocover"><b>${esc(t)}</b><small>${esc(a)}</small></div>`}
@@ -4577,7 +4607,7 @@ $("snuOpen").addEventListener("click", async () => {
   renderSnu(); $("snuPage").showModal(); $("snuPage").scrollTop = 0;
 });
 $("snuClose").addEventListener("click", () => $("snuPage").close());
-$("snuTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-c]"); if (!b) return; snuTab = b.dataset.c; renderSnu(); });
+$("snuTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-c]"); if (!b) return; snuTab = b.dataset.c; recPg.snu = 1; renderSnu(); });
 $("snuList").addEventListener("click", (e) => {
   const b = e.target.closest("[data-i]"); if (!b) return;
   const i = Number(b.dataset.i), t = SNU[i][0], a = snuAu(i), r = snuMine().get(i);
@@ -4655,9 +4685,10 @@ function renderUs() {
   const bandRank = (i) => (US[i][2].includes("35") ? 0 : US[i][2].includes("36") ? 1 : US[i][2].includes("68") ? 2 : 3);
   list.sort((p, q) => ((usLexN(p) ?? 9999) - (usLexN(q) ?? 9999)) || (bandRank(p) - bandRank(q)) || (!!US_COVER[q]?.[0] - !!US_COVER[p]?.[0]));
   $("usCount").textContent = `${usTab} ${list.length}권 · 읽은 책 ${list.filter((i) => mine.has(i)).length}권`;
+  const pageL = recPage("us", list, (i) => US[i][0] + " " + US[i][1]);
   if (recTools("usCount", "usList")) {
-    $("usList").innerHTML = list.map((i) => { const r = mine.get(i), x = [usBandTxt(i), usLexTxt(i)].filter(Boolean).join(" · "); return recRow(i, US[i][0], US[i][1], r?.cover || US_COVER[i]?.[0], !!r, x ? [x] : []); }).join("");
-  } else $("usList").innerHTML = list.map((i) => {
+    $("usList").innerHTML = pageL.map((i) => { const r = mine.get(i), x = [usBandTxt(i), usLexTxt(i)].filter(Boolean).join(" · "); return recRow(i, US[i][0], US[i][1], r?.cover || US_COVER[i]?.[0], !!r, x ? [x] : []); }).join("");
+  } else $("usList").innerHTML = pageL.map((i) => {
     const [t, a] = US[i], r = mine.get(i), c = r?.cover || US_COVER[i]?.[0];
     return `<li data-i="${i}" title="${esc(t)} · ${esc(a)}">
       ${c ? `<img class="cover" src="${esc(c)}" alt="${esc(t)}" loading="lazy">` : `<div class="cover tb-nocover"><b>${esc(t)}</b><small>${esc(a)}</small></div>`}
@@ -4668,7 +4699,7 @@ function paintUs(i) {
   const [t, a, , srcs] = US[i], q = encodeURIComponent(`${t} ${a}`);
   $("sSnu").innerHTML = `<h4 class="us-h">${usMark(i, 18)} 미국 학교 추천${usBandTxt(i) ? ` · ${usBandTxt(i)}` : ""}</h4>${US_INTRO[i] ? `<p class="us-intro">${esc(US_INTRO[i])}</p>` : ""}${usLexTxt(i) ? `<p class="us-lex">렉사일 <b>${usLexTxt(i)}</b> <small>참고용</small></p>` : ""}
     <ul class="us-src">${srcs.map((s) => `<li>${esc(usSrcName(s))}</li>`).join("")}</ul>
-    <div class="us-links"><a href="https://www.google.com/search?q=${q}%20AR%20book%20level%20site%3Aarbookfind.com" target="_blank" rel="noopener">AR 찾기 ↗</a><a href="https://www.google.com/search?q=${q}%20lexile" target="_blank" rel="noopener">렉사일 찾기 ↗</a></div>`;
+    <div class="us-links"><a href="https://www.google.com/search?q=${q}%20AR%20level%20lexile" target="_blank" rel="noopener">AR·렉사일 찾기 ↗</a></div>`;
   $("sSnu").hidden = false;
 }
 function usChip(i) {
@@ -4682,7 +4713,7 @@ $("usOpen").addEventListener("click", async () => {
   renderUs(); $("usPage").showModal(); $("usPage").scrollTop = 0;
 });
 $("usClose").addEventListener("click", () => $("usPage").close());
-$("usTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-c]"); if (!b) return; usTab = b.dataset.c; renderUs(); });
+$("usTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-c]"); if (!b) return; usTab = b.dataset.c; recPg.us = 1; renderUs(); });
 $("usList").addEventListener("click", (e) => {
   const b = e.target.closest("[data-i]"); if (!b) return;
   const i = Number(b.dataset.i), [t, a] = US[i], r = usMine().get(i);
