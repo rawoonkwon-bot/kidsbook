@@ -111,10 +111,12 @@ export default async function handler(req, res) {
     const kt = norm(book.title), ns = norm(nb.series), nn = norm(nt);
     if (nn && kt && nn !== kt && !kt.includes(nn) && (ns.includes(kt) || kt.includes(ns))) book.title = nt;
   } else if (ab?.series) {
-    // 알라딘 시리즈 이름 + 제목에 있는 권 번호 (예: 세상에 대하여 우리가 더 잘 알아야 할 교양 + 44)
+    // 알라딘 시리즈 이름(세트·1~5 같은 말은 뺌) + 제목에 있는 권 번호 (예: 이상한 과자 가게 전천당 + 3)
+    const name = String(ab.series).replace(/\([^)]*\)/g, " ").replace(/\d+\s*[~\-–]\s*\d+\s*권?/g, " ")
+      .replace(/(박스\s*)?세트|시리즈|전집|합본|낱권|\b0\b/g, " ").replace(/\s+/g, " ").trim();
     const no = String(book.title || "").match(/(?:^|\s)(\d{1,4})\s*(?:권)?\s*(?:[:：]|$|[-–—]\s)/);
-    const has = new RegExp(`\\b${no ? no[1] : "x"}\\s*$`).test(ab.series);
-    book.series = `${ab.series}${no && !has ? ` ${no[1]}` : ""}`.slice(0, 100);
+    const has = no && new RegExp(`(^|\\s)${no[1]}\\s*$`).test(name);
+    if (name.length >= 2) book.series = `${name}${no && !has ? ` ${no[1]}` : ""}`.slice(0, 100); else delete book.series;
   } else delete book.series;
   res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
   return res.status(200).json(book);
