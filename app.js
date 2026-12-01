@@ -2816,15 +2816,18 @@ function paintPost() {
     !mine && !adm && sync.myId() ? actBtn("report", "flag", "신고") : "",
   ].join("");
   $("pCnt").textContent = p.comments.length || "";
-  $("pComments").innerHTML = cmtTree(p.comments, (c) => c.user_id === sync.myId() || adm, !adm);
+  $("pComments").innerHTML = cmtTree(p.comments, (c) => c.user_id === sync.myId() || adm, !adm, "comments");
   setReTo("p", null);
 }
 // 댓글 + 답글 (한 단계) — 답글의 답글도 같은 댓글 아래에 붙어요
-function cmtTree(list, canDel, canReport = true) {
+// 내 글이면 "수정" 단추 · 고친 글이면 "수정됨"
+const edBtn = (c, tb, max) => (c.user_id && c.user_id === sync.myId() ? `<button type="button" class="ed-btn" data-ed="${esc(c.id)}" data-tb="${tb}" data-max="${max}">수정</button>` : "");
+const edMark = (c) => (c.edited_at ? `<small class="ed-mark" data-em="${esc(c.id)}"> · 수정됨</small>` : `<small class="ed-mark" data-em="${esc(c.id)}"></small>`);
+function cmtTree(list, canDel, canReport = true, tb = "comments") {
   const ids = new Set(list.map((c) => c.id));
   const top = list.filter((c) => !c.parent_id || !ids.has(c.parent_id));
-  const row = (c, root) => `<li${root !== c.id ? ` class="re"` : ""}><div>${root !== c.id ? `<span class="re-mark">↳</span>` : ""}<button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button><small>${ago(c.created_at)}</small>
-      ${sync.myId() ? `<button type="button" class="re-btn" data-r="${root}" data-n="${esc(c.nick)}">답글</button>` : ""}${canDel(c) ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : canReport && sync.myId() ? `<button type="button" class="rp-btn" data-rp="${c.id}">신고</button>` : ""}</div><p>${esc(c.body)}</p></li>`;
+  const row = (c, root) => `<li${root !== c.id ? ` class="re"` : ""}><div>${root !== c.id ? `<span class="re-mark">↳</span>` : ""}<button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button><small>${ago(c.created_at)}</small>${edMark(c)}
+      ${sync.myId() ? `<button type="button" class="re-btn" data-r="${root}" data-n="${esc(c.nick)}">답글</button>` : ""}${edBtn(c, tb, 1000)}${canDel(c) ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : canReport && sync.myId() ? `<button type="button" class="rp-btn" data-rp="${c.id}">신고</button>` : ""}</div><p data-bd="${esc(c.id)}">${esc(c.body)}</p></li>`;
   return top.map((c) => row(c, c.id) + list.filter((r) => r.parent_id === c.id).map((r) => row(r, c.id)).join("")).join("")
     || `<li class="muted">첫 댓글을 남겨 보세요</li>`;
 }
@@ -3330,9 +3333,9 @@ function paintGuest() {
   if (!st.gb) { $("gbList").innerHTML = `<li class="muted">불러오는 중…</li>`; return; }
   const me = sync.myId(), all = st.gb, top = all.filter((g) => !g.parent_id);
   const row = (g, sub) => `<li class="gb-item${sub ? " sub" : ""}">
-      <div class="gb-top"><button type="button" class="who" data-u="${esc(g.user_id)}">${avatar(g.nick, g.face, "av sm")}<b>${esc(g.nick)}</b></button>${g.secret ? `<span class="gb-lock" title="비밀글" aria-label="비밀글">${ico("lock")}</span>` : ""}<small>${ago(g.created_at)}</small>
-        <span class="gb-acts">${!sub && st.me ? `<button type="button" class="link-btn" data-g="reply" data-id="${g.id}">답글</button>` : ""}${g.user_id === me || st.me ? `<button type="button" class="icon-btn" data-g="del" data-id="${g.id}" aria-label="지우기" title="지우기">${ico("trash")}</button>` : `<button type="button" class="icon-btn" data-g="flag" data-id="${g.id}" aria-label="신고" title="신고">${ico("flag")}</button>`}</span></div>
-      <p>${esc(g.body)}</p>
+      <div class="gb-top"><button type="button" class="who" data-u="${esc(g.user_id)}">${avatar(g.nick, g.face, "av sm")}<b>${esc(g.nick)}</b></button>${g.secret ? `<span class="gb-lock" title="비밀글" aria-label="비밀글">${ico("lock")}</span>` : ""}<small>${ago(g.created_at)}</small>${edMark(g)}
+        <span class="gb-acts">${edBtn(g, "guestbook", 300)}${!sub && st.me ? `<button type="button" class="link-btn" data-g="reply" data-id="${g.id}">답글</button>` : ""}${g.user_id === me || st.me ? `<button type="button" class="icon-btn" data-g="del" data-id="${g.id}" aria-label="지우기" title="지우기">${ico("trash")}</button>` : `<button type="button" class="icon-btn" data-g="flag" data-id="${g.id}" aria-label="신고" title="신고">${ico("flag")}</button>`}</span></div>
+      <p data-bd="${esc(g.id)}">${esc(g.body)}</p>
       ${gbReply === g.id ? `<div class="gb-rbox"><input id="gbRIn" maxlength="300" placeholder="답글을 남겨요" /><button type="button" class="pill-btn" data-g="send" data-id="${g.id}">남기기</button></div>` : ""}</li>`;
   $("gbList").innerHTML = top.length ? top.map((g) => row(g) + [...all].filter((x) => x.parent_id === g.id).reverse().map((x) => row(x, true)).join("")).join("")
     : `<li class="muted">${st.me ? "아직 방명록이 없어요" : "첫 인사를 남겨 보세요 😊"}</li>`;
@@ -3601,7 +3604,7 @@ async function loadBlogCmts() {
     const me = sync.myId(), owner = b.user_id === me, adm = sync.amAdmin();
     $("bvCnt").textContent = list.length || "";
     b.nCmts = list.length; paintRx($("bvLike"), $("bvCmtGo"), b.nLikes, b.liked, b.nCmts, b.user_id === sync.myId());
-    $("bvComments").innerHTML = cmtTree(list, (c) => c.user_id === me || owner || adm, !adm);
+    $("bvComments").innerHTML = cmtTree(list, (c) => c.user_id === me || owner || adm, !adm, "blog_comments");
   } catch { $("bvComments").innerHTML = `<li class="muted">댓글을 불러오지 못했어요</li>`; }
 }
 $("bvComments").addEventListener("click", async (e) => {
@@ -4587,7 +4590,7 @@ async function paintRc() {
     const list = await sync.recComments(r.owner, r.recId);
     if (rcNow !== r) return;
     const me = sync.myId();
-    $("rcList").innerHTML = list.map((c) => `<li><div><button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button><small>${ago(c.created_at)}</small>${c.user_id === me || r.owner === me || sync.amAdmin() ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : ""}</div><p>${esc(c.body)}</p></li>`).join("")
+    $("rcList").innerHTML = list.map((c) => `<li><div><button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button><small>${ago(c.created_at)}</small>${edMark(c)}${edBtn(c, "rec_comments", 300)}${c.user_id === me || r.owner === me || sync.amAdmin() ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : ""}</div><p data-bd="${esc(c.id)}">${esc(c.body)}</p></li>`).join("")
       || `<li class="muted">첫 댓글을 남겨 보세요</li>`;
     const v = rxState.get(r.recId); if (v) { v.c = list.length; const el = document.querySelector(`#diList [data-rx="${CSS.escape(r.recId)}"]`); if (el) paintRx(el.querySelector(".rx-like"), el.querySelector(".rx-cmt"), v.n, v.mine, v.c, r.owner === sync.myId()); }
   } catch { $("rcList").innerHTML = `<li class="muted">댓글을 불러오지 못했어요. 이 집이 책장을 나만 보기로 바꿨을 수 있어요</li>`; }
@@ -4845,3 +4848,32 @@ async function ytLookup(q, my) {
         <span><b>${esc(d.kind === "channel" ? d.channel : d.title)}</b><small>유튜브${d.kind === "channel" ? " 채널" : d.channel ? ` · ${esc(d.channel)}` : ""}</small></span></button>`;
   } catch { if (my === tSeq) $("tFound").innerHTML = `<small>찾지 못했어요. 인터넷 연결을 확인해 주세요.</small>`; }
 }
+
+// ---------- 내 댓글·답글 고치기: 그 자리에서 고치는 칸을 열어요 ----------
+document.addEventListener("click", async (e) => {
+  const open = e.target.closest("[data-ed]");
+  if (open) {
+    const li = open.closest("li"), p = li?.querySelector(`[data-bd="${CSS.escape(open.dataset.ed)}"]`); if (!p || li.querySelector(".cmt-ed")) return;
+    const box = document.createElement("div"); box.className = "cmt-ed";
+    box.innerHTML = `<textarea rows="2" maxlength="${Number(open.dataset.max) || 300}" aria-label="댓글 고치기"></textarea><div><button type="button" class="pill-btn" data-eds>저장</button><button type="button" class="link-btn" data-edx>취소</button></div>`;
+    box.dataset.id = open.dataset.ed; box.dataset.tb = open.dataset.tb;
+    box.querySelector("textarea").value = p.textContent;
+    p.hidden = true; p.after(box); box.querySelector("textarea").focus();
+    return;
+  }
+  const box = e.target.closest(".cmt-ed"); if (!box) return;
+  const p = box.previousElementSibling;
+  if (e.target.closest("[data-edx]")) { box.remove(); if (p) p.hidden = false; return; }
+  const save = e.target.closest("[data-eds]"); if (!save) return;
+  const body = box.querySelector("textarea").value.trim();
+  if (!body) { toast("내용을 적어 주세요"); return; }
+  if (body === p?.textContent) { box.remove(); if (p) p.hidden = false; return; }
+  save.disabled = true;
+  try {
+    const row = await sync.editComment(box.dataset.tb, box.dataset.id, body);
+    for (const list of [postNow?.comments, gbNow?.gb]) { const x = list?.find((y) => y.id === box.dataset.id); if (x) Object.assign(x, row); }
+    if (p) { p.textContent = row.body; p.hidden = false; }
+    const m = box.closest("li")?.querySelector(`[data-em="${CSS.escape(box.dataset.id)}"]`); if (m) m.textContent = " · 수정됨";
+    box.remove(); toast("고쳤어요");
+  } catch { save.disabled = false; toast("고치지 못했어요. 인터넷 연결을 확인해 주세요"); }
+});

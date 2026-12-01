@@ -1777,3 +1777,10 @@ body.peek .ed-pill.own { display: none !important; }
 .cat-kids { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 4px; }
 .cat-kids .kid { padding: 7px 16px; font-size: 15px; }
 .cat-who { font-size: 13px; font-weight: 700; color: var(--ink); }
+
+/* 내 댓글 고치기 */
+.ed-btn { border: 0; background: none; padding: 2px 6px; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
+.ed-mark { color: var(--muted); }
+.cmt-ed { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+.cmt-ed textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line, #ddd); resize: vertical; }
+.cmt-ed > div { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }

@@ -397,7 +397,7 @@ export async function getPost(id) {
   const c = await client();
   const [{ data: post, error }, { data: comments }, { data: mine }] = await Promise.all([
     withLikes((lc) => c.from("posts").select(`id, board, title, body, photos, pinned, popup, views, topic, created_at, updated_at, user_id, profiles(nick, face), ${lc}`).eq("id", id).maybeSingle()),
-    c.from("comments").select("id, parent_id, body, created_at, user_id, profiles(nick, face)").eq("post_id", id).order("created_at"),
+    c.from("comments").select("id, parent_id, body, created_at, edited_at, user_id, profiles(nick, face)").eq("post_id", id).order("created_at"),
     c.from("likes").select("post_id").eq("post_id", id).eq("user_id", user.id).maybeSingle(),
   ]);
   if (error) throw error;
@@ -614,7 +614,7 @@ export async function bumpBlogView(id) {
 // ---------- 블로그 댓글 · 알림 ----------
 export async function blogComments(blogId) {
   const c = await client();
-  const { data, error } = await c.from("blog_comments").select("id, parent_id, body, created_at, user_id, profiles(nick, face)").eq("blog_id", blogId).order("created_at");
+  const { data, error } = await c.from("blog_comments").select("id, parent_id, body, created_at, edited_at, user_id, profiles(nick, face)").eq("blog_id", blogId).order("created_at");
   if (error) throw error;
   return (data || []).map((x) => ({ ...x, nick: x.profiles?.nick || "(알 수 없음)", face: x.profiles?.face || null }));
 }
@@ -639,7 +639,7 @@ export async function blogCount(uid) {
 }
 export async function guestbook(owner) {
   const c = await client();
-  const { data, error } = await c.from("guestbook").select("id, owner, parent_id, body, secret, created_at, user_id, profiles!guestbook_user_id_fkey(nick, face)").eq("owner", owner).order("created_at", { ascending: false }).limit(200);
+  const { data, error } = await c.from("guestbook").select("id, owner, parent_id, body, secret, created_at, edited_at, user_id, profiles!guestbook_user_id_fkey(nick, face)").eq("owner", owner).order("created_at", { ascending: false }).limit(200);
   if (error) throw error;
   return (data || []).map((x) => ({ ...x, nick: x.profiles?.nick || "(알 수 없음)", face: x.profiles?.face || null }));
 }
@@ -784,7 +784,7 @@ export async function likeRec(owner, recId, on) {
 }
 export async function recComments(owner, recId) {
   const c = await client();
-  const { data, error } = await c.from("rec_comments").select("id, body, created_at, user_id, profiles!rec_comments_user_id_fkey(nick, face)").eq("owner", owner).eq("rec_id", recId).order("created_at");
+  const { data, error } = await c.from("rec_comments").select("id, body, created_at, edited_at, user_id, profiles!rec_comments_user_id_fkey(nick, face)").eq("owner", owner).eq("rec_id", recId).order("created_at");
   if (error) throw error;
   return (data || []).map((x) => ({ ...x, nick: x.profiles?.nick || "(알 수 없음)", face: x.profiles?.face || null }));
 }
@@ -797,4 +797,15 @@ export async function deleteRecComment(id) {
   const c = await client();
   const { error } = await c.from("rec_comments").delete().eq("id", id);
   if (error) throw error;
+}
+
+// ---------- 내 댓글·답글 고치기 (게시판 · 블로그 · 방명록 · 책 기록) ----------
+const EDIT_TABLES = new Set(["comments", "blog_comments", "guestbook", "rec_comments"]);
+export async function editComment(table, id, body) {
+  if (!EDIT_TABLES.has(table) || !user) throw new Error("edit");
+  const c = await client();
+  const { data, error } = await c.from(table).update({ body }).eq("id", id).eq("user_id", user.id).select("id, body, edited_at");
+  if (error) throw error;
+  if (!data?.length) throw new Error("not mine");
+  return data[0];
 }
