@@ -784,7 +784,7 @@
       <button type="button" class="set-row" id="setTutorial"><span class="si" data-ico="help-circle"></span><span class="st"><b>사용법 다시 보기</b><small>처음에 본 6장짜리 안내</small></span><span>›</span></button>
       <button type="button" class="set-row" id="setNick"><span class="si" data-ico="pencil"></span><span class="st"><b>엄마 별명</b><small id="setNickTxt"></small></span><span>›</span></button>
       <button type="button" class="set-row" id="setKids"><span class="si" data-ico="mood-kid"></span><span class="st"><b>자녀 관리</b><small>닉네임 추가 · 수정 · 삭제</small></span><span>›</span></button>
-      <button type="button" class="set-row" id="setSuju"><span class="si" data-ico="upload"></span><span class="st"><b>잠수네 책벌레 가져오기 (엑셀)</b><small>잠수네 엑셀(.xlsx) 파일의 책 기록을 아이 기록으로 옮겨요</small></span><span>›</span></button>
+      <button type="button" class="set-row" id="setSuju"><span class="si" data-ico="upload"></span><span class="st"><b>잠수네 책벌레 가져오기 (엑셀·PDF)</b><small>잠수네 엑셀(.xlsx·.xls)이나 PDF 파일의 책 기록을 아이 기록으로 옮겨요</small></span><span>›</span></button>
       <button type="button" class="set-row" id="setJin"><span class="si" data-ico="upload"></span><span class="st"><b>잠수네 진행글 가져오기</b><small>영어교실·수학교실 진행글 PDF를 내 블로그 글로 옮겨요</small></span><span>›</span></button>
       <button type="button" class="set-row" id="setExport"><span class="si" data-ico="download"></span><span class="st"><b>내 기록 모두 내려받기</b><small id="lastExport">모든 자녀의 기록을 파일 하나(ZIP)로 저장해요</small></span><span>›</span></button>
       <button type="button" class="set-row" id="setImport"><span class="si" data-ico="upload"></span><span class="st"><b>기록 파일 다시 올리기</b><small>내려받은 파일(.zip 또는 .json)로 복원해요</small></span><span>›</span></button>
@@ -817,10 +817,10 @@
   <!-- 잠수네 엑셀 가져오기 -->
   <dialog id="sujuDialog">
     <form method="dialog" class="sheet">
-      <h3>잠수네 책벌레 가져오기 (엑셀)</h3>
+      <h3>잠수네 책벌레 가져오기 (엑셀·PDF)</h3>
       <ol class="k-help" style="margin:0 0 8px;padding-left:22px;text-align:left;line-height:1.6">
-        <li>잠수네에서 책벌레 읽은책 목록 엑셀 내려받기</li>
-        <li>아래에서 엑셀 파일 고르기</li>
+        <li>잠수네에서 책벌레 읽은책 목록을 엑셀이나 PDF로 내려받기</li>
+        <li>아래에서 그 파일 고르기</li>
         <li>어느 아이 기록인지 고르기</li>
         <li>"○권을 가져올까요?"를 확인하고 저장</li>
       </ol>
@@ -831,11 +831,12 @@
           <li>평가는 별점으로 바뀌어요. 아주 재미있다 5 · 재미있다 4 · 보통이다 3 · 재미없다 2</li>
           <li>같은 책·같은 날짜는 건너뛰어서, 다시 올려도 겹치지 않아요.</li>
           <li>표지는 처음엔 비어 있어요.</li>
+          <li>PDF는 분야·횟수·시리즈가 없어서 비워 두고, 분홍 집 그림이 있는 책은 '우리 집 책장에 있는 책'으로 넣어요. 평가는 5점만 별 5개로 넣어요.</li>
         </ul>
       </details>
       <p class="k-help" style="margin:0 0 8px;text-align:left;color:#B95A26;font-weight:700">잠수네 책 단계는 저작권 문제로 본인에게만 보여요.</p>
-      <label class="suju-pick" for="sujuFile"><span data-ico="upload"></span>엑셀 파일 고르기</label>
-      <input type="file" id="sujuFile" accept=".xlsx" hidden />
+      <label class="suju-pick" for="sujuFile"><span data-ico="upload"></span>엑셀·PDF 파일 고르기</label>
+      <input type="file" id="sujuFile" accept=".xlsx,.xls,.pdf,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
       <p class="k-help" id="sujuFileName"></p>
       <label class="k-help">아이<select id="sujuKid"></select></label>
       <p class="k-help" id="sujuPreview"></p>

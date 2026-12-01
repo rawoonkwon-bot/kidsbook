@@ -2417,9 +2417,34 @@ async function sujuRefresh() {
   const file = $("sujuFile").files[0], kidId = $("sujuKid").value;
   $("sujuFileName").textContent = file ? file.name : "";
   if (!file || !kidId) { $("sujuPreview").textContent = ""; return; }
-  let rows;
-  try { rows = await readSujuNetRows(await file.arrayBuffer()); }
-  catch { $("sujuPreview").textContent = "엑셀 파일을 읽지 못했어요. 잠수네에서 내려받은 .xlsx 파일인지 확인해 주세요."; return; }
+  let rows, pdfInfo = null;
+  const isPdf = /\.pdf$/i.test(file.name) || file.type === "application/pdf";
+  if (isPdf) {
+    $("sujuPreview").textContent = "PDF를 읽는 중이에요…";
+    try {
+      const { readSujuNetPdf } = await import("./sujupdf.js");
+      const got = await readSujuNetPdf(new Uint8Array(await file.arrayBuffer()));
+      rows = got.rows; pdfInfo = got.info;
+    } catch (e) {
+      if ($("sujuFile").files[0] !== file) return;
+      const why = String(e?.message || e);
+      $("sujuPreview").textContent = why === "no-text" ? "글자를 읽을 수 없는 PDF예요. 화면을 찍은 사진이 아니라, 잠수네에서 PDF로 저장한 파일을 골라 주세요."
+        : why === "not-bookworm" ? "책벌레 읽은책 목록을 찾지 못했어요. 잠수네 책벌레 화면을 PDF로 저장한 파일인지 확인해 주세요."
+        : "PDF를 읽지 못했어요. 인터넷 연결을 확인하고 다시 골라 주세요.";
+      return;
+    }
+    if ($("sujuFile").files[0] !== file || $("sujuKid").value !== kidId) return;
+  } else {
+    const buf = await file.arrayBuffer(), sig = new Uint8Array(buf.slice(0, 4));
+    const oldXls = sig[0] === 0xD0 && sig[1] === 0xCF && sig[2] === 0x11 && sig[3] === 0xE0; // 아주 옛날 엑셀 형식
+    try { if (oldXls) throw new Error("old-xls"); rows = await readSujuNetRows(buf); if (!rows.length || !("책제목" in rows[0])) throw new Error("not-bookworm"); }
+    catch (e) {
+      $("sujuPreview").textContent = oldXls ? "이 엑셀 파일은 옛날 형식이라 읽지 못해요. 잠수네에서 PDF로 받아서 올려 주세요."
+        : String(e?.message) === "not-bookworm" ? "책벌레 읽은책 목록이 아닌 것 같아요. 잠수네 책벌레에서 내려받은 파일인지 확인해 주세요."
+        : "엑셀 파일을 읽지 못했어요. 잠수네에서 내려받은 엑셀(.xlsx·.xls) 파일이나 PDF 파일인지 확인해 주세요.";
+      return;
+    }
+  }
   const plan = buildSujuNetRecords(rows, kidId, allRecords.filter((r) => r.kid === kidId));
   sujuPlan = plan;
   const kidName = kids.find((k) => k.id === kidId)?.nick || "자녀";
@@ -2430,6 +2455,10 @@ async function sujuRefresh() {
       `<br><small>${esc(ex)}${plan.toAdd.length > 3 ? "\n· …" : ""}</small>`.replace(/\n/g, "<br>")
     : plan.fills.length ? `<b>새로 가져올 책은 없어요.</b>` : `가져올 새 기록이 없어요. (건너뛸 ${plan.skipped.length}권)`;
   if (plan.fills.length) $("sujuPreview").innerHTML += `<br>이미 있는 책 ${plan.fills.length}권에 잠수네 단계를 채워 넣어요 (나만 보여요)`;
+  if (pdfInfo && plan.toAdd.length) {
+    const st = plan.toAdd.filter((r) => r.score).length, hm = plan.toAdd.filter((r) => r.home).length;
+    $("sujuPreview").innerHTML += `<br><small>별점 ${st}권 · 우리 집 책장 ${hm}권${plan.toAdd.length - st ? ` · 별점 없이 ${plan.toAdd.length - st}권` : ""}</small>`;
+  }
   $("sujuSave").disabled = !plan.toAdd.length && !plan.fills.length;
 }
 $("setSuju").addEventListener("click", () => {
