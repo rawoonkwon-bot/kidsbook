@@ -109,6 +109,7 @@
     <!-- ===== 포트폴리오 ===== -->
     <section class="tab" data-tab="port" hidden>
       <div class="board-head"><h2 class="page-title">포트폴리오</h2><button type="button" class="ed-pill own" id="portCats"><span data-ico="pencil"></span>카테고리 편집</button></div>
+      <div class="port-wrap"><div class="port-cal">
       <div class="cal-head">
         <button class="cal-nav" id="calPrev" aria-label="이전 달">‹</button>
         <b id="calTitle"></b>
@@ -117,11 +118,13 @@
       <div class="cal-week"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
       <div class="cal-grid" id="calGrid"></div>
       <p class="cal-legend" id="calLegend"></p>
+      </div>
       <section class="day-inline" id="dayInline">
         <h3 class="di-title" id="diTitle"></h3>
         <div class="day-list" id="diList"></div>
         <button type="button" class="btn dark" id="diAdd">＋ 이 날 기록 더하기</button>
       </section>
+      </div>
     </section>
 
     <!-- ===== 소식 (통계) ===== -->
@@ -166,6 +169,8 @@
       <nav class="kidbar stat-kids" id="statKids" aria-label="통계 볼 자녀 고르기" hidden></nav>
       <div class="tiles" id="statTiles"></div>
 
+      <div class="st-grid">
+      <div class="st-box">
       <h3 class="sec-title big">읽은 시간 ⏱</h3>
       <div class="seg small" id="timeRange" role="radiogroup" aria-label="기간">
         <button type="button" role="radio" data-r="w" aria-checked="true">이번 주</button>
@@ -174,10 +179,12 @@
       <div class="tchips3" id="timeTotals"></div>
       <div class="tchart" id="timeChart" role="img" aria-label="한글책 · 영어책 · 집중듣기 시간 막대그래프"></div>
       <p class="tinfo" id="timeInfo"></p>
-
+      </div>
+      <div class="st-box">
       <h3 class="sec-title big">한글책 · 영어책 · 집중듣기</h3>
       <div class="split" id="statSplit"></div>
-
+      </div>
+      <div class="st-box">
       <h3 class="sec-title big">다양성 🌈 <small>분야별 읽은 책</small></h3>
       <div class="seg small" id="catFilter" role="radiogroup" aria-label="책장 고르기">
         <button type="button" role="radio" data-f="all" aria-checked="true">전체</button>
@@ -186,9 +193,12 @@
         <button type="button" role="radio" data-f="focus">집중듣기</button>
       </div>
       <div class="hbars" id="statCats"></div>
-
+      </div>
+      <div class="st-box">
       <h3 class="sec-title big">달마다 읽은 쪽수 📈</h3>
       <div class="vbars" id="statMonths"></div>
+      </div>
+      </div>
 
       <div id="mathWrap" hidden>
         <h3 class="sec-title big">수학 공부 시간 <span class="sec-ico" data-ico="math-symbols"></span></h3>

@@ -379,7 +379,7 @@ const nLike = (p) => (typeof p.like_count === "number" ? p.like_count : cnt(p.li
 export async function listPosts(board) {
   const c = await client();
   const { data, error } = await withLikes((lc) => c.from("posts")
-    .select(`id, board, title, pinned, views, topic, created_at, user_id, profiles(nick, face), comments(count), ${lc}`)
+    .select(`id, board, title, body, photos, pinned, views, topic, created_at, user_id, profiles(nick, face), comments(count), ${lc}`)
     .eq("board", board).order("pinned", { ascending: false }).order("created_at", { ascending: false }).limit(60));
   if (error) throw error;
   return (data || []).map((p) => ({ ...p, nick: p.profiles?.nick || "(알 수 없음)", face: p.profiles?.face || null, nComments: cnt(p.comments), nLikes: nLike(p) }));

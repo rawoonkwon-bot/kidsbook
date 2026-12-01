@@ -2870,9 +2870,16 @@ async function renderBoard(force = false) {
     const list = await sync.listPosts(board);
     if (boardLoaded !== board) return;
     $("postList").innerHTML = list.length ? list.map((p) => `<li><button type="button" class="post-row${p.pinned ? " pinned" : ""}" data-id="${p.id}">
+        ${p.photos?.[0] ? `<span class="pr-th" data-ph="${esc(p.photos[0])}"></span>` : p.topic?.title ? `<span class="pr-th">${topicCover(p.topic, "pop-img")}</span>` : ""}<span class="pr-tx">
         <b>${p.pinned ? `<span class="pin">공지</span>` : ""}${esc(p.title)}</b>
-        <small><span class="who">${avatar(p.nick, p.face, "av xs")}${esc(p.nick)}</span><span>${ago(p.created_at)}</span>${p.views ? `<span>${ico("eye")} ${p.views}</span>` : ""}${p.nComments ? `<span>${ico("message")} ${p.nComments}</span>` : ""}${p.nLikes ? `<span>${ico("heart")} ${p.nLikes}</span>` : ""}</small>
+        <span class="pr-pv">${esc(plainText(p.body || "").replace(/\s+/g, " ").slice(0, 90))}</span>
+        <small><span class="who">${avatar(p.nick, p.face, "av xs")}${esc(p.nick)}</span><span>${ago(p.created_at)}</span>${p.views ? `<span>${ico("eye")} ${p.views}</span>` : ""}${p.nComments ? `<span>${ico("message")} ${p.nComments}</span>` : ""}${p.nLikes ? `<span>${ico("heart")} ${p.nLikes}</span>` : ""}</small></span>
       </button></li>`).join("") : `<li class="muted">아직 글이 없어요. 첫 글을 써 보세요!</li>`;
+    if (WIDE.matches) { // 컴퓨터: 글 카드에 작은 사진
+      const ths = [...$("postList").querySelectorAll("[data-ph]")];
+      if (ths.length) sync.photoUrls(ths.map((x) => x.dataset.ph)).then((u) => ths.forEach((x, i) => { if (u[i]) x.innerHTML = `<img src="${esc(u[i])}" alt="" loading="lazy">`; })).catch(() => {});
+      fillTopicImgs($("postList"));
+    }
     if (document.querySelector('.tab[data-tab="board"]:not([hidden])')) markBoardSeen(board); // 목록을 봤으니 새 글 표시 지움
   } catch {
     boardLoaded = "";
