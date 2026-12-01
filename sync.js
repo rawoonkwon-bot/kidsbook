@@ -3,7 +3,7 @@
 const LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm";
 const KEYS = { kids: "kbc:kids:v1", cats: "kbc:cats:v1", records: "kbc:records:v1", journal: "kbc:journal:v1" };
 const SYNCED = new Set(Object.values(KEYS));
-const CFG = "kbc:sbcfg", SUSER = "kbc:syncUser", SAT = "kbc:syncedAt", DIRTY = "kbc:dirty", EMAIL = "kbc:email";
+const CFG = "kbc:sbcfg", SUSER = "kbc:syncUser", SAT = "kbc:syncedAt", DIRTY = "kbc:dirty", EMAIL = "kbc:email", SNAP = "kbc:syncSnap";
 
 // 비밀번호 재설정 메일 링크로 들어왔는지 (Supabase가 주소를 정리하기 전에 확인)
 export const RECOVERY = /type=recovery/.test(location.hash);
@@ -75,23 +75,111 @@ function mergeData(base, extra) {
   return out;
 }
 
+// ---------- 세 갈래 합치기 ----------
+// 지난번 계정과 맞췄을 때의 모습(SNAP: 기록마다 지문)을 기억해 두고,
+// 이 기기에서 바뀐 것 · 다른 기기에서 바뀐 것 · 지운 것을 구분해서 합침 (다른 기기 기록을 덮어쓰지 않게)
+const fp = (x) => { const t = JSON.stringify(x ?? null); let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + t.length.toString(36); };
+const idMap = (list) => Object.fromEntries((list || []).filter((x) => x && x.id != null).map((x) => [x.id, fp(x)]));
+const snapOf = (d) => ({ kd: idMap(d.kids), cats: fp(d.cats || null), rec: idMap(d.records), jr: idMap(d.journal) });
+const readSnap = () => readJSON(SNAP, null);
+const saveSnap = (d) => { try { localStorage.setItem(SNAP, JSON.stringify(snapOf(d))); } catch { /* 저장 공간이 모자라면 다음에 */ } };
+function pick3(L = [], R = [], S) {
+  const Lm = new Map(L.filter((x) => x?.id != null).map((x) => [x.id, x])), Rm = new Map(R.filter((x) => x?.id != null).map((x) => [x.id, x]));
+  const out = [];
+  for (const x of L) {
+    if (x?.id == null) { out.push(x); continue; }
+    const r = Rm.get(x.id), s = S?.[x.id], same = s && fp(x) === s; // same = 이 기기에서는 안 바뀜
+    if (r) out.push(same ? r : x);
+    else if (!same) out.push(x); // 이 기기에서 새로 쓰거나 고친 것 (안 바뀌었는데 계정에 없으면 다른 기기에서 지운 것)
+  }
+  for (const r of R) {
+    if (r?.id == null || Lm.has(r.id)) continue;
+    const s = S?.[r.id];
+    if (s && fp(r) === s) continue; // 이 기기에서 지운 것
+    out.push(r); // 다른 기기에서 새로 쓴 것
+  }
+  return out;
+}
+function merge3(local, remote, S) {
+  const kids = pick3(local.kids, remote.kids, S?.kd);
+  const cats = S && fp(local.cats || null) === S.cats ? remote.cats || null : local.cats || remote.cats || null;
+  const records = pick3(local.records, remote.records, S?.rec), journal = pick3(local.journal, remote.journal, S?.jr);
+  return { kids, cats, records, journal };
+}
+// 계정 기록이 이 기기에 들어오면 화면도 다시 그리도록 앱에 알림
+const remoteFns = new Set();
+export const onRemote = (fn) => remoteFns.add(fn);
+const notify = () => { for (const fn of remoteFns) { try { fn(); } catch (e) { console.error(e); } } };
+
 // ---------- 계정에 올리기 ----------
+async function fetchRow() {
+  const [{ data: row0, error }, { data: priv, error: e2 }] = await Promise.all([
+    sb.from("userdata").select("data, is_public, updated_at").eq("user_id", user.id).maybeSingle(),
+    sb.from("userprivate").select("data").eq("user_id", user.id).maybeSingle(),
+  ]);
+  if (error) throw error;
+  if (e2) throw e2;
+  return row0 ? { ...row0, data: withSecrets(row0.data, priv) } : null;
+}
+// 계정이 그 사이 바뀌었으면(다른 기기에서 저장) 먼저 합치고, 바뀌지 않았을 때만 올림 (최대 3번 다시 시도)
 async function pushNow() {
   if (!user || !sb) return;
-  const startEdits = edits;
-  const local = readLocal();
-  const secrets = (local.journal || []).filter(isSecret);
-  const pub = { ...local, records: (local.records || []).map(({ srcLevel, ...r }) => r), journal: (local.journal || []).filter((j) => !isSecret(j)) };
-  const levels = Object.fromEntries((local.records || []).filter((r) => r.srcLevel).map((r) => [r.id, String(r.srcLevel).slice(0, 12)]));
-  const { error: e2 } = await sb.from("userprivate").upsert({ user_id: user.id, data: { journal: secrets, ...(Object.keys(levels).length ? { levels } : {}) } }, { onConflict: "user_id" });
-  if (e2) throw e2;
-  const { data, error } = await sb.from("userdata").upsert({ user_id: user.id, data: pub }, { onConflict: "user_id" })
-    .select("updated_at, is_public").single();
-  if (error) throw error;
-  localStorage.setItem(SAT, data.updated_at);
-  isPublic = data.is_public;
-  if (edits === startEdits) localStorage.removeItem(DIRTY);
+  for (let tries = 0; tries < 4; tries++) {
+    const startEdits = edits;
+    const sat = localStorage.getItem(SAT);
+    if (!sat) {
+      const row = await fetchRow();
+      if (row) { writeLocal(merge3(readLocal(), row.data || {}, readSnap())); localStorage.setItem(SAT, row.updated_at); notify(); continue; }
+    }
+    const local = readLocal();
+    const secrets = (local.journal || []).filter(isSecret);
+    const pub = { ...local, records: (local.records || []).map(({ srcLevel, ...r }) => r), journal: (local.journal || []).filter((j) => !isSecret(j)) };
+    const levels = Object.fromEntries((local.records || []).filter((r) => r.srcLevel).map((r) => [r.id, String(r.srcLevel).slice(0, 12)]));
+    let res;
+    if (sat) {
+      const { data, error } = await sb.from("userdata").update({ data: pub }).eq("user_id", user.id).eq("updated_at", sat).select("updated_at, is_public");
+      if (error) throw error;
+      res = data?.[0];
+      if (!res) { // 다른 기기가 먼저 저장함 → 계정 기록과 합친 뒤 다시
+        const row = await fetchRow();
+        if (row) { writeLocal(merge3(readLocal(), row.data || {}, readSnap())); localStorage.setItem(SAT, row.updated_at); notify(); edits++; continue; }
+        localStorage.removeItem(SAT); continue;
+      }
+    } else {
+      const { data, error } = await sb.from("userdata").insert({ user_id: user.id, data: pub }).select("updated_at, is_public").single();
+      if (error) { if (error.code === "23505") continue; throw error; } // 그 사이 다른 기기가 처음 저장함
+      res = data;
+    }
+    const { error: e2 } = await sb.from("userprivate").upsert({ user_id: user.id, data: { journal: secrets, ...(Object.keys(levels).length ? { levels } : {}) } }, { onConflict: "user_id" });
+    if (e2) throw e2;
+    localStorage.setItem(SAT, res.updated_at);
+    saveSnap(local);
+    isPublic = res.is_public;
+    if (edits === startEdits) localStorage.removeItem(DIRTY);
+    return;
+  }
+  throw new Error("busy");
 }
+// 앱을 다시 볼 때 · 1분마다: 다른 기기에서 저장한 기록이 있으면 받아 옴 (이 기기에 안 올린 기록이 있으면 합쳐서 올림)
+export function refresh() {
+  if (!user || !sb) return Promise.resolve();
+  pushing = (pushing || Promise.resolve()).then(async () => {
+    try {
+      if (localStorage.getItem(DIRTY)) { await pushNow(); return; }
+      const { data: head, error } = await sb.from("userdata").select("updated_at").eq("user_id", user.id).maybeSingle();
+      if (error || !head || head.updated_at === localStorage.getItem(SAT)) return;
+      const row = await fetchRow();
+      if (!row) return;
+      if (localStorage.getItem(DIRTY)) { await pushNow(); return; }
+      writeLocal(row.data || {}); localStorage.setItem(SAT, row.updated_at); saveSnap(row.data || {}); isPublic = row.is_public;
+      notify();
+    } catch { /* 다음에 다시 */ }
+  });
+  return pushing;
+}
+let lastCheck = Date.now();
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - lastCheck > 15000) { lastCheck = Date.now(); refresh(); } });
+setInterval(() => { if (document.visibilityState === "visible") { lastCheck = Date.now(); refresh(); } }, 60000);
 export function flush() {
   clearTimeout(timer); timer = null;
   if (!localStorage.getItem(DIRTY) || !user) return Promise.resolve();
@@ -111,13 +199,7 @@ window.addEventListener("online", () => flush());
 
 // ---------- 계정과 휴대폰 기록 맞추기 ----------
 async function reconcile() {
-  const [{ data: row0, error }, { data: priv, error: e2 }] = await Promise.all([
-    sb.from("userdata").select("data, is_public, updated_at").eq("user_id", user.id).maybeSingle(),
-    sb.from("userprivate").select("data").eq("user_id", user.id).maybeSingle(),
-  ]);
-  if (error) throw error;
-  if (e2) throw e2;
-  const row = row0 ? { ...row0, data: withSecrets(row0.data, priv) } : null;
+  const row = await fetchRow();
   const local = readLocal();
   const su = localStorage.getItem(SUSER);
   if (row) isPublic = row.is_public;
@@ -127,16 +209,19 @@ async function reconcile() {
     const merged = row ? (hasData(mine) ? mergeData(row.data || {}, mine) : row.data || {}) : mine;
     writeLocal(merged);
     localStorage.setItem(SUSER, user.id);
+    localStorage.removeItem(SNAP);
+    if (row) localStorage.setItem(SAT, row.updated_at); else localStorage.removeItem(SAT);
     if (!row || hasData(mine)) { localStorage.setItem(DIRTY, "1"); await pushNow(); }
-    else { localStorage.setItem(SAT, row.updated_at); localStorage.removeItem(DIRTY); }
+    else { saveSnap(merged); localStorage.removeItem(DIRTY); }
     return;
   }
-  if (!row) { localStorage.setItem(DIRTY, "1"); await pushNow(); return; }
+  if (!row) { localStorage.removeItem(SAT); localStorage.setItem(DIRTY, "1"); await pushNow(); return; }
   const newer = row.updated_at !== localStorage.getItem(SAT);
   const dirty = !!localStorage.getItem(DIRTY);
-  if (newer && dirty) { writeLocal(mergeData(row.data || {}, local)); await pushNow(); }
-  else if (newer) { writeLocal(row.data || {}); localStorage.setItem(SAT, row.updated_at); }
+  if (newer && dirty) { writeLocal(merge3(local, row.data || {}, readSnap())); localStorage.setItem(SAT, row.updated_at); await pushNow(); }
+  else if (newer) { writeLocal(row.data || {}); localStorage.setItem(SAT, row.updated_at); saveSnap(row.data || {}); }
   else if (dirty) await pushNow();
+  else if (!readSnap()) saveSnap(local); // 계정과 같은 상태: 합치기 기준점을 처음 만들어 둠
 }
 
 // 앱 시작할 때: 로그인 확인 + 기록 맞추기
@@ -201,7 +286,7 @@ export async function signOut() {
   if (localStorage.getItem(DIRTY)) throw new Error("unsynced");
   const c = await client();
   await c.auth.signOut();
-  for (const k of [...SYNCED, SUSER, SAT, DIRTY, EMAIL, "kbc:activeKid"]) localStorage.removeItem(k);
+  for (const k of [...SYNCED, SUSER, SAT, DIRTY, EMAIL, SNAP, "kbc:activeKid"]) localStorage.removeItem(k);
 }
 export const currentEmail = () => user?.email || localStorage.getItem(EMAIL) || "";
 export const unsynced = () => !!localStorage.getItem(DIRTY);

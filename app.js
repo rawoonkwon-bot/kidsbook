@@ -2766,6 +2766,9 @@ $("sujuSave").addEventListener("click", () => {
   toast(p.toAdd.length ? `📚 ${p.toAdd.length}권을 가져왔어요!` : `잠수네 단계 ${p.fills.length}권을 채웠어요`, 3200);
 });
 
+// 다른 기기(휴대폰·컴퓨터)에서 저장한 기록이 들어오면 화면을 다시 그림
+sync.onRemote(() => { if (PEEK) return; loadState(); renderKids(); render(); });
+
 // ---------- 시작 ----------
 renderKids();
 render();
