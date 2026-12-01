@@ -103,20 +103,22 @@ export default async function handler(req, res) {
   const book = { ...base, pages: nb?.pages || ab?.pages || base.pages || null, category: nb?.category || ab?.category || base.category || "",
     description: base.description || ab?.description || nb?.description || "" };
   delete book.seriesNo;
-  // 시리즈 책: 카카오 제목이 시리즈 이름뿐이면 국립중앙도서관의 낱권 제목을 씀 (예: 한국을 이끄는 사람들 → 방정환)
-  if (nb?.series) {
-    book.series = `${nb.series}${nb.seriesNo ? ` ${nb.seriesNo}` : ""}`.slice(0, 100);
-    const norm = (s) => String(s || "").replace(/[\s()[\]{}·:;,.\-~!?'"“”‘’<>〈〉《》]/g, "").toLowerCase();
-    const nt = String(nb.title || "").replace(/^\s*[([][^)\]]*[)\]]\s*/, "").trim();
-    const kt = norm(book.title), ns = norm(nb.series), nn = norm(nt);
-    if (nn && kt && nn !== kt && !kt.includes(nn) && (ns.includes(kt) || kt.includes(ns))) book.title = nt;
-  } else if (ab?.series) {
-    // 알라딘 시리즈 이름(세트·1~5 같은 말은 뺌) + 제목에 있는 권 번호 (예: 이상한 과자 가게 전천당 + 3)
-    const name = String(ab.series).replace(/\([^)]*\)/g, " ").replace(/\d+\s*[~\-–]\s*\d+\s*권?/g, " ")
-      .replace(/(박스\s*)?세트|시리즈|전집|합본|낱권|\b0\b/g, " ").replace(/\s+/g, " ").trim();
-    const no = String(book.title || "").match(/(?:^|\s)(\d{1,4})\s*(?:권)?\s*(?:[:：]|$|[-–—]\s)/);
-    const has = no && new RegExp(`(^|\\s)${no[1]}\\s*$`).test(name);
-    if (name.length >= 2) book.series = `${name}${no && !has ? ` ${no[1]}` : ""}`.slice(0, 100); else delete book.series;
+  // 시리즈: 국립중앙도서관 → 알라딘. 이름에서 "세트", "1~5" 같은 말은 빼고, 권 번호는 도서관 번호 또는 제목의 숫자
+  const serRaw = nb?.series || ab?.series || "";
+  const serName = String(serRaw).replace(/\([^)]*\)/g, " ").replace(/\d+\s*[~\-–]\s*\d+\s*권?/g, " ")
+    .replace(/(박스\s*)?세트|시리즈|전집|합본|낱권/g, " ").replace(/\s+/g, " ").trim();
+  if (serName.length >= 2) {
+    const tno = String(book.title || "").match(/(?:^|\s)(\d{1,4})\s*(?:권)?\s*(?:[:：]|$|[-–—]\s)/);
+    const no = /^[1-9]\d{0,3}$/.test(nb?.series ? nb.seriesNo || "" : "") ? nb.seriesNo : tno ? tno[1] : "";
+    const has = no && new RegExp(`(^|\\s)${no}\\s*$`).test(serName);
+    book.series = `${serName}${no && !has ? ` ${no}` : ""}`.slice(0, 100);
+    // 카카오 제목이 시리즈 이름뿐이면 국립중앙도서관의 낱권 제목을 씀 (예: 한국을 이끄는 사람들 → 방정환)
+    if (nb?.series) {
+      const norm = (x) => String(x || "").replace(/[\s()[\]{}·:;,.\-~!?'"“”‘’<>〈〉《》]/g, "").toLowerCase();
+      const nt = String(nb.title || "").replace(/^\s*[([][^)\]]*[)\]]\s*/, "").trim();
+      const kt = norm(book.title), ns = norm(nb.series), nn = norm(nt);
+      if (nn && kt && nn !== kt && !kt.includes(nn) && (ns.includes(kt) || kt.includes(ns))) book.title = nt;
+    }
   } else delete book.series;
   res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
   return res.status(200).json(book);
