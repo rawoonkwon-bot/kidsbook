@@ -5714,7 +5714,9 @@ const ctNorm = (s) => String(s || "").replace(/[\s·,.:「」『』<>()\[\]-]/g,
 const ctRead = (b) => { const n = ctNorm(b.t); return n.length > 1 && records.some((r) => { const m = ctNorm(r.title); return m === n || (m.startsWith(n) && m.length - n.length < 12); }); };
 const CT_COLORS = ["#8A4B3C", "#3E5C7A", "#5B3A4A", "#4F6B4A", "#7A5C3E", "#2E4A5A", "#6B4F7A", "#5E6B3A", "#7A2E2E", "#3A5E5A"];
 const ctColor = (t) => CT_COLORS[[...String(t)].reduce((a, c) => a + c.charCodeAt(0), 0) % CT_COLORS.length];
-const ctCover = (b, cls) => `<span class="${cls}" style="background:${ctColor(b.t)}" aria-hidden="true"><span>${esc(b.t)}</span></span>`;
+// 표지: 카카오 책 검색에서 한 번 찾아 era.js 에 저장해 둔 민음사 판 표지 (v199). 못 불러오면 색깔 표지
+const ctImg = (b) => { if (!b.c) return ""; const [id, ts] = b.c.split(":"); return "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=" + encodeURIComponent(`http://t1.daumcdn.net/lbook/image/${id}${ts ? `?timestamp=${ts}` : ""}`); };
+const ctCover = (b, cls) => `<span class="${cls}" style="background:${ctColor(b.t)}" aria-hidden="true"><span>${esc(b.t)}</span>${b.c ? `<img src="${esc(ctImg(b))}" alt="" loading="lazy" onerror="this.remove()">` : ""}</span>`;
 async function openCt(opts = {}) {
   if (opts.era) ct.era = opts.era;
   ct.sel = opts.book || null; ct.f = "";
@@ -5744,7 +5746,7 @@ function paintCt() {
   const detail = sel ? `<button type="button" class="link-btn ct-back" data-ctback>‹ ${esc(e.short)} 책 목록</button>
     <div class="ct-dh">${ctCover(sel, "ct-cv big")}<div><h2>${esc(sel.t)}</h2><small>${esc(sel.a)}${sel.no ? ` · 민음사 ${esc(sel.no)}번` : ""}</small>
     <span class="ct-tags">${sel.mid ? `<i class="t-mid">중학생부터</i>` : ""}${sel.sch ? `<i class="t-sch">외국 학교 추천</i>` : ""}${ctRead(sel) ? `<i class="t-read">읽음</i>` : ""}</span></div></div>
-    <button type="button" class="wish-btn" id="ctWish" hidden></button>
+    <div class="ct-acts">${sel.i ? `<button type="button" class="btn dark" id="ctPageBtn">📖 기록하기 · 책 페이지</button>` : ""}<button type="button" class="wish-btn" id="ctWish" hidden></button></div>
     <div class="ct-sec"><small>이야기 배경 · ${esc(sel.set)}</small><p>${esc(sel.story)}</p></div>
     ${sel.tip ? `<div class="ct-sec ct-know"><b>💡 꼭 알고 읽기</b><p>${esc(sel.tip)}</p></div>` : ""}
     ${sel.sch ? `<div class="ct-sec"><b>🎓 외국 학교에서</b><p>${esc(sel.sch)}</p></div>` : ""}
@@ -5753,7 +5755,7 @@ function paintCt() {
   $("ctBody").innerHTML = `<div class="ct-wrap${sel ? " has-sel" : ""}"><nav class="ct-nav" aria-label="시대 고르기">${nav}</nav>
     <div class="ct-main">${intro}<div class="ct-fl">${chip("", "전체", inEra.length)}${chip("mid", "중학생부터", cnt((b) => b.mid))}${chip("sch", "외국 학교 추천", cnt((b) => !!b.sch))}${chip("read", "우리 집이 읽은 책", cnt(ctRead))}</div><div class="ct-grid">${cards}</div></div>
     <aside class="ct-side">${detail}</aside></div>`;
-  if (sel) paintWishBtn($("ctWish"), { isbn: "", title: sel.t, authors: sel.a, cover: "" });
+  if (sel) paintWishBtn($("ctWish"), { isbn: sel.i || "", title: sel.t, authors: sel.a, cover: ctImg(sel) });
 }
 // 함께 읽기: 책장에 있는 책이면 눌러서 그 책으로
 function ctPairs(s) {
@@ -5767,6 +5769,7 @@ $("ctBody").addEventListener("click", (ev) => {
   const e = t.closest("[data-cte]"); if (e) { ct.era = e.dataset.cte; ct.sel = null; ct.f = ""; paintCt(); return; }
   const f = t.closest("[data-ctf]"); if (f) { ct.f = f.dataset.ctf; paintCt(); return; }
   if (t.closest("[data-ctback]")) { ct.sel = null; paintCt(); return; }
+  if (t.closest("#ctPageBtn")) { const bk = ctData.books.find((x) => x.t === ct.sel); if (bk?.i) openBookPage(bk.i, { title: bk.t, author: bk.a, cover: ctImg(bk) }); return; }
   if (t.closest("#ctWish")) { const el = $("ctWish"); wishToggle(el._info); paintWishBtn(el, el._info); return; }
   const b = t.closest("[data-ctb]");
   if (b) {
