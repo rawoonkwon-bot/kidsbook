@@ -3916,7 +3916,7 @@ function paintBlogPost() {
   $("bvPhotos").innerHTML = "";
   fillPhotoRows($("bvBody"));
   $("bvTags").innerHTML = (b.tags || []).map((t) => `<button type="button" data-tag="${esc(t)}">#${esc(t)}</button>`).join("");
-  $("bvActions").innerHTML = [mine ? actBtn("edit", "pencil", "고치기") : "", mine || sync.amAdmin() ? actBtn("del", "trash", "지우기") : "", !mine && !sync.amAdmin() && sync.myId() ? actBtn("report", "flag", "신고") : ""].join("");
+  $("bvActions").innerHTML = [mine ? actBtn("pub", b.is_public ? "lock-open" : "lock", b.is_public ? "공개 글 · 누르면 나만 보기로 바뀌어요" : "나만 보기 · 누르면 공개로 바뀌어요", !b.is_public) : "", mine ? actBtn("edit", "pencil", "고치기") : "", mine || sync.amAdmin() ? actBtn("del", "trash", "지우기") : "", !mine && !sync.amAdmin() && sync.myId() ? actBtn("report", "flag", "신고") : ""].join("");
   // 댓글은 공개 글에만
   $("bvCmtWrap").hidden = !b.is_public;
   $("bvRx").hidden = !b.is_public || !sync.myId();
@@ -3970,6 +3970,18 @@ $("bvActions").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-a]"); const p = blogNow; if (!b || !p) return;
   if (b.dataset.a === "report") { reportIt("blog", p.id); return; }
   if (b.dataset.a === "edit") { $("blogView").close(); openBlogEdit(p); return; }
+  if (b.dataset.a === "pub") { // 🔒 나만 보기 ↔ 🔓 공개 (바로 바뀜)
+    const v = !p.is_public; b.disabled = true;
+    try {
+      await sync.setBlogPublic(p.id, v);
+      p.is_public = v;
+      for (const st of [myBlog, momNow, grid?.st]) { const x = st?.list?.find((y) => y.id === p.id); if (x) x.is_public = v; }
+      if (blogNow === p) paintBlogPost();
+      if (myBlog) paintBlog($("myBlog"), myBlog);
+      toast(v ? "🔓 공개 글로 바꿨어요" : "🔒 나만 보기로 바꿨어요");
+    } catch { b.disabled = false; toast("바꾸지 못했어요. 인터넷 연결을 확인해 주세요"); }
+    return;
+  }
   if (!confirm("이 글을 지울까요? 사진도 함께 지워지고 되돌릴 수 없어요.")) return;
   try {
     await sync.deleteBlog(p);

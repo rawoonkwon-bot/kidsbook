@@ -690,6 +690,11 @@ export async function saveBlog({ id, title, body, photos, topic = null, tags = [
   if (error) throw error;
   return data.id;
 }
+export async function setBlogPublic(id, v) {
+  const c = await client();
+  const { error } = await c.from("blogs").update({ is_public: !!v }).eq("id", id);
+  if (error) throw error;
+}
 export async function deleteBlog(b) {
   const c = await client();
   const { error } = await c.from("blogs").delete().eq("id", b.id);
