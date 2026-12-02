@@ -1184,7 +1184,7 @@ async function bpLoadRates() {
   $("bpDist").innerHTML = `<h4>별점 <small>회원 ${d.n}명</small></h4>` + (d.n
     ? `<div class="bp-dist"><div class="bp-big"><b>${avg.toFixed(1)}</b>${starsHtml(avg)}</div><div class="bp-bars">${[5, 4, 3, 2, 1].map((s) => `<div class="bp-br${s === top ? " top" : ""}"><span>${s}</span><i><b style="width:${Math.round((dist[s - 1] / mx) * 100)}%"></b></i><em>${dist[s - 1]}</em></div>`).join("")}</div></div>`
     : `<p class="sr-none">아직 별점이 없어요</p>`);
-  const notes = (d.notes || []).map((x) => `<li><div class="sr-who">${x.uid ? `<button type="button" class="sr-mom" data-u="${esc(x.uid)}">${avatar(x.nick || "친구", x.face, "av xs")}<b>${esc(x.nick || "친구")}</b></button>` : `<b>친구</b>`}${x.grade ? `<small>${esc(x.grade)}</small>` : ""}${x.score ? starsHtml(Number(x.score)) : ""}${x.day ? `<small class="bp-day">${esc(x.day.slice(5).replace("-", "/"))}</small>` : ""}</div><span>${esc(plainText(x.note || ""))}</span></li>`).join("");
+  const notes = (d.notes || []).map((x) => `<li><div class="sr-who">${x.uid ? `<button type="button" class="sr-mom" data-u="${esc(x.uid)}">${avatar(x.nick || "친구", x.face, "av xs")}<b>${esc(x.nick || "친구")}</b></button>` : `<b>친구</b>`}${x.grade ? `<small>${esc(x.grade)}</small>` : ""}${x.score ? starsHtml(Number(x.score)) : ""}${x.day ? `<small class="bp-day">${esc(x.day.slice(5).replace("-", "/"))}</small>` : ""}${nhBtn(x)}</div><span>${esc(plainText(x.note || ""))}</span></li>`).join("");
   $("bpNotes").hidden = false;
   $("bpNotes").innerHTML = `<h4>한줄평 ${d.nn || 0}${d.nn > 1 ? `<span class="bp-ord"><button type="button" data-ord="new" class="${now.order === "new" ? "on" : ""}">최신순</button><button type="button" data-ord="score" class="${now.order === "score" ? "on" : ""}">별점순</button></span>` : ""}</h4>`
     + (notes ? `<ul class="sr-notes">${notes}</ul>` : `<p class="sr-none">아직 한줄평이 없어요</p>`)
@@ -3658,7 +3658,7 @@ function paintHr() {
   $("hrList").innerHTML = show.map((n, i) => `<li><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${n.cover ? `<img class="hr-cv" src="${esc(n.cover)}" alt="" loading="lazy">` : `<span class="hr-cv"></span>`}</button>
     <div class="hr-tx"><button type="button" class="hr-q" data-k="${i}">“${esc(String(n.note || "").replace(/\s+/g, " "))}”</button>
     <small><span class="hr-bt">${esc(n.title)}</span>${Number(n.score) > 0 ? starsHtml(Number(n.score)) : ""}</small>
-    <small><button type="button" class="hr-who" data-u="${esc(n.uid)}">${avatar(n.nick, n.face, "av xs")}${esc(n.nick || "")}</button> · ${hrAgo(n.at)}</small></div></li>`).join("");
+    <small><button type="button" class="hr-who" data-u="${esc(n.uid)}">${avatar(n.nick, n.face, "av xs")}${esc(n.nick || "")}</button> · ${hrAgo(n.at)}${nhBtn(n)}</small></div></li>`).join("");
 }
 function openBookInfo(isbn, t, a, cover) {
   if (/^\d{10,13}$/.test(isbn || "")) { openBookPage(isbn, { title: t, author: a, cover }); return; }
@@ -5381,6 +5381,30 @@ document.addEventListener("click", (e) => {
   const n = e.target.closest(".who-bub .who-n"); if (n) { openMom(n.dataset.u); return; }
   const m = e.target.closest(".who-bub .who-more"); if (m) { const b = m.closest(".who-bub"); b.innerHTML = whoHtml(b._list || [], true); }
 });
+// 한줄평 하트 (v201): 기록 하나의 한줄평에 따로 누르는 하트 — rec_likes 에 rec_id "note:기록번호" 로 저장
+// (포트폴리오 날짜 하트 "day:…" 와는 따로 셉니다). 내 한줄평이면 누른 사람 보기
+function nhBtn(x) {
+  if (!x?.uid || !x?.rid || !sync.myId() || AUTH.offline) return "";
+  const n = Number(x.ln) || 0, own = x.uid === sync.myId();
+  return `<button type="button" class="nh${x.lm ? " on" : ""}" data-nh="${esc(x.uid)}" data-rid="${esc(x.rid)}" data-n="${n}" data-m="${x.lm ? 1 : 0}" aria-label="한줄평 좋아요${n ? ` ${n}` : ""}">${HEART_()}${n ? `<span>${n}</span>${own ? `<i class="rx-chev">▾</i>` : ""}` : ""}</button>`;
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest(".nh[data-nh]"); if (!b) return;
+  e.stopPropagation();
+  const owner = b.dataset.nh, rid = "note:" + b.dataset.rid;
+  if (owner === sync.myId()) {
+    if (!Number(b.dataset.n)) { toast("아직 하트를 받지 않았어요"); return; }
+    const li = b.closest(".hr-tx") || b.closest("li"); let box = li?.querySelector(":scope > .who-bub");
+    if (!box && li) { box = document.createElement("div"); box.className = "who-bub"; box.hidden = true; li.append(box); }
+    if (box) toggleWho(box, "rec", rid, owner); return;
+  }
+  if (!sync.myNick()) { toast("하트를 누르려면 엄마 별명을 먼저 정해 주세요"); openNick(false); return; }
+  const on = b.dataset.m !== "1", n0 = Number(b.dataset.n) || 0;
+  const paint = (m, n) => { b.dataset.m = m ? "1" : "0"; b.dataset.n = n; b.classList.toggle("on", m); b.innerHTML = `${HEART_()}${n ? `<span>${n}</span>` : ""}`; b.setAttribute("aria-label", `한줄평 좋아요${n ? ` ${n}` : ""}`); };
+  paint(on, Math.max(0, n0 + (on ? 1 : -1)));
+  try { await sync.likeRec(owner, rid, on); }
+  catch { paint(!on, n0); toast("인터넷 연결을 확인해 주세요"); }
+}, true);
 // 포트폴리오 기록 하나하나: 구경 중이면 그 집, 아니면 내 것 (로그인했을 때만)
 function rxOwner() { return !sync.myId() || AUTH.offline ? null : PEEK ? PEEK_UID || null : sync.myId(); }
 function rxSlot(id, title, cls = "") { return rxOwner() ? `<div class="rx ${cls}" data-rx="${esc(id)}" data-t="${esc(String(title || "").slice(0, 200))}"><button type="button" class="rx-like">${HEART_()}</button><button type="button" class="rx-cmt">${BUBBLE_()}</button></div>` : ""; }
@@ -5762,10 +5786,10 @@ function paintCt() {
     ${sel.tip ? `<div class="ct-sec ct-know"><b>💡 꼭 알고 읽기</b><p>${esc(sel.tip)}</p></div>` : ""}
     ${sel.sch ? `<div class="ct-sec"><b>🎓 외국 학교에서</b><p>${esc(sel.sch)}</p></div>` : ""}
     ${sel.pair ? `<div class="ct-sec"><b>📚 함께 읽기</b><p>${ctPairs(sel.pair)}</p></div>` : ""}
-    ${sel.oth ? `<div class="ct-sec ct-oth"><b>🌍 다른 시선 <i>더 깊이 읽기</i></b><p>${esc(sel.oth)}</p></div>` : ""}` : `<p class="ct-pick muted">책을 고르면 여기에 시대 배경과 꼭 알고 읽을 것이 보여요</p>`;
+    ${sel.oth ? `<div class="ct-sec ct-oth"><b>🌍 다른 시선 <i>더 깊이 읽기</i></b><p>${esc(sel.oth)}</p></div>` : ""}` : `<p class="ct-pick"><b>궁금한 책을 눌러 보세요</b><small>시대 배경과 꼭 알고 읽을 것을 알려 드려요</small></p>`;
   $("ctBody").innerHTML = `<div class="ct-wrap${sel ? " has-sel" : ""}"><nav class="ct-nav" aria-label="시대 고르기">${nav}</nav>
     <div class="ct-main">${intro}<div class="ct-fl">${chip("", "전체", inEra.length)}${chip("mid", "중학생부터", cnt((b) => b.mid))}${chip("sch", "외국 학교 추천", cnt((b) => !!b.sch))}${chip("read", "우리 집이 읽은 책", cnt(ctRead))}</div><div class="ct-grid">${cards}</div></div>
-    <aside class="ct-side">${detail}</aside></div>`;
+    <aside class="ct-side${sel ? "" : " empty"}">${detail}</aside></div>`;
   if (sel) paintWishBtn($("ctWish"), { isbn: sel.i || "", title: sel.t, authors: sel.a, cover: ctImg(sel) });
 }
 // 함께 읽기: 책장에 있는 책이면 눌러서 그 책으로
