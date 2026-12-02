@@ -3692,15 +3692,16 @@ async function fillSnImgs(root) {
   const urls = await sync.photoUrls(els.map((e) => e.dataset.sp));
   els.forEach((e, i) => { if (urls[i]) e.src = urls[i]; e.removeAttribute("data-sp"); });
 }
+const SHORT_ON_HOME = false; // 홈 바나나그램 칸은 잠시 뺌 (블로그에서만 보임)
 async function renderShort(force = false) {
-  if (PEEK || !AUTH.user || AUTH.offline) { $("snWrap").hidden = true; return; }
+  if (!SHORT_ON_HOME || PEEK || !AUTH.user || AUTH.offline) { $("snWrap").hidden = true; return; }
   if (!force && Date.now() - snAt < 120000) return;
   snAt = Date.now();
   try {
     snList = snSort(await sync.shortFeed(null, 20)).slice(0, 12);
     $("snWrap").hidden = false;
     $("snRow").innerHTML = snList.length ? snList.map((p) => `<button type="button" class="sn-card" data-id="${esc(p.id)}" title="${esc(p.nick || "")}"><span class="sn-imw">${snThumb(p, "sn-im")}${avatar(p.nick, p.face, "av xs sn-av")}</span>
-      <span class="sn-tx">${esc(String(p.body || "").replace(/\s+/g, " ")) || "사진"}</span></button>`).join("")
+      <span class="sn-tx">${esc(plainText(p.body).replace(/\s+/g, " ")) || "사진"}</span></button>`).join("")
       : `<p class="muted sn-empty">아직 바나나그램이 없어요. 사진 한 장과 짧은 글로 첫 소식을 남겨 보세요!</p>`;
     $("snMore").hidden = !snList.length; // 글이 없으면 "더 보기" 줄은 숨김
     fillSnImgs($("snRow"));
@@ -3711,7 +3712,7 @@ function paintSnFeed() {
   $("snFeed").innerHTML = snFeedList.length ? snFeedList.map((p) => `<article class="sn-post">
     <button type="button" class="sn-who big" data-u="${esc(p.user_id)}">${avatar(p.nick, p.face, "av sm")}<b>${esc(p.nick || "")}</b><small>${ago(p.created_at)}</small></button>
     ${p.photos?.length ? `<div class="sn-pics" data-id="${esc(p.id)}">${p.photos.map((x) => `<img data-sp="${esc(x)}" alt="">`).join("")}</div>${p.photos.length > 1 ? `<small class="sn-n">${p.photos.length}장 · 옆으로 넘겨 보기</small>` : ""}` : ""}
-    <button type="button" class="sn-body" data-id="${esc(p.id)}">${esc(p.body || "")}</button>
+    <button type="button" class="sn-body" data-id="${esc(p.id)}">${esc(plainText(p.body))}</button>
     <button type="button" class="sn-mt" data-id="${esc(p.id)}">${ico("heart")}${p.n_likes || 0}${ico("message")}${p.n_comments || 0}</button></article>`).join("")
     : `<p class="muted sn-empty">아직 바나나그램이 없어요.</p>`;
   $("snNext").hidden = snEnd;
@@ -3844,7 +3845,7 @@ function catChips(st) {
   const cnt = new Map();
   for (const b of st.list) { const k = catOf(st, b); cnt.set(k, (cnt.get(k) || 0) + 1); }
   const chip = (id, name, n) => `<button type="button" data-act="cat" data-c="${esc(id)}" class="${st.cat === id ? "on" : ""}">${esc(name)} <small>${n}</small></button>`;
-  const rows = [chip("", "전체", st.list.length), ...st.cats.filter((c) => st.me || !c.kid || cnt.get(c.id)).map((c) => chip(c.id, c.name, cnt.get(c.id) || 0))];
+  const rows = [chip("", "전체", st.list.filter((b) => !isShort(b)).length), ...st.cats.filter((c) => st.me || !c.kid || cnt.get(c.id)).map((c) => chip(c.id, c.name, cnt.get(c.id) || 0))];
   if (cnt.get(NOCAT) && st.cats.length) rows.push(chip(NOCAT, "미분류", cnt.get(NOCAT)));
   return rows.join("");
 }
@@ -3867,12 +3868,12 @@ function paintBlog(root, st) {
   if (!st) { root.innerHTML = `<p class="muted bl-msg">불러오는 중…</p>`; return; }
   const tops = blogTops(st), tags = blogTags(st);
   const n = (t) => tops.filter((x) => tType(x.topic) === t).length;
-  const pop = [...st.list].filter((b) => b.views > 0).sort((a, b) => b.views - a.views).slice(0, 6);
+  const pop = [...st.list].filter((b) => b.views > 0 && !isShort(b)).sort((a, b) => b.views - a.views).slice(0, 6);
   const kl = st.me ? [] : st.data?.kids || [];
   const kidSel = kl.some((k) => k.id === st.kid) ? st.kid : kl[0]?.id; // 먼저 보여 줄 아이 (이름을 누르면 바뀜)
   const nb = follows.has(st.uid);
   if (st.cat && st.cat !== NOCAT && !st.cats.some((c) => c.id === st.cat)) st.cat = "";
-  const shown = st.cat ? st.list.filter((b) => catOf(st, b) === st.cat) : st.list;
+  const shown = st.cat ? st.list.filter((b) => catOf(st, b) === st.cat) : st.list.filter((b) => !isShort(b)); // 전체글에서는 바나나그램을 빼고 (위 사진 줄에 따로)
   // 아이 책장: 휴대폰은 옆 칸(프로필 아래), 컴퓨터는 넓은 칸 맨 위에 크게
   const shelfSec = (cls, n) => (st.me ? "" : `<section class="${cls}"><h3 class="sec-title">아이 책장</h3><div class="browse">${kl.length
       ? kl.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === kidSel ? " on" : ""}" data-act="kidpick" data-k="${esc(k.id)}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("")
@@ -3891,6 +3892,7 @@ function paintBlog(root, st) {
     ${tags.length && !st.cat ? `<section><h3 class="sec-title">태그</h3><div class="bl-tags">${tags.slice(0, 20).map((x) => `<button type="button" data-act="tag" data-tag="${esc(x.t)}">#${esc(x.t)} <small>${x.n}</small></button>`).join("")}</div></section>` : ""}
     </aside><div class="bl-main">
     ${shelfSec("ks-main", KID_ROW_WIDE)}
+    ${st.cat ? "" : bgSecHtml(st)}
     ${pop.length && !st.cat ? `<section><h3 class="sec-title">인기글</h3><div class="pop-row">${pop.map((b) => `<button type="button" class="pop-card" data-act="post" data-id="${b.id}">
         <span class="pop-im">${blogThumb(b, "pop-img")}</span><b>${esc(b.title)}</b><small>조회 ${b.views}</small></button>`).join("")}</div></section>` : ""}
     <section><div class="pop-head"><h3 class="sec-title">${st.cat ? esc(st.cat === NOCAT ? "미분류" : st.cats.find((c) => c.id === st.cat)?.name || "전체글") : "전체글"}${st.cat ? ` <small class="muted">${shown.length}</small>` : ""}</h3>${st.list.length ? `<span class="bl-view"><button type="button" data-act="view" data-v="list" class="${st.view === "list" ? "on" : ""}">목록</button><button type="button" data-act="view" data-v="grid" class="${st.view === "grid" ? "on" : ""}">사진</button></span>` : ""}</div>
@@ -3899,10 +3901,21 @@ function paintBlog(root, st) {
       : `<ul class="bl-list">${shown.map((b) => `<li><button type="button" class="bl-row" data-act="post" data-id="${b.id}">${blogThumb(b, "bl-th")}<span class="grow"><b>${esc(b.title)}</b><em class="bl-pv">${esc(plainText(b.body || "").replace(/\s+/g, " ").slice(0, 140))}</em>
           <small>${!st.cat && catOf(st, b) !== NOCAT ? `${esc(st.cats.find((c) => c.id === b.cat).name)} · ` : ""}${ago(b.created_at)}${b.tags?.length ? ` · #${esc(b.tags[0])}` : ""} · ${b.is_public ? `조회 ${b.views || 0}` : `<i class="lk">${ico("lock")}</i>나만 보기`}</small></span></button></li>`).join("")}</ul>`}
     </section></div></div>`;
-  fillTopicImgs(root);
+  fillTopicImgs(root); fillSnImgs(root);
   if (!st.gb) loadGuest(st).then(() => { const s = root.querySelector(".gb-sec"); if (s) s.innerHTML = gbPreview(st); });
 }
 const blogTops = blogTopics;
+// 블로그 바나나그램: 인기글처럼 사진만 한 줄 (전체글에서는 빠짐)
+const isShort = (b) => !!b?.topic?.short;
+const MULTI_SVG = `<svg class="bg-multi" viewBox="0 0 16 16" aria-hidden="true"><rect x="4.5" y="1.5" width="10" height="10" rx="2" fill="none" stroke="#fff" stroke-width="1.6"/><rect x="1.5" y="4.5" width="10" height="10" rx="2" fill="#fff" fill-opacity=".9"/></svg>`;
+function bgSecHtml(st) {
+  const list = st.list.filter(isShort);
+  if (!list.length && !st.me) return "";
+  const cat = st.cats.find((c) => !c.kid && c.name === "바나나그램");
+  return `<section class="bg-box bg-blog"><div class="pop-head sn-head"><h3 class="sec-title">바나나그램</h3>${st.me ? `<button type="button" class="sn-plus" data-act="short" aria-label="바나나그램 쓰기" title="바나나그램 쓰기">${ico("camera")}</button>` : ""}<span class="grow"></span>${cat && list.length ? `<button type="button" class="link-btn hn-more" data-act="cat" data-c="${esc(cat.id)}">더 보기 ›</button>` : ""}</div>
+    ${list.length ? `<div class="bg-row">${list.slice(0, 15).map((b) => `<button type="button" class="bg-sq" data-act="post" data-id="${b.id}" aria-label="${esc(b.title)}">${b.photos?.length ? `<img data-sp="${esc(b.photos[0])}" alt="">${b.photos.length > 1 ? MULTI_SVG : ""}` : `<span class="bg-tx">${esc(plainText(b.body).slice(0, 40))}</span>`}</button>`).join("")}</div>`
+      : `<p class="muted sn-empty">사진 한 장과 짧은 글로 첫 바나나그램을 남겨 보세요</p>`}</section>`;
+}
 
 // ---------- 다른 집 블로그: 방명록 · 포트폴리오 · 책장 · 블로그 네 칸 ----------
 // 처음엔 포트폴리오. 포트폴리오에 기록이 없거나 나만 보기면 책장(→ 블로그) 순서로
@@ -3990,6 +4003,7 @@ function paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n) {
   else if (t === "pf") pane = kl.length ? kids + pfPane(st, kl, kidSel) + `<button type="button" class="link-btn kb-all" data-act="kidport" data-k="${esc(kidSel)}">포트폴리오 크게 보기 ›</button>` : locked;
   else if (t === "sh") pane = kl.length ? kids + kidShelfHtml(st, kl, kidSel, WIDE.matches ? KID_ROW_WIDE : KID_ROW) : locked;
   else pane = `${st.cats.some((c) => !c.kid) || st.list.some((b) => catOf(st, b) !== NOCAT) ? `<div class="bl-cats">${catChips(st)}</div>` : ""}
+    ${st.cat ? "" : bgSecHtml(st)}
     ${tops.length && !st.cat ? `<section><div class="pop-head"><h3 class="sec-title">글감</h3><button type="button" class="link-btn" data-act="topics" data-t="all">전체보기 ›</button></div>
       <div class="tchips">${Object.keys(TOPIC).filter(n).map((x) => `<button type="button" class="tchip" data-act="topics" data-t="${x}">${ico(TOPIC[x][1])}${TOPIC[x][0]} <span>${n(x)}</span></button>`).join("")}</div></section>` : ""}
     ${tags.length && !st.cat ? `<section><h3 class="sec-title">태그</h3><div class="bl-tags">${tags.slice(0, 20).map((x) => `<button type="button" data-act="tag" data-tag="${esc(x.t)}">#${esc(x.t)} <small>${x.n}</small></button>`).join("")}</div></section>` : ""}
@@ -4006,7 +4020,7 @@ function paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n) {
       <button type="button" class="follow-btn${nb ? " on" : ""}" data-act="follow">${nb ? (followers.has(st.uid) ? "♥ 서로 이웃" : "이웃 ✓") : followers.has(st.uid) ? "＋ 서로 이웃 추가" : "＋ 이웃 추가"}</button></div>
     <div class="bl-tabs" role="tablist">${tab("gb", "message-circle", "방명록", gbN)}${tab("pf", "calendar", "포트폴리오")}${tab("sh", "bookshelf", "책장")}${tab("bl", "notebook", "블로그", st.list.length)}</div>
     <div class="bl-pane">${pane}</div></div>`;
-  fillTopicImgs(root); fillPhotoRows(root).catch(() => {});
+  fillTopicImgs(root); fillPhotoRows(root).catch(() => {}); fillSnImgs(root);
   if (!st.gb) loadGuest(st).then(() => { const s = root.querySelector(".gb-sec"); if (s) s.innerHTML = gbPreview(st); const c = root.querySelector('.bl-tabs [data-t="gb"] span'); if (c) c.innerHTML = `방명록 <small>${st.gb ? st.gb.filter((g) => !g.parent_id).length : ""}</small>`; });
 }
 
@@ -4296,9 +4310,21 @@ function paintBlogPost() {
   $("bvTopic").innerHTML = b.topic?.title ? topicCardHtml(b.topic) : "";
   fillTopicImgs($("bvTopic"));
   // 글 사이사이에 쓴 순서대로 사진 (예전 글은 사진이 맨 뒤)
-  $("bvBody").innerHTML = richHtml(b.body, b.photos || [], "ph-row inl", "rt-p", [], b.topic?.folio || []);
+  const ph = b.photos || [];
+  if (isShort(b) && ph.length) { // 바나나그램: 인스타처럼 사진을 옆으로 넘겨 보고, 글은 아래에
+    $("bvBody").innerHTML = `<div class="sg-car"><div class="sg-track">${ph.map((p) => `<img data-sp="${esc(p)}" alt="">`).join("")}</div>${ph.length > 1 ? `<span class="sg-cnt">1/${ph.length}</span><div class="sg-dots">${ph.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>` : ""}</div>${plainText(b.body) ? `<p class="sg-text">${esc(plainText(b.body))}</p>` : ""}`;
+    fillSnImgs($("bvBody"));
+    const tr = $("bvBody").querySelector(".sg-track");
+    if (ph.length > 1) tr.addEventListener("scroll", () => {
+      const i = Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
+      $("bvBody").querySelector(".sg-cnt").textContent = `${i + 1}/${ph.length}`;
+      $("bvBody").querySelectorAll(".sg-dots i").forEach((d, k) => d.classList.toggle("on", k === i));
+    }, { passive: true });
+  } else {
+    $("bvBody").innerHTML = richHtml(b.body, ph, "ph-row inl", "rt-p", [], b.topic?.folio || []);
+    fillPhotoRows($("bvBody"));
+  }
   $("bvPhotos").innerHTML = "";
-  fillPhotoRows($("bvBody"));
   $("bvTags").innerHTML = (b.tags || []).map((t) => `<button type="button" data-tag="${esc(t)}">#${esc(t)}</button>`).join("");
   $("bvActions").innerHTML = [mine ? actBtn("pub", b.is_public ? "lock-open" : "lock", b.is_public ? "공개 글 · 누르면 나만 보기로 바뀌어요" : "나만 보기 · 누르면 공개로 바뀌어요", !b.is_public) : "", mine ? actBtn("edit", "pencil", "고치기") : "", mine || sync.amAdmin() ? actBtn("del", "trash", "지우기") : "", !mine && !sync.amAdmin() && sync.myId() ? actBtn("report", "flag", "신고") : ""].join("");
   // 댓글은 공개 글에만
@@ -4481,6 +4507,7 @@ $("beSave").addEventListener("click", async () => {
     }
     const fos = (rich.folios || []).slice(0, FOLIO_MAX); // 글 속 포트폴리오 묶음은 topic.folio 에 쓴 순서대로
     if (fos.length) topic = { ...(topic || {}), folio: fos };
+    if (bEditing?.topic?.short) topic = { ...(topic || {}), short: true }; // 바나나그램 글은 고쳐도 바나나그램
     const oldTp = bEditing?.topic?.photo;
     if (oldTp && oldTp !== topic?.photo) removed.push(oldTp);
     const id = await sync.saveBlog({ id: bEditing?.id, title, body, photos: paths, topic, tags: bTags, cat: $("beCat").value || null, is_public: $("bePublic").checked });
