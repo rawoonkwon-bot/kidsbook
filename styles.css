@@ -2582,3 +2582,9 @@ body.peek .ed-pill.own { display: none !important; }
 .rk-me[hidden] { display: none; }
 .rk-me b { color: #8A4A00; }
 .rk-foot { margin: 8px 0 0; text-align: center; font-size: 11.5px; color: #A89A6A; }
+
+/* v212 소식 윗부분: 시간 칸은 아래 그래프와 겹쳐서 빼고 4칸(폰 2×2) · 띠·독서왕·칸 간격 똑같이 */
+.tab[data-tab="stats"] .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+@media (min-width: 900px) { .tab[data-tab="stats"] .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+#stampStripS { margin: 0 0 10px; }
+.rk { margin: 0; }

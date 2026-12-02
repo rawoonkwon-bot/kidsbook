@@ -2178,19 +2178,11 @@ function renderStats() {
   $("statKids").hidden = kids.length < 2;
   $("statKids").innerHTML = kids.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("");
   const pages = readRecs().reduce((a, r) => a + pagesOf(r), 0);
-  // 책 읽은 시간: 포트폴리오에 적은 한글책·영어책 시간 (+ 예전에 책 기록에 적은 시간)
-  const readMins = readRecs().reduce((a, r) => a + minsOf(r), 0) + journal.filter((j) => (j.cat === "ko" || j.cat === "en") && j.minutes).reduce((a, j) => a + j.minutes, 0);
-  const focusMins = records.filter(isFo).reduce((a, r) => a + minsOf(r), 0) + journal.filter((j) => j.cat === "focus").reduce((a, j) => a + (j.minutes || 0), 0);
   const recDays = new Set([...records.flatMap((r) => r.sessions.map((s) => s.day)), ...journal.map((j) => j.day)]).size;
-  // 영어 시간: 흘려듣기 + 집중듣기 + 영어책
-  const jMins = (k) => journal.filter((j) => j.cat === k && j.minutes).reduce((a, j) => a + j.minutes, 0);
-  const engMins = jMins("listen") + focusMins + jMins("en") + records.filter((r) => !isFo(r) && shelfOf(r) === "en").reduce((a, r) => a + minsOf(r), 0);
   // 기록이 0인 칸은 보이지 않게
   $("statTiles").innerHTML = [
     ["읽은 책", readRecs().length, "권"], ["기록한 날", recDays, "일"],
     ["읽은 쪽수", pages ? pages.toLocaleString() : 0, "쪽"], ["독서 포인트", totalPoints().toLocaleString(), "점"],
-    ["책 읽은 시간", readMins && fmtMin(readMins), ""], ["집중듣기 시간", focusMins && fmtMin(focusMins), ""],
-    ["영어 시간", engMins && fmtMin(engMins), "", "흘려듣기·집중듣기·영어책"],
   ].filter(([, v]) => v && v !== "0").map(([k, v, u, sub]) => `<div class="tile"><small>${k}</small><b>${v}<em>${u}</em></b>${sub ? `<small class="tile-sub">${sub}</small>` : ""}</div>`).join("");
 
   // 한글책 / 영어책 / 집중듣기
