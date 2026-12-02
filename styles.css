@@ -2089,14 +2089,13 @@ body.peek .ed-pill.own { display: none !important; }
 .bl-tabs button small { font-size: 11px; }
 .bl-tabs button.on { background: var(--card); color: var(--forest, #2F5D3A); font-weight: 600; box-shadow: var(--raise-s); }
 .bl-pane .bl-cats { margin-bottom: 12px; }
-.pf-mh { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 4px 0 8px; }
-.pf-mh .icon-btn:disabled { opacity: .3; }
-.pf-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
-.pf-cal small { font-size: 11px; color: var(--muted); }
-.pf-d { display: grid; place-items: center; height: 36px; border-radius: 9px; font-size: 13px; color: var(--muted); background: transparent; border: 0; padding: 0; box-shadow: none; }
-.pf-d.on { background: #DCE8D2; color: #27500A; font-weight: 600; cursor: pointer; }
-.pf-d.sel { background: var(--forest, #2F5D3A); color: #fff; }
-.pf-day { background: var(--card); box-shadow: var(--raise-s); border-radius: 14px; padding: 12px 14px; margin-top: 12px; }
-.pf-day ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: 14px; }
-.pf-day li span { display: inline-block; min-width: 58px; margin-right: 8px; font-size: 12px; color: var(--forest, #2F5D3A); font-weight: 600; }
-@media (min-width: 900px) { .bl-one .pf-d { height: 48px; } .bl-one .kb-row { flex-wrap: wrap; } }
+.bl-one { width: 100%; min-width: 0; box-sizing: border-box; }
+.bl-pane { min-width: 0; max-width: 100%; overflow: hidden; }
+.bl-pane .kb-row { max-width: 100%; }
+.pf-nb .port-cal { background: var(--card); box-shadow: var(--raise-s); border-radius: 18px; padding: 12px 10px 14px; }
+.pf-nb .cal-grid button:not(.has) { cursor: default; }
+.pf-nb .cal-grid button:disabled { color: #C5C7CE; }
+.pf-nb .cal-grid button.has:disabled { color: inherit; }
+.pf-note { white-space: pre-line; color: var(--ink, #1E2420) !important; font-size: 14px; }
+.pf-nb .di-empty { color: var(--muted); text-align: center; }
+@media (min-width: 900px) { .bl-one { max-width: 1040px; } .bl-one .kb-row { flex-wrap: wrap; overflow: visible; } }

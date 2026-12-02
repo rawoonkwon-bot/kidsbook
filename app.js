@@ -3766,35 +3766,73 @@ function blTabDefault(st, kl) {
   return "sh";
 }
 const ymOf = (d) => d.slice(0, 7);
-function pfDays(st, kl, kid) {
-  const m = new Map(), add = (day, line) => { if (!day) return; if (!m.has(day)) m.set(day, []); m.get(day).push(line); };
-  const cats = Array.isArray(st.data?.cats) ? st.data.cats : [...DEFAULT_CATS, ...LEGACY_CATS];
-  const cname = (k) => cats.find((c) => c.key === k)?.name || DEFAULT_CATS.find((c) => c.key === k)?.name || LEGACY_CATS.find((c) => c.key === k)?.name || "기록";
-  for (const r of kidRecs(st, kl, kid)) for (const s of r.sessions || []) add(s.day, { c: SHELVES[shelfOf(r)] || "책", t: r.title });
-  for (const j of st.data?.journal || []) {
-    if (j.cat === "secret" || !(j.kid === kid || (!j.kid && kid === kl[0]?.id))) continue;
-    const bits = [j.what, j.minutes ? `${j.minutes}분` : "", j.text ? (j.text.length > 40 ? j.text.slice(0, 40) + "…" : j.text) : ""].filter(Boolean);
-    if (bits.length || j.photos?.length) add(j.day, { c: cname(j.cat), t: bits.join(" · ") || "사진" });
-  }
-  return m;
+// 이웃 블로그 포트폴리오: 내 포트폴리오 화면과 같은 모양 (보기만)
+function pfCats(st, kid) {
+  const list = Array.isArray(st.data?.cats) && st.data.cats.length ? st.data.cats : [...DEFAULT_CATS, ...LEGACY_CATS];
+  return catsFor(kid, list).filter((c) => !c.hidden && c.key !== "secret").map(decorate);
+}
+function pfDayData(st, kl, kid, cats) {
+  const recs = kidRecs(st, kl, kid);
+  const jr = (st.data?.journal || []).filter((j) => j.cat !== "secret" && (j.kid === kid || (!j.kid && kid === kl[0]?.id)));
+  const byDay = new Map(), at = (d) => { if (!byDay.has(d)) byDay.set(d, { books: [], js: [] }); return byDay.get(d); };
+  for (const r of recs) for (const s of r.sessions || []) if (s.day) at(s.day).books.push({ r, s });
+  for (const j of jr) if (j.day) at(j.day).js.push(j);
+  const groups = (day) => {
+    const x = byDay.get(day); if (!x) return [];
+    const out = [];
+    for (const c of cats) {
+      const rows = [], byBook = new Map();
+      if (c.book || c.hybrid) for (const { r, s } of x.books) { if (shelfOf(r) !== c.key) continue; const g = byBook.get(r.id); if (g) g.ss.push(s); else byBook.set(r.id, { r, ss: [s] }); }
+      for (const { r, ss } of byBook.values()) rows.push({ r, ss });
+      let tot = 0;
+      for (const j of x.js) {
+        if (j.cat !== c.key) continue;
+        if (j.total) { tot = j.minutes || 0; continue; }
+        if (c.book && j.book && j.minutes && byBook.has(j.book)) { byBook.get(j.book).mins = (byBook.get(j.book).mins || 0) + j.minutes; continue; }
+        rows.push({ j });
+      }
+      if (rows.length || tot) out.push({ c, rows, tot });
+    }
+    return out;
+  };
+  return { byDay, groups };
 }
 function pfPane(st, kl, kid) {
-  const days = pfDays(st, kl, kid), keys = [...days.keys()].sort();
-  if (!keys.length) return `<p class="muted bl-msg sm">아직 포트폴리오 기록이 없어요.</p>`;
-  if (!st.pm || !keys.some((d) => ymOf(d) === st.pm)) st.pm = keys.some((d) => ymOf(d) === localDay().slice(0, 7)) ? localDay().slice(0, 7) : ymOf(keys[keys.length - 1]);
-  const inM = keys.filter((d) => ymOf(d) === st.pm);
-  if (!st.pday || ymOf(st.pday) !== st.pm || !days.has(st.pday)) st.pday = inM[inM.length - 1];
-  const [y, mo] = st.pm.split("-").map(Number), first = new Date(y, mo - 1, 1).getDay(), last = new Date(y, mo, 0).getDate();
-  const months = [...new Set(keys.map(ymOf))], mi = months.indexOf(st.pm);
-  const cells = Array.from({ length: first }, () => `<span></span>`).concat(Array.from({ length: last }, (_, i) => {
-    const d = `${st.pm}-${String(i + 1).padStart(2, "0")}`, on = days.has(d);
-    return on ? `<button type="button" class="pf-d on${d === st.pday ? " sel" : ""}" data-act="pday" data-d="${d}">${i + 1}</button>` : `<span class="pf-d">${i + 1}</span>`;
-  })).join("");
-  const lines = days.get(st.pday) || [], [, pm, pd] = st.pday.split("-").map(Number);
-  return `<div class="pf-mh"><button type="button" class="icon-btn" data-act="pmon" data-m="${esc(months[mi - 1] || "")}" ${mi > 0 ? "" : "disabled"} aria-label="이전 달">‹</button><b>${y}년 ${mo}월</b><button type="button" class="icon-btn" data-act="pmon" data-m="${esc(months[mi + 1] || "")}" ${mi < months.length - 1 ? "" : "disabled"} aria-label="다음 달">›</button></div>
-    <div class="pf-cal">${"일월화수목금토".split("").map((w) => `<small>${w}</small>`).join("")}${cells}</div>
-    <div class="pf-day"><b>${pm}월 ${pd}일</b><ul>${lines.map((l) => `<li><span>${esc(l.c)}</span>${esc(l.t || "")}</li>`).join("")}</ul></div>`;
+  const cats = pfCats(st, kid), { byDay, groups } = pfDayData(st, kl, kid, cats);
+  const has = [...byDay.keys()].filter((d) => groups(d).length).sort();
+  if (!has.length) return `<p class="muted bl-msg sm">아직 포트폴리오 기록이 없어요.</p>`;
+  const now = localDay(), firstM = ymOf(has[0]);
+  if (!st.pm) st.pm = has.some((d) => ymOf(d) === now.slice(0, 7)) ? now.slice(0, 7) : ymOf(has[has.length - 1]);
+  const inM = has.filter((d) => ymOf(d) === st.pm);
+  if (!st.pday || ymOf(st.pday) !== st.pm) st.pday = inM[inM.length - 1] || null;
+  const [y, m] = st.pm.split("-").map(Number);
+  const prevM = localDay(new Date(y, m - 2, 1)).slice(0, 7), nextM = localDay(new Date(y, m, 1)).slice(0, 7);
+  const start = new Date(y, m - 1, 1 - new Date(y, m - 1, 1).getDay());
+  let cells = "";
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    if (i >= 35 && d.getMonth() !== m - 1) break;
+    const day = localDay(d), out = d.getMonth() !== m - 1;
+    const cs = out ? [] : groups(day).map((g) => g.c);
+    const shown = cs.length > 6 ? cs.slice(0, 5) : cs;
+    const icons = shown.map((c) => c.svg).join("") + (cs.length > 6 ? `<span class="more">+${cs.length - 5}</span>` : "");
+    const cls = [out && "out", day === st.pday && "sel", cs.length && "has"].filter(Boolean).join(" ");
+    cells += `<button type="button" class="${cls}" ${cs.length && !out ? `data-act="pday" data-d="${day}"` : "disabled"} aria-label="${prettyDay(day)}${cs.length ? ` · ${cs.map((c) => c.name).join(", ")}` : ""}"><span class="dn">${d.getDate()}</span>${cs.length ? `<span class="ig">${icons}</span>` : ""}</button>`;
+  }
+  const dayHtml = st.pday ? groups(st.pday).map(({ c, rows, tot }) => `<section class="day-group"><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(tot)}</span>` : ""}${rows.length ? `<small>${rows.length}</small>` : ""}</h4>${rows.map((x) => {
+      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img src="${esc(x.r.cover)}" alt="">` : `<span class="noc"></span>`}<div class="grow"><b>${esc(x.r.title)}</b><small>${sessionsText(x.ss)}${byBookMins(x)}</small></div></div>`;
+      const j = x.j, mins = j.minutes ? fmtMin(j.minutes) : "", note = c.kind === "note" && !j.what;
+      const main = j.what || mins || c.name, sub = j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
+      return `<div class="day-item">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(j.text || "")}</small>` : `<b>${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}`}${j.photos?.length ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}</div></div>`;
+    }).join("")}</section>`).join("") : "";
+  return `<div class="port-wrap pf-nb"><div class="port-cal">
+    <div class="cal-head"><button type="button" class="cal-nav" data-act="pmon" data-m="${prevM}" ${prevM < firstM ? "disabled" : ""} aria-label="이전 달">‹</button><b>${y}년 ${m}월</b><button type="button" class="cal-nav" data-act="pmon" data-m="${nextM}" ${nextM > now.slice(0, 7) ? "disabled" : ""} aria-label="다음 달">›</button></div>
+    <div class="cal-week"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+    <div class="cal-grid">${cells}</div>
+    <p class="cal-legend">${inM.length ? `이번 달 <b>${inM.length}</b>일 기록했어요` : "이 달에는 기록이 없어요"}</p></div>
+    <section class="day-inline">${st.pday ? `<h3 class="di-title">${prettyDay(st.pday)}</h3><div class="day-list">${dayHtml}</div>` : `<p class="di-empty">날짜를 눌러 그날 기록을 봐요</p>`}</section></div>`;
 }
+const byBookMins = (x) => (x.mins ? ` · ${fmtMin(x.mins)}` : "");
 function paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n) {
   if (!st.tab) st.tab = blTabDefault(st, kl);
   const t = st.tab, gbN = st.gb ? st.gb.filter((g) => !g.parent_id).length : "";
@@ -3822,7 +3860,7 @@ function paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n) {
       <button type="button" class="follow-btn${nb ? " on" : ""}" data-act="follow">${nb ? (followers.has(st.uid) ? "♥ 서로 이웃" : "이웃 ✓") : followers.has(st.uid) ? "＋ 서로 이웃 추가" : "＋ 이웃 추가"}</button></div>
     <div class="bl-tabs" role="tablist">${tab("gb", "message-circle", "방명록", gbN)}${tab("pf", "calendar", "포트폴리오")}${tab("sh", "bookshelf", "책장")}${tab("bl", "notebook", "블로그", st.list.length)}</div>
     <div class="bl-pane">${pane}</div></div>`;
-  fillTopicImgs(root);
+  fillTopicImgs(root); fillPhotoRows(root).catch(() => {});
   if (!st.gb) loadGuest(st).then(() => { const s = root.querySelector(".gb-sec"); if (s) s.innerHTML = gbPreview(st); const c = root.querySelector('.bl-tabs [data-t="gb"] span'); if (c) c.innerHTML = `방명록 <small>${st.gb ? st.gb.filter((g) => !g.parent_id).length : ""}</small>`; });
 }
 
@@ -3958,7 +3996,7 @@ async function blogAct(e, st, root) {
   else if (a === "kidpick") { st.kid = b.dataset.k; st.pm = st.pday = null; paintBlog(root, st); }
   else if (a === "btab") { st.tab = b.dataset.t; paintBlog(root, st); }
   else if (a === "pday") { st.pday = b.dataset.d; paintBlog(root, st); }
-  else if (a === "pmon") { if (b.dataset.m) { st.pm = b.dataset.m; st.pday = null; paintBlog(root, st); } }
+  else if (a === "pmon") { if (b.dataset.m && !b.disabled) { st.pm = b.dataset.m; st.pday = null; paintBlog(root, st); } }
   else if (a === "kidport") {
     const { data } = st;
     for (const id of ["topicsPage", "postView", "blogView", "momPage"]) if ($(id).open) $(id).close();
