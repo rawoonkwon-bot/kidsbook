@@ -1,7 +1,7 @@
 // 로그인(이메일)과 기록 동기화 — Supabase
 // 기록은 휴대폰(localStorage)에 먼저 저장하고, 로그인돼 있으면 잠시 뒤 계정(userdata 표)에 올림
 const LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm";
-const KEYS = { kids: "kbc:kids:v1", cats: "kbc:cats:v1", records: "kbc:records:v1", journal: "kbc:journal:v1" };
+const KEYS = { kids: "kbc:kids:v1", cats: "kbc:cats:v1", records: "kbc:records:v1", journal: "kbc:journal:v1", wish: "kbc:wish:v1" };
 const SYNCED = new Set(Object.values(KEYS));
 const CFG = "kbc:sbcfg", SUSER = "kbc:syncUser", SAT = "kbc:syncedAt", DIRTY = "kbc:dirty", EMAIL = "kbc:email", SNAP = "kbc:syncSnap";
 
@@ -27,13 +27,14 @@ async function client() {
 
 // ---------- 휴대폰 기록 읽기 / 쓰기 ----------
 function readLocal() {
-  return { kids: readJSON(KEYS.kids, []), cats: readJSON(KEYS.cats, null), records: readJSON(KEYS.records, []), journal: readJSON(KEYS.journal, []) };
+  return { kids: readJSON(KEYS.kids, []), cats: readJSON(KEYS.cats, null), records: readJSON(KEYS.records, []), journal: readJSON(KEYS.journal, []), wish: readJSON(KEYS.wish, []) };
 }
 function writeLocal(d) {
   localStorage.setItem(KEYS.kids, JSON.stringify(d.kids || []));
   if (d.cats) localStorage.setItem(KEYS.cats, JSON.stringify(d.cats)); else localStorage.removeItem(KEYS.cats);
   localStorage.setItem(KEYS.records, JSON.stringify(d.records || []));
   localStorage.setItem(KEYS.journal, JSON.stringify(d.journal || []));
+  localStorage.setItem(KEYS.wish, JSON.stringify(d.wish || []));
 }
 // '나만보기'(비밀 메모)는 공개 기록(userdata)에 넣지 않고, 나만 읽을 수 있는 userprivate 표에 따로 저장
 const isSecret = (j) => j.cat === "secret";
@@ -41,14 +42,16 @@ const isSecret = (j) => j.cat === "secret";
 const withSecrets = (d, priv) => {
   const lv = priv?.data?.levels || {};
   return { ...(d || {}), records: ((d || {}).records || []).map((r) => (lv[r.id] ? { ...r, srcLevel: lv[r.id] } : r)),
-    journal: [...((d || {}).journal || []).filter((j) => !isSecret(j)), ...((priv?.data?.journal) || [])] };
+    journal: [...((d || {}).journal || []).filter((j) => !isSecret(j)), ...((priv?.data?.journal) || [])],
+    wish: priv?.data?.wish || [] }; // 나중에 볼 책: 나만 보는 표에만
 };
 const hasData = (d) => (d.kids?.length || 0) + (d.records?.length || 0) + (d.journal?.length || 0) > 0;
 
 // 두 기록 합치기 (같은 자녀·같은 책·같은 날 기록은 한 번만)
 function mergeData(base, extra) {
   const out = { kids: [...(base.kids || [])], cats: base.cats ? [...base.cats] : extra.cats || null,
-    records: (base.records || []).map((r) => ({ ...r, sessions: [...(r.sessions || [])] })), journal: [...(base.journal || [])] };
+    records: (base.records || []).map((r) => ({ ...r, sessions: [...(r.sessions || [])] })), journal: [...(base.journal || [])],
+    wish: [...(base.wish || []), ...(extra.wish || []).filter((w) => !(base.wish || []).some((x) => x.id === w.id))] };
   const kidMap = {};
   for (const k of extra.kids || []) {
     const same = out.kids.find((x) => x.id === k.id) || out.kids.find((x) => x.nick === k.nick);
@@ -80,7 +83,7 @@ function mergeData(base, extra) {
 // 이 기기에서 바뀐 것 · 다른 기기에서 바뀐 것 · 지운 것을 구분해서 합침 (다른 기기 기록을 덮어쓰지 않게)
 const fp = (x) => { const t = JSON.stringify(x ?? null); let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + t.length.toString(36); };
 const idMap = (list) => Object.fromEntries((list || []).filter((x) => x && x.id != null).map((x) => [x.id, fp(x)]));
-const snapOf = (d) => ({ kd: idMap(d.kids), cats: fp(d.cats || null), rec: idMap(d.records), jr: idMap(d.journal) });
+const snapOf = (d) => ({ kd: idMap(d.kids), cats: fp(d.cats || null), rec: idMap(d.records), jr: idMap(d.journal), ws: idMap(d.wish) });
 const readSnap = () => readJSON(SNAP, null);
 const saveSnap = (d) => { try { localStorage.setItem(SNAP, JSON.stringify(snapOf(d))); } catch { /* 저장 공간이 모자라면 다음에 */ } };
 function pick3(L = [], R = [], S) {
@@ -104,7 +107,8 @@ function merge3(local, remote, S) {
   const kids = pick3(local.kids, remote.kids, S?.kd);
   const cats = S && fp(local.cats || null) === S.cats ? remote.cats || null : local.cats || remote.cats || null;
   const records = pick3(local.records, remote.records, S?.rec), journal = pick3(local.journal, remote.journal, S?.jr);
-  return { kids, cats, records, journal };
+  const wish = S && !S.ws && !(local.wish || []).length ? remote.wish || [] : pick3(local.wish, remote.wish, S?.ws);
+  return { kids, cats, records, journal, wish };
 }
 // 계정 기록이 이 기기에 들어오면 화면도 다시 그리도록 앱에 알림
 const remoteFns = new Set();
@@ -133,7 +137,8 @@ async function pushNow() {
     }
     const local = readLocal();
     const secrets = (local.journal || []).filter(isSecret);
-    const pub = { ...local, records: (local.records || []).map(({ srcLevel, ...r }) => r), journal: (local.journal || []).filter((j) => !isSecret(j)) };
+    const { wish = [], ...rest } = local;
+    const pub = { ...rest, records: (local.records || []).map(({ srcLevel, ...r }) => r), journal: (local.journal || []).filter((j) => !isSecret(j)) };
     const levels = Object.fromEntries((local.records || []).filter((r) => r.srcLevel).map((r) => [r.id, String(r.srcLevel).slice(0, 12)]));
     let res;
     if (sat) {
@@ -150,7 +155,7 @@ async function pushNow() {
       if (error) { if (error.code === "23505") continue; throw error; } // 그 사이 다른 기기가 처음 저장함
       res = data;
     }
-    const { error: e2 } = await sb.from("userprivate").upsert({ user_id: user.id, data: { journal: secrets, ...(Object.keys(levels).length ? { levels } : {}) } }, { onConflict: "user_id" });
+    const { error: e2 } = await sb.from("userprivate").upsert({ user_id: user.id, data: { journal: secrets, wish, ...(Object.keys(levels).length ? { levels } : {}) } }, { onConflict: "user_id" });
     if (e2) throw e2;
     localStorage.setItem(SAT, res.updated_at);
     saveSnap(local);

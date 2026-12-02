@@ -68,7 +68,7 @@
       </div>
 
       <div id="snWrap" hidden>
-        <div class="pop-head sn-head"><h3 class="sec-title">바나나그램</h3><button type="button" class="sn-plus" id="snAdd" aria-label="바나나그램 쓰기" title="바나나그램 쓰기"><span data-ico="plus"></span></button><span class="grow"></span><button type="button" class="link-btn hn-more" id="snMore">더 보기 ›</button></div>
+        <div class="pop-head sn-head"><h3 class="sec-title">바나나그램</h3><button type="button" class="sn-plus" id="snAdd" aria-label="바나나그램 쓰기" title="바나나그램 쓰기"><span data-ico="camera"></span></button><span class="grow"></span><button type="button" class="link-btn hn-more" id="snMore">더 보기 ›</button></div>
         <div class="sn-row" id="snRow"></div>
       </div>
 
@@ -94,6 +94,10 @@
         <h3 class="sec-title">📚 내 책장</h3>
         <span class="shelf-tools"><button type="button" class="bulk-open" id="bulkOpen">골라서 지우기</button><select id="monthFilter" aria-label="월별 보기"></select></span>
       </div>
+      <section class="shelf-sec" id="wishSec" hidden>
+        <h4 class="shelf-title wish"><span data-ico="bookmark"></span>나중에 볼 책 <span id="countWish"></span></h4>
+        <ul class="shelf" id="shelfWish"></ul>
+      </section>
       <section class="shelf-sec">
         <h4 class="shelf-title ko"><span data-ico="book"></span>한글책 <span id="countKo"></span></h4>
         <ul class="shelf" id="shelfKo"></ul>
@@ -281,6 +285,7 @@
       <div class="s-rates" id="sRates" hidden></div>
       <button type="button" class="sr-more bp-go" id="sPageBtn" hidden>📖 책 페이지 보기 · 친구들 별점과 한줄평 ›</button>
       <p class="s-note" id="sNote"></p>
+      <button type="button" class="wish-btn s-wish" id="sWish" hidden></button>
       <button class="btn lime big" value="ok" id="sOk">확인</button>
       <p class="timing" id="sTiming"></p>
     </form>
@@ -543,7 +548,7 @@
     <div class="page-in bp-in">
       <div class="page-top"><button type="button" class="x-btn" id="bpClose" aria-label="닫기">‹</button><b>책</b><span></span></div>
       <div class="bp-card bp-head"><img id="bpCover" alt="" /><div class="bp-info"><h3 id="bpTitle"></h3><p id="bpMeta"></p><span class="r-ser" id="bpSer" hidden></span><div class="bp-avg" id="bpAvg"></div></div></div>
-      <button type="button" class="btn dark" id="bpRec">📖 기록하기</button>
+      <div class="bp-acts"><button type="button" class="btn dark" id="bpRec">📖 기록하기</button><button type="button" class="wish-btn" id="bpWish" hidden></button></div>
       <div class="bp-card bp-peek" id="bpPeek" hidden></div>
       <div class="s-snu bp-card" id="bpList" hidden></div>
       <div class="bp-card" id="bpDist"></div>

@@ -328,6 +328,16 @@ function render() {
     months.map((m) => `<option value="${m}">${m.replace("-", "년 ")}월 (${records.filter((r) => inMonth(r, m)).length})</option>`).join("");
   filter.value = months.includes(cur) || cur === "home" ? cur : "all";
   const list = filter.value === "all" ? records : filter.value === "home" ? records.filter((r) => r.home) : records.filter((r) => inMonth(r, filter.value));
+  // 나중에 볼 책: 기록을 시작한 책은 저절로 빠짐
+  {
+    let all = wishAll();
+    const done = (w) => w.kid === (activeKid || null) && (w.isbn ? records.some((r) => r.isbn === w.isbn) : records.some((r) => r.title === w.title));
+    if (!PEEK && all.some(done)) { all = all.filter((w) => !done(w)); store.setItem(WISH_KEY, JSON.stringify(all)); }
+    const mine = PEEK ? [] : all.filter((w) => w.kid === (activeKid || null));
+    $("wishSec").hidden = !mine.length;
+    $("countWish").textContent = `${mine.length}권`;
+    $("shelfWish").innerHTML = mine.map((w) => `<li data-w="${esc(w.id)}" tabindex="0" role="button" title="${esc(w.title)}" aria-label="${esc(w.title)} · 나중에 볼 책">${imgOr(w.cover, w.title, "cover")}<span class="wish-badge" aria-hidden="true"></span></li>`).join("");
+  }
   for (const [key, suffix] of [["ko", "Ko"], ["en", "En"], ["focus", "Fo"]]) {
     const items = list.filter((r) => shelfOf(r) === key).sort(byLastDay);
     // 칸마다 두 줄(8권)만 먼저 보여 주고 나머지는 「더 보기」로
@@ -408,6 +418,11 @@ $("spPages").addEventListener("click", (e) => {
 });
 $("spList").addEventListener("click", (e) => { const i = e.target.closest("[data-id]")?.dataset.id; if (i) openView(i); });
 $("spList").addEventListener("keydown", (e) => { if (e.key === "Enter") { const i = e.target.closest("[data-id]")?.dataset.id; if (i) openView(i); } });
+{
+  const openWish = (e) => { const id = e.target.closest("[data-w]")?.dataset.w; const w = id && wishAll().find((x) => x.id === id); if (w) openBookInfo(w.isbn, w.title, w.authors, w.cover); };
+  $("shelfWish").addEventListener("click", openWish);
+  $("shelfWish").addEventListener("keydown", (e) => { if (e.key === "Enter") openWish(e); });
+}
 for (const id of ["shelfKo", "shelfEn", "shelfFo", "reading"]) {
   const pick = (e) => e.target.closest("[data-id]")?.dataset.id;
   $(id).addEventListener("click", (e) => { const i = pick(e); if (i) openView(i); });
@@ -594,6 +609,8 @@ async function openSheet(isbn, scanInfo, opts = {}) {
     $("sMine").classList.add("link");
     $("sOk").textContent = "읽은 책으로 기록하기";
   }
+  paintWishBtn($("sWish"), { isbn, title: ex0?.title || b.title || "", authors: ex0?.authors || (b.authors || []).join(", "), cover: ex0?.cover || b.cover || "" });
+  if (existing || foRec) $("sWish").hidden = true;
 }
 $("sDesc").addEventListener("click", () => $("sDesc").classList.toggle("open"));
 $("sSelf").addEventListener("click", () => $("scanSheet").close("self"));
@@ -1115,6 +1132,8 @@ function bpPaintHead() {
   const ex = !PEEK && bpNow.isbn ? recsOf(bpNow.isbn).read : null;
   $("bpRec").hidden = !!PEEK || !bpNow.isbn || bpNow.fromView;
   $("bpRec").textContent = ex ? (ex.done ? "📖 다시 읽기 · 기록 보기" : "📖 이어서 기록하기") : "📖 기록하기";
+  paintWishBtn($("bpWish"), { isbn: bpNow.isbn, title, authors: au || "", cover: r?.cover || b.cover || bpNow.cover || "" });
+  if (bpNow.fromView || bpNow.peekRec) $("bpWish").hidden = !!bpNow.fromView || (!!PEEK);
   const desc = b.description || r?.description || "";
   $("bpDescBox").hidden = !desc; $("bpDesc").textContent = desc; $("bpDesc").classList.remove("open");
 }
@@ -1176,6 +1195,8 @@ $("bpNotes").addEventListener("click", (e) => {
   const m = e.target.closest(".sr-mom[data-u]"); if (!m) return;
   $("bookPage").close(); openMom(m.dataset.u);
 });
+$("bpWish").addEventListener("click", () => { const el = $("bpWish"); if (el._info) { wishToggle(el._info); paintWishBtn(el, el._info); } });
+$("sWish").addEventListener("click", () => { const el = $("sWish"); if (el._info) { wishToggle(el._info); paintWishBtn(el, el._info); } });
 $("bpRec").addEventListener("click", () => {
   if (!bpNow?.isbn) return;
   const isbn = bpNow.isbn, fromSheet = bpNow.fromSheet;
@@ -1313,6 +1334,29 @@ $("viewDialog").addEventListener("close", () => {
 
 // ---------- 포트폴리오 (캘린더 + 날짜별 기록) ----------
 const JOURNAL_KEY = "kbc:journal:v1";
+// 나중에 볼 책 (아이마다 따로 · 나만 보기): { id, kid, isbn, title, authors, cover, at }
+const WISH_KEY = "kbc:wish:v1";
+const wishAll = () => readJSON(WISH_KEY, []);
+const wishKey = (isbn, title) => (isbn ? `i:${isbn}` : `t:${String(title || "").replace(/\s+/g, "").toLowerCase()}`);
+const wishOf = (isbn, title) => wishAll().find((w) => w.kid === (activeKid || null) && wishKey(w.isbn, w.title) === wishKey(isbn, title));
+function wishToggle(info) {
+  if (PEEK) return false;
+  const all = wishAll(), have = wishOf(info.isbn, info.title);
+  const next = have ? all.filter((w) => w.id !== have.id)
+    : [{ id: crypto.randomUUID?.() || String(Date.now()), kid: activeKid || null, isbn: info.isbn || "", title: info.title || "", authors: info.authors || "", cover: info.cover || "", at: Date.now() }, ...all];
+  store.setItem(WISH_KEY, JSON.stringify(next));
+  toast(have ? "나중에 볼 책에서 뺐어요" : "나중에 볼 책에 담았어요 🔖");
+  render();
+  return !have;
+}
+function paintWishBtn(el, info) {
+  const show = !PEEK && !!(info.isbn || info.title) && !recsOf(info.isbn || "").read && !(info.isbn ? false : records.some((r) => r.title === info.title));
+  el.hidden = !show; if (!show) return;
+  el._info = info;
+  const on = !!wishOf(info.isbn, info.title);
+  el.classList.toggle("on", on);
+  el.innerHTML = `${ico("bookmark")}${on ? "담았어요 ✓" : "나중에 볼 책"}`;
+}
 let allJournal = readJSON(JOURNAL_KEY, []);
 let journal = [];
 const viewJournal = () => { journal = allJournal.filter(mineNow); };

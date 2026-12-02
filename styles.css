@@ -2155,3 +2155,24 @@ body.peek .ed-pill.own { display: none !important; }
 .bl-pill.g { background: var(--forest, #2F5D3A); color: #fff; }
 .bl-pill:active { transform: scale(.97); }
 @media (min-width: 900px) { .hn-sm .nb-face { width: 54px; } .sn-card, .sn-im { width: 120px; } .sn-im { height: 120px; } }
+
+/* v195: 제목 줄 높이 맞춤 · 카메라 동그라미 · 공개 단추 한 줄 */
+#hnWrap > .pop-head, .sn-head { margin: 26px 0 10px; align-items: center; }
+#hnWrap > .pop-head .sec-title, .sn-head .sec-title { margin: 0; line-height: 1.3; }
+.hn-more { padding: 4px 0 4px 8px; line-height: 1.3; }
+.sn-plus { width: 30px; height: 30px; }
+.sn-plus .ico { width: 17px; height: 17px; stroke-width: 2; }
+.se-foot .seg button { flex: none; white-space: nowrap; padding: 8px 14px; }
+
+/* 나중에 볼 책 (v195) */
+.shelf-title.wish { background: #FBE4EC; color: #A03A62; }
+.shelf-title .ico { width: 16px; height: 16px; vertical-align: -3px; margin-right: 3px; }
+#shelfWish li { position: relative; }
+.wish-badge { position: absolute; top: 0; right: 8px; width: 14px; height: 20px; background: #C2557A; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%); }
+.bp-acts { display: flex; gap: 8px; }
+.bp-acts .btn { flex: 1; }
+.wish-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 1.5px solid var(--forest, #2F5D3A); background: var(--card, #FBF9F4); color: var(--forest-d, #1F3D27); border-radius: 14px; padding: 12px 14px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.wish-btn .ico { width: 18px; height: 18px; }
+.wish-btn.on { background: #FBE4EC; border-color: #C2557A; color: #A03A62; }
+.bp-acts .wish-btn { flex: 1; }
+.s-wish { width: 100%; margin: 4px 0 8px; }
