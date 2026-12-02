@@ -62,6 +62,8 @@
         </button>
       </div>
 
+      <button type="button" class="ct-home" id="ctCard"><span class="ct-line" aria-hidden="true"><i></i><i></i><i class="on"></i><i></i><i></i><i></i></span><span class="ct-ht"><b>고전 시간여행</b><small>시대로 읽는 세계문학 176권 · 고대부터 오늘까지</small></span><span class="ct-go" aria-hidden="true">›</span></button>
+
       <div id="hnWrap" hidden>
         <div class="pop-head"><h3 class="sec-title">요즘 책 읽는 집</h3><button type="button" class="link-btn hn-more" id="hnMore">친구 더 찾기 ›</button></div>
         <div class="nb-row hn-sm" id="hnRow"></div>
@@ -550,11 +552,20 @@
       <div class="bp-card bp-head"><img id="bpCover" alt="" /><div class="bp-info"><h3 id="bpTitle"></h3><p id="bpMeta"></p><span class="r-ser" id="bpSer" hidden></span><div class="bp-avg" id="bpAvg"></div></div></div>
       <div class="bp-acts"><button type="button" class="btn dark" id="bpRec">📖 기록하기</button><button type="button" class="wish-btn" id="bpWish" hidden></button></div>
       <div class="bp-card bp-peek" id="bpPeek" hidden></div>
+      <button type="button" class="bp-card ct-bp" id="bpEra" hidden></button>
       <div class="s-snu bp-card" id="bpList" hidden></div>
       <div class="bp-card" id="bpDist"></div>
       <div class="bp-card" id="bpNotes"></div>
       <div class="ser-box" id="bpSeries" hidden></div>
       <div class="bp-card" id="bpDescBox" hidden><h4>책 소개</h4><p class="bp-desc" id="bpDesc"></p></div>
+    </div>
+  </dialog>
+
+  <dialog id="ctPage" class="page">
+    <div class="page-in ct-in">
+      <div class="page-top"><button type="button" class="x-btn" id="ctClose" aria-label="닫기">‹</button><b>고전 시간여행</b><span></span></div>
+      <p class="ct-sub muted">민음사 세계문학전집을 이야기의 시대 배경 순서로 · 설명은 참고용이에요</p>
+      <div id="ctBody"></div>
     </div>
   </dialog>
 

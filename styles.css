@@ -2199,3 +2199,79 @@ body.peek .ed-pill.own { display: none !important; }
 .sg-dots i.on { background: var(--forest, #2F5D3A); }
 .sg-text { white-space: pre-line; font-size: 16px; line-height: 1.65; margin: 0; }
 @media (min-width: 900px) { .bg-sq { width: 140px; height: 140px; } .bl-main .bg-blog { margin-top: 0; } }
+
+/* v197: 블로그 글 제목 아래 여백 · 컴퓨터에서 바나나그램 사진 크기 제한 · 글쓰기 '올리기' 줄 위에 붙이기 */
+#blogView .post h2 { margin-bottom: 18px; }
+#blogEdit .page-top, #postEdit .page-top { position: sticky; top: 0; z-index: 6; background: var(--bg); margin: -14px -20px 0; padding: 14px 20px 10px; }
+@media (min-width: 900px) {
+  #blogView .post h2 { margin-bottom: 24px; }
+  #blogView .sg-car, #blogView .sg-text { max-width: 520px; margin-left: auto; margin-right: auto; }
+}
+
+/* ===== 고전 시간여행 (v197) ===== */
+.ct-home { width: 100%; display: flex; align-items: center; gap: 14px; border: 0; cursor: pointer; text-align: left; background: var(--card); border-radius: 18px; padding: 14px 16px; margin: 18px 0 6px; box-shadow: var(--raise); color: var(--ink); font: inherit; }
+.ct-line { flex: none; position: relative; display: flex; gap: 7px; align-items: center; padding: 0 2px; }
+.ct-line::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: var(--sage-l); }
+.ct-line i { position: relative; width: 9px; height: 9px; border-radius: 50%; background: var(--card); border: 2px solid var(--sage); }
+.ct-line i.on { width: 13px; height: 13px; border: 4px solid var(--forest); box-sizing: border-box; }
+.ct-ht { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ct-ht b { font-size: 16px; } .ct-ht small { font-size: 12.5px; color: var(--muted); }
+.ct-go { font-size: 22px; color: var(--forest); }
+#ctPage .page-top, #ctPage .ct-sub { max-width: 600px; }
+.ct-sub { margin: -6px 0 0; font-size: 12.5px; }
+.ct-wrap { display: flex; flex-direction: column; gap: 14px; }
+.ct-nav { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; background: var(--card); border-radius: 18px; padding: 12px 10px; box-shadow: var(--raise); position: relative; }
+.ct-nav::-webkit-scrollbar { display: none; }
+.ct-nav button { flex: none; border: 0; background: transparent; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 4px 6px; border-radius: 12px; min-width: 76px; text-align: left; font: inherit; color: var(--ink); }
+.ct-nav button i { width: 16px; height: 16px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--sage); background: var(--card); }
+.ct-nav button.on { background: var(--sage-l); } .ct-nav button.on i { border: 5px solid var(--forest); }
+.ct-nav button.kr { margin-left: 10px; border-left: 2px dashed var(--line); padding-left: 12px; border-radius: 0 12px 12px 0; }
+.ct-nav b { font-size: 13px; display: block; } .ct-nav small { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.ct-nav button.on b { font-weight: 800; }
+.ct-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ct-intro { background: var(--card); border-radius: 18px; padding: 16px 18px; box-shadow: var(--raise); display: flex; flex-wrap: wrap; gap: 12px 24px; }
+.ct-i1 { flex: 1 1 260px; min-width: 0; }
+.ct-i1 small { font-size: 12px; font-weight: 700; color: var(--forest); }
+.ct-i1 h2 { margin: 2px 0 6px; font-size: 20px; } .ct-i1 p { margin: 0; font-size: 14px; line-height: 1.65; }
+.ct-i1 .ct-q { margin-top: 10px; background: var(--sage-l); border-radius: 12px; padding: 8px 11px; font-size: 13px; line-height: 1.5; }
+.ct-ev { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.45; }
+.ct-ev p { margin: 0; display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 6px; }
+.ct-ev em { font-style: normal; font-weight: 700; color: var(--forest); }
+.ct-more { flex: 1 1 100%; font-size: 13.5px; line-height: 1.6; } .ct-more summary { cursor: pointer; font-weight: 700; color: var(--forest); } .ct-more p { margin: 6px 0 0; }
+.ct-fl { display: flex; flex-wrap: wrap; gap: 6px; }
+.ct-fl button { height: 36px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-family: inherit; font-size: 13px; font-weight: 500; color: var(--ink); cursor: pointer; }
+.ct-fl button.on { background: var(--forest); border-color: var(--forest); color: var(--card); font-weight: 700; }
+.ct-fl small { opacity: .75; }
+.ct-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.ct-card { border: 2px solid transparent; background: var(--card); border-radius: 16px; padding: 12px; box-shadow: var(--raise); display: flex; flex-direction: column; gap: 7px; text-align: left; cursor: pointer; font: inherit; color: var(--ink); }
+.ct-card.on { border-color: var(--forest); }
+.ct-ch { display: flex; gap: 10px; align-items: flex-start; }
+.ct-cv { flex: none; width: 46px; height: 66px; border-radius: 4px 8px 8px 4px; box-shadow: inset 5px 0 0 rgba(0,0,0,.18); display: flex; align-items: flex-end; padding: 5px 4px 5px 8px; box-sizing: border-box; overflow: hidden; }
+.ct-cv span { font-size: 9px; line-height: 1.2; font-weight: 700; color: #FBF9F4; word-break: keep-all; }
+.ct-cv.big { width: 76px; height: 108px; } .ct-cv.big span { font-size: 12px; }
+.ct-tt { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .ct-tt b { font-size: 14.5px; line-height: 1.3; } .ct-tt small { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+.ct-tags { display: flex; flex-wrap: wrap; gap: 4px; } .ct-tags:empty { display: none; }
+.ct-tags i { font-style: normal; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
+.t-mid { background: var(--sage-l); color: var(--forest-d); } .t-sch { background: #F6E7B8; color: #5A4300; } .t-read { background: var(--forest); color: var(--card); }
+.ct-tip { font-size: 12.5px; line-height: 1.5; background: var(--bg); border-radius: 10px; padding: 7px 9px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ct-side { display: none; background: var(--card); border-radius: 18px; padding: 16px 18px; box-shadow: var(--raise); flex-direction: column; gap: 12px; }
+.ct-wrap.has-sel .ct-side { display: flex; } .ct-wrap.has-sel .ct-main, .ct-wrap.has-sel .ct-nav { display: none; }
+.ct-back { align-self: flex-start; font-weight: 700; }
+.ct-dh { display: flex; gap: 14px; align-items: flex-end; } .ct-dh h2 { margin: 0 0 4px; font-size: 20px; line-height: 1.25; } .ct-dh small { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+.ct-sec { font-size: 14px; line-height: 1.7; } .ct-sec p { margin: 4px 0 0; } .ct-sec > small { font-size: 12px; font-weight: 700; color: var(--forest); }
+.ct-know { background: #FFF6D6; border: 2px dashed #E8B923; border-radius: 14px; padding: 10px 13px; }
+.ct-oth b i { font-style: normal; font-size: 11px; color: #3E5C7A; background: #E3EAF1; padding: 2px 8px; border-radius: 999px; margin-left: 4px; vertical-align: 1px; }
+.ct-pair { padding: 0; font: inherit; font-weight: 700; color: var(--forest); text-decoration: underline; text-underline-offset: 3px; }
+.ct-pick { display: none; }
+.ct-bp { width: 100%; border: 0; cursor: pointer; text-align: left; font: inherit; color: var(--ink); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.ct-bp b { font-size: 14px; } .ct-bp span { font-size: 12.5px; color: var(--muted); } .ct-bp em { font-style: normal; margin-left: auto; font-weight: 700; color: var(--forest); font-size: 13px; }
+@media (min-width: 900px) {
+  #ctPage .page-in { max-width: 1240px; }
+  .ct-wrap { display: grid; grid-template-columns: 200px minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+  .ct-nav { flex-direction: column; overflow: visible; padding: 14px 10px; }
+  .ct-nav button { flex-direction: row; align-items: center; gap: 10px; min-width: 0; width: 100%; min-height: 44px; }
+  .ct-nav button.kr { margin: 10px 0 0; border-left: 0; border-top: 2px dashed var(--line); padding-left: 6px; padding-top: 10px; border-radius: 12px; }
+  .ct-wrap.has-sel .ct-main, .ct-wrap.has-sel .ct-nav { display: flex; }
+  .ct-side { display: flex; position: sticky; top: 70px; max-height: calc(100dvh - 90px); overflow-y: auto; }
+  .ct-back { display: none; } .ct-pick { display: block; margin: 0; font-size: 13.5px; line-height: 1.6; }
+}

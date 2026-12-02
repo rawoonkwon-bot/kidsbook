@@ -214,6 +214,9 @@ const stampList = (sh) => readRecs().filter((r) => !sh || shelfOf(r) === sh).fla
 let toastTimer;
 function toast(msg, ms = 2400) {
   const t = $("toast");
+  // 열린 창(dialog)이 있으면 그 안으로 옮겨서 창 뒤에 가려지지 않게 (v197)
+  const host = [...document.querySelectorAll("dialog[open]")].pop() || document.body;
+  if (t.parentNode !== host) host.append(t);
   t.textContent = msg; t.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (t.hidden = true), ms);
@@ -1154,7 +1157,7 @@ async function openBookPage(isbn, opts = {}) {
   if (opts.snu != null) paintSnu(opts.snu, $("bpList"));
   if (opts.us != null) paintUs(opts.us, $("bpList"));
   $("bpAvg").innerHTML = ""; $("bpDist").innerHTML = `<small class="muted">별점을 불러오는 중…</small>`; $("bpNotes").innerHTML = ""; $("bpNotes").hidden = true;
-  $("bpSeries").hidden = true;
+  $("bpSeries").hidden = true; $("bpEra").hidden = true;
   if (!$("bookPage").open) $("bookPage").showModal();
   $("bookPage").scrollTop = 0;
   bpLoadRates();
@@ -1168,6 +1171,7 @@ async function openBookPage(isbn, opts = {}) {
   }
   const ser = bpNow.peekRec?.series || bpNow.book?.series;
   if (ser) paintSeries($("bpSeries"), ser, bpNow.isbn, $("bpTitle").textContent);
+  ctBookLink();
 }
 async function bpLoadRates() {
   const now = bpNow, title = $("bpTitle").textContent === "책 정보" ? now.title : now.peekRec?.title || now.book?.title || now.title;
@@ -5701,3 +5705,90 @@ document.addEventListener("click", async (e) => {
     box.remove(); toast("고쳤어요");
   } catch { save.disabled = false; toast("고치지 못했어요. 인터넷 연결을 확인해 주세요"); }
 });
+
+// ---------- 고전 시간여행: 민음사 세계문학전집을 이야기의 시대 배경으로 (v197) ----------
+let ctData = null;
+const ct = { era: "w2", f: "", sel: null };
+const ctLoad = () => ctData ? Promise.resolve(ctData) : import("./era.js").then((m) => (ctData = { eras: m.ERAS, books: m.ERA_BOOKS }));
+const ctNorm = (s) => String(s || "").replace(/[\s·,.:「」『』<>()\[\]-]/g, "").toLowerCase();
+const ctRead = (b) => { const n = ctNorm(b.t); return n.length > 1 && records.some((r) => { const m = ctNorm(r.title); return m === n || (m.startsWith(n) && m.length - n.length < 12); }); };
+const CT_COLORS = ["#8A4B3C", "#3E5C7A", "#5B3A4A", "#4F6B4A", "#7A5C3E", "#2E4A5A", "#6B4F7A", "#5E6B3A", "#7A2E2E", "#3A5E5A"];
+const ctColor = (t) => CT_COLORS[[...String(t)].reduce((a, c) => a + c.charCodeAt(0), 0) % CT_COLORS.length];
+const ctCover = (b, cls) => `<span class="${cls}" style="background:${ctColor(b.t)}" aria-hidden="true"><span>${esc(b.t)}</span></span>`;
+async function openCt(opts = {}) {
+  if (opts.era) ct.era = opts.era;
+  ct.sel = opts.book || null; ct.f = "";
+  if (!$("ctPage").open) $("ctPage").showModal();
+  $("ctBody").innerHTML = `<p class="muted" style="padding:20px 0">불러오는 중…</p>`;
+  try { await ctLoad(); } catch { $("ctBody").innerHTML = `<p class="muted" style="padding:20px 0">불러오지 못했어요. 인터넷 연결을 확인해 주세요</p>`; return; }
+  paintCt();
+  $("ctPage").scrollTop = 0;
+}
+function paintCt() {
+  const { eras, books } = ctData;
+  const e = eras.find((x) => x.id === ct.era) || eras[2];
+  const inEra = books.filter((b) => b.e === e.id);
+  const fl = { mid: (b) => b.mid, sch: (b) => !!b.sch, read: ctRead }[ct.f];
+  const list = fl ? inEra.filter(fl) : inEra;
+  const cnt = (f) => inEra.filter(f).length;
+  const chip = (f, label, n) => `<button type="button" data-ctf="${f}" class="${ct.f === f ? "on" : ""}">${label} <small>${n}</small></button>`;
+  const sel = ct.sel ? books.find((b) => b.t === ct.sel) : null;
+  const nav = eras.map((x) => `<button type="button" data-cte="${x.id}" class="${x.id === e.id ? "on" : ""}${x.korea && !eras[eras.indexOf(x) - 1]?.korea ? " kr" : ""}"><i aria-hidden="true"></i><span><b>${esc(x.short)}</b><small>${esc(x.yrs)} · ${books.filter((b) => b.e === x.id).length}권</small></span></button>`).join("");
+  const intro = `<section class="ct-intro"><div class="ct-i1"><small>${esc(e.yrs)}</small><h2>${esc(e.name)}</h2><p>${esc(e.intro)}</p>${e.q?.length ? `<p class="ct-q"><b>생각해 볼 질문</b> ${esc(e.q[0])}</p>` : ""}</div>
+    ${e.ev?.length ? `<div class="ct-ev"><b>무슨 일이 있었나</b>${e.ev.map(([y, t]) => `<p><em>${esc(y)}</em><span>${esc(t)}</span></p>`).join("")}</div>` : ""}
+    ${e.life ? `<details class="ct-more"><summary>사람들은 어떻게 살았나</summary><p>${esc(e.life)}</p>${e.motif ? `<p><b>이 시대 이야기에서 자주 보이는 것</b> ${esc(e.motif)}</p>` : ""}</details>` : ""}</section>`;
+  const cards = list.map((b) => `<button type="button" class="ct-card${sel && sel.t === b.t ? " on" : ""}" data-ctb="${esc(b.t)}">
+    <span class="ct-ch">${ctCover(b, "ct-cv")}<span class="ct-tt"><b>${esc(b.t)}</b><small>${esc(b.a)}${b.no ? ` · ${esc(b.no)}번` : ""}</small><small>${esc(b.set)}</small></span></span>
+    <span class="ct-tags">${b.mid ? `<i class="t-mid">중학생부터</i>` : ""}${b.sch ? `<i class="t-sch">외국 학교 추천</i>` : ""}${ctRead(b) ? `<i class="t-read">읽음</i>` : ""}</span>
+    ${b.tip ? `<span class="ct-tip">${esc(b.tip)}</span>` : ""}</button>`).join("") || `<p class="muted">이 조건에 맞는 책이 없어요</p>`;
+  const detail = sel ? `<button type="button" class="link-btn ct-back" data-ctback>‹ ${esc(e.short)} 책 목록</button>
+    <div class="ct-dh">${ctCover(sel, "ct-cv big")}<div><h2>${esc(sel.t)}</h2><small>${esc(sel.a)}${sel.no ? ` · 민음사 ${esc(sel.no)}번` : ""}</small>
+    <span class="ct-tags">${sel.mid ? `<i class="t-mid">중학생부터</i>` : ""}${sel.sch ? `<i class="t-sch">외국 학교 추천</i>` : ""}${ctRead(sel) ? `<i class="t-read">읽음</i>` : ""}</span></div></div>
+    <button type="button" class="wish-btn" id="ctWish" hidden></button>
+    <div class="ct-sec"><small>이야기 배경 · ${esc(sel.set)}</small><p>${esc(sel.story)}</p></div>
+    ${sel.tip ? `<div class="ct-sec ct-know"><b>💡 꼭 알고 읽기</b><p>${esc(sel.tip)}</p></div>` : ""}
+    ${sel.sch ? `<div class="ct-sec"><b>🎓 외국 학교에서</b><p>${esc(sel.sch)}</p></div>` : ""}
+    ${sel.pair ? `<div class="ct-sec"><b>📚 함께 읽기</b><p>${ctPairs(sel.pair)}</p></div>` : ""}
+    ${sel.oth ? `<div class="ct-sec ct-oth"><b>🌍 다른 시선 <i>더 깊이 읽기</i></b><p>${esc(sel.oth)}</p></div>` : ""}` : `<p class="ct-pick muted">책을 고르면 여기에 시대 배경과 꼭 알고 읽을 것이 보여요</p>`;
+  $("ctBody").innerHTML = `<div class="ct-wrap${sel ? " has-sel" : ""}"><nav class="ct-nav" aria-label="시대 고르기">${nav}</nav>
+    <div class="ct-main">${intro}<div class="ct-fl">${chip("", "전체", inEra.length)}${chip("mid", "중학생부터", cnt((b) => b.mid))}${chip("sch", "외국 학교 추천", cnt((b) => !!b.sch))}${chip("read", "우리 집이 읽은 책", cnt(ctRead))}</div><div class="ct-grid">${cards}</div></div>
+    <aside class="ct-side">${detail}</aside></div>`;
+  if (sel) paintWishBtn($("ctWish"), { isbn: "", title: sel.t, authors: sel.a, cover: "" });
+}
+// 함께 읽기: 책장에 있는 책이면 눌러서 그 책으로
+function ctPairs(s) {
+  return esc(s).replace(/『([^』]+)』/g, (m, t) => {
+    const b = ctData.books.find((x) => ctNorm(x.t) === ctNorm(t.replace(/&#39;|&quot;|&amp;/g, "")));
+    return b ? `<button type="button" class="link-btn ct-pair" data-ctb="${esc(b.t)}">『${t}』</button>` : m;
+  });
+}
+$("ctBody").addEventListener("click", (ev) => {
+  const t = ev.target;
+  const e = t.closest("[data-cte]"); if (e) { ct.era = e.dataset.cte; ct.sel = null; ct.f = ""; paintCt(); return; }
+  const f = t.closest("[data-ctf]"); if (f) { ct.f = f.dataset.ctf; paintCt(); return; }
+  if (t.closest("[data-ctback]")) { ct.sel = null; paintCt(); return; }
+  if (t.closest("#ctWish")) { const el = $("ctWish"); wishToggle(el._info); paintWishBtn(el, el._info); return; }
+  const b = t.closest("[data-ctb]");
+  if (b) {
+    const bk = ctData.books.find((x) => x.t === b.dataset.ctb); if (!bk) return;
+    ct.era = bk.e; ct.sel = bk.t; paintCt();
+    if (!matchMedia("(min-width: 900px)").matches) $("ctPage").scrollTop = 0;
+    else $("ctBody").querySelector(".ct-side")?.scrollIntoView({ block: "nearest" });
+  }
+});
+$("ctClose").addEventListener("click", () => $("ctPage").close());
+$("ctCard").addEventListener("click", () => openCt());
+// 책 페이지: 고전 시간여행에 있는 책이면 "이 책의 시대 보기"
+async function ctBookLink() {
+  const el = $("bpEra"); el.hidden = true;
+  const now = bpNow; if (!now) return;
+  try { await ctLoad(); } catch { return; }
+  if (bpNow !== now) return;
+  const n = ctNorm(now.book?.title || now.title || $("bpTitle").textContent);
+  const bk = n.length > 1 && ctData.books.find((b) => { const m = ctNorm(b.t); return m === n || (n.startsWith(m) && n.length - m.length < 12); });
+  if (!bk) return;
+  const e = ctData.eras.find((x) => x.id === bk.e);
+  el.innerHTML = `<b>고전 시간여행</b><span>${esc(e?.short || "")} · ${esc(bk.set)}</span><em>이 책의 시대 보기 ›</em>`;
+  el.dataset.t = bk.t; el.hidden = false;
+}
+$("bpEra").addEventListener("click", () => { const bk = ctData?.books.find((b) => b.t === $("bpEra").dataset.t); if (bk) openCt({ era: bk.e, book: bk.t }); });
