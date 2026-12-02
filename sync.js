@@ -67,7 +67,7 @@ function mergeData(base, extra) {
     if (!same) { out.records.push({ ...r, kid }); continue; }
     const have = new Set(same.sessions.map(sKey));
     for (const s of r.sessions || []) if (!have.has(sKey(s))) same.sessions.push(s);
-    for (const f of ["totalPages", "score", "note", "bonus", "category", "cover", "description", "home"]) if (!same[f] && r[f]) same[f] = r[f];
+    for (const f of ["totalPages", "score", "note", "bonus", "category", "cover", "description", "home", "ar"]) if (!same[f] && r[f]) same[f] = r[f];
     for (const f of r.finishes || []) if (!(same.finishes || []).some((x) => x.round === f.round)) same.finishes = [...(same.finishes || []), f];
     if (r.bonusRounds) same.bonusRounds = [...new Set([...(same.bonusRounds || []), ...r.bonusRounds])];
     if (!same.srcLevel && r.srcLevel) same.srcLevel = r.srcLevel;
@@ -368,6 +368,16 @@ export async function sharePages(b) {
   const c = await client();
   await c.rpc("share_book_pages", { p_isbn: b.isbn, p_title: b.title.slice(0, 200), p_authors: (b.authors || "").slice(0, 200),
     p_publisher: (b.publisher || "").slice(0, 100), p_cover: /^https:\/\//.test(b.cover || "") ? b.cover.slice(0, 500) : "", p_pages: b.pages });
+}
+// AR 지수: 회원이 적은 값 (가장 최근에 적은 값 하나)
+export async function bookAr(isbn) {
+  if (!/^\d{13}$/.test(isbn || "")) return null;
+  try { const c = await client(); const { data } = await c.from("book_ar").select("ar").eq("isbn", isbn).maybeSingle(); return data ? Number(data.ar) : null; } catch { return null; }
+}
+export async function setBookAr(isbn, ar) {
+  if (!user || !/^\d{13}$/.test(isbn || "") || !(ar > 0 && ar < 15)) return;
+  const c = await client();
+  await c.rpc("set_book_ar", { p_isbn: isbn, p_ar: ar });
 }
 export async function shareBook(b) {
   if (!user || !/^\d{13}$/.test(b.isbn || "") || !b.title) return;

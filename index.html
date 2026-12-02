@@ -372,6 +372,11 @@
         <p class="pages-share" id="pagesShare" hidden>📖 이 책은 쪽수 정보가 없어요. 전체 쪽수를 적어 주시면 다른 회원이 이 책을 스캔할 때도 바로 채워져요.</p>
         <input type="checkbox" id="rDone" hidden /><input type="checkbox" id="rHome" hidden />
       </div>
+      <div class="field" id="arRow" hidden>
+        <span>AR 지수 <small>(몰라도 돼요)</small></span>
+        <div class="ar-row"><input id="rAr" type="number" inputmode="decimal" step="0.1" min="0.1" max="14.9" placeholder="예: 2.6" aria-label="AR 지수" /><a class="ar-find" id="rArFind" target="_blank" rel="noopener">AR 찾아보기 ↗</a></div>
+        <p class="ar-say" id="arSay" hidden></p>
+      </div>
       <div class="field">
         <span>책 상태</span>
         <div class="st-cards" id="rState">
@@ -388,6 +393,7 @@
         <span><span id="timeIco" data-ico="ear"></span><span id="timeLabel">집중듣기 시간</span> <small id="timeOpt" hidden>(적고 싶을 때만)</small></span>
         <div class="min-row"><input id="rHour" type="number" inputmode="numeric" min="0" placeholder="0" aria-label="시간" /><span>시간</span><input id="rMin" type="number" inputmode="numeric" min="0" max="59" placeholder="0" aria-label="분" /><span>분</span></div>
       </div>
+      <button type="button" class="btn dark big r-save2" id="rSave2">기록하기</button>
       <p class="timing" id="rTiming"></p>
     </form>
   </dialog>
@@ -555,8 +561,8 @@
   <dialog id="bookPage" class="page">
     <div class="page-in bp-in">
       <div class="page-top"><button type="button" class="x-btn" id="bpClose" aria-label="닫기">‹</button><b>책</b><span></span></div>
-      <div class="bp-card bp-head"><img id="bpCover" alt="" /><div class="bp-info"><h3 id="bpTitle"></h3><p id="bpMeta"></p><span class="r-ser" id="bpSer" hidden></span><div class="bp-avg" id="bpAvg"></div></div></div>
-      <div class="bp-acts"><button type="button" class="btn dark" id="bpRec">📖 기록하기</button><button type="button" class="wish-btn" id="bpWish" hidden></button></div>
+      <div class="bp-card bp-head"><img id="bpCover" alt="" /><div class="bp-info"><h3 id="bpTitle"></h3><p id="bpMeta"></p><span class="r-ser" id="bpSer" hidden></span><span class="ar-badge" id="bpAr" hidden></span><div class="bp-avg" id="bpAvg"></div></div></div>
+      <div class="bp-acts"><button type="button" class="btn dark" id="bpRec">📖 기록하기</button><button type="button" class="wish-btn" id="bpWish" hidden></button><a class="btn ghost ar-find bp-arf" id="bpArFind" target="_blank" rel="noopener" hidden>AR 찾아보기 ↗</a></div>
       <div class="bp-card bp-peek" id="bpPeek" hidden></div>
       <button type="button" class="bp-card ct-bp" id="bpEra" hidden></button>
       <div class="s-snu bp-card" id="bpList" hidden></div>

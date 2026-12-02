@@ -643,10 +643,17 @@ let rDay = localDay();
 let chosenShelf = "ko";
 const paintShelf = () => {
   [...$("shelfPick").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.shelf === chosenShelf)));
+  $("arRow").hidden = chosenShelf === "ko"; // AR 지수는 영어책·집중듣기만
   $("focusRow").hidden = chosenShelf !== "focus"; // 책 기록에서 시간은 집중듣기만 (한글책·영어책 읽은 시간은 포트폴리오에서)
   if ($("rState")) paintState();
   $("rDone").nextElementSibling.textContent = chosenShelf === "focus" ? "다 들음" : "완독";
 };
+// AR BookFinder 검색 주소: 외국 ISBN이면 ISBN으로, 한국에서 찍은 책(979-11, 978-89)이나 ISBN이 없으면 제목+작가로
+const arFindUrl = (isbn, title, authors) => {
+  const q = /^97[89]\d{10}$/.test(isbn || "") && !/^(97911|97889)/.test(isbn) ? isbn : [title, String(authors || "").split(",")[0]].filter(Boolean).join(" ");
+  return "https://www.arbookfind.com/Search?q=" + encodeURIComponent(q.trim());
+};
+const arNum = (v) => { const n = Math.round(parseFloat(v) * 10) / 10; return n > 0 && n < 15 ? n : null; };
 let preferShelf = null; // 포트폴리오 날짜 시트에서 스캔하면 그 책장을 먼저 골라 둠
 let shelfManual = false; // 엄마가 책장을 직접 누르면 그 뒤로는 자동으로 바꾸지 않음
 $("shelfPick").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { chosenShelf = b.dataset.shelf; shelfManual = true; paintShelf(); } });
@@ -757,6 +764,17 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
   $("rDone").checked = false; // 완독은 직접 고를 때만 (기본: 읽고 있는 책)
   $("rHome").checked = !!existing?.home;
   rStars.set(existing?.score || 0);
+  // AR 지수: 내 기록에 적어 둔 값 → 없으면 다른 회원이 적은 값을 채워 둠
+  $("rAr").value = existing?.ar || ""; $("arSay").hidden = true; rec.arShared = null;
+  $("rArFind").href = arFindUrl(rec.isbn, title, authors);
+  if (rec.isbn && !self) {
+    const mine = rec;
+    sync.bookAr(rec.isbn).then((ar) => {
+      if (rec !== mine || ar == null) return;
+      rec.arShared = ar;
+      if (!$("rAr").value) { $("rAr").value = ar; $("arSay").textContent = "다른 회원이 적은 값이에요. 틀리면 고쳐 주세요"; $("arSay").hidden = false; }
+    });
+  }
   paintState();
   $("pagesLabel").textContent = prev ? "오늘 읽은 쪽 (몇 쪽부터 ~ 몇 쪽까지) / 전체" : "읽은 쪽 (몇 쪽부터 ~ 몇 쪽까지) / 전체";
   syncDone();
@@ -896,11 +914,14 @@ function saveRecord() {
   const minutes = chosenShelf === "focus" ? ((parseInt($("rHour").value, 10) || 0) * 60 + (parseInt($("rMin").value, 10) || 0)) || null : null;
   if (chosenShelf === "focus" && !minutes) { toast("집중듣기 시간을 적어 주세요"); $("rMin").focus(); return; }
   if (rDay > localDay()) { rDay = localDay(); paintDate(); toast("오늘 이후 날짜는 고를 수 없어요"); return; }
+  const arIn = $("rAr").value.trim(), ar = chosenShelf === "ko" ? null : arNum(arIn);
+  if (chosenShelf !== "ko" && arIn && !ar) { toast("AR 지수는 0.1부터 14.9까지 숫자로 적어 주세요"); $("rAr").focus(); return; }
 
   // 같은 책은 읽은 기록 하나 · 들은 기록 하나만 (같은 종류가 이미 있으면 그 기록에 이어서)
   const twin = rec.isbn ? records.find((x) => x.isbn === rec.isbn && x !== r0 && isFo(x) === (chosenShelf === "focus")) : null;
   if (twin) { toast(`이미 ${chosenShelf === "focus" ? "집중듣기로" : "읽은 책으로"} 기록한 책이에요. 그 기록에서 이어서 적어 주세요`, 3500); return; }
   const session = { from, to, day: rDay, ...(minutes ? { minutes } : {}) };
+  if (ar && rec.isbn && !PEEK && ar !== rec.arShared) sync.setBookAr(rec.isbn, ar).catch(() => {});
   if (rec.noPages && total && !PEEK) sync.sharePages({ isbn: rec.isbn, title, authors: r0?.authors || (rec.book?.authors || []).join(", "), publisher: r0?.publisher || rec.book?.publisher, cover: r0?.cover || rec.book?.cover, pages: total }).catch(() => {});
   let r;
   if (r0) {
@@ -914,6 +935,7 @@ function saveRecord() {
     if (total) r.totalPages = total;
     if ($("rHome").checked) r.home = true; else delete r.home;
     if (rStars.get()) r.score = rStars.get(); else delete r.score;
+    if (ar) r.ar = ar; else if (chosenShelf !== "ko") delete r.ar;
     records = [r, ...records.filter((x) => x.id !== r.id)]; // 최근 읽은 책이 앞으로
   } else {
     const b = rec.book || {};
@@ -931,6 +953,7 @@ function saveRecord() {
       totalPages: total,
       sessions: [session],
       ...($("rHome").checked ? { home: true } : {}),
+      ...(ar ? { ar } : {}),
       done: false, score: rStars.get() || null, note: "", bonus: false, finishes: [], bonusRounds: [],
       date: new Date().toISOString(),
     };
@@ -961,6 +984,7 @@ function saveRecord() {
 }
 $("rSave").type = "button";
 $("rSave").addEventListener("click", saveRecord);
+$("rSave2").addEventListener("click", saveRecord); // 맨 아래 기록하기 (내용을 다 적고 바로 누르게)
 ["rFrom", "rTo", "rTotal", "rHour", "rMin"].forEach((id) => $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveRecord(); } }));
 $("recordPage").addEventListener("close", () => { rec = null; });
 
@@ -1137,6 +1161,12 @@ function bpPaintHead() {
   $("bpRec").textContent = ex ? (ex.done ? "📖 다시 읽기 · 기록 보기" : "📖 이어서 기록하기") : "📖 기록하기";
   paintWishBtn($("bpWish"), { isbn: bpNow.isbn, title, authors: au || "", cover: r?.cover || b.cover || bpNow.cover || "" });
   if (bpNow.fromView || bpNow.peekRec) $("bpWish").hidden = !!bpNow.fromView || (!!PEEK);
+  // AR 지수: 영어 제목 책만 (회원이 적은 값, 없으면 내 기록에 적은 값)
+  const en = !!title && title !== "책 정보" && !isKoTitle(title);
+  const myAr = !PEEK && bpNow.isbn ? (recsOf(bpNow.isbn).read?.ar || recsOf(bpNow.isbn).fo?.ar) : null;
+  const ar = bpNow.ar ?? myAr ?? r?.ar ?? null;
+  $("bpAr").hidden = !en || !ar; if (ar) $("bpAr").textContent = `AR ${Number(ar).toFixed(1)}`;
+  $("bpArFind").hidden = !en; if (en) $("bpArFind").href = arFindUrl(bpNow.isbn, title, au);
   const desc = b.description || r?.description || "";
   $("bpDescBox").hidden = !desc; $("bpDesc").textContent = desc; $("bpDesc").classList.remove("open");
 }
@@ -1161,6 +1191,7 @@ async function openBookPage(isbn, opts = {}) {
   if (!$("bookPage").open) $("bookPage").showModal();
   $("bookPage").scrollTop = 0;
   bpLoadRates();
+  if (bpNow.isbn) sync.bookAr(bpNow.isbn).then((ar) => { if (bpNow?.tok === tok && ar != null) { bpNow.ar = ar; bpPaintHead(); } });
   if (bpNow.isbn) {
     const [res, fx] = await Promise.all([lookupBook(bpNow.isbn, { needDescription: true }).catch(() => null), PEEK ? null : sync.bookFix(bpNow.isbn).catch(() => null)]);
     if (bpNow?.tok !== tok) return;
