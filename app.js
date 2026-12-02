@@ -5386,6 +5386,8 @@ $("snuOpen").addEventListener("click", async () => {
   renderSnu(); $("snuPage").showModal(); $("snuPage").scrollTop = 0;
 });
 $("snuClose").addEventListener("click", () => $("snuPage").close());
+$("osOpen").addEventListener("click", () => { $("osPage").showModal(); $("osPage").scrollTop = 0; });
+$("osClose").addEventListener("click", () => $("osPage").close());
 $("snuTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-c]"); if (!b) return; snuTab = b.dataset.c; recPg.snu = 1; renderSnu(); });
 $("snuList").addEventListener("click", (e) => {
   const b = e.target.closest("[data-i]"); if (!b) return;

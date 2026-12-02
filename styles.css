@@ -2441,3 +2441,28 @@ body.peek .ed-pill.own { display: none !important; }
 .fg-stages, .fg-list { display: none; }
 .ct-hist .ct-en { font-style: normal; font-size: 10.5px; font-weight: 700; color: #0C447C; background: #E6F1FB; border-radius: 6px; padding: 1px 5px; margin-left: 4px; white-space: nowrap; }
 .ct-none { padding: 12px 4px; }
+
+/* 원서 주제별 목록 (v209): 홈 다섯째 카드(청록 지구본) + 사이트 링크 창 */
+.tb-row .os-card { grid-column: span 2; }
+.tb-row .os-ic, .os-title .os-ic { background: #DDEFEC; color: #2E6B63; display: flex; align-items: center; justify-content: center; }
+.os-ic svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.os-card .os-go { margin-left: auto; font-size: 20px; color: var(--muted); }
+.os-title { display: flex; align-items: center; gap: 10px; }
+.os-title .os-ic { width: 36px; height: 36px; border-radius: 11px; flex: none; }
+.os-title .os-ic svg { width: 21px; height: 21px; }
+.os-sub { margin: -8px 0 0; font-size: 13px; color: var(--muted); }
+.os-list { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.os-item { display: block; position: relative; border: 1.5px solid rgba(0, 0, 0, .16); border-radius: 14px; padding: 12px 40px 12px 14px; color: var(--ink); text-decoration: none; }
+.os-item::after { content: "↗"; position: absolute; right: 14px; top: 12px; color: #2E6B63; font-size: 16px; }
+.os-item b { display: block; font-size: 15px; font-weight: 600; }
+.os-item span { display: block; font-size: 13px; color: var(--muted); margin: 3px 0 7px; line-height: 1.45; }
+.os-item em { display: inline-block; font-style: normal; font-size: 12px; background: #DDEFEC; color: #2E6B63; border-radius: 999px; padding: 2px 9px; }
+.os-item:active { background: rgba(46, 107, 99, .06); }
+@media (min-width: 900px) {
+  .tab[data-tab="home"] .tb-row { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .tb-row .os-card { grid-column: auto; }
+  .os-card .os-go { display: none; }
+  #osPage .page-in { max-width: 900px; }
+  .os-list { grid-template-columns: 1fr 1fr; }
+  .os-item:hover { background: rgba(46, 107, 99, .05); }
+}

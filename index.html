@@ -60,6 +60,11 @@
           <span class="tb-ic ws-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg></span>
           <span class="tb-txt"><b>연산 학습지 뽑기</b></span>
         </button>
+        <button type="button" class="tb-card os-card" id="osOpen">
+          <span class="tb-ic os-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
+          <span class="tb-txt"><b>원서 주제별 목록</b></span>
+          <span class="os-go" aria-hidden="true">›</span>
+        </button>
       </div>
 
       <button type="button" class="ct-home" id="ctCard"><span class="ct-line" aria-hidden="true"><i></i><i></i><i class="on"></i><i></i><i></i><i></i></span><span class="ct-ht"><b>고전 시간여행</b><small>시대로 읽는 세계문학 177권 · 고대부터 오늘까지</small></span><span class="ct-go" aria-hidden="true">›</span></button>
@@ -534,6 +539,24 @@
       <ul class="shelf tb-shelf" id="snuList"></ul>
       <nav class="sp-pg" id="snuPg" aria-label="쪽 넘기기"></nav>
       <p class="tmdb-note">출처: 서울대학교 입학본부 아로리 「신입생의 서재」 2012~2026. 표지는 책 검색으로 찾은 것이라 판이 다를 수 있어요.</p>
+    </div>
+  </dialog>
+
+  <!-- 원서 주제별 목록 (해외 추천 사이트 링크) -->
+  <dialog id="osPage" class="page">
+    <div class="page-in">
+      <div class="page-top"><button type="button" class="x-btn" id="osClose" aria-label="닫기">✕</button></div>
+      <h2 class="page-title os-title"><span class="tb-ic os-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span> 원서 주제별 목록</h2>
+      <p class="os-sub">영어 사이트 · 누르면 새 창으로 열려요</p>
+      <div class="os-list">
+        <a class="os-item" href="https://www.booksfortopics.com/booklists/topics/" target="_blank" rel="noopener"><b>BooksForTopics</b><span>영국 교사·사서가 고른 교과 주제별 목록 (과학·역사·지리)</span><em>3~11세</em></a>
+        <a class="os-item" href="https://imaginationsoup.net/book-lists-books-for-kids/" target="_blank" rel="noopener"><b>Imagination Soup</b><span>곤충·캠핑·고양이처럼 주제별로 모은 목록</span><em>전 연령</em></a>
+        <a class="os-item" href="https://growingbookbybook.com/books-for-kids/" target="_blank" rel="noopener"><b>Growing Book by Book</b><span>어린 아이 책을 주제별로 모은 목록 150개 넘게</span><em>영유아~초저</em></a>
+        <a class="os-item" href="https://www.whatdowedoallday.com/books-for-kids/" target="_blank" rel="noopener"><b>What Do We Do All Day</b><span>그림책을 잘게 나눈 주제별 목록 300개 넘게</span><em>그림책~초등</em></a>
+        <a class="os-item" href="https://afuse8production.slj.com/category/31-days-31-lists/" target="_blank" rel="noopener"><b>A Fuse #8 · 31 Days, 31 Lists</b><span>미국 사서 Betsy Bird가 해마다 12월에 내는 주제별 목록 31개</span><em>전 연령</em></a>
+        <a class="os-item" href="https://readaloudrevival.com/recommends/" target="_blank" rel="noopener"><b>Read-Aloud Revival</b><span>소리 내어 읽어 주기 좋은 책 목록</span><em>전 연령</em></a>
+        <a class="os-item" href="https://schoolreadinglist.co.uk/" target="_blank" rel="noopener"><b>School Reading List</b><span>영국 학년별·주제별 추천 목록</span><em>0~18세</em></a>
+      </div>
     </div>
   </dialog>
 
