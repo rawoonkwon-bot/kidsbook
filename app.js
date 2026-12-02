@@ -9,7 +9,7 @@ import { makeRich, makeRichCE, richHtml, plainText, folioHtml, MARK } from "./ri
 import { TEXTBOOK } from "./textbook.js";
 import { MID, MID_LABELS } from "./mid.js";
 import { EN, EN_LABELS } from "./enrec.js";
-import { fruitSvg, fruitState, STAGES, LAPS, STEP, FRUITS } from "./fruits.js";
+import { fruitSvg, fruitState, STAGES, LAPS, STEP, FRUITS, flowerSvg, butterflySvg, medalSvg, BADGES, FLOWER_COLORS, BUTTERFLY_COLORS } from "./fruits.js";
 // 영어책 주제·수준 목록: 제목(관사 빼고)으로 맞추고, 짧은 제목·시리즈는 지은이 성까지 맞아야 해요. 시리즈는 제목이 그 이름으로 시작하면 맞음
 const enN = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\[[^\]]*\]|\([^)]*\)/g, "").replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
 const enKey = (t) => enN(String(t || "").trim().replace(/^(the|a|an)\s+/i, ""));
@@ -306,6 +306,7 @@ function render() {
   // 스탬프판 바로 가기 줄 (홈 내 책장 위 · 소식 통계 위)
   for (const id of ["stampStripH", "stampStripS"]) {
     const el = $(id); if (!el) continue; el.hidden = false;
+    el.querySelector(".ss-t").innerHTML = `<i class="ss-medal">🏅</i> 스탬프판`;
     for (const n of el.querySelectorAll(".ss-n")) { const c = fruitState(stampList(n.dataset.sh).length, STAMPS_PER_BOARD).cur; n.innerHTML = `${fruitSvg(c.kind.k, c.stage, c.lap, "ss-fr")}<span>${n.dataset.sh === "en" ? "영어책" : "한글책"} <b>${onBoardOf(n.dataset.sh)}</b>/${STAMPS_PER_BOARD}</span>`; }
   }
   $("ringPoint").innerHTML = ringSvg(0) + `<b style="font-size:${pts >= 10000 ? 16 : 19}px">${pts.toLocaleString()}</b>`;
@@ -1115,6 +1116,13 @@ function openStamp(newId, sh) {
   if (newId) { const r = records.find((x) => x.id === newId); if (r) sh = shelfOf(r); }
   stampSh = sh === "en" ? "en" : "ko";
   for (const b of $("stampTabs").querySelectorAll("button")) b.setAttribute("aria-checked", String(b.dataset.sh === stampSh));
+  // 아이가 둘 이상이면 스탬프판 위에서 아이를 바꿔 볼 수 있어요
+  $("stampKids").hidden = kids.length < 2;
+  // 아이마다 카드 한 장: 지금 키우는 과일 친구 + 한글책·영어책 스탬프 (누르면 그 아이 스탬프판이 아래에)
+  const kidList = (kid, sh) => allRecords.filter((r) => (!r.kid || r.kid === kid) && !isFo(r) && shelfOf(r) === sh).flatMap((r) => r.finishes || []).length;
+  const onB = (n) => n === 0 ? 0 : ((n - 1) % STAMPS_PER_BOARD) + 1;
+  $("stampKids").innerHTML = kids.length < 2 ? "" : kids.map((k) => { const nk = kidList(k.id, "ko"), ne = kidList(k.id, "en"), c = fruitState(stampSh === "en" ? ne : nk, STAMPS_PER_BOARD).cur;
+    return `<button type="button" class="sk-card${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${fruitSvg(c.kind.k, c.stage, c.lap, "sk-fr")}<span class="sk-t"><b>${esc(k.nick)}</b><small>한글책 <em>${onB(nk)}</em>/${STAMPS_PER_BOARD}</small><small>영어책 <em>${onB(ne)}</em>/${STAMPS_PER_BOARD}</small></span></button>`; }).join("");
   const list = stampList(stampSh);
   const n = list.length;
   const board = n === 0 ? 0 : Math.floor((n - 1) / STAMPS_PER_BOARD);
@@ -1144,8 +1152,8 @@ const friendName = (f) => `${f.lap ? lapName(f.lap) + " " : ""}${f.kind.name}`;
 function paintFruit(n) {
   const { cur: c, grown } = fruitState(n, STAMPS_PER_BOARD);
   const msg = c.on >= STAMPS_PER_BOARD ? `다 자랐어요! 과수원에 들어갔어요 🎉` : c.stage === 4 ? `${c.toNext}권 더 읽으면 과수원으로!` : `${c.toNext}권 더 읽으면 ${c.stage === 3 ? "다 자라요" : STAGES[c.stage + 1]}`;
-  $("fruitHero").innerHTML = `${fruitSvg(c.kind.k, c.stage, c.lap, "fh-svg")}<div class="fh-t"><small>${c.idx + 1}번째 친구 · ${STAGES[c.stage]}</small><b>${esc(friendName(c))}</b><span>${msg}</span><div class="fh-dots">${STAGES.map((_, i) => `<i${i <= c.stage ? ' class="on"' : ""}></i>`).join("")}</div></div>`;
-  $("orchardBtn").innerHTML = `🌱 내 과수원 <b>${grown.length}</b>`;
+  $("fruitHero").innerHTML = `${fruitSvg(c.kind.k, c.stage, c.lap, "fh-svg")}<div class="fh-t"><small>${c.idx + 1}번째 친구 · ${STAGES[c.stage]}</small><b>${esc(friendName(c))}</b><span>${msg}</span><div class="fh-dots">${STAGES.map((_, i) => `<i${i <= c.stage ? ' class="on"' : ""}></i>`).join("")}</div></div><button type="button" class="fh-bub" id="fruitBub"><b>🌱 나는 어떻게 자랄까?</b><small>눌러서 보기</small></button>`;
+  $("orchardBtn").innerHTML = `<span>🌱 내 과수원 <b>${grown.length}</b></span><small class="ob-sub">${flowerSvg("#FFB347", 40, 0, "gd-mi")} 한줄평 꽃 ${noteFlowers().length}</small>`;
   // 자라는 단계 안내 (펼치면 보여요) — 글은 줄이고 그림으로
   const rng = (i) => `${i ? STEP[i] : 0}~${i < 4 ? STEP[i + 1] - 1 : STAMPS_PER_BOARD}개`;
   const lapRow = [0, 1, 2, 3, 4].map((l) => `<div class="fg-st">${fruitSvg("banana", 4, l, "fg-svg")}<small>${l * 500 + 1}권~</small></div>`).join("");
@@ -1154,15 +1162,57 @@ function paintFruit(n) {
     <h5>🍎 키울 친구 차례</h5><div class="fg-row fg-ten">${FRUITS.map((f, i) => `<div class="fg-st${i === c.idx % FRUITS.length ? " now" : ""}">${fruitSvg(f.k, 4, c.lap, "fg-svg")}<small>${i + 1}</small></div>`).join("")}</div>
     <h5>👑 500권마다 새 옷</h5><div class="fg-row">${lapRow}</div>`;
 }
+// 한줄평 꽃밭: 10자 이상 한줄평 = 꽃 한 송이 (책 한 권에 한 송이, 하루 5송이까지) · 받은 하트 = 나비
+function noteFlowers() {
+  const seen = new Set(), perDay = new Map(), out = [];
+  const list = records.filter((r) => r.note && plainText(r.note).trim().length >= 10)
+    .map((r) => ({ r, day: r.doneDay || lastDay(r) || "" })).sort((a, b) => a.day.localeCompare(b.day));
+  for (const { r, day } of list) {
+    const key = r.isbn || (r.title || "").replace(/\s/g, ""); if (!key || seen.has(key)) continue;
+    const n = perDay.get(day) || 0; if (n >= 5) continue;
+    seen.add(key); perDay.set(day, n + 1); out.push(r);
+  }
+  return out;
+}
+let gardenHearts = { key: "", n: null };
+async function loadGardenHearts(flowers) {
+  const owner = sync.myId(); if (!owner || AUTH.offline || !flowers.length) return 0;
+  const key = `${owner}|${activeKid || "-"}|${flowers.length}`;
+  if (gardenHearts.key === key && gardenHearts.n != null) return gardenHearts.n;
+  const ids = flowers.map((r) => "note:" + r.id); let n = 0;
+  for (let i = 0; i < ids.length; i += 120) { const m = await sync.recReacts(owner, ids.slice(i, i + 120)); for (const v of m.values()) n += v.n || 0; }
+  gardenHearts = { key, n }; return n;
+}
+const FL_H = [46, 62, 52, 70, 44, 58, 50], FL_LEAN = [1, -1, 2, -1, 1, -2, 1];
+const BF_POS = [[6, 34, -12], [46, 42, 10], [78, 30, -6], [26, 48, 8], [62, 52, -10], [88, 50, 6]];
+function paintGarden(nFl, hearts) {
+  const shown = Math.min(nFl, 24);
+  const bed = Array.from({ length: shown }, (_, i) => flowerSvg(FLOWER_COLORS[i % FLOWER_COLORS.length], FL_H[i % 7], FL_LEAN[i % 7])).join("") + (nFl > shown ? `<span class="gd-more">+${nFl - shown}</span>` : "");
+  const bfs = Array.from({ length: Math.min(hearts || 0, 6) }, (_, i) => { const [x, y, r] = BF_POS[i]; return butterflySvg(BUTTERFLY_COLORS[i % 3], "bf").replace('class="bf"', `class="bf" style="left:${x}%;top:${y}px;transform:rotate(${r}deg)"`); }).join("");
+  const miniF = flowerSvg("#FFB347", 40, 0, "gd-mi"), miniB = butterflySvg("#FF9F43", "gd-mi");
+  $("orchardGarden").innerHTML = `<div class="garden"><div class="gd-bfs">${bfs}</div><h4>${miniF}한줄평 꽃밭</h4><p>한줄평을 쓰면 꽃이 피고, 친구가 하트를 주면 나비가 날아와요</p>
+    <div class="gd-bed">${bed || `<span class="gd-empty">아직 핀 꽃이 없어요. 다 읽은 책에 한줄평을 남겨 보세요!</span>`}</div>
+    <div class="gd-cnt"><span>${miniF}꽃 <b>${nFl}</b></span><span>${miniB}나비 <b>${hearts == null ? "…" : hearts}</b></span></div></div>`;
+  const val = { notes: nFl, hearts: hearts || 0 };
+  $("orchardBadges").innerHTML = `<h3 class="bd-h">${medalSvg(BADGES[0].g(), true, "gd-mi")}한줄평 배지</h3><div class="bds">${BADGES.map((b) => { const v = val[b.of], on = v >= b.goal;
+    return `<div class="bd${on ? "" : " off"}">${medalSvg(b.g(), on)}<b>${b.t}</b><small>${on ? "달성!" : `${Math.min(v, b.goal)}/${b.goal}`}</small></div>`; }).join("")}</div>
+    <p class="gd-rule">· 꽃은 10자 이상 쓴 한줄평에, 책 한 권에 한 송이만 피어요<br>· 하루에 꽃은 5송이까지</p>`;
+}
 function openOrchard() {
   const list = stampList(stampSh), { grown } = fruitState(list.length, STAMPS_PER_BOARD);
   $("orchardTitle").textContent = `${shWord(stampSh)} 과수원`;
   $("orchardSub").textContent = grown.length ? `${shWord(stampSh)} ${grown.length * STAMPS_PER_BOARD}권을 읽고 키운 친구 ${grown.length}명` : "";
   $("orchardGrid").innerHTML = grown.length ? grown.map((f) => `<div class="or-cell">${fruitSvg(f.kind.k, 4, f.lap, "or-svg")}<b>${esc(friendName(f))}</b><small>${prettyDay(dayOfStamp(list[(f.idx + 1) * STAMPS_PER_BOARD - 1]))}</small></div>`).join("")
     : `<p class="or-empty">${fruitSvg("banana", 0, 0, "or-svg")}<br>아직 다 자란 친구가 없어요.<br>스탬프 50개를 모으면 첫 친구가 과수원에 와요!</p>`;
+  const fl = noteFlowers();
+  paintGarden(fl.length, gardenHearts.key.endsWith(`|${fl.length}`) ? gardenHearts.n : null);
   $("orchardPage").showModal();
+  loadGardenHearts(fl).then((n) => { if ($("orchardPage").open) paintGarden(fl.length, n); }).catch(() => paintGarden(fl.length, 0));
 }
 $("orchardBtn").addEventListener("click", openOrchard);
+// 말풍선을 누르면 자라는 단계 그림이 펼쳐져요 (한 번 더 누르면 접힘)
+$("fruitHero").addEventListener("click", (e) => { if (!e.target.closest("#fruitBub")) return; const d = $("fruitGuideBox"); d.open = !d.open; const bb = e.target.closest("#fruitBub"); bb.classList.toggle("on", d.open); bb.querySelector("small").textContent = d.open ? "접기" : "눌러서 보기"; });
+$("stampKids").addEventListener("click", (e) => { const b = e.target.closest("[data-kid]"); if (!b || b.dataset.kid === activeKid) return; setKid(b.dataset.kid); openStamp(null, stampSh); });
 const kidNow = () => kids.find((k) => k.id === activeKid) || null;
 function paintReward() {
   const k = kidNow(), rw = k?.[rewardKey(stampSh)] || "";
@@ -5908,9 +5958,34 @@ const CT_HIST = {"w0": [["초고", "교양으로 읽는 용선생 세계사", "1
 const CT_MORE = {"w0": [["로마인 이야기", "역사 이야기", "고등~성인"], ["사피엔스", "인류사", "고등~성인"]], "w1": [["장미의 이름", "추리 소설", "성인"]], "w2": [["총, 균, 쇠", "역사 교양", "고등~성인"], ["두 도시 이야기", "소설", "중등~"]], "w3": [["톰 아저씨의 오두막", "소설", "중등~"]], "w4": [["80일간의 세계 일주", "모험 소설", "초고~"]], "w5": [["안네의 일기", "일기", "중등~"], ["책도둑", "소설", "중등~"], ["줄무늬 파자마를 입은 소년", "소설", "초고~"], ["쥐", "그래픽노블", "중등~"], ["이것이 인간인가", "기록", "고등~성인"], ["죽음의 수용소에서", "기록", "고등~성인"], ["예루살렘의 아이히만", "교양", "성인"]], "w6": [["페르세폴리스", "그래픽노블", "중등~"], ["연을 쫓는 아이", "소설", "고등~성인"]], "w7": [["팩트풀니스", "교양", "중등~"]], "k8": [["칼의 노래", "소설", "고등~성인"], ["남한산성", "소설", "고등~성인"]], "k9": [["백범일지", "자서전", "중등~"], ["하얼빈", "소설", "고등~성인"], ["파친코", "소설", "성인"]], "k11": [["태백산맥", "소설", "성인"], ["나목", "소설", "고등~"], ["광장", "소설", "고등~"], ["장마", "소설", "중등~"]], "k10": [["난장이가 쏘아올린 작은 공", "소설", "고등~"]]};
 // 🧒 또래 역사소설: 아이·청소년이 읽는 그 시대 이야기 (대장님 확정, 1=영어책)
 const CT_KID = {"w0": [["The Golden Goblet", "초고~", 1], ["The Bronze Bow", "초고~", 1]], "w1": [["Catherine, Called Birdy", "초고~", 1], ["The Midwife's Apprentice", "초고~", 1], ["Crispin: The Cross of Lead", "초고~", 1], ["The Door in the Wall", "초고~", 1], ["The Inquisitor's Tale", "초고~", 1]], "w2": [["The Witch of Blackbird Pond", "초고~", 1], ["Johnny Tremain", "초고~", 1], ["Chains", "초고~", 1]], "w3": [["푸른 돌고래 섬", "초등", 0], ["Lyddie", "초고~", 1], ["Elijah of Buxton", "초고~", 1]], "w4": [["초원의 집", "초등", 0], ["Caddie Woodlawn", "초고~", 1], ["Sarah, Plain and Tall", "초등", 1], ["Prairie Lotus", "초고~", 1], ["The Evolution of Calpurnia Tate", "초고~", 1]], "w5": [["별을 헤아리며", "초고~", 0], ["워 호스", "초고~", 0], ["사다코와 천 마리 종이학", "초등", 0], ["The War That Saved My Life", "초고~", 1], ["When Hitler Stole Pink Rabbit", "초고~", 1], ["Esperanza Rising", "초고~", 1], ["Out of the Dust", "초고~", 1], ["Bud, Not Buddy", "초고~", 1]], "w6": [["Countdown", "초고~", 1], ["The Watsons Go to Birmingham—1963", "초고~", 1], ["One Crazy Summer", "초고~", 1], ["Breaking Stalin's Nose", "초고~", 1], ["Inside Out & Back Again", "초고~", 1], ["Red Scarf Girl", "중등~", 1], ["The Wall", "초고~", 1]], "w7": [["A Long Walk to Water", "초고~", 1], ["Ground Zero", "초고~", 1], ["Refugee", "초고~", 1], ["The Breadwinner", "초고~", 1]], "k8": [["사금파리 한 조각", "초고~", 0], ["초정리 편지", "초등", 0], ["책과 노니는 집", "초등", 0], ["담을 넘은 아이", "초등", 0], ["서찰을 전하는 아이", "초고~", 0], ["The Kite Fighters", "초고~", 1], ["Seesaw Girl", "초고~", 1]], "k9": [["마사코의 질문", "초고~", 0], ["국화", "초고~", 0], ["해를 삼킨 아이들", "초고~", 0], ["When My Name Was Keoko", "초고~", 1]], "k11": [["몽실 언니", "초등", 0], ["새나라의 어린이", "초고~", 0], ["야시골 미륵이", "초고~", 0], ["노근리, 그 해 여름", "초고~", 0], ["Year of Impossible Goodbyes", "중등~", 1], ["Keeping Score", "초고~", 1]], "k10": [["괭이부리말 아이들", "초고~", 0], ["아홉 살 인생", "초고~", 0], ["기찻길 옆 동네", "초고~", 0], ["오월의 달리기", "초고~", 0], ["저수지의 아이들", "중등~", 0]]};
+// 알약을 누르면 제목(+지은이)으로 찾아 바코드·표지를 알아내서 책 페이지로 (기록하기 · AR 적기까지 되게)
+const CT_AU = {"The Wall": "Sis", "Chains": "Anderson", "Countdown": "Wiles", "Refugee": "Gratz", "Ground Zero": "Gratz", "Lyddie": "Paterson", "The Breadwinner": "Ellis", "One Crazy Summer": "Williams-Garcia", "Keeping Score": "Park", "Seesaw Girl": "Park", "The Kite Fighters": "Park", "Prairie Lotus": "Park", "When My Name Was Keoko": "Park", "Year of Impossible Goodbyes": "Choi", "The War That Saved My Life": "Bradley", "Esperanza Rising": "Ryan", "Out of the Dust": "Hesse", "Bud, Not Buddy": "Curtis", "Elijah of Buxton": "Curtis", "The Bronze Bow": "Speare", "The Golden Goblet": "McGraw", "Johnny Tremain": "Forbes", "The Door in the Wall": "de Angeli", "Crispin: The Cross of Lead": "Avi", "Red Scarf Girl": "Jiang", "국화": "김정희", "장마": "윤흥길", "광장": "최인훈", "나목": "박완서", "쥐": "슈피겔만", "하얼빈": "김훈", "파친코": "이민진", "새나라의 어린이": "김남중", "기찻길 옆 동네": "김남중", "오월의 달리기": "김해원", "저수지의 아이들": "정명섭", "아홉 살 인생": "위기철", "몽실 언니": "권정생", "괭이부리말 아이들": "김중미", "초정리 편지": "배유안", "책과 노니는 집": "이영서", "담을 넘은 아이": "김정민", "서찰을 전하는 아이": "한윤섭", "마사코의 질문": "손연자", "해를 삼킨 아이들": "김기정", "야시골 미륵이": "김정희", "노근리, 그 해 여름": "김정희", "사금파리 한 조각": "박", "별을 헤아리며": "로리", "워 호스": "모퍼고", "초원의 집": "와일더", "푸른 돌고래 섬": "오델"};
+// 미리 찾아 둔 바코드·표지 (k=카카오 표지 번호, o=Open Library 표지 번호). 없는 책은 누를 때 찾아요
+const CT_BOOK = {"80일간의 세계 일주": ["9788952755636", "k644169:20230918151232"], "거꾸로 읽는 세계사": ["9791191438406", "k5875769:20260531094000"], "괭이부리말 아이들": ["9788936461409", "k534047:20261120110153"], "곰브리치 세계사": ["9788949187112", "k616339:20261129110758"], "기찻길 옆 동네": ["9788936461355", "k534037:20231213180038"], "광장": ["9788932027098", "k495370:20251106110936"], "나목": ["9788933801741", "k513832:20250425170150"], "난장이가 쏘아올린 작은 공": ["9788995151228", "k6564238:20260903145923"], "노근리, 그 해 여름": ["9788958281153", "k775971:20260703110850"], "담을 넘은 아이": ["9788949121857", "k5033066:20260421113944"], "두 도시 이야기": ["9791139728583", "k7080468:20260308121542"], "로마인 이야기": ["9788935610242", "k525285:20261018111329"], "남한산성": ["9788956253534", "k728386:20260310110945"], "마사코의 질문": ["9788957981856", "k770510:20260404110745"], "몽실 언니": ["9788936433895", "k532433:20260123110903"], "백범일지": ["9788971992258", "k994701:20261019110623"], "별을 헤아리며": ["9788963724294", "k6598099:20261126120812"], "사금파리 한 조각": ["9788953296558", "k671160:20240122192204"], "사다코와 천 마리 종이학": ["9788990754066", "k1329517:20211219161219"], "사피엔스": ["9788934972464", "k521598:20260113110825"], "살아있는 세계사 교과서|1권": ["9788958620709", "k786188:20250619112648"], "살아있는 세계사 교과서|2권": ["9788958620716", "k785894:20260109111034"], "살아있는 한국 근현대사 교과서": ["9788958621768", "k785854:20250125113043"], "살아있는 한국사 교과서": ["9788958620211", "k785842:20230610170142"], "새나라의 어린이": ["9791156750147", "k1570876:20260501111142"], "서찰을 전하는 아이": ["9788971846643", "k991133:20260908111038"], "아홉 살 인생": ["9788972782285", "k1007683:20221107222636"], "안네의 일기": ["9788979445244", "k1110675:20221025154547"], "야시골 미륵이": ["9788971969939", "k994399:20250204113805"], "연을 쫓는 아이": ["9791167901187", "k6142847:20261003130619"], "예루살렘의 아이히만": ["9788935656615", "k525352:20261122110804"], "오월의 달리기": ["9788971849736", "k989656:20260320110637"], "워 호스": ["9788974746803", "k1046334:20251023110505"], "이것이 인간인가": ["9788971992647", "k994035:20260414110746"], "장마": ["9788937420078", "k539024:20261111111100"], "장미의 이름": ["9788932909974", "k507066:20250911110404"], "저수지의 아이들": ["9791196957445", "k5347113:20250327142036"], "전태일 평전": ["9788971991343", "k994605:20220803232656"], "죽음의 수용소에서": ["9788936811549", "k5393249:20261201120029"], "줄무늬 파자마를 입은 소년": ["9788949120775", "k615586:20260908111008"], "책과 노니는 집": ["9788954607346", "k690338:20260207110832"], "책도둑": ["9788954681742", "k5824989:20230628172909"], "초원의 집": ["9788949141831", "k7139661:20260130151519"], "초정리 편지": ["9788936461447", "k534100:20260409110626"], "총, 균, 쇠": ["9788970127248", "k953892:20241030114146"], "칼의 노래": ["9788954617246", "k691272:20261010110848"], "태백산맥": ["9788973375493", "k1019494:20221025120904"], "톰 아저씨의 오두막": ["9788952240187", "k4854427:20260512114108"], "파친코": ["9791168340510", "k6117506:20261128122907"], "팩트풀니스": ["9788934985068", "k4890170:20261030113258"], "페르세폴리스": ["9791160802672", "k4955496:20260912114656"], "푸른 돌고래 섬": ["9788980407026", "k1123569:20221025123008"], "하얼빈": ["9788954699914", "k6127558:20261010120709"], "한국사 편지|1권": ["9788991221444", "k1344391:20261120110148"], "한국사 편지|2~4권": ["9788991221451", "k1344810:20261004111041"], "해를 삼킨 아이들": ["9788936461348", "k533817:20231124184714"], "A Long Walk to Water": ["9780547532844", "o7350927"], "Caddie Woodlawn": ["9781416948186", "o11123476"], "Catherine, Called Birdy": ["9780060739423", "o1466478"], "Chains": ["9781416905868", "o5342043"], "Countdown": ["9780545106061", "o6392860"], "Crispin: The Cross of Lead": ["9780786816583", "o11152338"], "Out of the Dust": ["9780590376198", "o7447405"], "Prairie Lotus": ["9780358330837", "o9294526"], "Red Scarf Girl": ["9780064462082", "o6971710"], "Refugee": ["9781338191073", "o9122402"], "Sarah, Plain and Tall": ["9780060241025", "o8144459"], "Seesaw Girl": ["9780440416722", "o257629"], "The Breadwinner": ["9781554987658", "o9255779"], "The Door in the Wall": ["9780440227403", "o238160"], "The Wall": ["9780374347017", "o7166513"], "Keeping Score": ["9780547394459", "o5089878"], "The Kite Fighters": ["9780547328638", "o10708640"], "When My Name Was Keoko": ["9780606247160", "o393470"], "Year of Impossible Goodbyes": ["9780440407591", "o256045"], "The War That Saved My Life": ["9781432865863", "o7410332"], "Esperanza Rising": ["9780439120425", "o275937"], "Bud, Not Buddy": ["9780385729956", "o9342833"], "Elijah of Buxton": ["9780439023443", "o10131267"], "The Bronze Bow": ["9780395137192", "o255407"], "The Golden Goblet": ["9780780734296", "o101274"], "Johnny Tremain": ["9780786106875", "o282869"], "Lyddie": ["9781417746941", "o8013746"], "Ground Zero": ["9781338245752", "o10584296"], "One Crazy Summer": ["9780060760885", "o10134796"], "Breaking Stalin's Nose": ["9781250034106", "o13788110"], "Inside Out & Back Again": ["9781632453501", ""], "The Evolution of Calpurnia Tate": ["9780805088410", "o6297032"], "The Inquisitor's Tale": ["9780525426165", "o7912602"], "The Midwife's Apprentice": ["9780395692295", "o256426"], "The Watsons Go to Birmingham—1963": ["9780590690140", "o10323552"], "The Witch of Blackbird Pond": ["9780440900511", "o4904594"], "When Hitler Stole Pink Rabbit": ["9780440490173", "o1011940"]};
+const ctCoverUrl = (c) => !c ? "" : c[0] === "o" ? `https://covers.openlibrary.org/b/id/${c.slice(1)}-M.jpg` : (([id, ts]) => `https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F${id}%3Ftimestamp%3D${ts}`)(c.slice(1).split(":"));
+async function ctOpenBook(btn) {
+  { const pre = CT_BOOK[`${btn.dataset.cth}|${btn.dataset.ctv || ""}`] || CT_BOOK[btn.dataset.cth];
+    if (pre) { openBookPage(pre[0], { title: btn.dataset.cth, cover: ctCoverUrl(pre[1]) }); return; } }
+  const t = btn.dataset.cth, v = btn.dataset.ctv || "", hint = CT_AU[t] || "", ko = isKoTitle(t);
+  btn.classList.add("loading");
+  let hit = null;
+  try {
+    const q = ko || !hint ? t : `${t} ${hint}`;
+    const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+    const list = res.ok ? (await res.json()).results || [] : [];
+    const n = ctNorm(t), vol = (v.match(/\d+/) || [""])[0];
+    const sc = (x) => { const m = ctNorm(x.title); if (!m.startsWith(n)) return -1;
+      return (m === n ? 4 : 2) + (vol && new RegExp(`(^|\\D)${vol}(\\D|$)`).test(x.title.slice(t.length)) ? 5 : 0)
+        + (hint && (x.authors || []).join(" ").replace(/\s/g, "").toLowerCase().includes(hint.replace(/\s/g, "").toLowerCase()) ? 3 : 0) + (x.isbn ? 2 : 0) + (x.cover ? 1 : 0); };
+    hit = list.map((x) => [sc(x), x]).filter(([s]) => s >= 0).sort((a, b) => b[0] - a[0])[0]?.[1] || null;
+  } catch {}
+  btn.classList.remove("loading");
+  if (hit?.isbn) openBookPage(hit.isbn, { title: hit.title, author: (hit.authors || []).join(", "), cover: hit.cover || "" });
+  else openBookPage("", { title: hit?.title || t, author: (hit?.authors || []).join(", "), cover: hit?.cover || "" });
+}
 const ctKid = (id) => (CT_KID[id] || []).length ? `<div class="ct-hist ct-kid"><b>🧒 또래 역사소설</b>${CT_KID[id].map(([t, age, en]) => `<button type="button" class="ct-hb" data-cth="${esc(t)}"><span>『${esc(t)}』 <small>${esc(age)}</small>${en ? `<i class="ct-en">영어책</i>` : ""}</span></button>`).join("")}</div>` : "";
 const ctMore = (id) => (CT_MORE[id] || []).length ? `<div class="ct-hist ct-more2"><b>🔭 그 시대 더 읽기</b>${CT_MORE[id].map(([t, k, age]) => `<button type="button" class="ct-hb" data-cth="${esc(t)}"><span>『${esc(t)}』 <small>${esc(k)} · ${esc(age)}</small></span></button>`).join("")}</div>` : "";
-const ctHist = (id) => (CT_HIST[id] || []).length ? `<div class="ct-hist"><b>📜 역사 먼저 읽기</b>${CT_HIST[id].map(([lv, t, v]) => `<button type="button" class="ct-hb" data-cth="${esc(t)}"><i>${lv}</i><span>『${esc(t)}』${v ? ` <small>${esc(v)}</small>` : ""}</span></button>`).join("")}</div>` : "";
+const ctHist = (id) => (CT_HIST[id] || []).length ? `<div class="ct-hist"><b>📜 역사 먼저 읽기</b>${CT_HIST[id].map(([lv, t, v]) => `<button type="button" class="ct-hb" data-cth="${esc(t)}" data-ctv="${esc(v)}"><i>${lv}</i><span>『${esc(t)}』${v ? ` <small>${esc(v)}</small>` : ""}</span></button>`).join("")}</div>` : "";
 const ctNorm = (s) => String(s || "").replace(/[\s·,.:「」『』<>()\[\]-]/g, "").toLowerCase();
 const ctRead = (b) => { const n = ctNorm(b.t); return n.length > 1 && records.some((r) => { const m = ctNorm(r.title); return m === n || (m.startsWith(n) && m.length - n.length < 12); }); };
 const CT_COLORS = ["#8A4B3C", "#3E5C7A", "#5B3A4A", "#4F6B4A", "#7A5C3E", "#2E4A5A", "#6B4F7A", "#5E6B3A", "#7A2E2E", "#3A5E5A"];
@@ -5975,7 +6050,7 @@ $("ctBody").addEventListener("click", (ev) => {
   const e = t.closest("[data-cte]"); if (e) { ct.era = e.dataset.cte; ct.sel = null; ct.f = ""; paintCt(); return; }
   const f = t.closest("[data-ctf]"); if (f) { ct.f = f.dataset.ctf; paintCt(); return; }
   if (t.closest("[data-ctback]")) { ct.sel = null; paintCt(); return; }
-  const hb = t.closest("[data-cth]"); if (hb) { openBookPage("", { title: hb.dataset.cth }); return; }
+  const hb = t.closest("[data-cth]"); if (hb) { if (!hb.classList.contains("loading")) ctOpenBook(hb); return; }
   if (t.closest("#ctPageBtn")) { const bk = ctData.books.find((x) => x.t === ct.sel); if (bk?.i) openBookPage(bk.i, { title: bk.t, author: bk.a, cover: ctImg(bk) }); return; }
   if (t.closest("#ctWish")) { const el = $("ctWish"); wishToggle(el._info); paintWishBtn(el, el._info); return; }
   const b = t.closest("[data-ctb]");

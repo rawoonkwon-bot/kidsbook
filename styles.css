@@ -2466,3 +2466,66 @@ body.peek .ed-pill.own { display: none !important; }
   .os-list { grid-template-columns: 1fr 1fr; }
   .os-item:hover { background: rgba(46, 107, 99, .05); }
 }
+.ct-hb.loading { opacity: .5; pointer-events: none; }
+.stamp-kids { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 0 0 12px; }
+.sk-card { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card); font: inherit; color: var(--ink); cursor: pointer; text-align: left; }
+.sk-card.on { border-color: #E8A020; background: #FFF6D6; box-shadow: 0 0 0 1px #E8A020 inset; }
+.sk-card .sk-fr { width: 44px; height: 48px; flex: none; }
+.sk-t { display: flex; flex-direction: column; min-width: 0; }
+.sk-t b { font-size: 15px; }
+.sk-t small { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.sk-t em { font-style: normal; font-weight: 800; color: #8A6A00; }
+/* v209 말풍선: 친구가 "나는 어떻게 자랄까?" 하고 물어봐요 */
+.fruit-hero { flex-wrap: wrap; }
+.fruit-guide > summary { display: none; }
+.fh-bub { position: relative; margin-left: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; border-radius: 16px; border: 2px dashed #E8A020; background: #fff; font: inherit; color: #5C4A00; cursor: pointer; text-align: left; box-shadow: 0 2px 0 #F2D27A; animation: fhBob 2.4s ease-in-out infinite; }
+.fh-bub b { font-size: 14px; white-space: nowrap; }
+.fh-bub small { font-size: 11.5px; color: #A07A10; }
+.fh-bub::before { content: ""; position: absolute; left: -11px; top: 50%; margin-top: -7px; border: 7px solid transparent; border-right: 10px solid #E8A020; border-left: 0; }
+.fh-bub::after { content: ""; position: absolute; left: -7px; top: 50%; margin-top: -5px; border: 5px solid transparent; border-right: 8px solid #fff; border-left: 0; }
+.fh-bub.on { background: #FFF3CF; animation: none; }
+.fh-bub.on small::before { content: "▴ "; }
+@keyframes fhBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@media (max-width: 560px) {
+  .fh-bub { margin: 4px 0 0 0; width: 100%; align-items: center; }
+  .fh-bub::before { left: 46px; top: -11px; margin-top: 0; border: 7px solid transparent; border-bottom: 10px solid #E8A020; border-top: 0; }
+  .fh-bub::after { left: 48px; top: -7px; margin-top: 0; border: 5px solid transparent; border-bottom: 8px solid #fff; border-top: 0; }
+}
+.stamp-strip .ss-t em { font-style: normal; color: #8A4A00; }
+.stamp-strip .ss-medal { font-style: normal; }
+@media (max-width: 440px) {
+  .stamp-strip { gap: 4px; padding: 10px 10px 10px 12px; }
+  .stamp-strip .ss-medal { display: none; }
+  .stamp-strip .ss-t { font-size: 14px; }
+  .stamp-strip .ss-n { font-size: 12px; }
+  .stamp-strip .ss-n b { font-size: 15px; }
+  .stamp-strip .ss-fr { width: 26px; height: 29px; }
+  .stamp-strip .ss-go { font-size: 18px; }
+}
+/* v209 한줄평 꽃밭 · 배지 */
+.garden { position: relative; margin: 16px 0 6px; padding: 12px 12px 8px; border-radius: 18px; background: linear-gradient(#EEF8E8, #DCEFD2); border: 1px solid #BFDDB0; overflow: hidden; }
+.garden h4 { margin: 0 0 2px; font-size: 15px; color: #2F6B2A; display: flex; align-items: center; gap: 6px; }
+.garden p { margin: 0 0 6px; font-size: 12px; color: #4E7A44; }
+.gd-bed { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px 3px; min-height: 66px; border-bottom: 6px solid #B98552; border-radius: 0 0 6px 6px; padding: 0 4px; }
+.gd-bed .fl { width: 34px; height: calc(var(--h) * .88px); }
+.gd-more { font-size: 13px; font-weight: 800; color: #2F6B2A; padding: 0 4px 6px; }
+.gd-empty { font-size: 13px; color: #4E7A44; padding: 0 0 10px; }
+.gd-bfs { position: absolute; inset: 0; pointer-events: none; }
+.gd-bfs .bf { position: absolute; width: 30px; height: 26px; }
+.gd-cnt { display: flex; gap: 14px; font-size: 13px; margin: 8px 2px 2px; color: #2F6B2A; align-items: center; }
+.gd-cnt span { display: inline-flex; align-items: center; gap: 4px; }
+.gd-cnt b { font-size: 16px; }
+.gd-mi { width: 20px; height: 20px; flex: none; }
+.bd-h { font-size: 16px; margin: 16px 0 8px; display: flex; align-items: center; gap: 6px; }
+.bds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bd { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px 8px; border-radius: 14px; background: #fff; border: 1.5px solid #E8A020; text-align: center; }
+.bd .md { width: 46px; height: 50px; }
+.bd b { font-size: 12.5px; }
+.bd small { font-size: 10.5px; color: #8A7A50; }
+.bd.off { border-color: #E2DDD3; background: #F8F6F1; }
+.bd.off b { color: #999; }
+.gd-rule { font-size: 11.5px; color: #888; margin: 10px 2px 0; line-height: 1.6; }
+.orchard-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.orchard-btn .ob-sub { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: #4E7A44; }
+.orchard-btn .ob-sub .gd-mi { width: 16px; height: 16px; }
+@media (min-width: 900px) { .bds { grid-template-columns: repeat(5, 1fr); } }

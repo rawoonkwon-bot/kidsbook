@@ -111,3 +111,31 @@ export function fruitState(n, per = 50) {
   const grown = Array.from({ length: Math.floor(n / per) }, (_, i) => ({ idx: i, kind: FRUITS[i % FRUITS.length], lap: Math.floor(i / FRUITS.length) }));
   return { cur, grown };
 }
+// 한줄평 꽃밭 (꽃 = 한줄평, 나비 = 받은 하트) · 한줄평 배지
+export const FLOWER_COLORS = ["#F7A1C4", "#FFB347", "#B59CFF", "#FF7B7B", "#7EC8F7"];
+export const BUTTERFLY_COLORS = ["#FF9F43", "#A29BFE", "#74B9FF"];
+export function flowerSvg(c, H = 52, lean = 0, cls = "fl") {
+  const pet = [0, 72, 144, 216, 288].map((a) => `<ellipse cx="20" cy="11" rx="5.5" ry="8" fill="${c}" transform="rotate(${a} 20 19)"/>`).join("");
+  const side = H % 4 ? -1 : 1;
+  const leaf = `<path d="M20 ${H - 12} Q${20 + side * 8} ${H - 18} ${20 + side * 11} ${H - 14} Q${20 + side * 6} ${H - 9} 20 ${H - 11}Z" fill="#5BB05E"/>`;
+  const leaf2 = H > 55 ? `<path d="M20 ${H - 26} Q${20 - side * 8} ${H - 32} ${20 - side * 10} ${H - 28} Q${20 - side * 5} ${H - 23} 20 ${H - 25}Z" fill="#6CC46F"/>` : "";
+  return `<svg class="${cls}" viewBox="0 0 40 ${H}" style="--h:${H}" aria-hidden="true"><path d="M20 ${H} Q${20 + lean} ${(H + 26) / 2} 20 26" stroke="#4E9A4E" stroke-width="2.2" fill="none" stroke-linecap="round"/>${leaf}${leaf2}${pet}<circle cx="20" cy="19" r="4.2" fill="#FFD23F"/></svg>`;
+}
+export function butterflySvg(c, cls = "bf") {
+  return `<svg class="${cls}" viewBox="0 0 40 34" aria-hidden="true"><path d="M20 17 Q8 2 4 10 Q2 18 18 18Z" fill="${c}"/><path d="M20 17 Q32 2 36 10 Q38 18 22 18Z" fill="${c}"/><path d="M19 18 Q10 30 8 25 Q8 20 19 19Z" fill="${c}" opacity=".8"/><path d="M21 18 Q30 30 32 25 Q32 20 21 19Z" fill="${c}" opacity=".8"/><path d="M20 10 L20 26" stroke="#3A2A1E" stroke-width="2" stroke-linecap="round"/></svg>`;
+}
+const BADGE_INNER = {
+  pencil: `<g transform="rotate(-35 24 22)"><rect x="19" y="8" width="10" height="20" rx="1.5" fill="#FFC21A"/><rect x="19" y="5" width="10" height="5" rx="1.5" fill="#F7A1C4"/><path d="M19 28 L24 36 L29 28Z" fill="#F2D9B0"/><path d="M22.5 33.5 L24 36 L25.5 33.5Z" fill="${INK}"/></g>`,
+  bubble: (n, col) => `<path d="M11 12 h26 a4 4 0 0 1 4 4 v11 a4 4 0 0 1 -4 4 h-14 l-6 5 v-5 h-6 a4 4 0 0 1 -4 -4 v-11 a4 4 0 0 1 4 -4z" fill="${col}" stroke="${INK}" stroke-width="1.6"/><text x="24" y="26.5" text-anchor="middle" font-size="11" font-weight="800" fill="${INK}" font-family="sans-serif">${n}</text>`,
+  heart: (n, col) => `<path d="M24 34 C14 27 10 22 10 17 C10 12.5 13.5 10 17 10 C20 10 22.5 12 24 14.5 C25.5 12 28 10 31 10 C34.5 10 38 12.5 38 17 C38 22 34 27 24 34Z" fill="${col}"/><circle cx="20.8" cy="19" r="1.3" fill="${INK}"/><circle cx="27.2" cy="19" r="1.3" fill="${INK}"/><path d="M22 21.6 Q24 23.4 26 21.6" fill="none" stroke="${INK}" stroke-width="1.3" stroke-linecap="round"/><rect x="30" y="28" width="14" height="10" rx="5" fill="#fff" stroke="${INK}" stroke-width="1.2"/><text x="37" y="35.6" text-anchor="middle" font-size="7.5" font-weight="800" fill="${INK}" font-family="sans-serif">${n}</text>`,
+};
+export const BADGES = [
+  { k: "n1", t: "첫 한줄평", goal: 1, of: "notes", g: () => BADGE_INNER.pencil },
+  { k: "n10", t: "한줄평 10개", goal: 10, of: "notes", g: () => BADGE_INNER.bubble("10", "#fff") },
+  { k: "n50", t: "한줄평 50개", goal: 50, of: "notes", g: () => BADGE_INNER.bubble("50", "#FFF3C4") },
+  { k: "h10", t: "하트 10개", goal: 10, of: "hearts", g: () => BADGE_INNER.heart("10", "#FF9DB0") },
+  { k: "h50", t: "하트 50개", goal: 50, of: "hearts", g: () => BADGE_INNER.heart("50", "#E8536A") },
+];
+export function medalSvg(inner, on = true, cls = "md") {
+  return `<svg class="${cls}" viewBox="0 0 48 52" aria-hidden="true"><path d="M16 38 L12 51 L19 47 L24 52 L26 40Z" fill="${on ? "#E8708A" : "#D8D2C8"}"/><path d="M32 38 L36 51 L29 47 L24 52 L22 40Z" fill="${on ? "#74A9E8" : "#CFC9BF"}"/><circle cx="24" cy="22" r="19" fill="${on ? "#FFE48A" : "#ECE8E0"}" stroke="${on ? "#DDBB4E" : "#CFCAC0"}" stroke-width="2.5"/><g${on ? "" : ' opacity=".45"'}>${inner}</g></svg>`;
+}
