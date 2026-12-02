@@ -3,9 +3,9 @@
 const https = (u) => (u || "").replace(/^http:\/\//, "https://");
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error("timeout")), ms))]);
 
-async function kakao(q, key) {
+async function kakao(q, key, size = 5) {
   if (!key) return [];
-  const r = await fetch(`https://dapi.kakao.com/v3/search/book?target=title&size=5&query=${encodeURIComponent(q)}`,
+  const r = await fetch(`https://dapi.kakao.com/v3/search/book?target=title&size=${size}&query=${encodeURIComponent(q)}`,
     { headers: { Authorization: `KakaoAK ${key}` } });
   if (!r.ok) return [];
   return ((await r.json()).documents || []).map((d) => ({
@@ -35,6 +35,14 @@ export default async function handler(req, res) {
   const q = String(req.query.q || "").trim().slice(0, 100);
   if (q.length < 2) return res.status(400).json({ error: "short query" });
   const key = (process.env.KAKAO_REST_KEY || "").trim();
+  // 카카오만 (예: /api/search?q=변신&src=kakao&pub=민음사) — 다른 곳에는 묻지 않음
+  if (req.query.src === "kakao") {
+    const pub = String(req.query.pub || "").trim().slice(0, 30);
+    let list = await withTimeout(kakao(q, key, 50), 5000).catch(() => []);
+    if (pub) list = list.filter((b) => b.publisher.includes(pub));
+    res.setHeader("Cache-Control", "public, s-maxage=86400");
+    return res.status(200).json({ results: list.slice(0, 20) });
+  }
   const korean = /[가-힣]/.test(q);
   const jobs = korean ? [kakao(q, key), openLibrary(q), google(q)] : [openLibrary(q), google(q), kakao(q, key)];
   const lists = await Promise.all(jobs.map((p) => withTimeout(p, 5000).catch(() => [])));
