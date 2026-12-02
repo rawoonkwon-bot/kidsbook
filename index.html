@@ -166,7 +166,7 @@
           </div>
           <div id="nbWrap">
             <h3 class="sec-title">내 이웃</h3>
-            <ul class="mom-list" id="nbList"></ul>
+            <div class="sec-card nb-card"><ul class="mom-list nb-one" id="nbList"></ul><button type="button" class="sec-foot" id="nbAll" hidden></button></div>
           </div>
         </div>
       </div>
@@ -533,6 +533,16 @@
 
   <!-- 책장에서 책 눌렀을 때 -->
   <!-- 책장 전체 보기 (「더 보기」) -->
+  <dialog id="nbPage" class="page">
+    <div class="page-in nbp-in">
+      <div class="page-top"><button type="button" class="x-btn" id="nbpClose" aria-label="닫기">‹</button><b id="nbpHead">내 이웃</b><span></span></div>
+      <input id="nbpQ" class="sub-input mom-q" type="search" placeholder="별명으로 찾기" autocomplete="off" autocapitalize="off" />
+      <div class="seg small nbp-seg" id="nbpSeg" role="radiogroup" aria-label="이웃 고르기"><button type="button" role="radio" data-f="all" aria-checked="true">전체</button><button type="button" role="radio" data-f="mu" aria-checked="false">♥ 서로 이웃</button></div>
+      <ul class="mom-list nbp-grid" id="nbpList"></ul>
+      <nav class="sp-pg" id="nbpPg" aria-label="쪽 넘기기"></nav>
+    </div>
+  </dialog>
+
   <dialog id="shelfPage" class="page">
     <div class="page-in sp-in">
       <div class="page-top"><button type="button" class="x-btn" id="spClose" aria-label="닫기">‹</button><b id="spHead"></b><span></span></div>

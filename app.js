@@ -2352,10 +2352,37 @@ async function renderBrowse() {
     $("nbList").innerHTML = `<li class="muted">불러오지 못했어요. 인터넷 연결을 확인해 주세요.</li>`;
   }
 }
+// 내 이웃: 소식 화면에는 한 줄만 (휴대폰 5명 · 컴퓨터 10명), 나머지는 "이웃 전체 보기" 화면에서 찾기 · 쪽 넘기기
+const nbSorted = () => [...follows.values()].sort((a, b) => isMutual(b.user_id) - isMutual(a.user_id));
 function paintFollows() {
-  $("nbList").innerHTML = [...follows.values()].sort((a, b) => isMutual(b.user_id) - isMutual(a.user_id)).map((m) => momRow({ ...m, updated_at: null }, false)).join("")
+  const all = nbSorted(), n1 = WIDE.matches ? 10 : 5;
+  $("nbList").innerHTML = all.slice(0, n1).map((m) => momRow({ ...m, updated_at: null }, false)).join("")
     || `<li class="muted">아직 이웃이 없어요. 위의 학년이나 같은 책으로 친구를 찾아 이웃으로 추가해 보세요.</li>`;
+  $("nbAll").hidden = all.length <= n1;
+  $("nbAll").innerHTML = `이웃 전체 보기 (${all.length}명) <span aria-hidden="true">→</span>`;
+  if ($("nbPage").open) paintNbPage();
 }
+let nbpF = "all", nbpPg = 1;
+function paintNbPage() {
+  const all = nbSorted(), mu = all.filter((m) => isMutual(m.user_id)), q = nT($("nbpQ").value);
+  $("nbpHead").textContent = `내 이웃 ${all.length}명`;
+  [...$("nbpSeg").children].forEach((b) => { b.setAttribute("aria-checked", String(b.dataset.f === nbpF)); b.textContent = b.dataset.f === "mu" ? `♥ 서로 이웃 ${mu.length}` : `전체 ${all.length}`; });
+  let l = nbpF === "mu" ? mu : all;
+  if (q) l = l.filter((m) => nT(m.nick).includes(q));
+  const per = WIDE.matches ? 40 : 30, pages = Math.max(1, Math.ceil(l.length / per));
+  nbpPg = Math.min(Math.max(1, nbpPg), pages);
+  $("nbpPg").innerHTML = pagerHtml(nbpPg, pages);
+  $("nbpList").innerHTML = l.slice((nbpPg - 1) * per, nbpPg * per).map((m) => momRow({ ...m, updated_at: null }, false)).join("")
+    || `<li class="muted">${q ? "찾는 이웃이 없어요" : "아직 서로 이웃이 없어요"}</li>`;
+}
+$("nbAll").addEventListener("click", () => { nbpF = "all"; nbpPg = 1; $("nbpQ").value = ""; paintNbPage(); $("nbPage").showModal(); $("nbPage").scrollTop = 0; });
+$("nbpClose").addEventListener("click", () => $("nbPage").close());
+$("nbpSeg").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (b) { nbpF = b.dataset.f; nbpPg = 1; paintNbPage(); } });
+{ let t; $("nbpQ").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { nbpPg = 1; paintNbPage(); }, 200); }); }
+$("nbpPg").addEventListener("click", (e) => { const b = e.target.closest("[data-p]"); if (!b || b.disabled) return; nbpPg = Number(b.dataset.p); paintNbPage(); $("nbPage").scrollTop = 0; });
+$("nbpList").addEventListener("pointerdown", (e) => { const b = e.target.closest("[data-u]"); if (b) prefetchPeek(b.dataset.u); });
+$("nbpList").addEventListener("click", (e) => { const b = e.target.closest("[data-u]"); if (!b) return; $("nbPage").close(); openMom(b.dataset.u); });
+WIDE.addEventListener("change", () => { if (followsLoaded) paintFollows(); });
 
 // ---------- 친구 찾기 칩: 학년 · 같은 책 읽은 친구 ----------
 let momGrade = -1, momMode = "", momOffset2 = 0;
