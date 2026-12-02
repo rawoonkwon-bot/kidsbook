@@ -1140,6 +1140,9 @@ function openStamp(newId, sh) {
   $("stampDone").innerHTML = full ? `<b>🎉 ${shWord(stampSh)} ${STAMPS_PER_BOARD}권 완주!</b><button type="button" class="btn dark" data-cert="${board}">졸업장 보기</button>` : "";
   paintReward();
   paintFruit(n);
+  // 지금까지 모은 스탬프 전체 (판은 50개씩이라 지금 판만 보이니까)
+  const grownN = Math.floor(n / STAMPS_PER_BOARD);
+  $("stampTotal").innerHTML = n ? `지금까지 ${shWord(stampSh)} 스탬프 <b>${n.toLocaleString()}개</b>${grownN ? ` · 과수원 친구 <b>${grownN}명</b>` : ""}` : "";
   const boards = Math.floor(n / STAMPS_PER_BOARD);
   $("certList").innerHTML = boards ? `<b>받은 졸업장</b>` + Array.from({ length: boards }, (_, b) => `<button type="button" data-cert="${b}">${b + 1}번째 졸업장 · ${prettyDay(dayOfStamp(list[(b + 1) * STAMPS_PER_BOARD - 1]))}</button>`).join("") : "";
   if (!$("stampPage").open) $("stampPage").showModal();
@@ -2120,9 +2123,57 @@ $("catFilter").addEventListener("click", (e) => {
   [...$("catFilter").children].forEach((x) => x.setAttribute("aria-checked", String(x === b)));
   renderStats();
 });
+// ---------- 이번 달 독서왕: 학년대(미취학·초저·초중·초고·중고등)별 이번 달 스탬프 3등까지 ----------
+const KING_BANDS = ["미취학", "초저", "초중", "초고", "중고등"];
+const eunNeun = (w) => { const c = (w || "").charCodeAt((w || "").length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? "은" : "는"; };
+const bandOfGi = (i) => (i < 0 || i >= 17 ? -1 : i <= 4 ? 0 : i <= 6 ? 1 : i <= 8 ? 2 : i <= 10 ? 3 : 4);
+let kingsData = null, kingsAt = 0, kingsBand = -1, kingsBusy = false, kingsKid = "";
+async function paintKings() {
+  const box = $("kings"); if (!box) return;
+  if (!sync.myId()) { box.hidden = true; return; }
+  if (!kingsBusy && (!kingsData || Date.now() - kingsAt > 120000)) {
+    kingsBusy = true;
+    const d = new Date(), t0 = new Date(d.getFullYear(), d.getMonth(), 1).getTime(), t1 = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
+    try { kingsData = await sync.readingKings(schoolYear(), t0, t1); kingsAt = Date.now(); } catch { kingsData = kingsData || null; }
+    kingsBusy = false;
+  }
+  if (!kingsData) { box.hidden = true; return; }
+  box.hidden = false;
+  $("kingsMon").textContent = `${new Date().getMonth() + 1}월`;
+  const kidNow = kids.find((k) => k.id === activeKid);
+  if (kingsKid !== activeKid) { kingsKid = activeKid; kingsBand = -1; }
+  if (kingsBand < 0) kingsBand = Math.max(0, bandOfGi(kidNow ? gradeIdx(kidNow) : -1));
+  const kidsSorted = [...kids].sort((a, b) => (a.id === activeKid ? -1 : b.id === activeKid ? 1 : 0));
+  const mineRow = (k) => kingsData.find((r) => r.mine && r.kid === k.id);
+  // 접힌 줄: 우리 아이들 순위
+  const sum = kidsSorted.filter((k) => bandOfGi(gradeIdx(k)) >= 0).map((k) => {
+    const r = mineRow(k), b = KING_BANDS[bandOfGi(gradeIdx(k))];
+    return !r ? `<b>${esc(k.nick)}</b> 이번 달 0권` : r.rnk ? `<b>${esc(k.nick)}</b> ${b} <b>${r.rnk}위</b>` : `<b>${esc(k.nick)}</b> 이번 달 <b>${r.n}권</b>`;
+  });
+  $("kingsSum").innerHTML = sum.length ? `우리 ${sum.join(" · ")}` : "아이 학년을 넣으면 순위에 나와요";
+  $("kingsBand").innerHTML = KING_BANDS.map((b, i) => `<button type="button" role="radio" data-b="${i}" class="${i === kingsBand ? "on" : ""}" aria-checked="${i === kingsBand}">${b}</button>`).join("");
+  const top = kingsData.filter((r) => r.band === kingsBand && r.rnk && r.rnk <= 3);
+  $("kingsList").innerHTML = top.length ? top.map((r) => {
+    const c = fruitState(r.total, STAMPS_PER_BOARD).cur, cls = r.rnk === 1 ? "g" : r.rnk === 2 ? "s" : "b";
+    return `<li class="${r.mine ? "me" : ""}"><span class="no ${cls}">${r.rnk}</span>${fruitSvg(c.kind.k, c.stage, c.lap, "fr")}<span class="who"><b>${esc(r.nick || "친구")}</b><em>${GRADES[r.gi] || ""}</em></span><span class="n">${r.n}<small>권</small></span></li>`;
+  }).join("") : `<li class="rk-none">이번 달 아직 아무도 없어요. 첫 스탬프를 찍어 1등 해 볼까요?</li>`;
+  // 펼친 안내: 우리 아이 순위와 앞 순위까지 남은 권수
+  const me = kidsSorted.filter((k) => bandOfGi(gradeIdx(k)) >= 0).map((k) => {
+    const r = mineRow(k), bi = bandOfGi(gradeIdx(k)), b = KING_BANDS[bi];
+    if (!r) return `우리 <b>${esc(k.nick)}</b>${eunNeun(k.nick)} 이번 달 아직 스탬프가 없어요`;
+    if (!r.rnk) return `우리 <b>${esc(k.nick)}</b>${eunNeun(k.nick)} 이번 달 <b>${r.n}권</b> · 책장을 공개하면 순위에 나와요`;
+    const first = kingsData.find((x) => x.band === bi && x.rnk === 1);
+    return r.rnk === 1 ? `우리 <b>${esc(k.nick)}</b>${eunNeun(k.nick)} ${b} <b>1위</b>예요! 👑` : `우리 <b>${esc(k.nick)}</b>${eunNeun(k.nick)} ${b} <b>${r.rnk}위</b>${first ? ` · 1위까지 <b>${first.n - r.n}권</b> 남았어요!` : ""}`;
+  });
+  $("kingsMe").innerHTML = me.join("<br>");
+  $("kingsMe").hidden = !me.length;
+}
+$("kingsBand").addEventListener("click", (e) => { const b = e.target.closest("button[data-b]"); if (!b) return; kingsBand = Number(b.dataset.b); paintKings(); });
+
 function renderStats() {
   const kidNow = kids.find((k) => k.id === activeKid);
   $("statsTitle").textContent = kidNow ? `${kidNow.nick} 독서 통계` : "독서 통계";
+  paintKings();
   // 통계 볼 아이 고르기 (아이가 둘 이상일 때)
   $("statKids").hidden = kids.length < 2;
   $("statKids").innerHTML = kids.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("");

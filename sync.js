@@ -846,6 +846,14 @@ export async function momsSameBooks(isbns) {
   return (await withProfiles(data || [])).map((m) => ({ ...m, n: n.get(m.user_id) || 0 }));
 }
 
+// ---------- 이번 달 독서왕 (학년대별 이번 달 스탬프 순위 · 공개 책장만) ----------
+export async function readingKings(sy, t0, t1) {
+  const c = await client();
+  const { data, error } = await c.rpc("reading_kings", { sy, t0, t1 });
+  if (error) throw error;
+  return data || [];
+}
+
 // ---------- 신고 · 관리자 ----------
 export async function report(kind, target) {
   const c = await client();
