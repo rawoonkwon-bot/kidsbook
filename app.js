@@ -5787,7 +5787,7 @@ function paintCt() {
     <div class="ct-sec"><small>이야기 배경 · ${esc(sel.set)}</small><p>${esc(sel.story)}</p></div>
     ${sel.tip ? `<div class="ct-sec ct-know"><b>💡 꼭 알고 읽기</b><p>${esc(sel.tip)}</p></div>` : ""}
     ${sel.sch ? `<div class="ct-sec"><b>🎓 외국 학교에서</b><p>${esc(sel.sch)}</p></div>` : ""}
-    ${sel.pair ? `<div class="ct-sec"><b>📚 함께 읽기</b><p>${ctPairs(sel.pair)}</p></div>` : ""}
+    ${sel.pair ? `<div class="ct-sec"><b>📚 함께 읽기</b>${ctPairs(sel.pair)}</div>` : ""}
     ${sel.oth ? `<div class="ct-sec ct-oth"><b>🌍 다른 시선 <i>더 깊이 읽기</i></b><p>${esc(sel.oth)}</p></div>` : ""}` : `<p class="ct-pick"><b>궁금한 책을 눌러 보세요</b><small>시대 배경과 꼭 알고 읽을 것을 알려 드려요</small></p>`;
   $("ctBody").innerHTML = `<div class="ct-wrap${sel ? " has-sel" : ""}"><nav class="ct-nav" aria-label="시대 고르기">${nav}</nav>
     <div class="ct-main">${intro}<div class="ct-fl">${chip("", "전체", inEra.length)}${chip("mid", "중학생부터", cnt((b) => b.mid))}${chip("sch", "외국 학교 추천", cnt((b) => !!b.sch))}${chip("read", "우리 집이 읽은 책", cnt(ctRead))}</div><div class="ct-grid">${cards}</div></div>
@@ -5795,7 +5795,11 @@ function paintCt() {
   if (sel) paintWishBtn($("ctWish"), { isbn: sel.i || "", title: sel.t, authors: sel.a, cover: ctImg(sel) });
 }
 // 함께 읽기: 책장에 있는 책이면 눌러서 그 책으로
-function ctPairs(s) {
+function ctPairs(p) {
+  if (!Array.isArray(p)) return `<p>${ctPairLinks(p)}</p>`;
+  return `<ul class="ct-pairs">${p.map(([t, why]) => `<li><b>${ctPairLinks(`『${t}』`)}</b><span>${esc(why)}</span></li>`).join("")}</ul>`;
+}
+function ctPairLinks(s) {
   return esc(s).replace(/『([^』]+)』/g, (m, t) => {
     const b = ctData.books.find((x) => ctNorm(x.t) === ctNorm(t.replace(/&#39;|&quot;|&amp;/g, "")));
     return b ? `<button type="button" class="link-btn ct-pair" data-ctb="${esc(b.t)}">『${t}』</button>` : m;

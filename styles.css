@@ -2312,3 +2312,9 @@ body.peek .ed-pill.own { display: none !important; }
 .nh .rx-chev { font-style: normal; font-size: 10px; }
 .sr-notes li .who-bub, .hr-list li .who-bub { margin-top: 6px; }
 .sr-notes li .nh span { display: inline; margin: 0; }
+
+/* v203 함께 읽기 목록 */
+.ct-pairs { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.ct-pairs li { padding-left: 12px; border-left: 3px solid rgba(0,0,0,.12); }
+.ct-pairs li > span { display: block; margin-top: 2px; }
+.ct-pairs .ct-pair, .ct-pairs li > b { font-weight: 700; }
