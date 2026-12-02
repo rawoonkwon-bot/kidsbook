@@ -3732,6 +3732,7 @@ function paintBlog(root, st) {
   const shelfSec = (cls, n) => (st.me ? "" : `<section class="${cls}"><h3 class="sec-title">아이 책장</h3><div class="browse">${kl.length
       ? kl.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === kidSel ? " on" : ""}" data-act="kidpick" data-k="${esc(k.id)}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("")
       : `<small class="muted">${st.data ? "아직 등록한 아이가 없어요." : "책장을 나만 보기로 해 둔 집이에요."}</small>`}</div>${kidShelfHtml(st, kl, kidSel, n)}</section>`);
+  if (!st.me) { paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n); return; }
   root.innerHTML = `<div class="bl-wrap"><aside class="bl-side">
     <div class="bl-head">${avatar(st.nick, st.face, "av big")}<div class="grow"><h2>${esc(st.nick)}님의 블로그</h2><p>${blogCountText(st)}</p></div>
       ${st.me ? `<button type="button" class="pt-btn" data-act="write" aria-label="글쓰기" title="글쓰기">${ico("pencil")}</button>` : `<button type="button" class="follow-btn${nb ? " on" : ""}" data-act="follow">${nb ? (followers.has(st.uid) ? "♥ 서로 이웃" : "이웃 ✓") : followers.has(st.uid) ? "＋ 서로 이웃 추가" : "＋ 이웃 추가"}</button>`}</div>
@@ -3757,17 +3758,85 @@ function paintBlog(root, st) {
 }
 const blogTops = blogTopics;
 
+// ---------- 다른 집 블로그: 방명록 · 포트폴리오 · 책장 · 블로그 네 칸 ----------
+// 처음엔 포트폴리오. 포트폴리오에 기록이 없거나 나만 보기면 책장(→ 블로그) 순서로
+function blTabDefault(st, kl) {
+  if (!st.data || !kl.length) return "bl";
+  if ((st.data.journal || []).some((j) => j.cat !== "secret") || (st.data.records || []).some((r) => r.sessions?.length)) return "pf";
+  return "sh";
+}
+const ymOf = (d) => d.slice(0, 7);
+function pfDays(st, kl, kid) {
+  const m = new Map(), add = (day, line) => { if (!day) return; if (!m.has(day)) m.set(day, []); m.get(day).push(line); };
+  const cats = Array.isArray(st.data?.cats) ? st.data.cats : [...DEFAULT_CATS, ...LEGACY_CATS];
+  const cname = (k) => cats.find((c) => c.key === k)?.name || DEFAULT_CATS.find((c) => c.key === k)?.name || LEGACY_CATS.find((c) => c.key === k)?.name || "기록";
+  for (const r of kidRecs(st, kl, kid)) for (const s of r.sessions || []) add(s.day, { c: SHELVES[shelfOf(r)] || "책", t: r.title });
+  for (const j of st.data?.journal || []) {
+    if (j.cat === "secret" || !(j.kid === kid || (!j.kid && kid === kl[0]?.id))) continue;
+    const bits = [j.what, j.minutes ? `${j.minutes}분` : "", j.text ? (j.text.length > 40 ? j.text.slice(0, 40) + "…" : j.text) : ""].filter(Boolean);
+    if (bits.length || j.photos?.length) add(j.day, { c: cname(j.cat), t: bits.join(" · ") || "사진" });
+  }
+  return m;
+}
+function pfPane(st, kl, kid) {
+  const days = pfDays(st, kl, kid), keys = [...days.keys()].sort();
+  if (!keys.length) return `<p class="muted bl-msg sm">아직 포트폴리오 기록이 없어요.</p>`;
+  if (!st.pm || !keys.some((d) => ymOf(d) === st.pm)) st.pm = keys.some((d) => ymOf(d) === localDay().slice(0, 7)) ? localDay().slice(0, 7) : ymOf(keys[keys.length - 1]);
+  const inM = keys.filter((d) => ymOf(d) === st.pm);
+  if (!st.pday || ymOf(st.pday) !== st.pm || !days.has(st.pday)) st.pday = inM[inM.length - 1];
+  const [y, mo] = st.pm.split("-").map(Number), first = new Date(y, mo - 1, 1).getDay(), last = new Date(y, mo, 0).getDate();
+  const months = [...new Set(keys.map(ymOf))], mi = months.indexOf(st.pm);
+  const cells = Array.from({ length: first }, () => `<span></span>`).concat(Array.from({ length: last }, (_, i) => {
+    const d = `${st.pm}-${String(i + 1).padStart(2, "0")}`, on = days.has(d);
+    return on ? `<button type="button" class="pf-d on${d === st.pday ? " sel" : ""}" data-act="pday" data-d="${d}">${i + 1}</button>` : `<span class="pf-d">${i + 1}</span>`;
+  })).join("");
+  const lines = days.get(st.pday) || [], [, pm, pd] = st.pday.split("-").map(Number);
+  return `<div class="pf-mh"><button type="button" class="icon-btn" data-act="pmon" data-m="${esc(months[mi - 1] || "")}" ${mi > 0 ? "" : "disabled"} aria-label="이전 달">‹</button><b>${y}년 ${mo}월</b><button type="button" class="icon-btn" data-act="pmon" data-m="${esc(months[mi + 1] || "")}" ${mi < months.length - 1 ? "" : "disabled"} aria-label="다음 달">›</button></div>
+    <div class="pf-cal">${"일월화수목금토".split("").map((w) => `<small>${w}</small>`).join("")}${cells}</div>
+    <div class="pf-day"><b>${pm}월 ${pd}일</b><ul>${lines.map((l) => `<li><span>${esc(l.c)}</span>${esc(l.t || "")}</li>`).join("")}</ul></div>`;
+}
+function paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n) {
+  if (!st.tab) st.tab = blTabDefault(st, kl);
+  const t = st.tab, gbN = st.gb ? st.gb.filter((g) => !g.parent_id).length : "";
+  const tab = (k, icon, label, c = "") => `<button type="button" role="tab" data-act="btab" data-t="${k}" aria-selected="${t === k}" class="${t === k ? "on" : ""}">${ico(icon)}<span>${label}${c !== "" ? ` <small>${c}</small>` : ""}</span></button>`;
+  const kids = kl.length ? `<div class="browse">${kl.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === kidSel ? " on" : ""}" data-act="kidpick" data-k="${esc(k.id)}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("")}</div>` : "";
+  const locked = `<p class="muted bl-msg">${st.data ? "아직 등록한 아이가 없어요." : "책장을 나만 보기로 해 둔 집이에요."}</p>`;
+  let pane = "";
+  if (t === "gb") pane = `<section class="gb-sec">${gbPreview(st)}</section>${st.gb && st.gb.filter((g) => !g.parent_id).length > 10 ? `<button type="button" class="link-btn kb-all" data-act="guest">방명록 전체 보기 ›</button>` : ""}`;
+  else if (t === "pf") pane = kl.length ? kids + pfPane(st, kl, kidSel) + `<button type="button" class="link-btn kb-all" data-act="kidport" data-k="${esc(kidSel)}">포트폴리오 크게 보기 ›</button>` : locked;
+  else if (t === "sh") pane = kl.length ? kids + kidShelfHtml(st, kl, kidSel, WIDE.matches ? KID_ROW_WIDE : KID_ROW) : locked;
+  else pane = `${st.cats.some((c) => !c.kid) || st.list.some((b) => catOf(st, b) !== NOCAT) ? `<div class="bl-cats">${catChips(st)}</div>` : ""}
+    ${tops.length && !st.cat ? `<section><div class="pop-head"><h3 class="sec-title">글감</h3><button type="button" class="link-btn" data-act="topics" data-t="all">전체보기 ›</button></div>
+      <div class="tchips">${Object.keys(TOPIC).filter(n).map((x) => `<button type="button" class="tchip" data-act="topics" data-t="${x}">${ico(TOPIC[x][1])}${TOPIC[x][0]} <span>${n(x)}</span></button>`).join("")}</div></section>` : ""}
+    ${tags.length && !st.cat ? `<section><h3 class="sec-title">태그</h3><div class="bl-tags">${tags.slice(0, 20).map((x) => `<button type="button" data-act="tag" data-tag="${esc(x.t)}">#${esc(x.t)} <small>${x.n}</small></button>`).join("")}</div></section>` : ""}
+    ${pop.length && !st.cat ? `<section><h3 class="sec-title">인기글</h3><div class="pop-row">${pop.map((b) => `<button type="button" class="pop-card" data-act="post" data-id="${b.id}">
+        <span class="pop-im">${blogThumb(b, "pop-img")}</span><b>${esc(b.title)}</b><small>조회 ${b.views}</small></button>`).join("")}</div></section>` : ""}
+    <section><div class="pop-head"><h3 class="sec-title">${st.cat ? esc(st.cat === NOCAT ? "미분류" : st.cats.find((c) => c.id === st.cat)?.name || "전체글") : "전체글"} <small class="muted">${shown.length}</small></h3>${st.list.length ? `<span class="bl-view"><button type="button" data-act="view" data-v="list" class="${st.view === "list" ? "on" : ""}">목록</button><button type="button" data-act="view" data-v="grid" class="${st.view === "grid" ? "on" : ""}">사진</button></span>` : ""}</div>
+      ${!shown.length ? `<p class="muted bl-msg">아직 공개한 글이 없어요.</p>`
+      : st.view === "grid" ? `<div class="tp-grid">${shown.map((b) => `<button type="button" class="tp-item" data-act="post" data-id="${b.id}">${blogThumb(b, "tp-cover")}<span>${esc(b.title)}</span></button>`).join("")}</div>`
+      : `<ul class="bl-list">${shown.map((b) => `<li><button type="button" class="bl-row" data-act="post" data-id="${b.id}">${blogThumb(b, "bl-th")}<span class="grow"><b>${esc(b.title)}</b><em class="bl-pv">${esc(plainText(b.body || "").replace(/\s+/g, " ").slice(0, 140))}</em>
+          <small>${!st.cat && catOf(st, b) !== NOCAT ? `${esc(st.cats.find((c) => c.id === b.cat).name)} · ` : ""}${ago(b.created_at)}${b.tags?.length ? ` · #${esc(b.tags[0])}` : ""} · 조회 ${b.views || 0}</small></span></button></li>`).join("")}</ul>`}
+    </section>`;
+  root.innerHTML = `<div class="bl-one">
+    <div class="bl-head">${avatar(st.nick, st.face, "av big")}<div class="grow"><h2>${esc(st.nick)}님의 블로그</h2><p>${blogCountText(st)}</p></div>
+      <button type="button" class="follow-btn${nb ? " on" : ""}" data-act="follow">${nb ? (followers.has(st.uid) ? "♥ 서로 이웃" : "이웃 ✓") : followers.has(st.uid) ? "＋ 서로 이웃 추가" : "＋ 이웃 추가"}</button></div>
+    <div class="bl-tabs" role="tablist">${tab("gb", "message-circle", "방명록", gbN)}${tab("pf", "calendar", "포트폴리오")}${tab("sh", "bookshelf", "책장")}${tab("bl", "notebook", "블로그", st.list.length)}</div>
+    <div class="bl-pane">${pane}</div></div>`;
+  fillTopicImgs(root);
+  if (!st.gb) loadGuest(st).then(() => { const s = root.querySelector(".gb-sec"); if (s) s.innerHTML = gbPreview(st); const c = root.querySelector('.bl-tabs [data-t="gb"] span'); if (c) c.innerHTML = `방명록 <small>${st.gb ? st.gb.filter((g) => !g.parent_id).length : ""}</small>`; });
+}
+
 // ---------- 방명록: 블로그 옆에 최근 글 2개 + 전체보기 ----------
 async function loadGuest(st) {
   try { st.gb = await sync.guestbook(st.uid); } catch { st.gb = st.gb || null; }
   return st.gb;
 }
-function gbPreview(st) {
+function gbPreview(st, n = st.me ? 2 : 10) {
   const top = (st.gb || []).filter((g) => !g.parent_id);
   const head = `<div class="pop-head"><h3 class="sec-title">방명록 ${st.gb ? `<small class="muted">${top.length}</small>` : ""}</h3><button type="button" class="link-btn" data-act="guest">${st.me ? "전체보기 ›" : `${ico("pencil")} 남기기`}</button></div>`;
   if (!st.gb) return head + `<p class="muted bl-msg sm">불러오는 중…</p>`;
   if (!top.length) return head + `<p class="muted bl-msg sm">${st.me ? "아직 방명록이 없어요. 이웃이 인사를 남기면 여기에 보여요." : "첫 인사를 남겨 보세요 😊"}</p>`;
-  return head + `<ul class="gb-mini">${top.slice(0, 2).map((g) => `<li><button type="button" data-act="guest">${avatar(g.nick, g.face, "av sm")}<span><b>${esc(g.nick)}</b>${g.secret ? `<i class="lk">${ico("lock")}</i>` : ""}<em>${esc(g.body.length > 50 ? g.body.slice(0, 50) + "…" : g.body)}</em></span></button></li>`).join("")}</ul>`;
+  return head + `<ul class="gb-mini">${top.slice(0, n).map((g) => `<li><button type="button" data-act="guest">${avatar(g.nick, g.face, "av sm")}<span><b>${esc(g.nick)}</b>${g.secret ? `<i class="lk">${ico("lock")}</i>` : ""}<em>${esc(g.body.length > 50 ? g.body.slice(0, 50) + "…" : g.body)}</em></span></button></li>`).join("")}</ul>`;
 }
 let gbNow = null, gbReply = null;
 async function openGuest(st) {
@@ -3886,7 +3955,17 @@ async function blogAct(e, st, root) {
   else if (a === "guest") openGuest(st);
   else if (a === "topics") openGrid(st, { mode: "topic", type: b.dataset.t });
   else if (a === "tag") openGrid(st, { mode: "tag", tag: b.dataset.tag });
-  else if (a === "kidpick") { st.kid = b.dataset.k; paintBlog(root, st); }
+  else if (a === "kidpick") { st.kid = b.dataset.k; st.pm = st.pday = null; paintBlog(root, st); }
+  else if (a === "btab") { st.tab = b.dataset.t; paintBlog(root, st); }
+  else if (a === "pday") { st.pday = b.dataset.d; paintBlog(root, st); }
+  else if (a === "pmon") { if (b.dataset.m) { st.pm = b.dataset.m; st.pday = null; paintBlog(root, st); } }
+  else if (a === "kidport") {
+    const { data } = st;
+    for (const id of ["topicsPage", "postView", "blogView", "momPage"]) if ($(id).open) $(id).close();
+    momNow = null;
+    if (!data) { toast("지금은 볼 수 없는 포트폴리오예요 (나만 보기로 바뀌었을 수 있어요)", 3500); return; }
+    enterPeek(data, b.dataset.k, st.uid, st); go("port");
+  }
   else if (a === "kbook") {
     const r = (st.data?.records || []).find((x) => x.id === b.dataset.r); if (!r) return;
     if (r.isbn) { openSheet(r.isbn, null, { info: true, title: r.title, author: r.authors || "", cover: r.cover || "" }); return; }
