@@ -63,8 +63,13 @@
       </div>
 
       <div id="hnWrap" hidden>
-        <div class="pop-head"><h3 class="sec-title">요즘 책 읽는 집</h3></div>
-        <div class="sec-card"><div class="nb-row" id="hnRow"></div><button type="button" class="sec-foot" id="hnMore">친구 더 찾기 <span aria-hidden="true">→</span></button></div>
+        <div class="pop-head"><h3 class="sec-title">요즘 책 읽는 집</h3><button type="button" class="link-btn hn-more" id="hnMore">친구 더 찾기 ›</button></div>
+        <div class="nb-row hn-sm" id="hnRow"></div>
+      </div>
+
+      <div id="snWrap" hidden>
+        <div class="pop-head sn-head"><h3 class="sec-title">바나나그램</h3><button type="button" class="sn-plus" id="snAdd" aria-label="바나나그램 쓰기" title="바나나그램 쓰기"><span data-ico="plus"></span></button><span class="grow"></span><button type="button" class="link-btn hn-more" id="snMore">더 보기 ›</button></div>
+        <div class="sn-row" id="snRow"></div>
       </div>
 
       <div class="home-duo">
@@ -1382,6 +1387,25 @@
       </div></div>
       <div class="tu-dots" id="tuDots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="tu-nav"><button type="button" id="tuPrev">이전</button><button type="button" id="tuNext" autofocus>다음</button></div>
+    </div>
+  </dialog>
+  <!-- 짧은 글 쓰기 -->
+  <dialog id="shortEdit" class="bottom">
+    <form method="dialog" class="sheet se-in" id="seForm">
+      <div class="page-top"><b class="se-title">바나나그램<small>사진과 짧은 글</small></b><button type="button" class="x-btn" id="seClose" aria-label="닫기">✕</button></div>
+      <div class="se-pics" id="sePics"></div>
+      <input type="file" id="seFile" accept="image/*" multiple hidden />
+      <textarea id="seText" maxlength="300" rows="4" placeholder="오늘 있었던 일을 짧게 남겨요"></textarea>
+      <div class="se-foot"><div class="seg small" id="sePub" role="radiogroup" aria-label="공개 범위"><button type="button" role="radio" data-v="1" aria-checked="true">공개</button><button type="button" role="radio" data-v="0" aria-checked="false">나만 보기</button></div><small id="seCnt">0/300</small><button type="submit" class="btn dark" id="seSend">올리기</button></div>
+    </form>
+  </dialog>
+
+  <!-- 바나나그램 전체 -->
+  <dialog id="snPage" class="page">
+    <div class="page-in sn-in">
+      <div class="page-top"><button type="button" class="x-btn" id="snpClose" aria-label="닫기">‹</button><b>바나나그램</b><button type="button" class="sn-add" id="snpAdd"><span data-ico="plus"></span>바나나그램</button></div>
+      <div class="sn-feed" id="snFeed"></div>
+      <button type="button" class="btn sn-next" id="snNext" hidden>더 보기</button>
     </div>
   </dialog>
 </body>

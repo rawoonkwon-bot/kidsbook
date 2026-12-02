@@ -259,7 +259,7 @@ function go(tab) {
   if (tab === "port") renderCalendar();
   if (tab === "board") setTimeout(() => renderBoard()); // 게시판 코드가 아래에 있어서 한 박자 뒤에
   setTimeout(() => loadBoardNews()); // 게시판 새 글 표시 (1분에 한 번만 물어봄)
-  if (tab === "home") setTimeout(() => { renderPopular(); renderNbRow(); });
+  if (tab === "home") setTimeout(() => { renderPopular(); renderNbRow(); renderShort(); });
   if (tab === "blog") setTimeout(() => renderMyBlog());
   window.scrollTo(0, 0);
   history.replaceState(null, "", location.pathname + location.search + (tab === "home" ? "" : `#${tab}`));
@@ -2571,7 +2571,7 @@ function exitPeek() {
   PEEK = null; PEEK_UID = null; store = localStore; mem.clear();
   loadState();
   document.body.classList.remove("peek"); $("peekBar").hidden = true;
-  popAt = 0; nbAt = 0; // 구경하는 동안 숨겼던 홈의 인기글·요즘 책 읽는 집을 돌아오면 바로 다시 그림
+  popAt = 0; nbAt = 0; snAt = 0; // 구경하는 동안 숨겼던 홈의 인기글·요즘 책 읽는 집을 돌아오면 바로 다시 그림
   renderKids(); render(); go("stats");
 }
 $("peekBack").addEventListener("click", exitPeek);
@@ -3637,6 +3637,107 @@ async function renderNbRow(force = false) {
 }
 $("hnRow").addEventListener("click", (e) => { const b = e.target.closest("[data-u]"); if (b) openMom(b.dataset.u); });
 $("hnMore").addEventListener("click", () => { go("stats"); setTimeout(() => $("browseWrap")?.scrollIntoView({ block: "start", behavior: "smooth" }), 150); });
+
+// ---------- 이웃 소식: 사진 + 짧은 글 (블로그 "일상"에 저장) ----------
+const SHORT_MAX = 300, SHORT_PICS = 5;
+let snAt = 0, snList = [], snFeedList = [], snEnd = false;
+const snSort = (l) => [...l].sort((x, y) => (follows.has(y.user_id) - follows.has(x.user_id)) || (y.created_at > x.created_at ? 1 : -1));
+const snThumb = (p, cls) => (p.photos?.length ? `<img class="${cls}" data-sp="${esc(p.photos[0])}" alt="">` : `<span class="${cls} sn-noimg">${ico("message")}</span>`);
+async function fillSnImgs(root) {
+  const els = [...root.querySelectorAll("img[data-sp]")]; if (!els.length) return;
+  const urls = await sync.photoUrls(els.map((e) => e.dataset.sp));
+  els.forEach((e, i) => { if (urls[i]) e.src = urls[i]; e.removeAttribute("data-sp"); });
+}
+async function renderShort(force = false) {
+  if (PEEK || !AUTH.user || AUTH.offline) { $("snWrap").hidden = true; return; }
+  if (!force && Date.now() - snAt < 120000) return;
+  snAt = Date.now();
+  try {
+    snList = snSort(await sync.shortFeed(null, 20)).slice(0, 12);
+    $("snWrap").hidden = false;
+    $("snRow").innerHTML = snList.length ? snList.map((p) => `<button type="button" class="sn-card" data-id="${esc(p.id)}" title="${esc(p.nick || "")}"><span class="sn-imw">${snThumb(p, "sn-im")}${avatar(p.nick, p.face, "av xs sn-av")}</span>
+      <span class="sn-tx">${esc(String(p.body || "").replace(/\s+/g, " ")) || "사진"}</span></button>`).join("")
+      : `<p class="muted sn-empty">아직 바나나그램이 없어요. 사진 한 장과 짧은 글로 첫 소식을 남겨 보세요!</p>`;
+    $("snMore").hidden = !snList.length; // 글이 없으면 "더 보기" 줄은 숨김
+    fillSnImgs($("snRow"));
+  } catch { snAt = 0; $("snWrap").hidden = true; }
+}
+$("snRow").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) openBlogPost(b.dataset.id); });
+function paintSnFeed() {
+  $("snFeed").innerHTML = snFeedList.length ? snFeedList.map((p) => `<article class="sn-post">
+    <button type="button" class="sn-who big" data-u="${esc(p.user_id)}">${avatar(p.nick, p.face, "av sm")}<b>${esc(p.nick || "")}</b><small>${ago(p.created_at)}</small></button>
+    ${p.photos?.length ? `<div class="sn-pics" data-id="${esc(p.id)}">${p.photos.map((x) => `<img data-sp="${esc(x)}" alt="">`).join("")}</div>${p.photos.length > 1 ? `<small class="sn-n">${p.photos.length}장 · 옆으로 넘겨 보기</small>` : ""}` : ""}
+    <button type="button" class="sn-body" data-id="${esc(p.id)}">${esc(p.body || "")}</button>
+    <button type="button" class="sn-mt" data-id="${esc(p.id)}">${ico("heart")}${p.n_likes || 0}${ico("message")}${p.n_comments || 0}</button></article>`).join("")
+    : `<p class="muted sn-empty">아직 바나나그램이 없어요.</p>`;
+  $("snNext").hidden = snEnd;
+  fillSnImgs($("snFeed"));
+}
+async function loadSnFeed(more = false) {
+  try {
+    const before = more && snFeedList.length ? snFeedList[snFeedList.length - 1].created_at : null;
+    const got = await sync.shortFeed(before, 15);
+    snFeedList = more ? [...snFeedList, ...got] : got; snEnd = got.length < 15;
+  } catch { if (!more) snFeedList = []; snEnd = true; toast("불러오지 못했어요. 인터넷 연결을 확인해 주세요"); }
+  paintSnFeed();
+}
+$("snMore").addEventListener("click", () => { snFeedList = []; snEnd = false; $("snFeed").innerHTML = `<p class="muted sn-empty">불러오는 중…</p>`; $("snPage").showModal(); loadSnFeed(); });
+$("snpClose").addEventListener("click", () => $("snPage").close());
+$("snNext").addEventListener("click", () => loadSnFeed(true));
+$("snFeed").addEventListener("click", (e) => {
+  const u = e.target.closest("[data-u]"); if (u) { $("snPage").close(); openMom(u.dataset.u); return; }
+  const b = e.target.closest("[data-id]"); if (b) openBlogPost(b.dataset.id);
+});
+// 짧은 글 쓰기
+let sePics = [], sePub = true;
+function paintSePics() {
+  $("sePics").innerHTML = sePics.map((p, i) => `<span class="se-pic"><img src="${p.url}" alt=""><button type="button" data-rm="${i}" aria-label="사진 빼기">✕</button></span>`).join("")
+    + (sePics.length < SHORT_PICS ? `<button type="button" class="se-add" id="seAddPic" aria-label="사진 고르기">${ico("camera")}<small>${sePics.length}/${SHORT_PICS}</small></button>` : "");
+}
+function openShortEdit() {
+  if (!AUTH.user || AUTH.offline) { toast("바나나그램은 로그인하고 인터넷에 연결돼 있을 때 쓸 수 있어요"); return; }
+  if (!sync.myNick()) { toast("글을 쓰려면 엄마 별명을 먼저 정해 주세요"); openNick(false); return; }
+  for (const p of sePics) URL.revokeObjectURL(p.url);
+  sePics = []; sePub = true; $("seText").value = ""; $("seCnt").textContent = `0/${SHORT_MAX}`;
+  [...$("sePub").children].forEach((b) => b.setAttribute("aria-checked", String(b.dataset.v === "1")));
+  paintSePics(); $("seSend").disabled = false; $("shortEdit").showModal();
+}
+$("snAdd").addEventListener("click", openShortEdit);
+$("snpAdd").addEventListener("click", openShortEdit);
+$("seClose").addEventListener("click", () => $("shortEdit").close());
+$("sePics").addEventListener("click", (e) => {
+  const rm = e.target.closest("[data-rm]"); if (rm) { const [p] = sePics.splice(Number(rm.dataset.rm), 1); URL.revokeObjectURL(p.url); paintSePics(); return; }
+  if (e.target.closest("#seAddPic")) $("seFile").click();
+});
+$("seFile").addEventListener("change", () => {
+  const files = [...$("seFile").files].filter((f) => f.type.startsWith("image/"));
+  const room = SHORT_PICS - sePics.length;
+  if (files.length > room) toast(`사진은 ${SHORT_PICS}장까지 올릴 수 있어요`);
+  for (const f of files.slice(0, room)) sePics.push({ file: f, url: URL.createObjectURL(f) });
+  $("seFile").value = ""; paintSePics();
+});
+$("seText").addEventListener("input", () => { $("seCnt").textContent = `${$("seText").value.length}/${SHORT_MAX}`; });
+$("sePub").addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (!b) return; sePub = b.dataset.v === "1"; [...$("sePub").children].forEach((x) => x.setAttribute("aria-checked", String(x === b))); });
+$("seForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const body = $("seText").value.trim().slice(0, SHORT_MAX);
+  if (!body && !sePics.length) { toast("사진이나 글을 넣어 주세요"); return; }
+  $("seSend").disabled = true; $("seSend").textContent = "올리는 중…";
+  try {
+    const paths = [];
+    for (const p of sePics) { try { paths.push(await sync.uploadPhoto(await shrinkPhoto(p.file), "blog")); } catch { /* 그 사진만 빼고 */ } }
+    if (sePics.length && !paths.length) throw new Error("photo");
+    await ensureJinCats().catch(() => {});
+    let daily = jinCats().find((c) => !c.kid && c.name === "바나나그램"); // 바나나그램 카테고리 (없으면 만듦)
+    if (!daily) { daily = { id: `bgram-${Date.now().toString(36)}`, name: "바나나그램" }; try { await sync.setBlogCats([...jinCats(), daily]); } catch { daily = null; } }
+    const title = (body.split("\n")[0] || "사진").slice(0, 40);
+    await sync.saveBlog({ title, body, photos: paths, topic: { short: true }, tags: [], cat: daily?.id || null, is_public: sePub });
+    $("shortEdit").close(); myBlog = null;
+    toast(sePub ? "바나나그램에 올렸어요" : "나만 보기로 블로그 바나나그램에 저장했어요");
+    renderShort(true); if ($("snPage").open) loadSnFeed();
+  } catch (err) { toast(/ban/i.test(String(err?.message)) ? BAN_MSG : "올리지 못했어요. 인터넷 연결을 확인해 주세요"); }
+  $("seSend").disabled = false; $("seSend").textContent = "올리기";
+});
 $("postView").addEventListener("close", () => {
   if (!document.querySelector('.tab[data-tab="home"]').hidden) renderPopular(true); else popAt = 0;
 });
@@ -3735,7 +3836,8 @@ function paintBlog(root, st) {
   if (!st.me) { paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n); return; }
   root.innerHTML = `<div class="bl-wrap"><aside class="bl-side">
     <div class="bl-head">${avatar(st.nick, st.face, "av big")}<div class="grow"><h2>${esc(st.nick)}님의 블로그</h2><p>${blogCountText(st)}</p></div>
-      ${st.me ? `<button type="button" class="pt-btn" data-act="write" aria-label="글쓰기" title="글쓰기">${ico("pencil")}</button>` : `<button type="button" class="follow-btn${nb ? " on" : ""}" data-act="follow">${nb ? (followers.has(st.uid) ? "♥ 서로 이웃" : "이웃 ✓") : followers.has(st.uid) ? "＋ 서로 이웃 추가" : "＋ 이웃 추가"}</button>`}</div>
+      ${st.me ? "" : `<button type="button" class="follow-btn${nb ? " on" : ""}" data-act="follow">${nb ? (followers.has(st.uid) ? "♥ 서로 이웃" : "이웃 ✓") : followers.has(st.uid) ? "＋ 서로 이웃 추가" : "＋ 이웃 추가"}</button>`}</div>
+    ${st.me ? `<div class="bl-pills"><button type="button" class="bl-pill w" data-act="write">${ico("pencil")}글쓰기</button><button type="button" class="bl-pill g" data-act="short">${ico("camera")}바나나그램</button></div>` : ""}
     <section class="gb-sec">${gbPreview(st)}</section>
     ${shelfSec("ks-side", KID_ROW)}
     ${st.me || st.cats.some((c) => !c.kid) || st.list.some((b) => catOf(st, b) !== NOCAT) ? `<section><div class="pop-head"><h3 class="sec-title">카테고리</h3>${st.me ? `<button type="button" class="ed-pill sm" data-act="cats">${ico("pencil")}편집</button>` : ""}</div>
@@ -3986,6 +4088,7 @@ async function blogAct(e, st, root) {
   if (a === "nick") { openNick(false); return; }
   if (!st) return;
   if (a === "write") openBlogEdit(null);
+  else if (a === "short") openShortEdit();
   else if (a === "post") openBlogPost(b.dataset.id, st);
   else if (a === "view") { st.view = b.dataset.v; paintBlog(root, st); }
   else if (a === "cat") { st.cat = st.cat === b.dataset.c ? "" : b.dataset.c; paintBlog(root, st); }
@@ -4126,7 +4229,7 @@ const blogViewed = new Set();
 async function openBlogPost(id, st = null) {
   blogSt = st;
   if (!$("blogView").open) $("blogView").showModal();
-  $("bvTitle").textContent = "불러오는 중…"; for (const x of ["bvMeta", "bvBody", "bvTopic", "bvPhotos", "bvTags", "bvActions"]) $(x).innerHTML = "";
+  $("bvTitle").textContent = "불러오는 중…"; $("bvTitle").hidden = false; for (const x of ["bvMeta", "bvBody", "bvTopic", "bvPhotos", "bvTags", "bvActions"]) $(x).innerHTML = "";
   try {
     const b = await sync.getBlog(id);
     if (!b) { $("blogView").close(); toast("볼 수 없는 글이에요 (지워졌거나 나만 보기로 바뀌었어요)", 3500); return; }
@@ -4145,7 +4248,7 @@ function paintBlogMeta() {
 function paintBlogPost() {
   const b = blogNow, mine = b.user_id === sync.myId();
   paintBlogMeta();
-  $("bvTitle").textContent = b.title;
+  $("bvTitle").textContent = b.title; $("bvTitle").hidden = !!b.topic?.short; // 짧은 글은 제목 없이 본문만
   $("bvTopic").innerHTML = b.topic?.title ? topicCardHtml(b.topic) : "";
   fillTopicImgs($("bvTopic"));
   // 글 사이사이에 쓴 순서대로 사진 (예전 글은 사진이 맨 뒤)

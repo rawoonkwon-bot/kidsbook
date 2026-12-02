@@ -698,6 +698,13 @@ export async function saveBlog({ id, title, body, photos, topic = null, tags = [
   if (error) throw error;
   return data.id;
 }
+// 이웃 소식: 공개한 짧은 글 (사진 · 300자)
+export async function shortFeed(before = null, limit = 12) {
+  const c = await client();
+  const { data, error } = await c.rpc("short_feed", { p_limit: limit, p_before: before });
+  if (error) throw error;
+  return data || [];
+}
 export async function setBlogPublic(id, v) {
   const c = await client();
   const { error } = await c.from("blogs").update({ is_public: !!v }).eq("id", id);
