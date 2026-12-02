@@ -2279,3 +2279,11 @@ body.peek .ed-pill.own { display: none !important; }
   .ct-side { display: flex; position: sticky; top: 70px; max-height: calc(100dvh - 90px); overflow-y: auto; }
   .ct-back { display: none; } .ct-pick { display: block; margin: 0; font-size: 13.5px; line-height: 1.6; }
 }
+
+/* 홈 블로그 인기글 (v200) */
+.home-col { min-width: 0; }
+.hb-list button { gap: 10px; padding: 9px 0; }
+.hb-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hb-tx .pl-t { flex: none; }
+.hb-list .hb-tx small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hb-th { flex: none; width: 44px; height: 44px; border-radius: 8px; object-fit: cover; overflow: hidden; }

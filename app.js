@@ -3605,16 +3605,27 @@ $("tdClose").addEventListener("click", () => { $("topicDialog").close(); if (tdF
 // ---------- 홈: 인기글 ----------
 let popAt = 0;
 async function renderPopular(force = false) {
-  if (PEEK || !AUTH.user || AUTH.offline) { for (const id of ["popWrap", "hrWrap", "h5Wrap"]) $(id).hidden = true; return; }
+  if (PEEK || !AUTH.user || AUTH.offline) { for (const id of ["popWrap", "hbWrap", "hrWrap", "h5Wrap"]) $(id).hidden = true; return; }
   if (!force && Date.now() - popAt < 120000) return;
   popAt = Date.now();
   renderHomeFeed();
+  renderPopBlogs();
   try {
     const list = await sync.listPopular(5);
     $("popWrap").hidden = !list.length;
     $("popRow").innerHTML = list.map((p, i) => `<li><button type="button" data-id="${p.id}"><span class="pl-n">${i + 1}</span><i class="pl-tg ${esc(p.board || "")}">${esc(BOARDS[p.board] || "글")}</i><span class="pl-t">${esc(p.title)}</span><small>${ico("message")}${p.nComments || 0}</small></button></li>`).join("");
   } catch { popAt = 0; $("popWrap").hidden = true; }
 }
+// 홈: 블로그 인기글 (게시판 인기글 아래, 5개) (v200)
+async function renderPopBlogs() {
+  try {
+    const list = await sync.listPopularBlogs(5);
+    $("hbWrap").hidden = !list.length;
+    $("hbRow").innerHTML = list.map((b, i) => `<li><button type="button" data-id="${b.id}"><span class="pl-n">${i + 1}</span><span class="hb-tx"><span class="pl-t">${esc(b.title)}</span><small>${esc(b.nick)}${b.nLikes ? ` · ♥${b.nLikes}` : ""} · 조회 ${b.views || 0}</small></span>${b.photos?.length || b.topic?.title ? blogThumb(b, "hb-th") : ""}</button></li>`).join("");
+    fillTopicImgs($("hbRow"));
+  } catch { $("hbWrap").hidden = true; }
+}
+$("hbRow").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) openBlogPost(b.dataset.id); });
 // 홈: 방금 올라온 한줄평 (공개 책장의 한 줄 생각, 한 집에 하나씩) · 요즘 별 다섯 개 인기책
 let hrAll = [], hrOpen = false, h5Top = [];
 const auStr = (a) => (Array.isArray(a) ? a.join(", ") : String(a || ""));

@@ -599,6 +599,20 @@ export async function listPopular(n = 6) {
     .filter((p) => p.score > 0)
     .sort((a, b) => b.score - a.score || b.created_at.localeCompare(a.created_at)).slice(0, n);
 }
+// 홈 블로그 인기글: 모든 회원의 공개 블로그 글 (최근 2주, 바나나그램 빼고) — 게시판 인기글과 같은 점수
+export async function listPopularBlogs(n = 5) {
+  const c = await client();
+  const since = new Date(Date.now() - 14 * 86400000).toISOString();
+  const { data, error } = await c.from("blogs")
+    .select("id, title, photos, topic, views, created_at, user_id, profiles(nick, face), blog_comments(count), blog_likes(count)")
+    .eq("is_public", true).gte("created_at", since).order("created_at", { ascending: false }).limit(200);
+  if (error) throw error;
+  return (data || []).filter((b) => !b.topic?.short)
+    .map((b) => ({ ...b, nick: b.profiles?.nick || "(알 수 없음)", face: b.profiles?.face || null, nComments: cnt(b.blog_comments), nLikes: cnt(b.blog_likes) }))
+    .map((b) => ({ ...b, score: b.nLikes * 3 + b.nComments * 2 + (b.views || 0) }))
+    .filter((b) => b.score > 0)
+    .sort((a, b) => b.score - a.score || b.created_at.localeCompare(a.created_at)).slice(0, n);
+}
 // 친구들 책장 구경: 책장을 공개한 엄마들 (요즘 기록한 순, 20명씩)
 const PAGE = 20;
 async function withProfiles(rows) {
