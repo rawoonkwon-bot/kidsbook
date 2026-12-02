@@ -274,6 +274,7 @@
       <div class="s-snu" id="sSnu" hidden></div>
       <div class="ser-box" id="sSeries" hidden></div>
       <div class="s-rates" id="sRates" hidden></div>
+      <button type="button" class="sr-more bp-go" id="sPageBtn" hidden>📖 책 페이지 보기 · 친구들 별점과 한줄평 ›</button>
       <p class="s-note" id="sNote"></p>
       <button class="btn lime big" value="ok" id="sOk">확인</button>
       <p class="timing" id="sTiming"></p>
@@ -533,6 +534,20 @@
 
   <!-- 책장에서 책 눌렀을 때 -->
   <!-- 책장 전체 보기 (「더 보기」) -->
+  <dialog id="bookPage" class="page">
+    <div class="page-in bp-in">
+      <div class="page-top"><button type="button" class="x-btn" id="bpClose" aria-label="닫기">‹</button><b>책</b><span></span></div>
+      <div class="bp-card bp-head"><img id="bpCover" alt="" /><div class="bp-info"><h3 id="bpTitle"></h3><p id="bpMeta"></p><span class="r-ser" id="bpSer" hidden></span><div class="bp-avg" id="bpAvg"></div></div></div>
+      <button type="button" class="btn dark" id="bpRec">📖 기록하기</button>
+      <div class="bp-card bp-peek" id="bpPeek" hidden></div>
+      <div class="s-snu bp-card" id="bpList" hidden></div>
+      <div class="bp-card" id="bpDist"></div>
+      <div class="bp-card" id="bpNotes"></div>
+      <div class="ser-box" id="bpSeries" hidden></div>
+      <div class="bp-card" id="bpDescBox" hidden><h4>책 소개</h4><p class="bp-desc" id="bpDesc"></p></div>
+    </div>
+  </dialog>
+
   <dialog id="nbPage" class="page">
     <div class="page-in nbp-in">
       <div class="page-top"><button type="button" class="x-btn" id="nbpClose" aria-label="닫기">‹</button><b id="nbpHead">내 이웃</b><span></span></div>
@@ -604,6 +619,7 @@
       </dl>
       <div class="ser-box" id="vSeriesBox" hidden></div>
       <div class="s-rates v-rates" id="vRates" hidden></div>
+      <button type="button" class="sr-more bp-go" id="vPageBtn" hidden>📖 책 페이지 보기 ›</button>
       <div class="v-cheer" id="vCheer" hidden></div>
       <div class="row spread">
         <button class="btn danger" value="delete" formnovalidate>삭제</button>

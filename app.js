@@ -468,7 +468,7 @@ $("sSeries").addEventListener("click", (e) => {
   if (g.isbn) sync.fixBookTitle(g.isbn, title, series).then(() => toast("시리즈로 등록했어요 · 같은 책을 찍는 회원에게도 보여요", 2600)).catch(() => {});
   paintSeries($("sSeries"), series, g.isbn, title);
 });
-for (const id of ["sSeries", "vSeriesBox"]) $(id).addEventListener("click", (e) => {
+for (const id of ["sSeries", "vSeriesBox", "bpSeries"]) $(id).addEventListener("click", (e) => {
   const b = e.target.closest("[data-si]"); if (!b || b.disabled) return;
   const it = $(id)._list?.[Number(b.dataset.si)]; if (!it?.isbn) return;
   if (b.classList.contains("me")) return;
@@ -502,6 +502,8 @@ for (const id of ["sRates", "vRates"]) $(id).addEventListener("click", (e) => {
   openMom(m.dataset.u);
 });
 async function openSheet(isbn, scanInfo, opts = {}) {
+  if (opts.info && isbn) { openBookPage(isbn, opts); return; } // 책 소개만 볼 때는 책 페이지로
+  $("sPageBtn").hidden = !isbn || !!PEEK;
   sheetMode(!!opts.info);
   if (opts.info) paintRates(isbn, opts.title);
   if (opts.snu != null) paintSnu(opts.snu);
@@ -1097,6 +1099,95 @@ $("certPrint").addEventListener("click", () => {
 $("certPage").addEventListener("close", () => document.body.classList.remove("printing"));
 
 // ---------- 책장에서 책 눌렀을 때 ----------
+// ---------- 책 페이지 (책 정보 · 별점 분포 · 한줄평 · 같은 시리즈 · 책 소개) ----------
+let bpNow = null;
+const bpAuthors = (a) => (Array.isArray(a) ? a.join(", ") : String(a || ""));
+function bpPaintHead() {
+  const b = bpNow.book || {}, r = bpNow.peekRec;
+  const title = r?.title || b.title || bpNow.title || "책 정보";
+  setImg($("bpCover"), r?.cover || b.cover || bpNow.cover);
+  $("bpTitle").textContent = title;
+  const au = r?.authors || bpAuthors(b.authors) || bpNow.author, pages = r?.totalPages || b.pages, cat = b.category || r?.category;
+  $("bpMeta").innerHTML = [[au, b.publisher || r?.publisher].filter(Boolean).map(esc).join(" · "), [pages && `${pages}쪽`, cat && esc(cat)].filter(Boolean).join(" · ")].filter(Boolean).join("<br>");
+  const ser = r?.series || b.series;
+  $("bpSer").hidden = !ser;
+  if (ser) { const s = serSplit(ser); $("bpSer").textContent = `📚 ${s.name}${s.no ? ` · ${s.no}권` : ""}`; }
+  const ex = !PEEK && bpNow.isbn ? recsOf(bpNow.isbn).read : null;
+  $("bpRec").hidden = !!PEEK || !bpNow.isbn || bpNow.fromView;
+  $("bpRec").textContent = ex ? (ex.done ? "📖 다시 읽기 · 기록 보기" : "📖 이어서 기록하기") : "📖 기록하기";
+  const desc = b.description || r?.description || "";
+  $("bpDescBox").hidden = !desc; $("bpDesc").textContent = desc; $("bpDesc").classList.remove("open");
+}
+async function openBookPage(isbn, opts = {}) {
+  const tok = {};
+  bpNow = { isbn: isbn || "", title: opts.title || "", author: opts.author || "", cover: opts.cover || "", tok, order: "new", limit: 5,
+    fromSheet: !!opts.fromSheet, fromView: !!opts.fromView, peekRec: opts.peekRec || null, book: null };
+  bpPaintHead();
+  // 남의 책장에서 열었으면: 그 집 아이 기록 (이름 대신 학년)
+  const r = bpNow.peekRec;
+  $("bpPeek").hidden = !r;
+  if (r) {
+    const k = kids.find((x) => x.id === r.kid), g = k ? gradeOf(k) : "";
+    const st = r.done ? `${isFo(r) ? "다 들었어요" : "다 읽었어요"}${timesRead(r) > 1 ? ` · ${timesRead(r)}번` : ""}` : `${isFo(r) ? "듣는 중" : "읽는 중"}${readTo(r) ? ` · ${readTo(r)}쪽까지` : ""}`;
+    $("bpPeek").innerHTML = `<h4>이 집 아이 기록${g ? ` <small>${esc(g)}</small>` : ""}</h4><p class="bp-pk">${st}${r.score ? ` · ${starsHtml(Number(r.score))}` : ""}</p>${r.note ? `<p class="bp-pk-n">“${esc(plainText(r.note))}”</p>` : ""}`;
+  }
+  $("bpList").hidden = true;
+  if (opts.snu != null) paintSnu(opts.snu, $("bpList"));
+  if (opts.us != null) paintUs(opts.us, $("bpList"));
+  $("bpAvg").innerHTML = ""; $("bpDist").innerHTML = `<small class="muted">별점을 불러오는 중…</small>`; $("bpNotes").innerHTML = ""; $("bpNotes").hidden = true;
+  $("bpSeries").hidden = true;
+  if (!$("bookPage").open) $("bookPage").showModal();
+  $("bookPage").scrollTop = 0;
+  bpLoadRates();
+  if (bpNow.isbn) {
+    const [res, fx] = await Promise.all([lookupBook(bpNow.isbn, { needDescription: true }).catch(() => null), PEEK ? null : sync.bookFix(bpNow.isbn).catch(() => null)]);
+    if (bpNow?.tok !== tok) return;
+    let b = res?.book || null;
+    if (fx) b = { ...(b || {}), title: fx.title, ...(fx.series ? { series: fx.series } : {}) };
+    bpNow.book = b;
+    bpPaintHead();
+  }
+  const ser = bpNow.peekRec?.series || bpNow.book?.series;
+  if (ser) paintSeries($("bpSeries"), ser, bpNow.isbn, $("bpTitle").textContent);
+}
+async function bpLoadRates() {
+  const now = bpNow, title = $("bpTitle").textContent === "책 정보" ? now.title : now.peekRec?.title || now.book?.title || now.title;
+  let d = null;
+  try { d = await sync.bookPage(now.isbn, title, now.limit, now.order); } catch { d = null; }
+  if (bpNow !== now) return;
+  if (!d) { $("bpDist").innerHTML = `<small class="muted">친구들의 별점과 한줄평은 로그인하고 인터넷에 연결돼 있을 때 볼 수 있어요</small>`; return; }
+  const avg = Number(d.avg || 0), dist = d.dist || [0, 0, 0, 0, 0], mx = Math.max(1, ...dist), top = dist.indexOf(Math.max(...dist)) + 1;
+  $("bpAvg").innerHTML = d.n ? `${starsHtml(avg)}<b>${avg.toFixed(1)}</b><small>별점 ${d.n} · 한줄평 ${d.nn}</small>` : `<small>${d.readers ? `읽은 친구 ${d.readers}명 · 아직 별점이 없어요` : "아직 읽은 친구가 없어요"}</small>`;
+  $("bpDist").innerHTML = `<h4>별점 <small>회원 ${d.n}명</small></h4>` + (d.n
+    ? `<div class="bp-dist"><div class="bp-big"><b>${avg.toFixed(1)}</b>${starsHtml(avg)}</div><div class="bp-bars">${[5, 4, 3, 2, 1].map((s) => `<div class="bp-br${s === top ? " top" : ""}"><span>${s}</span><i><b style="width:${Math.round((dist[s - 1] / mx) * 100)}%"></b></i><em>${dist[s - 1]}</em></div>`).join("")}</div></div>`
+    : `<p class="sr-none">아직 별점이 없어요</p>`);
+  const notes = (d.notes || []).map((x) => `<li><div class="sr-who">${x.uid ? `<button type="button" class="sr-mom" data-u="${esc(x.uid)}">${avatar(x.nick || "친구", x.face, "av xs")}<b>${esc(x.nick || "친구")}</b></button>` : `<b>친구</b>`}${x.grade ? `<small>${esc(x.grade)}</small>` : ""}${x.score ? starsHtml(Number(x.score)) : ""}${x.day ? `<small class="bp-day">${esc(x.day.slice(5).replace("-", "/"))}</small>` : ""}</div><span>${esc(plainText(x.note || ""))}</span></li>`).join("");
+  $("bpNotes").hidden = false;
+  $("bpNotes").innerHTML = `<h4>한줄평 ${d.nn || 0}${d.nn > 1 ? `<span class="bp-ord"><button type="button" data-ord="new" class="${now.order === "new" ? "on" : ""}">최신순</button><button type="button" data-ord="score" class="${now.order === "score" ? "on" : ""}">별점순</button></span>` : ""}</h4>`
+    + (notes ? `<ul class="sr-notes">${notes}</ul>` : `<p class="sr-none">아직 한줄평이 없어요</p>`)
+    + ((d.nn || 0) > (d.notes || []).length ? `<button type="button" class="sr-more" data-bpmore>한줄평 더 보기 (모두 ${d.nn}개)</button>` : "");
+}
+$("bpClose").addEventListener("click", () => $("bookPage").close());
+$("bpDesc").addEventListener("click", () => $("bpDesc").classList.toggle("open"));
+$("bpNotes").addEventListener("click", (e) => {
+  const o = e.target.closest("[data-ord]");
+  if (o && bpNow && o.dataset.ord !== bpNow.order) { bpNow.order = o.dataset.ord; bpLoadRates(); return; }
+  if (e.target.closest("[data-bpmore]") && bpNow) { e.target.closest("[data-bpmore]").disabled = true; bpNow.limit = 50; bpLoadRates(); return; }
+  const m = e.target.closest(".sr-mom[data-u]"); if (!m) return;
+  $("bookPage").close(); openMom(m.dataset.u);
+});
+$("bpRec").addEventListener("click", () => {
+  if (!bpNow?.isbn) return;
+  const isbn = bpNow.isbn, fromSheet = bpNow.fromSheet;
+  $("bookPage").close();
+  if (fromSheet && $("scanSheet").open) return; // 찍은 화면으로 돌아가서 [확인]
+  const ex = recsOf(isbn).read;
+  if (ex) { openView(ex.id); return; }
+  openSheet(isbn, null);
+});
+$("sPageBtn").addEventListener("click", () => { if (sheet?.isbn) openBookPage(sheet.isbn, { title: $("sTitle").textContent, cover: sheet.book?.cover || sheet.existing?.cover || "", fromSheet: true }); });
+$("vPageBtn").addEventListener("click", () => { if (viewing) openBookPage(viewing.isbn || "", { title: viewing.title, author: viewing.authors || "", cover: viewing.cover || "", fromView: true }); });
+
 let viewing = null;
 // 책 기록 보기에서 적은 읽은 시간 (포트폴리오 기록에 이 책 표시가 붙어 있음)
 const bookTimes = (r) => journal.filter((j) => j.book === r.id && j.minutes).sort((a, b) => a.day.localeCompare(b.day));
@@ -1105,7 +1196,9 @@ let entryBook = null; // 책 기록 보기에서 시간 적기를 눌렀을 때 
 $("vCat").innerHTML = `<option value="">미분류</option>` + BOOK_CATS.map((c) => `<option>${c}</option>`).join("");
 function openView(id) {
   const r = records.find((x) => x.id === id); if (!r) return;
+  if (PEEK) { openBookPage(r.isbn || "", { title: r.title, author: r.authors || "", cover: r.cover || "", peekRec: r }); return; } // 남의 책장: 책 페이지로
   viewing = r; $("vRates")._for = null; $("vSeriesBox")._for = null;
+  $("vPageBtn").hidden = !!PEEK;
   fillView(r);
   $("viewDialog").showModal();
 }
@@ -3509,7 +3602,7 @@ function paintHr() {
     <small><button type="button" class="hr-who" data-u="${esc(n.uid)}">${avatar(n.nick, n.face, "av xs")}${esc(n.nick || "")}</button> · ${hrAgo(n.at)}</small></div></li>`).join("");
 }
 function openBookInfo(isbn, t, a, cover) {
-  if (/^\d{10,13}$/.test(isbn || "")) { openSheet(isbn, null, { info: true, title: t, author: a, cover }); return; }
+  if (/^\d{10,13}$/.test(isbn || "")) { openBookPage(isbn, { title: t, author: a, cover }); return; }
   sheet = { isbn: "", book: null, existing: null, fo: null }; sheetMode(true);
   $("sCat").textContent = "책 정보"; paintMid("sMid", t, a); $("sTitle").textContent = t; $("sAuthor").textContent = a ? `〈작가〉 ${a}` : "";
   $("sPages").textContent = ""; $("sDesc").textContent = ""; $("sMine").hidden = true;
@@ -4821,13 +4914,13 @@ function renderSnu() {
       ${r ? `<span class="done-badge" aria-label="기록한 책">✓</span>` : ""}</li>`;
   }).join("");
 }
-function paintSnu(i) {
+function paintSnu(i, el = $("sSnu")) {
   const [, , cat, y0, y1, ny, best, cols] = SNU[i];
   const cs = cols.length > 4 ? `${cols.slice(0, 4).join(", ")} 외 ${cols.length - 4}곳` : cols.join(", ");
-  $("sSnu").innerHTML = `<h4 class="us-h"><svg class="snu-mk" viewBox="0 0 30 20" width="27" height="18" aria-hidden="true"><rect width="30" height="20" rx="5" fill="#1F3A6E"/><text x="15" y="14.2" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff" font-family="sans-serif" letter-spacing=".3">SNU</text></svg> 서울대 신입생 추천 · ${esc(cat)}</h4>
+  el.innerHTML = `<h4 class="us-h"><svg class="snu-mk" viewBox="0 0 30 20" width="27" height="18" aria-hidden="true"><rect width="30" height="20" rx="5" fill="#1F3A6E"/><text x="15" y="14.2" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff" font-family="sans-serif" letter-spacing=".3">SNU</text></svg> 서울대 신입생 추천 · ${esc(cat)}</h4>
     <div class="sn-g"><div><b>${ny}년</b><small>추천 받은 해</small></div><div><b>${best ? `${best}위` : "–"}</b><small>TOP 순위 최고</small></div><div><b>${cols.length}곳</b><small>단과대 TOP3</small></div></div>
     <p>${y0 === y1 ? `${y0}년` : `${y0}~${y1}년`}${cs ? ` · ${esc(cs)}` : ""}</p>`;
-  $("sSnu").hidden = false;
+  el.hidden = false;
 }
 $("snuOpen").addEventListener("click", async () => {
   try { await snuLoad(); } catch { toast("목록을 불러오지 못했어요"); return; }
@@ -4922,12 +5015,12 @@ function renderUs() {
       ${r ? `<span class="done-badge" aria-label="기록한 책">✓</span>` : ""}${usNb(i) ? `<span class="us-badge">${usMark(i, 18)}</span>` : ""}${usLexBand(i)}</li>`;
   }).join("");
 }
-function paintUs(i) {
+function paintUs(i, el = $("sSnu")) {
   const [t, a, , srcs] = US[i], q = encodeURIComponent(`${t} ${a}`);
-  $("sSnu").innerHTML = `<h4 class="us-h">${usMark(i, 18)} 미국 학교 추천${usBandTxt(i) ? ` · ${usBandTxt(i)}` : ""}</h4>${US_INTRO[i] ? `<p class="us-intro">${esc(US_INTRO[i])}</p>` : ""}${usLexTxt(i) ? `<p class="us-lex">렉사일 <b>${usLexTxt(i)}</b> <small>참고용</small></p>` : ""}
+  el.innerHTML = `<h4 class="us-h">${usMark(i, 18)} 미국 학교 추천${usBandTxt(i) ? ` · ${usBandTxt(i)}` : ""}</h4>${US_INTRO[i] ? `<p class="us-intro">${esc(US_INTRO[i])}</p>` : ""}${usLexTxt(i) ? `<p class="us-lex">렉사일 <b>${usLexTxt(i)}</b> <small>참고용</small></p>` : ""}
     <ul class="us-src">${srcs.map((s) => `<li>${esc(usSrcName(s))}</li>`).join("")}</ul>
     <div class="us-links"><a href="https://www.google.com/search?q=${q}%20AR%20level%20lexile" target="_blank" rel="noopener">AR·렉사일 찾기 ↗</a></div>`;
-  $("sSnu").hidden = false;
+  el.hidden = false;
 }
 function usChip(i) {
   const c = $("sUs"); if (!c) return;

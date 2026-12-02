@@ -318,6 +318,14 @@ export async function fetchUser(id) {
 
 // ---------- 함께 쓰는 책 목록 (바코드로 못 찾은 책을 회원이 등록) ----------
 // 이 책을 읽은 친구들의 별점·한 줄 독후감 (공개한 집 + 우리 집, 이름 대신 학년만)
+// 책 페이지: 별점 분포 + 한줄평 (공개 책장 + 우리 집) · order: new(최신순) | score(별점순)
+export async function bookPage(isbn, title, limit = 5, order = "new") {
+  if (!user) return null;
+  const c = await client();
+  const { data, error } = await c.rpc("book_page", { p_isbn: isbn || "", p_title: (title || "").slice(0, 200), p_limit: limit, p_order: order });
+  if (error) throw error;
+  return data;
+}
 export async function bookRatings(isbn, title, limit = 5) {
   if (!user) return null;
   const c = await client();
