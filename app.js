@@ -521,15 +521,42 @@ for (const id of ["sRates", "vRates"]) $(id).addEventListener("click", (e) => {
 });
 // 스캔 시트: 영어책이면 AR 지수(회원이 적은 값)와 AR 찾아보기
 // AR 찾아보기는 크게, 나중에 볼 책은 그 옆에 작게
-const sheetArOff = () => { $("sAr").hidden = true; $("sArFind").hidden = true; $("sActs").classList.remove("has-ar"); };
+// AR 배지 + "AR 적기": 읽은 기록이 없어도 책의 AR 값만 남길 수 있어요 (p = "s" 스캔 시트, "bp" 책 페이지)
+const arBadge = (p, ar) => {
+  const b = p === "s" ? $("sArB") : $("bpAr");
+  b.hidden = !ar; if (ar) b.textContent = `AR ${Number(ar).toFixed(1)}`;
+  $(p + "ArEd").textContent = ar ? "✏️ 고치기" : "✏️ AR 적기";
+};
+const arCur = {}; // 지금 열려 있는 책: { s: { isbn, ar }, bp: { isbn, ar } }
+function arEditWire(p, onSaved) {
+  const form = $(p + "ArForm"), inp = $(p + "ArIn");
+  $(p + "ArEd").addEventListener("click", () => { form.hidden = !form.hidden; if (!form.hidden) { inp.value = arCur[p]?.ar || ""; inp.focus(); } });
+  const save = async () => {
+    const c = arCur[p]; if (!c?.isbn || PEEK) return;
+    const ar = arNum(inp.value);
+    if (!ar) { toast("AR 지수는 0.1부터 14.9까지 숫자로 적어 주세요"); inp.focus(); return; }
+    if (!sync.myId()) { toast("로그인하면 AR 지수를 적을 수 있어요"); return; }
+    try { await sync.setBookAr(c.isbn, ar); } catch { toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요"); return; }
+    const { read, fo } = recsOf(c.isbn); let ch = false; // 내 기록이 있으면 거기에도
+    for (const r of [read, fo]) if (r && !r.ar && shelfOf(r) !== "ko") { r.ar = ar; ch = true; }
+    if (ch) saveRecords();
+    c.ar = ar; form.hidden = true; arBadge(p, ar); onSaved?.(ar);
+    toast(`AR ${ar.toFixed(1)}로 저장했어요`);
+  };
+  $(p + "ArOk").addEventListener("click", save);
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); save(); } });
+}
+const sheetArOff = () => { $("sAr").hidden = true; $("sArForm").hidden = true; $("sArFind").hidden = true; $("sActs").classList.remove("has-ar"); arCur.s = null; };
 function sheetAr(isbn, title, authors, myAr) {
   if (!title || isKoTitle(title)) { sheetArOff(); return; }
   $("sArFind").href = arFindUrl(isbn, title, authors); $("sArFind").hidden = false; $("sActs").classList.add("has-ar");
-  const show = (ar) => { $("sAr").hidden = !ar; if (ar) $("sArB").textContent = `AR ${Number(ar).toFixed(1)}`; };
-  show(myAr);
-  if (isbn && !myAr) sync.bookAr(isbn).then((ar) => { if (sheet?.isbn === isbn && ar != null) show(ar); });
+  if (arCur.s?.isbn !== isbn) { arCur.s = { isbn, ar: myAr || null }; $("sArForm").hidden = true; }
+  $("sAr").hidden = false; $("sArEd").hidden = !isbn || !!PEEK;
+  arBadge("s", arCur.s.ar || myAr);
+  if (isbn && !myAr) sync.bookAr(isbn).then((ar) => { if (sheet?.isbn === isbn && ar != null && arCur.s?.isbn === isbn) { arCur.s.ar = ar; arBadge("s", ar); } });
 }
 $("scanSheet").addEventListener("close", sheetArOff);
+arEditWire("s");
 async function openSheet(isbn, scanInfo, opts = {}) {
   if (opts.info && isbn) { openBookPage(isbn, opts); return; } // 책 소개만 볼 때는 책 페이지로
   $("sPageBtn").hidden = !isbn || !!PEEK;
@@ -1178,7 +1205,8 @@ function bpPaintHead() {
   const en = !!title && title !== "책 정보" && !isKoTitle(title);
   const myAr = !PEEK && bpNow.isbn ? (recsOf(bpNow.isbn).read?.ar || recsOf(bpNow.isbn).fo?.ar) : null;
   const ar = bpNow.ar ?? myAr ?? r?.ar ?? null;
-  $("bpAr").hidden = !en || !ar; if (ar) $("bpAr").textContent = `AR ${Number(ar).toFixed(1)}`;
+  $("bpArRow").hidden = !en; $("bpArEd").hidden = !bpNow.isbn || !!PEEK;
+  arCur.bp = { isbn: bpNow.isbn, ar }; arBadge("bp", ar);
   $("bpArFind").hidden = !en; if (en) $("bpArFind").href = arFindUrl(bpNow.isbn, title, au);
   const desc = b.description || r?.description || "";
   $("bpDescBox").hidden = !desc; $("bpDesc").textContent = desc; $("bpDesc").classList.remove("open");
@@ -1203,6 +1231,7 @@ async function openBookPage(isbn, opts = {}) {
   $("bpSeries").hidden = true; $("bpEra").hidden = true;
   if (!$("bookPage").open) $("bookPage").showModal();
   $("bookPage").scrollTop = 0;
+  $("bpArForm").hidden = true;
   bpLoadRates();
   if (bpNow.isbn) sync.bookAr(bpNow.isbn).then((ar) => { if (bpNow?.tok === tok && ar != null) { bpNow.ar = ar; bpPaintHead(); } });
   if (bpNow.isbn) {
@@ -1245,6 +1274,7 @@ $("bpNotes").addEventListener("click", (e) => {
 });
 $("bpWish").addEventListener("click", () => { const el = $("bpWish"); if (el._info) { wishToggle(el._info); paintWishBtn(el, el._info); } });
 $("sWish").addEventListener("click", () => { const el = $("sWish"); if (el._info) { wishToggle(el._info); paintWishBtn(el, el._info); } });
+arEditWire("bp", (ar) => { if (bpNow) bpNow.ar = ar; });
 $("bpRec").addEventListener("click", () => {
   if (!bpNow?.isbn) return;
   const isbn = bpNow.isbn, fromSheet = bpNow.fromSheet;
@@ -1312,7 +1342,29 @@ function fillView(r) {
   [...$("vShelf").children].forEach((x) => { x.disabled = !!PEEK; });
   $("vTotalRow").hidden = !!r.totalPages;
   $("vTotal").value = "";
+  // AR 지수: 영어책·집중듣기 기록에서 적고 고치기 (내 기록만)
+  const arOn = !PEEK && shelfOf(r) !== "ko";
+  $("vArT").hidden = $("vArD").hidden = !arOn;
+  if (arOn) {
+    $("vAr").value = r.ar || ""; $("vArSay").hidden = true;
+    $("vArFind").href = arFindUrl(r.isbn, r.title, r.authors);
+    if (!r.ar && r.isbn) sync.bookAr(r.isbn).then((ar) => {
+      if (viewing !== r || r.ar || ar == null || $("vAr").value) return;
+      $("vAr").value = ar; $("vArSay").textContent = "다른 회원이 적은 값이에요. 맞으면 저장을 눌러 주세요"; $("vArSay").hidden = false;
+    });
+  }
 }
+$("vArSave").addEventListener("click", () => {
+  if (!viewing || PEEK) return;
+  const v = $("vAr").value.trim(), ar = arNum(v);
+  if (v && !ar) { toast("AR 지수는 0.1부터 14.9까지 숫자로 적어 주세요"); $("vAr").focus(); return; }
+  if (ar) viewing.ar = ar; else delete viewing.ar;
+  saveRecords();
+  if (ar && viewing.isbn) sync.setBookAr(viewing.isbn, ar).catch(() => {});
+  $("vArSay").hidden = true;
+  toast(ar ? `AR ${ar.toFixed(1)}로 저장했어요` : "AR 지수를 지웠어요");
+});
+$("vAr").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("vArSave").click(); } });
 // 제목·시리즈 직접 고치기 (내 기록만)
 $("vEditBtn").addEventListener("click", () => {
   if (!viewing || PEEK) return;

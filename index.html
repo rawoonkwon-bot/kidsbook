@@ -283,7 +283,7 @@
           <p id="sAuthor"></p>
           <p class="tag-row" id="sMid" hidden></p>
           <p id="sPages"></p>
-          <p class="s-ar" id="sAr" hidden><span class="ar-badge" id="sArB"></span></p>
+          <p class="s-ar" id="sAr" hidden><span class="ar-badge" id="sArB" hidden></span><button type="button" class="ar-edit" id="sArEd">✏️ AR 적기</button><span class="ar-form" id="sArForm" hidden><input id="sArIn" type="number" inputmode="decimal" step="0.1" min="0.1" max="14.9" placeholder="예: 2.6" aria-label="AR 지수" /><button type="button" class="btn mini" id="sArOk">저장</button></span></p>
           <button type="button" class="us-chip" id="sUs" hidden aria-label="미국 학교 추천 도서 · 눌러서 자세히"></button>
         </div>
       </div>
@@ -562,7 +562,7 @@
   <dialog id="bookPage" class="page">
     <div class="page-in bp-in">
       <div class="page-top"><button type="button" class="x-btn" id="bpClose" aria-label="닫기">‹</button><b>책</b><span></span></div>
-      <div class="bp-card bp-head"><img id="bpCover" alt="" /><div class="bp-info"><h3 id="bpTitle"></h3><p id="bpMeta"></p><span class="r-ser" id="bpSer" hidden></span><span class="ar-badge" id="bpAr" hidden></span><div class="bp-avg" id="bpAvg"></div></div></div>
+      <div class="bp-card bp-head"><img id="bpCover" alt="" /><div class="bp-info"><h3 id="bpTitle"></h3><p id="bpMeta"></p><span class="r-ser" id="bpSer" hidden></span><span class="s-ar" id="bpArRow" hidden><span class="ar-badge" id="bpAr" hidden></span><button type="button" class="ar-edit" id="bpArEd">✏️ AR 적기</button><span class="ar-form" id="bpArForm" hidden><input id="bpArIn" type="number" inputmode="decimal" step="0.1" min="0.1" max="14.9" placeholder="예: 2.6" aria-label="AR 지수" /><button type="button" class="btn mini" id="bpArOk">저장</button></span></span><div class="bp-avg" id="bpAvg"></div></div></div>
       <div class="bp-acts"><button type="button" class="btn dark" id="bpRec">📖 기록하기</button><button type="button" class="wish-btn" id="bpWish" hidden></button><a class="btn ghost ar-find bp-arf" id="bpArFind" target="_blank" rel="noopener" hidden>AR 찾아보기 ↗</a></div>
       <div class="bp-card bp-peek" id="bpPeek" hidden></div>
       <button type="button" class="bp-card ct-bp" id="bpEra" hidden></button>
@@ -650,6 +650,7 @@
         <dt>내 생각</dt><dd id="vNote"></dd>
         <dt>책장</dt><dd><div class="seg small v-shelf" id="vShelf" role="radiogroup" aria-label="책장 바꾸기"><button type="button" role="radio" data-shelf="ko">한글책</button><button type="button" role="radio" data-shelf="en">영어책</button><button type="button" role="radio" data-shelf="focus">집중듣기</button></div></dd>
         <dt>분야</dt><dd><select id="vCat" aria-label="분야"></select></dd>
+        <dt id="vArT">AR 지수</dt><dd id="vArD"><div class="v-ar"><input id="vAr" type="number" inputmode="decimal" step="0.1" min="0.1" max="14.9" placeholder="예: 2.6" aria-label="AR 지수" /><button type="button" class="btn mini" id="vArSave">저장</button><a class="ar-find" id="vArFind" target="_blank" rel="noopener">AR 찾아보기 ↗</a></div><small class="ar-say" id="vArSay" hidden></small></dd>
       </dl>
       <div class="ser-box" id="vSeriesBox" hidden></div>
       <div class="s-rates v-rates" id="vRates" hidden></div>

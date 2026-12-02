@@ -2336,3 +2336,16 @@ body.peek .ed-pill.own { display: none !important; }
 .s-acts.has-ar .s-wish { flex: 0 0 auto; padding: 10px 12px; font-size: 13px; }
 .s-arbtn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 14px; padding: 14px 12px; font-size: 16px; font-weight: 700; background: #E6F1FB; color: #0C447C; border: 1.5px solid #85B7EB; text-decoration: none; }
 .s-arbtn[hidden] { display: none; }
+
+/* v206 내 기록 보기: AR 지수 */
+.v-ar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.v-ar input { width: 84px; font: inherit; font-size: 16px; text-align: center; padding: 8px 6px; border: 1px solid transparent; border-radius: 10px; background: var(--card); box-shadow: var(--inset); color: var(--ink); }
+#vArD .ar-say { display: block; margin-top: 4px; }
+#vArT[hidden], #vArD[hidden] { display: none; }
+.s-ar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.s-ar[hidden] { display: none; }
+.ar-edit { border: 0; background: none; padding: 2px 0; font: inherit; font-size: 13px; font-weight: 700; color: var(--forest); cursor: pointer; }
+.ar-form { display: inline-flex; align-items: center; gap: 6px; }
+.ar-form[hidden] { display: none; }
+.ar-form input { width: 76px; font: inherit; font-size: 16px; text-align: center; padding: 6px; border: 1px solid transparent; border-radius: 10px; background: var(--card); box-shadow: var(--inset); color: var(--ink); }
+.bp-info .s-ar { margin: 0 0 4px; }
