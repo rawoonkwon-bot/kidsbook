@@ -5383,10 +5383,12 @@ document.addEventListener("click", (e) => {
 });
 // 한줄평 하트 (v201): 기록 하나의 한줄평에 따로 누르는 하트 — rec_likes 에 rec_id "note:기록번호" 로 저장
 // (포트폴리오 날짜 하트 "day:…" 와는 따로 셉니다). 내 한줄평이면 누른 사람 보기
+// 누른 하트는 NH 에 기억해 두어, 한줄평 더 보기·접기처럼 목록을 다시 그려도 그대로 보여요 (v202)
+const NH = new Map();
 function nhBtn(x) {
   if (!x?.uid || !x?.rid || !sync.myId() || AUTH.offline) return "";
-  const n = Number(x.ln) || 0, own = x.uid === sync.myId();
-  return `<button type="button" class="nh${x.lm ? " on" : ""}" data-nh="${esc(x.uid)}" data-rid="${esc(x.rid)}" data-n="${n}" data-m="${x.lm ? 1 : 0}" aria-label="한줄평 좋아요${n ? ` ${n}` : ""}">${HEART_()}${n ? `<span>${n}</span>${own ? `<i class="rx-chev">▾</i>` : ""}` : ""}</button>`;
+  const st = NH.get(x.uid + "|" + x.rid), lm = st ? st.m : !!x.lm, n = st ? st.n : Number(x.ln) || 0, own = x.uid === sync.myId();
+  return `<button type="button" class="nh${lm ? " on" : ""}" data-nh="${esc(x.uid)}" data-rid="${esc(x.rid)}" data-n="${n}" data-m="${lm ? 1 : 0}" aria-label="한줄평 좋아요${n ? ` ${n}` : ""}">${HEART_()}${n ? `<span>${n}</span>${own ? `<i class="rx-chev">▾</i>` : ""}` : ""}</button>`;
 }
 document.addEventListener("click", async (e) => {
   const b = e.target.closest(".nh[data-nh]"); if (!b) return;
@@ -5400,7 +5402,7 @@ document.addEventListener("click", async (e) => {
   }
   if (!sync.myNick()) { toast("하트를 누르려면 엄마 별명을 먼저 정해 주세요"); openNick(false); return; }
   const on = b.dataset.m !== "1", n0 = Number(b.dataset.n) || 0;
-  const paint = (m, n) => { b.dataset.m = m ? "1" : "0"; b.dataset.n = n; b.classList.toggle("on", m); b.innerHTML = `${HEART_()}${n ? `<span>${n}</span>` : ""}`; b.setAttribute("aria-label", `한줄평 좋아요${n ? ` ${n}` : ""}`); };
+  const paint = (m, n) => { NH.set(owner + "|" + b.dataset.rid, { m, n }); b.dataset.m = m ? "1" : "0"; b.dataset.n = n; b.classList.toggle("on", m); b.innerHTML = `${HEART_()}${n ? `<span>${n}</span>` : ""}`; b.setAttribute("aria-label", `한줄평 좋아요${n ? ` ${n}` : ""}`); };
   paint(on, Math.max(0, n0 + (on ? 1 : -1)));
   try { await sync.likeRec(owner, rid, on); }
   catch { paint(!on, n0); toast("인터넷 연결을 확인해 주세요"); }
