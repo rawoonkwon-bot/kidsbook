@@ -14,11 +14,12 @@ async function kakao(q, key, size = 5) {
   }));
 }
 async function openLibrary(q) {
-  const r = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=6&fields=title,author_name,publisher,cover_i,number_of_pages_median`);
+  const r = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=6&fields=title,author_name,publisher,cover_i,number_of_pages_median,isbn`);
   if (!r.ok) return [];
   return ((await r.json()).docs || []).map((d) => ({
     title: d.title, authors: (d.author_name || []).slice(0, 2), publisher: d.publisher?.[0] || "",
-    cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : "", pages: d.number_of_pages_median || null, source: "Open Library", isbn: "",
+    cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : "", pages: d.number_of_pages_median || null, source: "Open Library",
+    isbn: (d.isbn || []).find((x) => /^97[89]\d{10}$/.test(x)) || "",
   }));
 }
 async function google(q) {
