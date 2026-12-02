@@ -2326,7 +2326,6 @@ body.peek .ed-pill.own { display: none !important; }
 .ar-say { margin: 6px 0 0; font-size: 12px; color: #7A7D86; }
 .r-save2 { margin: 8px 0 6px; }
 .ar-badge { display: inline-block; margin: 0 6px 4px 0; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: #E6F1FB; color: #0C447C; }
-.bp-acts .bp-arf { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-size: 14px; padding: 0 14px; }
 
 /* v205 스캔 시트 AR: 찾아보기 크게, 나중에 볼 책 작게 */
 .s-ar { margin: 6px 0 0; }
@@ -2349,3 +2348,96 @@ body.peek .ed-pill.own { display: none !important; }
 .ar-form[hidden] { display: none; }
 .ar-form input { width: 76px; font: inherit; font-size: 16px; text-align: center; padding: 6px; border: 1px solid transparent; border-radius: 10px; background: var(--card); box-shadow: var(--inset); color: var(--ink); }
 .bp-info .s-ar { margin: 0 0 4px; }
+
+/* v207 고전 시간여행: 역사 먼저 읽기 */
+.ct-hist { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 13px; }
+.ct-hist > b { flex: 1 1 100%; color: var(--forest); }
+.ct-hb { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px 6px 6px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; text-align: left; }
+.ct-hb i { font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #FAEEDA; color: #633806; }
+.ct-hb small { color: var(--muted); }
+.ct-more2 { border-top: 0; padding-top: 0; }
+.ct-more2 .ct-hb { padding-left: 11px; }
+/* v207 AR 줄을 파란 칸으로 (내 기록 · 기록 화면) */
+#vArT { align-self: stretch; display: flex; align-items: center; padding: 0 0 0 10px; margin-left: -10px; font-size: 14px; font-weight: 800; color: #0C447C; background: #E6F1FB; border-radius: 12px 0 0 12px; }
+#vArD { background: #E6F1FB; border-radius: 0 12px 12px 0; padding: 8px 10px 8px 0; margin-left: -10px; padding-left: 10px; }
+#vAr, #rAr { font-weight: 800; color: #0C447C; background: #fff; }
+#vArD .ar-find, #arRow .ar-find { color: #0C447C; }
+#arRow { background: #E6F1FB; border-radius: 16px; padding: 12px 14px; }
+#arRow > span { color: #0C447C; font-weight: 800; }
+/* v207 책 페이지 버튼 3개 통일: 같은 높이·모서리·글씨 */
+.bp-acts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.bp-acts > * { box-sizing: border-box; height: 52px; min-width: 0; margin: 0; padding: 0 6px; border-radius: 14px; border: 1.5px solid transparent; display: flex; align-items: center; justify-content: center; gap: 6px; font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; text-decoration: none; }
+.bp-acts > [hidden] { display: none; }
+.bp-acts #bpRec { background: var(--forest-d); border-color: var(--forest-d); color: #fff; }
+.bp-acts .wish-btn { border-color: var(--forest, #2F5D3A); }
+.bp-acts .bp-arf { background: #E6F1FB; border-color: #85B7EB; color: #0C447C; }
+/* v207 포트폴리오: 응원 하트(달력) · 날짜 제목 옆 하트·댓글 */
+.cal-grid .cal-cheer { position: absolute; top: 4px; right: 5px; width: 9px; height: 9px; fill: #E8708A; }
+.di-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; }
+.di-head .rx-top { margin: 0; gap: 8px; }
+.di-head .rx-top button { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; font-size: 14px; }
+.di-head .rx-top button.on { background: #FCEBEB; border-color: #F4C0C0; color: #A32D2D; }
+.di-head .who-bub { flex-basis: 100%; }
+.di-head .rx-top .rx-ic { width: 18px; height: 18px; }
+/* v207 스탬프판 바로 가기 줄 + 소식 통계 칸 작게 */
+.stamp-strip { width: 100%; display: flex; align-items: center; gap: 12px; margin: 12px 0 4px; padding: 12px 14px; border: 1px solid #DDBB4E; border-radius: 16px; background: #FFE48A; font: inherit; color: var(--ink); cursor: pointer; text-align: left; }
+.stamp-strip[hidden] { display: none; }
+.stamp-strip .ss-t { font-weight: 800; font-size: 15px; }
+.stamp-strip .ss-n { font-size: 13px; color: #6B5A1E; white-space: nowrap; }
+.stamp-strip .ss-n b { font-size: 16px; color: #8A6A00; }
+.stamp-strip .ss-go { margin-left: auto; font-size: 20px; line-height: 1; font-weight: 700; color: #8A6A00; }
+.tab[data-tab="stats"] .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tab[data-tab="stats"] .tile { padding: 10px 12px; border-radius: 14px; }
+.tab[data-tab="stats"] .tile small { font-size: 12px; }
+.tab[data-tab="stats"] .tile b { font-size: 19px; letter-spacing: -.4px; white-space: nowrap; }
+.tab[data-tab="stats"] .tile b em { font-size: 12px; }
+.tab[data-tab="stats"] .tile .tile-sub { font-size: 10px; }
+@media (min-width: 900px) { .tab[data-tab="stats"] .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* 과일 친구 · 과수원 (v208) */
+.stamp-strip .ss-n { display: inline-flex; align-items: center; gap: 4px; }
+.stamp-strip .ss-fr { width: 26px; height: 29px; flex: none; }
+.fruit-box { margin: 12px 0; padding: 14px; border-radius: 20px; background: linear-gradient(#FFF8DC, #FFEFB8); border: 1px solid #EED88A; }
+.fruit-hero { display: flex; align-items: center; gap: 12px; }
+.fruit-hero .fh-svg { width: 104px; height: 114px; flex: none; }
+.fh-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.fh-t small { font-size: 12px; color: #8A6A00; font-weight: 700; }
+.fh-t b { font-size: 20px; }
+.fh-t span { font-size: 13px; color: #6B5A1E; }
+.fh-dots { display: flex; gap: 5px; margin-top: 4px; }
+.fh-dots i { width: 22px; height: 6px; border-radius: 3px; background: #EBDDA6; }
+.fh-dots i.on { background: #E8A020; }
+.orchard-btn { margin-top: 10px; width: 100%; padding: 10px; border-radius: 12px; border: 1px solid #DDBB4E; background: #fff; font: inherit; font-weight: 800; font-size: 14px; color: #5C4A00; cursor: pointer; }
+.orchard-btn b { color: #8A6A00; margin-left: 2px; }
+.or-sub { text-align: center; color: #6B5A1E; font-size: 13px; margin: -4px 0 14px; }
+.or-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.or-cell { display: flex; flex-direction: column; align-items: center; padding: 10px 4px 8px; border-radius: 16px; background: #FFF8DC; border: 1px solid #EED88A; }
+.or-cell .or-svg { width: 76px; height: 84px; }
+.or-cell b { font-size: 13px; text-align: center; }
+.or-cell small { font-size: 11px; color: #8A7A50; }
+.or-empty { grid-column: 1 / -1; text-align: center; color: #6B5A1E; font-size: 14px; line-height: 1.6; }
+.or-empty .or-svg { width: 90px; height: 100px; }
+@media (min-width: 900px) { .or-grid { grid-template-columns: repeat(5, 1fr); } }
+.stamp-strip { gap: 8px; }
+.stamp-strip .ss-t { white-space: nowrap; }
+.stamp-strip .ss-n { gap: 1px; }
+.stamp-strip .ss-fr { width: 32px; height: 35px; margin: -6px 0; }
+.fruit-guide { margin-top: 10px; }
+.fruit-guide summary { cursor: pointer; font-size: 13px; font-weight: 700; color: #8A6A00; list-style: none; text-align: center; }
+.fruit-guide summary::-webkit-details-marker { display: none; }
+.fruit-guide summary::after { content: " ▾"; }
+.fruit-guide[open] summary::after { content: " ▴"; }
+.fg-stages { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 10px 0 6px; }
+.fg-st { display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border-radius: 12px; }
+.fg-st.now { background: #fff; box-shadow: 0 0 0 2px #E8A020 inset; }
+.fg-st .fg-svg { width: 52px; height: 57px; }
+.fg-st b { font-size: 11px; white-space: nowrap; }
+.fg-st small { font-size: 10px; color: #8A7A50; }
+.fg-list { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.6; color: #5C4A00; }
+.fruit-guide h5 { margin: 12px 0 4px; font-size: 13px; color: #5C4A00; }
+.fg-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.fg-row.fg-ten .fg-svg { width: 44px; height: 48px; }
+.fg-go { margin: 6px 0 0; text-align: center; font-size: 13px; font-weight: 800; color: #3B6D11; }
+.fg-stages, .fg-list { display: none; }
+.ct-hist .ct-en { font-style: normal; font-size: 10.5px; font-weight: 700; color: #0C447C; background: #E6F1FB; border-radius: 6px; padding: 1px 5px; margin-left: 4px; white-space: nowrap; }
+.ct-none { padding: 12px 4px; }

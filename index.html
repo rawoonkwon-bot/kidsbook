@@ -98,6 +98,7 @@
       <h3 class="sec-title" id="readingHead" hidden>📖 요즘 읽는 중</h3>
       <div class="reading" id="reading" hidden></div>
 
+      <button type="button" class="stamp-strip" id="stampStripH" hidden><span class="ss-t">🏅 스탬프판</span><span class="ss-n" data-sh="ko"></span><span class="ss-n" data-sh="en"></span><span class="ss-go" aria-hidden="true">›</span></button>
       <div class="shelf-head">
         <h3 class="sec-title">📚 내 책장</h3>
         <span class="shelf-tools"><button type="button" class="bulk-open" id="bulkOpen">골라서 지우기</button><select id="monthFilter" aria-label="월별 보기"></select></span>
@@ -137,7 +138,7 @@
       <p class="cal-legend" id="calLegend"></p>
       </div>
       <section class="day-inline" id="dayInline">
-        <h3 class="di-title" id="diTitle"></h3>
+        <div class="di-head"><h3 class="di-title" id="diTitle"></h3><div id="diRx"></div></div>
         <div class="day-list" id="diList"></div>
         <button type="button" class="btn dark" id="diAdd">＋ 이 날 기록 더하기</button>
       </section>
@@ -189,6 +190,7 @@
       </div>
       <h2 class="page-title" id="statsTitle">독서 통계</h2>
       <nav class="kidbar stat-kids" id="statKids" aria-label="통계 볼 자녀 고르기" hidden></nav>
+      <button type="button" class="stamp-strip" id="stampStripS" hidden><span class="ss-t">🏅 스탬프판</span><span class="ss-n" data-sh="ko"></span><span class="ss-n" data-sh="en"></span><span class="ss-go" aria-hidden="true">›</span></button>
       <div class="tiles" id="statTiles"></div>
 
       <div class="st-grid">
@@ -434,12 +436,27 @@
     </form>
   </dialog>
 
+  <!-- 5-1) 내 과수원 (다 키운 과일 친구 모음) -->
+  <dialog id="orchardPage" class="page">
+    <form method="dialog" class="page-in">
+      <div class="page-top end"><button class="x-btn" value="close" aria-label="닫기">✕</button></div>
+      <h2 class="stamp-h" id="orchardTitle">과수원</h2>
+      <p class="or-sub" id="orchardSub"></p>
+      <div class="or-grid" id="orchardGrid"></div>
+    </form>
+  </dialog>
+
   <!-- 5) 독서 스탬프 -->
   <dialog id="stampPage" class="page">
     <form method="dialog" class="page-in">
       <div class="page-top end"><button class="x-btn" value="close" aria-label="닫기">✕</button></div>
       <h2 class="stamp-h">책 한 권 다 읽을 때마다<br>독서 스탬프 하나씩!</h2>
       <div class="seg small stamp-tabs" id="stampTabs" role="radiogroup" aria-label="스탬프판 고르기"><button type="button" role="radio" data-sh="ko">한글책</button><button type="button" role="radio" data-sh="en">영어책</button></div>
+      <div class="fruit-box">
+        <div class="fruit-hero" id="fruitHero"></div>
+        <details class="fruit-guide"><summary>🌱 친구는 어떻게 자라요?</summary><div id="fruitGuide"></div></details>
+        <button type="button" class="orchard-btn" id="orchardBtn">🌱 내 과수원</button>
+      </div>
       <div class="stamp-card">
         <div class="stamp-top"><b>독서 스탬프</b><span id="stampCount"></span></div>
         <div class="stamp-bar"><i id="stampBar"></i></div>
@@ -458,6 +475,7 @@
           <li>한글책과 영어책은 스탬프판이 따로 있어요</li>
           <li>50개를 다 채우면 졸업장을 받고 새 스탬프판이 시작돼요</li>
           <li>10개마다 금색 칸이 있어요. 중간 목표로 삼아 보세요</li>
+          <li>스탬프 10개마다 과일 친구가 한 단계씩 자라요. 50개를 채우면 다 자란 친구가 과수원으로 가요</li>
         </ul>
         <div class="cert-list" id="certList"></div>
         <ul hidden>
@@ -563,7 +581,7 @@
     <div class="page-in bp-in">
       <div class="page-top"><button type="button" class="x-btn" id="bpClose" aria-label="닫기">‹</button><b>책</b><span></span></div>
       <div class="bp-card bp-head"><img id="bpCover" alt="" /><div class="bp-info"><h3 id="bpTitle"></h3><p id="bpMeta"></p><span class="r-ser" id="bpSer" hidden></span><span class="s-ar" id="bpArRow" hidden><span class="ar-badge" id="bpAr" hidden></span><button type="button" class="ar-edit" id="bpArEd">✏️ AR 적기</button><span class="ar-form" id="bpArForm" hidden><input id="bpArIn" type="number" inputmode="decimal" step="0.1" min="0.1" max="14.9" placeholder="예: 2.6" aria-label="AR 지수" /><button type="button" class="btn mini" id="bpArOk">저장</button></span></span><div class="bp-avg" id="bpAvg"></div></div></div>
-      <div class="bp-acts"><button type="button" class="btn dark" id="bpRec">📖 기록하기</button><button type="button" class="wish-btn" id="bpWish" hidden></button><a class="btn ghost ar-find bp-arf" id="bpArFind" target="_blank" rel="noopener" hidden>AR 찾아보기 ↗</a></div>
+      <div class="bp-acts"><button type="button" class="btn dark" id="bpRec">📖 기록하기</button><button type="button" class="wish-btn" id="bpWish" hidden></button><a class="s-arbtn bp-arf" id="bpArFind" target="_blank" rel="noopener" hidden>🔎 AR 찾기 ↗</a></div>
       <div class="bp-card bp-peek" id="bpPeek" hidden></div>
       <button type="button" class="bp-card ct-bp" id="bpEra" hidden></button>
       <div class="s-snu bp-card" id="bpList" hidden></div>

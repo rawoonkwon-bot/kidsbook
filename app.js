@@ -9,6 +9,7 @@ import { makeRich, makeRichCE, richHtml, plainText, folioHtml, MARK } from "./ri
 import { TEXTBOOK } from "./textbook.js";
 import { MID, MID_LABELS } from "./mid.js";
 import { EN, EN_LABELS } from "./enrec.js";
+import { fruitSvg, fruitState, STAGES, LAPS, STEP, FRUITS } from "./fruits.js";
 // 영어책 주제·수준 목록: 제목(관사 빼고)으로 맞추고, 짧은 제목·시리즈는 지은이 성까지 맞아야 해요. 시리즈는 제목이 그 이름으로 시작하면 맞음
 const enN = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\[[^\]]*\]|\([^)]*\)/g, "").replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
 const enKey = (t) => enN(String(t || "").trim().replace(/^(the|a|an)\s+/i, ""));
@@ -302,6 +303,11 @@ function render() {
   const pts = totalPoints();
   $("ringMonth").innerHTML = ringSvg(0) + `<b>${monthN}<small>권</small></b>`;
   for (const [sh, id] of [["ko", "ringStampKo"], ["en", "ringStampEn"]]) { const o = onBoardOf(sh); $(id).innerHTML = ringSvg(o / STAMPS_PER_BOARD) + `<b>${o}<small>/${STAMPS_PER_BOARD}</small></b>`; }
+  // 스탬프판 바로 가기 줄 (홈 내 책장 위 · 소식 통계 위)
+  for (const id of ["stampStripH", "stampStripS"]) {
+    const el = $(id); if (!el) continue; el.hidden = false;
+    for (const n of el.querySelectorAll(".ss-n")) { const c = fruitState(stampList(n.dataset.sh).length, STAMPS_PER_BOARD).cur; n.innerHTML = `${fruitSvg(c.kind.k, c.stage, c.lap, "ss-fr")}<span>${n.dataset.sh === "en" ? "영어책" : "한글책"} <b>${onBoardOf(n.dataset.sh)}</b>/${STAMPS_PER_BOARD}</span>`; }
+  }
   $("ringPoint").innerHTML = ringSvg(0) + `<b style="font-size:${pts >= 10000 ? 16 : 19}px">${pts.toLocaleString()}</b>`;
 
   renderTbCard();
@@ -433,6 +439,7 @@ for (const id of ["shelfKo", "shelfEn", "shelfFo", "reading"]) {
 }
 $("ringStampKoBtn").addEventListener("click", () => openStamp(null, "ko"));
 $("ringStampEnBtn").addEventListener("click", () => openStamp(null, "en"));
+for (const id of ["stampStripH", "stampStripS"]) $(id).addEventListener("click", (e) => { const n = e.target.closest(".ss-n"); openStamp(null, n?.dataset.sh || "ko"); });
 
 // ---------- 1) 스캔 후 책 정보 시트 ----------
 let sheet = null; // { isbn, book, existing, fo }
@@ -1124,12 +1131,38 @@ function openStamp(newId, sh) {
   $("stampDone").hidden = !full;
   $("stampDone").innerHTML = full ? `<b>🎉 ${shWord(stampSh)} ${STAMPS_PER_BOARD}권 완주!</b><button type="button" class="btn dark" data-cert="${board}">졸업장 보기</button>` : "";
   paintReward();
+  paintFruit(n);
   const boards = Math.floor(n / STAMPS_PER_BOARD);
   $("certList").innerHTML = boards ? `<b>받은 졸업장</b>` + Array.from({ length: boards }, (_, b) => `<button type="button" data-cert="${b}">${b + 1}번째 졸업장 · ${prettyDay(dayOfStamp(list[(b + 1) * STAMPS_PER_BOARD - 1]))}</button>`).join("") : "";
   if (!$("stampPage").open) $("stampPage").showModal();
   // 방금 받은 스탬프로 한 판을 다 채웠으면 졸업장을 바로 보여 줘요
   if (full && newId && on.some((x) => x.r.id === newId)) setTimeout(() => openCert(board), 1200);
 }
+// 과일 친구: 스탬프판 위에서 자라고, 다 자란 친구는 과수원에 모여요
+const lapName = (lap) => lap >= 4 ? `황금${lap > 4 ? ` ×${lap - 3}` : ""}` : LAPS[lap];
+const friendName = (f) => `${f.lap ? lapName(f.lap) + " " : ""}${f.kind.name}`;
+function paintFruit(n) {
+  const { cur: c, grown } = fruitState(n, STAMPS_PER_BOARD);
+  const msg = c.on >= STAMPS_PER_BOARD ? `다 자랐어요! 과수원에 들어갔어요 🎉` : c.stage === 4 ? `${c.toNext}권 더 읽으면 과수원으로!` : `${c.toNext}권 더 읽으면 ${c.stage === 3 ? "다 자라요" : STAGES[c.stage + 1]}`;
+  $("fruitHero").innerHTML = `${fruitSvg(c.kind.k, c.stage, c.lap, "fh-svg")}<div class="fh-t"><small>${c.idx + 1}번째 친구 · ${STAGES[c.stage]}</small><b>${esc(friendName(c))}</b><span>${msg}</span><div class="fh-dots">${STAGES.map((_, i) => `<i${i <= c.stage ? ' class="on"' : ""}></i>`).join("")}</div></div>`;
+  $("orchardBtn").innerHTML = `🌱 내 과수원 <b>${grown.length}</b>`;
+  // 자라는 단계 안내 (펼치면 보여요) — 글은 줄이고 그림으로
+  const rng = (i) => `${i ? STEP[i] : 0}~${i < 4 ? STEP[i + 1] - 1 : STAMPS_PER_BOARD}개`;
+  const lapRow = [0, 1, 2, 3, 4].map((l) => `<div class="fg-st">${fruitSvg("banana", 4, l, "fg-svg")}<small>${l * 500 + 1}권~</small></div>`).join("");
+  $("fruitGuide").innerHTML = `<h5>📈 스탬프 10개마다 쑥쑥</h5><div class="fg-row">${STAGES.map((t, i) => `<div class="fg-st${i === c.stage ? " now" : ""}">${fruitSvg(c.kind.k, i, c.lap, "fg-svg")}<b>${i === 4 ? "다 자람" : t}</b><small>${rng(i)}</small></div>`).join("")}</div>
+    <p class="fg-go">50개 채우면 → 🌱 과수원으로!</p>
+    <h5>🍎 키울 친구 차례</h5><div class="fg-row fg-ten">${FRUITS.map((f, i) => `<div class="fg-st${i === c.idx % FRUITS.length ? " now" : ""}">${fruitSvg(f.k, 4, c.lap, "fg-svg")}<small>${i + 1}</small></div>`).join("")}</div>
+    <h5>👑 500권마다 새 옷</h5><div class="fg-row">${lapRow}</div>`;
+}
+function openOrchard() {
+  const list = stampList(stampSh), { grown } = fruitState(list.length, STAMPS_PER_BOARD);
+  $("orchardTitle").textContent = `${shWord(stampSh)} 과수원`;
+  $("orchardSub").textContent = grown.length ? `${shWord(stampSh)} ${grown.length * STAMPS_PER_BOARD}권을 읽고 키운 친구 ${grown.length}명` : "";
+  $("orchardGrid").innerHTML = grown.length ? grown.map((f) => `<div class="or-cell">${fruitSvg(f.kind.k, 4, f.lap, "or-svg")}<b>${esc(friendName(f))}</b><small>${prettyDay(dayOfStamp(list[(f.idx + 1) * STAMPS_PER_BOARD - 1]))}</small></div>`).join("")
+    : `<p class="or-empty">${fruitSvg("banana", 0, 0, "or-svg")}<br>아직 다 자란 친구가 없어요.<br>스탬프 50개를 모으면 첫 친구가 과수원에 와요!</p>`;
+  $("orchardPage").showModal();
+}
+$("orchardBtn").addEventListener("click", openOrchard);
 const kidNow = () => kids.find((k) => k.id === activeKid) || null;
 function paintReward() {
   const k = kidNow(), rw = k?.[rewardKey(stampSh)] || "";
@@ -1561,6 +1594,24 @@ const countOn = (day, c) => (c.book || c.hybrid ? booksOn(day, c.key).length : 0
 const catsOn = (day) => CATS.filter((c) => countOn(day, c));
 
 let calYM = localDay().slice(0, 7);
+// 달력: 하트나 댓글을 받은 날은 칸 오른쪽 위에 작은 분홍 하트
+const CHEER_SVG = `<svg class="cal-cheer" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.1C.9 8.6 3 5 6.4 5c2.1 0 3.6 1.2 4.4 2.5h2.4C14 6.2 15.5 5 17.6 5 21 5 23.1 8.6 21.6 11.9 19.5 16.4 12 21 12 21z"/></svg>`;
+let calCheer = { key: "", set: new Set() };
+async function loadCalCheer(y, m) {
+  const owner = rxOwner(); if (!owner) return;
+  const key = `${owner}|${activeKid || "-"}|${y}-${m}`;
+  if (calCheer.key === key) return;
+  calCheer = { key, set: new Set() };
+  const days = []; const last = new Date(y, m, 0).getDate();
+  for (let d = 1; d <= last; d++) { const day = localDay(new Date(y, m - 1, d)); if (catsOn(day).length) days.push(day); }
+  if (!days.length) return;
+  try {
+    const res = await sync.recReacts(owner, days.map((day) => `day:${activeKid || "-"}:${day}`));
+    if (calCheer.key !== key) return;
+    for (const day of days) { const v = res.get(`day:${activeKid || "-"}:${day}`); if (v && (v.n > 0 || v.c > 0)) calCheer.set.add(day); }
+    if (calCheer.set.size) renderCalendar();
+  } catch { /* 다음에 */ }
+}
 function renderCalendar() {
   const [y, m] = calYM.split("-").map(Number);
   $("calTitle").textContent = `${y}년 ${m}월`;
@@ -1580,9 +1631,10 @@ function renderCalendar() {
     const shown = cats.length > 6 ? cats.slice(0, 5) : cats;
     const icons = shown.map((c) => c.svg).join("") + (cats.length > 6 ? `<span class="more">+${cats.length - 5}</span>` : "");
     html += `<button type="button" class="${cls}" data-day="${day}" ${day > today || out ? "disabled" : ""} aria-label="${prettyDay(day)}${cats.length ? ` · ${cats.map((c) => c.name).join(", ")}` : ""}">
-      <span class="dn">${d.getDate()}</span>${cats.length ? `<span class="ig">${icons}</span>` : ""}</button>`;
+      <span class="dn">${d.getDate()}</span>${cats.length ? `<span class="ig">${icons}</span>` : ""}${cats.length && calCheer.set.has(day) ? CHEER_SVG : ""}</button>`;
   }
   $("calGrid").innerHTML = html;
+  loadCalCheer(y, m);
   $("calLegend").innerHTML = count ? `이번 달 <b>${count}</b>일 기록했어요` : "이 달에는 아직 기록이 없어요";
   renderDayInline();
 }
@@ -1594,9 +1646,11 @@ function renderDayInline() {
   $("diTitle").textContent = prettyDay(selDay);
   // 하트 · 댓글은 기록마다가 아니라 그날 하루 전체에 하나
   const kn = kids.find((k) => k.id === activeKid)?.nick || "";
-  $("diList").innerHTML = html ? html + rxSlot(`day:${activeKid || "-"}:${selDay}`, `${kn ? kn + " " : ""}${prettyDay(selDay).replace(/ \(.*\)$/, "")} 기록`, "rx-day") : `<p class="di-empty">이 날은 아직 기록이 없어요</p>`;
+  // 하트 · 댓글은 날짜 제목 오른쪽에 (들어오자마자 보이게)
+  $("diRx").innerHTML = html ? rxSlot(`day:${activeKid || "-"}:${selDay}`, `${kn ? kn + " " : ""}${prettyDay(selDay).replace(/ \(.*\)$/, "")} 기록`, "rx-day rx-top") : "";
+  $("diList").innerHTML = html || `<p class="di-empty">이 날은 아직 기록이 없어요</p>`;
   fillPhotoRows($("diList"));
-  fillReacts($("diList"));
+  fillReacts($("diRx"));
 }
 $("diAdd").addEventListener("click", () => openDay(selDay));
 // 한글책·영어책 제목 줄의 "그날 전체 읽은 시간": 숫자를 쓰면 바로 저장 (하루 1개, 비우면 지움)
@@ -1637,6 +1691,7 @@ document.addEventListener("focusout", (e) => {
   setTimeout(() => saveTotal(box), 0);
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.closest?.("[data-tot] input")) { e.preventDefault(); e.target.blur(); } });
+$("diRx").addEventListener("click", (e) => { const rxb = e.target.closest(".rx button"); if (rxb) rxClick(rxb); });
 $("diList").addEventListener("click", (e) => {
   if (e.target.closest(".ph-thumb")) return;
   const rxb = e.target.closest(".rx button"); if (rxb) { rxClick(rxb); return; }
@@ -3761,6 +3816,7 @@ function openBookInfo(isbn, t, a, cover) {
   sheet = { isbn: "", book: null, existing: null, fo: null }; sheetMode(true);
   $("sCat").textContent = "책 정보"; paintMid("sMid", t, a); $("sTitle").textContent = t; $("sAuthor").textContent = a ? `〈작가〉 ${a}` : "";
   $("sPages").textContent = ""; $("sDesc").textContent = ""; $("sMine").hidden = true;
+  sheetAr("", t, a); // ISBN 없는 책도 영어 제목이면 AR 찾아보기 (제목으로)
   setImg($("sCover"), cover); $("scanSheet").showModal();
   paintRates("", t);
 }
@@ -4282,6 +4338,7 @@ async function blogAct(e, st, root) {
     sheet = { isbn: "", book: null, existing: null, fo: null }; sheetMode(true);
     $("sCat").textContent = "책 정보"; paintMid("sMid", r.title, r.authors); $("sTitle").textContent = r.title; $("sAuthor").textContent = r.authors ? `〈작가〉 ${r.authors}` : "";
     $("sPages").textContent = ""; $("sDesc").textContent = ""; $("sMine").hidden = true;
+    sheetAr("", r.title, r.authors || "", r.ar);
     setImg($("sCover"), r.cover || ""); $("scanSheet").showModal();
     paintRates("", r.title);
   }
@@ -5553,7 +5610,7 @@ async function paintRc() {
     const me = sync.myId();
     $("rcList").innerHTML = list.map((c) => `<li><div><button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button><small>${ago(c.created_at)}</small>${edMark(c)}${edBtn(c, "rec_comments", 300)}${c.user_id === me || r.owner === me || sync.amAdmin() ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : ""}</div><p data-bd="${esc(c.id)}">${esc(c.body)}</p></li>`).join("")
       || `<li class="muted">첫 댓글을 남겨 보세요</li>`;
-    const v = rxState.get(r.recId); if (v) { v.c = list.length; const el = document.querySelector(`#diList [data-rx="${CSS.escape(r.recId)}"]`); if (el) paintRx(el.querySelector(".rx-like"), el.querySelector(".rx-cmt"), v.n, v.mine, v.c, r.owner === sync.myId()); }
+    const v = rxState.get(r.recId); if (v) { v.c = list.length; const el = document.querySelector(`#diRx [data-rx="${CSS.escape(r.recId)}"]`); if (el) paintRx(el.querySelector(".rx-like"), el.querySelector(".rx-cmt"), v.n, v.mine, v.c, r.owner === sync.myId()); }
   } catch { $("rcList").innerHTML = `<li class="muted">댓글을 불러오지 못했어요. 이 집이 책장을 나만 보기로 바꿨을 수 있어요</li>`; }
 }
 $("rcSend").addEventListener("click", async () => {
@@ -5843,6 +5900,15 @@ document.addEventListener("click", async (e) => {
 let ctData = null;
 const ct = { era: "w2", f: "", sel: null };
 const ctLoad = () => ctData ? Promise.resolve(ctData) : import("./era.js").then((m) => (ctData = { eras: m.ERAS, books: m.ERA_BOOKS }));
+// 📜 역사 먼저 읽기: 시대마다 초고·중등·고등 역사책 (대장님 확정 목록)
+const CT_HIST = {"w0": [["초고", "교양으로 읽는 용선생 세계사", "1~3권"], ["중등", "곰브리치 세계사", ""], ["고등", "살아있는 세계사 교과서", "1권"]], "w1": [["초고", "교양으로 읽는 용선생 세계사", "4~5권"], ["중등", "곰브리치 세계사", ""], ["고등", "살아있는 세계사 교과서", "1권"]], "w2": [["초고", "교양으로 읽는 용선생 세계사", "6~9권"], ["중등", "곰브리치 세계사", ""], ["고등", "살아있는 세계사 교과서", "1권"]], "w3": [["초고", "교양으로 읽는 용선생 세계사", "9~10권"], ["중등", "처음 읽는 세계사", ""], ["고등", "살아있는 세계사 교과서", "2권"]], "w4": [["초고", "교양으로 읽는 용선생 세계사", "11~12권"], ["중등", "처음 읽는 세계사", ""], ["고등", "살아있는 세계사 교과서", "2권"]], "w5": [["초고", "교양으로 읽는 용선생 세계사", "12~14권"], ["중등", "처음 읽는 세계사", ""], ["고등", "거꾸로 읽는 세계사", ""]], "w6": [["초고", "교양으로 읽는 용선생 세계사", "14~15권"], ["중등", "처음 읽는 세계사", ""], ["고등", "거꾸로 읽는 세계사", ""]], "w7": [["초고", "교양으로 읽는 용선생 세계사", "15권"], ["중등", "처음 읽는 세계사", ""], ["고등", "살아있는 세계사 교과서", "2권"]], "k7": [["초고", "한국사 편지", "1권"], ["중고", "살아있는 한국사 교과서", ""]], "k8": [["초고", "한국사 편지", "2~4권"], ["중고", "살아있는 한국사 교과서", ""]], "k9": [["초고", "한국사 편지", "5권"], ["중고", "살아있는 한국 근현대사 교과서", ""]], "k11": [["초고", "한국사 편지", "5권"], ["중고", "살아있는 한국 근현대사 교과서", ""]], "k10": [["초고", "한국사 편지", "5권"], ["중고", "살아있는 한국 근현대사 교과서", ""], ["고등", "전태일 평전", ""]]};
+// 🔭 그 시대 더 읽기: 소설·기록·인물 책 (종류 · 추천 나이)
+const CT_MORE = {"w0": [["로마인 이야기", "역사 이야기", "고등~성인"], ["사피엔스", "인류사", "고등~성인"]], "w1": [["장미의 이름", "추리 소설", "성인"]], "w2": [["총, 균, 쇠", "역사 교양", "고등~성인"], ["두 도시 이야기", "소설", "중등~"]], "w3": [["톰 아저씨의 오두막", "소설", "중등~"]], "w4": [["80일간의 세계 일주", "모험 소설", "초고~"]], "w5": [["안네의 일기", "일기", "중등~"], ["책도둑", "소설", "중등~"], ["줄무늬 파자마를 입은 소년", "소설", "초고~"], ["쥐", "그래픽노블", "중등~"], ["이것이 인간인가", "기록", "고등~성인"], ["죽음의 수용소에서", "기록", "고등~성인"], ["예루살렘의 아이히만", "교양", "성인"]], "w6": [["페르세폴리스", "그래픽노블", "중등~"], ["연을 쫓는 아이", "소설", "고등~성인"]], "w7": [["팩트풀니스", "교양", "중등~"]], "k8": [["칼의 노래", "소설", "고등~성인"], ["남한산성", "소설", "고등~성인"]], "k9": [["백범일지", "자서전", "중등~"], ["하얼빈", "소설", "고등~성인"], ["파친코", "소설", "성인"]], "k11": [["태백산맥", "소설", "성인"], ["나목", "소설", "고등~"], ["광장", "소설", "고등~"], ["장마", "소설", "중등~"]], "k10": [["난장이가 쏘아올린 작은 공", "소설", "고등~"]]};
+// 🧒 또래 역사소설: 아이·청소년이 읽는 그 시대 이야기 (대장님 확정, 1=영어책)
+const CT_KID = {"w0": [["The Golden Goblet", "초고~", 1], ["The Bronze Bow", "초고~", 1]], "w1": [["Catherine, Called Birdy", "초고~", 1], ["The Midwife's Apprentice", "초고~", 1], ["Crispin: The Cross of Lead", "초고~", 1], ["The Door in the Wall", "초고~", 1], ["The Inquisitor's Tale", "초고~", 1]], "w2": [["The Witch of Blackbird Pond", "초고~", 1], ["Johnny Tremain", "초고~", 1], ["Chains", "초고~", 1]], "w3": [["푸른 돌고래 섬", "초등", 0], ["Lyddie", "초고~", 1], ["Elijah of Buxton", "초고~", 1]], "w4": [["초원의 집", "초등", 0], ["Caddie Woodlawn", "초고~", 1], ["Sarah, Plain and Tall", "초등", 1], ["Prairie Lotus", "초고~", 1], ["The Evolution of Calpurnia Tate", "초고~", 1]], "w5": [["별을 헤아리며", "초고~", 0], ["워 호스", "초고~", 0], ["사다코와 천 마리 종이학", "초등", 0], ["The War That Saved My Life", "초고~", 1], ["When Hitler Stole Pink Rabbit", "초고~", 1], ["Esperanza Rising", "초고~", 1], ["Out of the Dust", "초고~", 1], ["Bud, Not Buddy", "초고~", 1]], "w6": [["Countdown", "초고~", 1], ["The Watsons Go to Birmingham—1963", "초고~", 1], ["One Crazy Summer", "초고~", 1], ["Breaking Stalin's Nose", "초고~", 1], ["Inside Out & Back Again", "초고~", 1], ["Red Scarf Girl", "중등~", 1], ["The Wall", "초고~", 1]], "w7": [["A Long Walk to Water", "초고~", 1], ["Ground Zero", "초고~", 1], ["Refugee", "초고~", 1], ["The Breadwinner", "초고~", 1]], "k8": [["사금파리 한 조각", "초고~", 0], ["초정리 편지", "초등", 0], ["책과 노니는 집", "초등", 0], ["담을 넘은 아이", "초등", 0], ["서찰을 전하는 아이", "초고~", 0], ["The Kite Fighters", "초고~", 1], ["Seesaw Girl", "초고~", 1]], "k9": [["마사코의 질문", "초고~", 0], ["국화", "초고~", 0], ["해를 삼킨 아이들", "초고~", 0], ["When My Name Was Keoko", "초고~", 1]], "k11": [["몽실 언니", "초등", 0], ["새나라의 어린이", "초고~", 0], ["야시골 미륵이", "초고~", 0], ["노근리, 그 해 여름", "초고~", 0], ["Year of Impossible Goodbyes", "중등~", 1], ["Keeping Score", "초고~", 1]], "k10": [["괭이부리말 아이들", "초고~", 0], ["아홉 살 인생", "초고~", 0], ["기찻길 옆 동네", "초고~", 0], ["오월의 달리기", "초고~", 0], ["저수지의 아이들", "중등~", 0]]};
+const ctKid = (id) => (CT_KID[id] || []).length ? `<div class="ct-hist ct-kid"><b>🧒 또래 역사소설</b>${CT_KID[id].map(([t, age, en]) => `<button type="button" class="ct-hb" data-cth="${esc(t)}"><span>『${esc(t)}』 <small>${esc(age)}</small>${en ? `<i class="ct-en">영어책</i>` : ""}</span></button>`).join("")}</div>` : "";
+const ctMore = (id) => (CT_MORE[id] || []).length ? `<div class="ct-hist ct-more2"><b>🔭 그 시대 더 읽기</b>${CT_MORE[id].map(([t, k, age]) => `<button type="button" class="ct-hb" data-cth="${esc(t)}"><span>『${esc(t)}』 <small>${esc(k)} · ${esc(age)}</small></span></button>`).join("")}</div>` : "";
+const ctHist = (id) => (CT_HIST[id] || []).length ? `<div class="ct-hist"><b>📜 역사 먼저 읽기</b>${CT_HIST[id].map(([lv, t, v]) => `<button type="button" class="ct-hb" data-cth="${esc(t)}"><i>${lv}</i><span>『${esc(t)}』${v ? ` <small>${esc(v)}</small>` : ""}</span></button>`).join("")}</div>` : "";
 const ctNorm = (s) => String(s || "").replace(/[\s·,.:「」『』<>()\[\]-]/g, "").toLowerCase();
 const ctRead = (b) => { const n = ctNorm(b.t); return n.length > 1 && records.some((r) => { const m = ctNorm(r.title); return m === n || (m.startsWith(n) && m.length - n.length < 12); }); };
 const CT_COLORS = ["#8A4B3C", "#3E5C7A", "#5B3A4A", "#4F6B4A", "#7A5C3E", "#2E4A5A", "#6B4F7A", "#5E6B3A", "#7A2E2E", "#3A5E5A"];
@@ -5871,8 +5937,9 @@ function paintCt() {
   const nav = eras.map((x) => `<button type="button" data-cte="${x.id}" class="${x.id === e.id ? "on" : ""}${x.korea && !eras[eras.indexOf(x) - 1]?.korea ? " kr" : ""}"><i aria-hidden="true"></i><span><b>${esc(x.short)}</b><small>${esc(x.yrs)} · ${books.filter((b) => b.e === x.id).length}권</small></span></button>`).join("");
   const intro = `<section class="ct-intro"><div class="ct-i1"><small>${esc(e.yrs)}</small><h2>${esc(e.name)}</h2><p>${esc(e.intro)}</p>${e.q?.length ? `<p class="ct-q"><b>생각해 볼 질문</b> ${esc(e.q[0])}</p>` : ""}</div>
     ${e.ev?.length ? `<div class="ct-ev"><b>무슨 일이 있었나</b>${e.ev.map(([y, t]) => `<p><em>${esc(y)}</em><span>${esc(t)}</span></p>`).join("")}</div>` : ""}
+    ${ctHist(e.id)}${ctKid(e.id)}${ctMore(e.id)}
     ${e.life ? `<details class="ct-more"><summary>사람들은 어떻게 살았나</summary><p>${esc(e.life)}</p>${e.motif ? `<p><b>이 시대 이야기에서 자주 보이는 것</b> ${esc(e.motif)}</p>` : ""}</details>` : ""}</section>`;
-  const cards = list.map((b) => `<button type="button" class="ct-card${sel && sel.t === b.t ? " on" : ""}" data-ctb="${esc(b.t)}">
+  const cards = !inEra.length ? `<p class="muted ct-none">민음사 세계문학전집에는 이 시기를 다룬 책이 아직 없어요. 위의 역사책과 또래 역사소설을 먼저 읽어 보세요.</p>` : list.map((b) => `<button type="button" class="ct-card${sel && sel.t === b.t ? " on" : ""}" data-ctb="${esc(b.t)}">
     <span class="ct-ch">${ctCover(b, "ct-cv")}<span class="ct-tt"><b>${esc(b.t)}</b><small>${esc(b.a)}${b.no ? ` · ${esc(b.no)}번` : ""}</small><small>${esc(b.set)}</small></span></span>
     <span class="ct-tags">${b.mid ? `<i class="t-mid">중학생부터</i>` : ""}${b.sch ? `<i class="t-sch">외국 학교 추천</i>` : ""}${ctRead(b) ? `<i class="t-read">읽음</i>` : ""}</span>
     ${b.tip ? `<span class="ct-tip">${esc(b.tip)}</span>` : ""}</button>`).join("") || `<p class="muted">이 조건에 맞는 책이 없어요</p>`;
@@ -5886,7 +5953,7 @@ function paintCt() {
     ${sel.pair ? `<div class="ct-sec"><b>📚 함께 읽기</b>${ctPairs(sel.pair)}</div>` : ""}
     ${sel.oth ? `<div class="ct-sec ct-oth"><b>🌍 다른 시선 <i>더 깊이 읽기</i></b><p>${esc(sel.oth)}</p></div>` : ""}` : `<p class="ct-pick"><b>궁금한 책을 눌러 보세요</b><small>시대 배경과 꼭 알고 읽을 것을 알려 드려요</small></p>`;
   $("ctBody").innerHTML = `<div class="ct-wrap${sel ? " has-sel" : ""}"><nav class="ct-nav" aria-label="시대 고르기">${nav}</nav>
-    <div class="ct-main">${intro}<div class="ct-fl">${chip("", "전체", inEra.length)}${chip("mid", "중학생부터", cnt((b) => b.mid))}${chip("sch", "외국 학교 추천", cnt((b) => !!b.sch))}${chip("read", "우리 집이 읽은 책", cnt(ctRead))}</div><div class="ct-grid">${cards}</div></div>
+    <div class="ct-main">${intro}<div class="ct-fl"${inEra.length ? "" : " hidden"}>${chip("", "전체", inEra.length)}${chip("mid", "중학생부터", cnt((b) => b.mid))}${chip("sch", "외국 학교 추천", cnt((b) => !!b.sch))}${chip("read", "우리 집이 읽은 책", cnt(ctRead))}</div><div class="ct-grid">${cards}</div></div>
     <aside class="ct-side${sel ? "" : " empty"}">${detail}</aside></div>`;
   if (sel) paintWishBtn($("ctWish"), { isbn: sel.i || "", title: sel.t, authors: sel.a, cover: ctImg(sel) });
 }
@@ -5906,6 +5973,7 @@ $("ctBody").addEventListener("click", (ev) => {
   const e = t.closest("[data-cte]"); if (e) { ct.era = e.dataset.cte; ct.sel = null; ct.f = ""; paintCt(); return; }
   const f = t.closest("[data-ctf]"); if (f) { ct.f = f.dataset.ctf; paintCt(); return; }
   if (t.closest("[data-ctback]")) { ct.sel = null; paintCt(); return; }
+  const hb = t.closest("[data-cth]"); if (hb) { openBookPage("", { title: hb.dataset.cth }); return; }
   if (t.closest("#ctPageBtn")) { const bk = ctData.books.find((x) => x.t === ct.sel); if (bk?.i) openBookPage(bk.i, { title: bk.t, author: bk.a, cover: ctImg(bk) }); return; }
   if (t.closest("#ctWish")) { const el = $("ctWish"); wishToggle(el._info); paintWishBtn(el, el._info); return; }
   const b = t.closest("[data-ctb]");
