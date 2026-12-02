@@ -519,6 +519,17 @@ for (const id of ["sRates", "vRates"]) $(id).addEventListener("click", (e) => {
   el.closest("dialog")?.close();
   openMom(m.dataset.u);
 });
+// 스캔 시트: 영어책이면 AR 지수(회원이 적은 값)와 AR 찾아보기
+// AR 찾아보기는 크게, 나중에 볼 책은 그 옆에 작게
+const sheetArOff = () => { $("sAr").hidden = true; $("sArFind").hidden = true; $("sActs").classList.remove("has-ar"); };
+function sheetAr(isbn, title, authors, myAr) {
+  if (!title || isKoTitle(title)) { sheetArOff(); return; }
+  $("sArFind").href = arFindUrl(isbn, title, authors); $("sArFind").hidden = false; $("sActs").classList.add("has-ar");
+  const show = (ar) => { $("sAr").hidden = !ar; if (ar) $("sArB").textContent = `AR ${Number(ar).toFixed(1)}`; };
+  show(myAr);
+  if (isbn && !myAr) sync.bookAr(isbn).then((ar) => { if (sheet?.isbn === isbn && ar != null) show(ar); });
+}
+$("scanSheet").addEventListener("close", sheetArOff);
 async function openSheet(isbn, scanInfo, opts = {}) {
   if (opts.info && isbn) { openBookPage(isbn, opts); return; } // 책 소개만 볼 때는 책 페이지로
   $("sPageBtn").hidden = !isbn || !!PEEK;
@@ -532,7 +543,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   $("sSeries").hidden = true; $("sSeries")._tok = ($("sSeries")._tok || 0) + 1;
   $("sCat").textContent = "책 정보";
   $("sTitle").textContent = "책 정보를 찾는 중…"; $("sMid").hidden = true;
-  $("sAuthor").textContent = ""; $("sPages").textContent = "";
+  $("sAuthor").textContent = ""; $("sPages").textContent = ""; sheetArOff();
   $("sDesc").textContent = ""; $("sDesc").classList.remove("open");
   $("sTiming").textContent = "";
   $("sMine").hidden = true;
@@ -554,6 +565,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
     $("sTitle").textContent = qb.title; paintMid("sMid", qb.title, qb.authors, isbn, qb.publisher);
     $("sAuthor").textContent = `〈작가〉 ${(qb.authors || []).join(", ") || "모름"}`;
     $("sPages").textContent = qb.pages ? `〈페이지〉 ${qb.pages} pages` : "〈페이지〉 찾는 중…";
+    sheetAr(isbn, qb.title, (qb.authors || []).join(", "));
     setImg($("sCover"), qb.cover);
     if (qb.description) $("sDesc").textContent = qb.description;
     if (opts.us == null) usChip(usHit(isbn, qb.title, qb.authors));
@@ -596,6 +608,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   $("sAuthor").textContent = `〈작가〉 ${ex0?.authors || (b.authors || []).join(", ") || "모름"}`;
   const pages = ex0?.totalPages || b.pages;
   $("sPages").textContent = `〈페이지〉 ${pages ? `${pages} pages${!ex0?.totalPages && b.pagesBy ? " (회원이 적은 쪽수)" : ""}` : "정보 없음"}`;
+  sheetAr(isbn, ex0?.title || b.title, ex0?.authors || (b.authors || []).join(", "), ex0?.ar);
   setImg($("sCover"), ex0?.cover || b.cover);
   $("sDesc").textContent = b.description || ex0?.description || "";
   if (!PEEK) paintSeries($("sSeries"), ex0?.series || b.series, isbn, ex0?.title || b.title);
