@@ -1,8 +1,8 @@
 // 앱 파일과 바코드 엔진을 기기에 저장해 두 번째 방문부터 즉시 실행
-const CACHE = "kbc-v229";
+const CACHE = "kbc-v230";
 // 바코드 엔진(JS+WASM)은 버전 고정 주소라 업데이트해도 지우지 않는 별도 보관함에 둠
 const LIB_CACHE = "kbc-lib-v1";
-const ASSETS = ["/", "/index.html", "/styles.css", "/app.js", "/scanner.js", "/lookup.js", "/isbn.js", "/sync.js", "/sujunet.js", "/xlsx.js", "/mid.js", "/enrec.js", "/arref.js", "/icons.js", "/faces.js", "/fruits.js", "/math.js", "/rich.js", "/textbook.js", "/ws.css", "/ws.html",
+const ASSETS = ["/", "/index.html", "/styles.css", "/app.js", "/scanner.js", "/lookup.js", "/isbn.js", "/sync.js", "/sujunet.js", "/xlsx.js", "/mid.js", "/enrec.js", "/arref.js", "/bft.js", "/icons.js", "/faces.js", "/fruits.js", "/math.js", "/rich.js", "/textbook.js", "/ws.css", "/ws.html",
   "/icon.svg", "/logo.svg", "/faces.svg", "/manifest.webmanifest"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {

@@ -2724,3 +2724,7 @@ body.peek .ed-pill.own { display: none !important; }
 .s-read { display: block; margin: 8px auto 0; font-size: 14px; }
 .s-sib { margin: 6px 2px 0; font-size: 13px; color: var(--muted); }
 .s-sib b { color: var(--ink); font-weight: 700; }
+
+/* v230 BooksForTopics 한 줄: 책 종류 · 우리 나이 */
+.bft-line { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+.bp-info .bft-line { margin: 0 0 4px; }

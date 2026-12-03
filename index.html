@@ -293,6 +293,7 @@
           <p id="sAuthor"></p>
           <p class="tag-row" id="sMid" hidden></p>
           <p id="sPages"></p>
+          <p class="bft-line" id="sBft" hidden></p>
           <p class="s-ar" id="sAr" hidden><span class="ar-badge" id="sArB" hidden></span><span class="ar-form" id="sArForm" hidden><input id="sArIn" type="number" inputmode="decimal" step="0.1" min="0.1" max="14.9" placeholder="예: 2.6" aria-label="AR 지수" /><button type="button" class="btn mini" id="sArOk">저장</button></span><span class="ar-cred" id="sArCred" hidden></span></p>
           <button type="button" class="us-chip" id="sUs" hidden aria-label="미국 학교 추천 도서 · 눌러서 자세히"></button>
         </div>
@@ -612,7 +613,7 @@
   <dialog id="bookPage" class="page">
     <div class="page-in bp-in">
       <div class="page-top"><button type="button" class="x-btn" id="bpClose" aria-label="닫기">‹</button><b>책</b><span></span></div>
-      <div class="bp-card bp-head"><img id="bpCover" alt="" /><div class="bp-info"><h3 id="bpTitle"></h3><p id="bpMeta"></p><span class="r-ser" id="bpSer" hidden></span><span class="s-ar" id="bpArRow" hidden><span class="ar-badge" id="bpAr" hidden></span><button type="button" class="ar-edit" id="bpArEd">✏️ AR 적기</button><span class="ar-form" id="bpArForm" hidden><input id="bpArIn" type="number" inputmode="decimal" step="0.1" min="0.1" max="14.9" placeholder="예: 2.6" aria-label="AR 지수" /><button type="button" class="btn mini" id="bpArOk">저장</button></span><a class="ar-find" id="bpArFind" target="_blank" rel="noopener" hidden>🔎 AR 찾기 ↗</a></span><p class="ar-cred" id="bpArCred" hidden></p><div class="bp-avg" id="bpAvg"></div></div></div>
+      <div class="bp-card bp-head"><img id="bpCover" alt="" /><div class="bp-info"><h3 id="bpTitle"></h3><p id="bpMeta"></p><p class="bft-line" id="bpBft" hidden></p><span class="r-ser" id="bpSer" hidden></span><span class="s-ar" id="bpArRow" hidden><span class="ar-badge" id="bpAr" hidden></span><button type="button" class="ar-edit" id="bpArEd">✏️ AR 적기</button><span class="ar-form" id="bpArForm" hidden><input id="bpArIn" type="number" inputmode="decimal" step="0.1" min="0.1" max="14.9" placeholder="예: 2.6" aria-label="AR 지수" /><button type="button" class="btn mini" id="bpArOk">저장</button></span><a class="ar-find" id="bpArFind" target="_blank" rel="noopener" hidden>🔎 AR 찾기 ↗</a></span><p class="ar-cred" id="bpArCred" hidden></p><div class="bp-avg" id="bpAvg"></div></div></div>
       <div class="bp-acts"><button type="button" class="btn dark" id="bpRec">📖 기록하기</button><button type="button" class="wish-btn" id="bpWish" hidden></button></div>
       <div class="bp-card bp-peek" id="bpPeek" hidden></div>
       <button type="button" class="bp-card ct-bp" id="bpEra" hidden></button>
