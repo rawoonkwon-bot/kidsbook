@@ -622,6 +622,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   const { read: existing, fo: foRec } = recsOf(isbn);
   const ex0 = existing || foRec; // 화면에 보여 줄 내 기록
   sheet = { isbn, book: null, existing, fo: foRec };
+  paintSib(isbn);
   $("sSeries").hidden = true; $("sSeries")._tok = ($("sSeries")._tok || 0) + 1;
   $("sCat").textContent = "책 정보";
   $("sTitle").textContent = "책 정보를 찾는 중…"; $("sMid").hidden = true;
@@ -630,7 +631,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   $("sTiming").textContent = "";
   $("sMine").hidden = true;
   setImg($("sCover"), ex0?.cover);
-  $("sOk").disabled = true; $("sOk").textContent = "확인";
+  $("sOk").disabled = true; $("sOk").textContent = "확인"; $("sRead").hidden = true;
   $("scanSheet").showModal();
 
   // 회원이 고친 제목·시리즈가 있으면 그것으로 (시리즈 책이 시리즈 이름으로만 나올 때)
@@ -705,10 +706,25 @@ async function openSheet(isbn, scanInfo, opts = {}) {
     $("sMine").hidden = false;
     $("sMine").textContent = foRec.done ? `${timesRead(foRec)}번 다 들은 책이에요 · 들은 기록 보기 ›` : `듣고 있는 책이에요 · 들은 기록 보기 ›`;
     $("sMine").classList.add("link");
-    $("sOk").textContent = "읽은 책으로 기록하기";
+    $("sOk").textContent = foRec.done ? `다시 듣기 (${roundOf(foRec) + 1}번째)` : "이어서 듣기"; // v223: 들은 책은 다시 듣기가 먼저
+    $("sRead").hidden = !!PEEK;
   }
   paintWishBtn($("sWish"), { isbn, title: ex0?.title || b.title || "", authors: ex0?.authors || (b.authors || []).join(", "), cover: ex0?.cover || b.cover || "" });
   if (existing || foRec) $("sWish").hidden = true;
+}
+// 형제 기록 한 줄 (v224): 같은 책을 다른 아이가 읽었거나 듣는 중이면 보여 주기
+function paintSib(isbn) {
+  const el = $("sSib");
+  const by = new Map();
+  if (isbn && kids.length > 1 && !PEEK) for (const r of allRecords) {
+    if (r.isbn !== isbn || !r.kid || r.kid === activeKid) continue;
+    const fo = isFo(r), n = timesRead(r);
+    const t = n ? `${n}번 ${fo ? "들음" : "읽음"}` : `${fo ? "듣는" : "읽는"} 중`;
+    by.set(r.kid, [...(by.get(r.kid) || []), t]);
+  }
+  const list = [...by].map(([k, ts]) => { const kd = kids.find((x) => x.id === k); return kd ? `<b>${esc(kd.nick)}</b> ${ts.join("·")}` : ""; }).filter(Boolean);
+  el.hidden = !list.length;
+  el.innerHTML = list.length ? `<span aria-hidden="true">👫</span> 형제 기록 · ${list.join(" · ")}` : "";
 }
 $("sDesc").addEventListener("click", () => $("sDesc").classList.toggle("open"));
 $("sSelf").addEventListener("click", () => $("scanSheet").close("self"));
@@ -725,9 +741,10 @@ function startReread(r, pick = false) {
 $("scanSheet").addEventListener("close", () => {
   const v = $("scanSheet").returnValue;
   const s = sheet; sheet = null;
-  if (!s || (v !== "ok" && v !== "self" && v !== "view")) return; // ✕ = 검색만 하고 끝
+  if (!s || (v !== "ok" && v !== "self" && v !== "view" && v !== "read")) return; // ✕ = 검색만 하고 끝
   if (v === "view" && (s.existing || s.fo)) { openView((s.existing || s.fo).id); return; }
   if (s.existing) { s.existing.done && v === "ok" ? startReread(s.existing, true) : openRecord({ existing: s.existing, pick: true }); return; }
+  if (s.fo && v === "ok") { s.fo.done ? startReread(s.fo, true) : openRecord({ existing: s.fo, pick: true }); return; }
   const bk = s.book || bookOfRec(s.fo); // 들은 기록이 있으면 그 책 정보로 읽은 기록을 새로 시작
   openRecord({ isbn: s.isbn, book: bk, self: v === "self" || !bk, pick: true, notFocus: !!s.fo });
 });
@@ -895,7 +912,7 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
   syncDone();
   $("rTiming").textContent = rec.isbn ? `ISBN ${rec.isbn}` : "";
   paintRecSeries();
-  $("recordPage").showModal();
+  if (!$("recordPage").open) $("recordPage").showModal(); // 같은 책 기록으로 바로 옮길 때는 열린 채로
   $("recordPage").scrollTop = 0;
   if (self) setTimeout(() => $("rTitle").focus(), 50);
 }
@@ -1072,7 +1089,16 @@ function saveRecord() {
 
   // 같은 책은 읽은 기록 하나 · 들은 기록 하나만 (같은 종류가 이미 있으면 그 기록에 이어서)
   const twin = rec.isbn ? records.find((x) => x.isbn === rec.isbn && x !== r0 && isFo(x) === (chosenShelf === "focus")) : null;
-  if (twin) { toast(`이미 ${chosenShelf === "focus" ? "집중듣기로" : "읽은 책으로"} 기록한 책이에요. 그 기록에서 이어서 적어 주세요`, 3500); return; }
+  if (twin) { // 막지 않고 그 기록으로 옮겨서 다음 회차(다 끝낸 책) 또는 이어서 적기 (v224)
+    const fo = chosenShelf === "focus", again = !!twin.done;
+    if (again && readsThisYear(twin) >= MAX_READS_PER_YEAR) { toast(`같은 책은 한 해에 ${MAX_READS_PER_YEAR}번까지 기록할 수 있어요`); return; }
+    const d = rDay, hh = $("rHour").value, mm = $("rMin").value, tv = $("rTo").value, dn = $("rDone").checked;
+    openRecord({ existing: twin, reread: again });
+    rDay = d; paintDate(); if (fo) { $("rHour").value = hh; $("rMin").value = mm; }
+    if (again) { $("rTo").value = tv; $("rDone").checked = dn; } // 다음 회차는 1쪽부터라 적은 쪽수를 그대로 둠
+    toast(`이미 ${fo ? "들은" : "읽은"} 책이라 ${again ? `${roundOf(twin) + 1}번째 ${fo ? "듣기" : "읽기"}로` : "그 기록에 이어서"} 적어요. 쪽수를 확인하고 저장해 주세요`, 4500);
+    return;
+  }
   const session = { from, to, day: rDay, ...(minutes ? { minutes } : {}) };
   if (ar && rec.isbn && !PEEK && ar !== rec.arShared) sync.setBookAr(rec.isbn, ar).catch(() => {});
   if (rec.noPages && total && !PEEK) sync.sharePages({ isbn: rec.isbn, title, authors: r0?.authors || (rec.book?.authors || []).join(", "), publisher: r0?.publisher || rec.book?.publisher, cover: r0?.cover || rec.book?.cover, pages: total }).catch(() => {});
@@ -1387,9 +1413,9 @@ function bpPaintHead() {
   const ser = r?.series || b.series;
   $("bpSer").hidden = !ser;
   if (ser) { const s = serSplit(ser); $("bpSer").innerHTML = `${BK_B} ${esc(s.name)}${s.no ? ` · ${esc(s.no)}권` : ""}`; }
-  const ex = !PEEK && bpNow.isbn ? recsOf(bpNow.isbn).read : null;
+  const rs = !PEEK && bpNow.isbn ? recsOf(bpNow.isbn) : {}, ex = rs.read, fo = !ex && rs.fo;
   $("bpRec").hidden = !!PEEK || !bpNow.isbn || bpNow.fromView;
-  $("bpRec").textContent = ex ? (ex.done ? "📖 다시 읽기 · 기록 보기" : "📖 이어서 기록하기") : "📖 기록하기";
+  $("bpRec").textContent = ex ? (ex.done ? "📖 다시 읽기 · 기록 보기" : "📖 이어서 기록하기") : fo ? (fo.done ? "🎧 다시 듣기 · 기록 보기" : "🎧 이어서 듣기") : "📖 기록하기";
   paintWishBtn($("bpWish"), { isbn: bpNow.isbn, title, authors: au || "", cover: r?.cover || b.cover || bpNow.cover || "" });
   if (bpNow.fromView || bpNow.peekRec) $("bpWish").hidden = !!bpNow.fromView || (!!PEEK);
   // AR 지수: 영어 제목 책만 (회원이 적은 값, 없으면 내 기록에 적은 값)
@@ -1473,7 +1499,7 @@ $("bpRec").addEventListener("click", () => {
   const isbn = bpNow.isbn, fromSheet = bpNow.fromSheet;
   $("bookPage").close();
   if (fromSheet && $("scanSheet").open) return; // 찍은 화면으로 돌아가서 [확인]
-  const ex = recsOf(isbn).read;
+  const rs = recsOf(isbn), ex = rs.read || rs.fo;
   if (ex) { openView(ex.id); return; }
   openSheet(isbn, null);
 });
@@ -6234,7 +6260,9 @@ async function openCt(opts = {}) {
 function paintCt() {
   const { eras, books } = ctData;
   const e = eras.find((x) => x.id === ct.era) || eras[2];
-  const inEra = books.filter((b) => b.e === e.id && ctHasPub(b, ct.p));
+  // 쉬운 책부터 (v224): 비룡소·네버랜드에만 있는 책 → 민음사에도 있는 책 → 민음사 → 민음사 중학생부터 (같은 단계 안은 원래 순서)
+  const ctRank = (b) => (b.ed?.length ? (b.no ? 1 : 0) : b.mid ? 3 : 2);
+  const inEra = books.filter((b) => b.e === e.id && ctHasPub(b, ct.p)).map((b, i) => [b, i]).sort((x, y) => ctRank(x[0]) - ctRank(y[0]) || x[1] - y[1]).map((x) => x[0]);
   const fl = { mid: (b) => b.mid, sch: (b) => !!b.sch, read: ctRead }[ct.f];
   const list = fl ? inEra.filter(fl) : inEra;
   const cnt = (f) => inEra.filter(f).length;

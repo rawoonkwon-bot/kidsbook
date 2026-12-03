@@ -2720,3 +2720,7 @@ body.peek .ed-pill.own { display: none !important; }
 .ct-acts .ct-ed { margin: 0; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 14px; font-weight: 600; }
 .ct-acts .ct-ed small { color: var(--muted); font-weight: 500; }
 .ct-edh { margin: 0 0 6px; font-size: 12px; }
+
+.s-read { display: block; margin: 8px auto 0; font-size: 14px; }
+.s-sib { margin: 6px 2px 0; font-size: 13px; color: var(--muted); }
+.s-sib b { color: var(--ink); font-weight: 700; }
