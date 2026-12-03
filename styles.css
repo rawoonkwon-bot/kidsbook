@@ -2588,3 +2588,43 @@ body.peek .ed-pill.own { display: none !important; }
 @media (min-width: 900px) { .tab[data-tab="stats"] .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 #stampStripS { margin: 0 0 10px; }
 .rk { margin: 0; }
+
+/* v213 AR 적기·찾기 통일: AR 파랑 한 가지 · 같은 둥근 버튼 (찾기 = 연파랑 채움, 적기 = 흰 바탕 파랑 테두리) */
+.ar-badge { margin: 0; font-size: 13px; font-weight: 800; padding: 6px 12px; background: #0C447C; color: #fff; }
+.ar-edit, .ar-find { display: inline-flex; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; padding: 8px 14px; border-radius: 999px; border: 1.5px solid #85B7EB; font: inherit; font-size: 14px; font-weight: 700; color: #0C447C; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.ar-edit { background: #fff; }
+.ar-find { background: #E6F1FB; }
+.ar-edit[hidden], .ar-find[hidden] { display: none; }
+#vArD .ar-find, #arRow .ar-find { color: #0C447C; }
+.ar-form input, .v-ar input, .ar-row input { border: 1.5px solid #85B7EB; background: #fff; color: #0C447C; font-weight: 800; box-shadow: none; }
+.ar-form input, .v-ar input { border-radius: 999px; padding: 7px 8px; }
+#sArOk, #bpArOk, #vArSave { background: #0C447C; border-color: #0C447C; color: #fff; border-radius: 999px; }
+.s-ar { margin: 6px 0 0; }
+.s-acts .s-arbtn { border-radius: 14px; padding: 13px 10px; font-size: 15px; }
+.s-acts .ar-edit.s-arbtn { background: #fff; }
+.bp-info .s-ar { margin: 2px 0 6px; }
+/* 친구네 책장: 「책장 전체 보기」를 눈에 띄는 단추로 */
+.kb-all { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: 12px 0 0; padding: 12px; border-radius: 14px; border: 1.5px solid #B7C9A8; background: #DDE5D3; font: inherit; font-size: 15px; font-weight: 800; color: #1F3D27; cursor: pointer; }
+.kb-all span { font-size: 18px; line-height: 1; }
+.bp-info .ar-edit, .bp-info .ar-find, .bp-info .ar-badge { padding: 6px 11px; font-size: 13px; }
+.bp-info .ar-form input { width: 70px; padding: 5px 6px; font-size: 15px; }
+.ar-form input:focus, .v-ar input:focus, .ar-row input:focus { outline: 2px solid #85B7EB; outline-offset: 1px; }
+/* v213 요즘 별 다섯 개 인기책: 폰은 4권 보이고 옆으로 밀면 8위까지 */
+@media (max-width: 899px) {
+  .h5-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 36px) / 4.25); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 10px; padding: 10px 10px 6px; margin: 0 -10px 18px; scrollbar-width: none; }
+  .h5-row::-webkit-scrollbar { display: none; }
+  .h5-row li { scroll-snap-align: start; min-width: 0; }
+}
+
+/* 스캔 창: AR 단추 둘과 나란히 있을 때 「나중에 볼 책」은 책갈피 그림만 (네모 단추) */
+.s-acts.has-ar .s-wish { flex: 0 0 52px; width: 52px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 14px; }
+.s-acts.has-ar .s-wish .w-tx { display: none; }
+.s-acts.has-ar .s-wish svg { width: 22px; height: 22px; }
+.s-acts.has-ar .s-wish.on svg { fill: currentColor; }
+.bp-info .ar-form input { width: 54px; padding: 5px 4px; }
+.bp-info .ar-find { padding: 6px 9px; font-size: 12.5px; }
+.bp-info #bpArOk { padding: 6px 10px; font-size: 13px; }
+.bp-info .ar-form { gap: 5px; }
+.bp-info .s-ar { gap: 6px; }
+.ar-form input::-webkit-outer-spin-button, .ar-form input::-webkit-inner-spin-button, .v-ar input::-webkit-inner-spin-button, .v-ar input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.ar-form input, .v-ar input { -moz-appearance: textfield; appearance: textfield; }

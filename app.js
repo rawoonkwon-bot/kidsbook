@@ -240,6 +240,12 @@ const imgOr = (src, fallback, cls = "") => src
 // 표지를 못 불러오면 깨진 그림 대신 빈 상자로
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 const setImg = (el, src) => { el.onerror = () => { el.onerror = null; el.src = BLANK; }; el.src = src || BLANK; };
+// 표지 후보를 차례로: 못 불러오거나 1×1 빈 그림(Open Library "표지 없음")이면 다음 후보로
+const setImgs = (el, list) => {
+  const q = [...new Set(list.filter(Boolean))];
+  const next = () => { const u = q.shift(); el.onload = u ? () => { if (el.naturalWidth < 2) next(); } : null; el.onerror = u ? next : null; el.src = u || BLANK; };
+  next();
+};
 
 // 포인트 획득 효과
 let burstTimer, burstDone;
@@ -538,23 +544,25 @@ const arBadge = (p, ar) => {
 const arCur = {}; // 지금 열려 있는 책: { s: { isbn, ar }, bp: { isbn, ar } }
 function arEditWire(p, onSaved) {
   const form = $(p + "ArForm"), inp = $(p + "ArIn");
-  $(p + "ArEd").addEventListener("click", () => { form.hidden = !form.hidden; if (!form.hidden) { inp.value = arCur[p]?.ar || ""; inp.focus(); } });
+  $(p + "ArEd").addEventListener("click", () => { form.hidden = !form.hidden; if (p === "bp") $(p + "ArEd").hidden = !form.hidden; if (!form.hidden) { inp.value = arCur[p]?.ar || ""; inp.focus(); } });
   const save = async () => {
-    const c = arCur[p]; if (!c?.isbn || PEEK) return;
+    const c = arCur[p]; if (!c?.isbn) return;
     const ar = arNum(inp.value);
     if (!ar) { toast("AR 지수는 0.1부터 14.9까지 숫자로 적어 주세요"); inp.focus(); return; }
     if (!sync.myId()) { toast("로그인하면 AR 지수를 적을 수 있어요"); return; }
     try { await sync.setBookAr(c.isbn, ar); } catch { toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요"); return; }
-    const { read, fo } = recsOf(c.isbn); let ch = false; // 내 기록이 있으면 거기에도
-    for (const r of [read, fo]) if (r && !r.ar && shelfOf(r) !== "ko") { r.ar = ar; ch = true; }
-    if (ch) saveRecords();
-    c.ar = ar; form.hidden = true; arBadge(p, ar); onSaved?.(ar);
+    if (!PEEK) { // 내 기록이 있으면 거기에도 (남의 책장 구경 중이면 책 AR 값만)
+      const { read, fo } = recsOf(c.isbn); let ch = false;
+      for (const r of [read, fo]) if (r && !r.ar && shelfOf(r) !== "ko") { r.ar = ar; ch = true; }
+      if (ch) saveRecords();
+    }
+    c.ar = ar; form.hidden = true; if (p === "bp") $(p + "ArEd").hidden = false; arBadge(p, ar); onSaved?.(ar);
     toast(`AR ${ar.toFixed(1)}로 저장했어요`);
   };
   $(p + "ArOk").addEventListener("click", save);
   inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); save(); } });
 }
-const sheetArOff = () => { $("sAr").hidden = true; $("sArForm").hidden = true; $("sArFind").hidden = true; $("sActs").classList.remove("has-ar"); arCur.s = null; };
+const sheetArOff = () => { $("sAr").hidden = true; $("sArEd").hidden = true; $("sArForm").hidden = true; $("sArFind").hidden = true; $("sActs").classList.remove("has-ar"); arCur.s = null; };
 function sheetAr(isbn, title, authors, myAr) {
   if (!title || isKoTitle(title)) { sheetArOff(); return; }
   $("sArFind").href = arFindUrl(isbn, title, authors); $("sArFind").hidden = false; $("sActs").classList.add("has-ar");
@@ -1275,7 +1283,7 @@ const bpAuthors = (a) => (Array.isArray(a) ? a.join(", ") : String(a || ""));
 function bpPaintHead() {
   const b = bpNow.book || {}, r = bpNow.peekRec;
   const title = r?.title || b.title || bpNow.title || "책 정보";
-  setImg($("bpCover"), r?.cover || b.cover || bpNow.cover);
+  setImgs($("bpCover"), [r?.cover, b.cover, bpNow.cover]);
   $("bpTitle").textContent = title;
   const au = r?.authors || bpAuthors(b.authors) || bpNow.author, pages = r?.totalPages || b.pages, cat = b.category || r?.category;
   $("bpMeta").innerHTML = [[au, b.publisher || r?.publisher].filter(Boolean).map(esc).join(" · "), [pages && `${pages}쪽`, cat && esc(cat)].filter(Boolean).join(" · ")].filter(Boolean).join("<br>");
@@ -1291,7 +1299,7 @@ function bpPaintHead() {
   const en = !!title && title !== "책 정보" && !isKoTitle(title);
   const myAr = !PEEK && bpNow.isbn ? (recsOf(bpNow.isbn).read?.ar || recsOf(bpNow.isbn).fo?.ar) : null;
   const ar = bpNow.ar ?? myAr ?? r?.ar ?? null;
-  $("bpArRow").hidden = !en; $("bpArEd").hidden = !bpNow.isbn || !!PEEK;
+  $("bpArRow").hidden = !en; $("bpArEd").hidden = !bpNow.isbn || !$("bpArForm").hidden;
   arCur.bp = { isbn: bpNow.isbn, ar }; arBadge("bp", ar);
   $("bpArFind").hidden = !en; if (en) $("bpArFind").href = arFindUrl(bpNow.isbn, title, au);
   const desc = b.description || r?.description || "";
@@ -1541,7 +1549,8 @@ function paintWishBtn(el, info) {
   el._info = info;
   const on = !!wishOf(info.isbn, info.title);
   el.classList.toggle("on", on);
-  el.innerHTML = `${ico("bookmark")}${on ? "담았어요 ✓" : "나중에 볼 책"}`;
+  el.innerHTML = `${ico("bookmark")}<span class="w-tx">${on ? "담았어요 ✓" : "나중에 볼 책"}</span>`;
+  el.title = on ? "나중에 볼 책에 담았어요" : "나중에 볼 책"; el.setAttribute("aria-label", el.title);
 }
 let allJournal = readJSON(JOURNAL_KEY, []);
 let journal = [];
@@ -3884,12 +3893,12 @@ const imgOk = (u) => new Promise((res) => {
 });
 async function renderHomeFeed() {
   try {
-    const f = await sync.homeFeed(10, 60, 12);
+    const f = await sync.homeFeed(10, 60, 16);
     hrAll = f?.notes || []; paintHr();
     // 표지가 실제로 있는 책만 (Open Library는 표지가 없으면 빈 그림을 주므로 default=false로 확인)
     const cand = (f?.top || []).map((b) => ({ ...b, cover: olNoDefault(b.cover) }));
     const oks = await Promise.all(cand.map((b) => imgOk(b.cover)));
-    h5Top = cand.filter((_, i) => oks[i]).slice(0, WIDE.matches ? 8 : 4);
+    h5Top = cand.filter((_, i) => oks[i]).slice(0, 8); // 폰은 4권이 보이고 옆으로 밀면 8위까지
     $("h5Wrap").hidden = !h5Top.length;
     $("h5Row").innerHTML = h5Top.map((b, i) => `<li><button type="button" data-k="${i}" title="${esc(b.title)}"><span class="h5-cv">${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy">` : `<em>${esc(b.title)}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(b.title)}</b><small>${b.n}명이 ★5</small></button></li>`).join("");
   } catch { $("hrWrap").hidden = true; $("h5Wrap").hidden = true; }
@@ -4122,7 +4131,7 @@ function kidShelfHtml(st, kl, kid, n = KID_ROW) {
       `<button type="button" class="kb-tile" data-act="kbook" data-r="${esc(r.id)}" title="${esc(r.title)}">${imgOr(r.cover, r.title, "kb-cv")}</button>`).join("")}</div>` : "";
   };
   const body = row("ko") + row("en");
-  return (body || `<p class="muted bl-msg sm">아직 기록한 책이 없어요.</p>`) + `<button type="button" class="link-btn kb-all" data-act="kid" data-k="${esc(kid)}">책장 전체 보기 ›</button>`;
+  return (body || `<p class="muted bl-msg sm">아직 기록한 책이 없어요.</p>`) + `<button type="button" class="kb-all" data-act="kid" data-k="${esc(kid)}">📚 책장 전체 보기 <span aria-hidden="true">›</span></button>`;
 }
 function paintBlog(root, st) {
   if (!st) { root.innerHTML = `<p class="muted bl-msg">불러오는 중…</p>`; return; }
