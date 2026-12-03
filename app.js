@@ -545,6 +545,37 @@ const arBadge = (p, ar) => {
   $(p + "ArEd").textContent = ar ? "✏️ 고치기" : "✏️ AR 적기";
 };
 const arCur = {}; // 지금 열려 있는 책: { s: { isbn, ar }, bp: { isbn, ar } }
+// 누가 찾아 줬는지 · 🙏 (처음 적은 엄마와 관리자만 「고치기」)
+const arMetaCache = new Map();
+const arCredHtml = (m, isbn) => !m?.by && !m?.by_me ? "" : `<span>${m.by_me ? "내가 찾아 적었어요" : `${esc(m.by)}님이 찾아 주셨어요`}</span>${m.by_me
+  ? (m.n ? `<span class="ar-ty ro">🙏 ${m.n}</span>` : "")
+  : `<button type="button" class="ar-ty${m.mine ? " on" : ""}" data-arty="${esc(isbn)}" aria-pressed="${!!m.mine}" aria-label="고마워요">🙏 ${m.n || ""}</button>`}`;
+function arCredPaint(p, isbn, m) {
+  const el = $(p + "ArCred"); if (!el) return;
+  if (arCur[p]?.isbn !== isbn) return;
+  const has = m && m.ar != null;
+  el.innerHTML = has ? arCredHtml(m, isbn) : ""; el.hidden = !has || !el.innerHTML;
+  if (has && !m.can_edit && $(p + "ArForm").hidden) $(p + "ArEd").hidden = true;
+  if (has) { arCur[p].ar = Number(m.ar); arBadge(p, Number(m.ar)); }
+}
+async function arCredit(p, isbn, fresh = false) {
+  const el = $(p + "ArCred"); if (el && arCur[p]?.isbn !== isbn) { el.hidden = true; el.innerHTML = ""; }
+  if (!isbn) return;
+  if (!fresh && arMetaCache.has(isbn)) arCredPaint(p, isbn, arMetaCache.get(isbn));
+  try { const m = await sync.arMeta(isbn); arMetaCache.set(isbn, m); arCredPaint(p, isbn, m); } catch { /* 조용히 */ }
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-arty]"); if (!b) return;
+  if (!sync.myId()) { toast("로그인하면 고마워요를 보낼 수 있어요"); return; }
+  b.disabled = true;
+  try {
+    const r = await sync.arThanks(b.dataset.arty);
+    if (r) { const m = { ...(arMetaCache.get(b.dataset.arty) || {}), n: r.n, mine: r.mine }; arMetaCache.set(b.dataset.arty, m);
+      b.classList.toggle("on", r.mine); b.setAttribute("aria-pressed", String(r.mine)); b.textContent = `🙏 ${r.n || ""}`;
+      if (r.mine) toast("고마운 마음을 보냈어요 🙏"); }
+  } catch { toast("보내지 못했어요. 인터넷 연결을 확인해 주세요"); }
+  b.disabled = false;
+});
 function arEditWire(p, onSaved) {
   const form = $(p + "ArForm"), inp = $(p + "ArIn");
   $(p + "ArEd").addEventListener("click", () => { form.hidden = !form.hidden; if (p === "bp") $(p + "ArEd").hidden = !form.hidden; if (!form.hidden) { inp.value = arCur[p]?.ar || ""; inp.focus(); } });
@@ -553,19 +584,22 @@ function arEditWire(p, onSaved) {
     const ar = arNum(inp.value);
     if (!ar) { toast("AR 지수는 0.1부터 14.9까지 숫자로 적어 주세요"); inp.focus(); return; }
     if (!sync.myId()) { toast("로그인하면 AR 지수를 적을 수 있어요"); return; }
-    try { await sync.setBookAr(c.isbn, ar); } catch { toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요"); return; }
+    let st;
+    try { st = await sync.setBookAr(c.isbn, ar); } catch { toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요"); return; }
+    if (st === "locked") { form.hidden = true; toast("이 책은 다른 회원이 먼저 AR을 적어 두었어요"); arCredit(p, c.isbn, true); return; }
     if (!PEEK) { // 내 기록이 있으면 거기에도 (남의 책장 구경 중이면 책 AR 값만)
       const { read, fo } = recsOf(c.isbn); let ch = false;
       for (const r of [read, fo]) if (r && !r.ar && shelfOf(r) !== "ko") { r.ar = ar; ch = true; }
       if (ch) saveRecords();
     }
     c.ar = ar; form.hidden = true; if (p === "bp") $(p + "ArEd").hidden = false; arBadge(p, ar); onSaved?.(ar);
+    arCredit(p, c.isbn, true);
     toast(`AR ${ar.toFixed(1)}로 저장했어요`);
   };
   $(p + "ArOk").addEventListener("click", save);
   inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); save(); } });
 }
-const sheetArOff = () => { $("sAr").hidden = true; $("sArEd").hidden = true; $("sArForm").hidden = true; $("sArFind").hidden = true; $("sActs").classList.remove("has-ar"); arCur.s = null; };
+const sheetArOff = () => { $("sAr").hidden = true; $("sArEd").hidden = true; $("sArCred").hidden = true; $("sArForm").hidden = true; $("sArFind").hidden = true; $("sActs").classList.remove("has-ar"); arCur.s = null; };
 function sheetAr(isbn, title, authors, myAr) {
   if (!title || isKoTitle(title)) { sheetArOff(); return; }
   $("sArFind").href = arFindUrl(isbn, title, authors); $("sArFind").hidden = false; $("sActs").classList.add("has-ar");
@@ -573,6 +607,7 @@ function sheetAr(isbn, title, authors, myAr) {
   $("sAr").hidden = false; $("sArEd").hidden = !isbn || !!PEEK;
   arBadge("s", arCur.s.ar || myAr);
   if (isbn && !myAr) sync.bookAr(isbn).then((ar) => { if (sheet?.isbn === isbn && ar != null && arCur.s?.isbn === isbn) { arCur.s.ar = ar; arBadge("s", ar); } });
+  if (isbn) arCredit("s", isbn);
 }
 $("scanSheet").addEventListener("close", sheetArOff);
 arEditWire("s");
@@ -702,7 +737,7 @@ let rDay = localDay();
 let chosenShelf = "ko";
 const paintShelf = () => {
   [...$("shelfPick").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.shelf === chosenShelf)));
-  $("arRow").hidden = chosenShelf === "ko"; // AR 지수는 영어책·집중듣기만
+  $("arRow").hidden = chosenShelf === "ko" || !!rec?.arLock; // AR 지수는 영어책·집중듣기만 · 이미 있는 책은 감춤
   $("focusRow").hidden = chosenShelf !== "focus"; // 책 기록에서 시간은 집중듣기만 (한글책·영어책 읽은 시간은 포트폴리오에서)
   if ($("rState")) paintState();
   $("rDone").nextElementSibling.textContent = chosenShelf === "focus" ? "다 들음" : "완독";
@@ -831,8 +866,8 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
     const mine = rec;
     sync.bookAr(rec.isbn).then((ar) => {
       if (rec !== mine || ar == null) return;
-      rec.arShared = ar;
-      if (!$("rAr").value) { $("rAr").value = ar; $("arSay").textContent = "다른 회원이 적은 값이에요. 틀리면 고쳐 주세요"; $("arSay").hidden = false; }
+      // 이미 AR이 있는 책: 칸은 감추고 함께 쓰는 값을 기록에 넣어요
+      rec.arShared = ar; rec.arLock = true; $("rAr").value = ar; $("arRow").hidden = true;
     });
   }
   paintState();
@@ -961,7 +996,9 @@ $("rArSave").addEventListener("click", async () => {
     if (!hit) { toast("같은 책을 찾지 못해 AR만 따로 저장할 수 없어요. 제목을 확인하거나 「제목으로 표지·쪽수 찾기」로 책을 골라 주세요", 4500); return; }
     rec.isbn = hit.isbn; $("rTiming").textContent = `ISBN ${rec.isbn}`;
   }
-  try { await sync.setBookAr(rec.isbn, ar); } catch { toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요"); return; }
+  let st;
+  try { st = await sync.setBookAr(rec.isbn, ar); } catch { toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요"); return; }
+  if (st === "locked") { const sh = await sync.bookAr(rec.isbn); if (sh != null) { rec.arShared = sh; rec.arLock = true; $("rAr").value = sh; $("arRow").hidden = true; } toast(`이 책은 다른 회원이 먼저 AR ${sh ?? ""}을 적어 두었어요`); return; }
   rec.arShared = ar;
   const { read, fo } = recsOf(rec.isbn); let ch = false;
   for (const r of [read, fo]) if (r && shelfOf(r) !== "ko" && r.ar !== ar) { r.ar = ar; ch = true; }
@@ -978,7 +1015,7 @@ $("rFindList").addEventListener("click", (e) => {
   if (!rec.isbn && /^97[89]\d{10}$/.test(b.isbn || "")) {
     rec.isbn = b.isbn; $("rTiming").textContent = `ISBN ${rec.isbn}`; $("rArFind").href = arFindUrl(rec.isbn, $("rTitle").value.trim(), $("rAuthor").value.trim());
     const mine = rec;
-    sync.bookAr(rec.isbn).then((ar) => { if (rec === mine && ar != null && !$("rAr").value) { $("rAr").value = ar; $("arSay").textContent = "다른 회원이 적은 값이에요. 틀리면 고쳐 주세요"; } }).catch(() => {});
+    sync.bookAr(rec.isbn).then((ar) => { if (rec === mine && ar != null) { rec.arShared = ar; rec.arLock = true; $("rAr").value = ar; $("arRow").hidden = true; } }).catch(() => {});
   }
   $("rFindList").hidden = true;
   syncDone();
@@ -1340,7 +1377,9 @@ function bpPaintHead() {
   const myAr = !PEEK && bpNow.isbn ? (recsOf(bpNow.isbn).read?.ar || recsOf(bpNow.isbn).fo?.ar) : null;
   const ar = bpNow.ar ?? myAr ?? r?.ar ?? null;
   $("bpArRow").hidden = !en; $("bpArEd").hidden = !bpNow.isbn || !$("bpArForm").hidden;
+  if (arCur.bp?.isbn !== bpNow.isbn) $("bpArCred").hidden = true;
   arCur.bp = { isbn: bpNow.isbn, ar }; arBadge("bp", ar);
+  if (en && bpNow.isbn) arCredit("bp", bpNow.isbn); else $("bpArCred").hidden = true;
   $("bpArFind").hidden = !en; if (en) $("bpArFind").href = arFindUrl(bpNow.isbn, title, au);
   const desc = b.description || r?.description || "";
   $("bpDescBox").hidden = !desc; $("bpDesc").textContent = desc; $("bpDesc").classList.remove("open");
@@ -2217,12 +2256,33 @@ async function paintKings() {
   $("kingsMe").innerHTML = me.join("<br>");
   $("kingsMe").hidden = !me.length;
 }
+// ---------- 이달의 AR 도우미: 이번 달 AR을 찾아 적어 준 엄마 3명 ----------
+let arhData = null, arhAt = 0, arhBusy = false;
+async function paintArHelp() {
+  const box = $("arHelp"); if (!box) return;
+  if (!arhBusy && (!arhData || Date.now() - arhAt > 120000)) {
+    arhBusy = true;
+    const d = new Date(), t0 = new Date(d.getFullYear(), d.getMonth(), 1).getTime(), t1 = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
+    try { arhData = await sync.arHelpers(t0, t1); arhAt = Date.now(); } catch { /* 조용히 */ }
+    arhBusy = false;
+  }
+  const top = (arhData || []).filter((r) => r.rnk <= 3);
+  box.hidden = !top.length;
+  if (!top.length) return;
+  $("arHelpMon").textContent = `${new Date().getMonth() + 1}월`;
+  const me = arhData.find((r) => r.mine);
+  $("arHelpSum").innerHTML = `1위 <b>${esc(top[0].nick)}</b>님 · AR <b>${top[0].n}권</b>${top[0].thanks ? ` · 🙏 ${top[0].thanks}` : ""}${me && me.rnk > 1 ? ` · 나는 ${me.rnk}위` : ""}`;
+  $("arHelpList").innerHTML = top.map((r) => {
+    const cls = r.rnk === 1 ? "g" : r.rnk === 2 ? "s" : "b";
+    return `<li class="${r.mine ? "me" : ""}"><span class="no ${cls}">${r.rnk}</span>${avatar(r.nick || "?", null, "av")}<span class="who"><b>${esc(r.nick)}</b>${r.thanks ? `<small>🙏 ${r.thanks}</small>` : ""}</span><span class="n">${r.n}<small>권</small></span></li>`;
+  }).join("");
+}
 $("kingsBand").addEventListener("click", (e) => { const b = e.target.closest("button[data-b]"); if (!b) return; kingsBand = Number(b.dataset.b); paintKings(); });
 
 function renderStats() {
   const kidNow = kids.find((k) => k.id === activeKid);
   $("statsTitle").textContent = kidNow ? `${kidNow.nick} 독서 통계` : "독서 통계";
-  paintKings();
+  paintKings(); paintArHelp();
   // 통계 볼 아이 고르기 (아이가 둘 이상일 때)
   $("statKids").hidden = kids.length < 2;
   $("statKids").innerHTML = kids.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("");
@@ -2919,6 +2979,7 @@ function exitPeek() {
 $("peekBack").addEventListener("click", exitPeek);
 $("gearBtn").addEventListener("click", openSettings);
 $("setKids").addEventListener("click", () => { $("settingsDialog").close("away"); openKids(false); });
+$("setCats").addEventListener("click", () => { if (PEEK) return; $("settingsDialog").close("away"); openCats(); });
 // 포트폴리오 카테고리 편집은 포트폴리오 화면에서 (제목 옆 · 날짜 창의 카테고리 옆)
 $("portCats").addEventListener("click", () => { if (!PEEK) openCats(); });
 $("dayCatsEdit").addEventListener("click", () => { if (PEEK) return; $("dayDialog").close(); openCats(); });
@@ -5296,8 +5357,8 @@ $("bellBtn").addEventListener("click", async () => {
   if (!followsLoaded && alerts.some((a) => a.src === "follow")) { try { follows = new Map((await sync.myFollows()).map((m) => [m.user_id, m])); followsLoaded = true; } catch { /* 버튼만 안 맞음 */ } }
   const seen = Number(localStorage.getItem(seenKey()) || 0);
   $("alList").innerHTML = alerts.map((a) => `<li><button type="button" class="al-row${Date.parse(a.created_at) > seen ? " new" : ""}" data-src="${a.src}" data-ref="${esc(a.ref)}">
-      <span class="al-ic">${ico({ blog: "notebook", guest: "book", cheer: "thumb-up", rcmt: "message-circle", follow: "heart" }[a.src] || "message-circle")}</span>
-      <span class="al-tx"><span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 ${a.src === "follow" ? "나를 이웃으로 추가했어요" : a.src === "guest" ? (a.reply ? "방명록에 답글을" : "내 방명록에 글을") : a.src === "cheer" ? "책 기록에 응원을" : a.src === "rcmt" ? (a.reply ? "같이 댓글 단 기록에 댓글을" : "내 기록에 댓글을") : a.reply ? "내 댓글에 답글을" : `내 ${a.src === "blog" ? "블로그 글" : "글"}에 댓글을`} ${a.src === "follow" ? "" : a.src === "cheer" ? "보냈어요" : "남겼어요"}</span>
+      <span class="al-ic">${ico({ blog: "notebook", guest: "book", cheer: "thumb-up", rcmt: "message-circle", follow: "heart", arty: "thumb-up" }[a.src] || "message-circle")}</span>
+      <span class="al-tx"><span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 ${a.src === "follow" ? "나를 이웃으로 추가했어요" : a.src === "arty" ? "내가 찾아 적은 AR에 🙏를" : a.src === "guest" ? (a.reply ? "방명록에 답글을" : "내 방명록에 글을") : a.src === "cheer" ? "책 기록에 응원을" : a.src === "rcmt" ? (a.reply ? "같이 댓글 단 기록에 댓글을" : "내 기록에 댓글을") : a.reply ? "내 댓글에 답글을" : `내 ${a.src === "blog" ? "블로그 글" : "글"}에 댓글을`} ${a.src === "follow" ? "" : a.src === "cheer" || a.src === "arty" ? "보냈어요" : "남겼어요"}</span>
         <small>${a.title ? `「${esc(a.title)}」 · ` : ""}${ago(a.created_at)}</small>${a.body ? `<em>${esc(a.body.length > 60 ? a.body.slice(0, 60) + "…" : a.body)}</em>` : ""}</span></button>${a.src === "follow" ? `<button type="button" class="al-fb${follows.has(a.ref) ? " on" : ""}" data-fb="${esc(a.ref)}" data-n="${esc(a.nick || "")}"${follows.has(a.ref) ? " disabled" : ""}>${follows.has(a.ref) ? "♥ 서로 이웃" : "＋ 서로 이웃 추가"}</button>` : ""}</li>`).join("")
     || `<li class="muted">최근 30일 동안 새 소식이 없어요</li>`;
   const now = Date.now();
@@ -5326,6 +5387,7 @@ $("alList").addEventListener("click", async (e) => {
     if (ref === sync.myId()) { go("blog"); renderMyBlog().then(() => myBlog && openGuest(myBlog)); }
     else loadBlog(ref).then((st) => openGuest(st)).catch(() => toast("불러오지 못했어요"));
   } else if (src === "cheer") { go("home"); openView(ref); }
+  else if (src === "arty") openBookPage(ref, {});
   else if (src === "follow") openMom(ref);
   else if (src === "rcmt") { const [owner, recId] = ref.split("/"); openRc(owner, recId, b.querySelector("small")?.textContent.match(/「(.+)」/)?.[1] || ""); }
   else openPost(ref);
@@ -5810,7 +5872,7 @@ async function reportIt(kind, id) {
 // ---------- 👑 회원 관리 (관리자만) ----------
 const KIND_KO = { post: "게시판 글", comment: "게시판 댓글", blog: "블로그 글", blog_comment: "블로그 댓글", guest: "방명록" };
 const DAY = 864e5;
-let admMembers = [], admSort = "recent", admUser = null;
+let admMembers = [], admSort = "act", admUser = null, admFilt = "";
 const maskEmail = (e) => String(e || "").replace(/^(.{1,3})[^@]*@.*$/, "$1…@…");
 const admDay = (t) => { if (!t) return "-"; const d = new Date(t); return `${d.getMonth() + 1}/${String(d.getDate()).padStart(2, "0")}`; };
 const agoText = (t) => { if (!t) return "기록 없음"; const n = Math.floor((Date.now() - Date.parse(t)) / DAY); return n <= 0 ? "오늘 기록" : n === 1 ? "어제 기록" : `${n}일 전`; };
@@ -5819,8 +5881,10 @@ async function openAdmin() {
   $("admList").innerHTML = `<li class="muted">불러오는 중…</li>`; $("admTiles").innerHTML = ""; $("admRep").hidden = true;
   if (!$("adminPage").open) $("adminPage").showModal();
   try {
-    const [ms, reps] = await Promise.all([sync.adminMembers(), sync.adminReports()]);
-    admMembers = ms;
+    const [ms, reps, acts] = await Promise.all([sync.adminMembers(), sync.adminReports(), sync.adminActivity(7).catch(() => [])]);
+    const am = new Map(acts.map((a) => [a.user_id, a]));
+    admMembers = ms.map((m) => ({ ...m, act: am.get(m.user_id) || null }));
+    paintAdmAct();
     const now = Date.now();
     const tiles = [[ms.length, "전체 회원"], [ms.filter((m) => now - Date.parse(m.joined) < 7 * DAY).length, "이번 주 가입"], [ms.filter((m) => m.last_record && now - Date.parse(m.last_record) < 7 * DAY).length, "이번 주 기록"]];
     try { const u = await sync.adminUsage(); if (u) tiles.push([`${usePct(u.files, u.files_max)}%`, `사진 공간 (${fmtSize(u.files)} / 1GB)`], [`${usePct(u.db, u.db_max)}%`, `기록 공간 (${fmtSize(u.db)} / 500MB)`]); } catch { /* 숫자 없이 */ }
@@ -5830,17 +5894,37 @@ async function openAdmin() {
     paintAdmList();
   } catch { $("admList").innerHTML = `<li class="muted">불러오지 못했어요. 관리자만 볼 수 있어요.</li>`; }
 }
+// 최근 7일 활용도 · 골라 보기 칩
+const ACT_K = [["books", "📖", "책"], ["pf_days", "📅", "포트폴리오", "일"], ["blogs", "✍️", "블로그"], ["posts", "📝", "게시판"], ["cmts", "💬", "댓글"], ["guest", "📒", "방명록"], ["likes", "❤️", "하트"], ["ar", "🔎", "AR"]];
+const ACT_F = [["", "전체"], ["books", "책 기록"], ["pf_days", "포트폴리오"], ["write", "블로그·게시판"], ["ar", "AR 적어 준 회원"], ["none", "활동 없음"]];
+const actSum = (a) => (a ? ACT_K.reduce((n, [k]) => n + (a[k] || 0), 0) : 0);
+function paintAdmAct() {
+  const ms = admMembers, n = (f) => ms.filter(f).length, wk = Date.now() - 7 * DAY;
+  const tiles = [[n((m) => m.last_sign_in && Date.parse(m.last_sign_in) > wk), "들어온 회원"], [n((m) => m.act?.books), "📖 책 기록"], [n((m) => m.act?.pf_days), "📅 포트폴리오"],
+    [n((m) => m.act?.blogs || m.act?.posts), "✍️ 블로그·게시판"], [n((m) => m.act?.cmts || m.act?.guest), "💬 댓글·방명록"], [n((m) => m.act?.ar), "🔎 AR 적은 회원"]];
+  $("admAct").hidden = !ms.some((m) => m.act);
+  $("admAct").innerHTML = `<div class="act-h"><b>최근 7일 활용도</b><small>${new Date().getMonth() + 1}월 ${new Date().getDate()}일까지</small></div><div class="act-tiles">${tiles.map(([v, t]) => `<div><b>${v}</b><small>${t}</small></div>`).join("")}</div>`;
+  $("admFilt").innerHTML = ACT_F.map(([k, t]) => `<button type="button" data-f="${k}" class="${k === admFilt ? "on" : ""}">${t}</button>`).join("");
+}
+$("admFilt").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (!b) return; admFilt = b.dataset.f; paintAdmAct(); paintAdmList(); });
+const actChips = (a) => {
+  const c = ACT_K.filter(([k]) => a?.[k]).map(([k, ic, t, u]) => `<i class="${k === "ar" ? "ar" : ""}">${ic} ${t} ${a[k]}${u || ""}</i>`).join("");
+  return `<span class="act-c">${c || `<i class="zero">7일 동안 활동 없음</i>`}</span>`;
+};
 function paintAdmList() {
   const q = $("admQ").value.trim().toLowerCase(), now = Date.now();
   let list = admMembers.filter((m) => !q || (m.nick || "").toLowerCase().includes(q) || (m.email || "").toLowerCase().includes(q));
+  const a = (m) => m.act || {};
+  if (admFilt) list = list.filter((m) => admFilt === "none" ? !actSum(m.act) : admFilt === "write" ? a(m).blogs || a(m).posts : a(m)[admFilt]);
   const tm = (t) => (t ? Date.parse(t) : 0);
-  list = [...list].sort(admSort === "joined" ? (a, b) => tm(b.joined) - tm(a.joined) : admSort === "books" ? (a, b) => b.books - a.books : (a, b) => tm(b.last_record) - tm(a.last_record));
+  list = [...list].sort(admSort === "joined" ? (a, b) => tm(b.joined) - tm(a.joined) : admSort === "books" ? (a, b) => b.books - a.books
+    : admSort === "act" ? (x, y) => tm(y.act?.last_at) - tm(x.act?.last_at) || tm(y.last_record) - tm(x.last_record) : (a, b) => tm(b.last_record) - tm(a.last_record));
   $("admList").innerHTML = list.map((m) => {
     const tags = [m.user_id === sync.myId() ? `<i class="tag adm">관리자</i>` : "", now - Date.parse(m.joined) < 7 * DAY ? `<i class="tag new">새 회원</i>` : "",
       now - (tm(m.last_record) || tm(m.joined)) > 14 * DAY ? `<i class="tag idle">2주 넘게 쉼</i>` : "", m.banned ? `<i class="tag ban">글쓰기 막힘</i>` : ""].join("");
     return `<li><button type="button" class="adm-row" data-u="${esc(m.user_id)}">${avatar(m.nick || "?", null, "av")}
-      <span class="am"><span><b>${esc(m.nick || "(별명 없음)")}</b>${tags}</span><small>${esc(maskEmail(m.email))} · 가입 ${admDay(m.joined)} · 아이 ${m.kids}명${m.writings ? ` · 글 ${m.writings}` : ""}</small></span>
-      <span class="ar">${m.books}권<em>${agoText(m.last_record)}</em></span></button></li>`;
+      <span class="am"><span><b>${esc(m.nick || "(별명 없음)")}</b>${tags}</span><small>${esc(maskEmail(m.email))} · 가입 ${admDay(m.joined)} · 아이 ${m.kids}명${m.writings ? ` · 글 ${m.writings}` : ""}</small>${m.act ? actChips(m.act) : ""}</span>
+      <span class="ar">${m.books}권<em>${agoText(m.act?.last_at || m.last_record)}</em></span></button></li>`;
   }).join("") || `<li class="muted">찾는 회원이 없어요</li>`;
 }
 $("admQ").addEventListener("input", paintAdmList);
@@ -5883,13 +5967,23 @@ $("arList").addEventListener("click", (e) => wAction(e, openAdmReports));
 async function openAdmUser(uid) {
   admUser = admMembers.find((m) => m.user_id === uid); if (!admUser) return;
   const m = admUser, me = uid === sync.myId();
-  $("auHead").innerHTML = `${avatar(m.nick || "?", null, "av")}<div><b>${esc(m.nick || "(별명 없음)")}</b><small>${esc(m.email || "")}</small>
+  $("auHead").innerHTML = `${avatar(m.nick || "?", null, "av")}<div><b>${esc(m.nick || "(별명 없음)")}</b>${m.act ? actChips(m.act) : ""}<small>${esc(m.email || "")}</small>
     <small>가입 ${admDay(m.joined)} · 마지막 로그인 ${admDay(m.last_sign_in)} · 아이 ${m.kids}명 · 책 ${m.books}권 · ${m.is_public ? "책장 공개" : `<i class="lk">${ico("lock")}</i>나만 보기`}</small></div>`;
   $("auActs").innerHTML = [m.is_public ? `<button type="button" data-act="shelf">${ico("bookshelf")}책장 보기</button>` : "",
     me ? "" : `<button type="button" data-act="ban" class="${m.banned ? "on" : ""}">${ico("hand-stop")}${m.banned ? "글쓰기 막힘 · 풀기" : "글쓰기 막기"}</button>`,
     me ? "" : `<button type="button" data-act="wipe" class="del">${ico("trash")}쓴 글 전부 지우기</button>`].join("");
   $("auList").innerHTML = `<li class="muted">불러오는 중…</li>`;
+  $("auTl").innerHTML = `<li class="muted">불러오는 중…</li>`;
   if (!$("admUserPage").open) $("admUserPage").showModal();
+  sync.adminTimeline(uid, 7).then((tl) => {
+    if (admUser?.user_id !== uid) return;
+    const IC = { book: "📖", pf: "📅", blog: "✍️", post: "📝", cmt: "💬", guest: "📒", like: "❤️", ar: "🔎" };
+    const tx = (x) => x.kind === "book" ? `「${esc(x.title || "")}」 다 읽음` : x.kind === "pf" ? `포트폴리오 ${esc(x.v || "")}칸` : x.kind === "blog" ? `블로그 「${esc(x.title || "")}」`
+      : x.kind === "post" ? `게시판 「${esc(x.title || "")}」` : x.kind === "cmt" ? `${esc(x.v || "")} 댓글 · 「${esc(x.title || "")}」` : x.kind === "guest" ? `「${esc(x.title || "")}」님 방명록`
+      : x.kind === "like" ? `「${esc(x.title || "")}」님 포트폴리오에 하트` : `AR <b>${esc(x.v || "")}</b> 적음 · 「${esc(x.title || "")}」`;
+    const when = (x) => { const d = new Date(x.at); return x.kind === "pf" ? `${d.getMonth() + 1}/${d.getDate()}` : `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+    $("auTl").innerHTML = tl.map((x) => `<li><small>${when(x)}</small><i>${IC[x.kind] || "•"}</i><span>${tx(x)}</span></li>`).join("") || `<li class="muted">최근 7일 동안 활동이 없어요</li>`;
+  }).catch(() => { $("auTl").innerHTML = `<li class="muted">불러오지 못했어요</li>`; });
   try {
     const ws = await sync.adminWritings(uid);
     $("auCnt").textContent = ws.length ? `${ws.length}개` : "";

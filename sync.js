@@ -377,7 +377,29 @@ export async function bookAr(isbn) {
 export async function setBookAr(isbn, ar) {
   if (!user || !/^\d{13}$/.test(isbn || "") || !(ar > 0 && ar < 15)) return;
   const c = await client();
-  await c.rpc("set_book_ar", { p_isbn: isbn, p_ar: ar });
+  const { data, error } = await c.rpc("set_book_ar", { p_isbn: isbn, p_ar: ar });
+  if (error) throw error;
+  return data; // "ok" · "same" · "locked"(다른 회원이 처음 적은 값)
+}
+// AR 한 권: 누가 찾아 줬는지 · 🙏 수 · 내가 눌렀는지 · 내가 고칠 수 있는지
+export async function arMeta(isbn) {
+  if (!/^\d{13}$/.test(isbn || "")) return null;
+  const c = await client();
+  const { data, error } = await c.rpc("book_ar_meta", { p_isbn: isbn });
+  if (error) throw error;
+  return data || null;
+}
+export async function arThanks(isbn) {
+  const c = await client();
+  const { data, error } = await c.rpc("toggle_ar_thanks", { p_isbn: isbn });
+  if (error) throw error;
+  return data;
+}
+export async function arHelpers(t0, t1) {
+  const c = await client();
+  const { data, error } = await c.rpc("ar_helpers", { t0: new Date(t0).toISOString(), t1: new Date(t1).toISOString() });
+  if (error) throw error;
+  return data || [];
 }
 export async function shareBook(b) {
   if (!user || !/^\d{13}$/.test(b.isbn || "") || !b.title) return;
@@ -850,6 +872,20 @@ export async function momsSameBooks(isbns) {
 export async function readingKings(sy, t0, t1) {
   const c = await client();
   const { data, error } = await c.rpc("reading_kings", { sy, t0, t1 });
+  if (error) throw error;
+  return data || [];
+}
+
+// 관리자: 회원 최근 활동 (최근 N일) · 한 회원의 최근 활동 10개
+export async function adminActivity(days = 7) {
+  const c = await client();
+  const { data, error } = await c.rpc("admin_activity", { p_days: days });
+  if (error) throw error;
+  return data || [];
+}
+export async function adminTimeline(uid, days = 7) {
+  const c = await client();
+  const { data, error } = await c.rpc("admin_timeline", { uid, p_days: days });
   if (error) throw error;
   return data || [];
 }

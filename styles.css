@@ -2648,3 +2648,62 @@ body.peek .ed-pill.own { display: none !important; }
 #arRow .ar-row input { width: 92px; padding-left: 30px; background-position: 10px center; font-size: 18px; }
 #arRow #rArSave { padding: 9px 12px; font-size: 13.5px; }
 #arRow .ar-find { padding: 8px 11px; font-size: 13.5px; }
+
+/* v217 설정: 비슷한 것끼리 상자로 묶기 (잠수네 가져오기 · 내 기록 내려받기·올리기) */
+.set-box { background: var(--card); box-shadow: var(--raise-s); border-radius: 18px; padding: 6px 4px 4px; }
+.set-box-h { display: flex; align-items: center; gap: 6px; margin: 6px 12px 2px; font-size: 13px; font-weight: 800; color: var(--forest); }
+.set-box-h .ico { width: 16px; height: 16px; }
+.set-box .set-row { box-shadow: none; background: transparent; border-radius: 14px; padding: 11px 10px; }
+.set-box .set-row + .set-row { border-top: 1px dashed var(--line); border-radius: 0 0 14px 14px; }
+.set-box .set-row:active { background: var(--soft); }
+.set-fold { padding: 0; }
+.set-fold > summary { list-style: none; }
+.set-fold > summary::-webkit-details-marker { display: none; }
+.set-fold .sf-go { transition: transform .2s; display: inline-block; }
+.set-fold[open] .sf-go { transform: rotate(90deg); }
+.set-fold[open] > summary { border-bottom: 1px dashed var(--line); border-radius: 18px 18px 0 0; }
+.set-fold > .set-row { padding-left: 22px; }
+.set-fold > .set-row + .set-row { border-radius: 0 0 18px 18px; }
+.set-fold > summary.set-row { padding: 14px; background: transparent; box-shadow: none; }
+
+/* v217 AR: 누가 찾아 줬는지 · 🙏 */
+.ar-cred { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; font-size: 11.5px; color: var(--muted); }
+.ar-cred[hidden] { display: none; }
+.s-ar .ar-cred { width: 100%; margin: 6px 0 0; }
+.ar-ty { display: inline-flex; align-items: center; gap: 3px; border: 0; background: none; padding: 2px 8px 2px 4px; border-radius: 999px; font: inherit; font-size: 11.5px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.ar-ty.on { background: #FFE3C7; color: #C9772E; font-weight: 800; }
+.ar-ty.ro { cursor: default; }
+/* 이달의 AR 도우미 (소식 · 독서왕 아래 파란 카드) */
+.rk.arh { margin: 10px 0 0; border-color: #BCD6F0; background: #F2F8FE; }
+.arh .rk-h small, .arh .rk-h i { color: #3E6A93; }
+.arh .rk-sum { color: #2E4F70; }
+.arh .rk-sum b, .arh .n { color: #0C447C; }
+.arh li { border-top-color: #CFE0F1; }
+.arh li.me { background: #E2EFFC; }
+.arh .av { width: 30px; height: 30px; flex: none; }
+.arh .who small { display: block; font-size: 11.5px; color: #6E8AA6; }
+.arh .n small { color: #3E6A93; }
+.arh .rk-foot { color: #7E97B0; }
+/* 관리자: 최근 7일 활용도 · 골라 보기 · 활동 칩 · 최근 활동 */
+.adm-act { margin: 10px 0 0; }
+.act-h { display: flex; align-items: baseline; gap: 8px; margin: 6px 2px 8px; }
+.act-h b { font-size: 16px; }
+.act-h small { color: var(--muted); font-size: 12px; }
+.act-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.act-tiles div { background: var(--card); border-radius: 14px; padding: 10px 6px; box-shadow: var(--raise-s); text-align: center; }
+.act-tiles b { display: block; font-size: 19px; color: var(--forest); }
+.act-tiles small { font-size: 11.5px; color: var(--muted); }
+.act-f { display: flex; gap: 6px; overflow-x: auto; margin: 12px 0 4px; scrollbar-width: none; }
+.act-f::-webkit-scrollbar { display: none; }
+.act-f button { flex: none; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
+.act-f button.on { background: var(--forest); border-color: var(--forest); color: #fff; font-weight: 700; }
+.act-c { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.act-c i { font-style: normal; font-size: 11.5px; padding: 2px 7px; border-radius: 999px; background: #EEF3E9; color: #2F5D3A; font-weight: 700; white-space: nowrap; }
+.act-c i.ar { background: #E6F1FB; color: #0C447C; }
+.act-c i.zero { background: #F1EEE8; color: #9A9488; font-weight: 500; }
+.au-head .act-c { margin: 4px 0; }
+.tl { list-style: none; margin: 4px 0 14px; padding: 0; }
+.tl li { display: flex; gap: 10px; padding: 9px 4px; border-bottom: 1px dashed var(--line); font-size: 14px; align-items: flex-start; }
+.tl li small { flex: none; width: 70px; color: var(--muted); font-size: 12px; padding-top: 2px; }
+.tl li i { font-style: normal; flex: none; width: 22px; text-align: center; }
+.tl li.muted { display: block; }
