@@ -873,6 +873,8 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
   rStars.set(existing?.score || 0);
   // AR 지수: 내 기록에 적어 둔 값 → 없으면 다른 회원이 적은 값을 채워 둠
   $("rAr").value = existing?.ar || ""; $("arSay").textContent = AR_HINT; $("arSay").hidden = false; rec.arShared = null;
+  // 회원 값이 없으면 Bookshare 참고값을 미리 채워 둠 (공유 값으로는 저장하지 않음)
+  if (!existing?.ar && title && !isKoTitle(title)) { const rf = arRef(title, authors); if (rf) { $("rAr").value = rf; rec.arShared = rf; } }
   $("rArFind").href = arFindUrl(rec.isbn, title, authors);
   if (rec.isbn) {
     const mine = rec;
