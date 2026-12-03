@@ -827,7 +827,7 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
   // AR 지수: 내 기록에 적어 둔 값 → 없으면 다른 회원이 적은 값을 채워 둠
   $("rAr").value = existing?.ar || ""; $("arSay").textContent = AR_HINT; $("arSay").hidden = false; rec.arShared = null;
   $("rArFind").href = arFindUrl(rec.isbn, title, authors);
-  if (rec.isbn && !self) {
+  if (rec.isbn) {
     const mine = rec;
     sync.bookAr(rec.isbn).then((ar) => {
       if (rec !== mine || ar == null) return;
@@ -942,8 +942,25 @@ $("rArSave").addEventListener("click", async () => {
   if (!rec || PEEK) return;
   const ar = arNum($("rAr").value);
   if (!ar) { toast("AR 지수는 0.1부터 14.9까지 숫자로 적어 주세요"); $("rAr").focus(); return; }
-  if (!rec.isbn) { toast("이 책은 바코드 번호를 몰라서 AR만 따로 저장할 수 없어요. 「제목으로 표지·쪽수 찾기」로 같은 책을 고르면 저장할 수 있어요", 4500); return; }
   if (!sync.myId()) { toast("로그인하면 AR 지수를 저장할 수 있어요"); return; }
+  // 바코드 번호를 모르면 제목(+작가·쪽수)으로 같은 책을 찾아 그 번호로 저장
+  if (!rec.isbn) {
+    const t = $("rTitle").value.trim(), au = $("rAuthor").value.trim().toLowerCase(), pg = Number($("rTotal").value) || 0;
+    const norm = (x) => String(x || "").toLowerCase().replace(/[^0-9a-z가-힣]/g, "");
+    let hit = null;
+    if (t.length >= 2) {
+      $("rArSave").disabled = true;
+      try {
+        const r = await fetch(`/api/search?q=${encodeURIComponent(t)}`);
+        const list = r.ok ? (await r.json()).results || [] : [];
+        const sc = (b) => (norm(b.title) === norm(t) ? 10 : -99) + (au && (b.authors || []).join(" ").toLowerCase().includes(au.split(/[ ,]/)[0]) ? 3 : 0) + (pg && b.pages && Math.abs(b.pages - pg) <= 8 ? 2 : 0);
+        hit = list.filter((b) => /^97[89]\d{10}$/.test(b.isbn || "")).map((b) => [sc(b), b]).filter(([x]) => x >= 10).sort((a, b) => b[0] - a[0])[0]?.[1] || null;
+      } catch {}
+      $("rArSave").disabled = false;
+    }
+    if (!hit) { toast("같은 책을 찾지 못해 AR만 따로 저장할 수 없어요. 제목을 확인하거나 「제목으로 표지·쪽수 찾기」로 책을 골라 주세요", 4500); return; }
+    rec.isbn = hit.isbn; $("rTiming").textContent = `ISBN ${rec.isbn}`;
+  }
   try { await sync.setBookAr(rec.isbn, ar); } catch { toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요"); return; }
   rec.arShared = ar;
   const { read, fo } = recsOf(rec.isbn); let ch = false;
@@ -2441,7 +2458,8 @@ $("tFound").addEventListener("click", (e) => {
   const b = tFoundList[Number(t.dataset.f)]; if (!b) return;
   if (tMode !== "book") { if (b.yt) ytRemember(b); $("titleDialog").close("pick"); tPick?.(b.yt ? { title: b.what, cover: b.cover } : b); return; }
   $("titleDialog").close("pick");
-  openRecord({ self: true, book: { title: b.title, authors: b.authors || [], publisher: b.publisher || "", cover: b.cover || "", pages: b.pages || null } });
+  // 고른 책의 바코드 번호(ISBN)도 같이: AR만 저장 · 다른 회원 AR · 표지 나눔에 써요
+  openRecord({ self: true, isbn: /^97[89]\d{10}$/.test(b.isbn || "") ? b.isbn : null, book: { title: b.title, authors: b.authors || [], publisher: b.publisher || "", cover: b.cover || "", pages: b.pages || null } });
 });
 $("titleDialog").addEventListener("close", () => {
   const v = $("titleDialog").returnValue, t = $("tIn").value.trim();
