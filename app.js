@@ -768,6 +768,7 @@ $("rState").addEventListener("click", (e) => {
   paintState();
 });
 
+const AR_HINT = "AR만 남기려면 「AR만 저장」을, 읽은 기록과 함께 남기려면 위의 「기록」을 눌러요";
 function openRecord({ existing = null, isbn = null, book = null, self = false, reread = false, pick = false, notFocus = false }) {
   rec = { existing, isbn: existing?.isbn || isbn, book, self, reread, pick };
   // 스캔해서 들어왔을 때: 누구 기록인지 고르기 (아이가 둘 이상일 때)
@@ -824,7 +825,7 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
   $("rHome").checked = !!existing?.home;
   rStars.set(existing?.score || 0);
   // AR 지수: 내 기록에 적어 둔 값 → 없으면 다른 회원이 적은 값을 채워 둠
-  $("rAr").value = existing?.ar || ""; $("arSay").hidden = true; rec.arShared = null;
+  $("rAr").value = existing?.ar || ""; $("arSay").textContent = AR_HINT; $("arSay").hidden = false; rec.arShared = null;
   $("rArFind").href = arFindUrl(rec.isbn, title, authors);
   if (rec.isbn && !self) {
     const mine = rec;
@@ -936,6 +937,20 @@ $("rFind").addEventListener("click", async () => {
       : `<small>비슷한 책을 찾지 못했어요. 제목과 쪽수를 직접 적어 주세요.</small>`;
   } catch { $("rFindList").innerHTML = `<small>찾지 못했어요. 인터넷 연결을 확인해 주세요.</small>`; }
 });
+// 기록은 남기지 않고 AR 지수만 저장 (책마다 하나 · 모든 회원이 같이 봐요)
+$("rArSave").addEventListener("click", async () => {
+  if (!rec || PEEK) return;
+  const ar = arNum($("rAr").value);
+  if (!ar) { toast("AR 지수는 0.1부터 14.9까지 숫자로 적어 주세요"); $("rAr").focus(); return; }
+  if (!rec.isbn) { toast("이 책은 바코드 번호를 몰라서 AR만 따로 저장할 수 없어요. 「제목으로 표지·쪽수 찾기」로 같은 책을 고르면 저장할 수 있어요", 4500); return; }
+  if (!sync.myId()) { toast("로그인하면 AR 지수를 저장할 수 있어요"); return; }
+  try { await sync.setBookAr(rec.isbn, ar); } catch { toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요"); return; }
+  rec.arShared = ar;
+  const { read, fo } = recsOf(rec.isbn); let ch = false;
+  for (const r of [read, fo]) if (r && shelfOf(r) !== "ko" && r.ar !== ar) { r.ar = ar; ch = true; }
+  if (ch) saveRecords();
+  toast(`AR ${ar.toFixed(1)}로 저장했어요 · 읽은 기록은 남기지 않았어요`, 3200);
+});
 $("rFindList").addEventListener("click", (e) => {
   const t = e.target.closest("[data-i]"); if (!t || !rec) return;
   const b = findResults[Number(t.dataset.i)];
@@ -943,6 +958,11 @@ $("rFindList").addEventListener("click", (e) => {
   if (!$("rAuthor").value.trim()) $("rAuthor").value = (b.authors || []).join(", ");
   if (b.pages) $("rTotal").value = b.pages;
   setImg($("rCover"), b.cover);
+  if (!rec.isbn && /^97[89]\d{10}$/.test(b.isbn || "")) {
+    rec.isbn = b.isbn; $("rTiming").textContent = `ISBN ${rec.isbn}`; $("rArFind").href = arFindUrl(rec.isbn, $("rTitle").value.trim(), $("rAuthor").value.trim());
+    const mine = rec;
+    sync.bookAr(rec.isbn).then((ar) => { if (rec === mine && ar != null && !$("rAr").value) { $("rAr").value = ar; $("arSay").textContent = "다른 회원이 적은 값이에요. 틀리면 고쳐 주세요"; } }).catch(() => {});
+  }
   $("rFindList").hidden = true;
   syncDone();
   toast(b.pages ? `표지와 쪽수(${b.pages}쪽)를 채웠어요` : "표지를 채웠어요");

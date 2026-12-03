@@ -2634,3 +2634,17 @@ body.peek .ed-pill.own { display: none !important; }
 .sec-title .bk-ic, .page-title .bk-ic { width: 1.1em; height: 1.1em; vertical-align: -0.15em; }
 .page-title .pt-ic { display: inline-flex; vertical-align: -0.12em; color: var(--forest); }
 .page-title .pt-ic .ico { width: 1em; height: 1em; }
+
+/* v215 기록하기 AR 칸: 적는 칸인 게 보이게 (연필 + 안내) */
+#arRow .ar-row input { padding-left: 34px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2385B7EB' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16v4'/%3E%3Cpath d='M13.5 6.5l4 4'/%3E%3C/svg%3E") no-repeat 12px center / 18px 18px; }
+#arRow .ar-say { color: #3E6A93; font-size: 12.5px; margin-top: 8px; }
+#arRow .ar-row input { width: 124px; font-size: 19px; -moz-appearance: textfield; appearance: textfield; }
+#arRow .ar-row input::-webkit-outer-spin-button, #arRow .ar-row input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+#arRow .ar-row input::placeholder { font-size: 16px; font-weight: 600; }
+#rArSave { background: #0C447C; border-color: #0C447C; color: #fff; border-radius: 999px; padding: 9px 14px; font-size: 14px; white-space: nowrap; }
+#arRow .ar-row { flex-wrap: wrap; gap: 8px 10px; }
+#arRow .ar-row input { width: 110px; }
+#arRow .ar-row { gap: 8px; }
+#arRow .ar-row input { width: 92px; padding-left: 30px; background-position: 10px center; font-size: 18px; }
+#arRow #rArSave { padding: 9px 12px; font-size: 13.5px; }
+#arRow .ar-find { padding: 8px 11px; font-size: 13.5px; }
