@@ -6281,3 +6281,6 @@ async function ctBookLink() {
   el.dataset.t = bk.t; el.hidden = false;
 }
 $("bpEra").addEventListener("click", () => { const bk = ctData?.books.find((b) => b.t === $("bpEra").dataset.t); if (bk) openCt({ era: bk.e, book: bk.t }); });
+
+// NEW 알약: data-until 시각이 지나면 숨김 (v218)
+document.querySelectorAll(".new-pill[data-until]").forEach((el) => { const t = Date.parse(el.dataset.until); if (!isNaN(t) && Date.now() >= t) el.remove(); });

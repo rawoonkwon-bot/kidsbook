@@ -2707,3 +2707,7 @@ body.peek .ed-pill.own { display: none !important; }
 .tl li small { flex: none; width: 70px; color: var(--muted); font-size: 12px; padding-top: 2px; }
 .tl li i { font-style: normal; flex: none; width: 22px; text-align: center; }
 .tl li.muted { display: block; }
+
+/* NEW 알약 (v218): data-until 날짜가 지나면 app.js가 숨김 */
+.new-pill { display: inline-block; flex: none; font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: .3px; color: #fff; background: #E5483B; border-radius: 999px; padding: 3px 6px; vertical-align: 2px; }
+.ct-ht b .new-pill { margin-left: 4px; }
