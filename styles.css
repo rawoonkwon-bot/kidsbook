@@ -2708,6 +2708,6 @@ body.peek .ed-pill.own { display: none !important; }
 .tl li i { font-style: normal; flex: none; width: 22px; text-align: center; }
 .tl li.muted { display: block; }
 
-/* NEW 알약 (v218): data-until 날짜가 지나면 app.js가 숨김 */
-.new-pill { display: inline-block; flex: none; font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: .3px; color: #fff; background: #E5483B; border-radius: 999px; padding: 3px 6px; vertical-align: 2px; }
-.ct-ht b .new-pill { margin-left: 4px; }
+/* N 표시 (v219, 3안): 앱 아이콘 연분홍 동그라미 + 짙은 N. data-until 날짜가 지나면 app.js가 숨김 */
+.new-pill { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 16px; height: 16px; border-radius: 50%; font-size: 10px; font-weight: 700; line-height: 1; color: #1E2420; background: #F4A3A3; vertical-align: 2px; }
+.ct-ht b .new-pill { margin-left: 5px; }
