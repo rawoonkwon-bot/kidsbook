@@ -213,12 +213,15 @@ const stampList = (sh) => readRecs().filter((r) => !sh || shelfOf(r) === sh).fla
 
 // ---------- UI 유틸 ----------
 let toastTimer;
-function toast(msg, ms = 2400) {
+// 책 그림 (책 이모지 대신 우리 그림): BK_B = 꽂힌 책 3권 (책장·시리즈·함께 읽기) · BK_C = 쌓인 책 더미 (읽은 책·가져왔어요)
+const BK_B = `<svg class="bk-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="4.5" height="16" rx="1.2" fill="#2F5D3A"/><rect x="8.5" y="3" width="4.5" height="18" rx="1.2" fill="#C89B3C"/><rect x="14.2" y="6" width="4.5" height="15.5" rx="1.2" fill="#B7C9A8" transform="rotate(-14 16.4 21)"/><rect x="4" y="8" width="2.5" height="1.4" rx=".7" fill="#fff" opacity=".7"/><rect x="9.5" y="6" width="2.5" height="1.4" rx=".7" fill="#fff" opacity=".7"/><path d="M2 21.5h20" stroke="#2F5D3A" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+const BK_C = `<svg class="bk-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="15.5" width="18" height="5" rx="1.4" fill="#2F5D3A"/><rect x="5" y="10" width="15" height="5" rx="1.4" fill="#C89B3C"/><rect x="4" y="4.5" width="14" height="5" rx="1.4" fill="#B7C9A8" transform="rotate(-5 11 7)"/><path d="M5.5 18h9M7 12.5h8M6.5 7h7" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".75"/></svg>`;
+function toast(msg, ms = 2400, html = false) {
   const t = $("toast");
   // 열린 창(dialog)이 있으면 그 안으로 옮겨서 창 뒤에 가려지지 않게 (v197)
   const host = [...document.querySelectorAll("dialog[open]")].pop() || document.body;
   if (t.parentNode !== host) host.append(t);
-  t.textContent = msg; t.hidden = false;
+  if (html) t.innerHTML = msg; else t.textContent = msg; t.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (t.hidden = true), ms);
 }
@@ -465,15 +468,15 @@ async function paintSeries(el, series, isbn, title) {
   if (!series || !sync.myId()) { el.hidden = true; return; }
   const tok = (el._tok = (el._tok || 0) + 1);
   el.hidden = false;
-  el.innerHTML = `<h4>📚 같은 시리즈 <small>· ${esc(serName(series))}</small></h4><small class="muted">불러오는 중…</small>`;
+  el.innerHTML = `<h4>${BK_B} 같은 시리즈 <small>· ${esc(serName(series))}</small></h4><small class="muted">불러오는 중…</small>`;
   let list = []; try { list = await sync.seriesBooks(series); } catch { list = null; }
   if (tok !== el._tok) return;
-  if (!list) { el.innerHTML = `<h4>📚 같은 시리즈</h4><small class="muted">인터넷에 연결돼 있을 때 볼 수 있어요</small>`; return; }
+  if (!list) { el.innerHTML = `<h4>${BK_B} 같은 시리즈</h4><small class="muted">인터넷에 연결돼 있을 때 볼 수 있어요</small>`; return; }
   const norm = (t) => String(t || "").replace(/\s+/g, "");
   const mine = (b) => records.some((r) => (b.isbn && r.isbn === b.isbn) || norm(r.title) === norm(b.title));
   const cur = (b) => (isbn && b.isbn === isbn) || (!b.isbn && norm(b.title) === norm(title));
   el._list = list;
-  el.innerHTML = `<h4>📚 같은 시리즈 <small>· ${esc(serName(series))}${list.length ? ` · ${list.length}권` : ""}</small></h4>` + (list.length > 1 || (list.length === 1 && !cur(list[0]))
+  el.innerHTML = `<h4>${BK_B} 같은 시리즈 <small>· ${esc(serName(series))}${list.length ? ` · ${list.length}권` : ""}</small></h4>` + (list.length > 1 || (list.length === 1 && !cur(list[0]))
     ? `<div class="ser-row">${list.map((b, i) => `<button type="button" class="ser-it${cur(b) ? " me" : ""}" data-si="${i}"${b.isbn ? "" : " disabled"} title="${esc(b.title)}"><span class="ser-cv">${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy" onerror="this.remove()">` : ""}${b.no != null ? `<i class="ser-no">${b.no}</i>` : ""}${mine(b) ? `<i class="ser-ck">✓</i>` : ""}</span><span class="ser-t">${esc(b.title)}</span></button>`).join("")}</div><small class="muted ser-help">✓ ${PEEK ? "이 집 아이가" : "우리 아이가"} 읽은 책 · 노란 테두리 = 지금 보는 책</small>`
     : `<small class="muted">같은 시리즈 책을 회원들이 기록하면 여기에 모여요. 시리즈 이름은 "✏️ 제목·시리즈 고치기"로 적을 수 있어요.</small>`);
 }
@@ -482,7 +485,7 @@ function sheetSerGuess(isbn, title, desc) {
   const g = guessSeries(title, desc), el = $("sSeries");
   if (!g || serNoList().includes(isbn || title)) return;
   el._guess = { isbn, ...g }; el.hidden = false;
-  el.innerHTML = `<div class="ser-sug"><span>📚 시리즈인가요? <b>${esc(g.name)}</b>${g.no ? ` ${esc(g.no)}권` : ""}</span><button type="button" class="ss-yes" data-sy>맞아요</button><button type="button" class="ss-no" data-sn>아니에요</button></div>`;
+  el.innerHTML = `<div class="ser-sug"><span>${BK_B} 시리즈인가요? <b>${esc(g.name)}</b>${g.no ? ` ${esc(g.no)}권` : ""}</span><button type="button" class="ss-yes" data-sy>맞아요</button><button type="button" class="ss-no" data-sn>아니에요</button></div>`;
 }
 $("sSeries").addEventListener("click", (e) => {
   const g = $("sSeries")._guess;
@@ -873,7 +876,7 @@ function paintRecSeries() {
   $("rPen").hidden = !ok; $("rEdBox").hidden = true;
   const ser = recSeries();
   $("rSerTag").hidden = !ser;
-  if (ser) { const s = serSplit(ser); $("rSerTag").textContent = `📚 ${s.name}${s.no ? ` · ${s.no}권` : ""}`; }
+  if (ser) { const s = serSplit(ser); $("rSerTag").innerHTML = `${BK_B} ${esc(s.name)}${s.no ? ` · ${esc(s.no)}권` : ""}`; }
   // 이미 기록한 책: 알라딘·국립중앙도서관에 시리즈 정보가 있으면 저절로 넣음 (책 한 권만 조회)
   if (ok && !ser && rec.isbn && rec.existing && !rec.serLooked) {
     rec.serLooked = true; const mine = rec;
@@ -883,7 +886,7 @@ function paintRecSeries() {
   const key = rec?.isbn || recTitle();
   rec && (rec.serGuess = g && !serNoList().includes(key) ? g : null);
   $("rSerSug").hidden = !rec?.serGuess;
-  if (rec?.serGuess) $("rSerQ").innerHTML = `📚 시리즈인가요? <b>${esc(g.name)}</b>${g.no ? ` ${esc(g.no)}권` : ""}`;
+  if (rec?.serGuess) $("rSerQ").innerHTML = `${BK_B} 시리즈인가요? <b>${esc(g.name)}</b>${g.no ? ` ${esc(g.no)}권` : ""}`;
 }
 function applyRecSeries(title, series, quiet = false) {
   title = String(title || "").trim().slice(0, 200); series = String(series || "").trim().slice(0, 100);
@@ -1289,7 +1292,7 @@ function bpPaintHead() {
   $("bpMeta").innerHTML = [[au, b.publisher || r?.publisher].filter(Boolean).map(esc).join(" · "), [pages && `${pages}쪽`, cat && esc(cat)].filter(Boolean).join(" · ")].filter(Boolean).join("<br>");
   const ser = r?.series || b.series;
   $("bpSer").hidden = !ser;
-  if (ser) { const s = serSplit(ser); $("bpSer").textContent = `📚 ${s.name}${s.no ? ` · ${s.no}권` : ""}`; }
+  if (ser) { const s = serSplit(ser); $("bpSer").innerHTML = `${BK_B} ${esc(s.name)}${s.no ? ` · ${esc(s.no)}권` : ""}`; }
   const ex = !PEEK && bpNow.isbn ? recsOf(bpNow.isbn).read : null;
   $("bpRec").hidden = !!PEEK || !bpNow.isbn || bpNow.fromView;
   $("bpRec").textContent = ex ? (ex.done ? "📖 다시 읽기 · 기록 보기" : "📖 이어서 기록하기") : "📖 기록하기";
@@ -2912,7 +2915,7 @@ function diaryHtml(d) {
     const jr = d.journal.filter((j) => j.kid === k.id || (!j.kid && k === list[0]));
     const days = {};
     const add = (day, html) => (days[day] ||= []).push(html);
-    for (const r of recs) for (const s of r.sessions) add(s.day, `<li>${shelfLabel[shelfOf(r)] || "📚"} <b>${esc(r.title)}</b> · ${esc(sessionText(s))}</li>`);
+    for (const r of recs) for (const s of r.sessions) add(s.day, `<li>${shelfLabel[shelfOf(r)] || BK_C} <b>${esc(r.title)}</b> · ${esc(sessionText(s))}</li>`);
     for (const j of jr) {
       const c0 = catOf[j.cat], c = c0 ? { ...c0, ...(c0.per?.[k.id] || {}) } : { icon: "", name: j.cat };
       add(j.day, `<li>${ICON_EMOJI[toIcon(c.icon)] || "•"} ${esc(c.name)}${j.what ? ` · <b>${esc(j.what)}</b>` : ""}${j.minutes ? ` · ${fmtMin(j.minutes)}` : ""}${plainText(j.text) ? `<div class="memo">${esc(plainText(j.text))}</div>` : ""}${j.photos?.length ? `<div class="memo">📷 사진 ${j.photos.length}장 (앱에서 볼 수 있어요)</div>` : ""}</li>`);
@@ -2923,7 +2926,7 @@ function diaryHtml(d) {
       <p class="sum">책 ${rr.length}권 · 끝까지 읽은 횟수 ${rr.reduce((a, r) => a + (r.finishes || []).length, 0)}번 · ${pages.toLocaleString()}쪽 · 독서 포인트 ${pts.toLocaleString()}점${foMin ? ` · 집중듣기 ${fmtMin(foMin)}` : ""}</p>
       <h3>📅 날짜별 기록</h3>
       ${Object.keys(days).sort().reverse().map((day) => `<div class="day"><h4>${plainDay(day)}</h4><ul>${days[day].join("")}</ul></div>`).join("") || "<p>기록이 없어요</p>"}
-      <h3>📚 읽은 책</h3>
+      <h3>${BK_C} 읽은 책</h3>
       ${recs.length ? `<table><thead><tr><th>책</th><th>책장 · 분야</th><th>읽은 쪽</th><th>별점</th><th>내 생각</th></tr></thead><tbody>
       ${recs.map((r) => `<tr><td>${r.cover ? `<img src="${esc(r.cover)}" alt="">` : ""}<b>${esc(r.title)}</b><br><small>${esc(r.authors || "")}</small></td>
         <td>${shelfLabel[shelfOf(r)] || ""}${r.category ? `<br><small>${esc(r.category)}</small>` : ""}</td>
@@ -3284,7 +3287,7 @@ $("sujuSave").addEventListener("click", () => {
   viewRecords(); render();
   sujuPlan = null;
   $("sujuDialog").close("saved");
-  toast(p.toAdd.length ? `📚 ${p.toAdd.length}권을 가져왔어요!` : `잠수네 단계 ${p.fills.length}권을 채웠어요`, 3200);
+  toast(p.toAdd.length ? `${BK_C} ${p.toAdd.length}권을 가져왔어요!` : `잠수네 단계 ${p.fills.length}권을 채웠어요`, 3200, true);
 });
 
 // 다른 기기(휴대폰·컴퓨터)에서 저장한 기록이 들어오면 화면을 다시 그림
@@ -4131,7 +4134,7 @@ function kidShelfHtml(st, kl, kid, n = KID_ROW) {
       `<button type="button" class="kb-tile" data-act="kbook" data-r="${esc(r.id)}" title="${esc(r.title)}">${imgOr(r.cover, r.title, "kb-cv")}</button>`).join("")}</div>` : "";
   };
   const body = row("ko") + row("en");
-  return (body || `<p class="muted bl-msg sm">아직 기록한 책이 없어요.</p>`) + `<button type="button" class="kb-all" data-act="kid" data-k="${esc(kid)}">📚 책장 전체 보기 <span aria-hidden="true">›</span></button>`;
+  return (body || `<p class="muted bl-msg sm">아직 기록한 책이 없어요.</p>`) + `<button type="button" class="kb-all" data-act="kid" data-k="${esc(kid)}">${BK_B} 책장 전체 보기 <span aria-hidden="true">›</span></button>`;
 }
 function paintBlog(root, st) {
   if (!st) { root.innerHTML = `<p class="muted bl-msg">불러오는 중…</p>`; return; }
@@ -4245,7 +4248,7 @@ function pfPane(st, kl, kid) {
     const shown = cs.length > 6 ? cs.slice(0, 5) : cs;
     const icons = shown.map((c) => c.svg).join("") + (cs.length > 6 ? `<span class="more">+${cs.length - 5}</span>` : "");
     const cls = [out && "out", day === st.pday && "sel", cs.length && "has"].filter(Boolean).join(" ");
-    cells += `<button type="button" class="${cls}" ${cs.length && !out ? `data-act="pday" data-d="${day}"` : "disabled"} aria-label="${prettyDay(day)}${cs.length ? ` · ${cs.map((c) => c.name).join(", ")}` : ""}"><span class="dn">${d.getDate()}</span>${cs.length ? `<span class="ig">${icons}</span>` : ""}</button>`;
+    cells += `<button type="button" class="${cls}" ${cs.length && !out ? `data-act="pday" data-d="${day}"` : "disabled"} aria-label="${prettyDay(day)}${cs.length ? ` · ${cs.map((c) => c.name).join(", ")}` : ""}"><span class="dn">${d.getDate()}</span>${cs.length ? `<span class="ig">${icons}</span>` : ""}${cs.length && st.cheer?.get(`${kid}|${st.pm}`)?.has(day) ? CHEER_SVG : ""}</button>`;
   }
   const dayHtml = st.pday ? groups(st.pday).map(({ c, rows, tot }) => `<section class="day-group"><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(tot)}</span>` : ""}${rows.length ? `<small>${rows.length}</small>` : ""}</h4>${rows.map((x) => {
       if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img src="${esc(x.r.cover)}" alt="">` : `<span class="noc"></span>`}<div class="grow"><b>${esc(x.r.title)}</b><small>${sessionsText(x.ss)}${byBookMins(x)}</small></div></div>`;
@@ -4258,7 +4261,22 @@ function pfPane(st, kl, kid) {
     <div class="cal-week"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
     <div class="cal-grid">${cells}</div>
     <p class="cal-legend">${inM.length ? `이번 달 <b>${inM.length}</b>일 기록했어요` : "이 달에는 기록이 없어요"}</p></div>
-    <section class="day-inline">${st.pday ? `<h3 class="di-title">${prettyDay(st.pday)}</h3><div class="day-list">${dayHtml}</div>` : `<p class="di-empty">날짜를 눌러 그날 기록을 봐요</p>`}</section></div>`;
+    <section class="day-inline">${st.pday ? `<div class="di-head"><h3 class="di-title">${prettyDay(st.pday)}</h3>${st.me ? "" : rxSlot(`day:${kid || "-"}:${st.pday}`, `${kl.find((k) => k.id === kid)?.nick || ""} ${prettyDay(st.pday).replace(/ \(.*\)$/, "")} 기록`.trim(), "rx-day rx-top", st.uid)}</div><div class="day-list">${dayHtml}</div>` : `<p class="di-empty">날짜를 눌러 그날 기록을 봐요</p>`}</section></div>`;
+}
+// 친구네 포트폴리오 달력: 하트·댓글 받은 날에 작은 하트 (달마다 한 번 불러옴)
+async function pfCheer(root, st, kid) {
+  if (st.me || !st.pm || !sync.myId() || AUTH.offline) return;
+  st.cheer = st.cheer || new Map();
+  const key = `${kid}|${st.pm}`; if (st.cheer.has(key)) return;
+  st.cheer.set(key, new Set());
+  const days = [...root.querySelectorAll('.cal-grid [data-act="pday"]')].map((b) => b.dataset.d);
+  if (!days.length) return;
+  try {
+    const res = await sync.recReacts(st.uid, days.map((d) => `day:${kid || "-"}:${d}`));
+    const set = st.cheer.get(key);
+    for (const d of days) { const v = res.get(`day:${kid || "-"}:${d}`); if (v && (v.n > 0 || v.c > 0)) set.add(d); }
+    if (set.size && momNow === st && st.tab === "pf" && root.isConnected) paintBlog(root, st);
+  } catch { st.cheer.delete(key); }
 }
 const byBookMins = (x) => (x.mins ? ` · ${fmtMin(x.mins)}` : "");
 function paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n) {
@@ -4290,6 +4308,7 @@ function paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n) {
     <div class="bl-tabs" role="tablist">${tab("gb", "message-circle", "방명록", gbN)}${tab("pf", "calendar", "포트폴리오")}${tab("sh", "bookshelf", "책장")}${tab("bl", "notebook", "블로그", st.list.length)}</div>
     <div class="bl-pane">${pane}</div></div>`;
   fillTopicImgs(root); fillPhotoRows(root).catch(() => {}); fillSnImgs(root);
+  if (t === "pf") { const rx = root.querySelector(".day-inline [data-rx]"); if (rx) fillReacts(rx.parentElement); pfCheer(root, st, kidSel); }
   if (!st.gb) loadGuest(st).then(() => { const s = root.querySelector(".gb-sec"); if (s) s.innerHTML = gbPreview(st); const c = root.querySelector('.bl-tabs [data-t="gb"] span'); if (c) c.innerHTML = `방명록 <small>${st.gb ? st.gb.filter((g) => !g.parent_id).length : ""}</small>`; });
 }
 
@@ -4410,6 +4429,7 @@ async function openMom(uid) {
 }
 $("mClose").addEventListener("click", () => { $("momPage").close(); momNow = null; });
 async function blogAct(e, st, root) {
+  const rxb = e.target.closest(".rx button"); if (rxb) { rxClick(rxb); return; }
   const b = e.target.closest("[data-act]"); if (!b) return;
   const a = b.dataset.act;
   if (a === "nick") { openNick(false); return; }
@@ -5666,10 +5686,10 @@ document.addEventListener("click", async (e) => {
 }, true);
 // 포트폴리오 기록 하나하나: 구경 중이면 그 집, 아니면 내 것 (로그인했을 때만)
 function rxOwner() { return !sync.myId() || AUTH.offline ? null : PEEK ? PEEK_UID || null : sync.myId(); }
-function rxSlot(id, title, cls = "") { return rxOwner() ? `<div class="rx ${cls}" data-rx="${esc(id)}" data-t="${esc(String(title || "").slice(0, 200))}"><button type="button" class="rx-like">${HEART_()}</button><button type="button" class="rx-cmt">${BUBBLE_()}</button></div>` : ""; }
+function rxSlot(id, title, cls = "", owner = "") { return (owner ? sync.myId() && !AUTH.offline : rxOwner()) ? `<div class="rx ${cls}" data-rx="${esc(id)}"${owner ? ` data-o="${esc(owner)}"` : ""} data-t="${esc(String(title || "").slice(0, 200))}"><button type="button" class="rx-like">${HEART_()}</button><button type="button" class="rx-cmt">${BUBBLE_()}</button></div>` : ""; }
 var rxState = new Map(); // id → { n, mine, c }
 async function fillReacts(root) {
-  const owner = rxOwner(); if (!owner) return;
+  const owner = root.querySelector("[data-rx][data-o]")?.dataset.o || rxOwner(); if (!owner) return;
   const els = [...root.querySelectorAll("[data-rx]")]; if (!els.length) return;
   try {
     const m = await sync.recReacts(owner, els.map((x) => x.dataset.rx));
@@ -5681,7 +5701,7 @@ async function fillReacts(root) {
   } catch { /* 하트 · 댓글 수는 다음에 */ }
 }
 async function rxClick(btn) {
-  const el = btn.closest("[data-rx]"), id = el.dataset.rx, owner = rxOwner(); if (!owner) return;
+  const el = btn.closest("[data-rx]"), id = el.dataset.rx, owner = el.dataset.o || rxOwner(); if (!owner) return;
   if (btn.classList.contains("rx-cmt")) { openRc(owner, id, el.dataset.t); return; }
   if (owner === sync.myId()) { // 내 기록: 누가 눌렀는지 펼치기
     if (!rxState.get(id)?.n) return;
@@ -6079,7 +6099,7 @@ function paintCt() {
     <div class="ct-sec"><small>이야기 배경 · ${esc(sel.set)}</small><p>${esc(sel.story)}</p></div>
     ${sel.tip ? `<div class="ct-sec ct-know"><b>💡 꼭 알고 읽기</b><p>${esc(sel.tip)}</p></div>` : ""}
     ${sel.sch ? `<div class="ct-sec"><b>🎓 외국 학교에서</b><p>${esc(sel.sch)}</p></div>` : ""}
-    ${sel.pair ? `<div class="ct-sec"><b>📚 함께 읽기</b>${ctPairs(sel.pair)}</div>` : ""}
+    ${sel.pair ? `<div class="ct-sec"><b>${BK_B} 함께 읽기</b>${ctPairs(sel.pair)}</div>` : ""}
     ${sel.oth ? `<div class="ct-sec ct-oth"><b>🌍 다른 시선 <i>더 깊이 읽기</i></b><p>${esc(sel.oth)}</p></div>` : ""}` : `<p class="ct-pick"><b>궁금한 책을 눌러 보세요</b><small>시대 배경과 꼭 알고 읽을 것을 알려 드려요</small></p>`;
   $("ctBody").innerHTML = `<div class="ct-wrap${sel ? " has-sel" : ""}"><nav class="ct-nav" aria-label="시대 고르기">${nav}</nav>
     <div class="ct-main">${intro}<div class="ct-fl"${inEra.length ? "" : " hidden"}>${chip("", "전체", inEra.length)}${chip("mid", "중학생부터", cnt((b) => b.mid))}${chip("sch", "외국 학교 추천", cnt((b) => !!b.sch))}${chip("read", "우리 집이 읽은 책", cnt(ctRead))}</div><div class="ct-grid">${cards}</div></div>

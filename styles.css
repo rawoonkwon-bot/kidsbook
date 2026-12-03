@@ -2628,3 +2628,9 @@ body.peek .ed-pill.own { display: none !important; }
 .bp-info .s-ar { gap: 6px; }
 .ar-form input::-webkit-outer-spin-button, .ar-form input::-webkit-inner-spin-button, .v-ar input::-webkit-inner-spin-button, .v-ar input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .ar-form input, .v-ar input { -moz-appearance: textfield; appearance: textfield; }
+
+/* v214 책 그림 (이모지 대신 우리 그림) */
+.bk-ic { width: 1.15em; height: 1.15em; display: inline-block; vertical-align: -0.2em; flex: none; }
+.sec-title .bk-ic, .page-title .bk-ic { width: 1.1em; height: 1.1em; vertical-align: -0.15em; }
+.page-title .pt-ic { display: inline-flex; vertical-align: -0.12em; color: var(--forest); }
+.page-title .pt-ic .ico { width: 1em; height: 1em; }
