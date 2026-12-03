@@ -744,16 +744,22 @@ const paintShelf = () => {
   $("rDone").nextElementSibling.textContent = chosenShelf === "focus" ? "다 들음" : "완독";
 };
 // AR BookFinder 검색 주소: 외국 ISBN이면 ISBN으로, 한국에서 찍은 책(979-11, 978-89)이나 ISBN이 없으면 제목+작가로
-// AR 참고값 (Bookshare 목록 · 제목과 작가 성으로 맞춤) — 회원이 적은 값이 없을 때만 보여요
+// AR 참고값 (Bookshare 목록 + AR BookFinder 값 · 제목과 작가 성으로 맞춤) — 회원이 적은 값이 없을 때만 보여요
 let AR_REF = null;
 import("./arref.js").then((m) => { AR_REF = m.AR_REF; }).catch(() => {});
 const arNorm = (s) => (s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().split(":")[0].split("(")[0].trim().replace(/^(the|a|an)\s+/, "").replace(/[^a-z0-9]/g, "");
 function arRef(title, authors) {
   if (!AR_REF || !title) return null;
-  const list = AR_REF[arNorm(title)]; if (!list) return null;
   const au = (Array.isArray(authors) ? authors.join(" ") : authors || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  if (au.trim()) { const hit = list.find(([, ln]) => ln.split("|").some((x) => x && au.includes(x))); return hit ? hit[0] : null; }
-  return list.length === 1 ? list[0][0] : null;
+  const pick = (list, needAuthor) => {
+    if (!list) return null;
+    if (au.trim()) { const hit = list.find(([, ln]) => ln.split("|").some((x) => x && au.includes(x))); return hit ? hit[0] : null; }
+    return !needAuthor && list.length === 1 ? list[0][0] : null;
+  };
+  // 시리즈 책("Dog Man: Fetch-22")은 콜론 뒤 부제로 먼저 찾기 — 작가가 맞을 때만
+  const t = String(title), i = t.indexOf(":");
+  if (i > 0) { const v = pick(AR_REF[arNorm(t.slice(i + 1))], true); if (v != null) return v; }
+  return pick(AR_REF[arNorm(t)], false);
 }
 const arFindUrl = (isbn, title, authors) => {
   const q = /^97[89]\d{10}$/.test(isbn || "") && !/^(97911|97889)/.test(isbn) ? isbn : [title, String(authors || "").split(",")[0]].filter(Boolean).join(" ");
