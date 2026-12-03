@@ -605,6 +605,7 @@ function sheetAr(isbn, title, authors, myAr) {
   $("sArFind").href = arFindUrl(isbn, title, authors); $("sArFind").hidden = false; $("sActs").classList.add("has-ar");
   if (arCur.s?.isbn !== isbn) { arCur.s = { isbn, ar: myAr || null }; $("sArForm").hidden = true; }
   $("sAr").hidden = false; $("sArEd").hidden = !isbn || !!PEEK;
+  if (!arCur.s.ar && !myAr) { const rf = arRef(title, authors); if (rf) arCur.s.ar = rf; }
   arBadge("s", arCur.s.ar || myAr);
   if (isbn && !myAr) sync.bookAr(isbn).then((ar) => { if (sheet?.isbn === isbn && ar != null && arCur.s?.isbn === isbn) { arCur.s.ar = ar; arBadge("s", ar); } });
   if (isbn) arCredit("s", isbn);
@@ -743,6 +744,17 @@ const paintShelf = () => {
   $("rDone").nextElementSibling.textContent = chosenShelf === "focus" ? "다 들음" : "완독";
 };
 // AR BookFinder 검색 주소: 외국 ISBN이면 ISBN으로, 한국에서 찍은 책(979-11, 978-89)이나 ISBN이 없으면 제목+작가로
+// AR 참고값 (Bookshare 목록 · 제목과 작가 성으로 맞춤) — 회원이 적은 값이 없을 때만 보여요
+let AR_REF = null;
+import("./arref.js").then((m) => { AR_REF = m.AR_REF; }).catch(() => {});
+const arNorm = (s) => (s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().split(":")[0].split("(")[0].trim().replace(/^(the|a|an)\s+/, "").replace(/[^a-z0-9]/g, "");
+function arRef(title, authors) {
+  if (!AR_REF || !title) return null;
+  const list = AR_REF[arNorm(title)]; if (!list) return null;
+  const au = (Array.isArray(authors) ? authors.join(" ") : authors || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (au.trim()) { const hit = list.find(([, ln]) => ln.split("|").some((x) => x && au.includes(x))); return hit ? hit[0] : null; }
+  return list.length === 1 ? list[0][0] : null;
+}
 const arFindUrl = (isbn, title, authors) => {
   const q = /^97[89]\d{10}$/.test(isbn || "") && !/^(97911|97889)/.test(isbn) ? isbn : [title, String(authors || "").split(",")[0]].filter(Boolean).join(" ");
   return "https://www.arbookfind.com/Search?q=" + encodeURIComponent(q.trim());
@@ -1375,7 +1387,7 @@ function bpPaintHead() {
   // AR 지수: 영어 제목 책만 (회원이 적은 값, 없으면 내 기록에 적은 값)
   const en = !!title && title !== "책 정보" && !isKoTitle(title);
   const myAr = !PEEK && bpNow.isbn ? (recsOf(bpNow.isbn).read?.ar || recsOf(bpNow.isbn).fo?.ar) : null;
-  const ar = bpNow.ar ?? myAr ?? r?.ar ?? null;
+  const ar = bpNow.ar ?? myAr ?? r?.ar ?? (en ? arRef(title, au) : null) ?? null;
   $("bpArRow").hidden = !en; $("bpArEd").hidden = !bpNow.isbn || !$("bpArForm").hidden;
   if (arCur.bp?.isbn !== bpNow.isbn) $("bpArCred").hidden = true;
   arCur.bp = { isbn: bpNow.isbn, ar }; arBadge("bp", ar);
