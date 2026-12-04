@@ -50,17 +50,18 @@ function midLabel(title, authors, publisher = "") {
   }
   return "";
 }
+// 별점 한 줄 (v244): ★ 4.3 별점 12 · 한줄평 3 (없으면 빈 별)
+const avgLine = (d) => d?.n ? `<span class="av-st">★</span><b>${Number(d.avg || 0).toFixed(1)}</b><small>별점 ${d.n}${d.nn ? ` · 한줄평 ${d.nn}` : ""}</small>` : `<span class="av-st no">★</span><small>아직 별점이 없어요</small>`;
 // 책 정보 창 (v243): 제목 아래 친구들 별점 평균 (없으면 빈 별)
 let sAvgKey = "";
 async function paintSAvg(isbn, title) {
   const el = $("sAvg"); if (!el) return;
   const k = `${isbn || ""}|${title || ""}`; if (k === sAvgKey) return; sAvgKey = k;
-  el.innerHTML = `${starsHtml(0)}`; el.hidden = !title;
+  el.innerHTML = avgLine(null); el.hidden = !title;
   if (!title || PEEK || !sync.myId()) return;
   let d = null; try { d = await sync.bookPage(isbn || "", title, 1, "new"); } catch { d = null; }
   if (sAvgKey !== k || !d?.n) return;
-  const avg = Number(d.avg || 0);
-  el.innerHTML = `${starsHtml(avg)}<b>${avg.toFixed(1)}</b><small>(${d.n})</small>`;
+  el.innerHTML = avgLine(d);
 }
 // 책 정보 창 (v243): 웬디북처럼 항목별 줄 — AR(+뉴) · 수준 · 분야 · 연령 · 주제 · 교(학년)
 let sInfoArgs = null, sInfoT = 0;
@@ -301,15 +302,17 @@ function beep() {
 }
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // 표지가 없거나 못 불러오면 제목 글자로 대신 보여 줌
-const imgOr = (src, fallback, cls = "") => src
-  ? `<img class="${cls}" src="${esc(src)}" alt="${esc(fallback)}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:this.className,textContent:this.alt}))">`
+// Open Library 표지가 안 열리면(사이트 멈춤 등) 같은 ISBN의 Google Books 표지로 한 번 더 (v244)
+const gbCover = (src, isbn) => { if (!/covers\.openlibrary\.org/.test(src || "")) return ""; const i = /^\d{10,13}$/.test(isbn || "") ? isbn : (String(src).match(/isbn\/(\d{10,13})/) || [])[1]; return i ? `https://books.google.com/books/content?vid=ISBN${i}&printsec=frontcover&img=1&zoom=1` : ""; };
+const imgOr = (src, fallback, cls = "", isbn = "") => src
+  ? `<img class="${cls}" src="${esc(src)}" alt="${esc(fallback)}" loading="lazy"${gbCover(src, isbn) ? ` data-fb="${esc(gbCover(src, isbn))}"` : ""} onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.removeAttribute('data-fb')}else this.replaceWith(Object.assign(document.createElement('div'),{className:this.className,textContent:this.alt}))">`
   : `<div class="${cls}">${esc(fallback)}</div>`;
 // 표지를 못 불러오면 깨진 그림 대신 빈 상자로
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
-const setImg = (el, src) => { el.onerror = () => { el.onerror = null; el.src = BLANK; }; el.src = src || BLANK; };
+const setImg = (el, src) => { const fb = gbCover(src); el.onerror = () => { el.onerror = fb ? () => { el.onerror = null; el.src = BLANK; } : null; el.src = fb || BLANK; }; el.src = src || BLANK; };
 // 표지 후보를 차례로: 못 불러오거나 1×1 빈 그림(Open Library "표지 없음")이면 다음 후보로
 const setImgs = (el, list) => {
-  const q = [...new Set(list.filter(Boolean))];
+  const q = [...new Set(list.filter(Boolean).flatMap((u) => [u, gbCover(u)]).filter(Boolean))];
   const next = () => { const u = q.shift(); el.onload = u ? () => { if (el.naturalWidth < 2) next(); } : null; el.onerror = u ? next : null; el.src = u || BLANK; };
   next();
 };
@@ -359,7 +362,7 @@ function tallySvg(n) {
 }
 const cardHtml = (r) => `
     <li data-id="${r.id}" tabindex="0" role="button" aria-label="${esc(r.title)} 기록 보기${timesRead(r) ? ` · ${timesRead(r)}번 읽음` : ""}" title="${esc(r.title)}">
-      ${imgOr(r.cover, r.title, "cover")}
+      ${imgOr(r.cover, r.title, "cover", r.isbn)}
       ${r.done ? `<span class="done-badge" aria-label="완독">✓</span>` : r.totalPages ? `<div class="pbar"><i style="width:${pct(r)}%"></i></div>` : ""}
       ${timesRead(r) ? `<span class="tally-wrap">${tallySvg(timesRead(r))}</span>` : ""}
       ${(() => { const u = usHit(r.isbn, r.title, r.authors); return u >= 0 ? `<span class="us-badge" aria-label="${usMarkName(u)}">${usMark(u, 18)}</span>` : ""; })()}
@@ -397,7 +400,7 @@ function render() {
         <p>${r.totalPages ? `진도율 : ${pct(r)}% (${readTo(r)} / ${r.totalPages})` : `${readTo(r)}쪽까지 읽었어요`}</p>
         ${r.totalPages ? `<div class="bar"><i style="width:${pct(r)}%"></i></div>` : ""}
       </div>
-      ${imgOr(r.cover, r.title, "rc-cover")}
+      ${imgOr(r.cover, r.title, "rc-cover", r.isbn)}
     </button>`).join("");
 
   // 책장
@@ -477,7 +480,7 @@ function paintShelfPage() {
   [...$("spView").children].forEach((b) => { b.classList.toggle("on", b.dataset.v === v); b.setAttribute("aria-pressed", String(b.dataset.v === v)); });
   $("spList").className = v === "l" ? "sp-list" : "shelf sp-grid";
   $("spList").innerHTML = v === "l"
-    ? part.map((r) => `<li data-id="${r.id}" tabindex="0" role="button">${imgOr(r.cover, r.title, "sp-cv")}<span class="sp-t"><b>${esc(r.title)}</b><small>${esc(spStatus(r))}</small></span>${r.score ? `<span class="sp-st" aria-label="별점 ${r.score}점">${"★".repeat(r.score)}</span>` : ""}</li>`).join("")
+    ? part.map((r) => `<li data-id="${r.id}" tabindex="0" role="button">${imgOr(r.cover, r.title, "sp-cv", r.isbn)}<span class="sp-t"><b>${esc(r.title)}</b><small>${esc(spStatus(r))}</small></span>${r.score ? `<span class="sp-st" aria-label="별점 ${r.score}점">${"★".repeat(r.score)}</span>` : ""}</li>`).join("")
     : part.map(cardHtml).join("");
   // 페이지 번호: 처음 · 지금 앞뒤 · 끝 (사이는 …)
   const show = [...new Set([1, spPageNo - 1, spPageNo, spPageNo + 1, pages])].filter((x) => x >= 1 && x <= pages).sort((a, b) => a - b);
@@ -528,7 +531,7 @@ function sheetMode(info) {
 // 같은 시리즈 책: 권 번호 순으로 옆으로 넘겨 보기 (✓ 우리 아이가 읽은 책 · 노란 테두리 = 지금 보는 책)
 const serName = (s) => String(s || "").replace(/\s*\d+\s*(권|편)?\s*$/, "").trim();
 async function paintSeries(el, series, isbn, title) {
-  if (el.id === "sSeries") { $("sSerBtn").hidden = !series || !sync.myId(); el.classList.remove("open"); if (series) $("sSerBtn").innerHTML = `〈시리즈〉 <b>${esc(serName(series))}</b> <span class="s-ser-go" aria-hidden="true">›</span>`; } // v243: 책 정보 창은 시리즈 이름만, 누르면 펼쳐요
+  if (el.id === "sSeries") { $("sSerBtn").hidden = !series || !sync.myId(); el.classList.remove("open"); if (series) $("sSerBtn").innerHTML = `<b>${esc(serName(series))}</b> 시리즈 <span class="s-ser-go" aria-hidden="true">›</span>`; } // v243: 책 정보 창은 시리즈 이름만, 누르면 펼쳐요
   if (!series || !sync.myId()) { el.hidden = true; return; }
   const tok = (el._tok = (el._tok || 0) + 1);
   el.hidden = false;
@@ -614,9 +617,7 @@ const arBadge = (p, ar) => {
 const arCur = {}; // 지금 열려 있는 책: { s: { isbn, ar }, bp: { isbn, ar } }
 // 누가 찾아 줬는지 · 🙏 (처음 적은 엄마와 관리자만 「고치기」)
 const arMetaCache = new Map();
-const arCredHtml = (m, isbn) => !m?.by && !m?.by_me ? "" : `<span>${m.by_me ? "내가 찾아 적었어요" : `${esc(m.by)}님이 찾아 주셨어요`}</span>${m.by_me
-  ? (m.n ? `<span class="ar-ty ro">🙏 ${m.n}</span>` : "")
-  : `<button type="button" class="ar-ty${m.mine ? " on" : ""}" data-arty="${esc(isbn)}" aria-pressed="${!!m.mine}" aria-label="고마워요">🙏 ${m.n || ""}</button>`}`;
+const arCredHtml = (m) => !m?.by && !m?.by_me ? "" : `<span>${m.by_me ? "내가 찾아 적었어요" : `${esc(m.by)}님이 찾아 주셨어요`}</span>`; // v244: 🙏(고마워요)는 뺐어요
 // AR이 이미 보이는 책 (v238): 회원이 적은 값·참고값이 있으면 관리자·처음 적은 사람 말고는 찾기·적기를 숨기고 "알려 주기"만
 const arRepBtn = (p) => `<button type="button" class="ar-rep" data-arrep="${p}">AR이 다른가요? 알려 주기</button>`;
 function arCredPaint(p, isbn, m) {
@@ -783,8 +784,8 @@ async function openSheet(isbn, scanInfo, opts = {}) {
     sheet.book = qb; sheet.partial = true;
     $("sCat").textContent = qb.category || (isKoTitle(qb.title) ? "한글책" : "영어책");
     $("sTitle").textContent = qb.title; paintMid("sMid", qb.title, qb.authors, isbn, qb.publisher);
-    $("sAuthor").textContent = `〈작가〉 ${(qb.authors || []).join(", ") || "모름"}`;
-    $("sPages").textContent = qb.pages ? `〈페이지〉 ${qb.pages} pages` : "〈페이지〉 찾는 중…";
+    $("sAuthor").textContent = `${(qb.authors || []).join(", ") || "모름"}`;
+    $("sPages").textContent = [qb.publisher, qb.pages && `${qb.pages}쪽`].filter(Boolean).join(" · ");
     sheetAr(isbn, qb.title, (qb.authors || []).join(", "));
     setImg($("sCover"), qb.cover);
     if (qb.description) $("sDesc").textContent = qb.description;
@@ -812,7 +813,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   $("sOk").disabled = false;
 
   if (!book && !ex0 && opts.info) { // 교과서 목록: 목록의 제목·지은이로라도 보여 줌
-    $("sTitle").textContent = opts.title; $("sAuthor").textContent = `〈작가〉 ${opts.author || "모름"}`; paintMid("sMid", opts.title, opts.author, isbn);
+    $("sTitle").textContent = opts.title; $("sAuthor").textContent = `${opts.author || "모름"}`; paintMid("sMid", opts.title, opts.author, isbn);
     setImg($("sCover"), opts.cover); return;
   }
   if (!book && !ex0) {
@@ -825,9 +826,9 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   if (opts.us == null) usChip(usHit(isbn, ex0?.title || b.title, ex0?.authors || b.authors));
   $("sCat").textContent = b.category || ex0?.category || (isKoTitle(b.title || ex0?.title) ? "한글책" : "영어책");
   $("sTitle").textContent = ex0?.title || b.title; paintMid("sMid", ex0?.title || b.title, ex0?.authors || b.authors, isbn, ex0?.publisher || b.publisher);
-  $("sAuthor").textContent = `〈작가〉 ${ex0?.authors || (b.authors || []).join(", ") || "모름"}`;
+  $("sAuthor").textContent = `${ex0?.authors || (b.authors || []).join(", ") || "모름"}`;
   const pages = ex0?.totalPages || b.pages;
-  $("sPages").textContent = `〈페이지〉 ${pages ? `${pages} pages${!ex0?.totalPages && b.pagesBy ? " (회원이 적은 쪽수)" : ""}` : "정보 없음"}`;
+  $("sPages").textContent = [ex0?.publisher || b.publisher, pages && `${pages}쪽${!ex0?.totalPages && b.pagesBy ? " (회원이 적은 쪽수)" : ""}`, b.category || ex0?.category].filter(Boolean).join(" · "); // v244: 출판사 · 쪽수 · 분류 한 줄
   sheetAr(isbn, ex0?.title || b.title, ex0?.authors || (b.authors || []).join(", "), ex0?.ar);
   setImg($("sCover"), ex0?.cover || b.cover);
   $("sDesc").textContent = b.description || ex0?.description || "";
@@ -1640,12 +1641,12 @@ function bpPaintHead() {
   setImgs($("bpCover"), [r?.cover, b.cover, bpNow.cover]);
   $("bpTitle").textContent = title;
   const au = r?.authors || bpAuthors(b.authors) || bpNow.author, pages = r?.totalPages || b.pages, cat = b.category || r?.category;
-  $("bpMeta").innerHTML = [au && `〈작가〉 ${esc(au)}`, pages && `〈페이지〉 ${pages}쪽`].filter(Boolean).join("<br>"); // v243: 책 정보 창과 같은 모양
+  $("bpMeta").innerHTML = [au && `<span class="bp-au">${esc(au)}</span>`, [b.publisher || r?.publisher, pages && `${pages}쪽`, cat].filter(Boolean).map(esc).join(" · ")].filter(Boolean).join("<br>"); // v244: 작가 / 출판사 · 쪽수 · 분류
   bpInfoArgs = { title, authors: au, isbn: bpNow.isbn, publisher: b.publisher || r?.publisher || "" };
   paintBft($("bpBft"), title, au); paintLv($("bpLv"), title, au);
   const ser = r?.series || b.series;
   $("bpSer").hidden = !ser;
-  if (ser) { const s = serSplit(ser); $("bpSer").innerHTML = `〈시리즈〉 <b>${esc(s.name)}</b>${s.no ? ` · ${esc(s.no)}권` : ""} <span class="s-ser-go" aria-hidden="true">›</span>`; }
+  if (ser) { const s = serSplit(ser); $("bpSer").innerHTML = `<b>${esc(s.name)}</b> 시리즈${s.no ? ` · ${esc(s.no)}권` : ""} <span class="s-ser-go" aria-hidden="true">›</span>`; }
   const rs = !PEEK && bpNow.isbn ? recsOf(bpNow.isbn) : {}, ex = rs.read, fo = !ex && rs.fo;
   $("bpRec").hidden = !!PEEK || !bpNow.isbn || bpNow.fromView;
   $("bpRec").textContent = ex ? (ex.done ? "📖 다시 읽기 · 기록 보기" : "📖 이어서 기록하기") : fo ? (fo.done ? "🎧 다시 듣기 · 기록 보기" : "🎧 이어서 듣기") : "📖 기록하기";
@@ -1730,7 +1731,7 @@ async function bpLoadRates() {
   if (bpNow !== now) return;
   if (!d) { $("bpDist").innerHTML = `<small class="muted">친구들의 별점과 한줄평은 로그인하고 인터넷에 연결돼 있을 때 볼 수 있어요</small>`; return; }
   const avg = Number(d.avg || 0), dist = d.dist || [0, 0, 0, 0, 0], mx = Math.max(1, ...dist), top = dist.indexOf(Math.max(...dist)) + 1;
-  $("bpAvg").innerHTML = d.n ? `${starsHtml(avg)}<b>${avg.toFixed(1)}</b><small>별점 ${d.n} · 한줄평 ${d.nn}</small>` : `<small>${d.readers ? `읽은 친구 ${d.readers}명 · 아직 별점이 없어요` : "아직 읽은 친구가 없어요"}</small>`;
+  $("bpAvg").innerHTML = avgLine(d);
   $("bpDist").innerHTML = `<h4>별점 <small>회원 ${d.n}명</small></h4>` + (d.n ? `<p class="bp-few">${starsHtml(avg)} <b>${avg.toFixed(1)}</b></p>` : `<p class="sr-none">아직 별점이 없어요</p>`); // v243: 막대 없이 평균만
   const notes = (d.notes || []).map((x) => `<li><div class="sr-who">${x.uid ? `<button type="button" class="sr-mom" data-u="${esc(x.uid)}">${avatar(x.nick || "친구", x.face, "av xs")}<b>${esc(x.nick || "친구")}</b></button>` : `<b>친구</b>`}${x.grade ? `<small>${esc(x.grade)}</small>` : ""}${x.score ? starsHtml(Number(x.score)) : ""}${x.day ? `<small class="bp-day">${esc(x.day.slice(5).replace("-", "/"))}</small>` : ""}${nhBtn(x)}</div><span>${esc(plainText(x.note || ""))}</span></li>`).join("");
   $("bpNotes").hidden = false;
@@ -2632,10 +2633,10 @@ async function paintArHelp() {
   if (!top.length) return;
   $("arHelpMon").textContent = `${new Date().getMonth() + 1}월`;
   const me = arhData.find((r) => r.mine);
-  $("arHelpSum").innerHTML = `1위 <b>${esc(top[0].nick)}</b>님 · AR <b>${top[0].n}권</b>${top[0].thanks ? ` · 🙏 ${top[0].thanks}` : ""}${me && me.rnk > 1 ? ` · 나는 ${me.rnk}위` : ""}`;
+  $("arHelpSum").innerHTML = `1위 <b>${esc(top[0].nick)}</b>님 · AR <b>${top[0].n}권</b>${me && me.rnk > 1 ? ` · 나는 ${me.rnk}위` : ""}`;
   $("arHelpList").innerHTML = top.map((r) => {
     const cls = r.rnk === 1 ? "g" : r.rnk === 2 ? "s" : "b";
-    return `<li class="${r.mine ? "me" : ""}"><span class="no ${cls}">${r.rnk}</span>${avatar(r.nick || "?", null, "av")}<span class="who"><b>${esc(r.nick)}</b>${r.thanks ? `<small>🙏 ${r.thanks}</small>` : ""}</span><span class="n">${r.n}<small>권</small></span></li>`;
+    return `<li class="${r.mine ? "me" : ""}"><span class="no ${cls}">${r.rnk}</span>${avatar(r.nick || "?", null, "av")}<span class="who"><b>${esc(r.nick)}</b></span><span class="n">${r.n}<small>권</small></span></li>`;
   }).join("");
 }
 $("kingsBand").addEventListener("click", (e) => { const b = e.target.closest("button[data-b]"); if (!b) return; kingsBand = Number(b.dataset.b); paintKings(); });
@@ -2923,11 +2924,12 @@ function gradeIdx(k) {
   return Math.min(GRADES.length - 1, Math.max(0, k.grade + schoolYear() - k.gradeYear));
 }
 // 남아 파랑 · 여아 분홍 (안 고르면 기본 색)
-function kidSx(k) { return k?.sex === "m" ? " boy" : k?.sex === "f" ? " girl" : ""; }
+function kidSx(k) { return k?.adult ? " adult" : k?.sex === "m" ? " boy" : k?.sex === "f" ? " girl" : ""; } // v244: 엄마(어른)는 테두리만
 function gradeOf(k) { const i = gradeIdx(k); return i < 0 ? "" : GRADES[i]; }
 
 // ---------- 자녀 바 ----------
 function renderKids() {
+  if (!PEEK && sync.myNick()) { let ch = false; for (const k of kids) if (k.adult && k.nick !== sync.myNick()) { k.nick = sync.myNick(); ch = true; } if (ch) saveKids(); } // v244: 엄마 별명을 바꾸면 엄마 이름 줄도 따라가요
   $("kidBar").hidden = !kids.length;
   $("kidBar").innerHTML = kids.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("") +
     `<button type="button" class="kid add" data-kid="+" aria-label="자녀 추가·관리">＋</button>`;
@@ -2951,7 +2953,7 @@ $("kidBar").addEventListener("click", (e) => {
 let kidsFirst = false, kidDraft = [];
 function openKids(first) {
   kidsFirst = first;
-  kidDraft = kids.map((k) => ({ id: k.id, nick: k.nick, g: gradeIdx(k), sex: k.sex || "" }));
+  kidDraft = kids.map((k) => ({ id: k.id, nick: k.nick, g: gradeIdx(k), sex: k.sex || "", ...(k.adult ? { adult: true } : {}) }));
   if (!kidDraft.length) kidDraft.push({ id: uid(), nick: "", g: -1, sex: "" });
   $("kTitle").textContent = first ? "반가워요! 자녀를 등록해 주세요" : "자녀 관리";
   $("kCancel").hidden = first;
@@ -2960,11 +2962,13 @@ function openKids(first) {
   if (first) setTimeout(() => $("kList").querySelector("input")?.focus(), 50);
 }
 function syncKids() {
-  $("kList").querySelectorAll("input").forEach((inp, i) => (kidDraft[i].nick = inp.value));
-  $("kList").querySelectorAll("select").forEach((sel, i) => (kidDraft[i].g = Number(sel.value)));
+  [...$("kList").children].forEach((li, i) => { const k = kidDraft[i]; if (!k) return; const inp = li.querySelector("input"), sel = li.querySelector("select"); if (inp && !k.adult) k.nick = inp.value; if (sel) k.g = Number(sel.value); });
 }
+const momNick = () => String(sync.myNick() || PROFILE?.nick || "엄마").slice(0, 12);
 function paintKids() {
-  $("kList").innerHTML = kidDraft.map((k, i) => `<li><input class="sub-input" value="${esc(k.nick)}" maxlength="10" placeholder="닉네임 (예: 시운)" aria-label="${i + 1}번째 자녀 닉네임" />
+  $("kAddMe").hidden = kidDraft.some((k) => k.adult);
+  $("kList").innerHTML = kidDraft.map((k, i) => k.adult ? `<li class="k-adult"><input class="sub-input" value="${esc(k.nick)}" readonly aria-label="엄마 별명" /><span class="adult-tag">어른 · 엄마 별명 그대로</span>
+    <button type="button" class="x" data-rm="${i}" aria-label="엄마 기록 빼기">✕</button></li>` : `<li><input class="sub-input" value="${esc(k.nick)}" maxlength="10" placeholder="닉네임 (예: 시운)" aria-label="${i + 1}번째 자녀 닉네임" />
     <select class="grade-pick" aria-label="${i + 1}번째 자녀 학년"><option value="-1"${k.g < 0 ? " selected" : ""}>학년</option>${GRADES.map((g, j) => `<option value="${j}"${k.g === j ? " selected" : ""}>${g}</option>`).join("")}</select>
     <span class="sx-pick" role="group" aria-label="${i + 1}번째 자녀 남아·여아"><button type="button" class="m" data-sx="m" data-i="${i}" aria-pressed="${k.sex === "m"}">남</button><button type="button" class="f" data-sx="f" data-i="${i}" aria-pressed="${k.sex === "f"}">여</button></span>
     ${kidDraft.length > 1 ? `<button type="button" class="x" data-rm="${i}" aria-label="${esc(k.nick || "이 자녀")} 지우기">✕</button>` : ""}</li>`).join("");
@@ -2976,6 +2980,7 @@ $("kList").addEventListener("click", (e) => {
   syncKids(); kidDraft.splice(Number(b.dataset.rm), 1); paintKids();
 });
 $("kList").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("kSave").click(); } });
+$("kAddMe").addEventListener("click", () => { syncKids(); kidDraft.push({ id: uid(), nick: momNick(), g: -1, sex: "", adult: true }); paintKids(); });
 $("kAdd").addEventListener("click", () => {
   syncKids(); kidDraft.push({ id: uid(), nick: "", g: -1, sex: "" }); paintKids();
   const ins = $("kList").querySelectorAll("input"); ins[ins.length - 1].focus();
@@ -2986,7 +2991,8 @@ $("kSave").addEventListener("click", () => {
   const nicks = kidDraft.map((k) => k.nick.trim());
   if (nicks.some((n) => !n)) { toast("닉네임을 모두 적어 주세요"); return; }
   if (new Set(nicks).size !== nicks.length) { toast("같은 닉네임이 있어요"); return; }
-  if (kidDraft.some((k) => k.g < 0)) { toast("학년을 모두 골라 주세요"); return; }
+  if (kidDraft.some((k) => !k.adult && k.g < 0)) { toast("학년을 모두 골라 주세요"); return; }
+  if (!kidDraft.some((k) => !k.adult)) { toast("아이를 한 명 이상 등록해 주세요"); return; }
   saveRecords(); saveJournal();
   const keep = new Set(kidDraft.map((k) => k.id));
   const removed = kids.filter((k) => !keep.has(k.id));
@@ -2998,9 +3004,10 @@ $("kSave").addEventListener("click", () => {
     allJournal = allJournal.filter((j) => !gone.has(j.kid));
   }
   const sy = schoolYear();
-  kids = kidDraft.map((k) => ({ id: k.id, nick: k.nick.trim(), grade: k.g, gradeYear: sy, ...(k.sex ? { sex: k.sex } : {}) }));
+  kids = kidDraft.map((k) => (k.adult ? { id: k.id, nick: k.nick.trim(), adult: true } : { id: k.id, nick: k.nick.trim(), grade: k.g, gradeYear: sy, ...(k.sex ? { sex: k.sex } : {}) })); // 어른은 학년 없이 → 아이 순위·학년 친구 찾기에 안 들어가요
   // 자녀 등록 전에 만든 기록은 첫째 자녀에게
-  for (const x of [...allRecords, ...allJournal]) if (!x.kid) x.kid = kids[0].id;
+  const kid0 = kids.find((k) => !k.adult) || kids[0];
+  for (const x of [...allRecords, ...allJournal]) if (!x.kid) x.kid = kid0.id;
   writeAll();
   if (!kids.some((k) => k.id === activeKid)) activeKid = kids[0].id;
   $("kidsDialog").close("saved");
@@ -3095,7 +3102,7 @@ function paintCats() {
     <input class="nm-in" value="${esc(c.name)}" maxlength="8" aria-label="카테고리 이름" />
     <button type="button" data-mv="-1" aria-label="위로" ${i ? "" : "disabled"}>▲</button>
     <button type="button" data-mv="1" aria-label="아래로" ${i < last ? "" : "disabled"}>▼</button>
-    <button type="button" data-hide aria-label="${c.hidden ? "보이기" : "숨기기"}">${ico(c.hidden ? "eye-off" : "eye")}</button>
+    <button type="button" class="sw-btn" data-hide role="switch" aria-checked="${!c.hidden}" aria-label="${esc(c.name)} ${c.hidden ? "보이기" : "숨기기"}"><span class="sw${c.hidden ? "" : " on"}" aria-hidden="true"><i></i></span></button>
     ${LOCKED(c) ? `<span class="lock" title="${c.key === "secret" ? "비밀 메모는 지울 수 없고 숨기기만 돼요" : "책장과 연결돼 있어서 숨기기만 돼요"}">${ico("lock")}</span>` : `<button type="button" data-rm aria-label="${esc(c.name)} 삭제">${ico("trash")}</button>`}
   </li>`).join("");
 }
@@ -3861,6 +3868,7 @@ $("nSave").addEventListener("click", async () => {
     await sync.setNick(v, { f: nFace.f, c: nFace.c, ...(nFace.p ? { p: nFace.p } : {}) });
     if (hadPhoto && !nFace.p) sync.removeAvatar();
     $("nickDialog").close("saved");
+    if (kids.some((k) => k.adult)) renderKids();
     toast(`반가워요, ${v}님!`);
     if (nickFirst && !kids.length) openKids(true);
     boardLoaded = "";
@@ -4181,7 +4189,7 @@ $("pBody").addEventListener("click", (e) => {
   const b = postNow.topic?.books?.[Number(c.dataset.bk)]; if (!b) return;
   if (b.isbn) { openSheet(b.isbn, null, { info: true, title: b.title, author: b.by || "", cover: b.cover || "" }); return; }
   sheet = { isbn: "", book: null, existing: null, fo: null }; sheetMode(true);
-  $("sCat").textContent = "추천 도서"; paintMid("sMid", b.title, b.by); $("sTitle").textContent = b.title; $("sAuthor").textContent = b.by ? `〈작가〉 ${b.by}` : "";
+  $("sCat").textContent = "추천 도서"; paintMid("sMid", b.title, b.by); $("sTitle").textContent = b.title; $("sAuthor").textContent = b.by ? `${b.by}` : "";
   $("sPages").textContent = ""; $("sDesc").textContent = ""; $("sMine").hidden = true;
   setImg($("sCover"), b.cover || ""); $("scanSheet").showModal();
   paintRates("", b.title);
@@ -4413,7 +4421,7 @@ function paintHr() {
 function openBookInfo(isbn, t, a, cover) {
   if (/^\d{10,13}$/.test(isbn || "")) { openBookPage(isbn, { title: t, author: a, cover }); return; }
   sheet = { isbn: "", book: null, existing: null, fo: null }; sheetMode(true);
-  $("sCat").textContent = "책 정보"; paintMid("sMid", t, a); $("sTitle").textContent = t; $("sAuthor").textContent = a ? `〈작가〉 ${a}` : "";
+  $("sCat").textContent = "책 정보"; paintMid("sMid", t, a); $("sTitle").textContent = t; $("sAuthor").textContent = a ? `${a}` : "";
   $("sPages").textContent = ""; $("sDesc").textContent = ""; $("sMine").hidden = true;
   sheetAr("", t, a); // ISBN 없는 책도 영어 제목이면 AR 찾아보기 (제목으로)
   setImg($("sCover"), cover); $("scanSheet").showModal();
@@ -4625,7 +4633,7 @@ function kidShelfHtml(st, kl, kid, n = KID_ROW) {
   const row = (key) => {
     const items = recs.filter((r) => shelfOf(r) === key).sort(byLastDay);
     return items.length ? `<p class="kb-lab">${SHELVES[key]} <small>${items.length}</small></p><div class="kb-row">${items.slice(0, n).map((r) =>
-      `<button type="button" class="kb-tile" data-act="kbook" data-r="${esc(r.id)}" title="${esc(r.title)}">${imgOr(r.cover, r.title, "kb-cv")}</button>`).join("")}</div>` : "";
+      `<button type="button" class="kb-tile" data-act="kbook" data-r="${esc(r.id)}" title="${esc(r.title)}">${imgOr(r.cover, r.title, "kb-cv", r.isbn)}</button>`).join("")}</div>` : "";
   };
   const body = row("ko") + row("en");
   return (body || `<p class="muted bl-msg sm">아직 기록한 책이 없어요.</p>`) + `<button type="button" class="kb-all" data-act="kid" data-k="${esc(kid)}">${BK_B} 책장 전체 보기 <span aria-hidden="true">›</span></button>`;
@@ -4952,7 +4960,7 @@ async function blogAct(e, st, root) {
     const r = (st.data?.records || []).find((x) => x.id === b.dataset.r); if (!r) return;
     if (r.isbn) { openSheet(r.isbn, null, { info: true, title: r.title, author: r.authors || "", cover: r.cover || "" }); return; }
     sheet = { isbn: "", book: null, existing: null, fo: null }; sheetMode(true);
-    $("sCat").textContent = "책 정보"; paintMid("sMid", r.title, r.authors); $("sTitle").textContent = r.title; $("sAuthor").textContent = r.authors ? `〈작가〉 ${r.authors}` : "";
+    $("sCat").textContent = "책 정보"; paintMid("sMid", r.title, r.authors); $("sTitle").textContent = r.title; $("sAuthor").textContent = r.authors ? `${r.authors}` : "";
     $("sPages").textContent = ""; $("sDesc").textContent = ""; $("sMine").hidden = true;
     sheetAr("", r.title, r.authors || "", r.ar);
     setImg($("sCover"), r.cover || ""); $("scanSheet").showModal();
@@ -5753,7 +5761,7 @@ async function checkAlerts() {
   try {
     sync.myFollowers().then((ids) => { followers = new Set(ids); }).catch(() => {});
     const [list, srv, srvRead] = await Promise.all([sync.myAlerts(Date.now() - 30 * 864e5), sync.alertSeen().catch(() => 0), sync.alertRead().catch(() => [])]);
-    alerts = list;
+    alerts = list.filter((x) => x.src !== "arty"); // v244: AR 🙏 알림은 안 보여요
     // 다른 기기(휴대폰·컴퓨터)에서 이미 봤으면 여기서도 본 것으로
     alSeen = Math.max(Number(localStorage.getItem(seenKey()) || 0), srv);
     localStorage.setItem(seenKey(), String(alSeen));
@@ -5972,7 +5980,7 @@ $("tbList").addEventListener("click", async (e) => {
   const cover = r?.cover || TB_COVER[t + "|" + a] || "";
   if (isbn) { openSheet(isbn, null, { info: true, title: t, author: a, cover }); return; }
   sheet = { isbn: "", book: null, existing: null, fo: null }; sheetMode(true);
-  $("sCat").textContent = "교과서 수록도서"; paintMid("sMid", t, a); $("sTitle").textContent = t; $("sAuthor").textContent = `〈작가〉 ${a}`;
+  $("sCat").textContent = "교과서 수록도서"; paintMid("sMid", t, a); $("sTitle").textContent = t; $("sAuthor").textContent = `${a}`;
   $("sPages").textContent = ""; $("sDesc").textContent = "책 소개를 찾지 못했어요"; $("sMine").hidden = true;
   setImg($("sCover"), cover); $("scanSheet").showModal();
   paintRates("", t);
@@ -6040,7 +6048,7 @@ $("snuList").addEventListener("click", (e) => {
   const isbn = r?.isbn || SNU_COVER[i]?.[2], cover = r?.cover || SNU_COVER[i]?.[0] || "";
   if (isbn) { openSheet(isbn, null, { info: true, title: t, author: a, cover, snu: i }); return; }
   sheet = { isbn: "", book: null, existing: null, fo: null }; sheetMode(true);
-  $("sCat").textContent = "서울대 추천도서"; paintMid("sMid", t, a); $("sTitle").textContent = t; $("sAuthor").textContent = a ? `〈작가〉 ${a}` : "";
+  $("sCat").textContent = "서울대 추천도서"; paintMid("sMid", t, a); $("sTitle").textContent = t; $("sAuthor").textContent = a ? `${a}` : "";
   $("sPages").textContent = ""; $("sDesc").textContent = ""; $("sMine").hidden = true;
   setImg($("sCover"), cover); paintSnu(i); $("scanSheet").showModal();
   paintRates("", t);
@@ -6146,7 +6154,7 @@ $("usList").addEventListener("click", (e) => {
   const isbn = r?.isbn || US_COVER[i]?.[1], cover = r?.cover || US_COVER[i]?.[0] || "";
   if (isbn) { openSheet(isbn, null, { info: true, title: t, author: a, cover, us: i }); return; }
   sheet = { isbn: "", book: null, existing: null, fo: null }; sheetMode(true);
-  $("sCat").textContent = "미국 학교 추천"; paintMid("sMid", t, a); $("sTitle").textContent = t; $("sAuthor").textContent = `〈작가〉 ${a}`;
+  $("sCat").textContent = "미국 학교 추천"; paintMid("sMid", t, a); $("sTitle").textContent = t; $("sAuthor").textContent = `${a}`;
   $("sPages").textContent = ""; $("sDesc").textContent = ""; $("sMine").hidden = true;
   setImg($("sCover"), cover); paintUs(i); $("scanSheet").showModal();
   paintRates("", t);
