@@ -2805,3 +2805,29 @@ body.peek .ed-pill.own { display: none !important; }
   .yrt-q { max-width: 520px; }
   .yrt-q button { font-size: 13.5px; }
 }
+
+/* 책 고르기 (v242): 홈 한 줄 + 모음 화면, 같은 줄 모양 · 목록마다 자기 표시(배지) */
+.lp-row { width: 100%; display: flex; align-items: center; gap: 12px; border: 0; border-radius: 16px; background: var(--card); box-shadow: var(--raise-s); padding: 12px 14px; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.lp-ic { flex: none; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; }
+.lp-ic .ico { width: 22px; height: 22px; background: none; padding: 0; margin: 0; color: currentColor; }
+.lp-ic .lp-stroke { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.t-green { background: #E3EDE1; color: #2F5D3A; }
+.t-navy { background: #E3E8F3; color: #1F3A6E; }
+.t-gold { background: #F5EBD3; color: #8A6417; }
+.t-teal { background: #DDEDEB; color: #2C6B66; }
+.t-peach { background: #F7E3D8; color: #B95A26; }
+.lp-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lp-tx b { font-size: 15.5px; display: flex; align-items: center; gap: 6px; }
+.lp-tx small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.lp-go { margin-left: auto; font-size: 22px; color: var(--muted); }
+.lists-home { margin: 18px 0 6px; padding: 14px 14px 14px 16px; }
+.lp-bd { flex: none; width: 42px; height: 42px; display: grid; place-items: center; }
+.lh-bs { margin-left: auto; display: flex; align-items: center; gap: 5px; }
+.lh-b { display: grid; place-items: center; }
+.lh-bs + .lp-go { margin-left: 4px; }
+.lp-row.soon { cursor: default; opacity: .55; box-shadow: none; border: 1.5px dashed rgba(0, 0, 0, .14); background: transparent; }
+.lp-soon { font-style: normal; font-size: 11px; font-weight: 700; color: var(--muted); background: rgba(0, 0, 0, .06); border-radius: 999px; padding: 2px 8px; }
+.lp-title { display: flex; align-items: center; gap: 10px; }
+.lists-sub { margin: 2px 0 6px; font-size: 13px; }
+.lp-h { margin: 18px 0 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.lp-list { display: flex; flex-direction: column; gap: 8px; }

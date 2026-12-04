@@ -267,7 +267,6 @@ function go(tab) {
   document.querySelectorAll(".tabbar button").forEach((b) => b.toggleAttribute("aria-current", b.dataset.go === tab));
   document.querySelectorAll(".tabbar button[aria-current]").forEach((b) => b.setAttribute("aria-current", "page"));
   $("kidBar").classList.toggle("off", tab !== "home" && tab !== "port"); // 자녀 고르기는 홈·포트폴리오에서만
-  $("wsOpen").hidden = tab !== "home"; // 연산 프린트 동그라미는 홈에서만
   if (tab === "stats") { renderStats(); renderBrowse(); }
   if (tab === "port") renderCalendar();
   if (tab === "board") setTimeout(() => renderBoard()); // 게시판 코드가 아래에 있어서 한 박자 뒤에
@@ -6621,6 +6620,9 @@ $("ctBody").addEventListener("click", (ev) => {
 });
 $("ctClose").addEventListener("click", () => $("ctPage").close());
 $("ctCard").addEventListener("click", () => openCt());
+// 추천 도서 목록 모음 (v242)
+$("listsOpen").addEventListener("click", () => { $("listsPage").showModal(); $("listsPage").scrollTop = 0; });
+$("listsClose").addEventListener("click", () => $("listsPage").close());
 // 책 페이지: 고전 시간여행에 있는 책이면 "이 책의 시대 보기"
 async function ctBookLink() {
   const el = $("bpEra"); el.hidden = true;
