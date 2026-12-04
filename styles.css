@@ -2744,3 +2744,8 @@ body.peek .ed-pill.own { display: none !important; }
 .tabbar button { color: #9AA39C; }
 .tabbar button[aria-current="page"] { color: #E5484D; background: #F6E9E4; box-shadow: none; font-weight: 700; }
 .tabbar button[aria-current="page"] .ico { stroke-width: 2.4; }
+
+/* 새 버전 띠 (v237) */
+.upd-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 2147483000; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 32px); padding: 12px 18px; border: 0; border-radius: 999px; background: var(--forest, #2F5D3A); color: #fff; font: inherit; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.18); cursor: pointer; white-space: nowrap; }
+.upd-bar b { font-weight: 800; } .upd-bar span { opacity: .85; }
+.upd-bar[hidden] { display: none; }

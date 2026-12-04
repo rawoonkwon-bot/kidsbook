@@ -3526,6 +3526,40 @@ render();
 go(["port", "stats", "board", "blog"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home");
 warmUpDetector();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+// 새 버전 알림 (v237): 앱이 다시 화면에 나올 때 서버 버전(sw.js의 kbc-v○○○)을 확인
+// 적는 중(열린 창·입력 중)이 아니고 10분 넘게 안 봤으면 조용히 새로고침, 아니면 아래 띠만 띄움
+let appVer = null, hiddenAt = 0, verBusy = false;
+const serverVer = () => fetch(`/sw.js?v=${Date.now()}`, { cache: "no-store" }).then((r) => (r.ok ? r.text() : "")).then((t) => (t.match(/kbc-v\d+/) || [])[0] || null).catch(() => null);
+serverVer().then((v) => { appVer = v; });
+const writingNow = () => !!document.querySelector("dialog[open]") || !$("scanner").hidden || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "") || !!document.activeElement?.isContentEditable;
+function showUpdBar() {
+  let el = $("updBar");
+  if (!el) {
+    el = document.createElement("button"); el.type = "button"; el.id = "updBar"; el.className = "upd-bar";
+    el.innerHTML = `<b>새 버전이 나왔어요</b><span>눌러서 업데이트 ›</span>`;
+    el.addEventListener("click", () => location.reload());
+    document.body.append(el);
+  }
+  el.hidden = false;
+}
+async function checkVer(away) {
+  if (verBusy || !appVer || !navigator.onLine) return;
+  verBusy = true;
+  const v = await serverVer(); verBusy = false;
+  if (!v || v === appVer) return;
+  navigator.serviceWorker?.getRegistration?.().then((r) => r?.update()).catch(() => {});
+  if (away > 10 * 60 * 1000 && !writingNow()) location.reload(); else showUpdBar();
+}
+// 앱으로 돌아올 때도 새 공지 팝업 확인 (v237): 적는 중이면 다 적고 나서
+let newsPending = false;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  const away = hiddenAt ? Date.now() - hiddenAt : 0;
+  checkVer(away);
+  if (away > 60 * 1000) newsPending = true;
+});
+setInterval(() => { if (newsPending && !document.hidden && !writingNow()) { newsPending = false; maybeNews(); } }, 3000);
+setInterval(() => { if (!document.hidden) checkVer(0); }, 30 * 60 * 1000); // 켜 둔 채로 쓰는 중이면 30분마다 띠만
 // 지금 store(내 기록 또는 구경 중인 친구 기록)에서 화면 상태를 다시 읽기
 function loadState() {
   kids = readJSON(KIDS_KEY, []);
