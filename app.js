@@ -599,9 +599,9 @@ function arEditWire(p, onSaved) {
   $(p + "ArOk").addEventListener("click", save);
   inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); save(); } });
 }
-const sheetArOff = () => { $("sBft").hidden = true; $("sAr").hidden = true; $("sArEd").hidden = true; $("sArCred").hidden = true; $("sArForm").hidden = true; $("sArFind").hidden = true; $("sActs").classList.remove("has-ar"); arCur.s = null; };
+const sheetArOff = () => { $("sBft").hidden = true; $("sLv").hidden = true; $("sAr").hidden = true; $("sArEd").hidden = true; $("sArCred").hidden = true; $("sArForm").hidden = true; $("sArFind").hidden = true; $("sActs").classList.remove("has-ar"); arCur.s = null; };
 function sheetAr(isbn, title, authors, myAr) {
-  paintBft($("sBft"), title, authors);
+  paintBft($("sBft"), title, authors); paintLv($("sLv"), title, authors);
   if (!title || isKoTitle(title)) { sheetArOff(); return; }
   $("sArFind").href = arFindUrl(isbn, title, authors); $("sArFind").hidden = false; $("sActs").classList.add("has-ar");
   if (arCur.s?.isbn !== isbn) { arCur.s = { isbn, ar: myAr || null }; $("sArForm").hidden = true; }
@@ -784,14 +784,48 @@ function paintBft(el, title, authors) {
   el.hidden = true; if (!BFT_LINE_ON || !title || isKoTitle(title)) return;
   if (BFT) put(); else bftLoad().then(put);
 }
+// 책 수준 한 줄(렉사일·우리 단계): AR이 없는 성인책·고전 원서용. 나중에 빼려면 LV_LINE_ON = false
+const LV_LINE_ON = true;
+let LV = null, lvWait = null;
+const lvLoad = () => lvWait || (lvWait = import("./lv.js").then((m) => { LV = m.LV; }).catch(() => {}));
+function lvLine(title, authors) {
+  if (!LV || !title || isKoTitle(title)) return "";
+  let au = (Array.isArray(authors) ? authors.join(" ") : authors || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (!/[a-z]/.test(au)) au = "";
+  const t = String(title), i = t.indexOf(":");
+  for (const k of [arNorm(t), i > 0 ? arNorm(t.slice(i + 1)) : ""]) {
+    const list = k && LV[k]; if (!list) continue;
+    const hit = au ? list.find(([ln]) => !ln || au.includes(ln)) : list.length === 1 ? list[0] : null;
+    if (hit) return hit[1];
+  }
+  return "";
+}
+function paintLv(el, title, authors) {
+  if (!el) return;
+  const put = () => { const l = lvLine(title, authors); el.hidden = !l; el.textContent = l ? `📏 ${l}` : ""; };
+  el.hidden = true; if (!LV_LINE_ON || !title || isKoTitle(title)) return;
+  if (LV) put(); else lvLoad().then(put);
+}
 function arRef(title, authors) {
   if (!AR_REF || !title) return null;
-  const au = (Array.isArray(authors) ? authors.join(" ") : authors || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  let au = (Array.isArray(authors) ? authors.join(" ") : authors || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const auKo = !!au.trim() && !/[a-z]/.test(au); if (auKo) au = "";
   const pick = (list, needAuthor) => {
     if (!list) return null;
     if (au.trim()) { const hit = list.find(([, ln]) => ln.split("|").some((x) => x && au.includes(x))); return hit ? hit[0] : null; }
+    // 작가 이름이 한글뿐(카카오: "재레드 다이아몬드")이면 비교할 수 없으니 제목에 책이 하나뿐일 때만
+    if (auKo) return list.length === 1 ? list[0][0] : null;
     return !needAuthor && list.length === 1 ? list[0][0] : null;
   };
+  // 그래픽노블판은 원작과 따로: 제목에서 "그래픽노블" 말을 빼고 열쇠 끝에 "gn"을 붙여 찾음 — 작가가 맞거나, 그 열쇠에 책이 하나뿐일 때
+  // (그래픽노블은 그림 작가·각색 작가 이름으로 올라가 원작 작가와 다를 때가 많음).
+  // 못 찾으면 원작 값을 대신 보여 주지 않도록 콜론 뒤 부제로는 찾지 않음
+  const GN = /\(?\s*(an?\s+|the\s+)?graphic\s*novel(\s*(edition|version|adaptation))?\s*\)?|그래픽\s*노블/i;
+  if (GN.test(String(title))) {
+    const g = String(title).replace(GN, " ").replace(/\s*[:\-–—]\s*$/, "").replace(/\s+/g, " ").trim(), j = g.indexOf(":");
+    for (const k of [j > 0 ? arNorm(g.slice(j + 1)) : "", arNorm(g)]) { if (!k) continue; const L = AR_REF[k + "gn"]; if (!L) continue; const v = pick(L, true) ?? (L.length === 1 ? L[0][0] : null); if (v != null) return v; }
+    return pick(AR_REF[arNorm(String(title))], true);
+  }
   const t = String(title), i = t.indexOf(":");
   // 제목 가운데 괄호("Ricky Ricotta's Giant (Mighty) Robot vs. ...")는 괄호 빼고 전체 제목으로 먼저 — 작가가 맞을 때만
   if (/\([^)]*\)\s*\S/.test(t)) { const v = pick(AR_REF[arNormFull(t.replace(/\s*\([^)]*\)/g, ""))], true); if (v != null) return v; }
@@ -1431,7 +1465,7 @@ function bpPaintHead() {
   $("bpTitle").textContent = title;
   const au = r?.authors || bpAuthors(b.authors) || bpNow.author, pages = r?.totalPages || b.pages, cat = b.category || r?.category;
   $("bpMeta").innerHTML = [[au, b.publisher || r?.publisher].filter(Boolean).map(esc).join(" · "), [pages && `${pages}쪽`, cat && esc(cat)].filter(Boolean).join(" · ")].filter(Boolean).join("<br>");
-  paintBft($("bpBft"), title, au);
+  paintBft($("bpBft"), title, au); paintLv($("bpLv"), title, au);
   const ser = r?.series || b.series;
   $("bpSer").hidden = !ser;
   if (ser) { const s = serSplit(ser); $("bpSer").innerHTML = `${BK_B} ${esc(s.name)}${s.no ? ` · ${esc(s.no)}권` : ""}`; }
@@ -6279,6 +6313,13 @@ async function openCt(opts = {}) {
   paintCt();
   $("ctPage").scrollTop = 0;
 }
+// 영어 원서 한 줄: en = [영어 제목, AR, 렉사일, 번역판이면 1]. 누르면 알라딘 외국도서에서 원서 찾기
+function ctEnLine(b) {
+  const e = b && b.en; if (!e) return "";
+  const bits = [e[1] != null ? `AR ${Number(e[1]).toFixed(1)}` : "", e[2] ? `${e[2]}L` : ""].filter(Boolean).join(" · ");
+  const url = "https://www.aladin.co.kr/search/wsearchresult.aspx?SearchTarget=Foreign&SearchWord=" + encodeURIComponent(e[0]);
+  return `<a class="ct-en" href="${url}" target="_blank" rel="noopener">📖 ${e[3] ? "영어판" : "원서"}: <b>${esc(e[0])}</b>${bits ? ` · ${bits}` : ""} <span class="muted">↗</span></a>`;
+}
 function paintCt() {
   const { eras, books } = ctData;
   const e = eras.find((x) => x.id === ct.era) || eras[2];
@@ -6303,6 +6344,7 @@ function paintCt() {
     <div class="ct-dh">${ctCover(sel, "ct-cv big")}<div><h2>${esc(sel.t)}</h2><small>${esc(sel.a)}</small><span class="ct-tags ct-pubs">${ctPubTags(sel)}</span>
     <span class="ct-tags">${sel.mid ? `<i class="t-mid">중학생부터</i>` : ""}${sel.sch ? `<i class="t-sch">외국 학교 추천</i>` : ""}${ctRead(sel) ? `<i class="t-read">읽음</i>` : ""}</span></div></div>
     <div class="ct-acts">${ctEds(sel).length > 1 ? ctEds(sel).map(([p, n, i, c]) => `<button type="button" class="btn ct-ed" data-cted="${esc(i)}" data-ctc="${esc(c || "")}">📖 ${CT_PUB[p]}판${n ? ` <small>${esc(n)}번</small>` : ""}</button>`).join("") : sel.i ? `<button type="button" class="btn dark" id="ctPageBtn">📖 기록하기 · 책 페이지</button>` : ""}<button type="button" class="wish-btn" id="ctWish" hidden></button></div>${ctEds(sel).length > 1 ? `<p class="ct-edh muted">판본을 누르면 그 책으로 기록할 수 있어요</p>` : ""}
+    ${ctEnLine(sel)}
     <div class="ct-sec"><small>이야기 배경 · ${esc(sel.set)}</small><p>${esc(sel.story)}</p></div>
     ${sel.tip ? `<div class="ct-sec ct-know"><b>💡 꼭 알고 읽기</b><p>${esc(sel.tip)}</p></div>` : ""}
     ${sel.sch ? `<div class="ct-sec"><b>🎓 외국 학교에서</b><p>${esc(sel.sch)}</p></div>` : ""}
