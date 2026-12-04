@@ -4191,7 +4191,7 @@ async function fillSnImgs(root) {
   const urls = await sync.photoUrls(els.map((e) => e.dataset.sp));
   els.forEach((e, i) => { if (urls[i]) e.src = urls[i]; e.removeAttribute("data-sp"); });
 }
-const SHORT_ON_HOME = false; // 홈 바나나그램 칸은 잠시 뺌 (블로그에서만 보임)
+const SHORT_ON_HOME = true; // 홈: "요즘 책 읽는 집" 바로 아래에 붙여서 사진 줄 (한 줄에 3장 보이고 옆으로 넘김)
 async function renderShort(force = false) {
   if (!SHORT_ON_HOME || PEEK || !AUTH.user || AUTH.offline) { $("snWrap").hidden = true; return; }
   if (!force && Date.now() - snAt < 120000) return;
@@ -4200,7 +4200,7 @@ async function renderShort(force = false) {
     snList = snSort(await sync.shortFeed(null, 20)).slice(0, 12);
     $("snWrap").hidden = false;
     $("snRow").innerHTML = snList.length ? snList.map((p) => `<button type="button" class="sn-card" data-id="${esc(p.id)}" title="${esc(p.nick || "")}"><span class="sn-imw">${snThumb(p, "sn-im")}${avatar(p.nick, p.face, "av xs sn-av")}</span>
-      <span class="sn-tx">${esc(plainText(p.body).replace(/\s+/g, " ")) || "사진"}</span></button>`).join("")
+      <span class="sn-tx">${esc(plainText(p.body).replace(/[\uFFFC\uFFFD]/g, "").replace(/\s+/g, " ").trim()) || "사진"}</span></button>`).join("")
       : `<p class="muted sn-empty">아직 바나나그램이 없어요. 사진 한 장과 짧은 글로 첫 소식을 남겨 보세요!</p>`;
     $("snMore").hidden = !snList.length; // 글이 없으면 "더 보기" 줄은 숨김
     fillSnImgs($("snRow"));
