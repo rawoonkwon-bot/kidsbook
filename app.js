@@ -2605,7 +2605,7 @@ async function paintKings() {
   const top = kingsData.filter((r) => r.band === kingsBand && r.rnk && r.rnk <= 3);
   $("kingsList").innerHTML = top.length ? top.map((r) => {
     const c = fruitState(r.total, STAMPS_PER_BOARD).cur, cls = r.rnk === 1 ? "g" : r.rnk === 2 ? "s" : "b";
-    return `<li class="${r.mine ? "me" : ""}"><span class="no ${cls}">${r.rnk}</span>${fruitSvg(c.kind.k, c.stage, c.lap, "fr")}<span class="who"><b>${esc(r.nick || "친구")}</b><em>${GRADES[r.gi] || ""}</em></span><span class="n">${r.n}<small>권</small></span></li>`;
+    return `<li class="${r.mine ? "me" : ""}"><span class="no ${cls}">${r.rnk}</span>${fruitSvg(c.kind.k, c.stage, c.lap, "fr")}${r.uid && !r.mine ? `<button type="button" class="who" data-u="${esc(r.uid)}" data-k="${esc(r.kid || "")}" aria-label="${esc(r.nick || "친구")} 책장 보기">` : `<span class="who">`}<b>${esc(r.nick || "친구")}</b><em>${GRADES[r.gi] || ""}</em>${r.uid && !r.mine ? `</button>` : `</span>`}<span class="n">${r.n}<small>권</small></span></li>`;
   }).join("") : `<li class="rk-none">이번 달 아직 아무도 없어요. 첫 스탬프를 찍어 1등 해 볼까요?</li>`;
   // 펼친 안내: 우리 아이 순위와 앞 순위까지 남은 권수
   const me = kidsSorted.filter((k) => bandOfGi(gradeIdx(k)) >= 0).map((k) => {
@@ -2639,6 +2639,8 @@ async function paintArHelp() {
     return `<li class="${r.mine ? "me" : ""}"><span class="no ${cls}">${r.rnk}</span>${avatar(r.nick || "?", null, "av")}<span class="who"><b>${esc(r.nick)}</b></span><span class="n">${r.n}<small>권</small></span></li>`;
   }).join("");
 }
+// 독서왕 이름을 누르면 그 아이 책장으로 (v245)
+$("kingsList").addEventListener("click", (e) => { const b = e.target.closest(".who[data-u]"); if (b) openMom(b.dataset.u, { tab: "sh", kid: b.dataset.k }); });
 $("kingsBand").addEventListener("click", (e) => { const b = e.target.closest("button[data-b]"); if (!b) return; kingsBand = Number(b.dataset.b); paintKings(); });
 
 function renderStats() {
@@ -3063,6 +3065,8 @@ function openCats() {
 // 지금 보고 있는 아이의 목록(catDraft)을 catWork 에 반영
 function commitCats() {
   syncCats();
+  // 안 쓰는 칸 중 기록이 하나도 없는 칸은 깨끗하게 없애요 (책장 칸·비공개 메모는 그대로)
+  { const own = (j) => j.kid || kids[0]?.id || null; catDraft = catDraft.filter((c) => !c.hidden || LOCKED(c) || allJournal.some((j) => j.cat === c.key && (!catKid || own(j) === catKid))); }
   const kid = catKid, keep = new Set(catDraft.map((c) => c.key)), others = kids.filter((k) => k.id !== kid).map((k) => k.id);
   for (const c of catWork.filter((x) => kidOwns(x, kid) && !keep.has(x.key))) {
     catGone.push({ kid, key: c.key, name: catForKid(c, kid).name });
@@ -3091,22 +3095,69 @@ $("cKids").addEventListener("click", (e) => {
 });
 
 function syncCats() {
-  $("cList").querySelectorAll("li").forEach((li, i) => {
-    catDraft[i].name = li.querySelector(".nm-in").value;
-  });
+  document.querySelectorAll("#cList li[data-i], #cOff li[data-i]").forEach((li) => { const c = catDraft[Number(li.dataset.i)]; if (c) c.name = li.querySelector(".nm-in").value; });
 }
-function paintCats() {
-  const last = catDraft.length - 1;
-  $("cList").innerHTML = catDraft.map((c, i) => `<li data-i="${i}" class="${c.hidden ? "off" : ""}" title="${KIND_NAME[c.kind] || ""}">
+// 카테고리 편집 (v245): 버튼 없이 ≡를 잡고 끌어서 순서 바꾸기 · "안 쓰는 칸"으로 빼기 (기록은 남아요)
+const catRow = (c, i) => `<li data-i="${i}" class="${c.key === "secret" ? "secret" : ""}" title="${KIND_NAME[c.kind] || ""}">
     <button type="button" class="ic-btn${pickFor === i ? " on" : ""}" data-ic aria-label="${esc(c.name)} 아이콘 바꾸기">${ico(c.icon, "", catColor(c))}</button>
     <input class="nm-in" value="${esc(c.name)}" maxlength="8" aria-label="카테고리 이름" />
-    <button type="button" data-mv="-1" aria-label="위로" ${i ? "" : "disabled"}>▲</button>
-    <button type="button" data-mv="1" aria-label="아래로" ${i < last ? "" : "disabled"}>▼</button>
-    <button type="button" class="sw-btn" data-hide role="switch" aria-checked="${!c.hidden}" aria-label="${esc(c.name)} ${c.hidden ? "보이기" : "숨기기"}"><span class="sw${c.hidden ? "" : " on"}" aria-hidden="true"><i></i></span></button>
-    ${LOCKED(c) ? `<span class="lock" title="${c.key === "secret" ? "비밀 메모는 지울 수 없고 숨기기만 돼요" : "책장과 연결돼 있어서 숨기기만 돼요"}">${ico("lock")}</span>` : `<button type="button" data-rm aria-label="${esc(c.name)} 삭제">${ico("trash")}</button>`}
-  </li>`).join("");
+    ${c.key === "secret" ? `<span class="c-only">🔒 나만 봐요</span>` : ""}
+    <span class="dh" aria-label="${esc(c.name)} 끌어서 옮기기" role="button" tabindex="-1">≡</span>
+  </li>`;
+function paintCats() {
+  const on = [], off = [];
+  catDraft.forEach((c, i) => (c.hidden ? off : on).push(catRow(c, i)));
+  $("cList").innerHTML = on.join("");
+  $("cOff").innerHTML = off.join("");
+  $("cOffBox").classList.toggle("empty", !off.length);
 }
-$("cList").addEventListener("click", (e) => {
+// 끌기: ≡를 잡았을 때만 (화면 넘기기와 헷갈리지 않게)
+{
+  let drag = null;
+  const lists = () => [$("cList"), $("cOff")];
+  const finish = () => {
+    if (!drag) return;
+    const { li } = drag; li.classList.remove("dragging"); li.style.transform = "";
+    drag = null; document.body.classList.remove("cat-dragging");
+    syncCats();
+    const order = [...$("cList").children, ...$("cOff").children].map((x) => ({ c: catDraft[Number(x.dataset.i)], off: x.parentElement.id === "cOff" }));
+    catDraft = order.map(({ c, off }) => ({ ...c, hidden: off }));
+    pickFor = "new"; paintCats(); paintPick();
+  };
+  $("catsDialog").addEventListener("pointerdown", (e) => {
+    const h = e.target.closest(".dh"); if (!h) return;
+    e.preventDefault();
+    const li = h.closest("li"); drag = { li, y: e.clientY, secret: li.classList.contains("secret") };
+    li.classList.add("dragging"); document.body.classList.add("cat-dragging");
+    h.setPointerCapture?.(e.pointerId);
+  });
+  $("catsDialog").addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    e.preventDefault();
+    const { li } = drag;
+    // 끝에 가까우면 창을 스크롤
+    const sc = $("catsDialog").querySelector(".sheet"), r = sc.getBoundingClientRect();
+    if (e.clientY < r.top + 60) sc.scrollTop -= 12; else if (e.clientY > r.bottom - 60) sc.scrollTop += 12;
+    // 손가락 아래 줄 찾기
+    li.style.visibility = "hidden";
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    li.style.visibility = "";
+    const over = el?.closest?.("#cList li, #cOff li"), box = el?.closest?.("#cOffBox, #cList");
+    if (over && over !== li) {
+      if (drag.secret && over.parentElement.id === "cOff") return;
+      const b = over.getBoundingClientRect();
+      over.parentElement.insertBefore(li, e.clientY < b.top + b.height / 2 ? over : over.nextSibling);
+    } else if (!over && box) {
+      const ul = box.id === "cOffBox" ? $("cOff") : $("cList");
+      if (drag.secret && ul.id === "cOff") return;
+      if (li.parentElement !== ul) ul.appendChild(li);
+    }
+    $("cOffBox").classList.toggle("empty", !$("cOff").children.length);
+  }, { passive: false });
+  $("catsDialog").addEventListener("pointerup", finish);
+  $("catsDialog").addEventListener("pointercancel", finish);
+}
+const catClick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
   syncCats();
   const i = Number(b.closest("li").dataset.i);
@@ -3115,7 +3166,8 @@ $("cList").addEventListener("click", (e) => {
   else if (b.hasAttribute("data-hide")) catDraft[i].hidden = !catDraft[i].hidden;
   else if (b.hasAttribute("data-rm")) { catDraft.splice(i, 1); pickFor = "new"; }
   paintCats(); paintPick();
-});
+};
+$("cList").addEventListener("click", catClick); $("cOff").addEventListener("click", catClick);
 $("cAdd").addEventListener("click", () => {
   syncCats();
   const name = $("cNewName").value.trim();
@@ -4416,7 +4468,7 @@ function paintHr() {
   $("hrList").innerHTML = show.map((n, i) => `<li><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${n.cover ? `<img class="hr-cv" src="${esc(n.cover)}" alt="" loading="lazy">` : `<span class="hr-cv"></span>`}</button>
     <div class="hr-tx"><button type="button" class="hr-q" data-k="${i}">“${esc(String(n.note || "").replace(/\s+/g, " "))}”</button>
     <small><span class="hr-bt">${esc(n.title)}</span>${Number(n.score) > 0 ? starsHtml(Number(n.score)) : ""}</small>
-    <small><button type="button" class="hr-who" data-u="${esc(n.uid)}">${avatar(n.nick, n.face, "av xs")}${esc(n.nick || "")}</button> · ${hrAgo(n.at)}${nhBtn(n)}</small></div></li>`).join("");
+    <small><button type="button" class="hr-who" data-u="${esc(n.uid)}">${avatar(n.nick, n.face, "av xs")}${esc(n.nick || "")}</button>${n.grade ? ` · <span class="hr-gr">${esc(n.grade)}</span>` : ""} · ${hrAgo(n.at)}${nhBtn(n)}</small></div></li>`).join("");
 }
 function openBookInfo(isbn, t, a, cover) {
   if (/^\d{10,13}$/.test(isbn || "")) { openBookPage(isbn, { title: t, author: a, cover }); return; }
@@ -4916,7 +4968,7 @@ async function renderMyBlog(force = false) {
   try { const view = myBlog?.view; myBlog = await loadBlog(sync.myId()); if (view) myBlog.view = view; paintBlog(root, myBlog); }
   catch { root.innerHTML = `<p class="muted bl-msg">불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>`; }
 }
-async function openMom(uid) {
+async function openMom(uid, go = null) {
   if (!AUTH.user || AUTH.offline || !uid) return;
   if (uid === sync.myId()) { for (const id of ["topicsPage", "postView", "blogView", "momPage"]) if ($(id).open) $(id).close(); go("blog"); return; }
   momNow = { uid };
@@ -4926,6 +4978,8 @@ async function openMom(uid) {
   try {
     const st = await loadBlog(uid);
     if (momNow?.uid !== uid) return;
+    if (go?.tab) st.tab = go.tab;
+    if (go?.kid) st.kid = go.kid;
     momNow = st; paintBlog($("momBlog"), st);
   } catch { if (momNow?.uid === uid) $("momBlog").innerHTML = `<p class="muted bl-msg">불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>`; }
 }
@@ -5509,6 +5563,7 @@ function showAuth(mode, msg = "") {
   $("auGo").textContent = t[0];
   $("auMode").textContent = t[1]; $("auMode").hidden = !t[1];
   $("auForgot").hidden = mode !== "login";
+  $("auSns").hidden = mode === "reset" || mode === "newpw";
   $("auEmail").hidden = mode === "newpw";
   $("auPass").hidden = mode === "reset";
   $("auPass").value = "";
@@ -5537,6 +5592,14 @@ $("authForm").addEventListener("submit", async (e) => {
   $("auGo").disabled = false;
 });
 $("auMode").addEventListener("click", () => showAuth(auMode === "login" ? "signup" : "login"));
+// 카카오 · 구글로 시작하기 (v245) — 구글은 구글 앱 게시가 끝나면 GOOGLE_ON = true 로
+const GOOGLE_ON = false;
+$("auSns").querySelector('[data-p="google"]').hidden = !GOOGLE_ON;
+$("auSns").addEventListener("click", async (e) => {
+  const b = e.target.closest(".sns-btn"); if (!b) return;
+  b.disabled = true; $("auMsg").textContent = "잠시만요…";
+  try { await sync.signInWith(b.dataset.p); } catch (err) { $("auMsg").textContent = sync.koError(err); b.disabled = false; }
+});
 $("auForgot").addEventListener("click", () => showAuth("reset"));
 
 if (PEEK) {

@@ -266,6 +266,12 @@ export async function signIn(email, password) {
   localStorage.setItem(EMAIL, user.email || "");
   await withTimeout(reconcile(), 15000).catch(() => {});
 }
+// 카카오 · 구글로 시작하기 (v245): 그 사이트에 갔다가 돌아오면 저절로 로그인돼요
+export async function signInWith(provider) {
+  const c = await client();
+  const { error } = await c.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin + location.pathname } });
+  if (error) throw error;
+}
 // 가입: 인증 메일이 가면 true
 export async function signUp(email, password) {
   const c = await client();
