@@ -2831,3 +2831,82 @@ body.peek .ed-pill.own { display: none !important; }
 .lists-sub { margin: 2px 0 6px; font-size: 13px; }
 .lp-h { margin: 18px 0 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
 .lp-list { display: flex; flex-direction: column; gap: 8px; }
+
+/* 책 정보 창 간단하게 (v243): 기록에 필요한 것만. 시리즈·주제·레벨·AR 찾기/적기는 책 페이지에서 */
+#scanSheet #sBft, #scanSheet #sLv, #scanSheet #sSeries:not(.open), #scanSheet #sWendy, #scanSheet #sArEd, #scanSheet #sArFind, #scanSheet #sArCred, #scanSheet .ar-repf { display: none !important; }
+#scanSheet .s-desc { -webkit-line-clamp: 2; }
+#scanSheet .s-desc.open { -webkit-line-clamp: unset; }
+.s-arno { display: block; margin: 6px 0 0; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--muted); text-align: left; cursor: pointer; }
+.s-arno b { color: var(--forest, #2F4F3A); text-decoration: underline; text-underline-offset: 2px; }
+.s-arno[hidden] { display: none; }
+/* 뉴베리·미국 추천: 글자 없이 표시 하나만 */
+#scanSheet .us-chip { padding: 0; border: 0; background: none; margin-top: 6px; }
+#scanSheet .us-chip span { display: none; }
+#scanSheet .us-chip:not([hidden]) { display: inline-flex; vertical-align: middle; }
+#scanSheet .us-chip svg { width: 24px; height: 24px; }
+/* v243: 책 정보 창 항목 줄 (웬디북처럼). 예전 띠·AR 줄은 숨기고 자료로만 써요 */
+#scanSheet #sMid, #scanSheet #sAr, #scanSheet #sArNo, #scanSheet #sUs { display: none !important; }
+.bi { display: grid; grid-template-columns: 44px 1fr; gap: 7px 10px; align-items: center; margin: 12px 0 6px; padding: 12px 14px; border-radius: 14px; background: var(--card); font-size: 14px; }
+.bi[hidden] { display: none; }
+.bi dt { color: var(--muted); font-weight: 600; font-size: 13px; }
+.bi dd { margin: 0; color: var(--ink); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.bi-ar { display: inline-block; background: #1F3A6E; color: #fff; border-radius: 999px; padding: 1px 10px; font-size: 13px; }
+.bi-nu { border: 0; background: none; padding: 0; display: inline-flex; cursor: pointer; }
+.bi-nu svg { width: 22px; height: 22px; }
+.bi-tb { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #2F7A45; color: #fff; font-size: 11.5px; font-weight: 800; }
+.sib-k { margin-right: 12px; display: inline-flex; align-items: center; gap: 5px; }
+.sib-n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: #2F7A45; color: #fff; font-style: normal; font-size: 12px; font-weight: 800; }
+.sib-n.fo { background: #C89B3C; }
+.bi-und { color: var(--muted); font-weight: 700; }
+.bi-find, .bi-put { display: inline-block; border: 1px solid #B3C5E6; border-radius: 999px; padding: 2px 10px; background: #DFE8F7; color: #1F3A6E; font: inherit; font-size: 12.5px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.bi-put { background: transparent; border-color: rgba(0, 0, 0, .15); color: var(--ink); }
+.s-avg { display: flex; align-items: center; gap: 5px; margin: 4px 0 0; font-size: 13px; }
+.s-avg[hidden] { display: none; }
+.s-avg b { font-size: 13.5px; }
+.s-avg small { color: var(--muted); }
+/* v243: 읽는 중 → 진도 막대 */
+.s-mine.prog { display: flex; align-items: center; gap: 10px; background: none; padding: 4px 2px; }
+.sm-bar { flex: 1; height: 10px; border-radius: 999px; background: #E3E6DC; overflow: hidden; }
+.sm-bar i { display: block; height: 100%; border-radius: 999px; background: #9DBE10; }
+.sm-bar.fo i { background: #C89B3C; }
+.sm-t { flex: none; font-size: 13px; font-weight: 600; color: var(--muted); }
+.sm-t b { color: var(--ink); font-weight: 800; margin-right: 2px; }
+/* v243: 〈시리즈〉 이름 줄 — 누르면 같은 시리즈 책이 펼쳐져요 */
+.s-ser { display: block; margin: 2px 0 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.s-ser[hidden] { display: none; }
+.s-ser b { font-weight: 700; color: var(--forest, #2F4F3A); text-decoration: underline; text-underline-offset: 3px; }
+.s-ser .s-ser-go { display: inline-block; color: var(--muted); transition: transform .15s; }
+.s-ser.on .s-ser-go { transform: rotate(90deg); }
+/* v243: 상세보기도 책 정보 창과 같은 모양 */
+#bookPage #bpBft, #bookPage #bpLv, #bookPage #bpAr, #bookPage #bpArEd, #bookPage #bpArFind, #bookPage #bpEra { display: none !important; }
+#bookPage #bpArRow:has(#bpArForm[hidden]) { display: none !important; }
+#bookPage #bpSer:not([hidden]) { display: block; margin: 0 0 4px; padding: 0; background: none; font-size: 13.5px; color: var(--muted); cursor: pointer; }
+#bookPage #bpSer b { color: var(--forest, #2F4F3A); text-decoration: underline; text-underline-offset: 3px; }
+.bp-bi { margin: 10px 0 0; box-shadow: var(--raise-s); }
+.bp-mine { margin: 10px 2px 0; }
+.bp-mine .s-sib { margin: 6px 0 0; }
+.bi-lk { border: 0; background: none; padding: 0; font: inherit; color: var(--forest, #2F4F3A); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+#bookPage > .page-in > #bpArCred { margin: 14px 4px 0; justify-content: center; }
+.bp-few { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 0; font-size: 14px; }
+.bp-few small { color: var(--muted); }
+/* v243: AR 적기는 어디서나 같은 한 줄 */
+#bookPage #bpArRow { display: none !important; }
+.bi-edit { display: inline-flex; align-items: center; gap: 6px; }
+.bi-in { width: 76px; font: inherit; font-size: 15px; text-align: center; padding: 5px 6px; border: 1px solid rgba(0, 0, 0, .15); border-radius: 10px; background: #fff; color: var(--ink); }
+.bi-save { border: 0; border-radius: 999px; padding: 4px 12px; background: #1F3A6E; color: #fff; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.v-arshow { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.v-arshow[hidden], .v-ar[hidden] { display: none !important; }
+/* 기록 화면 AR: 파란 상자·설명·웬디북·"AR만 저장" 없이 한 줄 */
+#arRow { display: flex; flex-direction: row; text-align: left; align-items: center; gap: 10px; background: var(--card); border-radius: 14px; padding: 8px 14px; }
+#arRow[hidden] { display: none; }
+#arRow > span { color: var(--muted); font-weight: 600; font-size: 13px; width: 32px; flex: none; }
+#arRow .ar-row { gap: 8px; }
+#arRow .ar-row input { width: 86px; font-size: 16px; padding: 7px 6px; }
+#arRow #rArSave, #arRow .ar-say, #arRow .r-wendy { display: none !important; }
+#arRow .ar-find { border: 1px solid #B3C5E6; border-radius: 999px; padding: 4px 10px; background: #DFE8F7; color: #1F3A6E; font-size: 12.5px; font-weight: 700; text-decoration: none; }
+/* 기록 보기 AR도 다른 줄처럼 (파란 바탕 없이) */
+#vArT { background: none; color: var(--muted); font-weight: 600; padding: 0; margin: 0; }
+#vArD { background: none; padding: 0; margin: 0; }
+#vArD .v-ar input { width: 76px; font-size: 15px; padding: 5px 6px; }
+#vArD .v-ar .ar-find { display: none; }
+#vArD .v-ar #vArSave { border-radius: 999px; padding: 4px 12px; background: #1F3A6E; color: #fff; }

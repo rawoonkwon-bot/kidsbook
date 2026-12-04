@@ -273,22 +273,26 @@
         <div>
           <h3 id="sTitle"></h3>
           <p id="sAuthor"></p>
-          <p class="tag-row" id="sMid" hidden></p>
           <p id="sPages"></p>
+          <button type="button" class="s-ser" id="sSerBtn" hidden></button>
+          <p class="s-avg" id="sAvg" hidden></p>
           <p class="bft-line" id="sBft" hidden></p>
           <p class="bft-line" id="sLv" hidden></p>
           <p class="bft-line adm-line" id="sAdm" hidden></p>
           <p class="s-ar" id="sAr" hidden><span class="ar-badge" id="sArB" hidden></span><span class="ar-form" id="sArForm" hidden><input id="sArIn" type="number" inputmode="decimal" step="0.1" min="0.1" max="14.9" placeholder="예: 2.6" aria-label="AR 지수" /><button type="button" class="btn mini" id="sArOk">저장</button></span><span class="ar-cred" id="sArCred" hidden></span></p>
+          <button type="button" class="s-arno" id="sArNo" hidden>AR 아직 없어요 · <b>찾아 적기 ›</b></button>
+          <p class="tag-row" id="sMid" hidden></p>
           <button type="button" class="us-chip" id="sUs" hidden aria-label="미국 학교 추천 도서 · 눌러서 자세히"></button>
         </div>
       </div>
+      <dl class="bi" id="sInfo" hidden></dl>
       <p class="s-desc" id="sDesc"></p>
       <p class="s-mine" id="sMine" hidden></p>
       <p class="s-sib" id="sSib" hidden></p>
       <div class="s-snu" id="sSnu" hidden></div>
       <div class="ser-box" id="sSeries" hidden></div>
       <div class="s-rates" id="sRates" hidden></div>
-      <button type="button" class="sr-more bp-go" id="sPageBtn" hidden>📖 책 페이지 보기 · 친구들 별점과 한줄평 ›</button>
+      <button type="button" class="sr-more bp-go" id="sPageBtn" hidden>상세보기 ›</button>
       <p class="s-note" id="sNote"></p>
       <div class="s-acts" id="sActs"><button type="button" class="ar-edit s-arbtn" id="sArEd" hidden>✏️ AR 적기</button><a class="s-arbtn ar-findb" id="sArFind" target="_blank" rel="noopener" hidden>🔎 AR 찾기 ↗</a><button type="button" class="wish-btn s-wish" id="sWish" hidden></button></div>
       <p class="s-wendy" id="sWendy" hidden>AR 못 찾았나요? <a id="sWendyA" target="_blank" rel="noopener">🛒 웬디북에서 찾아보기 ↗</a></p>
@@ -372,7 +376,7 @@
         <input type="checkbox" id="rDone" hidden /><input type="checkbox" id="rHome" hidden />
       </div>
       <div class="field" id="arRow" hidden>
-        <span>AR 지수 <small>(몰라도 돼요)</small></span>
+        <span>AR</span>
         <div class="ar-row"><input id="rAr" type="number" inputmode="decimal" step="0.1" min="0.1" max="14.9" placeholder="예: 2.6" aria-label="AR 지수" /><button type="button" class="btn mini" id="rArSave">AR만 저장</button><a class="ar-find" id="rArFind" target="_blank" rel="noopener">🔎 AR 찾기 ↗</a></div>
         <p class="ar-say" id="arSay" hidden></p>
         <p class="s-wendy r-wendy" id="rWendy" hidden>AR 못 찾았나요? <a id="rWendyA" target="_blank" rel="noopener">🛒 웬디북에서 찾아보기 ↗</a></p>
@@ -622,14 +626,16 @@
     <div class="page-in bp-in">
       <div class="page-top"><button type="button" class="x-btn" id="bpClose" aria-label="닫기">‹</button><b>책</b><span></span></div>
       <div class="bp-card bp-head"><img id="bpCover" alt="" /><div class="bp-info"><h3 id="bpTitle"></h3><p id="bpMeta"></p><p class="bft-line" id="bpBft" hidden></p><p class="bft-line" id="bpLv" hidden></p><span class="r-ser" id="bpSer" hidden></span><span class="s-ar" id="bpArRow" hidden><span class="ar-badge" id="bpAr" hidden></span><button type="button" class="ar-edit" id="bpArEd">✏️ AR 적기</button><span class="ar-form" id="bpArForm" hidden><input id="bpArIn" type="number" inputmode="decimal" step="0.1" min="0.1" max="14.9" placeholder="예: 2.6" aria-label="AR 지수" /><button type="button" class="btn mini" id="bpArOk">저장</button></span><a class="ar-find" id="bpArFind" target="_blank" rel="noopener" hidden>🔎 AR 찾기 ↗</a></span><p class="ar-cred" id="bpArCred" hidden></p><div class="bp-avg" id="bpAvg"></div></div></div>
+      <dl class="bi bp-bi" id="bpInfo" hidden></dl>
+      <div class="bp-mine" id="bpMine" hidden></div>
       <div class="bp-acts"><button type="button" class="btn dark" id="bpRec">📖 기록하기</button><button type="button" class="wish-btn" id="bpWish" hidden></button></div>
       <div class="bp-card bp-peek" id="bpPeek" hidden></div>
+      <div class="bp-card" id="bpDescBox" hidden><h4>책 소개</h4><p class="bp-desc" id="bpDesc"></p></div>
       <button type="button" class="bp-card ct-bp" id="bpEra" hidden></button>
       <div class="s-snu bp-card" id="bpList" hidden></div>
       <div class="bp-card" id="bpDist"></div>
       <div class="bp-card" id="bpNotes"></div>
       <div class="ser-box" id="bpSeries" hidden></div>
-      <div class="bp-card" id="bpDescBox" hidden><h4>책 소개</h4><p class="bp-desc" id="bpDesc"></p></div>
     </div>
   </dialog>
 
@@ -709,7 +715,7 @@
         <dt>내 생각</dt><dd id="vNote"></dd>
         <dt>책장</dt><dd><div class="seg small v-shelf" id="vShelf" role="radiogroup" aria-label="책장 바꾸기"><button type="button" role="radio" data-shelf="ko">한글책</button><button type="button" role="radio" data-shelf="en">영어책</button><button type="button" role="radio" data-shelf="focus">집중듣기</button></div></dd>
         <dt>분야</dt><dd><select id="vCat" aria-label="분야"></select></dd>
-        <dt id="vArT">AR 지수</dt><dd id="vArD"><div class="v-ar"><input id="vAr" type="number" inputmode="decimal" step="0.1" min="0.1" max="14.9" placeholder="예: 2.6" aria-label="AR 지수" /><button type="button" class="btn mini" id="vArSave">저장</button><a class="ar-find" id="vArFind" target="_blank" rel="noopener">🔎 AR 찾기 ↗</a></div><small class="ar-say" id="vArSay" hidden></small></dd>
+        <dt id="vArT">AR</dt><dd id="vArD"><span class="v-arshow" id="vArShow" hidden></span><div class="v-ar"><input id="vAr" type="number" inputmode="decimal" step="0.1" min="0.1" max="14.9" placeholder="예: 2.6" aria-label="AR 지수" /><button type="button" class="btn mini" id="vArSave">저장</button><a class="ar-find" id="vArFind" target="_blank" rel="noopener">🔎 AR 찾기 ↗</a></div><small class="ar-say" id="vArSay" hidden></small></dd>
       </dl>
       <div class="ser-box" id="vSeriesBox" hidden></div>
       <div class="s-rates v-rates" id="vRates" hidden></div>
