@@ -6318,7 +6318,7 @@ function ctEnLine(b) {
   const e = b && b.en; if (!e) return "";
   const bits = [e[1] != null ? `AR ${Number(e[1]).toFixed(1)}` : "", e[2] ? `${e[2]}L` : ""].filter(Boolean).join(" · ");
   const url = "https://www.aladin.co.kr/search/wsearchresult.aspx?SearchTarget=Foreign&SearchWord=" + encodeURIComponent(e[0]);
-  return `<a class="ct-en" href="${url}" target="_blank" rel="noopener">📖 ${e[3] ? "영어판" : "원서"}: <b>${esc(e[0])}</b>${bits ? ` · ${bits}` : ""} <span class="muted">↗</span></a>`;
+  return `<a class="ct-orig" href="${url}" target="_blank" rel="noopener">📖 ${e[3] ? "영어판" : "원서"}: <b>${esc(e[0])}</b>${bits ? ` · ${bits}` : ""} <span class="muted">↗</span></a>`;
 }
 function paintCt() {
   const { eras, books } = ctData;
