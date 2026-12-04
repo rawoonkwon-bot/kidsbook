@@ -2728,6 +2728,9 @@ body.peek .ed-pill.own { display: none !important; }
 /* v230 BooksForTopics 한 줄: 책 종류 · 우리 나이 */
 .bft-line { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
 .bp-info .bft-line { margin: 0 0 4px; }
+.s-wendy { margin: -2px 0 10px; text-align: center; font-size: 13.5px; color: var(--muted); }
+.s-wendy a { color: #854F0B; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.s-wendy[hidden] { display: none; }
 
 .ct-orig { display:block; margin:10px 0 2px; padding:9px 12px; border-radius:12px; background:var(--soft); font-size:13.5px; color:inherit; text-decoration:none; line-height:1.45; }
 .ct-orig b { font-weight:600; }

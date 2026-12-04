@@ -543,6 +543,7 @@ const arBadge = (p, ar) => {
   const b = p === "s" ? $("sArB") : $("bpAr");
   b.hidden = !ar; if (ar) b.textContent = `AR ${Number(ar).toFixed(1)}`;
   $(p + "ArEd").textContent = ar ? "✏️ 고치기" : "✏️ AR 적기";
+  if (p === "s") $("sWendy").hidden = !!ar || !$("sWendyA").getAttribute("href");
 };
 const arCur = {}; // 지금 열려 있는 책: { s: { isbn, ar }, bp: { isbn, ar } }
 // 누가 찾아 줬는지 · 🙏 (처음 적은 엄마와 관리자만 「고치기」)
@@ -599,10 +600,12 @@ function arEditWire(p, onSaved) {
   $(p + "ArOk").addEventListener("click", save);
   inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); save(); } });
 }
-const sheetArOff = () => { $("sBft").hidden = true; $("sLv").hidden = true; $("sAr").hidden = true; $("sArEd").hidden = true; $("sArCred").hidden = true; $("sArForm").hidden = true; $("sArFind").hidden = true; $("sActs").classList.remove("has-ar"); arCur.s = null; };
+const sheetArOff = () => { $("sAdm").hidden = true; $("sWendy").hidden = true; $("sWendyA").removeAttribute("href"); $("sBft").hidden = true; $("sLv").hidden = true; $("sAr").hidden = true; $("sArEd").hidden = true; $("sArCred").hidden = true; $("sArForm").hidden = true; $("sArFind").hidden = true; $("sActs").classList.remove("has-ar"); arCur.s = null; };
 function sheetAr(isbn, title, authors, myAr) {
+  paintAdm(isbn, title, authors);
   paintBft($("sBft"), title, authors); paintLv($("sLv"), title, authors);
   if (!title || isKoTitle(title)) { sheetArOff(); return; }
+  $("sWendyA").href = wendyUrl(isbn, title);
   $("sArFind").href = arFindUrl(isbn, title, authors); $("sArFind").hidden = false; $("sActs").classList.add("has-ar");
   if (arCur.s?.isbn !== isbn) { arCur.s = { isbn, ar: myAr || null }; $("sArForm").hidden = true; }
   $("sAr").hidden = false; $("sArEd").hidden = !isbn || !!PEEK;
@@ -783,6 +786,29 @@ function paintBft(el, title, authors) {
   const put = () => { const l = bftLine(title, authors); el.hidden = !l; el.textContent = l ? `🎒 ${l}` : ""; };
   el.hidden = true; if (!BFT_LINE_ON || !title || isKoTitle(title)) return;
   if (BFT) put(); else bftLoad().then(put);
+}
+// AR이 없을 때 "웬디북에서 찾아보기" 링크(모든 사용자): ISBN으로 검색, 없으면 제목
+// 관리자만: 스캔 화면에 "모은 작가 있음/없음" 한 줄 (모은 AR 자료 작가 성 authors.js)
+let AU = null, auWait = null;
+const auLoad = () => auWait || (auWait = import("./authors.js").then((m) => { AU = m.AU; }).catch(() => {}));
+const wendyUrl = (isbn, title) => "https://www.wendybook.com/search/result?term=" + encodeURIComponent(isbn || String(title || "").replace(/\s*\([^)]*\)\s*$/, ""));
+function auLine(authors) {
+  const raw = Array.isArray(authors) ? authors.join(", ") : String(authors || "");
+  const s = raw.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (!/[a-z]/.test(s)) return raw.trim() ? "👤 작가 이름이 한글이라 확인 못 해요" : "";
+  const hits = [];
+  for (const one of s.split(/,|\/|&|\band\b/)) {
+    const p = one.replace(/[^a-z' -]/g, " ").split(/\s+/).filter((x) => x && !["jr", "sr", "ii", "iii"].includes(x));
+    const ln = (p[p.length - 1] || "").replace(/'/g, ""); if (ln.length < 2) continue;
+    if (AU[ln] && !hits.some((h) => h[0] === ln)) hits.push([ln, AU[ln]]);
+  }
+  return hits.length ? "👤 모은 작가: 있음 · " + hits.map(([l, n]) => `${l[0].toUpperCase() + l.slice(1)} ${n}권`).join(", ") : "👤 모은 작가: 없음";
+}
+function paintAdm(isbn, title, authors) {
+  const el = $("sAdm"); if (!el) return;
+  el.hidden = true; if (!sync.amAdmin() || PEEK || !authors) return;
+  const put = () => { const l = AU ? auLine(authors) : ""; el.hidden = !l; el.textContent = l; };
+  if (AU) put(); else auLoad().then(put);
 }
 // 책 수준 한 줄(렉사일·우리 단계): AR이 없는 성인책·고전 원서용. 나중에 빼려면 LV_LINE_ON = false
 const LV_LINE_ON = true;
