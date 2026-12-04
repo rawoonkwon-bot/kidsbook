@@ -5609,42 +5609,69 @@ $("wsCodeForm").addEventListener("submit", (e) => {
   wsShow([code], true);
 });
 
-// ---------- 🔔 새 댓글 알림 (홈 위 종에 N만, 누르면 목록) ----------
+// ---------- 🔔 새 댓글 알림 (홈 위 종에 안 읽은 개수, 누르면 목록) ----------
+// v241: 목록을 열기만 해서는 안 꺼져요. 알림 하나를 눌러 들어가야 그것만 읽음, "모두 읽음"은 한꺼번에
 const seenKey = () => "kbc-alert-seen-" + sync.myId();
-let alerts = [];
+const readKey = () => "kbc-alert-read-" + sync.myId();
+const alKey = (a) => `${a.src}|${a.ref}|${a.created_at}`;
+let alerts = [], alSeen = 0, alRead = new Set();
+const alNew = (a) => Date.parse(a.created_at) > alSeen && !alRead.has(alKey(a));
+function paintBell() {
+  const n = alerts.filter(alNew).length;
+  $("bellN").hidden = !n; $("bellN").textContent = n > 9 ? "9+" : String(n);
+}
+function saveAlRead() {
+  // 기준 시각보다 옛것·목록에 없는 것은 정리해서 작게 둬요
+  const live = new Set(alerts.filter((a) => Date.parse(a.created_at) > alSeen).map(alKey));
+  alRead = new Set([...alRead].filter((k) => live.has(k)));
+  const arr = [...alRead];
+  localStorage.setItem(readKey(), JSON.stringify(arr)); sync.markAlertRead(arr);
+}
 async function checkAlerts() {
   $("bellBtn").hidden = !sync.myId();
   if (!sync.myId()) return;
   try {
     sync.myFollowers().then((ids) => { followers = new Set(ids); }).catch(() => {});
-    const [list, srv] = await Promise.all([sync.myAlerts(Date.now() - 30 * 864e5), sync.alertSeen().catch(() => 0)]);
+    const [list, srv, srvRead] = await Promise.all([sync.myAlerts(Date.now() - 30 * 864e5), sync.alertSeen().catch(() => 0), sync.alertRead().catch(() => [])]);
     alerts = list;
     // 다른 기기(휴대폰·컴퓨터)에서 이미 봤으면 여기서도 본 것으로
-    const seen = Math.max(Number(localStorage.getItem(seenKey()) || 0), srv);
-    localStorage.setItem(seenKey(), String(seen));
-    $("bellN").hidden = !alerts.some((a) => Date.parse(a.created_at) > seen);
+    alSeen = Math.max(Number(localStorage.getItem(seenKey()) || 0), srv);
+    localStorage.setItem(seenKey(), String(alSeen));
+    let loc = []; try { loc = JSON.parse(localStorage.getItem(readKey()) || "[]"); } catch { /* 비었어요 */ }
+    alRead = new Set([...loc, ...srvRead]);
+    paintBell();
+    if ($("alertPage").open) paintAlerts();
   } catch { /* 조용히 넘어가요 */ }
 }
-$("bellBtn").addEventListener("click", async () => {
-  $("alList").innerHTML = `<li class="muted">불러오는 중…</li>`;
-  $("alertPage").showModal();
-  await checkAlerts();
-  if (!followsLoaded && alerts.some((a) => a.src === "follow")) { try { follows = new Map((await sync.myFollows()).map((m) => [m.user_id, m])); followsLoaded = true; } catch { /* 버튼만 안 맞음 */ } }
-  const seen = Number(localStorage.getItem(seenKey()) || 0);
-  $("alList").innerHTML = alerts.map((a) => `<li><button type="button" class="al-row${Date.parse(a.created_at) > seen ? " new" : ""}" data-src="${a.src}" data-ref="${esc(a.ref)}">
+function paintAlerts() {
+  const nNew = alerts.filter(alNew).length;
+  $("alAll").hidden = !nNew;
+  $("alList").innerHTML = alerts.map((a) => `<li><button type="button" class="al-row${alNew(a) ? " new" : " read"}" data-src="${a.src}" data-ref="${esc(a.ref)}" data-k="${esc(alKey(a))}">
       <span class="al-ic">${ico({ blog: "notebook", guest: "book", cheer: "thumb-up", rcmt: "message-circle", follow: "heart", arty: "thumb-up" }[a.src] || "message-circle")}</span>
       <span class="al-tx"><span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 ${a.src === "follow" ? "나를 이웃으로 추가했어요" : a.src === "arty" ? "내가 찾아 적은 AR에 🙏를" : a.src === "guest" ? (a.reply ? "방명록에 답글을" : "내 방명록에 글을") : a.src === "cheer" ? "책 기록에 응원을" : a.src === "rcmt" ? (a.reply ? "같이 댓글 단 기록에 댓글을" : "내 기록에 댓글을") : a.reply ? "내 댓글에 답글을" : `내 ${a.src === "blog" ? "블로그 글" : "글"}에 댓글을`} ${a.src === "follow" ? "" : a.src === "cheer" || a.src === "arty" ? "보냈어요" : "남겼어요"}</span>
         <small>${a.title ? `「${esc(a.title)}」 · ` : ""}${ago(a.created_at)}</small>${a.body ? `<em>${esc(a.body.length > 60 ? a.body.slice(0, 60) + "…" : a.body)}</em>` : ""}</span></button>${a.src === "follow" ? `<button type="button" class="al-fb${follows.has(a.ref) ? " on" : ""}" data-fb="${esc(a.ref)}" data-n="${esc(a.nick || "")}"${follows.has(a.ref) ? " disabled" : ""}>${follows.has(a.ref) ? "♥ 서로 이웃" : "＋ 서로 이웃 추가"}</button>` : ""}</li>`).join("")
     || `<li class="muted">최근 30일 동안 새 소식이 없어요</li>`;
+}
+$("bellBtn").addEventListener("click", async () => {
+  $("alList").innerHTML = `<li class="muted">불러오는 중…</li>`; $("alAll").hidden = true;
+  $("alertPage").showModal();
+  await checkAlerts();
+  if (!followsLoaded && alerts.some((a) => a.src === "follow")) { try { follows = new Map((await sync.myFollows()).map((m) => [m.user_id, m])); followsLoaded = true; } catch { /* 버튼만 안 맞음 */ } }
+  paintAlerts();
+});
+$("alAll").addEventListener("click", () => {
   const now = Date.now();
-  localStorage.setItem(seenKey(), String(now)); sync.markAlertSeen(now);
-  $("bellN").hidden = true;
+  alSeen = now; alRead = new Set();
+  localStorage.setItem(seenKey(), String(now)); sync.markAlertSeen(now); saveAlRead();
+  paintBell(); paintAlerts();
 });
 $("alClose").addEventListener("click", () => $("alertPage").close());
 $("alList").addEventListener("click", async (e) => {
   // 나를 이웃으로 추가한 사람 → 나도 추가하면 서로 이웃
   const fb = e.target.closest("[data-fb]");
   if (fb) {
+    const k = fb.previousElementSibling?.dataset.k;
+    if (k && !alRead.has(k)) { alRead.add(k); saveAlRead(); paintBell(); fb.previousElementSibling.classList.replace("new", "read"); }
     fb.disabled = true;
     try {
       await sync.setFollow(fb.dataset.fb, true);
@@ -5655,6 +5682,7 @@ $("alList").addEventListener("click", async (e) => {
     return;
   }
   const b = e.target.closest("[data-ref]"); if (!b) return;
+  if (b.dataset.k && !alRead.has(b.dataset.k)) { alRead.add(b.dataset.k); saveAlRead(); paintBell(); }
   $("alertPage").close();
   const { src, ref } = b.dataset;
   if (src === "blog") openBlogPost(ref);

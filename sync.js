@@ -853,6 +853,15 @@ export async function alertSeen() {
 export async function markAlertSeen(t = Date.now()) {
   try { const c = await client(); await c.from("profiles").update({ alert_seen: new Date(t).toISOString() }).eq("user_id", user.id); } catch { /* 다음에 */ }
 }
+// 알림 하나씩 읽음 (v241): 눌러 본 알림 표시 — 기기끼리 같이 쓰게 계정에 저장
+export async function alertRead() {
+  const c = await client();
+  const { data } = await c.from("profiles").select("alert_read").eq("user_id", user.id).maybeSingle();
+  return Array.isArray(data?.alert_read) ? data.alert_read : [];
+}
+export async function markAlertRead(keys) {
+  try { const c = await client(); await c.from("profiles").update({ alert_read: keys }).eq("user_id", user.id); } catch { /* 다음에 */ }
+}
 export async function myAlerts(since) {
   const c = await client();
   const { data, error } = await c.rpc("my_alerts", { since: new Date(since).toISOString() });
