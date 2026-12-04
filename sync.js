@@ -909,6 +909,11 @@ export const adminDelete = (k, tid) => rpc("admin_delete", { k, tid });
 export const adminDismiss = (k, tid) => rpc("admin_dismiss", { k, tid });
 export const adminDeleteAll = (uid) => rpc("admin_delete_all", { uid });
 export const adminSetBan = (uid, on_) => rpc("admin_set_ban", { uid, on_ });
+export const adminDeleteUser = (uid, confirm) => rpc("admin_delete_user", { uid, confirm }); // 회원 내보내기 (v238)
+// "AR이 다른가요? 알려 주기" (v238)
+export const sendArRequest = (isbn, title, cur, ar, src) => rpc("send_ar_request", { p_isbn: isbn, p_title: title || "", p_cur: cur, p_ar: ar, p_src: src || "" });
+export const adminArRequests = () => rpc("admin_ar_requests");
+export const adminArResolve = (id, apply) => rpc("admin_ar_resolve", { p_id: id, p_apply: !!apply });
 export const isBanErr = (e) => /banned/.test(e?.message || "");
 
 // ---------- 엄마 얼굴 사진 (작게 줄여서 avatars 버킷의 내 폴더에) ----------

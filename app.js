@@ -551,14 +551,47 @@ const arMetaCache = new Map();
 const arCredHtml = (m, isbn) => !m?.by && !m?.by_me ? "" : `<span>${m.by_me ? "내가 찾아 적었어요" : `${esc(m.by)}님이 찾아 주셨어요`}</span>${m.by_me
   ? (m.n ? `<span class="ar-ty ro">🙏 ${m.n}</span>` : "")
   : `<button type="button" class="ar-ty${m.mine ? " on" : ""}" data-arty="${esc(isbn)}" aria-pressed="${!!m.mine}" aria-label="고마워요">🙏 ${m.n || ""}</button>`}`;
+// AR이 이미 보이는 책 (v238): 회원이 적은 값·참고값이 있으면 관리자·처음 적은 사람 말고는 찾기·적기를 숨기고 "알려 주기"만
+const arRepBtn = (p) => `<button type="button" class="ar-rep" data-arrep="${p}">AR이 다른가요? 알려 주기</button>`;
 function arCredPaint(p, isbn, m) {
   const el = $(p + "ArCred"); if (!el) return;
   if (arCur[p]?.isbn !== isbn) return;
-  const has = m && m.ar != null;
-  el.innerHTML = has ? arCredHtml(m, isbn) : ""; el.hidden = !has || !el.innerHTML;
-  if (has && !m.can_edit && $(p + "ArForm").hidden) $(p + "ArEd").hidden = true;
+  if (m !== undefined) arCur[p].meta = m;
+  m = arCur[p].meta;
+  const has = m && m.ar != null, ref = !has && !!arCur[p].ref && arCur[p].ar != null, adm = sync.amAdmin();
+  const lock = (has && !m.can_edit && !adm) || (ref && !adm);
+  const rep = lock && !PEEK && !!sync.myId() && !m?.by_me;
+  el.innerHTML = has ? arCredHtml(m, isbn) + (rep ? arRepBtn(p) : "") : ref ? `<span>Bookshare·AR BookFinder 참고값</span>${rep ? arRepBtn(p) : ""}` : "";
+  el.hidden = !el.innerHTML;
+  if (lock && $(p + "ArForm").hidden) $(p + "ArEd").hidden = true;
+  if (lock) $(p + "ArFind").hidden = true;
+  if (p === "s") $("sActs").classList.toggle("has-ar", !lock);
   if (has) { arCur[p].ar = Number(m.ar); arBadge(p, Number(m.ar)); }
 }
+// "AR이 다른가요?" 칸
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-arrep]"); if (!b) return;
+  const p = b.dataset.arrep, cur = arCur[p]; if (!cur?.isbn) return;
+  let f = $(p + "ArRepF");
+  if (f) { f.remove(); return; }
+  f = document.createElement("div"); f.className = "ar-repf"; f.id = p + "ArRepF";
+  f.innerHTML = `<b>AR이 다른가요?</b><div class="row"><input class="n" type="number" inputmode="decimal" step="0.1" min="0.1" max="14.9" placeholder="예: 4.8" aria-label="맞는 AR" /><input class="src" maxlength="80" placeholder="어디서 봤나요? (선택) 예: 책 뒤표지" aria-label="어디서 봤나요" /></div>
+    <small>관리자가 확인한 뒤 고쳐요. 보낸 사람 이름은 다른 회원에게 보이지 않아요.</small><div class="acts"><button type="button" class="btn mini ghost" data-x>닫기</button><button type="button" class="btn mini" data-go>보내기</button></div>`;
+  const at = p === "s" ? $("sMine") : $("bpArCred").nextSibling;
+  at.parentNode.insertBefore(f, at);
+  f.querySelector("[data-x]").onclick = () => f.remove();
+  f.querySelector("[data-go]").onclick = async () => {
+    const ar = arNum(f.querySelector(".n").value.trim());
+    if (!ar) { toast("맞는 AR 숫자를 적어 주세요 (예: 4.8)"); return; }
+    const title = p === "s" ? $("sTitle").textContent : $("bpTitle").textContent;
+    try {
+      const r = await sync.sendArRequest(cur.isbn, title, cur.ar ?? null, ar, f.querySelector(".src").value);
+      if (r === "banned") { toast("지금은 보낼 수 없어요"); return; }
+      toast("보냈어요. 관리자가 확인하고 고칠게요 🙏"); f.remove();
+    } catch { toast("보내지 못했어요. 잠시 뒤 다시 해 주세요"); }
+  };
+  f.querySelector(".n").focus();
+});
 async function arCredit(p, isbn, fresh = false) {
   const el = $(p + "ArCred"); if (el && arCur[p]?.isbn !== isbn) { el.hidden = true; el.innerHTML = ""; }
   if (!isbn) return;
@@ -609,8 +642,9 @@ function sheetAr(isbn, title, authors, myAr) {
   $("sArFind").href = arFindUrl(isbn, title, authors); $("sArFind").hidden = false; $("sActs").classList.add("has-ar");
   if (arCur.s?.isbn !== isbn) { arCur.s = { isbn, ar: myAr || null }; $("sArForm").hidden = true; }
   $("sAr").hidden = false; $("sArEd").hidden = !isbn || !!PEEK;
-  if (!arCur.s.ar && !myAr) { const rf = arRef(title, authors); if (rf) arCur.s.ar = rf; }
+  if (!arCur.s.ar && !myAr) { const rf = arRef(title, authors); if (rf) { arCur.s.ar = rf; arCur.s.ref = true; } }
   arBadge("s", arCur.s.ar || myAr);
+  $("sArRepF")?.remove(); if (isbn) arCredPaint("s", isbn, arMetaCache.get(isbn)); // 참고값이면 기다리지 않고 바로 숨김
   if (isbn && !myAr) sync.bookAr(isbn).then((ar) => { if (sheet?.isbn === isbn && ar != null && arCur.s?.isbn === isbn) { arCur.s.ar = ar; arBadge("s", ar); } });
   if (isbn) arCredit("s", isbn);
 }
@@ -1503,12 +1537,14 @@ function bpPaintHead() {
   // AR 지수: 영어 제목 책만 (회원이 적은 값, 없으면 내 기록에 적은 값)
   const en = !!title && title !== "책 정보" && !isKoTitle(title);
   const myAr = !PEEK && bpNow.isbn ? (recsOf(bpNow.isbn).read?.ar || recsOf(bpNow.isbn).fo?.ar) : null;
-  const ar = bpNow.ar ?? myAr ?? r?.ar ?? (en ? arRef(title, au) : null) ?? null;
+  const own = bpNow.ar ?? myAr ?? r?.ar ?? null, refV = own == null && en ? arRef(title, au) : null;
+  const ar = own ?? refV ?? null;
   $("bpArRow").hidden = !en; $("bpArEd").hidden = !bpNow.isbn || !$("bpArForm").hidden;
   if (arCur.bp?.isbn !== bpNow.isbn) $("bpArCred").hidden = true;
-  arCur.bp = { isbn: bpNow.isbn, ar }; arBadge("bp", ar);
-  if (en && bpNow.isbn) arCredit("bp", bpNow.isbn); else $("bpArCred").hidden = true;
+  arCur.bp = { isbn: bpNow.isbn, ar, ref: refV != null }; arBadge("bp", ar);
   $("bpArFind").hidden = !en; if (en) $("bpArFind").href = arFindUrl(bpNow.isbn, title, au);
+  $("bpArRepF")?.remove();
+  if (en && bpNow.isbn) { arCredPaint("bp", bpNow.isbn, arMetaCache.get(bpNow.isbn)); arCredit("bp", bpNow.isbn); } else $("bpArCred").hidden = true;
   const desc = b.description || r?.description || "";
   $("bpDescBox").hidden = !desc; $("bpDesc").textContent = desc; $("bpDesc").classList.remove("open");
 }
@@ -6054,8 +6090,29 @@ async function openAdmin() {
     $("admRep").hidden = !reps.length;
     $("admRep").innerHTML = `🚨 신고된 글 <b>${reps.length}개</b> 확인하기 ›`;
     paintAdmList();
+    paintArReq();
   } catch { $("admList").innerHTML = `<li class="muted">불러오지 못했어요. 관리자만 볼 수 있어요.</li>`; }
 }
+// AR 고쳐 달라는 요청 (v238)
+async function paintArReq() {
+  const box = $("admArReq");
+  try {
+    const q = await sync.adminArRequests();
+    box.hidden = !q.length;
+    box.innerHTML = `<details${q.length ? " open" : ""}><summary>🔎 AR 고쳐 달라는 요청 <b>${q.length}개</b></summary><ul>${q.map((x) => `<li data-arq="${esc(x.id)}">
+      <div><b>${esc(x.title || x.isbn)}</b><small>지금 AR ${x.now_ar ?? x.cur_ar ?? "-"} → <em>${x.ar}</em>${x.src ? ` · ${esc(x.src)}` : ""} · ${esc(x.nick || "(별명 없음)")} · ${ago(x.created_at)}</small></div>
+      <span><button type="button" class="btn mini" data-arqa="1">이 값으로 고치기</button><button type="button" class="btn mini ghost" data-arqa="0">그대로 두기</button></span></li>`).join("")}</ul></details>`;
+  } catch { box.hidden = true; }
+}
+$("admArReq").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-arqa]"); if (!b) return;
+  const li = b.closest("[data-arq]"); b.disabled = true;
+  try {
+    const r = await sync.adminArResolve(li.dataset.arq, b.dataset.arqa === "1");
+    toast(b.dataset.arqa === "1" ? (r === "ok" || r === "same" ? "AR을 고쳤어요" : "고치지 못했어요") : "그대로 두었어요");
+    arMetaCache.clear(); paintArReq();
+  } catch { toast("처리하지 못했어요"); b.disabled = false; }
+});
 // 최근 7일 활용도 · 골라 보기 칩
 const ACT_K = [["books", "📖", "책"], ["pf_days", "📅", "포트폴리오", "일"], ["blogs", "✍️", "블로그"], ["posts", "📝", "게시판"], ["cmts", "💬", "댓글"], ["guest", "📒", "방명록"], ["likes", "❤️", "하트"], ["ar", "🔎", "AR"]];
 const ACT_F = [["", "전체"], ["books", "책 기록"], ["pf_days", "포트폴리오"], ["write", "블로그·게시판"], ["ar", "AR 적어 준 회원"], ["none", "활동 없음"]];
@@ -6133,7 +6190,8 @@ async function openAdmUser(uid) {
     <small>가입 ${admDay(m.joined)} · 마지막 로그인 ${admDay(m.last_sign_in)} · 아이 ${m.kids}명 · 책 ${m.books}권 · ${m.is_public ? "책장 공개" : `<i class="lk">${ico("lock")}</i>나만 보기`}</small></div>`;
   $("auActs").innerHTML = [m.is_public ? `<button type="button" data-act="shelf">${ico("bookshelf")}책장 보기</button>` : "",
     me ? "" : `<button type="button" data-act="ban" class="${m.banned ? "on" : ""}">${ico("hand-stop")}${m.banned ? "글쓰기 막힘 · 풀기" : "글쓰기 막기"}</button>`,
-    me ? "" : `<button type="button" data-act="wipe" class="del">${ico("trash")}쓴 글 전부 지우기</button>`].join("");
+    me ? "" : `<button type="button" data-act="wipe" class="del">${ico("trash")}쓴 글 전부 지우기</button>`,
+    me ? "" : `<button type="button" data-act="kick" class="del">${ico("user-x")}회원 내보내기 (계정 지우기)</button>`].join("");
   $("auList").innerHTML = `<li class="muted">불러오는 중…</li>`;
   $("auTl").innerHTML = `<li class="muted">불러오는 중…</li>`;
   if (!$("admUserPage").open) $("admUserPage").showModal();
@@ -6167,6 +6225,18 @@ $("auActs").addEventListener("click", async (e) => {
     if (!confirm(`${m.nick || "이 회원"}님이 쓴 게시판 글·블로그 글·댓글을 전부 지울까요?\n되돌릴 수 없어요.`)) return;
     if (!confirm("정말 전부 지울까요? 한 번 더 확인해요.")) return;
     try { const n = await sync.adminDeleteAll(m.user_id); toast(`${n || 0}개를 지웠어요`); boardLoaded = ""; openAdmUser(m.user_id); } catch { toast("지우지 못했어요"); }
+  }
+  // 회원 내보내기 (v238): 계정과 기록·글·댓글을 모두 지움 · 별명(없으면 이메일)을 똑같이 적어야 실행
+  if (b.dataset.act === "kick") {
+    const key = m.nick || m.email || "";
+    const typed = prompt(`${m.nick || m.email}님을 내보낼까요?\n계정과 독서 기록·글·댓글·방명록이 모두 지워지고 되돌릴 수 없어요.\n(이 회원이 적은 AR 값은 남아요)\n\n지우려면 ${m.nick ? "별명" : "이메일"}을 똑같이 적어 주세요: ${key}`);
+    if (typed == null) return;
+    if (typed.trim() !== key && typed.trim().toLowerCase() !== String(m.email || "").toLowerCase()) { toast("적은 이름이 달라서 지우지 않았어요"); return; }
+    try {
+      await sync.adminDeleteUser(m.user_id, typed.trim());
+      admMembers = admMembers.filter((x) => x.user_id !== m.user_id); admUser = null; boardLoaded = "";
+      toast(`${m.nick || m.email}님을 내보냈어요`); $("admUserPage").close(); openAdmin();
+    } catch (err) { toast(/admin/.test(err?.message || "") ? "관리자는 내보낼 수 없어요" : "내보내지 못했어요"); }
   }
 });
 
