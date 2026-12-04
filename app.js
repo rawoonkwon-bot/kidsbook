@@ -633,6 +633,32 @@ function arEditWire(p, onSaved) {
   $(p + "ArOk").addEventListener("click", save);
   inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); save(); } });
 }
+// 영어책 소개 (v240): 책 정보에 소개가 없을 때만, 그 책 한 권을 Open Library → Google Books 순서로 받아 오고 저장
+const enDescMem = new Map();
+const cleanDesc = (t) => String(t || "").replace(/<[^>]+>/g, " ").replace(/\(\[[^\]]*\]\[\d+\]\)/g, "").replace(/\[([^\]]+)\]\[\d+\]/g, "$1")
+  .split(/\n-{3,}|\n\s*\[\d+\]:/)[0].replace(/\s+/g, " ").trim();
+async function enDesc(isbn, title) {
+  if (!/^\d{13}$/.test(isbn || "") || !title || isKoTitle(title)) return "";
+  if (enDescMem.has(isbn)) return enDescMem.get(isbn);
+  const p = (async () => {
+    const saved = await sync.bookDesc(isbn); if (saved) return saved;
+    let d = "", src = "";
+    try {
+      const ed = await (await fetch(`https://openlibrary.org/isbn/${isbn}.json`)).json();
+      let v = ed.description;
+      if (!v && ed.works?.[0]?.key) v = (await (await fetch(`https://openlibrary.org${ed.works[0].key}.json`)).json()).description;
+      d = cleanDesc(typeof v === "string" ? v : v?.value); src = "openlibrary";
+    } catch { /* 다음으로 */ }
+    if (d.length < 40) {
+      try { const g = await (await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}&fields=items(volumeInfo/description)`)).json(); d = cleanDesc(g.items?.[0]?.volumeInfo?.description); src = "googlebooks"; } catch { d = ""; }
+    }
+    if (d.length < 40) return "";
+    sync.saveBookDesc(isbn, d, src);
+    return d;
+  })();
+  enDescMem.set(isbn, p);
+  return p;
+}
 const sheetArOff = () => { $("sAdm").hidden = true; $("sWendy").hidden = true; $("sWendyA").removeAttribute("href"); $("sBft").hidden = true; $("sLv").hidden = true; $("sAr").hidden = true; $("sArEd").hidden = true; $("sArCred").hidden = true; $("sArForm").hidden = true; $("sArFind").hidden = true; $("sActs").classList.remove("has-ar"); arCur.s = null; };
 function sheetAr(isbn, title, authors, myAr) {
   paintAdm(isbn, title, authors);
@@ -732,6 +758,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   sheetAr(isbn, ex0?.title || b.title, ex0?.authors || (b.authors || []).join(", "), ex0?.ar);
   setImg($("sCover"), ex0?.cover || b.cover);
   $("sDesc").textContent = b.description || ex0?.description || "";
+  if (!$("sDesc").textContent) enDesc(isbn, ex0?.title || b.title).then((d) => { if (d && sheet?.isbn === isbn && !$("sDesc").textContent) $("sDesc").textContent = d; });
   if (!PEEK) paintSeries($("sSeries"), ex0?.series || b.series, isbn, ex0?.title || b.title);
   if (!PEEK && !(ex0?.series || b.series)) sheetSerGuess(isbn, ex0?.title || b.title, b.description || ex0?.description || "");
   if (existing) {
@@ -1554,6 +1581,7 @@ function bpPaintHead() {
   if (en && bpNow.isbn) { arCredPaint("bp", bpNow.isbn, arMetaCache.get(bpNow.isbn)); arCredit("bp", bpNow.isbn); } else $("bpArCred").hidden = true;
   const desc = b.description || r?.description || "";
   $("bpDescBox").hidden = !desc; $("bpDesc").textContent = desc; $("bpDesc").classList.remove("open");
+  if (!desc && en && bpNow.isbn) { const want = bpNow.isbn; enDesc(want, title).then((d) => { if (d && bpNow?.isbn === want && !$("bpDesc").textContent) { $("bpDesc").textContent = d; $("bpDescBox").hidden = false; } }); }
 }
 async function openBookPage(isbn, opts = {}) {
   const tok = {};

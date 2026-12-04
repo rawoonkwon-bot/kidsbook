@@ -370,6 +370,15 @@ export async function sharePages(b) {
     p_publisher: (b.publisher || "").slice(0, 100), p_cover: /^https:\/\//.test(b.cover || "") ? b.cover.slice(0, 500) : "", p_pages: b.pages });
 }
 // AR 지수: 회원이 적은 값 (가장 최근에 적은 값 하나)
+// 영어책 소개 (v240): 저장해 둔 소개 읽기·처음 받은 소개 저장
+export async function bookDesc(isbn) {
+  if (!/^\d{13}$/.test(isbn || "")) return null;
+  try { const c = await client(); const { data } = await c.from("book_desc").select("description").eq("isbn", isbn).maybeSingle(); return data?.description || null; } catch { return null; }
+}
+export async function saveBookDesc(isbn, desc, src) {
+  if (!user) return;
+  try { const c = await client(); await c.rpc("save_book_desc", { p_isbn: isbn, p_desc: desc, p_src: src }); } catch { /* 저장 못 해도 화면엔 보임 */ }
+}
 export async function bookAr(isbn) {
   if (!/^\d{13}$/.test(isbn || "")) return null;
   try { const c = await client(); const { data } = await c.from("book_ar").select("ar").eq("isbn", isbn).maybeSingle(); return data ? Number(data.ar) : null; } catch { return null; }
