@@ -148,6 +148,14 @@
         <button type="button" class="btn dark" id="diAdd">＋ 이 날 기록 더하기</button>
       </section>
       </div>
+      <details class="yrt" id="yearTable">
+        <summary><span class="yrt-ic" data-ico="chart-bar"></span>1년 기록표<small>하루 평균</small></summary>
+        <div class="yrt-body">
+          <div class="yrt-top"><button type="button" id="ytPrev" aria-label="이전 해">‹</button><b id="ytYear"></b><button type="button" id="ytNext" aria-label="다음 해">›</button></div>
+          <div class="yrt-q" id="ytQ" role="radiogroup" aria-label="기간 고르기"></div>
+          <table><thead><tr id="ytHead"></tr></thead><tbody id="ytBody"></tbody></table>
+        </div>
+      </details>
     </section>
 
     <!-- ===== 소식 (통계) ===== -->
@@ -392,6 +400,7 @@
         <span>AR 지수 <small>(몰라도 돼요)</small></span>
         <div class="ar-row"><input id="rAr" type="number" inputmode="decimal" step="0.1" min="0.1" max="14.9" placeholder="예: 2.6" aria-label="AR 지수" /><button type="button" class="btn mini" id="rArSave">AR만 저장</button><a class="ar-find" id="rArFind" target="_blank" rel="noopener">🔎 AR 찾기 ↗</a></div>
         <p class="ar-say" id="arSay" hidden></p>
+        <p class="s-wendy r-wendy" id="rWendy" hidden>AR 못 찾았나요? <a id="rWendyA" target="_blank" rel="noopener">🛒 웬디북에서 찾아보기 ↗</a></p>
       </div>
       <div class="field">
         <span>책 상태</span>

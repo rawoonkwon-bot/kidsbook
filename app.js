@@ -638,7 +638,7 @@ function sheetAr(isbn, title, authors, myAr) {
   paintAdm(isbn, title, authors);
   paintBft($("sBft"), title, authors); paintLv($("sLv"), title, authors);
   if (!title || isKoTitle(title)) { sheetArOff(); return; }
-  $("sWendyA").href = wendyUrl(isbn, title);
+  $("sWendyA").href = wendyUrl(isbn, title); $("sWendyA").dataset.t = wendyTerm(isbn, title);
   $("sArFind").href = arFindUrl(isbn, title, authors); $("sArFind").hidden = false; $("sActs").classList.add("has-ar");
   if (arCur.s?.isbn !== isbn) { arCur.s = { isbn, ar: myAr || null }; $("sArForm").hidden = true; }
   $("sAr").hidden = false; $("sArEd").hidden = !isbn || !!PEEK;
@@ -825,7 +825,12 @@ function paintBft(el, title, authors) {
 // 관리자만: 스캔 화면에 "모은 작가 있음/없음" 한 줄 (모은 AR 자료 작가 성 authors.js)
 let AU = null, auWait = null;
 const auLoad = () => auWait || (auWait = import("./authors.js").then((m) => { AU = m.AU; }).catch(() => {}));
-const wendyUrl = (isbn, title) => "https://www.wendybook.com/search/result?term=" + encodeURIComponent(isbn || String(title || "").replace(/\s*\([^)]*\)\s*$/, ""));
+// 제목으로 찾기: ISBN은 웬디북에 그 판이 없으면 0건이라, 여러 판이 다 나오는 제목을 먼저 (끝의 "(Paperback)" 같은 괄호는 뗌)
+const wendyTerm = (isbn, title) => String(title || "").replace(/\s*\([^)]*\)\s*$/, "").trim() || isbn || "";
+const wendyUrl = (isbn, title) => "https://www.wendybook.com/search/result?term=" + encodeURIComponent(wendyTerm(isbn, title));
+// 아이폰에서 웬디북 앱으로 열리면 검색어가 안 넘어가서: 누를 때 제목을 복사해 두고 붙여 넣게 안내
+const wendyCopy = (a) => { const t = a.dataset.t; if (!t) return; try { navigator.clipboard?.writeText(t).then(() => toast("제목을 복사했어요. 웬디북 검색창에 붙여 넣으세요", 3500), () => {}); } catch { /* 복사 못 해도 링크는 그대로 */ } };
+["sWendyA", "rWendyA"].forEach((id) => $(id).addEventListener("click", (e) => wendyCopy(e.currentTarget)));
 function auLine(authors) {
   const raw = Array.isArray(authors) ? authors.join(", ") : String(authors || "");
   const s = raw.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -1014,6 +1019,8 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
   // 회원 값이 없으면 Bookshare 참고값을 미리 채워 둠 (공유 값으로는 저장하지 않음)
   if (!existing?.ar && title && !isKoTitle(title)) { const rf = arRef(title, authors); if (rf) { $("rAr").value = rf; rec.arShared = rf; } }
   $("rArFind").href = arFindUrl(rec.isbn, title, authors);
+  $("rWendyA").href = wendyUrl(rec.isbn, title); $("rWendyA").dataset.t = wendyTerm(rec.isbn, title);
+  $("rWendy").hidden = !title || isKoTitle(title) || !!$("rAr").value;
   if (rec.isbn) {
     const mine = rec;
     sync.bookAr(rec.isbn).then((ar) => {
@@ -1942,7 +1949,49 @@ function renderCalendar() {
   loadCalCheer(y, m);
   $("calLegend").innerHTML = count ? `이번 달 <b>${count}</b>일 기록했어요` : "이 달에는 아직 기록이 없어요";
   renderDayInline();
+  renderYearTable();
 }
+// ---------- 포트폴리오: 1년 기록표 (아이별, 하루 평균 = 그 기간 시간 ÷ 달력 날 수, 이번 달은 오늘까지 지난 날 수) ----------
+const YT_WIDE = matchMedia("(min-width: 900px)");
+let ytYear = new Date().getFullYear(), ytPick = null;
+const ytFmt = (m, tight) => { m = Math.round(m); if (!m) return "–"; const h = Math.floor(m / 60), r = m % 60; return h ? `${h}h${r ? (tight ? "" : " ") + r + "m" : ""}` : `${r}m`; };
+function renderYearTable() {
+  const box = $("yearTable"); if (!box?.open) return;
+  const today = localDay(), now = new Date(), wide = YT_WIDE.matches, Y = ytYear;
+  const picks = wide ? ["상반기", "하반기", "1년"] : ["1~3월", "4~6월", "7~9월", "10~12월", "1년"];
+  if (ytPick == null || ytPick >= picks.length) ytPick = Y === now.getFullYear() ? (wide ? (now.getMonth() < 6 ? 0 : 1) : Math.floor(now.getMonth() / 3)) : picks.length - 1;
+  $("ytYear").textContent = `${Y}년`;
+  $("ytNext").disabled = Y >= now.getFullYear();
+  $("ytQ").innerHTML = picks.map((t, i) => `<button type="button" role="radio" data-q="${i}" aria-checked="${i === ytPick}">${t}</button>`).join("");
+  const year = ytPick === picks.length - 1;
+  const cols = year ? [0, 1, 2, 3].map((q) => ({ t: `${q + 1}분기`, ms: [q * 3, q * 3 + 1, q * 3 + 2] }))
+    : Array.from({ length: wide ? 6 : 3 }, (_, i) => { const m = ytPick * (wide ? 6 : 3) + i; return { t: `${m + 1}월`, ms: [m] }; });
+  // 날마다 카테고리별 시간: 스캔한 책 기록(책장) + 포트폴리오에 적은 시간
+  const md = {};
+  const add = (day, k, v) => { if (v && day?.startsWith(`${Y}-`)) { const o = (md[day] ||= {}); o[k] = (o[k] || 0) + v; } };
+  for (const r of records) for (const ss of r.sessions) add(ss.day, shelfOf(r), ss.minutes || 0);
+  for (const j of journal) add(j.day, j.cat, j.minutes || 0);
+  const cats = catsFor(activeKid).filter((c) => c.kind !== "note").map((c) => CAT[c.key] || c)
+    .filter((c) => !c.hidden || Object.values(md).some((o) => o[c.key]));
+  for (const c of cols) {
+    c.days = []; c.rec = 0; c.sum = {};
+    for (const m of c.ms) { const last = new Date(Y, m + 1, 0).getDate(); for (let d = 1; d <= last; d++) { const day = localDay(new Date(Y, m, d)); if (day <= today) c.days.push(day); } }
+    for (const day of c.days) { if (catsOn(day).length || md[day]) c.rec++; for (const k in md[day] || {}) c.sum[k] = (c.sum[k] || 0) + md[day][k]; }
+  }
+  const tight = !wide && cols.length >= 4;
+  const td = (c, v) => (c.days.length ? `<td>${v}</td>` : `<td class="fut"></td>`);
+  let rows = `<tr><td>기록일수</td>${cols.map((c) => td(c, `${c.rec}일`)).join("")}</tr>`;
+  rows += cats.map((cat) => `<tr><td>${esc(cat.name)}</td>${cols.map((c) => td(c, ytFmt((c.sum[cat.key] || 0) / (c.days.length || 1), tight))).join("")}</tr>`).join("");
+  rows += `<tr><td>총시간</td>${cols.map((c) => td(c, ytFmt(cats.reduce((a, cat) => a + (c.sum[cat.key] || 0), 0) / (c.days.length || 1), tight))).join("")}</tr>`;
+  $("ytHead").innerHTML = `<th>구분</th>${cols.map((c) => `<th>${c.t}</th>`).join("")}`;
+  $("ytBody").innerHTML = cats.length ? rows : `<tr><td class="yrt-empty" colspan="${cols.length + 1}">시간을 적는 카테고리가 없어요</td></tr>`;
+  box.querySelector("table").classList.toggle("y4", tight);
+}
+$("yearTable").addEventListener("toggle", renderYearTable);
+$("ytQ").addEventListener("click", (e) => { const b = e.target.closest("button[data-q]"); if (b) { ytPick = Number(b.dataset.q); renderYearTable(); } });
+$("ytPrev").addEventListener("click", () => { ytYear--; ytPick = null; renderYearTable(); });
+$("ytNext").addEventListener("click", () => { if (ytYear < new Date().getFullYear()) { ytYear++; ytPick = null; renderYearTable(); } });
+YT_WIDE.addEventListener?.("change", () => { ytPick = null; renderYearTable(); });
 // 고른 날짜의 기록을 달력 아래에 바로 보여 주기
 let selDay = localDay();
 function renderDayInline() {
