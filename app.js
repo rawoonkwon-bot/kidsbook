@@ -2319,6 +2319,7 @@ $("diList").addEventListener("click", (e) => {
     if (!confirm("이 기록을 지울까요?")) return;
     const gone = journal.find((j) => j.id === t.dataset.del);
     if (gone?.photos?.length) sync.deletePhotos(gone.photos);
+    if (gone?.files?.length) sync.deleteFiles(gone.files.map((f) => f.path));
     journal = journal.filter((j) => j.id !== t.dataset.del); saveJournal(); render(); return;
   }
   const j = journal.find((x) => x.id === t.dataset.edit); if (!j || !CAT[j.cat]) return;
@@ -2359,7 +2360,7 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
         const main = j.total ? `전체 읽은 시간 ${mins}` : j.what || mins || c.name;
         const sub = j.total ? j.text || "" : j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
         rows += `<div class="day-item link" data-edit="${j.id}">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}
-          <div class="grow">${note ? richHtml(j.text, j.photos || [], "ph-row", "dn-text") : `<b>${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${j.photos?.length ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}`}</div>
+          <div class="grow">${note ? richHtml(j.text, j.photos || [], "ph-row", "dn-text") + docsHtml(j.files) : `<b>${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${j.photos?.length ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}`}</div>
           <button type="button" class="x" data-del="${j.id}" aria-label="지우기">✕</button></div>`;
       }
     }
@@ -2498,6 +2499,7 @@ $("dayList").addEventListener("click", (e) => {
     if (!confirm("이 기록을 지울까요?")) return;
     const gone = journal.find((j) => j.id === t.dataset.del);
     if (gone?.photos?.length) sync.deletePhotos(gone.photos);
+    if (gone?.files?.length) sync.deleteFiles(gone.files.map((f) => f.path));
     journal = journal.filter((j) => j.id !== t.dataset.del); saveJournal(); render(); return;
   }
   // 다른 창을 열기 전에 날짜 시트를 잠시 닫고, 끝나면 다시 돌아옴
@@ -2529,6 +2531,61 @@ let entryCat = null;
 // entry 가 있으면 그 기록 고치기
 let editEntry = null;
 let entryTotal = false; // 한글책·영어책: 그날 전체 읽은 시간 (책 이름 없이 시간만)
+// ---------- 첨부 파일 상자 (블로그 글 · 포폴 메모): 문서만, 한 개 10MB · 3개까지 ----------
+function makeFileBox(add, input, list, note) {
+  let arr = [];
+  const paint = () => {
+    list.innerHTML = arr.map((f, i) => `<li>${ico("paperclip")}<b>${esc(f.name)}</b><small>${fmtSize(f.size)}</small><button type="button" class="file-x" data-i="${i}" aria-label="빼기">✕</button></li>`).join("");
+    add.disabled = arr.length >= 3;
+    if (note) note.hidden = !arr.length;
+  };
+  add.addEventListener("pointerdown", (e) => e.preventDefault()); // 글 쓰던 자리를 놓치지 않게
+  add.addEventListener("click", () => {
+    if (!sync.myId() || AUTH.offline) { toast("파일은 로그인하고 인터넷에 연결돼 있을 때 붙일 수 있어요", 3000); return; }
+    input.click();
+  });
+  input.addEventListener("change", () => {
+    for (const f of [...input.files]) {
+      if (arr.length >= 3) { toast("파일은 3개까지 붙일 수 있어요"); break; }
+      if (!sync.FILE_TYPES[sync.fileExt(f.name)]) { toast("PDF·엑셀·한글·워드·파워포인트 파일만 붙일 수 있어요", 3000); continue; }
+      if (f.size > 10 * 1024 * 1024) { toast("파일 하나는 10MB까지 붙일 수 있어요", 3000); continue; }
+      arr.push({ file: f, name: f.name.slice(0, 120), size: f.size });
+    }
+    input.value = ""; paint();
+  });
+  list.addEventListener("click", (e) => { const b = e.target.closest(".file-x"); if (!b) return; arr.splice(Number(b.dataset.i), 1); paint(); });
+  return {
+    set(fs) { arr = (fs || []).map((f) => ({ ...f })); paint(); },
+    has: () => arr.length > 0,
+    fresh: () => arr.some((f) => f.file),
+    // 새 파일만 올림 → { docs: 저장할 목록, gone: 저장한 뒤 지울 예전 파일 }
+    async save(folder, old = [], upload = true) {
+      const docs = []; let fail = 0;
+      for (const f of arr) {
+        if (f.path) { docs.push({ path: f.path, name: f.name, size: f.size }); continue; }
+        if (!upload) { fail++; continue; }
+        try { docs.push({ path: await sync.uploadFile(f.file, folder), name: f.name, size: f.size }); } catch { fail++; }
+      }
+      if (fail) toast(`파일 ${fail}개는 올리지 못했어요`, 3000);
+      return { docs, gone: (old || []).map((f) => f.path).filter((p) => p && !docs.some((d) => d.path === p)) };
+    },
+  };
+}
+// 붙인 파일 목록 (누르면 내려받기)
+function docsHtml(fs) {
+  const sz = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round((n || 0) / 1024))}KB`);
+  return fs?.length ? `<ul class="file-list dl">${fs.map((f) => `<li><button type="button" class="file-dl" data-fp="${esc(f.path)}" data-fn="${esc(f.name)}">${ico("download")}<b>${esc(f.name)}</b><small>${sz(f.size)}</small></button></li>`).join("")}</ul>` : "";
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest?.(".file-dl[data-fp]"); if (!b) return;
+  e.preventDefault(); e.stopPropagation(); // 기록 줄을 눌렀을 때처럼 고치기 창이 뜨지 않게
+  if (!sync.myId()) { toast("로그인한 회원만 내려받을 수 있어요"); return; }
+  if (b.disabled) return;
+  b.disabled = true;
+  try { const a = document.createElement("a"); a.href = await sync.fileUrl(b.dataset.fp, b.dataset.fn); a.download = b.dataset.fn; a.rel = "noopener"; document.body.append(a); a.click(); a.remove(); }
+  catch { toast("내려받지 못했어요. 인터넷 연결을 확인해 주세요", 3000); }
+  b.disabled = false;
+}, true);
 function openEntry(cat, entry = null, total = false) {
   const c = CAT[cat]; entryCat = cat; editEntry = entry; entryTotal = !!(c.book && (total || entry?.total));
   $("eTitle").textContent = `${c.name}${entryTotal ? " 전체 읽은 시간" : c.book ? " 읽은 시간" : ""}${entry ? " 고치기" : ""} · ${prettyDay(entry?.day || openDayKey)}`;
@@ -2550,6 +2607,7 @@ function openEntry(cat, entry = null, total = false) {
   $("eTextWrap").hidden = isNote; $("eRichWrap").hidden = !isNote;
   const items = (entry?.photos || []).map((path) => ({ path, url: "" }));
   eRich.set(isNote ? entry?.text || "" : "", items);
+  eBox.set(isNote ? entry?.files || [] : []);
   if (entry) {
     $("eWhat").value = entry.what || ""; $("eText").value = isNote ? "" : entry.text || "";
     if (entry.minutes) { $("eHour").value = Math.floor(entry.minutes / 60) || ""; $("eAmount").value = entry.minutes % 60 || ""; }
@@ -2576,6 +2634,7 @@ function paintPhotos() {
   $("ePhotoCount").textContent = `${n}/${MAX_PHOTOS}`;
   $("ePhotoAdd").disabled = n >= MAX_PHOTOS;
 }
+const eBox = makeFileBox($("eFileAdd"), $("eFile"), $("eFiles"), $("eFileNote"));
 const pickImages = (input) => [...input.files].filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name));
 $("ePhotoAdd").addEventListener("mousedown", (e) => e.preventDefault()); // 글 쓰던 자리를 놓치지 않게
 $("ePhotoAdd").addEventListener("click", () => $("ePhotoFile").click());
@@ -2651,7 +2710,7 @@ $("entryDialog").addEventListener("close", async () => {
   const picked = all.filter((p) => p.file);
   const total = entryTotal; entryTotal = false;
   if (total && !minutes) { toast("읽은 시간을 적어 주세요"); return; }
-  if (!what && !text && !minutes && !all.length) { toast("내용을 적어 주세요"); return; }
+  if (!what && !text && !minutes && !all.length && !(isNote && eBox.has())) { toast("내용을 적어 주세요"); return; }
   const entry = old || { id: crypto.randomUUID?.() || String(Date.now()), day: returnDay || localDay(), cat, ...(entryBook ? { book: entryBook } : {}) };
   if (old) {
     const removed = (old.photos || []).filter((p) => !kept.includes(p));
@@ -2672,6 +2731,11 @@ $("entryDialog").addEventListener("close", async () => {
       if (up.failed) toast(`사진 ${up.failed}장은 올리지 못했어요`, 3500);
     }
     picked.forEach((p) => URL.revokeObjectURL(p.url));
+  }
+  if (isNote && (eBox.has() || old?.files?.length)) { // 메모에 붙인 문서 파일
+    const fx = await eBox.save(cat === "secret" ? "private" : "jr", old?.files, sync.canUpload());
+    if (fx.docs.length) entry.files = fx.docs; else delete entry.files;
+    if (fx.gone.length) sync.deleteFiles(fx.gone);
   }
   if (!old) journal.push(entry);
   saveJournal(); render();
@@ -3558,7 +3622,7 @@ const ABOUT = {
   kids: "자녀 목록. id, nick(닉네임), grade(학년 번호: 0=3세 … 4=7세, 5=초1 … 10=초6, 11=중1 … 13=중3, 14=고1 … 16=고3, 17=졸업), gradeYear(그 학년이었던 학년도, 3월 시작), sex(m=남아, f=여아, 없으면 안 고름). 지금 학년 = grade + (올해 학년도 - gradeYear)",
   categories: "포트폴리오 카테고리. kind: book=책장(한글책/영어책), focus=집중듣기(책+시간), time=한 것+시간, note=메모. hidden=숨김",
   records: "책 기록(책 한 권 = 1개). kid=자녀 id, shelf: ko 한글책 / en 영어책 / focus 집중듣기. sessions=읽은 날(day, YYYY-MM-DD)마다 읽은 쪽(from~to)과 집중듣기 시간(minutes, 분), round=몇 번째 읽기였는지(없으면 1). round=지금 몇 번째 읽는 중인지, finishes=끝까지 읽은 회차와 날짜 목록(읽은 횟수), totalPages=전체 쪽수, done=지금 회차를 끝까지 읽음, score=별점(1~5), note=독후활동 글, bonusRounds=독후활동 포인트(+50)를 받은 회차, category=분야",
-  journal: "포트폴리오 하루 기록. kid=자녀 id, day=날짜, cat=카테고리 key, what=한 것, minutes=시간(분), text=메모(일기), photos=사진 보관함 경로 목록(사진 파일은 이 백업에 들어 있지 않고 계정 보관함에 있어요)",
+  journal: "포트폴리오 하루 기록. kid=자녀 id, day=날짜, cat=카테고리 key, what=한 것, minutes=시간(분), text=메모(일기), photos=사진 보관함 경로 목록(사진 파일은 이 백업에 들어 있지 않고 계정 보관함에 있어요), files=메모에 붙인 문서 파일 목록(name 이름, size 크기, path 보관함 경로)",
   "포인트 규칙": "읽은 쪽수 1쪽 = 1점, 독후활동을 쓰면 +50점. 스탬프는 끝까지 읽은 책 1권에 1개, 8개가 한 판",
 };
 const plainDay = (day) => {
@@ -3610,6 +3674,173 @@ td img{width:42px;float:left;margin-right:8px;border-radius:4px}tr{break-inside:
 </style></head><body><h1>🍌 바나나북코드 기록장</h1>
 <p class="sub">${new Date(d.exportedAt).toLocaleString("ko-KR")}에 내려받음 · 브라우저에서 인쇄하면 PDF로도 저장할 수 있어요</p>${body}</body></html>`;
 }
+
+// 내려받기 문서 공통 모양 (브라우저로 열어 인쇄하면 PDF)
+const DOC_CSS = `h1{font-size:26px;line-height:1.3}body{font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;max-width:820px;margin:0 auto;padding:24px 18px;color:#15161A;line-height:1.6}
+h1{margin:0}.sub{color:#7C7F8A;margin:4px 0 24px}section.kid{margin-bottom:40px;page-break-after:always}
+h2{border-bottom:3px solid #CFF53A;padding-bottom:4px}h3{margin:28px 0 6px;padding:6px 12px;background:#F4F5F8;border-radius:10px}
+h3 small,h4 small{font-weight:400;color:#7C7F8A;margin-left:6px}h4{margin:16px 0 4px;color:#3E7CB1}
+table.sum{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}table.sum th,table.sum td{border-bottom:1px solid #E7E8EE;padding:6px 8px;text-align:left}
+ul{margin:0;padding-left:0;list-style:none}li.it{padding:6px 0;border-bottom:1px dashed #E7E8EE}
+.d{display:inline-block;min-width:92px;color:#7C7F8A;font-size:13px}.memo{white-space:pre-line;color:#3A3C44;margin:4px 0 0 92px}
+.att{color:#7C7F8A;font-size:13px;margin:2px 0 0 92px}.bk{color:#3A3C44;font-size:14px;margin:4px 0 0}
+article{margin:14px 0 22px;padding-bottom:14px;border-bottom:1px solid #E7E8EE}article .memo{margin:6px 0 0}
+.tag{color:#3E7CB1;font-size:13px;margin-right:6px}.lock{font-size:12px;color:#7C7F8A}
+.ph{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 0 92px;break-inside:avoid}article .ph{margin-left:0}
+.ph img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;display:block}
+@page{margin:14mm}@media print{body{padding:0;max-width:none}h3{break-after:avoid}h4{break-after:avoid}}`;
+// 사진 칸: ph = { 경로: 작게 줄인 사진 주소 } (한 달치 PDF에서만)
+const phGrid = (paths, ph) => (ph && paths?.length ? `<div class="ph">${paths.filter((p) => ph[p]).map((p) => `<img src="${ph[p]}" alt="">`).join("")}</div>` : "");
+const docPage = (title, sub, body) => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${DOC_CSS}</style></head><body><h1>🍌 ${esc(title)}</h1><p class="sub">${sub}</p>${body}</body></html>`;
+const monLabel = (ym) => `${Number(ym.slice(0, 4))}년 ${Number(ym.slice(5, 7))}월`;
+// 포트폴리오: 아이 → 카테고리 → 월
+// o = { kid, ym, ph } 이면 한 아이 · 한 달만 (사진 포함)
+function portfolioHtml(d, o = {}) {
+  const list0 = d.kids.length ? d.kids : [{ id: undefined, nick: "기록" }];
+  const list = o.kid ? list0.filter((k) => k.id === o.kid) : list0;
+  const inYm = (day) => !o.ym || day.startsWith(o.ym);
+  const body = list.map((k) => {
+    const mineK = (x) => x.kid === k.id || (!x.kid && k === list[0]);
+    const jr = d.journal.filter((j) => mineK(j) && inYm(j.day) && !(o.ym && j.cat === "secret"));
+    const recs = d.records.filter(mineK).map((r) => (o.ym ? { ...r, sessions: r.sessions.filter((s) => inYm(s.day)) } : r)).filter((r) => r.sessions.length);
+    const rows = [], secs = [];
+    for (const c0 of d.categories) {
+      const c = { ...c0, ...(c0.per?.[k.id] || {}) };
+      const js = jr.filter((j) => j.cat === c.key);
+      const bookShelf = c.kind === "book" || c.kind === "focus" ? c.key : null;
+      const bs = bookShelf ? recs.filter((r) => shelfOf(r) === bookShelf) : [];
+      if (!js.length && !bs.length) continue;
+      const mins = js.reduce((a, j) => a + (j.minutes || 0), 0) + (c.kind === "focus" ? bs.reduce((a, r) => a + minsOf(r), 0) : 0);
+      const months = new Set(js.map((j) => j.day.slice(0, 7)));
+      for (const r of bs) for (const s of r.sessions) months.add(s.day.slice(0, 7));
+      const icon = ICON_EMOJI[toIcon(c.icon)] || "•";
+      rows.push(`<tr><td>${icon} ${esc(c.name)}</td><td>${js.length ? `${js.length}번` : ""}${bs.length ? `${js.length ? " · " : ""}책 ${bs.length}권` : ""}</td><td>${mins ? fmtMin(mins) : ""}</td></tr>`);
+      const mHtml = [...months].sort().map((ym) => {
+        const mj = js.filter((j) => j.day.startsWith(ym)).sort((a, b) => a.day.localeCompare(b.day));
+        const mb = bs.filter((r) => r.sessions.some((s) => s.day.startsWith(ym)));
+        const mm = mj.reduce((a, j) => a + (j.minutes || 0), 0) + (c.kind === "focus" ? mb.reduce((a, r) => a + r.sessions.filter((s) => s.day.startsWith(ym)).reduce((x, s) => x + (s.minutes || 0), 0), 0) : 0);
+        const items = mj.map((j) => {
+          const t = plainText(j.text || "").replaceAll(MARK, "").trim();
+          return `<li class="it"><span class="d">${esc(plainDay(j.day).replace(/^\d+년 /, ""))}</span>${j.what ? `<b>${esc(j.what)}</b>` : ""}${j.minutes ? `${j.what ? " · " : ""}${fmtMin(j.minutes)}` : ""}${j.total ? " (그날 전체)" : ""}${t ? `<div class="memo">${esc(t)}</div>` : ""}${j.photos?.length || j.files?.length ? `<div class="att">${j.photos?.length ? `📷 사진 ${j.photos.length}장 ` : ""}${(j.files || []).map((f) => `📎 ${esc(f.name)}`).join(" ")}</div>` : ""}${phGrid(j.photos, o.ph)}</li>`;
+        }).join("");
+        const books = mb.length ? `<p class="bk">📚 ${mb.length}권: ${mb.map((r) => esc(r.title)).join(", ")}</p>` : "";
+        if (o.ym) return `${books}${items ? `<ul>${items}</ul>` : ""}`; // 한 달치: 달 제목은 빼고 바로
+        return `<h4>${monLabel(ym)}<small>${[mj.length ? `${mj.length}번` : "", mb.length ? `책 ${mb.length}권` : "", mm ? fmtMin(mm) : ""].filter(Boolean).join(" · ")}</small></h4>${books}${items ? `<ul>${items}</ul>` : ""}`;
+      }).join("");
+      secs.push(`<h3>${icon} ${esc(c.name)}<small>${[js.length ? `${js.length}번` : "", bs.length ? `책 ${bs.length}권` : "", mins ? fmtMin(mins) : ""].filter(Boolean).join(" · ")}</small></h3>${mHtml}`);
+    }
+    const days = new Set([...jr.map((j) => j.day), ...recs.flatMap((r) => r.sessions.map((s) => s.day))]);
+    return `<section class="kid">${o.ym ? "" : `<h2>${esc(k.nick)}${gradeOf(k) ? ` <small>${gradeOf(k)}</small>` : ""}</h2>`}
+      ${rows.length ? `<p>기록한 날 <b>${days.size}</b>일</p><table class="sum"><thead><tr><th>카테고리</th><th>횟수</th><th>시간</th></tr></thead><tbody>${rows.join("")}</tbody></table>${secs.join("")}` : "<p>아직 기록이 없어요</p>"}</section>`;
+  }).join("");
+  if (o.ym) return docPage(`${list[0]?.nick || ""} ${monLabel(o.ym)} 포트폴리오`.trim(), `${list[0] && gradeOf(list[0]) ? `${gradeOf(list[0])} · ` : ""}바나나북코드 · ${new Date().toLocaleDateString("ko-KR")}에 만듦`, body);
+  return docPage("바나나북코드 포트폴리오", `${new Date(d.exportedAt).toLocaleString("ko-KR")}에 내려받음 · 카테고리별로 달마다 모았어요 · 인쇄하면 PDF로 저장할 수 있어요`, body);
+}
+// 내 블로그 글: 카테고리별, 최근 글부터
+function blogDocHtml(list, exportedAt, o = {}) {
+  if (o.ym) list = list.filter((b) => localDay(new Date(b.created_at)).startsWith(o.ym)).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const names = Object.fromEntries([...sync.myBlogCats(), ...jinCats()].map((c) => [c.id, c.name]));
+  const groups = new Map();
+  for (const b of list) { const n = names[b.cat] || "미분류"; if (!groups.has(n)) groups.set(n, []); groups.get(n).push(b); }
+  const body = [...groups].map(([n, bs]) => `<section class="kid"><h2>${esc(n)} <small>${bs.length}개</small></h2>${bs.map((b) => {
+    const t = plainText(b.body || "").replaceAll(MARK, "").trim();
+    return `<article><h3>${esc(b.title || "(제목 없음)")}</h3><div class="d">${esc(plainDay(localDay(new Date(b.created_at))))}${b.is_public ? "" : ' <span class="lock">🔒 나만 보기</span>'}</div>
+      ${b.topic?.title ? `<p class="bk">📖 글감: ${esc(b.topic.title)}${b.topic.by ? ` (${esc(b.topic.by)})` : ""}</p>` : ""}
+      ${t ? `<div class="memo">${esc(t)}</div>` : ""}
+      ${b.photos?.length || b.topic?.files?.length ? `<div class="att" style="margin-left:0">${b.photos?.length ? `📷 사진 ${b.photos.length}장 ` : ""}${(b.topic?.files || []).map((f) => `📎 ${esc(f.name)}`).join(" ")}</div>` : ""}${phGrid(b.photos, o.ph)}
+      ${b.tags?.length ? `<p>${b.tags.map((x) => `<span class="tag">#${esc(x)}</span>`).join("")}</p>` : ""}</article>`;
+  }).join("")}</section>`).join("");
+  if (o.ym) return docPage(`${sync.myNick()} ${monLabel(o.ym)} 블로그`.trim(), `바나나북코드 · 글 ${list.length}개 · ${new Date().toLocaleDateString("ko-KR")}에 만듦`, body);
+  return docPage("바나나북코드 블로그", `${new Date(exportedAt).toLocaleString("ko-KR")}에 내려받음 · 내 블로그 글 ${list.length}개`, body);
+}
+
+// ---------- 한 달치 PDF (포트폴리오 · 블로그): 사진은 작게 줄여서, 인쇄 창에서 PDF로 저장 ----------
+let pdfK = "port", pdfBlogs = null;
+async function pdfBlogList() {
+  if (pdfBlogs) return pdfBlogs;
+  pdfBlogs = myBlog?.list || await sync.blogList(sync.myId());
+  return pdfBlogs;
+}
+function pdfMonths() {
+  const ms = new Set();
+  if (pdfK === "port") {
+    const kid = $("pdfKid").value;
+    for (const j of allJournal) if ((j.kid || kids[0]?.id) === kid && j.cat !== "secret") ms.add(j.day.slice(0, 7));
+    for (const r of allRecords) if ((r.kid || kids[0]?.id) === kid) for (const s of r.sessions) ms.add(s.day.slice(0, 7));
+  } else for (const b of pdfBlogs || []) ms.add(localDay(new Date(b.created_at)).slice(0, 7));
+  return [...ms].sort().reverse();
+}
+function paintPdfMonths(pref) {
+  const ms = pdfMonths(), cur = pref && ms.includes(pref) ? pref : ms[0];
+  $("pdfMon").innerHTML = ms.length ? ms.map((m) => `<option value="${m}"${m === cur ? " selected" : ""}>${monLabel(m)}</option>`).join("") : `<option value="">기록한 달이 없어요</option>`;
+  $("pdfMake").disabled = !ms.length;
+}
+async function openPdf(kind, ym) {
+  pdfK = kind;
+  [...$("pdfKind").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.k === kind)));
+  $("pdfKid").innerHTML = kids.map((k) => `<option value="${esc(k.id)}"${k.id === activeKid ? " selected" : ""}>${esc(k.nick)}</option>`).join("");
+  $("pdfKidRow").hidden = kind !== "port" || kids.length < 2;
+  if (kind === "blog") { try { await pdfBlogList(); } catch { toast("블로그 글을 불러오지 못했어요. 인터넷 연결을 확인해 주세요", 3000); return; } }
+  paintPdfMonths(ym);
+  $("pdfDialog").showModal();
+}
+$("pdfKind").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-k]"); if (!b) return;
+  if (b.dataset.k === "blog" && (!sync.myId() || AUTH.offline)) { toast("블로그는 인터넷에 연결돼 있을 때 받을 수 있어요"); return; }
+  pdfK = b.dataset.k;
+  [...$("pdfKind").children].forEach((x) => x.setAttribute("aria-checked", String(x === b)));
+  $("pdfKidRow").hidden = pdfK !== "port" || kids.length < 2;
+  if (pdfK === "blog") { try { await pdfBlogList(); } catch { toast("블로그 글을 불러오지 못했어요", 3000); } }
+  paintPdfMonths($("pdfMon").value);
+});
+$("pdfKid").addEventListener("change", () => paintPdfMonths($("pdfMon").value));
+$("setPdf").addEventListener("click", () => { $("settingsDialog").close(); openPdf("port", calYM); });
+// 사진을 긴 쪽 600px로 줄여 문서 안에 넣음 (인쇄할 때 링크가 끊겨도 보이게)
+async function smallPhotos(paths) {
+  const out = {}; if (!paths.length) return out;
+  let urls = []; try { urls = await sync.photoUrls(paths); } catch { return out; }
+  let n = 0;
+  await Promise.all(paths.map(async (p, i) => {
+    const u = urls[i]; if (!u) return;
+    try {
+      const blob = await (await fetch(u)).blob();
+      const bmp = await createImageBitmap(blob);
+      const s = Math.min(1, 600 / Math.max(bmp.width, bmp.height));
+      const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s);
+      cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close?.();
+      out[p] = cv.toDataURL("image/jpeg", 0.72);
+    } catch { out[p] = u; }
+    toast(`사진 줄이는 중 ${++n}/${paths.length}`, 20000);
+  }));
+  return out;
+}
+$("pdfMake").addEventListener("click", async () => {
+  const ym = $("pdfMon").value; if (!ym) return;
+  $("pdfMake").disabled = true;
+  try {
+    let html;
+    if (pdfK === "port") {
+      const d = backupData(), kid = $("pdfKid").value || kids[0]?.id;
+      const paths = d.journal.filter((j) => (j.kid || kids[0]?.id) === kid && j.day.startsWith(ym) && j.cat !== "secret").flatMap((j) => j.photos || []);
+      html = portfolioHtml(d, { kid, ym, ph: sync.canUpload() ? await smallPhotos(paths) : {} });
+    } else {
+      const list = (await pdfBlogList()).filter((b) => localDay(new Date(b.created_at)).startsWith(ym));
+      html = blogDocHtml(list, new Date().toISOString(), { ym, ph: await smallPhotos(list.flatMap((b) => b.photos || [])) });
+    }
+    toast("PDF 미리보기를 열었어요", 1500);
+    $("pdfDialog").close();
+    $("pdfFrame").srcdoc = html;
+    $("pdfView").dataset.name = `${pdfK === "port" ? "포트폴리오" : "블로그"}-${ym}`;
+    $("pdfView").showModal();
+  } catch { toast("만들지 못했어요. 다시 해 주세요", 3000); }
+  $("pdfMake").disabled = false;
+});
+$("pdfClose").addEventListener("click", () => $("pdfView").close());
+$("pdfView").addEventListener("close", () => { $("pdfFrame").srcdoc = ""; pdfBlogs = null; });
+$("pdfPrint").addEventListener("click", () => {
+  const w = $("pdfFrame").contentWindow; if (!w) return;
+  try { w.focus(); w.print(); } catch { toast("이 기기에서는 인쇄 창을 열 수 없어요", 3000); }
+});
 
 // ZIP 만들기/읽기 (외부 라이브러리 없이)
 const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -3687,18 +3918,27 @@ $("setXlsx").addEventListener("click", async () => {
   } catch { toast("엑셀 파일을 만들지 못했어요. 앱을 껐다 켜고 다시 해 주세요"); }
 });
 async function exportAll() {
+  toast("기록 파일을 만드는 중이에요…", 20000);
   const d = backupData();
   let xl = null; try { if (allRecords.length) xl = await bookXlsx(); } catch { /* 엑셀 없이 */ }
+  let blogs = null; // 블로그 글은 서버에 있어서 인터넷이 될 때만
+  if (sync.myId() && !AUTH.offline) { try { blogs = await sync.blogList(sync.myId()); } catch { blogs = null; } }
   const json = JSON.stringify(d, null, 2);
   const readme = `바나나북코드 기록 파일 (${localDay()})\r\n\r\n` +
-    `1. 바나나북코드-백업.json : 모든 기록이 들어 있는 보관용 파일이에요.\r\n   앱의 설정 → '기록 파일 다시 올리기'에서 이 ZIP 파일이나 JSON 파일을 올리면 복원돼요.\r\n   AI(Claude, ChatGPT 등)에게 보여 주면 내용을 정리하거나 다른 형식으로 바꿀 수 있어요.\r\n\r\n` +
-    `2. 바나나북코드-기록장.html : 날짜별 일기처럼 읽을 수 있는 기록장이에요.\r\n   브라우저로 열어서 인쇄하면 PDF로 저장할 수 있어요.\r\n` +
-    `3. 바나나북코드-책기록.xlsx : 책 기록을 엑셀로 정리한 파일이에요. 아이마다 시트 한 장, 마지막 시트에 합계가 있어요.\r\n`;
+    (xl ? `1_책장_도서목록.xlsx : 책장에 있는 책을 엑셀로 정리했어요. 아이마다 시트 한 장, 마지막 시트에 합계가 있어요.\r\n` : "") +
+    `2_포트폴리오.html : 포트폴리오를 아이 → 카테고리 → 달 순서로 정리한 문서예요. 브라우저로 열어 인쇄하면 PDF로 저장돼요.\r\n` +
+    (blogs?.length ? `3_블로그.html : 내 블로그 글을 카테고리별로 모았어요.\r\n` : "") +
+    `4_날짜별_기록장.html : 책과 포트폴리오 기록을 날짜순으로 일기처럼 볼 수 있어요.\r\n\r\n` +
+    `바나나북코드-백업.json : 다시 올리기용 원본이에요. 지우지 말고 이 ZIP 그대로 두세요.\r\n` +
+    `   앱의 설정 → '기록 파일 다시 올리기'에 이 ZIP 파일을 올리면 책 기록과 포트폴리오가 복원돼요.\r\n` +
+    `   (사진과 붙인 파일은 계정 보관함에 그대로 있어요. 블로그 글도 서버에 남아 있어요.)\r\n`;
   const blob = makeZip([
+    ...(xl ? [{ name: "1_책장_도서목록.xlsx", data: xl }] : []),
+    { name: "2_포트폴리오.html", data: portfolioHtml(d) },
+    ...(blogs?.length ? [{ name: "3_블로그.html", data: blogDocHtml(blogs, d.exportedAt) }] : []),
+    { name: "4_날짜별_기록장.html", data: diaryHtml(d) },
     { name: "바나나북코드-백업.json", data: json },
-    { name: "바나나북코드-기록장.html", data: diaryHtml(d) },
     { name: "읽어주세요.txt", data: readme },
-    ...(xl ? [{ name: "바나나북코드-책기록.xlsx", data: xl }] : []),
   ]);
   await saveFile(blob, `바나나북코드-기록-${localDay()}.zip`);
   store.setItem(EXPORT_KEY, localDay());
@@ -4221,6 +4461,7 @@ function paintPost() {
   ].join("");
   $("pCnt").textContent = p.comments.length || "";
   $("pComments").innerHTML = cmtTree(p.comments, (c) => c.user_id === sync.myId() || adm, !adm, "comments");
+  fillCh($("pComments"));
   setReTo("p", null);
 }
 // 댓글 + 답글 (한 단계) — 답글의 답글도 같은 댓글 아래에 붙어요
@@ -4231,7 +4472,7 @@ function cmtTree(list, canDel, canReport = true, tb = "comments") {
   const ids = new Set(list.map((c) => c.id));
   const top = list.filter((c) => !c.parent_id || !ids.has(c.parent_id));
   const row = (c, root) => `<li${root !== c.id ? ` class="re"` : ""}><div>${root !== c.id ? `<span class="re-mark">↳</span>` : ""}<button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button><small>${ago(c.created_at)}</small>${edMark(c)}
-      ${sync.myId() ? `<button type="button" class="re-btn" data-r="${root}" data-n="${esc(c.nick)}">답글</button>` : ""}${edBtn(c, tb, 1000)}${canDel(c) ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : canReport && sync.myId() ? `<button type="button" class="rp-btn" data-rp="${c.id}">신고</button>` : ""}</div><p data-bd="${esc(c.id)}">${esc(c.body)}</p></li>`;
+      ${sync.myId() && !AUTH.offline ? `<button type="button" class="nh ch" data-ch="${esc(c.id)}" data-tb="${tb}" data-n="0" data-m="0" aria-label="댓글 좋아요">${HEART_()}</button>` : ""}${sync.myId() ? `<button type="button" class="re-btn" data-r="${root}" data-n="${esc(c.nick)}">답글</button>` : ""}${edBtn(c, tb, 1000)}${canDel(c) ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : canReport && sync.myId() ? `<button type="button" class="rp-btn" data-rp="${c.id}">신고</button>` : ""}</div><p data-bd="${esc(c.id)}">${esc(c.body)}</p></li>`;
   return top.map((c) => row(c, c.id) + list.filter((r) => r.parent_id === c.id).map((r) => row(r, c.id)).join("")).join("")
     || `<li class="muted">첫 댓글을 남겨 보세요</li>`;
 }
@@ -4816,7 +5057,7 @@ function catChips(st) {
   const cnt = new Map();
   for (const b of st.list) { const k = catOf(st, b); cnt.set(k, (cnt.get(k) || 0) + 1); }
   const chip = (id, name, n) => `<button type="button" data-act="cat" data-c="${esc(id)}" class="${st.cat === id ? "on" : ""}">${esc(name)} <small>${n}</small></button>`;
-  const rows = [chip("", "전체", st.list.filter((b) => !isShort(b)).length), ...st.cats.filter((c) => st.me || !c.kid || cnt.get(c.id)).map((c) => chip(c.id, c.name, cnt.get(c.id) || 0))];
+  const rows = [chip("", "전체", st.list.filter((b) => !isShort(b)).length), ...st.cats.filter((c) => !isBgCat(c) && (st.me || !c.kid || cnt.get(c.id))).map((c) => chip(c.id, c.name, cnt.get(c.id) || 0))];
   if (cnt.get(NOCAT) && st.cats.length) rows.push(chip(NOCAT, "미분류", cnt.get(NOCAT)));
   return rows.join("");
 }
@@ -4891,15 +5132,16 @@ function paintBlog(root, st) {
       ${st.me ? "" : `<button type="button" class="follow-btn${nb ? " on" : ""}" data-act="follow">${nb ? (followers.has(st.uid) ? "♥ 서로 이웃" : "이웃 ✓") : followers.has(st.uid) ? "＋ 서로 이웃 추가" : "＋ 이웃 추가"}</button>`}</div>
     ${st.me ? `<div class="bl-pills"><button type="button" class="bl-pill w" data-act="write">${ico("pencil")}글쓰기</button><button type="button" class="bl-pill g" data-act="short">${ico("camera")}바나나그램</button></div>` : ""}
     <section class="gb-sec">${gbPreview(st)}</section>
+    <div class="bg-m">${bgSecHtml(st)}</div>
     ${shelfSec("ks-side", KID_ROW)}
-    ${st.me || st.cats.some((c) => !c.kid) || st.list.some((b) => catOf(st, b) !== NOCAT) ? `<section><div class="pop-head"><h3 class="sec-title">카테고리</h3>${st.me ? `<button type="button" class="ed-pill sm" data-act="cats">${ico("pencil")}편집</button>` : ""}</div>
-      ${st.cats.length ? `<div class="bl-cats">${catChips(st)}</div>` : `<p class="muted bl-msg sm">카테고리를 만들어 글을 나눠 보세요. 예: 그림책 · 영어 원서 · 도서관 나들이</p>`}</section>` : ""}
+    ${st.me || st.cats.some((c) => !c.kid) || st.list.some((b) => catOf(st, b) !== NOCAT) ? `<section class="bl-catsec"><div class="pop-head"><h3 class="sec-title"><span class="cs-pc">카테고리</span><span class="cs-m">블로그 <small class="muted">${st.list.filter((b) => !isShort(b)).length}</small></span></h3>${st.me ? `<button type="button" class="ed-pill sm" data-act="cats">${ico("pencil")}편집</button>` : ""}</div>
+      ${st.cats.length ? `<div class="bl-cats-w${st.catOpen ? " open" : ""}"><div class="bl-cats">${catChips(st)}</div><button type="button" class="cat-more" data-act="catmore" aria-label="${st.catOpen ? "카테고리 접기" : "카테고리 모두 보기"}">${ico("chevron-down")}</button></div>` : `<p class="muted bl-msg sm">카테고리를 만들어 글을 나눠 보세요. 예: 그림책 · 영어 원서 · 도서관 나들이</p>`}</section>` : ""}
     ${tops.length && !st.cat ? `<section><div class="pop-head"><h3 class="sec-title">글감</h3><button type="button" class="link-btn" data-act="topics" data-t="all">전체보기 ›</button></div>
       <div class="tchips">${Object.keys(TOPIC).filter(n).map((t) => `<button type="button" class="tchip" data-act="topics" data-t="${t}">${ico(TOPIC[t][1])}${TOPIC[t][0]} <span>${n(t)}</span></button>`).join("")}</div></section>` : ""}
     ${tags.length && !st.cat ? `<section><h3 class="sec-title">태그</h3><div class="bl-tags">${tags.slice(0, 20).map((x) => `<button type="button" data-act="tag" data-tag="${esc(x.t)}">#${esc(x.t)} <small>${x.n}</small></button>`).join("")}</div></section>` : ""}
     </aside><div class="bl-main">
     ${shelfSec("ks-main", KID_ROW_WIDE)}
-    ${st.cat ? "" : bgSecHtml(st)}
+    <div class="bg-pc">${st.cat ? "" : bgSecHtml(st)}</div>
     ${pop.length && !st.cat ? `<section><h3 class="sec-title">인기글</h3><div class="pop-row">${pop.map((b) => `<button type="button" class="pop-card" data-act="post" data-id="${b.id}">
         <span class="pop-im">${blogThumb(b, "pop-img")}</span><b>${esc(b.title)}</b><small>조회 ${b.views}</small></button>`).join("")}</div></section>` : ""}
     <section><div class="pop-head"><h3 class="sec-title">${st.cat ? esc(st.cat === NOCAT ? "미분류" : st.cats.find((c) => c.id === st.cat)?.name || "전체글") : "전체글"}${st.cat ? ` <small class="muted">${shown.length}</small>` : ""}</h3>${st.list.length ? `<span class="bl-view"><button type="button" data-act="view" data-v="list" class="${st.view === "list" ? "on" : ""}">목록</button><button type="button" data-act="view" data-v="grid" class="${st.view === "grid" ? "on" : ""}">사진</button></span>` : ""}</div>
@@ -4914,6 +5156,7 @@ function paintBlog(root, st) {
 const blogTops = blogTopics;
 // 블로그 바나나그램: 인기글처럼 사진만 한 줄 (전체글에서는 빠짐)
 const isShort = (b) => !!b?.topic?.short;
+const isBgCat = (c) => !c.kid && c.name === "바나나그램"; // 바나나그램은 블로그 카테고리 목록에서 빼고 따로
 const MULTI_SVG = `<svg class="bg-multi" viewBox="0 0 16 16" aria-hidden="true"><rect x="4.5" y="1.5" width="10" height="10" rx="2" fill="none" stroke="#fff" stroke-width="1.6"/><rect x="1.5" y="4.5" width="10" height="10" rx="2" fill="#fff" fill-opacity=".9"/></svg>`;
 function bgSecHtml(st) {
   const list = st.list.filter(isShort);
@@ -4985,7 +5228,7 @@ function pfPane(st, kl, kid) {
       if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img src="${esc(x.r.cover)}" data-isbn="${esc(x.r.isbn || "")}" alt="">` : `<span class="noc"></span>`}<div class="grow"><b>${esc(x.r.title)}</b><small>${sessionsText(x.ss)}${byBookMins(x)}</small></div></div>`;
       const j = x.j, mins = j.minutes ? fmtMin(j.minutes) : "", note = c.kind === "note" && !j.what;
       const main = j.what || mins || c.name, sub = j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
-      return `<div class="day-item">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(j.text || "")}</small>` : `<b>${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}`}${j.photos?.length ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}</div></div>`;
+      return `<div class="day-item">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(j.text || "")}</small>` : `<b>${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}`}${j.photos?.length ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}${docsHtml(j.files)}</div></div>`;
     }).join("")}</section>`).join("") : "";
   return `<div class="port-wrap pf-nb"><div class="port-cal">
     <div class="cal-head"><button type="button" class="cal-nav" data-act="pmon" data-m="${prevM}" ${prevM < firstM ? "disabled" : ""} aria-label="이전 달">‹</button><b>${y}년 ${m}월</b><button type="button" class="cal-nav" data-act="pmon" data-m="${nextM}" ${nextM > now.slice(0, 7) ? "disabled" : ""} aria-label="다음 달">›</button></div>
@@ -5172,7 +5415,8 @@ async function blogAct(e, st, root) {
   else if (a === "short") openShortEdit();
   else if (a === "post") openBlogPost(b.dataset.id, st);
   else if (a === "view") { st.view = b.dataset.v; paintBlog(root, st); }
-  else if (a === "cat") { st.cat = st.cat === b.dataset.c ? "" : b.dataset.c; paintBlog(root, st); }
+  else if (a === "cat") { st.cat = st.cat === b.dataset.c ? "" : b.dataset.c; st.catOpen = false; paintBlog(root, st); root.querySelector(".bl-cats button.on")?.scrollIntoView({ inline: "center", block: "nearest" }); }
+  else if (a === "catmore") { st.catOpen = !st.catOpen; paintBlog(root, st); }
   else if (a === "cats") openBcEdit();
   else if (a === "guest") openGuest(st);
   else if (a === "topics") openGrid(st, { mode: "topic", type: b.dataset.t });
@@ -5361,7 +5605,7 @@ function paintBlogPost() {
     $("bvBody").innerHTML = richHtml(b.body, ph, "ph-row inl", "rt-p", [], b.topic?.folio || []);
     fillPhotoRows($("bvBody"));
   }
-  $("bvPhotos").innerHTML = "";
+  $("bvPhotos").innerHTML = docsHtml(b.topic?.files);
   $("bvTags").innerHTML = (b.tags || []).map((t) => `<button type="button" data-tag="${esc(t)}">#${esc(t)}</button>`).join("");
   $("bvActions").innerHTML = [mine ? actBtn("pub", b.is_public ? "lock-open" : "lock", b.is_public ? "공개 글 · 누르면 나만 보기로 바뀌어요" : "나만 보기 · 누르면 공개로 바뀌어요", !b.is_public) : "", mine ? actBtn("edit", "pencil", "고치기") : "", mine || sync.amAdmin() ? actBtn("del", "trash", "지우기") : "", !mine && !sync.amAdmin() && sync.myId() ? actBtn("report", "flag", "신고") : ""].join("");
   // 댓글은 공개 글에만
@@ -5381,6 +5625,7 @@ async function loadBlogCmts() {
     $("bvCnt").textContent = list.length || "";
     b.nCmts = list.length; paintRx($("bvLike"), $("bvCmtGo"), b.nLikes, b.liked, b.nCmts, b.user_id === sync.myId());
     $("bvComments").innerHTML = cmtTree(list, (c) => c.user_id === me || owner || adm, !adm, "blog_comments");
+    fillCh($("bvComments"));
   } catch { $("bvComments").innerHTML = `<li class="muted">댓글을 불러오지 못했어요</li>`; }
 }
 $("bvComments").addEventListener("click", async (e) => {
@@ -5489,6 +5734,7 @@ function openBlogEdit(b = null) {
   $("beSave").textContent = b ? "고치기" : "올리기";
   if (wTopic?.url) URL.revokeObjectURL(wTopic.url);
   topicTo = "beTopic"; wTopic = b?.topic?.title ? { ...b.topic } : null;
+  bBox.set(b?.topic?.files || []);
   paintBPhotos(); paintBTags(); paintWTopic(); foSide();
   $("blogEdit").showModal();
   $("blogEdit").scrollTop = 0;
@@ -5509,6 +5755,7 @@ $("bePhotoFile").addEventListener("change", () => {
   paintBPhotos();
 });
 $("beTopicBtn").addEventListener("click", () => openTopicPick());
+const bBox = makeFileBox($("beFileAdd"), $("beFile"), $("beFiles"), $("beFileNote"));
 // 글씨 크기·색: 버튼을 눌러도 고른 글자가 풀리지 않게
 for (const id of ["bePhotoAdd", "beFmt"]) { $(id).addEventListener("pointerdown", (e) => e.preventDefault()); $(id).addEventListener("mousedown", (e) => e.preventDefault()); }
 $("beFmt").addEventListener("click", (e) => {
@@ -5545,10 +5792,13 @@ $("beSave").addEventListener("click", async () => {
     const fos = (rich.folios || []).slice(0, FOLIO_MAX); // 글 속 포트폴리오 묶음은 topic.folio 에 쓴 순서대로
     if (fos.length) topic = { ...(topic || {}), folio: fos };
     if (bEditing?.topic?.short) topic = { ...(topic || {}), short: true }; // 바나나그램 글은 고쳐도 바나나그램
+    const fx = await bBox.save("blog", bEditing?.topic?.files); // 붙인 문서 파일
+    if (fx.docs.length) topic = { ...(topic || {}), files: fx.docs };
     const oldTp = bEditing?.topic?.photo;
     if (oldTp && oldTp !== topic?.photo) removed.push(oldTp);
     const id = await sync.saveBlog({ id: bEditing?.id, title, body, photos: paths, topic, tags: bTags, cat: $("beCat").value || null, is_public: $("bePublic").checked });
     if (removed.length) sync.deletePhotos(removed);
+    if (fx.gone.length) sync.deleteFiles(fx.gone);
     fresh.forEach((x) => URL.revokeObjectURL(x.url)); bRich.clear();
     if (wTopic?.url) URL.revokeObjectURL(wTopic.url);
     wTopic = null;
@@ -6460,6 +6710,24 @@ async function fillNh(root, owner) {
     }
   } catch { /* 하트 수는 다음에 */ }
 }
+// v256: 댓글 하트 — 숫자 채우기 · 누르면 바로 바뀌고 서버에 저장 (안 되면 되돌림)
+const chPaint = (b, n, m) => { b.dataset.n = n; b.dataset.m = m ? "1" : "0"; b.classList.toggle("on", !!m); b.innerHTML = `${HEART_()}${n ? `<span>${n}</span>` : ""}`; };
+async function fillCh(root) {
+  const bs = [...root.querySelectorAll(".ch[data-ch]")]; if (!bs.length) return;
+  const tb = bs[0].dataset.tb;
+  try { const m = await sync.cmtLikeCounts(tb, bs.map((b) => b.dataset.ch)); for (const b of bs) { const v = m.get(b.dataset.ch); if (v && b.isConnected) chPaint(b, v.n, v.mine); } }
+  catch { /* 하트 수는 다음에 */ }
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest?.(".ch[data-ch]"); if (!b) return;
+  e.stopPropagation(); e.preventDefault();
+  if (b.disabled) return;
+  const on = b.dataset.m !== "1", n0 = Number(b.dataset.n) || 0;
+  chPaint(b, Math.max(0, n0 + (on ? 1 : -1)), on); b.disabled = true;
+  try { await sync.likeCmt(b.dataset.tb, b.dataset.ch, on); }
+  catch { chPaint(b, n0, !on); toast("하트를 남기지 못했어요. 잠시 뒤 다시 해 주세요"); }
+  finally { b.disabled = false; }
+}, true);
 function nhBtn(x) {
   if (!x?.uid || !x?.rid || !sync.myId() || AUTH.offline) return "";
   const st = NH.get(x.uid + "|" + x.rid), lm = st ? st.m : !!x.lm, n = st ? st.n : Number(x.ln) || 0, own = x.uid === sync.myId();

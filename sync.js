@@ -485,12 +485,13 @@ export const FILE_TYPES = { pdf: "application/pdf", xlsx: "application/vnd.openx
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation", ppt: "application/vnd.ms-powerpoint",
   hwp: "application/x-hwp", hwpx: "application/hwp+zip", txt: "text/plain", csv: "text/csv" };
 export const fileExt = (name) => (String(name || "").match(/\.([a-z0-9]+)$/i)?.[1] || "").toLowerCase();
-export async function uploadFile(file) {
+// folder: board(게시판, 회원 누구나) · blog(공개 글이면 회원, 아니면 나만) · jr(포폴 메모, 책장 공개면 회원) · private(나만)
+export async function uploadFile(file, folder = "board") {
   if (!user) throw new Error("login");
   const ext = fileExt(file.name), type = FILE_TYPES[ext];
   if (!type) throw new Error("type");
   const c = await client();
-  const path = `${user.id}/board/${crypto.randomUUID()}.${ext}`;
+  const path = `${user.id}/${["board", "blog", "jr", "private"].includes(folder) ? folder : "board"}/${crypto.randomUUID()}.${ext}`;
   const { error } = await c.storage.from(FILES).upload(path, file, { contentType: type, upsert: false });
   if (error) throw error;
   return path;
@@ -805,6 +806,8 @@ export async function deleteBlog(b) {
   if (error) throw error;
   const files = [...(b.photos || []), ...(b.topic?.photo ? [b.topic.photo] : [])];
   if (files.length) { try { await c.storage.from(BUCKET).remove(files); } catch { /* 무시 */ } }
+  const docs = (b.topic?.files || []).map((f) => f.path).filter(Boolean);
+  if (docs.length) await deleteFiles(docs);
 }
 export async function bumpBlogView(id) {
   const c = await client();
@@ -1013,6 +1016,22 @@ export async function likers(kind, id, owner = null) {
   if (e2) throw e2;
   const pm = new Map((ps || []).map((p) => [p.user_id, p]));
   return ids.filter((u) => pm.has(u)).map((u) => ({ user_id: u, nick: pm.get(u).nick, face: pm.get(u).face || null }));
+}
+// v256: 댓글 하트 (게시판 comments · 블로그 blog_comments)
+export async function cmtLikeCounts(tb, ids) {
+  const out = new Map(ids.map((id) => [id, { n: 0, mine: false }]));
+  if (!ids.length || !user) return out;
+  const c = await client();
+  const { data, error } = await c.rpc("comment_like_counts", { p_tb: tb, p_ids: ids });
+  if (error) throw error;
+  for (const l of data || []) { const o = out.get(l.comment_id); if (o) { o.n = l.n; o.mine = !!l.mine; } }
+  return out;
+}
+export async function likeCmt(tb, id, on) {
+  const c = await client();
+  const { error } = on ? await c.from("comment_likes").insert({ tb, comment_id: id, user_id: user.id })
+    : await c.from("comment_likes").delete().eq("tb", tb).eq("comment_id", id).eq("user_id", user.id);
+  if (error && error.code !== "23505") throw error;
 }
 export async function likeRec(owner, recId, on) {
   const c = await client();
