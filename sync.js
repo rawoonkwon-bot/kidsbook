@@ -242,6 +242,17 @@ export async function boot() {
     return { user: null, error: true };
   }
   if (!user) return { user: null };
+  // v246: 서버에서 지워진 계정이 폰에 남아 있으면(예: 합친 빈 계정) 조용히 로그아웃하고 로그인 화면으로
+  try {
+    const c = await client();
+    const { error } = await withTimeout(c.auth.getUser(), 6000);
+    if (error && (error.status === 403 || error.status === 404 || /not.?found|does not exist|user_not_found/i.test(`${error.code || ""} ${error.message || ""}`))) {
+      await c.auth.signOut({ scope: "local" }).catch(() => {});
+      for (const k of [...SYNCED, SUSER, SAT, DIRTY, EMAIL, SNAP, "kbc:activeKid"]) localStorage.removeItem(k);
+      user = null;
+      return { user: null };
+    }
+  } catch { /* 인터넷이 느리면 그냥 진행 */ }
   localStorage.setItem(EMAIL, user.email || "");
   try { await withTimeout(reconcile(), 10000); } catch { /* 인터넷이 느리면 휴대폰 기록으로 먼저 시작 */ }
   return { user };
@@ -271,6 +282,18 @@ export async function signInWith(provider) {
   const c = await client();
   const { error } = await c.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin + location.pathname } });
   if (error) throw error;
+}
+// 지금 계정에 카카오 연결 (v246): 기존 회원이 설정에서 한 번 눌러 두면 다음부터 카카오로 같은 계정에 들어와요
+export async function linkWith(provider) {
+  const c = await client();
+  const { error } = await c.auth.linkIdentity({ provider, options: { redirectTo: location.origin + location.pathname } });
+  if (error) throw error;
+}
+export async function linked(provider) {
+  const c = await client();
+  const { data, error } = await c.auth.getUserIdentities();
+  if (error) throw error;
+  return (data?.identities || []).some((i) => i.provider === provider);
 }
 // 가입: 인증 메일이 가면 true
 export async function signUp(email, password) {

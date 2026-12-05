@@ -981,6 +981,7 @@
       <p class="set-note">영어책 AR 지수는 회원이 적은 값이 없으면 Bookshare의 Accelerated Reader 목록 값을 참고값으로 보여 줘요.</p>
       <label class="set-row set-check"><span class="si" data-ico="lock"></span><span class="st"><b>나만 보기</b><small>체크하면 다른 사람이 우리 아이 책장을 볼 수 없어요</small></span><input type="checkbox" id="setPrivate" /></label>
       <button type="button" class="set-row" id="setAdmin" hidden><span class="si" data-ico="crown"></span><span class="st"><b>회원 관리</b><small>관리자에게만 보여요 · 회원 · 신고된 글</small></span><span>›</span></button>
+      <button type="button" class="set-row" id="setKakao"><span class="si kko"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5C6.8 3.5 2.6 6.8 2.6 10.9c0 2.6 1.7 4.9 4.3 6.2l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.4 0 .9.1 1.3.1 5.2 0 9.4-3.3 9.4-7.4S17.2 3.5 12 3.5z" fill="#191600"/></svg></span><span class="st"><b>카카오 계정 연결</b><small id="setKakaoTxt">한 번 연결해 두면 '카카오로 시작하기'로 이 계정에 들어와요</small></span><span class="kko-go" id="setKakaoGo">연결 ›</span></button>
       <button type="button" class="set-row" id="setLogout"><span class="si" data-ico="logout"></span><span class="st"><b>로그아웃</b><small>기록은 계정에 남아 있어요</small></span><span>›</span></button>
     </form>
   </dialog>
@@ -1400,6 +1401,7 @@
         <div class="sns" id="auSns">
           <button type="button" class="sns-btn kakao" data-p="kakao"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5C6.8 3.5 2.6 6.8 2.6 10.9c0 2.6 1.7 4.9 4.3 6.2l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.4 0 .9.1 1.3.1 5.2 0 9.4-3.3 9.4-7.4S17.2 3.5 12 3.5z" fill="#191600"/></svg>카카오로 시작하기</button>
           <button type="button" class="sns-btn google" data-p="google" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z" fill="#4285F4"/><path d="M12 22c2.7 0 5-.9 6.6-2.5l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z" fill="#34A853"/><path d="M6.4 13.9a6 6 0 0 1 0-3.8V7.5H3.1a10 10 0 0 0 0 9z" fill="#FBBC05"/><path d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.5l3.3 2.6C7.2 7.8 9.4 6 12 6z" fill="#EA4335"/></svg>구글로 시작하기</button>
+          <p class="sns-tip">이메일로 가입하셨나요? 이메일로 로그인한 뒤 <b>설정 → 카카오 계정 연결</b>을 한 번 눌러 주세요. 그다음부터 카카오로 들어올 수 있어요.</p>
           <p class="sns-or"><span>또는 이메일로</span></p>
         </div>
         <p class="auth-help" id="auHelp"></p>

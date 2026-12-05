@@ -2965,3 +2965,11 @@ body.cat-dragging { user-select: none; -webkit-user-select: none; }
 .sns-or { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; font-size: 12.5px; color: #7A8A7C; }
 .sns-or::before, .sns-or::after { content: ""; flex: 1; height: 1px; background: #D9D4C6; }
 .auth-priv { align-self: center; font-size: 12.5px; color: #7A8A7C; text-decoration: underline; }
+/* v246: 카카오 계정 연결 */
+.set-row .si.kko { background: #FEE500 !important; border-radius: 12px; width: 38px; height: 38px; display: grid; place-items: center; }
+.set-row .si.kko svg { width: 22px; height: 22px; }
+#setKakao { grid-template-columns: 40px 1fr auto; }
+.kko-go { font-size: 13px; font-weight: 700; color: #6B5B00; white-space: nowrap; }
+#setKakao.done .kko-go { color: #2F5D3A; font-size: 16px; }
+.sns-tip { margin: 2px 2px 0; font-size: 12.5px; line-height: 1.5; color: #6A7A6C; text-align: center; }
+.sns-tip b { color: #2F5D3A; }

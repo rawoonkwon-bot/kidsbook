@@ -580,7 +580,7 @@ for (const id of ["sSeries", "vSeriesBox", "bpSeries"]) $(id).addEventListener("
 });
 // 이 책을 읽은 친구들: 별점 평균 + 생각 (엄마 별명·얼굴 · 아이 학년 · 누르면 그 집 블로그)
 function ratesHtml(d, full = false) {
-  const notes = (d.notes || []).map((x) => `<li><div class="sr-who">${x.uid ? `<button type="button" class="sr-mom" data-u="${esc(x.uid)}">${avatar(x.nick || "친구", x.face, "av xs")}<b>${esc(x.nick || "친구")}</b></button>` : `<b>친구</b>`}${x.grade ? `<small>${esc(x.grade)}</small>` : ""}${x.score ? starsHtml(Number(x.score)) : ""}</div><span>${esc(plainText(x.note || ""))}</span></li>`).join("");
+  const notes = (d.notes || []).map((x) => `<li><div class="sr-who">${x.uid ? `<button type="button" class="sr-mom" data-u="${esc(x.uid)}" data-kid="${esc(x.kid || "")}">${avatar(x.nick || "친구", x.face, "av xs")}<b>${esc(x.nick || "친구")}</b></button>` : `<b>친구</b>`}${x.grade ? `<small>${esc(x.grade)}</small>` : ""}${x.score ? starsHtml(Number(x.score)) : ""}</div><span>${esc(plainText(x.note || ""))}</span></li>`).join("");
   return `<h4>이 책을 읽은 친구들</h4>` + (d.n
     ? `<div class="sr-avg">${starsHtml(Number(d.avg))}<b>${Number(d.avg).toFixed(1)}</b><small>${d.n}명이 별점을 줬어요${d.readers > d.n ? ` · 읽은 친구 ${d.readers}명` : ""}</small></div>`
     : `<p class="sr-none">${d.readers ? `읽은 친구 ${d.readers}명 · 아직 별점이 없어요` : "아직 이 책을 읽은 친구가 없어요"}</p>`) +
@@ -602,7 +602,7 @@ for (const id of ["sRates", "vRates"]) $(id).addEventListener("click", (e) => {
   if (e.target.closest("[data-more]")) { e.target.closest("[data-more]").disabled = true; fillRates(el, ...(el._q || ["", ""]), 20); return; }
   const m = e.target.closest(".sr-mom[data-u]"); if (!m) return;
   el.closest("dialog")?.close();
-  openMom(m.dataset.u);
+  openMom(m.dataset.u, { tab: "sh", kid: m.dataset.kid });
 });
 // 스캔 시트: 영어책이면 AR 지수(회원이 적은 값)와 AR 찾아보기
 // AR 찾아보기는 크게, 나중에 볼 책은 그 옆에 작게
@@ -1733,7 +1733,7 @@ async function bpLoadRates() {
   const avg = Number(d.avg || 0), dist = d.dist || [0, 0, 0, 0, 0], mx = Math.max(1, ...dist), top = dist.indexOf(Math.max(...dist)) + 1;
   $("bpAvg").innerHTML = avgLine(d);
   $("bpDist").innerHTML = `<h4>별점 <small>회원 ${d.n}명</small></h4>` + (d.n ? `<p class="bp-few">${starsHtml(avg)} <b>${avg.toFixed(1)}</b></p>` : `<p class="sr-none">아직 별점이 없어요</p>`); // v243: 막대 없이 평균만
-  const notes = (d.notes || []).map((x) => `<li><div class="sr-who">${x.uid ? `<button type="button" class="sr-mom" data-u="${esc(x.uid)}">${avatar(x.nick || "친구", x.face, "av xs")}<b>${esc(x.nick || "친구")}</b></button>` : `<b>친구</b>`}${x.grade ? `<small>${esc(x.grade)}</small>` : ""}${x.score ? starsHtml(Number(x.score)) : ""}${x.day ? `<small class="bp-day">${esc(x.day.slice(5).replace("-", "/"))}</small>` : ""}${nhBtn(x)}</div><span>${esc(plainText(x.note || ""))}</span></li>`).join("");
+  const notes = (d.notes || []).map((x) => `<li><div class="sr-who">${x.uid ? `<button type="button" class="sr-mom" data-u="${esc(x.uid)}" data-kid="${esc(x.kid || "")}">${avatar(x.nick || "친구", x.face, "av xs")}<b>${esc(x.nick || "친구")}</b></button>` : `<b>친구</b>`}${x.grade ? `<small>${esc(x.grade)}</small>` : ""}${x.score ? starsHtml(Number(x.score)) : ""}${x.day ? `<small class="bp-day">${esc(x.day.slice(5).replace("-", "/"))}</small>` : ""}${nhBtn(x)}</div><span>${esc(plainText(x.note || ""))}</span></li>`).join("");
   $("bpNotes").hidden = false;
   $("bpNotes").innerHTML = `<h4>한줄평 ${d.nn || 0}${d.nn > 1 ? `<span class="bp-ord"><button type="button" data-ord="new" class="${now.order === "new" ? "on" : ""}">최신순</button><button type="button" data-ord="score" class="${now.order === "score" ? "on" : ""}">별점순</button></span>` : ""}</h4>`
     + (notes ? `<ul class="sr-notes">${notes}</ul>` : `<p class="sr-none">아직 한줄평이 없어요</p>`)
@@ -1753,7 +1753,7 @@ $("bpNotes").addEventListener("click", (e) => {
   if (o && bpNow && o.dataset.ord !== bpNow.order) { bpNow.order = o.dataset.ord; bpLoadRates(); return; }
   if (e.target.closest("[data-bpmore]") && bpNow) { e.target.closest("[data-bpmore]").disabled = true; bpNow.limit = 50; bpLoadRates(); return; }
   const m = e.target.closest(".sr-mom[data-u]"); if (!m) return;
-  $("bookPage").close(); openMom(m.dataset.u);
+  $("bookPage").close(); openMom(m.dataset.u, { tab: "sh", kid: m.dataset.kid });
 });
 $("bpWish").addEventListener("click", () => { const el = $("bpWish"); if (el._info) { wishToggle(el._info); paintWishBtn(el, el._info); } });
 $("sWish").addEventListener("click", () => { const el = $("sWish"); if (el._info) { wishToggle(el._info); paintWishBtn(el, el._info); } });
@@ -3204,6 +3204,26 @@ $("cSave").addEventListener("click", () => {
 });
 
 // ---------- 설정 ----------
+// 카카오 계정 연결 (v246)
+function paintKakaoLink(on = null) {
+  const row = $("setKakao"); row.hidden = !AUTH.user || AUTH.offline || PEEK;
+  if (row.hidden) return;
+  if (on === null) { sync.linked("kakao").then((v) => paintKakaoLink(v)).catch(() => {}); return; }
+  row.classList.toggle("done", on); row.disabled = on;
+  $("setKakaoTxt").textContent = on ? "연결됐어요 · '카카오로 시작하기'로 이 계정에 들어와요" : "한 번 연결해 두면 '카카오로 시작하기'로 이 계정에 들어와요";
+  $("setKakaoGo").textContent = on ? "✓" : "연결 ›";
+}
+$("setKakao").addEventListener("click", async () => {
+  if ($("setKakao").disabled) return;
+  if (!confirm("카카오로 잠깐 갔다가 돌아와요.\n지금 로그인한 계정에 카카오 계정을 연결할까요?")) return;
+  try { await sync.linkWith("kakao"); } catch { toast("연결하지 못했어요. 잠시 뒤에 다시 해 주세요", 3000); }
+});
+// 카카오에서 돌아왔는데 이미 다른 계정에 쓰인 카카오면 알려 줘요
+{ const q = new URLSearchParams(location.hash.slice(1) + "&" + location.search.slice(1));
+  if (q.get("error_code") === "identity_already_exists" || /already linked/i.test(q.get("error_description") || "")) {
+    setTimeout(() => toast("이 카카오 계정은 이미 다른 바나나북코드 계정에 쓰이고 있어요. bananabookcode@gmail.com 으로 알려 주세요", 6000), 800);
+    history.replaceState(null, "", location.pathname);
+  } }
 const EXPORT_KEY = "kbc:lastExport";
 function openSettings() {
   const last = store.getItem(EXPORT_KEY);
@@ -3212,6 +3232,7 @@ function openSettings() {
   $("setPrivate").checked = !sync.getPublic();
   $("setNickTxt").textContent = sync.myNick() ? `${sync.myNick()} · 게시판에 이 이름으로 보여요` : "게시판에서 쓸 이름을 정해 주세요";
   $("setAdmin").hidden = !sync.amAdmin();
+  paintKakaoLink();
   $("settingsDialog").showModal();
 }
 $("setPrivate").addEventListener("change", async (e) => {
@@ -4468,7 +4489,7 @@ function paintHr() {
   $("hrList").innerHTML = show.map((n, i) => `<li><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${n.cover ? `<img class="hr-cv" src="${esc(n.cover)}" alt="" loading="lazy">` : `<span class="hr-cv"></span>`}</button>
     <div class="hr-tx"><button type="button" class="hr-q" data-k="${i}">“${esc(String(n.note || "").replace(/\s+/g, " "))}”</button>
     <small><span class="hr-bt">${esc(n.title)}</span>${Number(n.score) > 0 ? starsHtml(Number(n.score)) : ""}</small>
-    <small><button type="button" class="hr-who" data-u="${esc(n.uid)}">${avatar(n.nick, n.face, "av xs")}${esc(n.nick || "")}</button>${n.grade ? ` · <span class="hr-gr">${esc(n.grade)}</span>` : ""} · ${hrAgo(n.at)}${nhBtn(n)}</small></div></li>`).join("");
+    <small><button type="button" class="hr-who" data-u="${esc(n.uid)}" data-kid="${esc(n.kid || "")}">${avatar(n.nick, n.face, "av xs")}${esc(n.nick || "")}</button>${n.grade ? ` · <span class="hr-gr">${esc(n.grade)}</span>` : ""} · ${hrAgo(n.at)}${nhBtn(n)}</small></div></li>`).join("");
 }
 function openBookInfo(isbn, t, a, cover) {
   if (/^\d{10,13}$/.test(isbn || "")) { openBookPage(isbn, { title: t, author: a, cover }); return; }
@@ -4480,7 +4501,7 @@ function openBookInfo(isbn, t, a, cover) {
   paintRates("", t);
 }
 $("hrList").addEventListener("click", (e) => {
-  const u = e.target.closest("[data-u]"); if (u) { openMom(u.dataset.u); return; }
+  const u = e.target.closest(".hr-who[data-u]"); if (u) { openMom(u.dataset.u, { tab: "sh", kid: u.dataset.kid }); return; } // v246: 한줄평 쓴 아이 책장으로
   const k = e.target.closest("[data-k]"); if (!k) return;
   const n = hrAll[Number(k.dataset.k)]; if (n) openBookInfo(n.isbn, n.title, "", n.cover);
 });
