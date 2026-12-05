@@ -980,8 +980,11 @@ const paintShelf = () => {
 // AR 참고값 (Bookshare 목록 + AR BookFinder 값 · 제목과 작가 성으로 맞춤) — 회원이 적은 값이 없을 때만 보여요
 let AR_REF = null;
 import("./arref.js").then((m) => { AR_REF = m.AR_REF; }).catch(() => {});
-const arNorm = (s) => (s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().split(":")[0].split("(")[0].trim().replace(/^(the|a|an)\s+/, "").replace(/[^a-z0-9]/g, "");
-const arNormFull = (s) => (s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/^(the|a|an)\s+/, "").replace(/[^a-z0-9]/g, "");
+// 제목 앞 잠수네 단계 표시("[J2] My Dad", "[JK5] …")는 찾을 때만 뗌 — 회원 제목은 그대로
+const JAM_PRE = /^\s*\[\s*(J|JK)\s*(\d{1,2})\s*\]\s*/i;
+const jamLevel = (t) => { const m = JAM_PRE.exec(String(t || "")); return m ? m[1].toUpperCase() + m[2] : ""; };
+const arNorm = (s) => (s || "").replace(JAM_PRE, "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().split(":")[0].split("(")[0].trim().replace(/^(the|a|an)\s+/, "").replace(/[^a-z0-9]/g, "");
+const arNormFull = (s) => (s || "").replace(JAM_PRE, "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/^(the|a|an)\s+/, "").replace(/[^a-z0-9]/g, "");
 // BooksForTopics 한 줄(책 종류 · 우리 나이) — 빼려면 BFT_LINE_ON = false
 const BFT_LINE_ON = true;
 let BFT = null, BFT_LINES = null, bftWait = null;
@@ -1056,7 +1059,7 @@ function lvLine(title, authors) {
   if (!LV || !title || isKoTitle(title)) return "";
   let au = (Array.isArray(authors) ? authors.join(" ") : authors || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   if (!/[a-z]/.test(au)) au = "";
-  const t = String(title), i = t.indexOf(":");
+  const t = String(title).replace(JAM_PRE, ""), i = t.indexOf(":");
   for (const k of [arNorm(t), i > 0 ? arNorm(t.slice(i + 1)) : ""]) {
     const list = k && LV[k]; if (!list) continue;
     const hit = au ? list.find(([ln]) => !ln || au.includes(ln)) : list.length === 1 ? list[0] : null;
@@ -1090,7 +1093,7 @@ function arRef(title, authors) {
     for (const k of [j > 0 ? arNorm(g.slice(j + 1)) : "", arNorm(g)]) { if (!k) continue; const L = AR_REF[k + "gn"]; if (!L) continue; const v = pick(L, true) ?? (L.length === 1 ? L[0][0] : null); if (v != null) return v; }
     return pick(AR_REF[arNorm(String(title))], true);
   }
-  const t = String(title), i = t.indexOf(":");
+  const t = String(title).replace(JAM_PRE, ""), i = t.indexOf(":");
   // 제목 가운데 괄호("Ricky Ricotta's Giant (Mighty) Robot vs. ...")는 괄호 빼고 전체 제목으로 먼저 — 작가가 맞을 때만
   if (/\([^)]*\)\s*\S/.test(t)) { const v = pick(AR_REF[arNormFull(t.replace(/\s*\([^)]*\)/g, ""))], true); if (v != null) return v; }
   // 시리즈 책("Dog Man: Fetch-22")은 콜론 뒤 부제로 먼저 찾기 — 작가가 맞을 때만
@@ -1883,7 +1886,7 @@ function fillView(r) {
   $("vSeries").textContent = r.series ? `시리즈 · ${r.series}` : "";
   $("vEditBtn").hidden = !!PEEK; $("vEditBox").hidden = true;
   paintMid("vMid", r.title, r.authors, r.isbn, r.publisher);
-  $("vLevel").innerHTML = !PEEK && r.srcLevel ? `잠수네 단계 ${esc(r.srcLevel)} <span class="only-me">(나만 보여요)</span>` : ""; // 내 책장에서만 (계정의 비공개 칸에 보관)
+  { const jl = r.srcLevel || jamLevel(r.title); $("vLevel").innerHTML = !PEEK && jl ? `잠수네 단계 ${esc(jl)} <span class="only-me">(나만 보여요)</span>` : ""; } // 내 책장에서만 (계정의 비공개 칸에 보관)
   $("vMeta").textContent = [SHELVES[shelfOf(r)], r.totalPages && `${r.totalPages}쪽`, (minsOf(r) + bookMins(r)) && `${fmtMin(minsOf(r) + bookMins(r))} ${isFo(r) ? "들음" : "읽음"}`, !isFo(r) && `${pointsOf(r)}점`].filter(Boolean).join(" · ");
   $("vProgress").innerHTML = progressText(r)
     ? `<b>${esc(progressText(r))}</b>${r.totalPages ? `<div class="bar"><i style="width:${pct(r)}%"></i></div>` : ""}` : "";
