@@ -1108,6 +1108,20 @@ const arNum = (v) => { const n = Math.round(parseFloat(v) * 10) / 10; return n >
 let preferShelf = null; // 포트폴리오 날짜 시트에서 스캔하면 그 책장을 먼저 골라 둠
 let shelfManual = false; // 엄마가 책장을 직접 누르면 그 뒤로는 자동으로 바꾸지 않음
 $("shelfPick").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { chosenShelf = b.dataset.shelf; shelfManual = true; paintShelf(); } });
+// 제목·작가가 바뀌면 AR을 그 책 기준으로 다시 채움 — 칸이 비었거나 자동으로 채운 값 그대로일 때만 (직접 적은 값은 두고, 함께 쓰는 값으로 잠긴 책도 그대로)
+function refreshRecAr() {
+  if (!rec || rec.arLock) return;
+  const t = $("rTitle").value.trim(), au = $("rAuthor").value.trim(), cur = $("rAr").value.trim();
+  if (!cur || (rec.arAuto != null && String(rec.arAuto) === cur)) {
+    const rf = t && !isKoTitle(t) ? arRef(t, au) : null;
+    $("rAr").value = rf || ""; rec.arAuto = rf || null; rec.arShared = rf || null;
+  }
+  $("rArFind").href = arFindUrl(rec.isbn, t, au);
+  $("rWendyA").href = wendyUrl(rec.isbn, t); $("rWendyA").dataset.t = wendyTerm(rec.isbn, t);
+  $("rWendy").hidden = !t || isKoTitle(t) || !!$("rAr").value;
+}
+$("rTitle").addEventListener("change", refreshRecAr);
+$("rAuthor").addEventListener("change", refreshRecAr);
 // 직접 입력: 제목을 적는 동안 한글/영어에 맞춰 책장이 따라감 (집중듣기는 그대로)
 $("rTitle").addEventListener("input", () => {
   const v = $("rTitle").value.trim();
@@ -1162,7 +1176,7 @@ $("rState").addEventListener("click", (e) => {
 
 const AR_HINT = "AR만 남기려면 「AR만 저장」을, 읽은 기록과 함께 남기려면 위의 「기록」을 눌러요";
 function openRecord({ existing = null, isbn = null, book = null, self = false, reread = false, pick = false, notFocus = false }) {
-  rec = { existing, isbn: existing?.isbn || isbn, book, self, reread, pick };
+  rec = { existing, isbn: existing?.isbn || isbn, book, self, reread, pick, scanIsbn: pick && !existing && /^97[89]\d{10}$/.test(isbn || "") ? isbn : null }; // 바코드로 찍은 번호만 (제목으로 찾아 고른 책은 아님)
   // 스캔해서 들어왔을 때: 누구 기록인지 고르기 (아이가 둘 이상일 때)
   $("rKidWrap").hidden = !(pick && kids.length > 1 && !PEEK);
   $("rKids").innerHTML = kids.map((k) => `<button type="button" role="radio" data-kid="${k.id}" aria-checked="${k.id === activeKid}">${esc(k.nick)}${gradeOf(k) ? ` <small>${gradeOf(k)}</small>` : ""}</button>`).join("");
@@ -1219,7 +1233,7 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
   // AR 지수: 내 기록에 적어 둔 값 → 없으면 다른 회원이 적은 값을 채워 둠
   $("rAr").value = existing?.ar || ""; $("arSay").textContent = AR_HINT; $("arSay").hidden = false; rec.arShared = null;
   // 회원 값이 없으면 Bookshare 참고값을 미리 채워 둠 (공유 값으로는 저장하지 않음)
-  if (!existing?.ar && title && !isKoTitle(title)) { const rf = arRef(title, authors); if (rf) { $("rAr").value = rf; rec.arShared = rf; } }
+  if (!existing?.ar && title && !isKoTitle(title)) { const rf = arRef(title, authors); if (rf) { $("rAr").value = rf; rec.arShared = rf; rec.arAuto = rf; } }
   $("rArFind").href = arFindUrl(rec.isbn, title, authors);
   $("rWendyA").href = wendyUrl(rec.isbn, title); $("rWendyA").dataset.t = wendyTerm(rec.isbn, title);
   $("rWendy").hidden = !title || isKoTitle(title) || !!$("rAr").value;
@@ -1369,14 +1383,19 @@ $("rArSave").addEventListener("click", async () => {
 $("rFindList").addEventListener("click", (e) => {
   const t = e.target.closest("[data-i]"); if (!t || !rec) return;
   const b = findResults[Number(t.dataset.i)];
-  rec.book = { ...(rec.book || {}), cover: b.cover || rec.book?.cover || "", publisher: b.publisher || "", authors: b.authors || [] };
-  if (!$("rAuthor").value.trim()) $("rAuthor").value = (b.authors || []).join(", ");
+  // 고른 책으로 바꿈: 표지·쪽수뿐 아니라 작가·ISBN·AR도 그 책 것으로 (전에 고른 다른 책 값이 남지 않게, v253)
+  rec.book = { ...(rec.book || {}), cover: b.cover || "", publisher: b.publisher || "", authors: b.authors || [] };
+  if ((b.authors || []).length) $("rAuthor").value = b.authors.join(", ");
   if (b.pages) $("rTotal").value = b.pages;
   setImg($("rCover"), b.cover);
-  if (!rec.isbn && /^97[89]\d{10}$/.test(b.isbn || "")) {
-    rec.isbn = b.isbn; $("rTiming").textContent = `ISBN ${rec.isbn}`; $("rArFind").href = arFindUrl(rec.isbn, $("rTitle").value.trim(), $("rAuthor").value.trim());
-    const mine = rec;
-    sync.bookAr(rec.isbn).then((ar) => { if (rec === mine && ar != null) { rec.arShared = ar; rec.arLock = true; $("rAr").value = ar; $("arRow").hidden = true; } }).catch(() => {});
+  // 바코드로 찍은 번호가 있으면 그 번호가 실제 책이라 그대로 둠, 없으면 고른 책의 번호로
+  const nIsbn = rec.scanIsbn || (/^97[89]\d{10}$/.test(b.isbn || "") ? b.isbn : null);
+  rec.isbn = nIsbn; $("rTiming").textContent = nIsbn ? `ISBN ${nIsbn}` : "";
+  rec.arLock = false; $("arRow").hidden = false; $("rAr").value = ""; rec.arAuto = null;
+  refreshRecAr();
+  if (nIsbn) {
+    const mine = rec, want = nIsbn;
+    sync.bookAr(nIsbn).then((ar) => { if (rec === mine && rec.isbn === want && ar != null) { rec.arShared = ar; rec.arLock = true; $("rAr").value = ar; $("arRow").hidden = true; } }).catch(() => {});
   }
   $("rFindList").hidden = true;
   syncDone();
