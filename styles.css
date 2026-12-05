@@ -2846,7 +2846,7 @@ body.peek .ed-pill.own { display: none !important; }
 #scanSheet .us-chip svg { width: 24px; height: 24px; }
 /* v243: 책 정보 창 항목 줄 (웬디북처럼). 예전 띠·AR 줄은 숨기고 자료로만 써요 */
 #scanSheet #sMid, #scanSheet #sAr, #scanSheet #sArNo, #scanSheet #sUs { display: none !important; }
-.bi { display: grid; grid-template-columns: 44px 1fr; gap: 7px 10px; align-items: center; margin: 12px 0 6px; padding: 12px 14px; border-radius: 14px; background: var(--card); font-size: 14px; }
+.bi { display: grid; grid-template-columns: max-content 1fr; gap: 7px 14px; align-items: center; margin: 12px 0 6px; padding: 12px 14px; border-radius: 14px; background: var(--card); font-size: 14px; }
 .bi[hidden] { display: none; }
 .bi dt { color: var(--muted); font-weight: 600; font-size: 13px; }
 .bi dd { margin: 0; color: var(--ink); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -3019,3 +3019,17 @@ body.cat-dragging { user-select: none; -webkit-user-select: none; }
 .nb-more[open] summary { border-bottom: 1px solid #ECE5D5; }
 /* v249: 표지가 끝내 안 열리면 깨진 그림 대신 빈 칸 */
 img.cv-broken { background: var(--soft, #EDE6D6); }
+/* v250: 읽은 횟수는 어디서나 숫자 동그라미 (형제 표시와 같은 모양) */
+.rd-n { position: absolute; left: 6px; bottom: 8px; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); border: 1.5px solid #fff; }
+.v-times .sib-n { margin-right: 6px; }
+.nb-cvw { position: relative; display: block; }
+.nb-cvw .rd-n { left: 4px; bottom: 4px; }
+/* 남의 집 한줄평 + 하트 */
+.nb-say li { display: flex; align-items: flex-start; gap: 6px; }
+.nb-say li .nb-nt { flex: 1; min-width: 0; }
+.nb-say li .nh { margin-top: 10px; }
+/* v250: 읽은 횟수 동그라미 = 책장 색 */
+.sib-n.ko { background: #2F6B3E; }
+.sib-n.en { background: #3E7F77; }
+.sib-n.fo { background: #B8892E; }
+.bi-wendy { background: #FAEEDA; border-color: #E8C98F; color: #854F0B; }
