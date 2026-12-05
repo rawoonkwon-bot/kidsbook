@@ -304,6 +304,14 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 // 표지가 없거나 못 불러오면 제목 글자로 대신 보여 줌
 // Open Library 표지가 안 열리면(사이트 멈춤 등) 같은 ISBN의 Google Books 표지로 한 번 더 (v244)
 const gbCover = (src, isbn) => { if (!/covers\.openlibrary\.org/.test(src || "")) return ""; const i = /^\d{10,13}$/.test(isbn || "") ? isbn : (String(src).match(/isbn\/(\d{10,13})/) || [])[1]; return i ? `https://books.google.com/books/content?vid=ISBN${i}&printsec=frontcover&img=1&zoom=1` : ""; };
+// v249: 어느 화면이든 표지가 안 열리면 — Open Library 표지는 Google Books 표지로 한 번 더, 그래도 안 되면 깨진 그림(?) 대신 빈 칸
+document.addEventListener("error", (e) => {
+  const im = e.target;
+  if (!(im instanceof HTMLImageElement) || im.hasAttribute("data-fb")) return; // imgOr가 따로 처리하는 그림은 건너뛰어요
+  if (!im.dataset.cvTry) { const fb = gbCover(im.src, im.dataset.isbn || ""); im.dataset.cvTry = "1"; if (fb) { im.src = fb; return; } }
+  if (im.dataset.cvTry === "2") return;
+  im.dataset.cvTry = "2"; im.classList.add("cv-broken"); im.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"; // 투명 그림 → 뒤의 옅은 바탕만 보여요
+}, true);
 const imgOr = (src, fallback, cls = "", isbn = "") => src
   ? `<img class="${cls}" src="${esc(src)}" alt="${esc(fallback)}" loading="lazy"${gbCover(src, isbn) ? ` data-fb="${esc(gbCover(src, isbn))}"` : ""} onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.removeAttribute('data-fb')}else this.replaceWith(Object.assign(document.createElement('div'),{className:this.className,textContent:this.alt}))">`
   : `<div class="${cls}">${esc(fallback)}</div>`;
@@ -544,7 +552,7 @@ async function paintSeries(el, series, isbn, title) {
   const cur = (b) => (isbn && b.isbn === isbn) || (!b.isbn && norm(b.title) === norm(title));
   el._list = list;
   el.innerHTML = `<h4>${BK_B} 같은 시리즈 <small>· ${esc(serName(series))}${list.length ? ` · ${list.length}권` : ""}</small></h4>` + (list.length > 1 || (list.length === 1 && !cur(list[0]))
-    ? `<div class="ser-row">${list.map((b, i) => `<button type="button" class="ser-it${cur(b) ? " me" : ""}" data-si="${i}"${b.isbn ? "" : " disabled"} title="${esc(b.title)}"><span class="ser-cv">${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy" onerror="this.remove()">` : ""}${b.no != null ? `<i class="ser-no">${b.no}</i>` : ""}${mine(b) ? `<i class="ser-ck">✓</i>` : ""}</span><span class="ser-t">${esc(b.title)}</span></button>`).join("")}</div><small class="muted ser-help">✓ ${PEEK ? "이 집 아이가" : "우리 아이가"} 읽은 책 · 노란 테두리 = 지금 보는 책</small>`
+    ? `<div class="ser-row">${list.map((b, i) => `<button type="button" class="ser-it${cur(b) ? " me" : ""}" data-si="${i}"${b.isbn ? "" : " disabled"} title="${esc(b.title)}"><span class="ser-cv">${b.cover ? `<img src="${esc(b.cover)}" data-isbn="${esc(b.isbn || "")}" alt="" loading="lazy" onerror="this.remove()">` : ""}${b.no != null ? `<i class="ser-no">${b.no}</i>` : ""}${mine(b) ? `<i class="ser-ck">✓</i>` : ""}</span><span class="ser-t">${esc(b.title)}</span></button>`).join("")}</div><small class="muted ser-help">✓ ${PEEK ? "이 집 아이가" : "우리 아이가"} 읽은 책 · 노란 테두리 = 지금 보는 책</small>`
     : `<small class="muted">같은 시리즈 책을 회원들이 기록하면 여기에 모여요. 시리즈 이름은 "✏️ 제목·시리즈 고치기"로 적을 수 있어요.</small>`);
 }
 // 책 정보 화면: 시리즈 정보가 없으면 제목·소개 글을 보고 "시리즈인가요?" 물어보기
@@ -1234,7 +1242,7 @@ $("rFind").addEventListener("click", async () => {
     findResults = r.ok ? (await r.json()).results || [] : [];
     $("rFindList").innerHTML = findResults.length
       ? `<small>같은 책을 고르면 표지와 쪽수를 채워요</small>` + findResults.map((b, i) => `<button type="button" class="find-item" data-i="${i}">
-          ${b.cover ? `<img src="${esc(b.cover)}" alt="">` : `<span class="noimg"></span>`}
+          ${b.cover ? `<img src="${esc(b.cover)}" data-isbn="${esc(b.isbn || "")}" alt="">` : `<span class="noimg"></span>`}
           <span><b>${esc(b.title)}</b><small>${esc((b.authors || []).join(", "))}${b.pages ? ` · ${b.pages}쪽` : ""}</small></span></button>`).join("")
       : `<small>비슷한 책을 찾지 못했어요. 제목과 쪽수를 직접 적어 주세요.</small>`;
   } catch { $("rFindList").innerHTML = `<small>찾지 못했어요. 인터넷 연결을 확인해 주세요.</small>`; }
@@ -1494,7 +1502,7 @@ function openStamp(newId, sh) {
     const x = on[i], gold = (i + 1) % 10 === 0 ? " gold" : "";
     if (!x) return `<div class="stamp${gold}" aria-label="빈 칸"></div>`;
     const r = x.r, isNew = r.id === newId && x.round === (r.finishes || []).at(-1)?.round;
-    return `<button type="button" class="stamp on${gold}${isNew ? " new" : ""}" data-i="${i}" title="${esc(r.title)}${x.round > 1 ? ` (${x.round}번째)` : ""}">${r.cover ? `<img src="${esc(r.cover)}" alt="">` : `<span>${esc([...r.title][0] || "")}</span>`}</button>`;
+    return `<button type="button" class="stamp on${gold}${isNew ? " new" : ""}" data-i="${i}" title="${esc(r.title)}${x.round > 1 ? ` (${x.round}번째)` : ""}">${r.cover ? `<img src="${esc(r.cover)}" data-isbn="${esc(r.isbn || "")}" alt="">` : `<span>${esc([...r.title][0] || "")}</span>`}</button>`;
   }).join("");
   const full = on.length === STAMPS_PER_BOARD;
   $("stampDone").hidden = !full;
@@ -2231,7 +2239,7 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
         const tj = c.book ? journalOn(day, c.key).filter((j) => j.book === r.id && j.minutes) : [];
         const chips = tj.map((j) => `<button type="button" class="t-chip" data-edit="${j.id}" aria-label="읽은 시간 고치기">${ico("clock")} ${fmtMin(j.minutes)}</button>`).join("");
         rows += `<div class="day-item link" data-view="${r.id}">
-          ${r.cover ? `<img src="${esc(r.cover)}" alt="">` : `<span class="noc"></span>`}
+          ${r.cover ? `<img src="${esc(r.cover)}" data-isbn="${esc(r.isbn || "")}" alt="">` : `<span class="noc"></span>`}
           <div class="grow"><b>${esc(r.title)}</b><small>${sessionsText(ss)}${chips}</small></div></div>`;
       }
     }
@@ -2292,7 +2300,7 @@ function fillDay(day) {
       </div>`;
     html += ongoing.length ? `<small>읽고 있는 ${c.name} (누르면 이 날 읽은 쪽수를 기록해요)</small>` +
       ongoing.map((r, i) => `${i === ONG_SHOW ? `<button type="button" class="ong-more" data-moreopen>더 보기 (${ongoing.length - ONG_SHOW}권)</button><div class="ong-rest" hidden>` : ""}<div class="day-item link" data-more="${r.id}">
-        ${r.cover ? `<img src="${esc(r.cover)}" alt="">` : `<span>${c.svg}</span>`}
+        ${r.cover ? `<img src="${esc(r.cover)}" data-isbn="${esc(r.isbn || "")}" alt="">` : `<span>${c.svg}</span>`}
         <div class="grow"><b>${esc(r.title)}</b><small>${progressText(r) || "아직 쪽수 기록 없음"}</small></div><span class="ong-acts">${ico("plus")}<button type="button" class="x" data-stop="${r.id}" aria-label="${esc(r.title)} 그만 읽기">✕</button></span></div>`).join("") + (ongoing.length > ONG_SHOW ? "</div>" : "")
       : `<small>읽고 있는 ${c.name} 책이 없어요. 책 스캔으로 새 책을 기록해 보세요.</small>`;
   } else {
@@ -2854,7 +2862,7 @@ async function tSearch() {
     tFoundList = list;
     const media = tMode === "media";
     $("tFound").innerHTML = list.length ? `<small>찾은 ${media ? "영상" : "책"} · 눌러서 골라요</small>` + list.map((b, i) => `<button type="button" class="find-item${media ? " poster" : ""}" data-f="${i}">
-        ${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy">` : `<span class="noimg"></span>`}
+        ${b.cover ? `<img src="${esc(b.cover)}" data-isbn="${esc(b.isbn || "")}" alt="" loading="lazy">` : `<span class="noimg"></span>`}
         <span><b>${esc(b.title)}</b><small>${esc(media ? [b.kind, b.year, b.original !== b.title && b.original].filter(Boolean).join(" · ") : [(b.authors || []).join(", "), b.publisher, b.pages && `${b.pages}쪽`].filter(Boolean).join(" · "))}</small></span></button>`).join("")
       : `<small>찾지 못했어요. 아래 버튼으로 ${tMode === "book" ? "제목만 적어 기록할" : "이름을 그대로 적을"} 수 있어요.</small>`;
   } catch { if (my === tSeq) $("tFound").innerHTML = `<small>찾지 못했어요. 인터넷 연결을 확인해 주세요.</small>`; }
@@ -2864,7 +2872,7 @@ $("tIn").addEventListener("input", () => {
   const q = normTitle($("tIn").value);
   const hits = tMode !== "book" || q.length < 2 ? [] : records.filter((r) => normTitle(r.title).includes(q)).slice(0, 5);
   $("tMine").innerHTML = hits.length ? `<small>내 책장에 있는 책이면 눌러 주세요</small>` + hits.map((r) => `<button type="button" class="find-item" data-id="${r.id}">
-      ${r.cover ? `<img src="${esc(r.cover)}" alt="">` : `<span class="noimg"></span>`}
+      ${r.cover ? `<img src="${esc(r.cover)}" data-isbn="${esc(r.isbn || "")}" alt="">` : `<span class="noimg"></span>`}
       <span><b>${esc(r.title)}</b><small>${esc(progressText(r) || "")}</small></span></button>`).join("") : "";
   clearTimeout(tTimer); tTimer = setTimeout(tSearch, 500); // 치는 대로 찾기
 });
@@ -3468,7 +3476,7 @@ function diaryHtml(d) {
       ${Object.keys(days).sort().reverse().map((day) => `<div class="day"><h4>${plainDay(day)}</h4><ul>${days[day].join("")}</ul></div>`).join("") || "<p>기록이 없어요</p>"}
       <h3>${BK_C} 읽은 책</h3>
       ${recs.length ? `<table><thead><tr><th>책</th><th>책장 · 분야</th><th>읽은 쪽</th><th>별점</th><th>내 생각</th></tr></thead><tbody>
-      ${recs.map((r) => `<tr><td>${r.cover ? `<img src="${esc(r.cover)}" alt="">` : ""}<b>${esc(r.title)}</b><br><small>${esc(r.authors || "")}</small></td>
+      ${recs.map((r) => `<tr><td>${r.cover ? `<img src="${esc(r.cover)}" data-isbn="${esc(r.isbn || "")}" alt="">` : ""}<b>${esc(r.title)}</b><br><small>${esc(r.authors || "")}</small></td>
         <td>${shelfLabel[shelfOf(r)] || ""}${r.category ? `<br><small>${esc(r.category)}</small>` : ""}</td>
         <td>${readTo(r)}${r.totalPages ? ` / ${r.totalPages}` : ""}쪽${r.done ? " ✅" : ""}${minsOf(r) ? `<br>${isFo(r) ? "🎧" : "⏱"} ${fmtMin(minsOf(r))}` : ""}</td>
         <td>${r.score ? "★".repeat(r.score) : ""}</td><td class="memo">${esc(r.note || "")}</td></tr>`).join("")}</tbody></table>` : "<p>아직 읽은 책이 없어요</p>"}
@@ -4330,7 +4338,7 @@ const TOPIC = { book: ["책", "book"], movie: ["영화", "movie"], show: ["공�
 const tType = (t) => (TOPIC[t?.type] ? t.type : "book");
 function topicCover(t, cls) {
   if (t.url) return `<img class="${cls}" src="${esc(t.url)}" alt="">`;
-  if (t.cover) return `<img class="${cls}" src="${esc(t.cover)}" alt="" loading="lazy">`;
+  if (t.cover) return `<img class="${cls}" src="${esc(t.cover)}" data-isbn="${esc(t.isbn || "")}" alt="" loading="lazy">`;
   if (t.photo) return `<img class="${cls}" data-tp="${esc(t.photo)}" alt="">`;
   return `<span class="${cls} tp-ph t-${tType(t)}">${ico(TOPIC[tType(t)][1])}</span>`;
 }
@@ -4377,7 +4385,7 @@ function myBooks() {
 }
 function paintTdList() {
   $("tdList").innerHTML = tdItems.length ? tdItems.map((b, i) => `<button type="button" class="find-item" data-i="${i}">
-      ${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy">` : `<span class="noimg"></span>`}
+      ${b.cover ? `<img src="${esc(b.cover)}" data-isbn="${esc(b.isbn || "")}" alt="" loading="lazy">` : `<span class="noimg"></span>`}
       <span><b>${esc(b.title)}</b><small>${esc(b.by)}</small></span></button>`).join("")
     : `<small class="muted">${$("tdQ").value.trim() ? "내 책장에 없는 책이에요. 찾기를 눌러 보세요." : "아직 책장에 책이 없어요. 제목을 적고 찾기를 눌러요."}</small>`;
 }
@@ -4478,7 +4486,7 @@ async function renderHomeFeed() {
     const oks = await Promise.all(cand.map((b) => imgOk(b.cover)));
     h5Top = cand.filter((_, i) => oks[i]).slice(0, 8); // 폰은 4권이 보이고 옆으로 밀면 8위까지
     $("h5Wrap").hidden = !h5Top.length;
-    $("h5Row").innerHTML = h5Top.map((b, i) => `<li><button type="button" data-k="${i}" title="${esc(b.title)}"><span class="h5-cv">${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy">` : `<em>${esc(b.title)}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(b.title)}</b><small>${b.n}명이 ★5</small></button></li>`).join("");
+    $("h5Row").innerHTML = h5Top.map((b, i) => `<li><button type="button" data-k="${i}" title="${esc(b.title)}"><span class="h5-cv">${b.cover ? `<img src="${esc(b.cover)}" data-isbn="${esc(b.isbn || "")}" alt="" loading="lazy">` : `<em>${esc(b.title)}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(b.title)}</b><small>${b.n}명이 ★5</small></button></li>`).join("");
   } catch { $("hrWrap").hidden = true; $("h5Wrap").hidden = true; }
 }
 function paintHr() {
@@ -4486,7 +4494,7 @@ function paintHr() {
   $("hrWrap").hidden = !show.length;
   $("hrMore").hidden = hrAll.length <= 3;
   $("hrMore").innerHTML = hrOpen ? `접기 <span aria-hidden="true">↑</span>` : `한줄평 더 보기 <span aria-hidden="true">→</span>`;
-  $("hrList").innerHTML = show.map((n, i) => `<li><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${n.cover ? `<img class="hr-cv" src="${esc(n.cover)}" alt="" loading="lazy">` : `<span class="hr-cv"></span>`}</button>
+  $("hrList").innerHTML = show.map((n, i) => `<li><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${n.cover ? `<img class="hr-cv" src="${esc(n.cover)}" data-isbn="${esc(n.isbn || "")}" alt="" loading="lazy">` : `<span class="hr-cv"></span>`}</button>
     <div class="hr-tx"><button type="button" class="hr-q" data-k="${i}">“${esc(String(n.note || "").replace(/\s+/g, " "))}”</button>
     <small><span class="hr-bt">${esc(n.title)}</span>${Number(n.score) > 0 ? starsHtml(Number(n.score)) : ""}</small>
     <small><button type="button" class="hr-who" data-u="${esc(n.uid)}" data-kid="${esc(n.kid || "")}">${avatar(n.nick, n.face, "av xs")}${esc(n.nick || "")}</button>${n.grade ? ` · <span class="hr-gr">${esc(n.grade)}</span>` : ""} · ${hrAgo(n.at)}${nhBtn(n)}</small></div></li>`).join("");
@@ -4850,7 +4858,7 @@ function pfPane(st, kl, kid) {
     cells += `<button type="button" class="${cls}" ${cs.length && !out ? `data-act="pday" data-d="${day}"` : "disabled"} aria-label="${prettyDay(day)}${cs.length ? ` · ${cs.map((c) => c.name).join(", ")}` : ""}"><span class="dn">${d.getDate()}</span>${cs.length ? `<span class="ig">${icons}</span>` : ""}${cs.length && st.cheer?.get(`${kid}|${st.pm}`)?.has(day) ? CHEER_SVG : ""}</button>`;
   }
   const dayHtml = st.pday ? groups(st.pday).map(({ c, rows, tot }) => `<section class="day-group"><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(tot)}</span>` : ""}${rows.length ? `<small>${rows.length}</small>` : ""}</h4>${rows.map((x) => {
-      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img src="${esc(x.r.cover)}" alt="">` : `<span class="noc"></span>`}<div class="grow"><b>${esc(x.r.title)}</b><small>${sessionsText(x.ss)}${byBookMins(x)}</small></div></div>`;
+      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img src="${esc(x.r.cover)}" data-isbn="${esc(x.r.isbn || "")}" alt="">` : `<span class="noc"></span>`}<div class="grow"><b>${esc(x.r.title)}</b><small>${sessionsText(x.ss)}${byBookMins(x)}</small></div></div>`;
       const j = x.j, mins = j.minutes ? fmtMin(j.minutes) : "", note = c.kind === "note" && !j.what;
       const main = j.what || mins || c.name, sub = j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
       return `<div class="day-item">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(j.text || "")}</small>` : `<b>${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}`}${j.photos?.length ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}</div></div>`;
@@ -6686,7 +6694,7 @@ function paintYtRecent() {
   const list = ytRecent();
   $("tMine").hidden = false;
   $("tMine").innerHTML = list.length ? `<small>최근 본 유튜브 · 눌러서 바로 골라요</small>` + list.map((it, i) => `<button type="button" class="find-item yt" data-yt="${i}">
-      ${it.cover ? `<img src="${esc(it.cover)}" alt="" loading="lazy">` : `<span class="noimg"></span>`}
+      ${it.cover ? `<img src="${esc(it.cover)}" data-isbn="${esc(it.isbn || "")}" alt="" loading="lazy">` : `<span class="noimg"></span>`}
       <span><b>${esc(it.what)}</b><small>유튜브${it.channel ? ` · ${esc(it.channel)}` : ""}</small></span></button>`).join("") : "";
 }
 async function ytLookup(q, my) {
@@ -6699,7 +6707,7 @@ async function ytLookup(q, my) {
     const what = d.kind === "channel" ? d.channel : d.channel ? `${d.channel} · ${d.title}` : d.title;
     tFoundList = [{ yt: true, what, title: d.title, channel: d.channel, cover: d.cover || "" }];
     $("tFound").innerHTML = `<small>유튜브 · 눌러서 골라요</small><button type="button" class="find-item yt" data-f="0">
-        ${d.cover ? `<img src="${esc(d.cover)}" alt="" loading="lazy">` : `<span class="noimg"></span>`}
+        ${d.cover ? `<img src="${esc(d.cover)}" data-isbn="${esc(d.isbn || "")}" alt="" loading="lazy">` : `<span class="noimg"></span>`}
         <span><b>${esc(d.kind === "channel" ? d.channel : d.title)}</b><small>유튜브${d.kind === "channel" ? " 채널" : d.channel ? ` · ${esc(d.channel)}` : ""}</small></span></button>`;
   } catch { if (my === tSeq) $("tFound").innerHTML = `<small>찾지 못했어요. 인터넷 연결을 확인해 주세요.</small>`; }
 }

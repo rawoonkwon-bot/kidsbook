@@ -3017,3 +3017,5 @@ body.cat-dragging { user-select: none; -webkit-user-select: none; }
 .nb-more summary::after { content: " ▾"; color: #8A9A8C; }
 .nb-more[open] summary::after { content: " ▴"; }
 .nb-more[open] summary { border-bottom: 1px solid #ECE5D5; }
+/* v249: 표지가 끝내 안 열리면 깨진 그림 대신 빈 칸 */
+img.cv-broken { background: var(--soft, #EDE6D6); }
