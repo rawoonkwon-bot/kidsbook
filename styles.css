@@ -2730,6 +2730,16 @@ body.peek .ed-pill.own { display: none !important; }
 /* v230 BooksForTopics 한 줄: 책 종류 · 우리 나이 */
 .bft-line { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
 .bp-info .bft-line { margin: 0 0 4px; }
+/* v256: 쌍둥이책·판본·원서 한 줄 — 누르는 곳은 밑줄 글씨, 단추 없음 */
+.twin-line a { color: inherit; text-decoration: none; }
+.twin-line a b, .ct-lk b { font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.ct-lk { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; }
+.ct-dh { position: relative; align-items: flex-start; }
+.ct-dh h2 { padding-right: 40px; }
+.ct-dh .ct-line { margin: 5px 0 0; font-size: 13px; line-height: 1.5; }
+.ct-dh .ct-tags:empty { display: none; }
+.ct-wish-mini { position: absolute; top: 0; right: 0; width: 36px; height: 36px; padding: 0; border-radius: 50%; border: 1px solid var(--line); }
+.ct-wish-mini .w-tx { display: none; }
 .s-wendy { margin: -2px 0 10px; text-align: center; font-size: 13.5px; color: var(--muted); }
 .s-wendy a { color: #854F0B; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .s-wendy[hidden] { display: none; }

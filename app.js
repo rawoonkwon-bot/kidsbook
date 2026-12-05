@@ -804,7 +804,7 @@ async function enDesc(isbn, title) {
 const sheetArOff = () => { $("sAdm").hidden = true; $("sWendy").hidden = true; $("sWendyA").removeAttribute("href"); $("sBft").hidden = true; $("sLv").hidden = true; $("sAr").hidden = true; $("sArEd").hidden = true; $("sArCred").hidden = true; $("sArForm").hidden = true; $("sArFind").hidden = true; $("sArNo").hidden = true; $("sActs").classList.remove("has-ar"); arCur.s = null; };
 function sheetAr(isbn, title, authors, myAr) {
   paintAdm(isbn, title, authors);
-  paintBft($("sBft"), title, authors); paintLv($("sLv"), title, authors);
+  paintBft($("sBft"), title, authors); paintLv($("sLv"), title, authors); paintTwin($("sTwin"), title, authors);
   if (!title || isKoTitle(title)) { sheetArOff(); return; }
   $("sWendyA").href = wendyUrl(isbn, title); $("sWendyA").dataset.t = wendyTerm(isbn, title);
   $("sArFind").href = arFindUrl(isbn, title, authors); $("sArFind").hidden = false; $("sActs").classList.add("has-ar");
@@ -1056,6 +1056,45 @@ function paintAdm(isbn, title, authors) {
   const put = () => { const l = AU ? auLine(authors) : ""; el.hidden = !l; el.textContent = l; };
   if (AU) put(); else auLoad().then(put);
 }
+// 쌍둥이책 한 줄(영어책 ↔ 한글판, 대표 한 권) — 누르면 그 책 페이지로 (v255). 빼려면 TWIN_ON = false
+const TWIN_ON = true;
+let TWIN = null, twinWait = null;
+const twinLoad = () => twinWait || (twinWait = import("./twins.js").then((m) => { TWIN = m; }).catch(() => {}));
+const twinKey = (s) => String(s || "").replace(JAM_PRE, "").toLowerCase().split(":")[0].split("(")[0].replace(/[^0-9a-z가-힣]/g, "");
+function twinOf(title, authors) {
+  if (!TWIN || !title) return null;
+  if (isKoTitle(title)) { const L = TWIN.TWIN_KO[twinKey(title)]; if (!L) return null; const [t, isbn, sn] = L[0]; return { toKo: false, t, isbn, sn }; }
+  const L = TWIN.TWIN_EN[arNorm(title)]; if (!L) return null;
+  const au = (Array.isArray(authors) ? authors.join(" ") : authors || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const hit = /[a-z]/.test(au) ? L.find(([sn]) => au.includes(sn)) : L.length === 1 ? L[0] : null;
+  return hit ? { toKo: true, t: hit[1], isbn: hit[2], sn: "" } : null;
+}
+function paintTwin(el, title, authors) {
+  if (!el) return;
+  const put = () => {
+    const w = twinOf(title, authors); el.hidden = !w; if (!w) { el.innerHTML = ""; return; }
+    const ar = !w.toKo ? arRef(w.t, w.sn) : null;
+    el.innerHTML = `<a href="#" class="twin-go" data-isbn="${esc(w.isbn || "")}" data-t="${esc(w.t)}" data-sn="${esc(w.sn || "")}">${w.toKo ? "📗 한글판" : "📘 원서"}: <b>${esc(w.t)}</b>${ar ? ` · AR ${Number(ar).toFixed(1)}` : ""} ›</a>`;
+  };
+  el.hidden = true; el.innerHTML = ""; if (!TWIN_ON || !title) return;
+  if (TWIN) put(); else twinLoad().then(put);
+}
+// 누르면: 번호를 알면 바로, 모르면 제목(+작가 성)으로 찾아 그 책 페이지로
+document.addEventListener("click", async (e) => {
+  const a = e.target.closest(".twin-go"); if (!a) return;
+  e.preventDefault();
+  const t = a.dataset.t, sn = a.dataset.sn, isbn = a.dataset.isbn;
+  if (isbn) { openBookPage(isbn, { title: t }); return; }
+  let hit = null;
+  try {
+    const r = await fetch(`/api/search?q=${encodeURIComponent(t)}`);
+    const list = (r.ok ? (await r.json()).results || [] : []).filter((x) => /^97[89]\d{10}$/.test(x.isbn || ""));
+    const n = twinKey(t), byAu = (x) => !sn || (x.authors || []).join(" ").toLowerCase().includes(sn);
+    hit = list.find((x) => twinKey(x.title) === n && byAu(x)) || list.find((x) => twinKey(x.title).startsWith(n) && byAu(x)) || null;
+  } catch {}
+  if (hit) openBookPage(hit.isbn, { title: hit.title, author: (hit.authors || []).join(", "), cover: hit.cover || "" });
+  else openBookPage("", { title: t });
+});
 // 책 수준 한 줄(렉사일·우리 단계): AR이 없는 성인책·고전 원서용. 나중에 빼려면 LV_LINE_ON = false
 const LV_LINE_ON = true;
 let LV = null, lvWait = null;
@@ -1761,7 +1800,7 @@ function bpPaintHead() {
   const au = r?.authors || bpAuthors(b.authors) || bpNow.author, pages = r?.totalPages || b.pages, cat = b.category || r?.category;
   $("bpMeta").innerHTML = [au && `<span class="bp-au">${esc(au)}</span>`, [b.publisher || r?.publisher, pages && `${pages}쪽`, cat].filter(Boolean).map(esc).join(" · ")].filter(Boolean).join("<br>"); // v244: 작가 / 출판사 · 쪽수 · 분류
   bpInfoArgs = { title, authors: au, isbn: bpNow.isbn, publisher: b.publisher || r?.publisher || "" };
-  paintBft($("bpBft"), title, au); paintLv($("bpLv"), title, au);
+  paintBft($("bpBft"), title, au); paintLv($("bpLv"), title, au); paintTwin($("bpTwin"), title, au);
   const ser = r?.series || b.series;
   $("bpSer").hidden = !ser;
   if (ser) { const s = serSplit(ser); $("bpSer").innerHTML = `<b>${esc(s.name)}</b> 시리즈${s.no ? ` · ${esc(s.no)}권` : ""} <span class="s-ser-go" aria-hidden="true">›</span>`; }
@@ -7229,8 +7268,8 @@ async function openCt(opts = {}) {
 function ctEnLine(b) {
   const e = b && b.en; if (!e) return "";
   const bits = [e[1] != null ? `AR ${Number(e[1]).toFixed(1)}` : "", e[2] ? `${e[2]}L` : ""].filter(Boolean).join(" · ");
-  const url = "https://www.aladin.co.kr/search/wsearchresult.aspx?SearchTarget=Foreign&SearchWord=" + encodeURIComponent(e[0]);
-  return `<a class="ct-orig" href="${url}" target="_blank" rel="noopener">📖 ${e[3] ? "영어판" : "원서"}: <b>${esc(e[0])}</b>${bits ? ` · ${bits}` : ""} <span class="muted">↗</span></a>`;
+  // v256: 네모 칸·알라딘 대신 한 줄, 누르면 우리 앱의 원서 책 페이지로 (쌍둥이책과 같은 모양)
+  return `<p class="bft-line twin-line ct-line"><a href="#" class="twin-go" data-isbn="" data-t="${esc(e[0])}" data-sn="">📘 ${e[3] ? "영어판" : "원서"}: <b>${esc(e[0])}</b>${bits ? ` · ${bits}` : ""} ›</a></p>`;
 }
 function paintCt() {
   const { eras, books } = ctData;
@@ -7253,10 +7292,8 @@ function paintCt() {
     <span class="ct-tags ct-pubs">${ctPubTags(b)}</span><span class="ct-tags">${b.mid ? `<i class="t-mid">중학생부터</i>` : ""}${b.sch ? `<i class="t-sch">외국 학교 추천</i>` : ""}${ctRead(b) ? `<i class="t-read">읽음</i>` : ""}</span>
     ${b.tip ? `<span class="ct-tip">${esc(b.tip)}</span>` : ""}</button>`).join("") || `<p class="muted">이 조건에 맞는 책이 없어요</p>`;
   const detail = sel ? `<button type="button" class="link-btn ct-back" data-ctback>‹ ${esc(e.short)} 책 목록</button>
-    <div class="ct-dh">${ctCover(sel, "ct-cv big")}<div><h2>${esc(sel.t)}</h2><small>${esc(sel.a)}</small><span class="ct-tags ct-pubs">${ctPubTags(sel)}</span>
-    <span class="ct-tags">${sel.mid ? `<i class="t-mid">중학생부터</i>` : ""}${sel.sch ? `<i class="t-sch">외국 학교 추천</i>` : ""}${ctRead(sel) ? `<i class="t-read">읽음</i>` : ""}</span></div></div>
-    <div class="ct-acts">${ctEds(sel).length > 1 ? ctEds(sel).map(([p, n, i, c]) => `<button type="button" class="btn ct-ed" data-cted="${esc(i)}" data-ctc="${esc(c || "")}">📖 ${CT_PUB[p]}판${n ? ` <small>${esc(n)}번</small>` : ""}</button>`).join("") : sel.i ? `<button type="button" class="btn dark" id="ctPageBtn">📖 기록하기 · 책 페이지</button>` : ""}<button type="button" class="wish-btn" id="ctWish" hidden></button></div>${ctEds(sel).length > 1 ? `<p class="ct-edh muted">판본을 누르면 그 책으로 기록할 수 있어요</p>` : ""}
-    ${ctEnLine(sel)}
+    <div class="ct-dh">${ctCover(sel, "ct-cv big")}<div><h2>${esc(sel.t)}</h2><small>${esc(sel.a)}</small>
+    <span class="ct-tags">${sel.mid ? `<i class="t-mid">중학생부터</i>` : ""}${sel.sch ? `<i class="t-sch">외국 학교 추천</i>` : ""}${ctRead(sel) ? `<i class="t-read">읽음</i>` : ""}</span>${ctEds(sel).length ? `<p class="bft-line ct-line">📖 판본: ${ctEds(sel).map(([p, n, i, c]) => `<button type="button" class="ct-lk ct-ed" data-cted="${esc(i)}" data-ctc="${esc(c || "")}"><b>${CT_PUB[p]}${n ? ` ${esc(n)}` : ""}</b></button>`).join(" · ")} ›</p>` : sel.i ? `<p class="bft-line ct-line"><button type="button" class="ct-lk" id="ctPageBtn">📖 <b>책 페이지 · 기록하기</b></button> ›</p>` : ""}${ctEnLine(sel)}</div><button type="button" class="wish-btn ct-wish-mini" id="ctWish" hidden></button></div>
     <div class="ct-sec"><small>이야기 배경 · ${esc(sel.set)}</small><p>${esc(sel.story)}</p></div>
     ${sel.tip ? `<div class="ct-sec ct-know"><b>💡 꼭 알고 읽기</b><p>${esc(sel.tip)}</p></div>` : ""}
     ${sel.sch ? `<div class="ct-sec"><b>🎓 외국 학교에서</b><p>${esc(sel.sch)}</p></div>` : ""}
