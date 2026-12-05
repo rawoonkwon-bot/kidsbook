@@ -2902,7 +2902,7 @@ body.peek .ed-pill.own { display: none !important; }
 #arRow > span { color: var(--muted); font-weight: 600; font-size: 13px; width: 32px; flex: none; }
 #arRow .ar-row { gap: 8px; }
 #arRow .ar-row input { width: 86px; font-size: 16px; padding: 7px 6px; }
-#arRow #rArSave, #arRow .ar-say, #arRow .r-wendy { display: none !important; }
+#arRow .ar-say, #arRow .r-wendy { display: none !important; }
 #arRow .ar-find { border: 1px solid #B3C5E6; border-radius: 999px; padding: 4px 10px; background: #DFE8F7; color: #1F3A6E; font-size: 12.5px; font-weight: 700; text-decoration: none; }
 /* 기록 보기 AR도 다른 줄처럼 (파란 바탕 없이) */
 #vArT { background: none; color: var(--muted); font-weight: 600; padding: 0; margin: 0; }
@@ -3033,3 +3033,11 @@ img.cv-broken { background: var(--soft, #EDE6D6); }
 .sib-n.en { background: #3E7F77; }
 .sib-n.fo { background: #B8892E; }
 .bi-wendy { background: #FAEEDA; border-color: #E8C98F; color: #854F0B; }
+/* v252: 기록 화면 AR 줄 — 연필 그림이 "예: 2.6" 글자와 겹쳐서 빼고, 웬디북을 AR 찾기 옆에 */
+#arRow .ar-row input { background-image: none; padding: 7px 6px; }
+#rWendy[hidden] { display: none; }
+#arRow .ar-find.bi-wendy { background: #FAEEDA; border-color: #E8C98F; color: #854F0B; }
+/* v252: AR만 따로 저장 — 숫자를 적으면 "저장" 버튼이 나와요 (기록하기 안 눌러도) */
+#arRow #rArSave { border: 0; border-radius: 999px; padding: 6px 14px; min-height: 0; background: #1F3A6E; color: #fff; font-size: 13px; font-weight: 700; box-shadow: none; }
+#arRow .ar-row input:placeholder-shown + #rArSave { display: none; }
+#arRow .ar-row input:not(:placeholder-shown) ~ #rWendy { display: none; }

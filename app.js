@@ -111,7 +111,7 @@ function paintSInfo(force) {
   if (!x?.title) { el.hidden = true; el.innerHTML = ""; return; }
   const arB = $("sArB"), has = !$("sAr").hidden && !arB.hidden;
   const nu = $("sUs").hidden ? "" : `<button type="button" class="bi-nu" data-us aria-label="미국 학교 추천 · 뉴베리">${$("sUs").querySelector("svg, .us-pair")?.outerHTML || ""}</button>`;
-  el.innerHTML = infoRowsHtml(x, { show: !$("sAr").hidden, has, val: arB.textContent.replace(/^AR\s*/, ""), nu, find: $("sArFind").getAttribute("href") || "", put: !PEEK && !!x.isbn && !!sync.myId(), again: () => { if (sInfoArgs === x) sInfoLater(); } });
+  el.innerHTML = infoRowsHtml(x, { show: !$("sAr").hidden, has, val: arB.textContent.replace(/^AR\s*/, ""), nu, find: $("sArFind").getAttribute("href") || "", put: !!x.isbn && !!sync.myId(), again: () => { if (sInfoArgs === x) sInfoLater(); } });
   el.hidden = !el.innerHTML;
 }
 function paintMid(id, title, authors, isbn, publisher) {
@@ -1717,7 +1717,7 @@ function paintBpInfo(force) {
   const lists = [];
   if (!$("bpEra").hidden) lists.push(`<button type="button" class="bi-lk" data-era>고전 시간여행 ›</button>`);
   if (ui >= 0 && US[ui][3].some((s) => !s.startsWith("뉴베리"))) lists.push(`<span>미국 학교 추천</span>`);
-  el.innerHTML = infoRowsHtml(x, { show: !$("bpArRow").hidden, has, val: $("bpAr").textContent.replace(/^AR\s*/, ""), nu, find: $("bpArFind").getAttribute("href") || "", put: !PEEK && !!x.isbn && !!sync.myId() && !has, again: () => { if (bpInfoArgs === x) bpInfoLater(); } }, lists.length ? [["목록", lists.join(" · ")]] : []);
+  el.innerHTML = infoRowsHtml(x, { show: !$("bpArRow").hidden, has, val: $("bpAr").textContent.replace(/^AR\s*/, ""), nu, find: $("bpArFind").getAttribute("href") || "", put: !!x.isbn && !!sync.myId() && !has, again: () => { if (bpInfoArgs === x) bpInfoLater(); } }, lists.length ? [["목록", lists.join(" · ")]] : []);
   el.hidden = !el.innerHTML;
 }
 async function openBookPage(isbn, opts = {}) {
