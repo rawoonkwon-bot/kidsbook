@@ -4711,6 +4711,34 @@ function kidShelfHtml(st, kl, kid, n = KID_ROW) {
   const body = row("ko") + row("en");
   return (body || `<p class="muted bl-msg sm">아직 기록한 책이 없어요.</p>`) + `<button type="button" class="kb-all" data-act="kid" data-k="${esc(kid)}">${BK_B} 책장 전체 보기 <span aria-hidden="true">›</span></button>`;
 }
+// 책장 탭 아이콘 (v247): 책 세 권이 선반에 세워진 모양, 선 굵기·색은 다른 탭 아이콘과 같게
+const BOOKS_IC = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="4" height="15" rx="1"/><rect x="8.5" y="3" width="4" height="17" rx="1"/><rect x="14.3" y="6.2" width="4" height="14" rx="1" transform="rotate(-14 16.3 20.2)"/><path d="M2.5 20.5h19"/></svg>`;
+// v247: 남의 집 책장 칸 — 요즘 모습(부드러운 한 줄) · 요즘 읽은 책(한줄평은 접어서) · 한글책/영어책 책장
+function nbShelfPane(st, kl, kid) {
+  if (!kid) return "";
+  const recs = kidRecs(st, kl, kid).filter((r) => r.sessions?.length).sort(byLastDay);
+  const jn = (st.data?.journal || []).filter((j) => (j.kid || kl[0]?.id) === kid && j.cat !== "secret");
+  const since = localDay(new Date(Date.now() - 13 * 86400000)), days = new Set();
+  for (const r of recs) for (const x of r.sessions) if (x.day >= since) days.add(x.day);
+  for (const j of jn) if (j.day >= since) days.add(j.day);
+  const mood = days.size >= 7 ? "요즘 꾸준히 읽는 중이에요 🌱" : days.size ? "요즘 천천히 읽는 중이에요 📖" : recs.length ? "잠시 쉬어 가는 중이에요 ☕" : "이제 막 책장을 채우기 시작했어요 🌱";
+  const last = recs[0];
+  const tile = (r) => `<button type="button" class="nb-bk" data-act="kbook" data-r="${esc(r.id)}" title="${esc(r.title)}">${imgOr(r.cover, r.title, "nb-cv", r.isbn)}<b>${esc(r.title)}</b>${Number(r.score) > 0 ? `<span class="nb-st">${starsHtml(Number(r.score))}</span>` : ""}</button>`;
+  const mode = "none"; // v247: 요즘 읽은 책 줄은 빼고 한줄평만 (2개 보이고 나머지는 접기)
+  const recent = [];
+  const notes = recs.filter((r) => String(r.note || "").trim()).slice(0, 8);
+  const shelf = (key) => {
+    const items = recs.filter((r) => shelfOf(r) === key);
+    return items.length ? `<section class="nb-sec"><h4 class="shelf-title ${key}">${key === "ko" ? "한글책" : "영어책"} <small>${items.length}</small></h4><div class="nb-grid">${items.slice(0, 8).map(tile).join("")}</div></section>` : "";
+  };
+  return `<div class="nb-mood"><b>${mood}</b>${last ? `<small>최근 · ${esc(last.title)}</small>` : ""}</div>`
+    + (notes.length ? (() => { const li = (r) => `<li><button type="button" class="nb-nt" data-act="kbook" data-r="${esc(r.id)}"><b>${esc(r.title)}</b>${Number(r.score) > 0 ? `<span class="nb-st">${starsHtml(Number(r.score))}</span>` : ""}<span>“${esc(plainText(r.note))}”</span></button></li>`;
+        return `<section class="nb-sec nb-say"><h4 class="nb-h">💬 요즘 한줄평</h4><ul>${notes.slice(0, 2).map(li).join("")}</ul>${notes.length > 2 ? `<details class="nb-more"><summary>한줄평 더 보기 <small>${notes.length - 2}</small></summary><ul>${notes.slice(2).map(li).join("")}</ul></details>` : ""}</section>`; })() : "")
+    + (recent.length ? `<section class="nb-sec"><h4 class="nb-h">요즘 읽은 책</h4><div class="nb-grid">${recent.map(tile).join("")}</div>`
+      + (notes.length ? `<details class="nb-notes"><summary>한줄평 ${notes.length}개 보기</summary><ul>${notes.map((r) => `<li><b>${esc(r.title)}</b><span>“${esc(plainText(r.note))}”</span></li>`).join("")}</ul></details>` : "") + `</section>` : "")
+    + shelf("ko") + shelf("en")
+    + `<button type="button" class="kb-all" data-act="kid" data-k="${esc(kid)}">${BK_B} 책장 전체 보기 <span aria-hidden="true">›</span></button>`;
+}
 function paintBlog(root, st) {
   if (!st) { root.innerHTML = `<p class="muted bl-msg">불러오는 중…</p>`; return; }
   const tops = blogTops(st), tags = blogTags(st);
@@ -4766,11 +4794,7 @@ function bgSecHtml(st) {
 
 // ---------- 다른 집 블로그: 방명록 · 포트폴리오 · 책장 · 블로그 네 칸 ----------
 // 처음엔 포트폴리오. 포트폴리오에 기록이 없거나 나만 보기면 책장(→ 블로그) 순서로
-function blTabDefault(st, kl) {
-  if (!st.data || !kl.length) return "bl";
-  if ((st.data.journal || []).some((j) => j.cat !== "secret") || (st.data.records || []).some((r) => r.sessions?.length)) return "pf";
-  return "sh";
-}
+function blTabDefault(st, kl) { return st.data && kl.length ? "sh" : "bl"; } // v247: 남의 집은 책장부터
 const ymOf = (d) => d.slice(0, 7);
 // 이웃 블로그 포트폴리오: 내 포트폴리오 화면과 같은 모양 (보기만)
 function pfCats(st, kid) {
@@ -4857,13 +4881,13 @@ const byBookMins = (x) => (x.mins ? ` · ${fmtMin(x.mins)}` : "");
 function paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n) {
   if (!st.tab) st.tab = blTabDefault(st, kl);
   const t = st.tab, gbN = st.gb ? st.gb.filter((g) => !g.parent_id).length : "";
-  const tab = (k, icon, label, c = "") => `<button type="button" role="tab" data-act="btab" data-t="${k}" aria-selected="${t === k}" class="${t === k ? "on" : ""}">${ico(icon)}<span>${label}${c !== "" ? ` <small>${c}</small>` : ""}</span></button>`;
+  const tab = (k, icon, label, c = "") => `<button type="button" role="tab" data-act="btab" data-t="${k}" aria-selected="${t === k}" class="${t === k ? "on" : ""}">${k === "sh" ? BOOKS_IC : ico(icon)}<span>${label}${c !== "" ? ` <small>${c}</small>` : ""}</span></button>`;
   const kids = kl.length ? `<div class="browse">${kl.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === kidSel ? " on" : ""}" data-act="kidpick" data-k="${esc(k.id)}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("")}</div>` : "";
   const locked = `<p class="muted bl-msg">${st.data ? "아직 등록한 아이가 없어요." : "책장을 나만 보기로 해 둔 집이에요."}</p>`;
   let pane = "";
   if (t === "gb") pane = `<section class="gb-sec">${gbPreview(st)}</section>${st.gb && st.gb.filter((g) => !g.parent_id).length > 10 ? `<button type="button" class="link-btn kb-all" data-act="guest">방명록 전체 보기 ›</button>` : ""}`;
-  else if (t === "pf") pane = kl.length ? kids + pfPane(st, kl, kidSel) + `<button type="button" class="link-btn kb-all" data-act="kidport" data-k="${esc(kidSel)}">포트폴리오 크게 보기 ›</button>` : locked;
-  else if (t === "sh") pane = kl.length ? kids + kidShelfHtml(st, kl, kidSel, WIDE.matches ? KID_ROW_WIDE : KID_ROW) : locked;
+  else if (t === "pf") pane = kl.length ? kids + pfPane(st, kl, kidSel) + `<button type="button" class="yt-fold" data-act="kidyt" data-k="${esc(kidSel)}"><span>📊 1년 기록표</span><i aria-hidden="true">›</i></button>` : locked;
+  else if (t === "sh") pane = kl.length ? kids + nbShelfPane(st, kl, kidSel) : locked;
   else pane = `${st.cats.some((c) => !c.kid) || st.list.some((b) => catOf(st, b) !== NOCAT) ? `<div class="bl-cats">${catChips(st)}</div>` : ""}
     ${st.cat ? "" : bgSecHtml(st)}
     ${tops.length && !st.cat ? `<section><div class="pop-head"><h3 class="sec-title">글감</h3><button type="button" class="link-btn" data-act="topics" data-t="all">전체보기 ›</button></div>
@@ -4878,9 +4902,9 @@ function paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n) {
           <small>${!st.cat && catOf(st, b) !== NOCAT ? `${esc(st.cats.find((c) => c.id === b.cat).name)} · ` : ""}${ago(b.created_at)}${b.tags?.length ? ` · #${esc(b.tags[0])}` : ""} · 조회 ${b.views || 0}</small></span></button></li>`).join("")}</ul>`}
     </section>`;
   root.innerHTML = `<div class="bl-one">
-    <div class="bl-head">${avatar(st.nick, st.face, "av big")}<div class="grow"><h2>${esc(st.nick)}님의 블로그</h2><p>${blogCountText(st)}</p></div>
+    <div class="bl-head">${avatar(st.nick, st.face, "av big")}<div class="grow"><h2>${esc(st.nick)}님의 집</h2><p>${blogCountText(st)}</p></div>
       <button type="button" class="follow-btn${nb ? " on" : ""}" data-act="follow">${nb ? (followers.has(st.uid) ? "♥ 서로 이웃" : "이웃 ✓") : followers.has(st.uid) ? "＋ 서로 이웃 추가" : "＋ 이웃 추가"}</button></div>
-    <div class="bl-tabs" role="tablist">${tab("gb", "message-circle", "방명록", gbN)}${tab("pf", "calendar", "포트폴리오")}${tab("sh", "bookshelf", "책장")}${tab("bl", "notebook", "블로그", st.list.length)}</div>
+    <div class="bl-tabs" role="tablist">${tab("sh", "bookshelf", "책장")}${tab("pf", "calendar", "포트폴리오")}${tab("bl", "notebook", "블로그", st.list.length)}${tab("gb", "message-circle", "방명록", gbN)}</div>
     <div class="bl-pane">${pane}</div></div>`;
   fillTopicImgs(root); fillPhotoRows(root).catch(() => {}); fillSnImgs(root);
   if (t === "pf") { const rx = root.querySelector(".day-inline [data-rx]"); if (rx) fillReacts(rx.parentElement); pfCheer(root, st, kidSel); }
@@ -5024,6 +5048,14 @@ async function blogAct(e, st, root) {
   else if (a === "btab") { st.tab = b.dataset.t; paintBlog(root, st); }
   else if (a === "pday") { st.pday = b.dataset.d; paintBlog(root, st); }
   else if (a === "pmon") { if (b.dataset.m && !b.disabled) { st.pm = b.dataset.m; st.pday = null; paintBlog(root, st); } }
+  else if (a === "kidyt") { // v247: 그 집 포트폴리오의 1년 기록표를 펼쳐서 보여 줘요
+    const { data } = st;
+    for (const id of ["topicsPage", "postView", "blogView", "momPage"]) if ($(id).open) $(id).close();
+    momNow = null;
+    if (!data) { toast("지금은 볼 수 없는 기록이에요 (나만 보기로 바뀌었을 수 있어요)", 3500); return; }
+    enterPeek(data, b.dataset.k, st.uid, st); go("port");
+    setTimeout(() => { const yt = $("yearTable"); if (yt) { yt.open = true; renderYearTable(); yt.scrollIntoView({ behavior: "smooth", block: "start" }); } }, 300);
+  }
   else if (a === "kidport") {
     const { data } = st;
     for (const id of ["topicsPage", "postView", "blogView", "momPage"]) if ($(id).open) $(id).close();
