@@ -7269,7 +7269,7 @@ function ctEnLine(b) {
   const e = b && b.en; if (!e) return "";
   const bits = [e[1] != null ? `AR ${Number(e[1]).toFixed(1)}` : "", e[2] ? `${e[2]}L` : ""].filter(Boolean).join(" · ");
   // v256: 네모 칸·알라딘 대신 한 줄, 누르면 우리 앱의 원서 책 페이지로 (쌍둥이책과 같은 모양)
-  return `<p class="bft-line twin-line ct-line"><a href="#" class="twin-go" data-isbn="" data-t="${esc(e[0])}" data-sn="">📘 ${e[3] ? "영어판" : "원서"}: <b>${esc(e[0])}</b>${bits ? ` · ${bits}` : ""} ›</a></p>`;
+  return `<p class="bft-line twin-line ct-hl"><a href="#" class="twin-go" data-isbn="" data-t="${esc(e[0])}" data-sn="">📘 ${e[3] ? "영어판" : "원서"}: <b>${esc(e[0])}</b>${bits ? ` · ${bits}` : ""} ›</a></p>`;
 }
 function paintCt() {
   const { eras, books } = ctData;
@@ -7293,7 +7293,7 @@ function paintCt() {
     ${b.tip ? `<span class="ct-tip">${esc(b.tip)}</span>` : ""}</button>`).join("") || `<p class="muted">이 조건에 맞는 책이 없어요</p>`;
   const detail = sel ? `<button type="button" class="link-btn ct-back" data-ctback>‹ ${esc(e.short)} 책 목록</button>
     <div class="ct-dh">${ctCover(sel, "ct-cv big")}<div><h2>${esc(sel.t)}</h2><small>${esc(sel.a)}</small>
-    <span class="ct-tags">${sel.mid ? `<i class="t-mid">중학생부터</i>` : ""}${sel.sch ? `<i class="t-sch">외국 학교 추천</i>` : ""}${ctRead(sel) ? `<i class="t-read">읽음</i>` : ""}</span>${ctEds(sel).length ? `<p class="bft-line ct-line">📖 판본: ${ctEds(sel).map(([p, n, i, c]) => `<button type="button" class="ct-lk ct-ed" data-cted="${esc(i)}" data-ctc="${esc(c || "")}"><b>${CT_PUB[p]}${n ? ` ${esc(n)}` : ""}</b></button>`).join(" · ")} ›</p>` : sel.i ? `<p class="bft-line ct-line"><button type="button" class="ct-lk" id="ctPageBtn">📖 <b>책 페이지 · 기록하기</b></button> ›</p>` : ""}${ctEnLine(sel)}</div><button type="button" class="wish-btn ct-wish-mini" id="ctWish" hidden></button></div>
+    <span class="ct-tags">${sel.mid ? `<i class="t-mid">중학생부터</i>` : ""}${sel.sch ? `<i class="t-sch">외국 학교 추천</i>` : ""}${ctRead(sel) ? `<i class="t-read">읽음</i>` : ""}</span>${ctEds(sel).length ? `<p class="bft-line ct-hl">📖 판본: ${ctEds(sel).map(([p, n, i, c]) => `<button type="button" class="ct-lk ct-ed" data-cted="${esc(i)}" data-ctc="${esc(c || "")}"><b>${CT_PUB[p]}${n ? ` ${esc(n)}` : ""}</b></button>`).join(" · ")} ›</p>` : sel.i ? `<p class="bft-line ct-hl"><button type="button" class="ct-lk" id="ctPageBtn">📖 <b>책 페이지 · 기록하기</b></button> ›</p>` : ""}${ctEnLine(sel)}</div><button type="button" class="wish-btn ct-wish-mini" id="ctWish" hidden></button></div>
     <div class="ct-sec"><small>이야기 배경 · ${esc(sel.set)}</small><p>${esc(sel.story)}</p></div>
     ${sel.tip ? `<div class="ct-sec ct-know"><b>💡 꼭 알고 읽기</b><p>${esc(sel.tip)}</p></div>` : ""}
     ${sel.sch ? `<div class="ct-sec"><b>🎓 외국 학교에서</b><p>${esc(sel.sch)}</p></div>` : ""}

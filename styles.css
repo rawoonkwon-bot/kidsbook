@@ -2736,7 +2736,7 @@ body.peek .ed-pill.own { display: none !important; }
 .ct-lk { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; }
 .ct-dh { position: relative; align-items: flex-start; }
 .ct-dh h2 { padding-right: 40px; }
-.ct-dh .ct-line { margin: 5px 0 0; font-size: 13px; line-height: 1.5; }
+.ct-dh .ct-hl { margin: 5px 0 0; font-size: 13px; line-height: 1.5; }
 .ct-dh .ct-tags:empty { display: none; }
 .ct-wish-mini { position: absolute; top: 0; right: 0; width: 36px; height: 36px; padding: 0; border-radius: 50%; border: 1px solid var(--line); }
 .ct-wish-mini .w-tx { display: none; }
