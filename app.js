@@ -5598,14 +5598,23 @@ function paintBlogPost() {
   // 글 사이사이에 쓴 순서대로 사진 (예전 글은 사진이 맨 뒤)
   const ph = b.photos || [];
   if (isShort(b) && ph.length) { // 바나나그램: 인스타처럼 사진을 옆으로 넘겨 보고, 글은 아래에
-    $("bvBody").innerHTML = `<div class="sg-car"><div class="sg-track">${ph.map((p) => `<img data-sp="${esc(p)}" alt="">`).join("")}</div>${ph.length > 1 ? `<span class="sg-cnt">1/${ph.length}</span><div class="sg-dots">${ph.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>` : ""}</div>${plainText(b.body) ? `<p class="sg-text">${esc(plainText(b.body))}</p>` : ""}`;
+    $("bvBody").innerHTML = `<div class="sg-car"><div class="sg-track">${ph.map((p) => `<img data-sp="${esc(p)}" alt="">`).join("")}</div>${ph.length > 1 ? `<span class="sg-cnt">1/${ph.length}</span><button type="button" class="sg-nav sg-prev" aria-label="이전 사진" hidden>‹</button><button type="button" class="sg-nav sg-next" aria-label="다음 사진">›</button><div class="sg-dots">${ph.map((_, i) => `<i class="${i ? "" : "on"}" data-i="${i}"></i>`).join("")}</div>` : ""}</div>${plainText(b.body) ? `<p class="sg-text">${esc(plainText(b.body))}</p>` : ""}`;
     fillSnImgs($("bvBody"));
     const tr = $("bvBody").querySelector(".sg-track");
     if (ph.length > 1) tr.addEventListener("scroll", () => {
       const i = Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
       $("bvBody").querySelector(".sg-cnt").textContent = `${i + 1}/${ph.length}`;
       $("bvBody").querySelectorAll(".sg-dots i").forEach((d, k) => d.classList.toggle("on", k === i));
+      $("bvBody").querySelector(".sg-prev").hidden = i <= 0; $("bvBody").querySelector(".sg-next").hidden = i >= ph.length - 1;
     }, { passive: true });
+    // v265: 컴퓨터에서도 넘기기 — 양옆 화살표 · 점 누르기 · 키보드 ←→
+    const go = (i) => tr.scrollTo({ left: Math.max(0, Math.min(ph.length - 1, i)) * tr.clientWidth, behavior: "smooth" });
+    const cur = () => Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
+    if (ph.length > 1) $("bvBody").querySelector(".sg-car").addEventListener("click", (e) => {
+      if (e.target.closest(".sg-prev")) go(cur() - 1); else if (e.target.closest(".sg-next")) go(cur() + 1);
+      else if (e.target.dataset.i != null && e.target.closest(".sg-dots")) go(Number(e.target.dataset.i));
+    });
+    if (ph.length > 1) { tr.tabIndex = 0; tr.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") { e.preventDefault(); go(cur() - 1); } else if (e.key === "ArrowRight") { e.preventDefault(); go(cur() + 1); } }); }
   } else {
     $("bvBody").innerHTML = richHtml(b.body, ph, "ph-row inl", "rt-p", [], b.topic?.folio || []);
     fillPhotoRows($("bvBody"));

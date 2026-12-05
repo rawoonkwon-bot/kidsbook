@@ -3133,3 +3133,9 @@ img.cv-broken { background: var(--soft, #EDE6D6); }
 .era-c2 { width: 34px; height: 48px; border-radius: 5px; flex: none; overflow: hidden; position: relative; }
 .era-c2 img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .era-tw .grow { flex: 1; min-width: 0; }
+
+/* 바나나그램 사진 넘기기: 컴퓨터(마우스)에서 양옆 화살표 */
+.sg-nav { position: absolute; top: calc(50% - 32px); width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .88); color: #1E2420; font-size: 26px; line-height: 1; display: none; place-items: center; padding: 0 0 3px; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }
+.sg-prev { left: 10px; } .sg-next { right: 10px; }
+.sg-dots i { cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .sg-nav { display: grid; } .sg-nav[hidden] { display: none; } }
