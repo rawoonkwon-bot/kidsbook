@@ -100,6 +100,7 @@ function infoRowsHtml(x, ar, extra = []) {
   if (tp.length) rows.push(["주제", tp.map(esc).join(" · ")]);
   let gs = []; try { gs = tbGrades(isbn || "", title, Array.isArray(authors) ? authors.join(",") : authors); } catch { /* 목록을 아직 못 읽음 */ }
   if (gs.length) rows.push([`<span class="bi-tb" aria-label="교과서">교</span>`, gs.map((g) => (g === "중" ? "중등" : g === "고" ? "고등" : `${g}학년`)).join(" · ")]);
+  if (x.intro) rows.push(["추천", `<span class="tg tb">${esc(x.intro)}</span>`]);
   rows.push(...extra);
   if (en && (!BFT || !LV)) Promise.all([bftLoad(), lvLoad()]).then(() => ar.again?.());
   return rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
@@ -117,6 +118,10 @@ function paintSInfo(force) {
 function paintMid(id, title, authors, isbn, publisher) {
   const el = $(id); if (!el) return;
   if (id === "sMid") { sInfoArgs = { title, authors, isbn, publisher }; sInfoLater(); paintSAvg(isbn, title); }
+  if (id === "sMid" && title) { // 추천 도서 목록(book_intros)에 있으면 책 정보 표에 "추천" 한 줄 — 창은 먼저 열고 찾는 대로 채움
+    const x = sInfoArgs;
+    sync.bookIntro(title).then((line) => { if (line && sInfoArgs === x) { x.intro = line.replace(/\s*주제 도서$/, ""); paintSInfo(); } });
+  }
   let gs = []; try { gs = tbGrades(isbn || "", title, Array.isArray(authors) ? authors.join(",") : authors); } catch { /* 목록을 아직 못 읽음 */ }
   const s = midLabel(title, authors, publisher);
   el.innerHTML = gs.map((g) => `<span class="tg tb${g === "중" ? " m" : g === "고" ? " h" : ""}">${g === "중" ? "중등" : g === "고" ? "고등" : `${g}학년`} 교과서</span>`).join("") + (s ? `<span class="tg mid">${esc(s)}</span>` : "");
