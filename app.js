@@ -314,9 +314,69 @@ document.addEventListener("error", (e) => {
   if (im.dataset.cvTry === "2") return;
   im.dataset.cvTry = "2"; im.classList.add("cv-broken"); im.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"; // 투명 그림 → 뒤의 옅은 바탕만 보여요
 }, true);
-const imgOr = (src, fallback, cls = "", isbn = "") => src
+const imgOr = (src, fallback, cls = "", isbn = "", au = "") => src
   ? `<img class="${cls}" src="${esc(src)}" alt="${esc(fallback)}" loading="lazy"${gbCover(src, isbn) ? ` data-fb="${esc(gbCover(src, isbn))}"` : ""} onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.removeAttribute('data-fb')}else this.replaceWith(Object.assign(document.createElement('div'),{className:this.className,textContent:this.alt}))">`
-  : `<div class="${cls}">${esc(fallback)}</div>`;
+  : `<div class="${cls}"${isKoTitle(fallback) ? ` data-cvq="${esc(fallback)}" data-cva="${esc(String(Array.isArray(au) ? au[0] || "" : au || "").split(/[,·]/)[0].trim())}"` : ""}>${esc(fallback)}</div>`;
+// v253: 표지 없는 한글책 (잠수네에서 옮긴 기록 등) — 화면에 보이면 제목으로 카카오 책 검색해서 표지만 보여 줘요.
+// 회원 기록은 바꾸지 않고, 찾은 표지는 이 기기에 기억해요 (못 찾은 책도 기억해서 다시 묻지 않음)
+const CVQ_KEY = "kbc:cvq:v1";
+let CVQ = null;
+const cvqMap = () => CVQ || (CVQ = (() => { try { return JSON.parse(localStorage.getItem(CVQ_KEY) || "{}"); } catch { return {}; } })());
+let cvqSaveT = 0;
+const cvqSave = () => { clearTimeout(cvqSaveT); cvqSaveT = setTimeout(() => { try { localStorage.setItem(CVQ_KEY, JSON.stringify(CVQ)); } catch { /* 저장 공간이 차면 기억만 못 함 */ } }, 800); };
+const cvqNorm = (t) => String(t || "").normalize("NFKC").toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, "").replace(/[^0-9a-z가-힣]/g, "");
+const cvqKey = (t, a) => cvqNorm(t) + "|" + cvqNorm(a);
+const cvqPaint = (el, url) => {
+  if (!el.isConnected || !url) return;
+  const im = document.createElement("img");
+  im.className = el.className; im.alt = el.textContent; im.loading = "lazy"; im.decoding = "async"; im.dataset.fb = "1";
+  im.onerror = () => { if (im.isConnected) im.replaceWith(el); };
+  im.src = url; el.replaceWith(im);
+};
+const cvqWait = new Map(); // 열쇠 → 같은 책을 기다리는 상자들
+const cvqQueue = []; let cvqBusy = 0;
+async function cvqLookup(t, a) {
+  const n = cvqNorm(t); if (n.length < 2) return "";
+  const r = await fetch(`/api/search?src=kakao&q=${encodeURIComponent(String(t).replace(/\([^)]*\)/g, " ").trim())}`);
+  if (!r.ok) throw new Error("search");
+  const list = ((await r.json()).results || []).filter((b) => b.cover && cvqNorm(b.title) === n);
+  if (!list.length) return "";
+  const an = cvqNorm(a);
+  const byAu = an ? list.find((b) => (b.authors || []).some((x) => { const xn = cvqNorm(x); return xn && (xn.includes(an) || an.includes(xn)); })) : null;
+  return (byAu || list[0]).cover;
+}
+function cvqPump() {
+  while (cvqBusy < 2 && cvqQueue.length) {
+    const k = cvqQueue.shift(), w = cvqWait.get(k); if (!w) continue;
+    cvqBusy++;
+    cvqLookup(w.t, w.a).then((url) => {
+      cvqMap()[k] = url; cvqSave();
+      for (const el of w.els) cvqPaint(el, url);
+    }).catch(() => { /* 다음에 다시 */ }).finally(() => { cvqWait.delete(k); cvqBusy--; setTimeout(cvqPump, 120); });
+  }
+}
+const cvqIO = "IntersectionObserver" in window ? new IntersectionObserver((ents) => {
+  for (const e of ents) {
+    if (!e.isIntersecting) continue;
+    const el = e.target; cvqIO.unobserve(el);
+    const t = el.dataset.cvq, a = el.dataset.cva || "", k = cvqKey(t, a);
+    const hit = cvqMap()[k];
+    if (hit !== undefined) { cvqPaint(el, hit); continue; }
+    const w = cvqWait.get(k);
+    if (w) w.els.push(el); else { cvqWait.set(k, { t, a, els: [el] }); cvqQueue.push(k); }
+  }
+  cvqPump();
+}, { rootMargin: "200px" }) : null;
+let cvqScanT = 0;
+const cvqScan = () => {
+  cvqScanT = 0;
+  for (const el of document.querySelectorAll("[data-cvq]:not([data-cvo])")) {
+    el.dataset.cvo = "1";
+    const hit = cvqMap()[cvqKey(el.dataset.cvq, el.dataset.cva || "")];
+    if (hit) cvqPaint(el, hit); else if (hit === undefined && cvqIO) cvqIO.observe(el);
+  }
+};
+new MutationObserver(() => { if (!cvqScanT) cvqScanT = requestAnimationFrame(cvqScan); }).observe(document.documentElement, { childList: true, subtree: true });
 // 표지를 못 불러오면 깨진 그림 대신 빈 상자로
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 const setImg = (el, src) => { const fb = gbCover(src); el.onerror = () => { el.onerror = fb ? () => { el.onerror = null; el.src = BLANK; } : null; el.src = fb || BLANK; }; el.src = src || BLANK; };
@@ -372,7 +432,7 @@ function tallySvg(n) {
 }
 const cardHtml = (r) => `
     <li data-id="${r.id}" tabindex="0" role="button" aria-label="${esc(r.title)} 기록 보기${timesRead(r) ? ` · ${timesRead(r)}번 읽음` : ""}" title="${esc(r.title)}">
-      ${imgOr(r.cover, r.title, "cover", r.isbn)}
+      ${imgOr(r.cover, r.title, "cover", r.isbn, r.authors)}
       ${r.done || timesRead(r) ? "" : r.totalPages ? `<div class="pbar"><i style="width:${pct(r)}%"></i></div>` : ""}
       ${timesRead(r) ? `<i class="sib-n rd-n ${rdKind(r)}" title="${timesRead(r)}번 ${isFo(r) ? "들음" : "읽음"}">${timesRead(r)}</i>` : ""}
       ${(() => { const u = usHit(r.isbn, r.title, r.authors); return u >= 0 ? `<span class="us-badge" aria-label="${usMarkName(u)}">${usMark(u, 18)}</span>` : ""; })()}
@@ -410,7 +470,7 @@ function render() {
         <p>${r.totalPages ? `진도율 : ${pct(r)}% (${readTo(r)} / ${r.totalPages})` : `${readTo(r)}쪽까지 읽었어요`}</p>
         ${r.totalPages ? `<div class="bar"><i style="width:${pct(r)}%"></i></div>` : ""}
       </div>
-      ${imgOr(r.cover, r.title, "rc-cover", r.isbn)}
+      ${imgOr(r.cover, r.title, "rc-cover", r.isbn, r.authors)}
     </button>`).join("");
 
   // 책장
@@ -490,7 +550,7 @@ function paintShelfPage() {
   [...$("spView").children].forEach((b) => { b.classList.toggle("on", b.dataset.v === v); b.setAttribute("aria-pressed", String(b.dataset.v === v)); });
   $("spList").className = v === "l" ? "sp-list" : "shelf sp-grid";
   $("spList").innerHTML = v === "l"
-    ? part.map((r) => `<li data-id="${r.id}" tabindex="0" role="button">${imgOr(r.cover, r.title, "sp-cv", r.isbn)}<span class="sp-t"><b>${esc(r.title)}</b><small>${esc(spStatus(r))}</small></span>${r.score ? `<span class="sp-st" aria-label="별점 ${r.score}점">${"★".repeat(r.score)}</span>` : ""}</li>`).join("")
+    ? part.map((r) => `<li data-id="${r.id}" tabindex="0" role="button">${imgOr(r.cover, r.title, "sp-cv", r.isbn, r.authors)}<span class="sp-t"><b>${esc(r.title)}</b><small>${esc(spStatus(r))}</small></span>${r.score ? `<span class="sp-st" aria-label="별점 ${r.score}점">${"★".repeat(r.score)}</span>` : ""}</li>`).join("")
     : part.map(cardHtml).join("");
   // 페이지 번호: 처음 · 지금 앞뒤 · 끝 (사이는 …)
   const show = [...new Set([1, spPageNo - 1, spPageNo, spPageNo + 1, pages])].filter((x) => x >= 1 && x <= pages).sort((a, b) => a - b);
@@ -4737,7 +4797,7 @@ function kidShelfHtml(st, kl, kid, n = KID_ROW) {
   const row = (key) => {
     const items = recs.filter((r) => shelfOf(r) === key).sort(byLastDay);
     return items.length ? `<p class="kb-lab">${SHELVES[key]} <small>${items.length}</small></p><div class="kb-row">${items.slice(0, n).map((r) =>
-      `<button type="button" class="kb-tile" data-act="kbook" data-r="${esc(r.id)}" title="${esc(r.title)}">${imgOr(r.cover, r.title, "kb-cv", r.isbn)}</button>`).join("")}</div>` : "";
+      `<button type="button" class="kb-tile" data-act="kbook" data-r="${esc(r.id)}" title="${esc(r.title)}">${imgOr(r.cover, r.title, "kb-cv", r.isbn, r.authors)}</button>`).join("")}</div>` : "";
   };
   const body = row("ko") + row("en");
   return (body || `<p class="muted bl-msg sm">아직 기록한 책이 없어요.</p>`) + `<button type="button" class="kb-all" data-act="kid" data-k="${esc(kid)}">${BK_B} 책장 전체 보기 <span aria-hidden="true">›</span></button>`;
@@ -4754,7 +4814,7 @@ function nbShelfPane(st, kl, kid) {
   for (const j of jn) if (j.day >= since) days.add(j.day);
   const mood = days.size >= 7 ? "요즘 꾸준히 읽는 중이에요 🌱" : days.size ? "요즘 천천히 읽는 중이에요 📖" : recs.length ? "잠시 쉬어 가는 중이에요 ☕" : "이제 막 책장을 채우기 시작했어요 🌱";
   const last = recs[0];
-  const tile = (r) => `<button type="button" class="nb-bk" data-act="kview" data-k="${esc(kid)}" data-r="${esc(r.id)}" title="${esc(r.title)}"><span class="nb-cvw">${imgOr(r.cover, r.title, "nb-cv", r.isbn)}${timesRead(r) ? `<i class="sib-n rd-n ${rdKind(r)}">${timesRead(r)}</i>` : ""}</span><b>${esc(r.title)}</b>${Number(r.score) > 0 ? `<span class="nb-st">${starsHtml(Number(r.score))}</span>` : ""}</button>`;
+  const tile = (r) => `<button type="button" class="nb-bk" data-act="kview" data-k="${esc(kid)}" data-r="${esc(r.id)}" title="${esc(r.title)}"><span class="nb-cvw">${imgOr(r.cover, r.title, "nb-cv", r.isbn, r.authors)}${timesRead(r) ? `<i class="sib-n rd-n ${rdKind(r)}">${timesRead(r)}</i>` : ""}</span><b>${esc(r.title)}</b>${Number(r.score) > 0 ? `<span class="nb-st">${starsHtml(Number(r.score))}</span>` : ""}</button>`;
   const mode = "none"; // v247: 요즘 읽은 책 줄은 빼고 한줄평만 (2개 보이고 나머지는 접기)
   const recent = [];
   const notes = recs.filter((r) => String(r.note || "").trim()).slice(0, 8);
