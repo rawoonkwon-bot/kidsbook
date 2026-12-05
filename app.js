@@ -947,7 +947,26 @@ const auLoad = () => auWait || (auWait = import("./authors.js").then((m) => { AU
 const wendyTerm = (isbn, title) => String(title || "").replace(/\s*\([^)]*\)\s*$/, "").trim() || isbn || "";
 const wendyUrl = (isbn, title) => "https://www.wendybook.com/search/result?term=" + encodeURIComponent(wendyTerm(isbn, title));
 // 아이폰에서 웬디북 앱으로 열리면 검색어가 안 넘어가서: 누를 때 제목을 복사해 두고 붙여 넣게 안내
-const wendyCopy = (a) => { const t = a.dataset.t; if (!t) return; try { navigator.clipboard?.writeText(t).then(() => toast("제목을 복사했어요. 웬디북 검색창에 붙여 넣으세요", 3500), () => {}); } catch { /* 복사 못 해도 링크는 그대로 */ } };
+// v251: 아이폰은 웬디북 앱으로 넘어가는 순간 비동기 복사(clipboard.writeText)가 끊겨서, 누르는 그 순간 바로 복사(execCommand)도 같이 해요
+const copyNow = (t) => {
+  let ok = false;
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = t; ta.setAttribute("aria-hidden", "true");
+    ta.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0";
+    document.body.append(ta);
+    ta.focus(); ta.select(); ta.setSelectionRange(0, t.length);
+    ok = document.execCommand("copy");
+    ta.remove();
+  } catch { /* 이 방법이 안 되면 아래 clipboard로 */ }
+  return ok;
+};
+const wendyCopy = (a) => {
+  const t = a.dataset.t; if (!t) return;
+  const done = () => toast("제목을 복사했어요. 웬디북 검색창에 붙여 넣으세요", 3500);
+  if (copyNow(t)) { done(); return; }
+  try { navigator.clipboard?.writeText(t).then(done, () => {}); } catch { /* 복사 못 해도 링크는 그대로 */ }
+};
 ["sWendyA", "rWendyA"].forEach((id) => $(id).addEventListener("click", (e) => wendyCopy(e.currentTarget)));
 // v250: 책 정보 줄의 AR 미정 → "웬디북 ↗" (AR BookFinder에도 없을 때). 누르면 제목 복사
 document.addEventListener("click", (e) => { const w = e.target.closest?.("a.bi-wendy"); if (w) wendyCopy(w); }, true);
