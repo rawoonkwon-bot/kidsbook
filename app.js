@@ -1789,7 +1789,7 @@ async function openBookPage(isbn, opts = {}) {
   const r = bpNow.peekRec;
   $("bpPeek").hidden = !r;
   if (r) {
-    const k = kids.find((x) => x.id === r.kid), g = k ? gradeOf(k) : "";
+    const k = kids.find((x) => x.id === r.kid), g = opts.peekGrade != null ? opts.peekGrade : k ? gradeOf(k) : "";
     const st = r.done ? `${isFo(r) ? "다 들었어요" : "다 읽었어요"}${timesRead(r) > 1 ? ` · ${timesRead(r)}번` : ""}` : `${isFo(r) ? "듣는 중" : "읽는 중"}${readTo(r) ? ` · ${readTo(r)}쪽까지` : ""}`;
     $("bpPeek").innerHTML = `<h4>이 집 아이 기록${g ? ` <small>${esc(g)}</small>` : ""}</h4><p class="bp-pk">${st}${r.score ? ` · ${starsHtml(Number(r.score))}` : ""}</p>${r.note ? `<p class="bp-pk-n">“${esc(plainText(r.note))}”</p>` : ""}`;
   }
@@ -3304,6 +3304,17 @@ function paintKakaoLink(on = null) {
   $("setKakaoTxt").textContent = on ? "연결됐어요 · '카카오로 시작하기'로 이 계정에 들어와요" : "한 번 연결해 두면 '카카오로 시작하기'로 이 계정에 들어와요";
   $("setKakaoGo").textContent = on ? "✓" : "연결 ›";
 }
+// v255: 친구에게 알리기 — 휴대폰 공유 창(카톡·문자 등)을 열고, 안 되는 곳(컴퓨터 등)은 주소 복사
+$("setShare").addEventListener("click", async () => {
+  const url = location.origin + "/";
+  const data = { title: "바나나북코드", text: "책 바코드만 찍으면 아이 독서기록 완성! 바나나북코드", url };
+  if (navigator.share) {
+    try { await navigator.share(data); return; } catch (e) { if (e?.name === "AbortError") return; }
+  }
+  if (copyNow(url)) { toast("주소를 복사했어요. 카톡이나 문자에 붙여 넣어 보내 주세요", 3500); return; }
+  try { await navigator.clipboard.writeText(url); toast("주소를 복사했어요. 카톡이나 문자에 붙여 넣어 보내 주세요", 3500); }
+  catch { toast(url, 6000); }
+});
 $("setKakao").addEventListener("click", async () => {
   if ($("setKakao").disabled) return;
   if (!confirm("카카오로 잠깐 갔다가 돌아와요.\n지금 로그인한 계정에 카카오 계정을 연결할까요?")) return;
@@ -4818,17 +4829,25 @@ function nbShelfPane(st, kl, kid) {
   const mode = "none"; // v247: 요즘 읽은 책 줄은 빼고 한줄평만 (2개 보이고 나머지는 접기)
   const recent = [];
   const notes = recs.filter((r) => String(r.note || "").trim()).slice(0, 8);
+  const all = !!st.kall;
   const shelf = (key) => {
-    const items = recs.filter((r) => shelfOf(r) === key);
-    return items.length ? `<section class="nb-sec"><h4 class="shelf-title ${key}">${key === "ko" ? "한글책" : "영어책"} <small>${items.length}</small></h4><div class="nb-grid">${items.slice(0, 8).map(tile).join("")}</div></section>` : "";
+    const items = recs.filter((r) => (key === "fo" ? isFo(r) : !isFo(r) && shelfOf(r) === key));
+    return items.length ? `<section class="nb-sec"><h4 class="shelf-title ${key}">${key === "ko" ? "한글책" : key === "en" ? "영어책" : "집중듣기"} <small>${items.length}</small></h4><div class="nb-grid">${(all ? items : items.slice(0, 8)).map(tile).join("")}</div></section>` : "";
+  };
+  // v255: 그 집 아이 스탬프 (한글책·영어책 지금 판 + 다 자란 과수원 친구 수)
+  const stc = (sh) => {
+    const n = kidRecs(st, kl, kid).filter((r) => !isFo(r) && shelfOf(r) === sh).flatMap((r) => r.finishes || []).length;
+    const c = fruitState(n, STAMPS_PER_BOARD).cur, g = Math.floor(n / STAMPS_PER_BOARD);
+    return `<div class="nb-stp">${fruitSvg(c.kind, c.stage, c.lap, "nb-fr")}<span><small>${shWord(sh)} 스탬프</small><b>${c.on}<i>/${STAMPS_PER_BOARD}</i></b>${g ? `<small>과수원 친구 ${g}명</small>` : ""}</span></div>`;
   };
   return `<div class="nb-mood"><b>${mood}</b>${last ? `<small>최근 · ${esc(last.title)}</small>` : ""}</div>`
+    + `<div class="nb-stamps">${stc("ko")}${stc("en")}</div>`
     + (notes.length ? (() => { const li = (r) => `<li><button type="button" class="nb-nt" data-act="kview" data-k="${esc(kid)}" data-r="${esc(r.id)}"><b>${esc(r.title)}</b>${Number(r.score) > 0 ? `<span class="nb-st">${starsHtml(Number(r.score))}</span>` : ""}<span>“${esc(plainText(r.note))}”</span></button>${nhBtn({ uid: st.uid, rid: r.id })}</li>`;
         return `<section class="nb-sec nb-say"><h4 class="nb-h">💬 요즘 한줄평</h4><ul>${notes.slice(0, 2).map(li).join("")}</ul>${notes.length > 2 ? `<details class="nb-more"><summary>한줄평 더 보기 <small>${notes.length - 2}</small></summary><ul>${notes.slice(2).map(li).join("")}</ul></details>` : ""}</section>`; })() : "")
     + (recent.length ? `<section class="nb-sec"><h4 class="nb-h">요즘 읽은 책</h4><div class="nb-grid">${recent.map(tile).join("")}</div>`
       + (notes.length ? `<details class="nb-notes"><summary>한줄평 ${notes.length}개 보기</summary><ul>${notes.map((r) => `<li><b>${esc(r.title)}</b><span>“${esc(plainText(r.note))}”</span></li>`).join("")}</ul></details>` : "") + `</section>` : "")
-    + shelf("ko") + shelf("en")
-    + `<button type="button" class="kb-all" data-act="kid" data-k="${esc(kid)}">${BK_B} 책장 전체 보기 <span aria-hidden="true">›</span></button>`;
+    + shelf("ko") + shelf("en") + (all ? shelf("fo") : "")
+    + `<button type="button" class="kb-all" data-act="kid" data-k="${esc(kid)}">${all ? "접기 <span aria-hidden=\"true\">⌃</span>" : `${BK_B} 책장 전체 보기 <span aria-hidden="true">›</span>`}</button>`;
 }
 function paintBlog(root, st) {
   if (!st) { root.innerHTML = `<p class="muted bl-msg">불러오는 중…</p>`; return; }
@@ -5136,7 +5155,7 @@ async function blogAct(e, st, root) {
   else if (a === "guest") openGuest(st);
   else if (a === "topics") openGrid(st, { mode: "topic", type: b.dataset.t });
   else if (a === "tag") openGrid(st, { mode: "tag", tag: b.dataset.tag });
-  else if (a === "kidpick") { st.kid = b.dataset.k; st.pm = st.pday = null; paintBlog(root, st); }
+  else if (a === "kidpick") { st.kid = b.dataset.k; st.pm = st.pday = null; st.kall = false; paintBlog(root, st); }
   else if (a === "btab") { st.tab = b.dataset.t; paintBlog(root, st); }
   else if (a === "pday") { st.pday = b.dataset.d; paintBlog(root, st); }
   else if (a === "pmon") { if (b.dataset.m && !b.disabled) { st.pm = b.dataset.m; st.pday = null; paintBlog(root, st); } }
@@ -5151,10 +5170,9 @@ async function blogAct(e, st, root) {
   else if (a === "kview") { // v250: 남의 집 책장에서 책을 누르면 그 집 아이 기록 보기
     const { data } = st;
     const r = (data?.records || []).find((x) => x.id === b.dataset.r); if (!r) return;
-    for (const id of ["topicsPage", "postView", "blogView", "momPage"]) if ($(id).open) $(id).close();
-    momNow = null;
-    enterPeek(data, b.dataset.k, st.uid, st); go("home");
-    setTimeout(() => openView(r.id), 150);
+    const k = (data?.kids || []).find((x) => x.id === r.kid) || (data?.kids || [])[0];
+    // v255: 그 집 화면은 그대로 두고 위에 책 정보 창 (이 집 아이 기록 + 친구들 한줄평)
+    openBookPage(r.isbn || "", { title: r.title, author: r.authors || "", cover: r.cover || "", peekRec: r, peekGrade: k ? gradeOf(k) : "" });
   }
   else if (a === "kidport") {
     const { data } = st;
@@ -5173,12 +5191,10 @@ async function blogAct(e, st, root) {
     setImg($("sCover"), r.cover || ""); $("scanSheet").showModal();
     paintRates("", r.title);
   }
-  else if (a === "kid") {
-    const { data } = st;
-    for (const id of ["topicsPage", "postView", "blogView", "momPage"]) if ($(id).open) $(id).close();
-    momNow = null;
-    if (!data) { toast("지금은 볼 수 없는 책장이에요 (나만 보기로 바뀌었을 수 있어요)", 3500); return; }
-    enterPeek(data, b.dataset.k, st.uid, st);
+  else if (a === "kid") { // v255: 책장 전체 보기도 그 집 화면 안에서 펼쳐요 (노란 띠 구경 화면으로 안 넘어감)
+    if (!st.data) { toast("지금은 볼 수 없는 책장이에요 (나만 보기로 바뀌었을 수 있어요)", 3500); return; }
+    st.tab = "sh"; st.kid = b.dataset.k; st.kall = !st.kall; paintBlog(root, st);
+    if (!st.kall) root.querySelector(".nb-sec")?.scrollIntoView({ block: "start" });
   } else if (a === "follow") {
     const { uid, nick, face } = st, on = !follows.has(uid);
     if (!on && !confirm(`${nick}님을 이웃에서 뺄까요?`)) return;

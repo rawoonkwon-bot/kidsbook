@@ -3041,3 +3041,14 @@ img.cv-broken { background: var(--soft, #EDE6D6); }
 #arRow #rArSave { border: 0; border-radius: 999px; padding: 6px 14px; min-height: 0; background: #1F3A6E; color: #fff; font-size: 13px; font-weight: 700; box-shadow: none; }
 #arRow .ar-row input:placeholder-shown + #rArSave { display: none; }
 #arRow .ar-row input:not(:placeholder-shown) ~ #rWendy { display: none; }
+.ico[data-n="share"] { --pt: var(--p-pk); } /* v255: 친구에게 알리기 */
+/* v255: 남의 집 책장 칸 — 스탬프 두 칸 */
+.nb-stamps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 14px; }
+.nb-stp { display: flex; align-items: center; gap: 8px; background: var(--card); border-radius: 14px; padding: 8px 10px; }
+.nb-stp .nb-fr { width: 48px; height: 48px; flex: none; margin: -6px 0; }
+.nb-stp span { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.nb-stp small { font-size: 11.5px; color: var(--muted); }
+.nb-stp b { font-size: 18px; }
+.nb-stp b i { font-style: normal; font-size: 12px; color: var(--muted); font-weight: 500; }
+/* v255: 남의 집 화면 닫기 → 색 있는 "← 돌아가기" 알약 */
+.x-btn.back-pill { width: auto; height: 34px; padding: 0 14px 0 11px; border-radius: 999px; background: #E1EEF9; color: #2C5F8A; font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; box-shadow: none; border: 1px solid #BFD8EF; }

@@ -5,6 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#F3EFE6" />
   <title>바나나북코드 · 찍으면 끝! 독서기록</title>
+  <!-- v255: 카톡·문자로 주소를 보낼 때 나오는 미리보기 카드 -->
+  <meta name="description" content="책 바코드만 찍으면 아이 독서기록 완성! 이웃 집 책장도 구경하는 바나나북코드" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="바나나북코드" />
+  <meta property="og:title" content="바나나북코드 · 찍으면 끝! 독서기록" />
+  <meta property="og:description" content="책 바코드만 찍으면 아이 독서기록 완성! 이웃 집 책장도 구경해요" />
+  <meta property="og:url" content="https://kidsbook-theta.vercel.app/" />
+  <meta property="og:image" content="https://kidsbook-theta.vercel.app/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -734,7 +745,7 @@
       <div class="pop-head"><p class="day-sub">카테고리</p><button type="button" class="ed-pill sm own" id="dayCatsEdit"><span data-ico="pencil"></span>편집</button></div>
       <div class="cats" id="dayCats"></div>
       <div class="day-list" id="dayList"></div>
-      <button class="btn dark" value="close">닫기</button>
+      <button class="btn dark" value="close">완료</button>
     </form>
   </dialog>
 
@@ -981,6 +992,7 @@
       <label class="set-row set-check"><span class="si" data-ico="lock"></span><span class="st"><b>나만 보기</b><small>체크하면 다른 사람이 우리 아이 책장을 볼 수 없어요</small></span><input type="checkbox" id="setPrivate" /></label>
       <button type="button" class="set-row" id="setAdmin" hidden><span class="si" data-ico="crown"></span><span class="st"><b>회원 관리</b><small>관리자에게만 보여요 · 회원 · 신고된 글</small></span><span>›</span></button>
       <button type="button" class="set-row" id="setKakao"><span class="si kko"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5C6.8 3.5 2.6 6.8 2.6 10.9c0 2.6 1.7 4.9 4.3 6.2l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.4 0 .9.1 1.3.1 5.2 0 9.4-3.3 9.4-7.4S17.2 3.5 12 3.5z" fill="#191600"/></svg></span><span class="st"><b>카카오 계정 연결</b><small id="setKakaoTxt">한 번 연결해 두면 '카카오로 시작하기'로 이 계정에 들어와요</small></span><span class="kko-go" id="setKakaoGo">연결 ›</span></button>
+      <button type="button" class="set-row" id="setShare"><span class="si" data-ico="share"></span><span class="st"><b>친구에게 알리기</b><small>카톡·문자로 바나나북코드 주소를 보내요</small></span><span>›</span></button>
       <button type="button" class="set-row" id="setLogout"><span class="si" data-ico="logout"></span><span class="st"><b>로그아웃</b><small>기록은 계정에 남아 있어요</small></span><span>›</span></button>
     </form>
   </dialog>
@@ -1273,7 +1285,7 @@
   <!-- 엄마 페이지 -->
   <dialog id="momPage" class="page">
     <div class="page-in">
-      <div class="page-top"><button type="button" class="x-btn" id="mClose" aria-label="닫기">✕</button><span></span></div>
+      <div class="page-top"><button type="button" class="x-btn back-pill" id="mClose" aria-label="돌아가기"><span aria-hidden="true">←</span> 돌아가기</button><span></span></div>
       <div class="blog" id="momBlog"></div>
     </div>
   </dialog>
