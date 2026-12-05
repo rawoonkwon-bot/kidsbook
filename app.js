@@ -1856,7 +1856,7 @@ $("bpClose").addEventListener("click", () => $("bookPage").close());
 { const mo = new MutationObserver(bpInfoLater); for (const id of ["bpAr", "bpArRow", "bpArFind", "bpEra"]) mo.observe($(id), { attributes: true, attributeFilter: ["hidden", "href"], childList: true, characterData: true, subtree: true }); }
 $("bpInfo").addEventListener("click", (e) => {
   if (arInline(e, "bp", () => paintBpInfo(true))) return;
-  if (e.target.closest("[data-era]")) $("bpEra").click();
+  if (e.target.closest("[data-era]")) $("bpEra").querySelector("[data-ere]")?.click();
 });
 $("bpSer").addEventListener("click", () => { if (!$("bpSeries").hidden) $("bpSeries").scrollIntoView({ block: "start", behavior: "smooth" }); });
 $("bookPage").querySelector(".bp-in").append($("bpArCred")); // "AR이 다른가요?"·누가 찾았는지는 맨 아래로
@@ -7287,21 +7287,56 @@ $("ctCard").addEventListener("click", () => openCt());
 // 추천 도서 목록 모음 (v242)
 $("listsOpen").addEventListener("click", () => { $("listsPage").showModal(); $("listsPage").scrollTop = 0; });
 $("listsClose").addEventListener("click", () => $("listsPage").close());
-// 책 페이지: 고전 시간여행에 있는 책이면 "이 책의 시대 보기"
+// 책 페이지: 책 소개 아래 🕰 시대 배경 (v262) — 고전 시간여행 책이면 그 책만의 시대 설명 + 쌍둥이 책(한글↔영어),
+// 또래 역사소설·역사책·더 읽기 책이면 그 시대 소개만. 누르면 고전 시간여행의 그 시대로
+const ERA_COL = { w0: "#8A4B3C", w1: "#5B3A4A", w2: "#6B4F7A", w3: "#7A5C3E", w4: "#4F6B4A", w5: "#7A2E2E", w6: "#3E5C7A", w7: "#2E4A5A", k7: "#8A4B3C", k8: "#5E6B3A", k9: "#7A2E2E", k11: "#5B3A4A", k10: "#2E4A5A" };
+const eraLead = (t) => (String(t || "").match(/[^.!?]+[.!?]/g) || [t]).slice(0, 2).join(" ").trim();
 async function ctBookLink() {
-  const el = $("bpEra"); el.hidden = true;
+  const el = $("bpEra"); el.hidden = true; el.innerHTML = "";
   const now = bpNow; if (!now) return;
   try { await ctLoad(); } catch { return; }
   if (bpNow !== now) return;
   const n = ctNorm(now.book?.title || now.title || $("bpTitle").textContent);
   const isb = String(now.isbn || now.book?.isbn || "");
-  const bk = (isb && ctData.books.find((b) => ctEds(b).some((x) => x[2] === isb))) || (n.length > 1 && ctData.books.find((b) => { const m = ctNorm(b.t); return m === n || (n.startsWith(m) && n.length - m.length < 12); }));
-  if (!bk) return;
-  const e = ctData.eras.find((x) => x.id === bk.e);
-  el.innerHTML = `<b>고전 시간여행</b><span>${esc(e?.short || "")} · ${esc(bk.set)}</span><em>이 책의 시대 보기 ›</em>`;
-  el.dataset.t = bk.t; el.hidden = false;
+  const near = (m) => m.length > 1 && (m === n || (n.startsWith(m) && n.length - m.length < 12));
+  const books = ctData.books;
+  let bk = (isb && books.find((b) => ctEds(b).some((x) => x[2] === isb))) || books.find((b) => near(ctNorm(b.t)));
+  let en = false, kind = "";
+  if (!bk) { bk = books.find((b) => b.en && near(ctNorm(b.en[0]))); en = !!bk; }
+  let eid = bk?.e;
+  if (!bk) { // 고전 시간여행의 역사책 · 또래 역사소설 · 더 읽기 책
+    for (const [m, label, ti] of [[CT_KID, "또래 역사소설", 0], [CT_HIST, "역사 먼저 읽기", 1], [CT_MORE, "그 시대 더 읽기", 0]]) {
+      for (const [id, rows] of Object.entries(m)) if (rows.some((r) => near(ctNorm(r[ti])))) { eid = id; kind = label; break; }
+      if (eid) break;
+    }
+  }
+  if (!eid) return;
+  const e = ctData.eras.find((x) => x.id === eid); if (!e) return;
+  const tag = `<span class="era-t" style="background:${ERA_COL[eid] || "#3E5C7A"}">${esc(e.short)} · ${esc(e.yrs)}</span>`;
+  let body;
+  if (bk) {
+    const twin = en
+      ? `<button type="button" class="era-tw ko" data-twk="${esc(bk.t)}"><span class="era-c2" style="background:${ctColor(bk.t)}">${bk.c ? `<img src="${esc(ctImg(bk))}" alt="" loading="lazy" onerror="this.remove()">` : ""}</span><span class="grow"><small>📕 쌍둥이 한글책</small><b>${esc(bk.t)}</b><small>${esc(bk.a)}${bk.no ? ` · 민음사 세계문학전집 ${esc(bk.no)}` : ""}</small></span><em>›</em></button>`
+      : bk.en ? `<button type="button" class="era-tw" data-cth="${esc(bk.en[0])}"><span class="era-c2" style="background:${ctColor(bk.en[0])}"></span><span class="grow"><small>📖 쌍둥이 영어책 (${bk.en[3] ? "영어판" : "원서"})</small><b>${esc(bk.en[0])}</b>${bk.en[1] != null || bk.en[2] ? `<small>${[bk.en[1] != null ? `AR ${Number(bk.en[1]).toFixed(1)}` : "", bk.en[2] ? `${bk.en[2]}L` : ""].filter(Boolean).join(" · ")}</small>` : ""}</span><em>›</em></button>` : "";
+    body = `<div class="era-h"><b>🕰 시대 배경</b>${tag}<span class="era-w">${esc(bk.set || "")}</span></div>
+      ${bk.tip ? `<p class="era-p">${esc(bk.tip)}</p>` : ""}
+      <p class="era-i"><b>그때 세계는</b> ${esc(eraLead(e.intro))}</p>
+      <button type="button" class="era-lk" data-ere="${eid}" data-erb="${esc(bk.t)}">고전 시간여행에서 이 시대 보기 ›</button>${twin}`;
+  } else {
+    body = `<div class="era-h"><b>🕰 시대 배경</b>${tag}<span class="era-w">${esc(kind)}</span></div>
+      <p class="era-p">${esc(e.intro)}</p>
+      <button type="button" class="era-lk" data-ere="${eid}">고전 시간여행에서 이 시대 보기 ›</button>`;
+  }
+  el.innerHTML = body; el.hidden = false;
 }
-$("bpEra").addEventListener("click", () => { const bk = ctData?.books.find((b) => b.t === $("bpEra").dataset.t); if (bk) openCt({ era: bk.e, book: bk.t }); });
+$("bpEra").addEventListener("click", (ev) => {
+  const t = ev.target;
+  const lk = t.closest("[data-ere]"); if (lk) { openCt({ era: lk.dataset.ere, book: lk.dataset.erb || null }); return; }
+  const k = t.closest("[data-twk]");
+  if (k) { const bk = ctData?.books.find((b) => b.t === k.dataset.twk); if (!bk) return; const isb = ctEds(bk).find((x) => x[2])?.[2];
+    if (isb) openBookPage(isb, { title: bk.t, author: bk.a, cover: bk.c ? ctImg(bk) : "" }); else { const fb = document.createElement("button"); fb.dataset.cth = bk.t; ctOpenBook(fb); } return; }
+  const hb = t.closest("[data-cth]"); if (hb && !hb.classList.contains("loading")) ctOpenBook(hb);
+});
 
 // NEW 알약: data-until 시각이 지나면 숨김 (v218)
 document.querySelectorAll(".new-pill[data-until]").forEach((el) => { const t = Date.parse(el.dataset.until); if (!isNaN(t) && Date.now() >= t) el.remove(); });
