@@ -815,15 +815,24 @@ function lexPaint(en, title, au) {
   sync.bookLex(want).then((m) => { if (!m || lexCur?.isbn !== want) return; Object.assign(lexCur, { lex: m.lex, can: !!m.can, mine: !!m.mine, by: m.by || "", ref: false }); lexShow(); }).catch(() => {});
 }
 $("bpLexEd").addEventListener("click", () => { $("bpLexForm").hidden = false; $("bpLexEd").hidden = true; $("bpLexIn").value = lexCur?.lex != null && !lexCur.ref ? lexTxt(lexCur.lex).replace(/L$/, "") : ""; $("bpLexIn").focus(); });
-// v283: 렉사일 찾기 — 새 창이 열리는 순간 비동기 복사가 끊겨서, 누르는 그 순간 바로 복사(copyNow)부터
-const lexCopy = () => {
-  const q = String(lexCur?.title || "").replace(/\s*\([^)]*\)\s*$/, "").trim(); if (!q) return;
-  const done = () => toast("책 제목을 복사했어요. 렉사일 검색창에 붙여 넣어 주세요", 3500);
-  if (copyNow(q)) { done(); return; }
-  try { navigator.clipboard?.writeText(q).then(done, () => {}); } catch { /* 복사 못 해도 링크는 그대로 */ }
+// v284: 렉사일 찾기 — 아이폰은 새 창이 열리는 순간 복사를 끊어서, 앱 안 안내창에서 "제목 복사"와 "렉사일 열기"를 따로 눌러요
+const lexQ = (t) => String(t || "").replace(/\s*\([^)]*\)\s*$/, "")
+  .replace(/\s*[:,-]?\s*\b(?:(?:book|books)\s*(?:and|&|\+|with)\s*(?:cd|audio\s*cd|dvd)|with\s+(?:audio\s+)?cd|boxed\s+set|box\s+set|paperback|hardcover|board\s+book)\b\.?\s*$/i, "").trim();
+const lexGoOpen = () => {
+  const q = lexQ(lexCur?.title); if (!q) { window.open("https://hub.lexile.com/find-a-book", "_blank", "noopener"); return; }
+  $("lexGoT").textContent = q; $("lexGoCopy").innerHTML = ico("copy"); $("lexGoCopy").classList.remove("done");
+  $("lexGo").showModal();
 };
-$("bpLexFind").addEventListener("click", lexCopy);
-document.addEventListener("click", (e) => { if (e.target.closest?.("a[data-lexfind]")) lexCopy(); }, true);
+$("lexGoCopy").addEventListener("click", () => {
+  const q = $("lexGoT").textContent, b = $("lexGoCopy");
+  const done = () => { b.innerHTML = ico("check"); toast("제목을 복사했어요", 1800); b.classList.add("done"); };
+  const ok = copyNow(q); if (ok) done();
+  try { navigator.clipboard?.writeText(q).then(done, () => { if (!ok) toast("복사가 안 되면 제목을 길게 눌러 복사해 주세요", 3500); }); } catch { if (!ok) toast("복사가 안 되면 제목을 길게 눌러 복사해 주세요", 3500); }
+});
+$("lexGoOpen").addEventListener("click", () => setTimeout(() => $("lexGo").close(), 300));
+$("lexGoX").addEventListener("click", () => $("lexGo").close());
+$("bpLexFind").addEventListener("click", (e) => { e.preventDefault(); lexGoOpen(); });
+document.addEventListener("click", (e) => { if (e.target.closest?.("a[data-lexfind]")) { e.preventDefault(); lexGoOpen(); } }, true);
 async function lexSave() {
   const c = lexCur; if (!c?.isbn) return;
   const n = lexNum($("bpLexIn").value);
@@ -1083,8 +1092,10 @@ const copyNow = (t) => {
     const ta = document.createElement("textarea");
     ta.value = t; ta.setAttribute("aria-hidden", "true");
     ta.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0";
-    document.body.append(ta);
-    ta.focus(); ta.select(); ta.setSelectionRange(0, t.length);
+    // v284: 창(dialog)이 열려 있으면 그 바깥은 눌리지 않는 상태라 아이폰에서 복사가 안 돼요 → 맨 위 열린 창 안에 넣어서 복사
+    const host = [...document.querySelectorAll("dialog[open]")].pop() || document.body;
+    host.append(ta);
+    ta.focus({ preventScroll: true }); ta.select(); ta.setSelectionRange(0, t.length);
     ok = document.execCommand("copy");
     ta.remove();
   } catch { /* 이 방법이 안 되면 아래 clipboard로 */ }
@@ -5188,12 +5199,13 @@ const NOCAT = "_none";
 const jinName = (k) => `${k.nick} 진행글`;
 function jinCats() {
   const stored = sync.myBlogCats(), used = new Set();
-  const mine = kids.map((k) => {
+  const mine = kids.filter((k) => !k.adult).map((k) => { // v284: 엄마(어른)는 진행글 칸을 저절로 만들지 않아요
     const old = stored.find((c) => c.kid === k.id) || stored.find((c) => !c.kid && c.name === jinName(k)); // 전에 직접 만든 같은 이름이 있으면 그걸 씀
     if (old) used.add(old.id);
     return { id: old?.id || `jin-${k.id}`, name: jinName(k), kid: k.id };
   });
-  const rest = stored.filter((c) => !c.kid && !used.has(c.id)).map((c) => ({ id: c.id, name: c.name }));
+  // 이미 생긴 엄마 진행글처럼 지금 아이와 안 맞는 칸은 보통 카테고리로 남겨서(글이 있으면 그대로) 직접 지우거나 이름을 바꿀 수 있게
+  const rest = stored.filter((c) => !used.has(c.id) && !(c.kid && mine.some((m) => m.kid === c.kid))).map((c) => ({ id: c.id, name: c.name }));
   return [...mine, ...(stored.length ? rest : [{ id: "daily", name: "일상" }])];
 }
 // 바뀐 게 있으면 저장해 둠 (다른 회원도 카테고리 이름을 볼 수 있게)
