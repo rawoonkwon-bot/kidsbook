@@ -4405,7 +4405,9 @@ const ago = (iso) => {
 const BV_KEY = "kbc-board-view", BR_KEY = "kbc-board-rows";
 let bView = (() => { try { const v = localStorage.getItem(BV_KEY); return ["card", "list", "photo"].includes(v) ? v : "card"; } catch { return "card"; } })();
 let bRows = (() => { try { return [10, 20, 30].includes(Number(localStorage.getItem(BR_KEY))) ? Number(localStorage.getItem(BR_KEY)) : 10; } catch { return 10; } })();
-let bList = [], bPg = 1;
+let bList = [], bPg = 1, bQ = "";
+const bNorm = (t) => String(t || "").toLowerCase().replace(/\s+/g, "");
+const bShown = () => { const q = bNorm(bQ); return q ? bList.filter((p) => bNorm(p.title + " " + plainText(p.body || "") + " " + p.nick).includes(q)) : bList; };
 async function renderBoard(force = false) {
   [...$("boardPick").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.b === board)));
   if (!AUTH.user || AUTH.offline) { $("postList").innerHTML = `<li class="muted">게시판은 인터넷에 연결돼 있을 때 볼 수 있어요.</li>`; $("bPg").innerHTML = ""; return; }
@@ -4429,11 +4431,12 @@ function paintBoard() {
   $("bRows").hidden = bView !== "list"; $("bRows").value = String(bRows);
   const el = $("postList");
   el.className = "post-list pv-" + bView;
-  const per = bView === "list" ? bRows : bView === "photo" ? 16 : 12, pages = Math.max(1, Math.ceil(bList.length / per));
+  const shown = bShown();
+  const per = bView === "list" ? bRows : bView === "photo" ? 16 : 12, pages = Math.max(1, Math.ceil(shown.length / per));
   bPg = Math.min(Math.max(1, bPg), pages);
   $("bPg").innerHTML = pagerHtml(bPg, pages);
-  if (!bList.length) { el.innerHTML = `<li class="muted">아직 글이 없어요. 첫 글을 써 보세요!</li>`; return; }
-  const l = bList.slice((bPg - 1) * per, bPg * per);
+  if (!shown.length) { el.innerHTML = bQ.trim() ? `<li class="muted">'${esc(bQ.trim())}' 들어간 글이 없어요. 다른 게시판도 골라 보세요.</li>` : `<li class="muted">아직 글이 없어요. 첫 글을 써 보세요!</li>`; return; }
+  const l = shown.slice((bPg - 1) * per, bPg * per);
   if (bView === "list") {
     el.innerHTML = l.map((p) => `<li><button type="button" class="pl-row${p.pinned ? " pinned" : ""}" data-id="${p.id}"><span class="plr-t">${bPin(p)}${esc(p.title)}${p.nComments ? ` <em>(${p.nComments})</em>` : ""}</span><span class="plr-w">${esc(p.nick)}</span><span class="plr-d">${ago(p.created_at)}</span></button></li>`).join("");
   } else if (bView === "photo") {
@@ -4669,6 +4672,15 @@ function openWrite(p = null) {
   requestAnimationFrame(() => pRich.fit()); setTimeout(() => pRich.fit(), 300);
 }
 $("bWrite").addEventListener("click", () => openWrite());
+// v272: 게시판 글 찾기 (지금 고른 게시판의 최근 글 300개에서 제목·내용·별명으로)
+function bFindOpen(on) {
+  $("bFindBox").hidden = !on; $("bFind").setAttribute("aria-expanded", String(on));
+  if (on) $("bQ").focus(); else if (bQ) { bQ = ""; $("bQ").value = ""; bPg = 1; paintBoard(); }
+}
+$("bFind").addEventListener("click", () => bFindOpen($("bFindBox").hidden));
+$("bQx").addEventListener("click", () => bFindOpen(false));
+{ let t; $("bQ").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { bQ = $("bQ").value; bPg = 1; paintBoard(); }, 200); }); }
+$("bQ").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("bQ").blur(); } });
 $("peBoard").addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (b) [...$("peBoard").children].forEach((x) => x.setAttribute("aria-checked", String(x === b))); });
 $("peClose").addEventListener("click", () => {
   if (($("peTitle").value.trim() || pRich.get().body) && !writing && !confirm("쓰던 글을 버릴까요?")) return;
@@ -7423,3 +7435,32 @@ $("bpEra").addEventListener("click", (ev) => {
 
 // NEW 알약: data-until 시각이 지나면 숨김 (v218)
 document.querySelectorAll(".new-pill[data-until]").forEach((el) => { const t = Date.parse(el.dataset.until); if (!isNaN(t) && Date.now() >= t) el.remove(); });
+
+// ---------- v272: 글 아래 '목록으로' 버튼 + 휴대폰 뒤로가기로 맨 위 화면(창) 닫기 ----------
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-close]"); if (b) { const d = $(b.dataset.close); d.querySelector(".page-top .x-btn")?.click(); if (d.open) d.close(); } });
+{
+  const stack = []; // 지금 열려 있는 창 (나중에 연 것이 끝)
+  let armed = false, skip = 0, fromPop = false;
+  const arm = () => { if (!armed) { history.pushState({ kbcDlg: 1 }, ""); armed = true; } };
+  const watch = (d) => new MutationObserver(() => {
+    const i = stack.indexOf(d);
+    if (d.open && i < 0) { stack.push(d); arm(); }
+    else if (!d.open && i >= 0) {
+      stack.splice(i, 1);
+      if (!stack.length && !fromPop) setTimeout(() => { if (!stack.length && armed) { armed = false; skip++; history.back(); } }, 60);
+    }
+  }).observe(d, { attributes: true, attributeFilter: ["open"] });
+  document.querySelectorAll("dialog").forEach((d) => { watch(d); if (d.open) { stack.push(d); arm(); } });
+  addEventListener("popstate", () => {
+    armed = false;
+    if (skip) { skip--; return; }
+    const d = stack[stack.length - 1]; if (!d) return;
+    fromPop = true;
+    try {
+      if (d.dispatchEvent(new Event("cancel", { cancelable: true }))) { // 창마다 ✕ 버튼이 하던 일을 그대로
+        const x = d.querySelector(".page-top .x-btn"); if (x) x.click(); else d.close();
+      }
+    } finally { fromPop = false; }
+    setTimeout(() => { if (stack.length) arm(); }, 0); // 아직 열린 창이 있으면 다음 뒤로가기도 받음
+  });
+}

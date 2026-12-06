@@ -2204,7 +2204,7 @@ body.peek .ed-pill.own { display: none !important; }
 
 /* v197: 블로그 글 제목 아래 여백 · 컴퓨터에서 바나나그램 사진 크기 제한 · 글쓰기 '올리기' 줄 위에 붙이기 */
 #blogView .post h2 { margin-bottom: 18px; }
-#blogEdit .page-top, #postEdit .page-top { position: sticky; top: 0; z-index: 6; background: var(--bg); margin: -14px -20px 0; padding: 14px 20px 10px; }
+#blogEdit .page-top, #postEdit .page-top, #postView .page-top, #blogView .page-top, #momPage .page-top { position: sticky; top: 0; z-index: 6; background: var(--bg); margin: -14px -20px 0; padding: 14px 20px 10px; }
 @media (min-width: 900px) {
   #blogView .post h2 { margin-bottom: 24px; }
   #blogView .sg-car, #blogView .sg-text { max-width: 520px; margin-left: auto; margin-right: auto; }
@@ -3169,3 +3169,10 @@ img.cv-broken { background: var(--soft, #EDE6D6); }
 .ct-hv1 { min-width: 0; }
 .ct-hang .nw { white-space: nowrap; }
 .ct-hang .ct-hv1 b { white-space: normal; overflow-wrap: anywhere; }
+
+/* v272: 게시판 글 찾기 · 목록으로 버튼 */
+.bh-btns { display: flex; gap: 8px; }
+.b-find { position: relative; margin: 2px 0 4px; }
+.b-find input { width: 100%; font-size: 16px; padding-right: 44px; }
+.b-find-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; background: none; color: var(--muted); font-size: 16px; cursor: pointer; }
+.to-list { align-self: center; min-width: 180px; margin-top: 8px; background: var(--card); box-shadow: var(--raise-s); border-radius: 999px; padding: 12px 22px; font-weight: 700; }

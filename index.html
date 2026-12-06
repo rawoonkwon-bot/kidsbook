@@ -150,7 +150,8 @@
     </section>
 
     <section class="tab" data-tab="board" hidden>
-      <div class="board-head"><h2 class="page-title">게시판</h2><button type="button" class="pt-btn" id="bWrite" aria-label="글쓰기" title="글쓰기"><span data-ico="pencil"></span></button></div>
+      <div class="board-head"><h2 class="page-title">게시판</h2><span class="bh-btns"><button type="button" class="pt-btn" id="bFind" aria-label="글 찾기" title="글 찾기" aria-expanded="false"><span data-ico="search"></span></button><button type="button" class="pt-btn" id="bWrite" aria-label="글쓰기" title="글쓰기"><span data-ico="pencil"></span></button></span></div>
+      <div class="b-find" id="bFindBox" hidden><input id="bQ" class="sub-input" type="text" placeholder="제목·내용·별명으로 찾기" autocomplete="off" autocapitalize="off" enterkeyhint="search" /><button type="button" class="b-find-x" id="bQx" aria-label="찾기 닫기">✕</button></div>
       <div class="seg small" id="boardPick" role="radiogroup" aria-label="게시판 고르기">
         <button type="button" role="radio" data-b="free" aria-checked="true">자유</button>
         <button type="button" role="radio" data-b="books" aria-checked="false">책 추천</button>
@@ -1277,6 +1278,7 @@
         <textarea id="pCIn" rows="2" maxlength="1000" placeholder="댓글을 적어 주세요"></textarea>
         <button type="button" class="btn dark" id="pCSend">등록</button>
       </div>
+      <button type="button" class="btn ghost to-list" data-close="postView">목록으로</button>
     </div>
   </dialog>
 
@@ -1365,6 +1367,7 @@
           <button type="button" class="btn dark" id="bvCSend">등록</button>
         </div>
       </div>
+      <button type="button" class="btn ghost to-list" data-close="blogView">목록으로</button>
     </div>
   </dialog>
 
