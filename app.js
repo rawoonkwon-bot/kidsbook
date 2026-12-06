@@ -6222,6 +6222,18 @@ function maybeMove() {
   try { if (Date.now() - (+localStorage.getItem(MOVE_KEY) || 0) < 864e5) return; } catch { /* 그냥 보여 줌 */ }
   if (document.querySelector("dialog[open]")) { setTimeout(maybeMove, 3000); return; }
   $("moveDialog").showModal();
+  mvWho();
+}
+// v278: 이 회원이 무엇으로 가입했는지 콕 집어 알려 줌 (다른 방법으로 들어가 빈 계정이 생기지 않게)
+async function mvWho() {
+  if (!AUTH.user || AUTH.offline) return;
+  let li; try { li = await sync.loginInfo(); } catch { return; }
+  if (!li) return;
+  const k = li.prov.includes("kakao"), e = li.hasEmail;
+  const nick = sync.myNick() ? `${esc(sync.myNick())}님은 ` : "";
+  const em = String(li.email || "").replace(/^(.{1,4})[^@]*(@.*)$/, "$1***$2");
+  const how = k && e ? `<b>카카오</b> 또는 <b>이메일(${esc(em)})</b>로 들어올 수 있어요` : k ? `<b>카카오</b>로 가입하셨어요. 새 주소에서도 <b>카카오로 로그인</b>해 주세요` : `<b>이메일(${esc(em)})</b>로 가입하셨어요. 새 주소에서도 카카오 말고 <b>이메일과 비밀번호로 로그인</b>해 주세요`;
+  $("mvWho").innerHTML = `🔑 ${nick}${how}.`; $("mvWho").hidden = false;
 }
 const moveLater = () => { try { localStorage.setItem(MOVE_KEY, String(Date.now())); } catch { /* 다음에 */ } $("moveDialog").close(); };
 $("mvLater").addEventListener("click", moveLater);
@@ -6309,6 +6321,7 @@ const wsLoad = async () => (WSM ||= await import("./math.js"));
 const WS_GRADE_KEY = "kbc:wsGrade";
 let wsSel = null; // { id, mode, count, ans }
 let wsLast = null; // { id, mode, count, ans } — '다른 문제'용
+let wsCur = null; // 지금 미리보기에 띄운 문제지 { id, n } — 인쇄 기록용
 function wsDefaultGrade() {
   const saved = localStore.getItem(WS_GRADE_KEY); if (saved) return saved;
   const k = kids.find((x) => x.id === activeKid); const i = k ? gradeIdx(k) : -1;
@@ -6382,6 +6395,8 @@ async function wsShow(codes, withAns) {
   const M = WSM;
   const sheets = codes.map((c) => M.makeSheet(c)).filter(Boolean);
   if (!sheets.length) { toast("문제지 번호를 다시 확인해 주세요"); return; }
+  wsCur = { id: M.parseCode(sheets[0].code)?.id || "", n: sheets.length };
+  if (AUTH.user && !PEEK) sync.wsLogAdd("make", wsCur.id, wsCur.n);
   const qrs = await Promise.all(sheets.map((sh) => M.qrSvg(`${location.origin}/ws.html?c=${sh.code}`)));
   const pages = sheets.map((sh, i) => M.sheetHtml(sh, qrs[i]));
   if (withAns) pages.push(M.answerPageHtml(sheets));
@@ -6401,6 +6416,7 @@ $("wsRe").addEventListener("click", () => {
 });
 $("wsPrint").addEventListener("click", () => {
   document.body.classList.add("printing-ws");
+  if (AUTH.user && !PEEK && wsCur) sync.wsLogAdd("print", wsCur.id, wsCur.n);
   window.print(); // 누른 순간 바로 불러야 아이폰이 "자동 프린트 차단"을 띄우지 않아요
 });
 $("wsPrev").addEventListener("close", () => document.body.classList.remove("printing-ws"));
@@ -7031,8 +7047,26 @@ async function openAdmin() {
     $("admRep").innerHTML = `🚨 신고된 글 <b>${reps.length}개</b> 확인하기 ›`;
     paintAdmList();
     paintArReq();
+    paintAdmWs();
   } catch { $("admList").innerHTML = `<li class="muted">불러오지 못했어요. 관리자만 볼 수 있어요.</li>`; }
 }
+// 연산 프린트 사용 (v278)
+let admWsDays = 7;
+async function paintAdmWs() {
+  const box = $("admWs");
+  try {
+    const [st] = await Promise.all([sync.adminWsStats(admWsDays), wsLoad()]);
+    const name = new Map(); for (const g of WSM.CURRICULUM) for (const u of g.units) for (const s of u.steps) name.set(s.id, `${g.g[0] === "E" ? "초" : "중"}${g.g.slice(1)} ${s.title}`);
+    box.hidden = false;
+    box.innerHTML = `<details><summary>🧮 연산 프린트 · 최근 ${admWsDays}일 <b>${st.make}장</b> 만들었어요</summary>
+      <div class="aw-days">${[7, 30].map((d) => `<button type="button" data-wsd="${d}" aria-pressed="${d === admWsDays}">${d}일</button>`).join("")}</div>
+      <div class="adm-tiles aw-t"><div><b>${st.make}</b><small>만든 문제지 (${st.make_times}번)</small></div><div><b>${st.print}</b><small>인쇄 누름</small></div><div><b>${st.qr}</b><small>QR 정답 보기</small></div><div><b>${st.users}</b><small>쓴 회원</small></div></div>
+      ${st.top.length ? `<p class="aw-h">많이 뽑은 단계</p><ol class="aw-l">${st.top.map((x) => `<li>${esc(name.get(x.step) || x.step)} <small>${x.n}장</small></li>`).join("")}</ol>` : ""}
+      ${st.who.length ? `<p class="aw-h">많이 쓴 회원</p><ol class="aw-l">${st.who.map((x) => `<li>${esc(x.nick)} <small>${x.n}장</small></li>`).join("")}</ol>` : `<p class="muted">아직 기록이 없어요. 오늘부터 쌓여요.</p>`}
+    </details>`;
+  } catch { box.hidden = true; }
+}
+$("admWs").addEventListener("click", (e) => { const b = e.target.closest("[data-wsd]"); if (!b) return; admWsDays = +b.dataset.wsd; paintAdmWs().then(() => { const d = $("admWs").querySelector("details"); if (d) d.open = true; }); });
 // AR 고쳐 달라는 요청 (v238)
 async function paintArReq() {
   const box = $("admArReq");

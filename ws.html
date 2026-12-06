@@ -33,6 +33,8 @@
       document.title = `정답 · ${sh.step.title}`;
       box.innerHTML = `<p class="kick">${kickOf(sh.step)}${sh.vertical ? " · 세로셈" : ""}</p><h1>정답</h1><div class="ws-ansv hide" id="ans">${answersBlock(sh)}</div>
         <button type="button" class="peek" id="peek">정답 보이기</button><p class="hint">다 풀고 나서 눌러 채점해요.</p>`;
+      // 사용 기록 (v278): QR로 정답을 본 횟수만
+      fetch("/api/config").then((r) => r.json()).then((c) => fetch(`${c.url}/rest/v1/rpc/ws_log_add`, { method: "POST", headers: { apikey: c.key, Authorization: `Bearer ${c.key}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_kind: "qr", p_step: code.split("-")[0].toUpperCase() }) })).catch(() => {});
       document.getElementById("peek").addEventListener("click", (e) => { document.getElementById("ans").classList.toggle("hide"); e.target.textContent = document.getElementById("ans").classList.contains("hide") ? "정답 보이기" : "정답 가리기"; });
     }
   </script>

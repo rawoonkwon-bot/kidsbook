@@ -1488,10 +1488,11 @@
         <span class="mv-arrow">→</span>
         <figure class="new"><img src="/icon-512-h.png" alt="" /><figcaption>새 아이콘<small>하트 ♥ 있음</small></figcaption></figure>
       </div>
+      <p class="mv-who" id="mvWho" hidden></p>
       <p class="mv-how-t">옮기는 방법 <small>(1분이면 돼요)</small></p>
       <ol class="mv-how">
         <li>아래 <b>[새 주소로 가기]</b>를 눌러요</li>
-        <li>카카오나 이메일로 <b>한 번만</b> 로그인해요</li>
+        <li id="mvStep2"><b>처음 가입한 방법 그대로</b> 한 번만 로그인해요</li>
         <li>'홈 화면에 추가' 안내를 따라 <b>하트(♥) 붙은 새 아이콘</b>을 만들어요</li>
         <li><b>하트 없는</b> 지금 아이콘은 길게 눌러 지워요</li>
       </ol>
@@ -1541,6 +1542,7 @@
       <button type="button" class="adm-reg" id="admBackup"><span data-ico="download"></span><span><b>전체 백업 내려받기</b><small>모든 회원 기록을 파일 하나로 받아요 (비밀 기록 포함 · 컴퓨터에만 보관하세요)</small></span></button>
       <input id="admQ" class="sub-input" type="search" placeholder="별명이나 이메일로 찾기" autocomplete="off" />
       <div class="adm-arq" id="admArReq" hidden></div>
+      <div class="adm-arq adm-ws" id="admWs" hidden></div>
       <div class="adm-act" id="admAct" hidden></div>
       <div class="act-f" id="admFilt" role="group" aria-label="골라 보기"></div>
       <div class="adm-sort" id="admSort"><button type="button" data-s="act" aria-pressed="true">최근 활동순</button><button type="button" data-s="recent" aria-pressed="false">최근 기록순</button><button type="button" data-s="joined" aria-pressed="false">가입순</button><button type="button" data-s="books" aria-pressed="false">책 많은 순</button></div>

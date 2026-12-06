@@ -981,6 +981,9 @@ export const adminDeleteUser = (uid, confirm) => rpc("admin_delete_user", { uid,
 export const sendArRequest = (isbn, title, cur, ar, src) => rpc("send_ar_request", { p_isbn: isbn, p_title: title || "", p_cur: cur, p_ar: ar, p_src: src || "" });
 export const adminArRequests = () => rpc("admin_ar_requests");
 export const adminArResolve = (id, apply) => rpc("admin_ar_resolve", { p_id: id, p_apply: !!apply });
+// 연산 프린트 사용 기록 (v278): 만든 · 인쇄 · QR 정답 횟수만, 문제 내용은 안 남겨요
+export const wsLogAdd = (kind, step, n = 1) => rpc("ws_log_add", { p_kind: kind, p_step: step || "", p_n: n }).catch(() => {});
+export const adminWsStats = (days = 7) => rpc("admin_ws_stats", { p_days: days });
 export const isBanErr = (e) => /banned/.test(e?.message || "");
 
 // ---------- 엄마 얼굴 사진 (작게 줄여서 avatars 버킷의 내 폴더에) ----------
