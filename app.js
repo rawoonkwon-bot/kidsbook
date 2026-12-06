@@ -6154,11 +6154,26 @@ if (PEEK) {
   if (AUTH.user && sync.amAdmin()) setTimeout(checkUsage, 2500);
 }
 
+// ---------- v276: 예전 주소(kidsbook-theta.vercel.app)로 들어오면 이사 안내 ----------
+const OLD_HOST = location.hostname === "kidsbook-theta.vercel.app";
+const MOVE_KEY = "kbc-move-later";
+function maybeMove() {
+  if (!OLD_HOST || PEEK) return;
+  try { if (Date.now() - (+localStorage.getItem(MOVE_KEY) || 0) < 864e5) return; } catch { /* 그냥 보여 줌 */ }
+  if (document.querySelector("dialog[open]")) { setTimeout(maybeMove, 3000); return; }
+  $("moveDialog").showModal();
+}
+const moveLater = () => { try { localStorage.setItem(MOVE_KEY, String(Date.now())); } catch { /* 다음에 */ } $("moveDialog").close(); };
+$("mvLater").addEventListener("click", moveLater);
+$("moveDialog").addEventListener("cancel", (e) => { e.preventDefault(); moveLater(); });
+$("mvGo").addEventListener("click", () => setTimeout(() => $("moveDialog").close(), 300));
+setTimeout(maybeMove, 1600);
+
 // ---------- 앱을 켤 때 중요한 소식 팝업 ----------
 const NEWS_KEY = "kbc-news-seen";
 let newsNow = null;
 async function maybeNews() {
-  if (PEEK || !AUTH.user || AUTH.offline) return;
+  if (PEEK || !AUTH.user || AUTH.offline || OLD_HOST) return; // 예전 주소에서는 이사 안내만
   let n; try { n = await sync.latestPopup(); } catch { return; }
   if (!n) return;
   try { if (localStorage.getItem(NEWS_KEY) === n.id) return; } catch { return; }
@@ -6210,6 +6225,7 @@ function a2Paint() {
 function openA2(os) { a2 = { os: os || a2Os(), at: 0 }; $("a2Dialog").showModal(); a2Paint(); }
 function closeA2() { $("a2Dialog").close(); try { localStorage.setItem(A2_KEY, "1"); } catch {} }
 function maybeA2() {
+  if (OLD_HOST) return; // 예전 주소는 홈 화면에 새로 깔지 않게
   if (PEEK || isStandalone() || !/iphone|ipad|ipod|android/i.test(navigator.userAgent)) return;
   try { if (localStorage.getItem(A2_KEY)) return; } catch { return; }
   if (document.querySelector("dialog[open]")) return;

@@ -1,5 +1,41 @@
 {
   "headers": [
-    { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/i/:f",
+      "has": [
+        {
+          "type": "host",
+          "value": "kidsbook-theta.vercel.app"
+        }
+      ],
+      "destination": "/:f"
+    },
+    {
+      "source": "/i/icon-192.png",
+      "destination": "/icon-192-h.png"
+    },
+    {
+      "source": "/i/icon-512.png",
+      "destination": "/icon-512-h.png"
+    },
+    {
+      "source": "/i/apple-touch-icon.png",
+      "destination": "/apple-touch-icon-h.png"
+    },
+    {
+      "source": "/i/icon.svg",
+      "destination": "/icon-h.svg"
+    }
   ]
 }

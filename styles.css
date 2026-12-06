@@ -3179,3 +3179,24 @@ img.cv-broken { background: var(--soft, #EDE6D6); }
 
 /* v274: 관리자 회원 목록 가입 방법 표시 */
 .tag.via.kakao { background: #FEE500; color: #3C1E1E; } .tag.via.mail { background: #E6F1FB; color: #0C447C; } .tag.via.both { background: #EEEDFE; color: #3C3489; }
+
+/* v276: 이사 안내 창 */
+.move-dlg { width: min(440px, 94vw); }
+.move-dlg h3 { font-size: 20px; }
+.mv-url { margin: 0 0 10px; font-size: 15px; }
+.mv-url { line-height: 1.6; }
+.mv-url b { color: #B95A26; } .mv-url b.hm { color: inherit; }
+.mv-safe { background: #EAF4EC; color: #1F4B2C; border-radius: 14px; padding: 10px 12px; font-size: 14px; line-height: 1.55; margin-bottom: 12px; }
+.mv-icons { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 4px 0 12px; }
+.mv-icons figure { margin: 0; text-align: center; }
+.mv-icons img { width: 72px; height: 72px; border-radius: 18px; box-shadow: 0 3px 10px rgba(0,0,0,.14); display: block; margin: 0 auto 6px; }
+.mv-icons figure:not(.new) img { opacity: .55; filter: grayscale(.35); }
+.mv-icons figcaption { font-size: 13px; font-weight: 700; line-height: 1.3; }
+.mv-icons figcaption small { display: block; font-weight: 500; color: var(--muted); font-size: 12px; }
+.mv-icons .new figcaption small { color: #D93A40; font-weight: 700; }
+.mv-arrow { font-size: 22px; color: var(--muted); padding-bottom: 30px; }
+.mv-how-t { margin: 0 0 4px; font-weight: 700; font-size: 15px; }
+.mv-how-t small { font-weight: 500; color: var(--muted); }
+.mv-how { margin: 0 0 10px; padding-left: 22px; font-size: 14px; line-height: 1.7; }
+.mv-calm { margin: 0 0 14px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.move-dlg .news-btns a.btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }
