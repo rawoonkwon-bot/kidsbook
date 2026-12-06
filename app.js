@@ -779,7 +779,7 @@ function arEditWire(p, onSaved) {
 // ---------- v282: 렉사일 적기 — 책 정보 칸의 AR 줄 바로 아래 한 줄 (AR 적기와 같은 모양) ----------
 function lexInline(e) {
   const t = e.target;
-  if (t.closest("[data-lexfind]")) { const q = lexCur?.title || ""; if (q && navigator.clipboard) navigator.clipboard.writeText(q).then(() => toast("책 제목을 복사했어요. 검색창에 붙여 넣어 주세요", 3000)).catch(() => {}); return true; }
+  if (t.closest("[data-lexfind]")) return true; // 제목 복사는 아래 lexCopy (누르는 순간 바로)
   if (t.closest("[data-lexno]")) {
     const dd = t.closest("dd"), cur = lexCur?.lex != null && !lexCur.ref ? lexTxt(lexCur.lex).replace(/L$/, "") : "";
     dd.innerHTML = `<span class="bi-edit"><input class="bi-in" inputmode="text" maxlength="7" placeholder="예: 680" aria-label="렉사일" value="${esc(cur)}" /><b class="lex-l">L</b><button type="button" class="bi-save" data-lexsave>저장</button><button type="button" class="bi-put" data-lexcancel>취소</button></span>`;
@@ -815,7 +815,15 @@ function lexPaint(en, title, au) {
   sync.bookLex(want).then((m) => { if (!m || lexCur?.isbn !== want) return; Object.assign(lexCur, { lex: m.lex, can: !!m.can, mine: !!m.mine, by: m.by || "", ref: false }); lexShow(); }).catch(() => {});
 }
 $("bpLexEd").addEventListener("click", () => { $("bpLexForm").hidden = false; $("bpLexEd").hidden = true; $("bpLexIn").value = lexCur?.lex != null && !lexCur.ref ? lexTxt(lexCur.lex).replace(/L$/, "") : ""; $("bpLexIn").focus(); });
-$("bpLexFind").addEventListener("click", () => { const q = lexCur?.title || ""; if (q && navigator.clipboard) navigator.clipboard.writeText(q).then(() => toast("책 제목을 복사했어요. 검색창에 붙여 넣어 주세요", 3000)).catch(() => {}); });
+// v283: 렉사일 찾기 — 새 창이 열리는 순간 비동기 복사가 끊겨서, 누르는 그 순간 바로 복사(copyNow)부터
+const lexCopy = () => {
+  const q = String(lexCur?.title || "").replace(/\s*\([^)]*\)\s*$/, "").trim(); if (!q) return;
+  const done = () => toast("책 제목을 복사했어요. 렉사일 검색창에 붙여 넣어 주세요", 3500);
+  if (copyNow(q)) { done(); return; }
+  try { navigator.clipboard?.writeText(q).then(done, () => {}); } catch { /* 복사 못 해도 링크는 그대로 */ }
+};
+$("bpLexFind").addEventListener("click", lexCopy);
+document.addEventListener("click", (e) => { if (e.target.closest?.("a[data-lexfind]")) lexCopy(); }, true);
 async function lexSave() {
   const c = lexCur; if (!c?.isbn) return;
   const n = lexNum($("bpLexIn").value);

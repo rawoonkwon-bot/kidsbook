@@ -196,6 +196,9 @@ dialog.bottom { margin: auto auto 0; width: 100%; max-width: 560px; border-radiu
 dialog.bottom[open] { animation: up .22s ease-out; }
 @keyframes up { from { transform: translateY(40px); opacity: .4; } }
 dialog.page { margin: 0; width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; box-shadow: none; }
+/* v283: 전체 화면이 열려 있으면 뒤 화면 스크롤을 잠가서 스크롤 막대가 하나만 (PC에서 뒤 목록 막대가 보이던 것) */
+html:has(dialog.page[open]) { overflow: hidden; }
+dialog.page { overscroll-behavior: contain; }
 .page-in { max-width: 600px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 14px) 20px calc(env(safe-area-inset-bottom) + 30px); display: flex; flex-direction: column; gap: 14px; }
 .page-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .page-top.end { justify-content: flex-end; }
