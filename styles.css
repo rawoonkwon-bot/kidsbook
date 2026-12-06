@@ -3176,3 +3176,6 @@ img.cv-broken { background: var(--soft, #EDE6D6); }
 .b-find input { width: 100%; font-size: 16px; padding-right: 44px; }
 .b-find-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; background: none; color: var(--muted); font-size: 16px; cursor: pointer; }
 .to-list { align-self: center; min-width: 180px; margin-top: 8px; background: var(--card); box-shadow: var(--raise-s); border-radius: 999px; padding: 12px 22px; font-weight: 700; }
+
+/* v274: 관리자 회원 목록 가입 방법 표시 */
+.tag.via.kakao { background: #FEE500; color: #3C1E1E; } .tag.via.mail { background: #E6F1FB; color: #0C447C; } .tag.via.both { background: #EEEDFE; color: #3C3489; }

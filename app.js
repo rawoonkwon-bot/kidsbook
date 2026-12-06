@@ -6994,6 +6994,10 @@ const actChips = (a) => {
   const c = ACT_K.filter(([k]) => a?.[k]).map(([k, ic, t, u]) => `<i class="${k === "ar" ? "ar" : ""}">${ic} ${t} ${a[k]}${u || ""}</i>`).join("");
   return `<span class="act-c">${c || `<i class="zero">7일 동안 활동 없음</i>`}</span>`;
 };
+// v274: 어떻게 가입했는지 · 지금 무엇으로 로그인하는지 (카카오 / 이메일 / 둘 다)
+const VIA_KO = { kakao: "카카오", email: "이메일" };
+const admVia = (m) => { const pv = (m.providers || m.signup_via || "").split(",").filter(Boolean); const k = pv.includes("kakao"), e = pv.includes("email") || (k && m.has_pw); return { k, e }; };
+const viaTag = (m) => { const { k, e } = admVia(m); return k && e ? `<i class="tag via both">카카오+이메일</i>` : k ? `<i class="tag via kakao">카카오</i>` : e ? `<i class="tag via mail">이메일</i>` : ""; };
 function paintAdmList() {
   const q = $("admQ").value.trim().toLowerCase(), now = Date.now();
   let list = admMembers.filter((m) => !q || (m.nick || "").toLowerCase().includes(q) || (m.email || "").toLowerCase().includes(q));
@@ -7006,7 +7010,7 @@ function paintAdmList() {
     const tags = [m.user_id === sync.myId() ? `<i class="tag adm">관리자</i>` : "", now - Date.parse(m.joined) < 7 * DAY ? `<i class="tag new">새 회원</i>` : "",
       now - (tm(m.last_record) || tm(m.joined)) > 14 * DAY ? `<i class="tag idle">2주 넘게 쉼</i>` : "", m.banned ? `<i class="tag ban">글쓰기 막힘</i>` : ""].join("");
     return `<li><button type="button" class="adm-row" data-u="${esc(m.user_id)}">${avatar(m.nick || "?", null, "av")}
-      <span class="am"><span><b>${esc(m.nick || "(별명 없음)")}</b>${tags}</span><small>${esc(maskEmail(m.email))} · 가입 ${admDay(m.joined)} · 아이 ${m.kids}명${m.writings ? ` · 글 ${m.writings}` : ""}</small>${m.act ? actChips(m.act) : ""}</span>
+      <span class="am"><span><b>${esc(m.nick || "(별명 없음)")}</b>${tags}</span><small>${esc(maskEmail(m.email))}${viaTag(m)} · 가입 ${admDay(m.joined)} · 아이 ${m.kids}명${m.writings ? ` · 글 ${m.writings}` : ""}</small>${m.act ? actChips(m.act) : ""}</span>
       <span class="ar">${m.books}권<em>${agoText(m.act?.last_at || m.last_record)}</em></span></button></li>`;
   }).join("") || `<li class="muted">찾는 회원이 없어요</li>`;
 }
@@ -7050,7 +7054,8 @@ $("arList").addEventListener("click", (e) => wAction(e, openAdmReports));
 async function openAdmUser(uid) {
   admUser = admMembers.find((m) => m.user_id === uid); if (!admUser) return;
   const m = admUser, me = uid === sync.myId();
-  $("auHead").innerHTML = `${avatar(m.nick || "?", null, "av")}<div><b>${esc(m.nick || "(별명 없음)")}</b>${m.act ? actChips(m.act) : ""}<small>${esc(m.email || "")}</small>
+  $("auHead").innerHTML = `${avatar(m.nick || "?", null, "av")}<div><b>${esc(m.nick || "(별명 없음)")}</b>${m.act ? actChips(m.act) : ""}<small>${esc(m.email || "")}${viaTag(m)}</small>
+    <small>처음 가입: ${VIA_KO[m.signup_via] || "알 수 없음"} · 지금 로그인 방법: ${(({ k, e }) => [k && "카카오", e && "이메일"].filter(Boolean).join(", ") || "알 수 없음")(admVia(m))}</small>
     <small>가입 ${admDay(m.joined)} · 마지막 로그인 ${admDay(m.last_sign_in)} · 아이 ${m.kids}명 · 책 ${m.books}권 · ${m.is_public ? "책장 공개" : `<i class="lk">${ico("lock")}</i>나만 보기`}</small></div>`;
   $("auActs").innerHTML = [m.is_public ? `<button type="button" data-act="shelf">${ico("bookshelf")}책장 보기</button>` : "",
     me ? "" : `<button type="button" data-act="ban" class="${m.banned ? "on" : ""}">${ico("hand-stop")}${m.banned ? "글쓰기 막힘 · 풀기" : "글쓰기 막기"}</button>`,
