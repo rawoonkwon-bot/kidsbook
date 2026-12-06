@@ -1412,8 +1412,17 @@
       <label class="be-cat" id="beCatRow" hidden><span>카테고리</span><select id="beCat"></select></label>
       <input id="beTitle" class="title-input" maxlength="100" placeholder="제목" />
       <div class="rt-box">
-        <div class="rt-bar"><button type="button" class="rt-ic" id="bePhotoAdd" aria-label="사진 넣기" title="사진 넣기"><span data-ico="camera"></span></button><button type="button" class="rt-btn" id="beTopicBtn"><span data-ico="book"></span> 글감</button><button type="button" class="rt-btn" id="beFolioBtn"><span data-ico="folder"></span> 포트폴리오</button><button type="button" class="rt-ic" id="beFileAdd" aria-label="파일 붙이기" title="파일 붙이기"><span data-ico="paperclip"></span></button><small id="bePhotoCount">0/30</small>
-          <div class="rt-fmt" id="beFmt"><span class="rt-sz" role="group" aria-label="글씨 크기"><button type="button" data-s="1" aria-label="작은 글씨">가</button><button type="button" data-s="2" aria-label="보통 글씨">가</button><button type="button" data-s="3" aria-label="큰 글씨">가</button></span><span class="rt-cl" role="group" aria-label="글씨 색"><button type="button" data-c="0" class="fc-0" aria-label="기본 색"></button><button type="button" data-c="1" class="fc-1" aria-label="주황"></button><button type="button" data-c="2" class="fc-2" aria-label="초록"></button><button type="button" data-c="3" class="fc-3" aria-label="파랑"></button><button type="button" data-c="4" class="fc-4" aria-label="금색"></button></span></div></div>
+        <div class="be-dock" id="beDock">
+          <div class="rt-fmt" id="beFmt" hidden><span class="rt-sz" role="group" aria-label="글씨 크기"><button type="button" data-s="1" aria-label="작은 글씨">가</button><button type="button" data-s="2" aria-label="보통 글씨">가</button><button type="button" data-s="3" aria-label="큰 글씨">가</button></span><span class="rt-cl" role="group" aria-label="글씨 색"><button type="button" data-c="0" class="fc-0" aria-label="기본 색"></button><button type="button" data-c="1" class="fc-1" aria-label="주황"></button><button type="button" data-c="2" class="fc-2" aria-label="초록"></button><button type="button" data-c="3" class="fc-3" aria-label="파랑"></button><button type="button" data-c="4" class="fc-4" aria-label="금색"></button></span></div>
+          <div class="be-tools">
+            <button type="button" class="be-tl" id="bePhotoAdd"><span data-ico="camera"></span><b>사진</b><small id="bePhotoCount">0/30</small></button>
+            <button type="button" class="be-tl" id="beTopicBtn"><span data-ico="book"></span><b>글감</b></button>
+            <button type="button" class="be-tl" id="beFmtBtn" aria-expanded="false"><span data-ico="typography"></span><b>꾸미기</b></button>
+            <button type="button" class="be-tl" id="beFileAdd"><span data-ico="paperclip"></span><b>파일</b></button>
+            <button type="button" class="be-tl" id="beFolioBtn"><span data-ico="folder"></span><b>포트폴리오</b></button>
+            <button type="button" class="be-tl sv" id="beDraft"><span data-ico="device-floppy"></span><b>저장</b><small id="beDraftNote"></small></button>
+          </div>
+        </div>
         <div id="beTopic" class="rt-topic"></div>
         <div class="rt" id="beRich"></div>
         <input type="file" id="bePhotoFile" accept="image/*" multiple hidden />
@@ -1457,6 +1466,15 @@
       <h3 id="newsTitle"></h3>
       <p class="news-body" id="newsBody"></p>
       <div class="news-btns"><button type="button" class="btn" id="newsMore">자세히 보기</button><button type="button" class="btn dark" id="newsOk">확인</button></div>
+    </div>
+  </dialog>
+  <dialog id="bdAsk" class="news-dlg">
+    <div class="sheet">
+      <h3>📝 쓰던 글이 있어요</h3>
+      <p class="bd-when" id="bdWhen"></p>
+      <div class="bd-pv"><b id="bdTitle"></b><span id="bdText"></span></div>
+      <p class="bd-ph" id="bdPh" hidden>사진은 임시저장되지 않아요. 이어 쓰면서 다시 넣어 주세요.</p>
+      <div class="news-btns"><button type="button" class="btn" id="bdNew">새로 쓰기</button><button type="button" class="btn dark" id="bdGo">이어 쓰기</button></div>
     </div>
   </dialog>
   <dialog id="moveDialog" class="news-dlg move-dlg">

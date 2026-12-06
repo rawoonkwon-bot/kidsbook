@@ -5797,7 +5797,7 @@ $("bePublic").addEventListener("change", () => { if ($("bePublic").checked && /^
 const cleanTag = (t) => String(t || "").replace(/^#+/, "").replace(/[\s,#]+/g, "").slice(0, 20);
 function paintBPhotos() {
   const n = bRich.photos().length;
-  $("bePhotoCount").textContent = `${n}/${BLOG_MAX_PHOTOS}`;
+  $("bePhotoCount").textContent = n ? `${n}/${BLOG_MAX_PHOTOS}` : "";
   $("bePhotoAdd").disabled = n >= BLOG_MAX_PHOTOS;
 }
 function paintBTags() {
@@ -5832,14 +5832,73 @@ function openBlogEdit(b = null) {
   topicTo = "beTopic"; wTopic = b?.topic?.title ? { ...b.topic } : null;
   bBox.set(b?.topic?.files || []);
   paintBPhotos(); paintBTags(); paintWTopic(); foSide();
+  $("beDraftNote").textContent = ""; $("beFmt").hidden = true; $("beFmtBtn").setAttribute("aria-expanded", "false");
   $("blogEdit").showModal();
   $("blogEdit").scrollTop = 0;
+  beKb();
+  if (!b) bdOffer();
 }
 $("beClose").addEventListener("click", () => {
-  const r = bRich.get();
-  if (($("beTitle").value.trim() || r.body) && !bEditing && !confirm("쓰던 글을 버릴까요?")) return;
+  if (!bEditing && bdSave()) toast("쓰던 글을 임시저장했어요. 다음에 글쓰기를 누르면 이어 쓸 수 있어요", 3500);
   $("blogEdit").close();
 });
+// ---------- v277: 블로그 임시저장 (새 글만 · 이 기기에 · 사진은 빼고) ----------
+const BD_KEY = () => "kbc-bdraft-" + (sync.myId() || "");
+const hm = (t) => new Date(t).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" });
+function bdCollect() {
+  const r = bRich.get(), title = $("beTitle").value.trim();
+  const body = r.body.split("\n").filter((l) => l !== MARK).join("\n");
+  if (!title && !plainText(body).trim() && !(r.folios || []).length) return null;
+  return { t: title, b: body, f: r.folios || [], tags: [...bTags], cat: $("beCat").value, pub: $("bePublic").checked,
+    tp: wTopic && !wTopic.file ? { ...wTopic } : null, ph: r.items.length, at: Date.now() };
+}
+function bdSave(manual = false) {
+  if (bEditing) return false;
+  const d = bdCollect();
+  if (!d) { if (manual) toast("아직 저장할 내용이 없어요"); return false; }
+  try { localStorage.setItem(BD_KEY(), JSON.stringify(d)); } catch { if (manual) toast("임시저장하지 못했어요"); return false; }
+  $("beDraftNote").textContent = `${hm(d.at)} 저장됨`;
+  if (manual) toast(d.ph ? "임시저장했어요 (사진은 빼고 저장돼요)" : "임시저장했어요");
+  return true;
+}
+const bdGet = () => { try { return JSON.parse(localStorage.getItem(BD_KEY()) || "null"); } catch { return null; } };
+const bdDrop = () => { try { localStorage.removeItem(BD_KEY()); } catch { /* 괜찮음 */ } };
+{ let t; const later = () => { clearTimeout(t); t = setTimeout(() => { if ($("blogEdit").open) bdSave(); }, 2000); };
+  $("beRich").addEventListener("input", later); $("beTitle").addEventListener("input", later); }
+$("beDraft").addEventListener("click", () => { if (bEditing) { toast("고치는 글은 '고치기'를 눌러 저장해 주세요"); return; } bdSave(true); });
+function bdOffer() {
+  const d = bdGet(); if (!d) return;
+  const day = new Date(d.at), today = new Date();
+  const when = day.toDateString() === today.toDateString() ? `오늘 ${hm(d.at)}` : `${day.getMonth() + 1}월 ${day.getDate()}일 ${hm(d.at)}`;
+  $("bdWhen").textContent = `${when}에 저장된 글이에요.`;
+  $("bdTitle").textContent = d.t || "(제목 없음)";
+  const tx = plainText(d.b || "").trim(); $("bdText").textContent = tx.length > 60 ? tx.slice(0, 60) + "…" : tx;
+  $("bdPh").hidden = !d.ph;
+  $("bdAsk").showModal();
+}
+$("bdGo").addEventListener("click", () => {
+  const d = bdGet(); $("bdAsk").close(); if (!d) return;
+  $("beTitle").value = d.t || "";
+  bRich.set(d.b || "", [], d.f || []);
+  bTags = d.tags || []; paintBTags();
+  if (d.cat && [...$("beCat").options].some((o) => o.value === d.cat)) $("beCat").value = d.cat;
+  $("bePublic").checked = d.pub !== false;
+  if (d.tp) { wTopic = d.tp; paintWTopic(); }
+  beJin(); paintBPhotos();
+  $("beDraftNote").textContent = `${hm(d.at)} 저장됨`;
+});
+$("bdNew").addEventListener("click", () => { if (!confirm("쓰던 글을 지우고 새로 쓸까요?")) return; bdDrop(); $("bdAsk").close(); });
+$("bdAsk").addEventListener("cancel", (e) => e.preventDefault()); // 둘 중 하나는 꼭 고르게
+// ---------- v277: 휴대폰 키보드 바로 위에 글쓰기 도구 막대 ----------
+function beKb() {
+  const vv = window.visualViewport; if (!vv) return;
+  const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+  $("blogEdit").style.setProperty("--kb", kb + "px");
+  $("blogEdit").classList.toggle("kb-open", kb > 60);
+}
+window.visualViewport?.addEventListener("resize", beKb);
+window.visualViewport?.addEventListener("scroll", beKb);
+$("beFmtBtn").addEventListener("click", () => { const on = $("beFmt").hidden; $("beFmt").hidden = !on; $("beFmtBtn").setAttribute("aria-expanded", String(on)); });
 $("bePhotoAdd").addEventListener("mousedown", (e) => e.preventDefault()); // 글 쓰던 자리를 놓치지 않게
 $("bePhotoAdd").addEventListener("click", () => $("bePhotoFile").click());
 $("bePhotoFile").addEventListener("change", () => {
@@ -5853,7 +5912,7 @@ $("bePhotoFile").addEventListener("change", () => {
 $("beTopicBtn").addEventListener("click", () => openTopicPick());
 const bBox = makeFileBox($("beFileAdd"), $("beFile"), $("beFiles"), $("beFileNote"));
 // 글씨 크기·색: 버튼을 눌러도 고른 글자가 풀리지 않게
-for (const id of ["bePhotoAdd", "beFmt"]) { $(id).addEventListener("pointerdown", (e) => e.preventDefault()); $(id).addEventListener("mousedown", (e) => e.preventDefault()); }
+for (const id of ["bePhotoAdd", "beFmt", "beFmtBtn", "beDraft"]) { $(id).addEventListener("pointerdown", (e) => e.preventDefault()); $(id).addEventListener("mousedown", (e) => e.preventDefault()); }
 $("beFmt").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.s) bRich.style("s", b.dataset.s); else bRich.style("c", b.dataset.c);
@@ -5896,6 +5955,7 @@ $("beSave").addEventListener("click", async () => {
     if (removed.length) sync.deletePhotos(removed);
     if (fx.gone.length) sync.deleteFiles(fx.gone);
     fresh.forEach((x) => URL.revokeObjectURL(x.url)); bRich.clear();
+    if (!bEditing) bdDrop(); // 올렸으니 임시저장은 지움
     if (wTopic?.url) URL.revokeObjectURL(wTopic.url);
     wTopic = null;
     $("blogEdit").close();
