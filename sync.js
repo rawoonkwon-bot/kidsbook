@@ -295,6 +295,23 @@ export async function linked(provider) {
   if (error) throw error;
   return (data?.identities || []).some((i) => i.provider === provider);
 }
+// v268: 카카오로 가입한 계정에 이메일 로그인도 켜기 — 비밀번호를 정하고, 이메일을 바꾸면 확인 메일이 감
+export async function loginInfo() {
+  const c = await client();
+  const { data } = await c.auth.getUser();
+  const u = data?.user; if (!u) return null;
+  const prov = (u.identities || []).map((i) => i.provider);
+  return { email: u.email || "", hasEmail: prov.includes("email") || !!u.user_metadata?.pw_set, prov };
+}
+export async function setEmailLogin(email, password) {
+  const c = await client();
+  const { data } = await c.auth.getUser();
+  const cur = (data?.user?.email || "").toLowerCase(), want = String(email || "").trim().toLowerCase();
+  const change = !!want && want !== cur;
+  const { error } = await c.auth.updateUser({ ...(change ? { email: want } : {}), password, data: { pw_set: true } }, { emailRedirectTo: location.origin });
+  if (error) throw error;
+  return { confirm: change, email: change ? want : cur };
+}
 // 가입: 인증 메일이 가면 true
 export async function signUp(email, password) {
   const c = await client();

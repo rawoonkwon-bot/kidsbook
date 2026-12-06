@@ -3149,3 +3149,15 @@ img.cv-broken { background: var(--soft, #EDE6D6); }
 .sg-prev { left: 10px; } .sg-next { right: 10px; }
 .sg-dots i { cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .sg-nav { display: grid; } .sg-nav[hidden] { display: none; } }
+
+/* v268: 이메일로도 로그인하기 */
+.ml-lead { font-size: 14px; line-height: 1.6; margin: 0 0 10px; }
+.ml-pic { background: var(--bg); border-radius: 14px; padding: 12px; margin: 0 0 14px; text-align: center; }
+.ml-ways { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.ml-ways span { font-size: 13px; font-weight: 700; border-radius: 10px; padding: 8px 10px; }
+.ml-k { background: #FEE500; color: #191600; }
+.ml-e { background: #E1EEF9; color: #2C5F8A; }
+.ml-arrow { font-size: 12px; color: var(--muted); margin: 8px 0; }
+.ml-home { display: inline-flex; flex-direction: column; align-items: center; background: var(--card, #FBF9F4); border: 1.5px solid var(--forest); border-radius: 14px; padding: 8px 18px; font-weight: 800; color: var(--forest); font-size: 15px; }
+.ml-home small { font-weight: 600; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.ml-note { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin: 2px 0 10px; }

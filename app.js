@@ -3434,6 +3434,37 @@ function paintKakaoLink(on = null) {
   $("setKakaoTxt").textContent = on ? "연결됐어요 · '카카오로 시작하기'로 이 계정에 들어와요" : "한 번 연결해 두면 '카카오로 시작하기'로 이 계정에 들어와요";
   $("setKakaoGo").textContent = on ? "✓" : "연결 ›";
 }
+// v268: 카카오로만 가입한 계정에 이메일 로그인도 켜기
+let mailCur = "";
+function paintMailLogin() {
+  const row = $("setMail"); row.hidden = true;
+  if (!AUTH.user || AUTH.offline || PEEK) return;
+  sync.loginInfo().then((x) => { if (x && !x.hasEmail) { row.hidden = false; mailCur = x.email; } }).catch(() => {});
+}
+$("setMail").addEventListener("click", () => {
+  $("mlEmail").value = mailCur; $("mlPw").value = ""; $("mlPw2").value = "";
+  $("mlNote").hidden = true;
+  $("mailDialog").showModal();
+});
+$("mlEmail").addEventListener("input", () => { $("mlNote").hidden = $("mlEmail").value.trim().toLowerCase() === mailCur.toLowerCase(); });
+$("mailForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const email = $("mlEmail").value.trim(), pw = $("mlPw").value;
+  if (pw.length < 6) { toast("비밀번호는 6자 이상으로 정해 주세요"); return; }
+  if (pw !== $("mlPw2").value) { toast("두 비밀번호가 달라요. 한 번 더 확인해 주세요"); return; }
+  $("mlSave").disabled = true;
+  try {
+    const r = await sync.setEmailLogin(email, pw);
+    $("mailDialog").close();
+    if (r.confirm) alert(`${r.email} 로 확인 메일을 보냈어요.\n메일의 버튼을 누르면 그 다음부터 이메일과 비밀번호로도 로그인할 수 있어요.\n(메일이 안 보이면 스팸함도 봐 주세요)`);
+    else alert(`이제 ${r.email} 과 방금 정한 비밀번호로도 로그인할 수 있어요.\n'카카오로 시작하기'도 그대로 돼요.`);
+    paintMailLogin();
+  } catch (err) {
+    const m = String(err?.message || "");
+    toast(/already|registered|exists/i.test(m) ? "그 이메일로 가입한 계정이 이미 있어요. 다른 이메일을 쓰거나 게시판으로 알려 주세요" : /weak|password/i.test(m) ? "비밀번호를 조금 더 길게 정해 주세요" : "지금은 켜지 못했어요. 잠시 뒤 다시 해 주세요", 4500);
+  }
+  $("mlSave").disabled = false;
+});
 // v255: 친구에게 알리기 — 휴대폰 공유 창(카톡·문자 등)을 열고, 안 되는 곳(컴퓨터 등)은 주소 복사
 $("setShare").addEventListener("click", async () => {
   const url = location.origin + "/";
@@ -3464,7 +3495,7 @@ function openSettings() {
   $("setPrivate").checked = !sync.getPublic();
   $("setNickTxt").textContent = sync.myNick() ? `${sync.myNick()} · 게시판에 이 이름으로 보여요` : "게시판에서 쓸 이름을 정해 주세요";
   $("setAdmin").hidden = !sync.amAdmin();
-  paintKakaoLink();
+  paintKakaoLink(); paintMailLogin();
   $("settingsDialog").showModal();
 }
 $("setPrivate").addEventListener("change", async (e) => {
