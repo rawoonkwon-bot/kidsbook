@@ -2717,7 +2717,7 @@ body.peek .ed-pill.own { display: none !important; }
 /* 고전 시간여행: 출판사 판본 (v220) */
 .ct-pf { margin-bottom: 6px; }
 .ct-pubs i.t-pub { font-weight: 600; }
-.t-pub.p-m { background: #EFE6DA; color: #6B4A2B; } .t-pub.p-b { background: #E3EEF8; color: #1F4E79; } .t-pub.p-n { background: #F4E4EE; color: #7A2E59; }
+.t-pub.p-m { background: #EFE6DA; color: #6B4A2B; } .t-pub.p-b { background: #E3EEF8; color: #1F4E79; } .t-pub.p-n { background: #F4E4EE; color: #7A2E59; } .t-pub.p-a { background: #E6F2E6; color: #2E6B3A; }
 .ct-dh .ct-pubs { margin-top: 4px; }
 .ct-acts .ct-ed { margin: 0; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 14px; font-weight: 600; }
 .ct-acts .ct-ed small { color: var(--muted); font-weight: 500; }
@@ -3161,3 +3161,10 @@ img.cv-broken { background: var(--soft, #EDE6D6); }
 .ml-home { display: inline-flex; flex-direction: column; align-items: center; background: var(--card, #FBF9F4); border: 1.5px solid var(--forest); border-radius: 14px; padding: 8px 18px; font-weight: 800; color: var(--forest); font-size: 15px; }
 .ml-home small { font-weight: 600; font-size: 12px; color: var(--muted); margin-top: 2px; }
 .ml-note { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin: 2px 0 10px; }
+
+/* v270: 판본·원서 줄 — 이름표는 왼쪽에 두고 넘치는 판본은 첫 판본 아래로 줄 맞춰 내려감 */
+.ct-hang { display: flex; gap: 4px; align-items: baseline; }
+.ct-hk { flex: none; }
+.ct-hv { display: flex; flex-wrap: wrap; column-gap: 10px; row-gap: 2px; min-width: 0; flex: 1; }
+.ct-hv1 { min-width: 0; }
+.ct-hang .nw { white-space: nowrap; }

@@ -7240,10 +7240,10 @@ document.addEventListener("click", async (e) => {
 let ctData = null;
 const ct = { era: "w2", f: "", p: "", sel: null };
 // 출판사 판본 (v220): 민음사(no·i·c) + 비룡소·네버랜드(ed: [출판사, 권, ISBN, 표지])
-const CT_PUB = { "민": "민음사", "비": "비룡소", "네": "네버랜드" };
+const CT_PUB = { "민": "민음사", "비": "비룡소", "네": "네버랜드", "아": "아이세움" };
 const ctEds = (b) => (b.no ? [["민", b.no, b.i, b.c]] : []).concat(b.ed || []);
 const ctHasPub = (b, p) => !p || ctEds(b).some((x) => x[0] === p);
-const ctPubTags = (b) => ctEds(b).map(([p, n]) => `<i class="t-pub p-${p === "민" ? "m" : p === "비" ? "b" : "n"}">${CT_PUB[p]}${n ? ` ${esc(n)}` : ""}</i>`).join("");
+const ctPubTags = (b) => ctEds(b).map(([p, n]) => `<i class="t-pub p-${p === "민" ? "m" : p === "비" ? "b" : p === "아" ? "a" : "n"}">${CT_PUB[p]}${n ? ` ${esc(n)}` : ""}</i>`).join("");
 const ctLoad = () => ctData ? Promise.resolve(ctData) : import("./era.js").then((m) => (ctData = { eras: m.ERAS, books: m.ERA_BOOKS }));
 // 📜 역사 먼저 읽기: 시대마다 초고·중등·고등 역사책 (대장님 확정 목록)
 const CT_HIST = {"w0": [["초고", "교양으로 읽는 용선생 세계사", "1~3권"], ["중등", "곰브리치 세계사", ""], ["고등", "살아있는 세계사 교과서", "1권"]], "w1": [["초고", "교양으로 읽는 용선생 세계사", "4~5권"], ["중등", "곰브리치 세계사", ""], ["고등", "살아있는 세계사 교과서", "1권"]], "w2": [["초고", "교양으로 읽는 용선생 세계사", "6~9권"], ["중등", "곰브리치 세계사", ""], ["고등", "살아있는 세계사 교과서", "1권"]], "w3": [["초고", "교양으로 읽는 용선생 세계사", "9~10권"], ["중등", "처음 읽는 세계사", ""], ["고등", "살아있는 세계사 교과서", "2권"]], "w4": [["초고", "교양으로 읽는 용선생 세계사", "11~12권"], ["중등", "처음 읽는 세계사", ""], ["고등", "살아있는 세계사 교과서", "2권"]], "w5": [["초고", "교양으로 읽는 용선생 세계사", "12~14권"], ["중등", "처음 읽는 세계사", ""], ["고등", "거꾸로 읽는 세계사", ""]], "w6": [["초고", "교양으로 읽는 용선생 세계사", "14~15권"], ["중등", "처음 읽는 세계사", ""], ["고등", "거꾸로 읽는 세계사", ""]], "w7": [["초고", "교양으로 읽는 용선생 세계사", "15권"], ["중등", "처음 읽는 세계사", ""], ["고등", "살아있는 세계사 교과서", "2권"]], "k7": [["초고", "한국사 편지", "1권"], ["중고", "살아있는 한국사 교과서", ""]], "k8": [["초고", "한국사 편지", "2~4권"], ["중고", "살아있는 한국사 교과서", ""]], "k9": [["초고", "한국사 편지", "5권"], ["중고", "살아있는 한국 근현대사 교과서", ""]], "k11": [["초고", "한국사 편지", "5권"], ["중고", "살아있는 한국 근현대사 교과서", ""]], "k10": [["초고", "한국사 편지", "5권"], ["중고", "살아있는 한국 근현대사 교과서", ""], ["고등", "전태일 평전", ""]]};
@@ -7300,7 +7300,7 @@ function ctEnLine(b) {
   const e = b && b.en; if (!e) return "";
   const bits = [e[1] != null ? `AR ${Number(e[1]).toFixed(1)}` : "", e[2] ? `${e[2]}L` : ""].filter(Boolean).join(" · ");
   // v256: 네모 칸·알라딘 대신 한 줄, 누르면 우리 앱의 원서 책 페이지로 (쌍둥이책과 같은 모양)
-  return `<p class="bft-line twin-line ct-hl"><a href="#" class="twin-go" data-isbn="" data-t="${esc(e[0])}" data-sn="">📘 ${e[3] ? "영어판" : "원서"}: <b>${esc(e[0])}</b>${bits ? ` · ${bits}` : ""} ›</a></p>`;
+  return `<p class="bft-line twin-line ct-hl"><a href="#" class="twin-go ct-hang" data-isbn="" data-t="${esc(e[0])}" data-sn=""><span class="ct-hk">📘 ${e[3] ? "영어판" : "원서"}:</span><span class="ct-hv1"><b>${esc(e[0])}</b>${bits ? ` · <span class="nw">${bits.replace(" · ", "</span> · <span class=\"nw\">")}</span>` : ""} ›</span></a></p>`;
 }
 function paintCt() {
   const { eras, books } = ctData;
@@ -7324,14 +7324,14 @@ function paintCt() {
     ${b.tip ? `<span class="ct-tip">${esc(b.tip)}</span>` : ""}</button>`).join("") || `<p class="muted">이 조건에 맞는 책이 없어요</p>`;
   const detail = sel ? `<button type="button" class="link-btn ct-back" data-ctback>‹ ${esc(e.short)} 책 목록</button>
     <div class="ct-dh">${ctCover(sel, "ct-cv big")}<div><h2>${esc(sel.t)}</h2><small>${esc(sel.a)}</small>
-    <span class="ct-tags">${sel.mid ? `<i class="t-mid">중학생부터</i>` : ""}${sel.sch ? `<i class="t-sch">외국 학교 추천</i>` : ""}${ctRead(sel) ? `<i class="t-read">읽음</i>` : ""}</span>${ctEds(sel).length ? `<p class="bft-line ct-hl">📖 판본: ${ctEds(sel).map(([p, n, i, c]) => `<button type="button" class="ct-lk ct-ed" data-cted="${esc(i)}" data-ctc="${esc(c || "")}"><b>${CT_PUB[p]}${n ? ` ${esc(n)}` : ""}</b></button>`).join(" · ")} ›</p>` : sel.i ? `<p class="bft-line ct-hl"><button type="button" class="ct-lk" id="ctPageBtn">📖 <b>책 페이지 · 기록하기</b></button> ›</p>` : ""}${ctEnLine(sel)}</div><button type="button" class="wish-btn ct-wish-mini" id="ctWish" hidden></button></div>
+    <span class="ct-tags">${sel.mid ? `<i class="t-mid">중학생부터</i>` : ""}${sel.sch ? `<i class="t-sch">외국 학교 추천</i>` : ""}${ctRead(sel) ? `<i class="t-read">읽음</i>` : ""}</span>${ctEds(sel).length ? `<p class="bft-line ct-hl ct-hang"><span class="ct-hk">📖 판본:</span><span class="ct-hv">${ctEds(sel).map(([p, n, i, c]) => `<button type="button" class="ct-lk ct-ed" data-cted="${esc(i)}" data-ctc="${esc(c || "")}"><b>${CT_PUB[p]}${n ? ` ${esc(n)}` : ""}</b></button>`).join("")}</span></p>` : sel.i ? `<p class="bft-line ct-hl"><button type="button" class="ct-lk" id="ctPageBtn">📖 <b>책 페이지 · 기록하기</b></button> ›</p>` : ""}${ctEnLine(sel)}</div><button type="button" class="wish-btn ct-wish-mini" id="ctWish" hidden></button></div>
     <div class="ct-sec"><small>이야기 배경 · ${esc(sel.set)}</small><p>${esc(sel.story)}</p></div>
     ${sel.tip ? `<div class="ct-sec ct-know"><b>💡 꼭 알고 읽기</b><p>${esc(sel.tip)}</p></div>` : ""}
     ${sel.sch ? `<div class="ct-sec"><b>🎓 외국 학교에서</b><p>${esc(sel.sch)}</p></div>` : ""}
     ${sel.pair ? `<div class="ct-sec"><b>${BK_B} 함께 읽기</b>${ctPairs(sel.pair)}</div>` : ""}
     ${sel.oth ? `<div class="ct-sec ct-oth"><b>🌍 다른 시선 <i>더 깊이 읽기</i></b><p>${esc(sel.oth)}</p></div>` : ""}` : `<p class="ct-pick"><b>궁금한 책을 눌러 보세요</b><small>시대 배경과 꼭 알고 읽을 것을 알려 드려요</small></p>`;
   $("ctBody").innerHTML = `<div class="ct-wrap${sel ? " has-sel" : ""}"><nav class="ct-nav" aria-label="시대 고르기">${nav}</nav>
-    <div class="ct-main">${intro}<div class="ct-fl ct-pf">${["", "민", "비", "네"].map((p) => `<button type="button" data-ctp="${p}" class="${ct.p === p ? "on" : ""}">${p ? CT_PUB[p] : "모든 출판사"}</button>`).join("")}</div><div class="ct-fl"${inEra.length ? "" : " hidden"}>${chip("", "전체", inEra.length)}${chip("mid", "중학생부터", cnt((b) => b.mid))}${chip("sch", "외국 학교 추천", cnt((b) => !!b.sch))}${chip("read", "우리 집이 읽은 책", cnt(ctRead))}</div><div class="ct-grid">${cards}</div></div>
+    <div class="ct-main">${intro}<div class="ct-fl ct-pf">${["", "민", "비", "네", "아"].map((p) => `<button type="button" data-ctp="${p}" class="${ct.p === p ? "on" : ""}">${p ? CT_PUB[p] : "모든 출판사"}</button>`).join("")}</div><div class="ct-fl"${inEra.length ? "" : " hidden"}>${chip("", "전체", inEra.length)}${chip("mid", "중학생부터", cnt((b) => b.mid))}${chip("sch", "외국 학교 추천", cnt((b) => !!b.sch))}${chip("read", "우리 집이 읽은 책", cnt(ctRead))}</div><div class="ct-grid">${cards}</div></div>
     <aside class="ct-side${sel ? "" : " empty"}">${detail}</aside></div>`;
   if (sel) paintWishBtn($("ctWish"), { isbn: sel.i || "", title: sel.t, authors: sel.a, cover: ctImg(sel) });
 }
