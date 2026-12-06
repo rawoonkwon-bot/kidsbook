@@ -3245,3 +3245,25 @@ img.cv-broken { background: var(--soft, #EDE6D6); }
 .bl-cnt { display: inline-flex; align-items: center; gap: 2px; margin-left: 8px; font-weight: 700; color: var(--forest); white-space: nowrap; }
 .bl-cnt .ico { width: 14px; height: 14px; stroke-width: 2.2; }
 .bl-cnt.hb { color: #D9433B; }
+
+/* v282: 게시판 머리 — 검색·쓰기 단추 작게, 탭과 띄우기 (컴퓨터는 탭 폭도 줄임) */
+[data-tab="board"] .board-head { margin-bottom: 6px; }
+[data-tab="board"] .board-head .pt-btn, [data-tab="board"] .board-head .pt-btn .ico { width: 42px; height: 42px; }
+[data-tab="board"] .board-head .pt-btn .ico { padding: 10px; border-radius: 12px; }
+.bh-btns { gap: 10px; }
+@media (min-width: 1000px) { #boardPick { max-width: 420px; } }
+/* v282: 엄마 단추 — 아이보다 작게, 테두리 없이 연한 베이지 (누르면 연초록) */
+.kid.adult, #momPage .kid.adult, .kid.adult.on, #momPage .kid.adult.on { box-shadow: none; font-size: 13.5px; padding: 6px 12px; background: #EEE7DA; color: #5B5244; }
+.kid.adult.on, #momPage .kid.adult.on { background: #DDE5D3; color: #1F3D27; }
+/* v282: 포트폴리오 머리 단추 · 모아보기 */
+.ph-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.ed-pill.mb-pill { background: #F6E3A0; color: #5A4300; }
+/* v282: 렉사일 — 책 정보 칸 한 줄 (머리 줄은 숨김: 상태·저장만 씀) */
+#bookPage #bpLexRow, #bookPage #bpLexCred { display: none !important; }
+.bi-lex { display: inline-block; font-size: 13px; font-weight: 800; padding: 3px 11px; border-radius: 999px; background: #E6F0FA; color: #2F5D8A; }
+.bi-ref { font-size: 11px; color: var(--muted); margin-left: 4px; }
+.s-lex:not([hidden]) { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.lex-badge { background: #E6F0FA !important; color: #2F5D8A !important; }
+.lex-l { font-weight: 800; color: #2F5D8A; }
+#bpLexIn { width: 84px; font: inherit; font-size: 16px; padding: 6px 8px; border: 1px solid #B7CCE0; border-radius: 8px; }
+.lex-cred { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }

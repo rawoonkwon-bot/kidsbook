@@ -90,6 +90,7 @@ function infoRowsHtml(x, ar, extra = []) {
   const { title, authors, isbn, publisher } = x, en = !isKoTitle(title), rows = [];
   if (en && ar.show) rows.push(["AR", (ar.has ? `<b class="bi-ar">${esc(ar.val)}</b>` : `<span class="bi-und">미정</span>${ar.find ? `<a class="bi-find" href="${esc(ar.find)}" target="_blank" rel="noopener">AR 찾기 ↗</a>` : ""}${`<a class="bi-find bi-wendy" href="${esc(wendyUrl(isbn, title))}" data-t="${esc(wendyTerm(isbn, title))}" target="_blank" rel="noopener">웬디북 ↗</a>`}${ar.put ? `<button type="button" class="bi-put" data-arno>적기</button>` : ""}`) + ar.nu]);
   else if (ar.nu) rows.push(["수상", ar.nu]);
+  if (en && ar.show && ar.lex) { const L = ar.lex; rows.push(["렉사일", L.txt ? `<b class="bi-lex">${esc(L.txt)}</b>${L.ref ? `<small class="bi-ref">참고값</small>` : ""}${L.edit ? `<button type="button" class="bi-put" data-lexno aria-label="렉사일 고치기">✏️</button>` : ""}` : `<span class="bi-und">미정</span><a class="bi-find" data-lexfind href="https://hub.lexile.com/find-a-book" target="_blank" rel="noopener">렉사일 찾기 ↗</a>${L.edit ? `<button type="button" class="bi-put" data-lexno>적기</button>` : ""}`]); }
   const ml = midLabel(title, authors, publisher), parts = ml ? ml.split(" · ") : [];
   const lv = (parts.find((p) => /수준$/.test(p)) || "").replace(/\s*수준$/, ""), tp = parts.filter((p) => p && !/수준$/.test(p));
   const lx = en ? lvLine(title, authors) : "";
@@ -775,6 +776,58 @@ function arEditWire(p, onSaved) {
   $(p + "ArOk").addEventListener("click", save);
   inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); save(); } });
 }
+// ---------- v282: 렉사일 적기 — 책 정보 칸의 AR 줄 바로 아래 한 줄 (AR 적기와 같은 모양) ----------
+function lexInline(e) {
+  const t = e.target;
+  if (t.closest("[data-lexfind]")) { const q = lexCur?.title || ""; if (q && navigator.clipboard) navigator.clipboard.writeText(q).then(() => toast("책 제목을 복사했어요. 검색창에 붙여 넣어 주세요", 3000)).catch(() => {}); return true; }
+  if (t.closest("[data-lexno]")) {
+    const dd = t.closest("dd"), cur = lexCur?.lex != null && !lexCur.ref ? lexTxt(lexCur.lex).replace(/L$/, "") : "";
+    dd.innerHTML = `<span class="bi-edit"><input class="bi-in" inputmode="text" maxlength="7" placeholder="예: 680" aria-label="렉사일" value="${esc(cur)}" /><b class="lex-l">L</b><button type="button" class="bi-save" data-lexsave>저장</button><button type="button" class="bi-put" data-lexcancel>취소</button></span>`;
+    const inp = dd.querySelector(".bi-in"); inp.focus();
+    inp.addEventListener("keydown", (k) => { if (k.key === "Enter") { k.preventDefault(); dd.querySelector("[data-lexsave]").click(); } });
+    return true;
+  }
+  if (t.closest("[data-lexsave]")) { $("bpLexIn").value = t.closest("dd").querySelector(".bi-in").value; lexSave().then(() => paintBpInfo(true)); return true; }
+  if (t.closest("[data-lexcancel]")) { paintBpInfo(true); return true; }
+  return false;
+}
+// 처음 적은 회원 · 관리자만 고쳐요. 회원이 적은 값이 없으면 미국 학교 추천 목록의 값을 참고로 보여 줘요
+const lexTxt = (n) => (n == null ? "" : n < 0 ? `BR${-n}L` : `${n}L`);
+const lexNum = (v) => { const t = String(v || "").trim().toUpperCase().replace(/\s+/g, "").replace(/L$/, ""); const m = /^(BR)?(\d{1,4})$/.exec(t); if (!m) return null; const n = Number(m[2]) * (m[1] ? -1 : 1); return n >= -1000 && n <= 2200 ? n : null; };
+let lexCur = null; // { isbn, title, lex, can, ref }
+const lexInfo = () => { const c = lexCur; if (!c) return null; const has = c.lex != null; return { txt: has ? lexTxt(c.lex) : "", ref: !!c.ref && has, edit: !!c.isbn && !!sync.myId() && !PEEK && (!has || c.can || c.ref) }; };
+function lexShow() {
+  const c = lexCur, has = c?.lex != null; bpInfoLater();
+  $("bpLex").hidden = !has; if (has) $("bpLex").textContent = `렉사일 ${lexTxt(c.lex)}`;
+  const can = !!c?.isbn && !!sync.myId() && !PEEK && (!has || c.can);
+  $("bpLexEd").hidden = !can || !$("bpLexForm").hidden; $("bpLexEd").textContent = has ? "✏️" : "✏️ 렉사일 적기";
+  $("bpLexFind").hidden = has;
+  $("bpLexCred").hidden = !(has && (c.ref || c.by)); $("bpLexCred").textContent = c?.ref ? "렉사일: 미국 학교 추천 목록 참고값" : c?.by ? `렉사일: ${c.mine ? "내가" : `${c.by}님이`} 찾아 적었어요` : "";
+}
+function lexPaint(en, title, au) {
+  $("bpLexRow").hidden = !en; $("bpLexForm").hidden = true;
+  if (!en) { lexCur = null; $("bpLexCred").hidden = true; return; }
+  let ref = null; try { const i = usHit(bpNow.isbn, title, au); if (i >= 0 && US_LEX[i] && US_LEX[i] !== "NP") ref = Number(US_LEX[i]); } catch { /* 목록 없음 */ }
+  lexCur = { isbn: bpNow.isbn, title, lex: ref, can: true, ref: ref != null };
+  lexShow();
+  if (!bpNow.isbn) return;
+  const want = bpNow.isbn;
+  sync.bookLex(want).then((m) => { if (!m || lexCur?.isbn !== want) return; Object.assign(lexCur, { lex: m.lex, can: !!m.can, mine: !!m.mine, by: m.by || "", ref: false }); lexShow(); }).catch(() => {});
+}
+$("bpLexEd").addEventListener("click", () => { $("bpLexForm").hidden = false; $("bpLexEd").hidden = true; $("bpLexIn").value = lexCur?.lex != null && !lexCur.ref ? lexTxt(lexCur.lex).replace(/L$/, "") : ""; $("bpLexIn").focus(); });
+$("bpLexFind").addEventListener("click", () => { const q = lexCur?.title || ""; if (q && navigator.clipboard) navigator.clipboard.writeText(q).then(() => toast("책 제목을 복사했어요. 검색창에 붙여 넣어 주세요", 3000)).catch(() => {}); });
+async function lexSave() {
+  const c = lexCur; if (!c?.isbn) return;
+  const n = lexNum($("bpLexIn").value);
+  if (n == null) { toast("렉사일은 숫자로 적어 주세요 (예: 680, BR100)"); $("bpLexIn").focus(); return; }
+  let st; try { st = await sync.setBookLex(c.isbn, n); } catch { toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요"); return; }
+  if (st === "locked") { toast("이 책은 다른 회원이 먼저 렉사일을 적어 두었어요"); $("bpLexForm").hidden = true; lexPaint(true, c.title, ""); return; }
+  if (st !== "ok" && st !== "same") { toast("저장하지 못했어요"); return; }
+  Object.assign(c, { lex: n, can: true, mine: true, by: sync.myNick() || "", ref: false });
+  $("bpLexForm").hidden = true; lexShow(); toast(`렉사일 ${lexTxt(n)}로 저장했어요`);
+}
+$("bpLexOk").addEventListener("click", lexSave);
+$("bpLexIn").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); lexSave(); } });
 // 영어책 소개 (v240): 책 정보에 소개가 없을 때만, 그 책 한 권을 Open Library → Google Books 순서로 받아 오고 저장
 const enDescMem = new Map();
 const cleanDesc = (t) => String(t || "").replace(/<[^>]+>/g, " ").replace(/\(\[[^\]]*\]\[\d+\]\)/g, "").replace(/\[([^\]]+)\]\[\d+\]/g, "$1")
@@ -1818,6 +1871,7 @@ function bpPaintHead() {
   if (arCur.bp?.isbn !== bpNow.isbn) $("bpArCred").hidden = true;
   arCur.bp = { isbn: bpNow.isbn, ar, ref: refV != null }; arBadge("bp", ar);
   $("bpArFind").hidden = !en; if (en) $("bpArFind").href = arFindUrl(bpNow.isbn, title, au);
+  lexPaint(en, title, au);
   $("bpArRepF")?.remove();
   if (en && bpNow.isbn) { arCredPaint("bp", bpNow.isbn, arMetaCache.get(bpNow.isbn)); arCredit("bp", bpNow.isbn); } else $("bpArCred").hidden = true;
   const desc = b.description || r?.description || "";
@@ -1843,7 +1897,7 @@ function paintBpInfo(force) {
   const lists = [];
   if (!$("bpEra").hidden) lists.push(`<button type="button" class="bi-lk" data-era>고전 시간여행 ›</button>`);
   if (ui >= 0 && US[ui][3].some((s) => !s.startsWith("뉴베리"))) lists.push(`<span>미국 학교 추천</span>`);
-  el.innerHTML = infoRowsHtml(x, { show: !$("bpArRow").hidden, has, val: $("bpAr").textContent.replace(/^AR\s*/, ""), nu, find: $("bpArFind").getAttribute("href") || "", put: !!x.isbn && !!sync.myId() && !has, again: () => { if (bpInfoArgs === x) bpInfoLater(); } }, lists.length ? [["목록", lists.join(" · ")]] : []);
+  el.innerHTML = infoRowsHtml(x, { show: !$("bpArRow").hidden, has, val: $("bpAr").textContent.replace(/^AR\s*/, ""), nu, find: $("bpArFind").getAttribute("href") || "", lex: lexInfo(), put: !!x.isbn && !!sync.myId() && !has, again: () => { if (bpInfoArgs === x) bpInfoLater(); } }, lists.length ? [["목록", lists.join(" · ")]] : []);
   el.hidden = !el.innerHTML;
 }
 async function openBookPage(isbn, opts = {}) {
@@ -1900,6 +1954,7 @@ $("bpClose").addEventListener("click", () => $("bookPage").close());
 { const mo = new MutationObserver(bpInfoLater); for (const id of ["bpAr", "bpArRow", "bpArFind", "bpEra"]) mo.observe($(id), { attributes: true, attributeFilter: ["hidden", "href"], childList: true, characterData: true, subtree: true }); }
 $("bpInfo").addEventListener("click", (e) => {
   if (arInline(e, "bp", () => paintBpInfo(true))) return;
+  if (lexInline(e)) return;
   if (e.target.closest("[data-era]")) $("bpEra").querySelector("[data-ere]")?.click();
 });
 $("bpSer").addEventListener("click", () => { if (!$("bpSeries").hidden) $("bpSeries").scrollIntoView({ block: "start", behavior: "smooth" }); });
@@ -5968,6 +6023,57 @@ $("beSave").addEventListener("click", async () => {
   $("beSave").disabled = false;
 });
 
+// ---------- v282: 포트폴리오 모아보기 — 아이 · 기간 · 종류를 골라 한 문서로 (PDF로 저장 가능) ----------
+let mb = { kid: null, range: "month", on: new Set(), groups: [] };
+const mbDays = () => foDays(mb.range, $("mbFrom").value, $("mbTo").value);
+function mbPaint() {
+  $("mbKidRow").hidden = kids.length < 2;
+  $("mbKids").innerHTML = kids.map((k) => `<button type="button" class="${k.id === mb.kid ? "on" : ""}" data-k="${esc(k.id)}">${esc(k.nick)}</button>`).join("");
+  [...$("mbRange").children].forEach((b) => b.classList.toggle("on", b.dataset.r === mb.range));
+  $("mbCustom").hidden = mb.range !== "custom";
+  const [d0, d1] = mbDays();
+  mb.groups = d0 && d1 ? foGather(mb.kid, d0, d1) : [];
+  $("mbRangeTxt").textContent = d0 && d1 ? `${shortDay(d0)} ~ ${shortDay(d1)}` : "날짜를 골라 주세요";
+  $("mbCats").innerHTML = mb.groups.length
+    ? mb.groups.map((g) => `<button type="button" class="${mb.on.has(g.key) ? "on" : ""}" data-c="${esc(g.key)}">${esc(g.name)} <small>${g.n}</small></button>`).join("")
+    : `<small class="muted">이 기간에는 기록이 없어요.</small>`;
+  $("mbGo").disabled = !mb.groups.some((g) => mb.on.has(g.key));
+}
+$("portMb").addEventListener("click", () => {
+  if (!kids.length) { toast("먼저 아이를 등록해 주세요"); return; }
+  if (!kids.some((k) => k.id === mb.kid)) mb.kid = activeKid || kids[0].id;
+  if (!$("mbFrom").value) { const t = localDay(); $("mbFrom").value = t.slice(0, 8) + "01"; $("mbTo").value = t; }
+  mbPaint();
+  if (!mb.on.size) mb.groups.forEach((g) => mb.on.add(g.key)), mbPaint(); // 처음엔 다 골라 둠
+  $("mbDialog").showModal();
+});
+$("mbKids").addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b) { mb.kid = b.dataset.k; mbPaint(); } });
+$("mbRange").addEventListener("click", (e) => { const b = e.target.closest("[data-r]"); if (b) { mb.range = b.dataset.r; mbPaint(); } });
+$("mbCats").addEventListener("click", (e) => { const b = e.target.closest("[data-c]"); if (!b) return; if (mb.on.has(b.dataset.c)) mb.on.delete(b.dataset.c); else mb.on.add(b.dataset.c); mbPaint(); });
+["mbFrom", "mbTo"].forEach((id) => $(id).addEventListener("change", mbPaint));
+$("mbGo").addEventListener("click", async () => {
+  const [d0, d1, label] = mbDays(), picks = mb.groups.filter((g) => mb.on.has(g.key));
+  if (!picks.length) return;
+  $("mbGo").disabled = true;
+  try {
+    const kid = kids.find((k) => k.id === mb.kid);
+    const wd = (d) => `${shortDay(d)} (${"일월화수목금토"[new Date(d + "T00:00:00").getDay()]})`;
+    const paths = picks.flatMap((g) => (g.memo || []).flatMap((j) => j.photos || []));
+    const ph = sync.canUpload() && paths.length ? await smallPhotos(paths) : {};
+    const sum = picks.map((g) => `<tr><th>${esc(g.name)}</th><td>${g.memo ? `${g.n}개` : esc(g.folio?.s || "")}</td></tr>`).join("");
+    const body = `<table class="sum">${sum}</table>` + picks.map((g) => {
+      if (g.memo) return `<h3>${esc(g.name)} <small>${g.n}개</small></h3><ul>${g.memo.map((j) => `<li class="it"><span class="d">${wd(j.day)}</span>${j.what ? esc(j.what) : ""}${(j.text || "").trim() ? `<div class="memo">${esc(j.text.trim())}</div>` : ""}${phGrid(j.photos, ph)}</li>`).join("")}</ul>`;
+      return `<h3>${esc(g.name)} <small>${esc(g.folio?.s || "")}</small></h3><ul>${(g.rows || []).map((x) => `<li class="it"><div style="display:flex"><span class="d" style="flex:none">${wd(x.day)}</span><span>${esc(x.it.t)}${x.it.l ? ` <small style="color:#3E7CB1">${esc(x.it.l)}</small>` : ""}${x.it.m ? ` <small style="color:#7C7F8A">${esc(x.it.m)}</small>` : ""}${x.it.a ? `<div class="bk" style="color:#7C7F8A">${esc(x.it.a)}</div>` : ""}</span></div></li>`).join("")}</ul>`;
+    }).join("");
+    const title = `${kid ? `${kid.nick} · ` : ""}${label} 모아보기`;
+    $("mbDialog").close();
+    $("pdfFrame").srcdoc = docPage(title, `${shortDay(d0)} ~ ${shortDay(d1)} · ${picks.map((g) => g.name).join(", ")}`, body);
+    $("pdfView").dataset.name = `모아보기-${d0}-${d1}`;
+    $("pdfView").showModal();
+  } catch { toast("만들지 못했어요. 다시 해 주세요", 3000); }
+  $("mbGo").disabled = false;
+});
+
 // ---------- 블로그: 포트폴리오 불러오기 (아이 · 기간을 골라 읽은 책 · 들은 것 · 메모를 글에 넣음) ----------
 const FOLIO_MAX = 12, FOLIO_MAX_ITEMS = 60; // 한 글에 묶음 12개, 묶음마다 60개까지
 let fo = { kid: null, range: "month", on: new Set(), groups: [] };
@@ -5975,6 +6081,7 @@ function foDays(range = fo.range, ca = $("foFrom").value, cb = $("foTo").value) 
   const t = new Date(), y = t.getFullYear(), m = t.getMonth(), d = t.getDate();
   if (range === "week") return [localDay(new Date(y, m, d - t.getDay())), localDay(new Date(y, m, d - t.getDay() + 6)), "이번 주"];
   if (range === "prev") { const p = new Date(y, m - 1, 1); return [localDay(p), localDay(new Date(y, m, 0)), `${p.getFullYear()}년 ${p.getMonth() + 1}월`]; }
+  if (range === "m3") return [localDay(new Date(y, m - 2, 1)), localDay(new Date(y, m + 1, 0)), "최근 3개월"];
   if (range === "custom") { let a = ca, b = cb; if (a && b && a > b) [a, b] = [b, a]; return [a, b, a && b ? `${shortDay(a)} ~ ${shortDay(b)}` : ""]; }
   return [localDay(new Date(y, m, 1)), localDay(new Date(y, m + 1, 0)), `${y}년 ${m + 1}월`];
 }
@@ -6028,7 +6135,7 @@ function foGather(kid, d0, d1) {
     if (!items.length && !mins) continue;
     items.sort((a, b) => a.day.localeCompare(b.day));
     const unit = c.book || c.hybrid ? "권" : c.key === "listen" ? "편" : "가지";
-    out.push({ key: c.key, name: c.name, n: items.length, folio: { n: c.name, s: [items.length ? `${items.length}${unit}` : "", mins ? fmtMin(mins) : ""].filter(Boolean).join(" · "), i: items.slice(0, FOLIO_MAX_ITEMS).map((x) => x.it) } });
+    out.push({ key: c.key, name: c.name, n: items.length, folio: { n: c.name, s: [items.length ? `${items.length}${unit}` : "", mins ? fmtMin(mins) : ""].filter(Boolean).join(" · "), i: items.slice(0, FOLIO_MAX_ITEMS).map((x) => x.it) }, rows: items, mins });
   }
   return out;
 }

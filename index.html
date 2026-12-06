@@ -117,7 +117,7 @@
 
     <!-- ===== 포트폴리오 ===== -->
     <section class="tab" data-tab="port" hidden>
-      <div class="board-head"><h2 class="page-title">포트폴리오</h2><button type="button" class="ed-pill own" id="portCats"><span data-ico="pencil"></span>카테고리 편집</button></div>
+      <div class="board-head"><h2 class="page-title">포트폴리오</h2><span class="ph-btns"><button type="button" class="ed-pill mb-pill" id="portMb"><span data-ico="folder"></span>모아보기</button><button type="button" class="ed-pill own" id="portCats"><span data-ico="pencil"></span>카테고리 편집</button></span></div>
       <div class="port-wrap"><div class="port-cal">
       <div class="cal-head">
         <button class="cal-nav" id="calPrev" aria-label="이전 달">‹</button>
@@ -637,7 +637,7 @@
   <dialog id="bookPage" class="page">
     <div class="page-in bp-in">
       <div class="page-top"><button type="button" class="x-btn" id="bpClose" aria-label="닫기">‹</button><b>책</b><span></span></div>
-      <div class="bp-card bp-head"><img id="bpCover" alt="" /><div class="bp-info"><h3 id="bpTitle"></h3><p id="bpMeta"></p><p class="bft-line" id="bpBft" hidden></p><p class="bft-line" id="bpLv" hidden></p><p class="bft-line twin-line" id="bpTwin" hidden></p><span class="r-ser" id="bpSer" hidden></span><span class="s-ar" id="bpArRow" hidden><span class="ar-badge" id="bpAr" hidden></span><button type="button" class="ar-edit" id="bpArEd">✏️ AR 적기</button><span class="ar-form" id="bpArForm" hidden><input id="bpArIn" type="number" inputmode="decimal" step="0.1" min="0.1" max="14.9" placeholder="예: 2.6" aria-label="AR 지수" /><button type="button" class="btn mini" id="bpArOk">저장</button></span><a class="ar-find" id="bpArFind" target="_blank" rel="noopener" hidden>🔎 AR 찾기 ↗</a></span><p class="ar-cred" id="bpArCred" hidden></p><div class="bp-avg" id="bpAvg"></div></div></div>
+      <div class="bp-card bp-head"><img id="bpCover" alt="" /><div class="bp-info"><h3 id="bpTitle"></h3><p id="bpMeta"></p><p class="bft-line" id="bpBft" hidden></p><p class="bft-line" id="bpLv" hidden></p><p class="bft-line twin-line" id="bpTwin" hidden></p><span class="r-ser" id="bpSer" hidden></span><span class="s-ar" id="bpArRow" hidden><span class="ar-badge" id="bpAr" hidden></span><button type="button" class="ar-edit" id="bpArEd">✏️ AR 적기</button><span class="ar-form" id="bpArForm" hidden><input id="bpArIn" type="number" inputmode="decimal" step="0.1" min="0.1" max="14.9" placeholder="예: 2.6" aria-label="AR 지수" /><button type="button" class="btn mini" id="bpArOk">저장</button></span><a class="ar-find" id="bpArFind" target="_blank" rel="noopener" hidden>🔎 AR 찾기 ↗</a></span><span class="s-ar s-lex" id="bpLexRow" hidden><span class="ar-badge lex-badge" id="bpLex" hidden></span><button type="button" class="ar-edit" id="bpLexEd">✏️ 렉사일 적기</button><span class="ar-form" id="bpLexForm" hidden><input id="bpLexIn" inputmode="text" maxlength="7" placeholder="예: 680" aria-label="렉사일" /><b class="lex-l">L</b><button type="button" class="btn mini" id="bpLexOk">저장</button></span><a class="ar-find" id="bpLexFind" href="https://hub.lexile.com/find-a-book" target="_blank" rel="noopener" hidden>🔎 렉사일 찾기 ↗</a></span><small class="lex-cred" id="bpLexCred" hidden></small><p class="ar-cred" id="bpArCred" hidden></p><div class="bp-avg" id="bpAvg"></div></div></div>
       <dl class="bi bp-bi" id="bpInfo" hidden></dl>
       <div class="bp-mine" id="bpMine" hidden></div>
       <div class="bp-acts"><button type="button" class="btn dark" id="bpRec">📖 기록하기</button><button type="button" class="wish-btn" id="bpWish" hidden></button></div>
@@ -1050,6 +1050,24 @@
       <div class="row">
         <button class="btn ghost" value="cancel">취소</button>
         <button type="button" class="btn dark" id="sujuSave" disabled>저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- v282: 포트폴리오 모아보기 (아이 · 기간 · 종류를 골라 한 문서로) -->
+  <dialog id="mbDialog">
+    <form method="dialog" class="sheet">
+      <h3>📂 모아보기</h3>
+      <div id="mbKidRow"><p class="k-help fo-lab">아이</p><div class="fo-chips" id="mbKids"></div></div>
+      <p class="k-help fo-lab">기간</p>
+      <div class="fo-chips" id="mbRange"><button type="button" data-r="week">이번 주</button><button type="button" data-r="month">이번 달</button><button type="button" data-r="prev">지난달</button><button type="button" data-r="m3">3개월</button><button type="button" data-r="custom">직접 고르기</button></div>
+      <div class="fo-dates" id="mbCustom" hidden><input type="date" id="mbFrom" aria-label="시작 날짜" /><span>~</span><input type="date" id="mbTo" aria-label="끝 날짜" /></div>
+      <p class="k-help fo-lab" id="mbRangeTxt"></p>
+      <p class="k-help fo-lab">종류 <small>(여러 개 골라도 돼요)</small></p>
+      <div class="fo-chips" id="mbCats"></div>
+      <div class="row">
+        <button class="btn ghost" value="cancel">닫기</button>
+        <button type="button" class="btn dark" id="mbGo" disabled>모아 보기</button>
       </div>
     </form>
   </dialog>

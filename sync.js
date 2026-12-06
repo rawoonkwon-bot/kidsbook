@@ -436,6 +436,21 @@ export async function setBookAr(isbn, ar) {
   if (error) throw error;
   return data; // "ok" · "same" · "locked"(다른 회원이 처음 적은 값)
 }
+// 렉사일 (v282): 한 권 값 · 적기
+export async function bookLex(isbn) {
+  if (!/^\d{13}$/.test(isbn || "")) return null;
+  const c = await client();
+  const { data, error } = await c.rpc("book_lex_get", { p_isbn: isbn });
+  if (error) throw error;
+  return data || null;
+}
+export async function setBookLex(isbn, lex) {
+  if (!user || !/^\d{13}$/.test(isbn || "")) return "bad";
+  const c = await client();
+  const { data, error } = await c.rpc("set_book_lex", { p_isbn: isbn, p_lex: lex });
+  if (error) throw error;
+  return data;
+}
 // AR 한 권: 누가 찾아 줬는지 · 🙏 수 · 내가 눌렀는지 · 내가 고칠 수 있는지
 export async function arMeta(isbn) {
   if (!/^\d{13}$/.test(isbn || "")) return null;
