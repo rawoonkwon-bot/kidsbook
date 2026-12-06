@@ -5235,7 +5235,7 @@ function paintBlog(root, st) {
       ${!shown.length ? `<p class="muted bl-msg">${st.me ? (st.cat ? "이 카테고리에는 아직 글이 없어요." : "아직 쓴 글이 없어요. 위의 글쓰기를 눌러 첫 글을 남겨 보세요!") : "아직 공개한 글이 없어요."}</p>`
       : st.view === "grid" ? `<div class="tp-grid">${shown.map((b) => `<button type="button" class="tp-item" data-act="post" data-id="${b.id}">${blogThumb(b, "tp-cover")}<span>${b.is_public ? "" : `<i class="lk">${ico("lock")}</i>`}${esc(b.title)}</span></button>`).join("")}</div>`
       : `<ul class="bl-list">${shown.map((b) => `<li><button type="button" class="bl-row" data-act="post" data-id="${b.id}">${blogThumb(b, "bl-th")}<span class="grow"><b>${esc(b.title)}</b><em class="bl-pv">${esc(plainText(b.body || "").replace(/\s+/g, " ").slice(0, 140))}</em>
-          <small>${!st.cat && catOf(st, b) !== NOCAT ? `${esc(st.cats.find((c) => c.id === b.cat).name)} · ` : ""}${ago(b.created_at)}${b.tags?.length ? ` · #${esc(b.tags[0])}` : ""} · ${b.is_public ? `조회 ${b.views || 0}` : `<i class="lk">${ico("lock")}</i>나만 보기`}</small></span></button></li>`).join("")}</ul>`}
+          <small>${!st.cat && catOf(st, b) !== NOCAT ? `${esc(st.cats.find((c) => c.id === b.cat).name)} · ` : ""}${ago(b.created_at)}${b.tags?.length ? ` · #${esc(b.tags[0])}` : ""} · ${b.is_public ? `조회 ${b.views || 0}` : `<i class="lk">${ico("lock")}</i>나만 보기`}${blCnt(b)}</small></span></button></li>`).join("")}</ul>`}
     </section></div></div>`;
   fillTopicImgs(root); fillSnImgs(root);
   if (!st.gb) loadGuest(st).then(() => { const s = root.querySelector(".gb-sec"); if (s) s.innerHTML = gbPreview(st); });
@@ -5361,7 +5361,7 @@ function paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n) {
       ${!shown.length ? `<p class="muted bl-msg">아직 공개한 글이 없어요.</p>`
       : st.view === "grid" ? `<div class="tp-grid">${shown.map((b) => `<button type="button" class="tp-item" data-act="post" data-id="${b.id}">${blogThumb(b, "tp-cover")}<span>${esc(b.title)}</span></button>`).join("")}</div>`
       : `<ul class="bl-list">${shown.map((b) => `<li><button type="button" class="bl-row" data-act="post" data-id="${b.id}">${blogThumb(b, "bl-th")}<span class="grow"><b>${esc(b.title)}</b><em class="bl-pv">${esc(plainText(b.body || "").replace(/\s+/g, " ").slice(0, 140))}</em>
-          <small>${!st.cat && catOf(st, b) !== NOCAT ? `${esc(st.cats.find((c) => c.id === b.cat).name)} · ` : ""}${ago(b.created_at)}${b.tags?.length ? ` · #${esc(b.tags[0])}` : ""} · 조회 ${b.views || 0}</small></span></button></li>`).join("")}</ul>`}
+          <small>${!st.cat && catOf(st, b) !== NOCAT ? `${esc(st.cats.find((c) => c.id === b.cat).name)} · ` : ""}${ago(b.created_at)}${b.tags?.length ? ` · #${esc(b.tags[0])}` : ""} · 조회 ${b.views || 0}${blCnt(b)}</small></span></button></li>`).join("")}</ul>`}
     </section>`;
   root.innerHTML = `<div class="bl-one">
     <div class="bl-head">${avatar(st.nick, st.face, "av big")}<div class="grow"><h2>${esc(st.nick)}님의 집</h2><p>${blogCountText(st)}</p></div>
@@ -5781,6 +5781,8 @@ $("bvActions").addEventListener("click", async (e) => {
   } catch { toast("지우지 못했어요. 인터넷 연결을 확인해 주세요"); }
 });
 
+// v279: 블로그 목록에 하트·댓글 수 (0이면 안 보여요)
+const blCnt = (b) => (b.like_count ? `<span class="bl-cnt hb">${ico("heart")}${b.like_count}</span>` : "") + (b.cmt_count ? `<span class="bl-cnt">${ico("message-circle")}${b.cmt_count}</span>` : "");
 // 블로그 글쓰기 · 고치기
 let bEditing = null, bTags = [];
 const bRich = makeRichCE($("beRich"), { placeholder: "오늘 이야기를 적어 보세요", max: BLOG_MAX_PHOTOS, onChange: (gone) => { if (gone?.file) URL.revokeObjectURL(gone.url); paintBPhotos(); } });

@@ -3240,3 +3240,8 @@ img.cv-broken { background: var(--soft, #EDE6D6); }
 .adm-ws .aw-l { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.7; }
 .adm-ws .aw-l small { color: var(--muted); margin-left: 4px; }
 .mv-who { margin: 0 0 12px; background: #FFF4D6; color: #5A4300; border-radius: 12px; padding: 10px 12px; font-size: 14px; line-height: 1.55; }
+
+/* v279: 블로그 목록 하트·댓글 수 */
+.bl-cnt { display: inline-flex; align-items: center; gap: 2px; margin-left: 8px; font-weight: 700; color: var(--forest); white-space: nowrap; }
+.bl-cnt .ico { width: 14px; height: 14px; stroke-width: 2.2; }
+.bl-cnt.hb { color: #D9433B; }

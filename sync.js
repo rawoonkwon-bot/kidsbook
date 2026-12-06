@@ -769,7 +769,7 @@ export async function postsBy(uid) {
 }
 
 // ---------- 엄마 블로그 ----------
-const BLOG_COLS = "id, title, body, photos, topic, tags, cat, is_public, views, created_at, updated_at, user_id";
+const BLOG_COLS = "id, title, body, photos, topic, tags, cat, is_public, views, created_at, updated_at, user_id, like_count, cmt_count"; // v279: 목록에 하트·댓글 수
 // 한 엄마의 블로그 글 (남의 블로그는 공개 글만 — 서버가 걸러 줌)
 export async function blogList(uid) {
   const c = await client();
