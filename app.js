@@ -7343,7 +7343,8 @@ function ctPairs(p) {
 function ctPairLinks(s) {
   return esc(s).replace(/『([^』]+)』/g, (m, t) => {
     const b = ctData.books.find((x) => ctNorm(x.t) === ctNorm(t.replace(/&#39;|&quot;|&amp;/g, "")));
-    return b ? `<button type="button" class="link-btn ct-pair" data-ctb="${esc(b.t)}">『${t}』</button>` : m;
+    // v258: 목록에 없는 책도 누르면 제목으로 찾아 책 페이지로 (나니아 나머지 6권 등)
+    return b ? `<button type="button" class="link-btn ct-pair" data-ctb="${esc(b.t)}">『${t}』</button>` : `<button type="button" class="link-btn ct-pair" data-cth="${esc(t.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&"))}">『${t}』</button>`;
   });
 }
 $("ctBody").addEventListener("click", (ev) => {
