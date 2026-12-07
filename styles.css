@@ -3048,6 +3048,9 @@ img.cv-broken { background: var(--soft, #EDE6D6); }
 #arRow .ar-row input { background-image: none; padding: 7px 6px; }
 #rWendy[hidden] { display: none; }
 #arRow .ar-find.bi-wendy { background: #FAEEDA; border-color: #E8C98F; color: #854F0B; }
+/* v292: 기록하기 화면 렉사일 찾기 */
+.ar-find.bi-lexf { background: #E6F2E6; border-color: #B9D8B9; color: #2E6B3A; }
+.ar-find.bi-lexf[hidden] { display: none; }
 /* v252: AR만 따로 저장 — 숫자를 적으면 "저장" 버튼이 나와요 (기록하기 안 눌러도) */
 #arRow #rArSave { border: 0; border-radius: 999px; padding: 6px 14px; min-height: 0; background: #1F3A6E; color: #fff; font-size: 13px; font-weight: 700; box-shadow: none; }
 #arRow .ar-row input:placeholder-shown + #rArSave { display: none; }

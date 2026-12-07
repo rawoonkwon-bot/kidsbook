@@ -90,7 +90,7 @@ function infoRowsHtml(x, ar, extra = []) {
   const { title, authors, isbn, publisher } = x, en = !isKoTitle(title), rows = [];
   if (en && ar.show) rows.push(["AR", (ar.has ? `<b class="bi-ar">${esc(ar.val)}</b>` : `<span class="bi-und">미정</span>${ar.find ? `<a class="bi-find" href="${esc(ar.find)}" target="_blank" rel="noopener">AR 찾기 ↗</a>` : ""}${`<a class="bi-find bi-wendy" href="${esc(wendyUrl(isbn, title))}" data-t="${esc(wendyTerm(isbn, title))}" target="_blank" rel="noopener">웬디북 ↗</a>`}${ar.put ? `<button type="button" class="bi-put" data-arno>적기</button>` : ""}`) + ar.nu]);
   else if (ar.nu) rows.push(["수상", ar.nu]);
-  if (en && ar.show && ar.lex) { const L = ar.lex; rows.push(["렉사일", L.txt ? `<b class="bi-lex">${esc(L.txt)}</b>${L.ref ? `<small class="bi-ref">참고값</small>` : ""}${L.edit ? `<button type="button" class="bi-put" data-lexno aria-label="렉사일 고치기">✏️</button>` : ""}` : `<span class="bi-und">미정</span><a class="bi-find" data-lexfind href="https://hub.lexile.com/find-a-book" target="_blank" rel="noopener">렉사일 찾기 ↗</a>${L.edit ? `<button type="button" class="bi-put" data-lexno>적기</button>` : ""}`]); }
+  if (en && ar.show && ar.lex) { const L = ar.lex; rows.push(["렉사일", L.txt ? `<b class="bi-lex">${esc(L.txt)}</b>${L.ref ? `<small class="bi-ref">참고값</small>` : ""}${L.edit ? `<button type="button" class="bi-put" data-lexno aria-label="렉사일 고치기">✏️</button>` : ""}` : `<span class="bi-und">미정</span><a class="bi-find" data-lexfind data-t="${esc(title)}" href="https://hub.lexile.com/find-a-book" target="_blank" rel="noopener">렉사일 찾기 ↗</a>${L.edit ? `<button type="button" class="bi-put" data-lexno>적기</button>` : ""}`]); }
   const ml = midLabel(title, authors, publisher), parts = ml ? ml.split(" · ") : [];
   const lv = (parts.find((p) => /수준$/.test(p)) || "").replace(/\s*수준$/, ""), tp = parts.filter((p) => p && !/수준$/.test(p));
   const lx = en ? lvLine(title, authors) : "";
@@ -113,7 +113,10 @@ function paintSInfo(force) {
   if (!x?.title) { el.hidden = true; el.innerHTML = ""; return; }
   const arB = $("sArB"), has = !$("sAr").hidden && !arB.hidden;
   const nu = $("sUs").hidden ? "" : `<button type="button" class="bi-nu" data-us aria-label="미국 학교 추천 · 뉴베리">${$("sUs").querySelector("svg, .us-pair")?.outerHTML || ""}</button>`;
-  el.innerHTML = infoRowsHtml(x, { show: !$("sAr").hidden, has, val: arB.textContent.replace(/^AR\s*/, ""), nu, find: $("sArFind").getAttribute("href") || "", put: !!x.isbn && !!sync.myId(), again: () => { if (sInfoArgs === x) sInfoLater(); } });
+  // v292: 스캔 화면에도 렉사일 줄 (미국 학교 추천 목록 참고값이 있으면 그 값, 없으면 "미정 · 렉사일 찾기")
+  let lref = null; try { const i = usHit(x.isbn, x.title, x.authors); if (i >= 0 && US_LEX[i] && US_LEX[i] !== "NP") lref = Number(US_LEX[i]); } catch { /* 목록 없음 */ }
+  const lex = { txt: lref != null ? lexTxt(lref) : "", ref: lref != null, edit: false };
+  el.innerHTML = infoRowsHtml(x, { show: !$("sAr").hidden, has, val: arB.textContent.replace(/^AR\s*/, ""), nu, find: $("sArFind").getAttribute("href") || "", lex, put: !!x.isbn && !!sync.myId(), again: () => { if (sInfoArgs === x) sInfoLater(); } });
   el.hidden = !el.innerHTML;
 }
 function paintMid(id, title, authors, isbn, publisher) {
@@ -849,8 +852,9 @@ $("bpLexEd").addEventListener("click", () => { $("bpLexForm").hidden = false; $(
 // v284: 렉사일 찾기 — 아이폰은 새 창이 열리는 순간 복사를 끊어서, 앱 안 안내창에서 "제목 복사"와 "렉사일 열기"를 따로 눌러요
 const lexQ = (t) => String(t || "").replace(/\s*\([^)]*\)\s*$/, "")
   .replace(/\s*[:,-]?\s*\b(?:(?:book|books)\s*(?:and|&|\+|with)\s*(?:cd|audio\s*cd|dvd)|with\s+(?:audio\s+)?cd|boxed\s+set|box\s+set|paperback|hardcover|board\s+book)\b\.?\s*$/i, "").trim();
-const lexGoOpen = () => {
-  const q = lexQ(lexCur?.title); if (!q) { window.open("https://hub.lexile.com/find-a-book", "_blank", "noopener"); return; }
+// v292: 기록하기·스캔 화면에서도 씀 — 제목을 넘기면 그 제목으로 (잠수네 단계 표시는 뗌)
+const lexGoOpen = (t) => {
+  const q = lexQ(jamOff(t ?? lexCur?.title)); if (!q) { window.open("https://hub.lexile.com/find-a-book", "_blank", "noopener"); return; }
   $("lexGoT").textContent = q; $("lexGoCopy").innerHTML = ico("copy"); $("lexGoCopy").classList.remove("done");
   $("lexGo").showModal();
 };
@@ -863,7 +867,7 @@ $("lexGoCopy").addEventListener("click", () => {
 $("lexGoOpen").addEventListener("click", () => setTimeout(() => $("lexGo").close(), 300));
 $("lexGoX").addEventListener("click", () => $("lexGo").close());
 $("bpLexFind").addEventListener("click", (e) => { e.preventDefault(); lexGoOpen(); });
-document.addEventListener("click", (e) => { if (e.target.closest?.("a[data-lexfind]")) { e.preventDefault(); lexGoOpen(); } }, true);
+document.addEventListener("click", (e) => { const a = e.target.closest?.("a[data-lexfind]"); if (a) { e.preventDefault(); lexGoOpen(a.dataset.t || undefined); } }, true);
 async function lexSave() {
   const c = lexCur; if (!c?.isbn) return;
   const n = lexNum($("bpLexIn").value);
@@ -1318,6 +1322,7 @@ function refreshRecAr() {
   $("rArFind").href = arFindUrl(rec.isbn, t, au);
   $("rWendyA").href = wendyUrl(rec.isbn, t); $("rWendyA").dataset.t = wendyTerm(rec.isbn, t);
   $("rWendy").hidden = !t || isKoTitle(t) || !!$("rAr").value;
+  $("rLexFind").dataset.t = t || ""; $("rLexFind").hidden = !t || isKoTitle(t); // v292: 기록하기 화면 렉사일 찾기
 }
 $("rTitle").addEventListener("change", refreshRecAr);
 $("rAuthor").addEventListener("change", refreshRecAr);
@@ -1436,6 +1441,7 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
   $("rArFind").href = arFindUrl(rec.isbn, title, authors);
   $("rWendyA").href = wendyUrl(rec.isbn, title); $("rWendyA").dataset.t = wendyTerm(rec.isbn, title);
   $("rWendy").hidden = !title || isKoTitle(title) || !!$("rAr").value;
+  $("rLexFind").dataset.t = title || ""; $("rLexFind").hidden = !title || isKoTitle(title);
   if (rec.isbn) {
     const mine = rec;
     sync.bookAr(rec.isbn).then((ar) => {
