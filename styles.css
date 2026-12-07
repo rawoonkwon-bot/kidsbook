@@ -3303,3 +3303,11 @@ a.ulink:hover { text-decoration-color: currentColor; }
 .kg-tb thead th { background: #EEF3E9; color: #2F5A2F; font-weight: 700; font-size: 13px; }
 .kg-tb tbody tr:nth-child(even) td { background: #FAF8F3; }
 .kg-tb tfoot td { font-weight: 700; border-bottom: 0; background: #F4F0E6; }
+/* v288: 잠수네에서 옮긴 기록은 목록으로 */
+.shelf-imp { display: flex; align-items: center; gap: 6px; width: 100%; justify-content: center; background: #F4F0E6; color: #5B5244; border-radius: 12px; margin-top: 8px; }
+.shelf-imp .ico { width: 16px; height: 16px; }
+/* v288: 잠수네 기록에 있는 책 */
+.s-jam { margin: 8px 0 0; padding: 10px 12px; border-radius: 12px; background: #FFF6DA; border: 1px solid #F0DC9C; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.s-jam p { margin: 0; flex: 1; min-width: 180px; font-size: 14px; color: #5A4300; }
+.s-jam p small { display: block; color: #8A7440; font-size: 12px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s-jam .btn { flex: none; }

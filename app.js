@@ -142,17 +142,20 @@ const mem = new Map();
 // 엄마 별명(게시판 작성자 이름): null = 아직 없음, undefined = 인터넷 문제로 모름
 let PROFILE;
 if (AUTH.user && !AUTH.offline) { try { PROFILE = await sync.loadProfile(); } catch { PROFILE = undefined; } }
+// v288: 구경할 때는 받은 기록을 글자로 바꿨다가 다시 읽지 않고 그대로 씀 (기록이 많은 집에서 느렸어요)
+const memObj = new Map();
 function fillMem(d, kid) {
-  mem.clear();
-  mem.set("kbc:kids:v1", JSON.stringify(d.kids || []));
-  if (d.cats) mem.set("kbc:cats:v1", JSON.stringify(d.cats));
-  mem.set("kbc:records:v1", JSON.stringify(d.records || []));
-  mem.set("kbc:journal:v1", JSON.stringify(d.journal || []));
+  mem.clear(); memObj.clear();
+  const put = (k, v) => { memObj.set(k, v); mem.set(k, ""); };
+  put("kbc:kids:v1", d.kids || []);
+  if (d.cats) put("kbc:cats:v1", d.cats);
+  put("kbc:records:v1", d.records || []);
+  put("kbc:journal:v1", d.journal || []);
   if (kid) mem.set("kbc:activeKid", kid);
 }
 if (PEEK) fillMem(PEEK, PARAMS.get("kid"));
 // 구경할 때는 휴대폰에 아무것도 저장하지 않음(메모리에만). 내 기록은 저장하면 계정에도 올라감
-const memStore = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+const memStore = { getItem: (k) => (memObj.has(k) ? JSON.stringify(memObj.get(k)) : mem.has(k) ? mem.get(k) : null), setItem: (k, v) => { memObj.delete(k); mem.set(k, String(v)); }, removeItem: (k) => { memObj.delete(k); mem.delete(k); } };
 const localStore = {
   getItem: (k) => localStorage.getItem(k),
   setItem: (k, v) => { if (localStorage.getItem(k) === String(v)) return; localStorage.setItem(k, v); sync.touched(k); },
@@ -164,6 +167,9 @@ const BONUS = 50; // 독후활동 보너스 포인트
 const STAMPS_PER_BOARD = 50;
 const BOOK_CATS = ["문학", "자연과학", "사회과학", "역사", "예술", "언어", "기술과학", "철학", "종교", "총류", "기타"];
 const SHELVES = { ko: "한글책", en: "영어책", focus: "집중듣기" };
+// v288: 잠수네에서 옮긴 기록(ISBN·표지 없음)은 언제 읽은 책인지 표지로 헷갈리지 않게 책장 그림에서 빼고 목록으로만 보여 줘요
+const isImp = (r) => !r.isbn && !r.cover;
+const IMP = ":imp";
 const shelfName = (k) => SHELVES[k];
 const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ""}` : `${m}분`);
 
@@ -208,7 +214,7 @@ function migrate(r) {
   return r;
 }
 const uid = () => crypto.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
-const readJSON = (k, d) => { try { return JSON.parse(store.getItem(k)) ?? d; } catch { return d; } };
+const readJSON = (k, d) => { if (store === memStore && memObj.has(k)) return memObj.get(k) ?? d; try { return JSON.parse(store.getItem(k)) ?? d; } catch { return d; } };
 
 // ---------- 자녀 ----------
 // 모든 기록은 자녀(kid)별로 저장. 화면에는 지금 고른 자녀의 기록만 보여 줌
@@ -222,11 +228,13 @@ const saveKids = () => {
 };
 const mineNow = (x) => !activeKid || !x.kid || x.kid === activeKid;
 
+const tickMemo = new Map(); // v288: 한 번 그리는 동안만 쓰는 계산 기억 (아래 tickGet)
 let allRecords = readJSON(REC_KEY, []).map(migrate);
 let records = [];
-const viewRecords = () => { records = allRecords.filter(mineNow); };
+const viewRecords = () => { records = allRecords.filter(mineNow); tickMemo.clear(); };
 // 지금 보는 자녀의 기록(records)을 전체 기록에 반영해서 저장
 const saveRecords = () => {
+  tickMemo.clear();
   for (const r of records) if (!r.kid && activeKid) r.kid = activeKid;
   const ids = new Set(records.map((r) => r.id));
   allRecords = [...records, ...allRecords.filter((r) => !ids.has(r.id) && !mineNow(r))];
@@ -241,7 +249,9 @@ const pagesOf = (r) => r.sessions.reduce((a, s) => a + sessionPages(s), 0);
 const minsOf = (r) => r.sessions.reduce((a, s) => a + (s.minutes || 0), 0);
 // 집중듣기는 '들은' 기록: 쪽수·포인트·스탬프·권수에 넣지 않고 시간만 셈
 const isFo = (r) => shelfOf(r) === "focus";
-const readRecs = () => records.filter((r) => !isFo(r));
+// v288: 기록이 아주 많은 집(수천 권)에서 화면 한 번 그릴 때 같은 계산을 수십 번 되풀이해서 느렸어요 → 한 번 그리는 동안만 결과를 기억
+const tickGet = (k, f) => { if (!tickMemo.size) queueMicrotask(() => tickMemo.clear()); if (!tickMemo.has(k)) tickMemo.set(k, f()); return tickMemo.get(k); };
+const readRecs = () => tickGet("rr", () => records.filter((r) => !isFo(r)));
 const pointsOf = (r) => isFo(r) ? 0 : pagesOf(r) + BONUS * (r.bonusRounds || (r.bonus ? [1] : [])).length;
 const totalPoints = () => records.reduce((a, r) => a + pointsOf(r), 0);
 const pct = (r) => (r.totalPages ? Math.min(100, Math.round((readTo(r) / r.totalPages) * 100)) : 0);
@@ -258,13 +268,17 @@ function sessionsText(ss) {
 }
 const sessionText = (s) => (s.from && s.to ? `${s.from}~${s.to}쪽` : s.to ? `~${s.to}쪽` : "쪽수 없음") + (s.minutes ? ` · ${fmtMin(s.minutes)}` : "");
 const firstDay = (r) => r.sessions.map((s) => s.day).sort()[0];
-const lastDay = (r) => r.sessions.map((s) => s.day).sort().at(-1);
+const lastDay0 = (r) => { let m; for (const x of r.sessions) if (x.day && (m === undefined || x.day > m)) m = x.day; return m; };
+// v288: 정렬할 때 책마다 수십 번 불려서, 한 번 그리는 동안은 책별로 기억
+const lastDay = (r) => { const w = tickGet("ld", () => new WeakMap()); let v = w.get(r); if (v === undefined) { v = lastDay0(r) ?? null; w.set(r, v); } return v ?? undefined; };
 // 책장 한 칸에 먼저 보여 주는 권수: 두 줄 (휴대폰 한 줄 4권 · 컴퓨터는 표지를 작게 해서 한 줄 8권)
 const WIDE = matchMedia("(min-width: 900px)");
 const shelfShow = () => (WIDE.matches ? 20 : 8);
 const shelfItems = {}; // 「더 보기」로 여는 책장 화면에 넘길 칸별 목록
 // 책장 순서: 마지막으로 읽은 날이 최근인 책부터 (같은 날이면 원래 순서)
 const byLastDay = (a, b) => (lastDay(b) || "").localeCompare(lastDay(a) || "");
+// v288: 많은 책을 정렬할 때는 날짜를 한 번씩만 뽑아서 정렬 (같은 날이면 원래 순서)
+const sortByLastDay = (arr) => arr.map((r, i) => [lastDay0(r) || "", i, r]).sort((a, b) => (a[0] === b[0] ? a[1] - b[1] : a[0] < b[0] ? 1 : -1)).map((x) => x[2]);
 function progressText(r) {
   const to = readTo(r);
   if (r.done) return `✅ 다 ${isFo(r) ? "들었어요" : "읽었어요"}!${r.totalPages ? ` (${r.totalPages}쪽)` : ""}${timesRead(r) > 1 ? ` · ${timesRead(r)}번 ${isFo(r) ? "들음" : "읽음"}` : ""}`;
@@ -275,14 +289,17 @@ function progressText(r) {
 }
 const hasHangul = (t) => /[가-힣]/.test(t || "");
 // 한글책/영어책 판단: 괄호 안 (책+오디오CD) 같은 서점 설명은 빼고, 한글 글자(×2)와 영어 글자 수를 비교
-const isKoTitle = (t) => {
+const koMemo = new Map();
+const isKoTitle = (t) => { t = t || ""; let v = koMemo.get(t); if (v === undefined) { v = isKoTitle0(t); if (koMemo.size > 20000) koMemo.clear(); koMemo.set(t, v); } return v; };
+const isKoTitle0 = (t) => {
   t = t || "";
   const core = t.replace(/\([^)]*\)|\[[^\]]*\]|\{[^}]*\}|〈[^〉]*〉|<[^>]*>/g, " ").trim() || t;
   const ko = (core.match(/[가-힣]/g) || []).length, en = (core.match(/[A-Za-z]/g) || []).length;
   return ko * 2 >= en && ko > 0;
 };
 const shelfOf = (r) => r.shelf || (isKoTitle(r.title) ? "ko" : "en");
-const stampList = (sh) => readRecs().filter((r) => !sh || shelfOf(r) === sh).flatMap((r) => (r.finishes || []).map((f) => ({ r, at: f.at || 0, round: f.round }))).sort((a, b) => a.at - b.at);
+const stampList = (sh) => tickGet("st", () => new Map()).get(sh || "") || tickGet("st", () => new Map()).set(sh || "", stampList0(sh)).get(sh || "");
+const stampList0 = (sh) => readRecs().filter((r) => !sh || shelfOf(r) === sh).flatMap((r) => (r.finishes || []).map((f) => ({ r, at: f.at || 0, round: f.round }))).sort((a, b) => a.at - b.at);
 
 // ---------- UI 유틸 ----------
 let toastTimer;
@@ -481,12 +498,15 @@ function render() {
 
   // 책장
   const filter = $("monthFilter");
-  const months = [...new Set(records.flatMap((r) => r.sessions.map((s) => s.day.slice(0, 7))))].sort().reverse();
+  // v288: 달마다 책 수를 한 번에 셈 (예전엔 달마다 전체 기록을 다시 훑었어요)
+  const monthCnt = new Map();
+  for (const r of records) for (const m of new Set(r.sessions.map((x) => x.day.slice(0, 7)))) monthCnt.set(m, (monthCnt.get(m) || 0) + 1);
+  const months = [...monthCnt.keys()].sort().reverse();
   const cur = filter.value || "all";
   const homeN = records.filter((r) => r.home).length;
   filter.innerHTML = `<option value="all">전체 (${records.length})</option>` +
     (homeN || cur === "home" ? `<option value="home">우리 집 책장 (${homeN})</option>` : "") +
-    months.map((m) => `<option value="${m}">${m.replace("-", "년 ")}월 (${records.filter((r) => inMonth(r, m)).length})</option>`).join("");
+    months.map((m) => `<option value="${m}">${m.replace("-", "년 ")}월 (${monthCnt.get(m) || 0})</option>`).join("");
   filter.value = months.includes(cur) || cur === "home" ? cur : "all";
   const list = filter.value === "all" ? records : filter.value === "home" ? records.filter((r) => r.home) : records.filter((r) => inMonth(r, filter.value));
   // 나중에 볼 책: 기록을 시작한 책은 저절로 빠짐
@@ -500,9 +520,10 @@ function render() {
     $("shelfWish").innerHTML = mine.map((w) => `<li data-w="${esc(w.id)}" tabindex="0" role="button" title="${esc(w.title)}" aria-label="${esc(w.title)} · 나중에 볼 책">${imgOr(w.cover, w.title, "cover")}<span class="wish-badge" aria-hidden="true"></span></li>`).join("");
   }
   for (const [key, suffix] of [["ko", "Ko"], ["en", "En"], ["focus", "Fo"]]) {
-    const items = list.filter((r) => shelfOf(r) === key).sort(byLastDay);
+    const all = sortByLastDay(list.filter((r) => shelfOf(r) === key));
+    const items = all.filter((r) => !isImp(r)), imp = all.filter(isImp);
     // 칸마다 두 줄(8권)만 먼저 보여 주고 나머지는 「더 보기」로
-    shelfItems[key] = items;
+    shelfItems[key] = items; shelfItems[key + IMP] = imp;
     $("shelf" + suffix).innerHTML = items.slice(0, shelfShow()).map(cardHtml).join("");
     let more = $("more" + suffix);
     if (!more) {
@@ -512,8 +533,17 @@ function render() {
     }
     more.hidden = items.length <= shelfShow();
     more.textContent = `더 보기 (${items.length - shelfShow()}권) ›`;
-    $("count" + suffix).textContent = `${items.length}권`;
-    $("empty" + suffix).hidden = items.length > 0;
+    let impB = $("imp" + suffix);
+    if (!impB) {
+      impB = document.createElement("button"); impB.type = "button"; impB.id = "imp" + suffix; impB.className = "shelf-more shelf-imp";
+      more.after(impB);
+      impB.addEventListener("click", () => openShelfPage(key + IMP));
+    }
+    impB.hidden = !imp.length;
+    impB.innerHTML = `${ico("list")} 잠수네에서 옮긴 기록 ${imp.length.toLocaleString()}권 · 목록 보기 ›`;
+    $("shelf" + suffix).hidden = !items.length && !!imp.length;
+    $("count" + suffix).textContent = `${all.length.toLocaleString()}권`;
+    $("empty" + suffix).hidden = all.length > 0;
   }
 
   if (!document.querySelector('.tab[data-tab="port"]').hidden) renderCalendar();
@@ -537,26 +567,27 @@ function openShelfPage(key) {
 }
 function spSorted() {
   const items = [...(shelfItems[spKey] || [])];
-  if (spSortBy === "title") items.sort((a, b) => String(a.title || "").localeCompare(String(b.title || ""), "ko"));
+  if (spSortBy === "title") { const co = new Intl.Collator("ko"); items.sort((a, b) => co.compare(String(a.title || ""), String(b.title || ""))); }
   else if (spSortBy === "score") items.sort((a, b) => (b.score || 0) - (a.score || 0) || byLastDay(a, b));
-  else items.sort(byLastDay);
+  else return sortByLastDay(items);
   return items;
 }
 const spStatus = (r) => {
   const fo = isFo(r), d = lastDay(r);
   const st = r.done ? `다 ${fo ? "들음" : "읽음"}${timesRead(r) > 1 ? ` · ${timesRead(r)}번` : ""}` : r.totalPages ? `${fo ? "듣는" : "읽는"} 중 · ${pct(r)}%` : `${fo ? "듣는" : "읽는"} 중`;
-  return d ? `${st} · ${shortDay(d)}` : st;
+  return d ? `${st} · ${isImp(r) ? `${d.slice(0, 4)}년 ` : ""}${shortDay(d)}` : st; // 잠수네 기록은 언제 읽었는지 알 수 있게 해까지
 };
 function paintShelfPage() {
   const items = spSorted(), per = spPer(), pages = Math.max(1, Math.ceil(items.length / per));
   spPageNo = Math.min(Math.max(1, spPageNo), pages);
-  const s = (spPageNo - 1) * per, part = items.slice(s, s + per), v = spView();
+  const imp = spKey.endsWith(IMP), s = (spPageNo - 1) * per, part = items.slice(s, s + per), v = imp ? "l" : spView();
+  $("spView").hidden = imp;
   const f = $("monthFilter").value;
-  $("spHead").textContent = `${SHELVES[spKey] || ""} · ${items.length}권${f === "home" ? " (우리 집 책장)" : f !== "all" ? ` (${f.replace("-", "년 ")}월)` : ""}`;
+  $("spHead").textContent = `${SHELVES[spKey.replace(IMP, "")] || ""}${imp ? " · 잠수네에서 옮긴 기록" : ""} · ${items.length.toLocaleString()}권${f === "home" ? " (우리 집 책장)" : f !== "all" ? ` (${f.replace("-", "년 ")}월)` : ""}`;
   [...$("spView").children].forEach((b) => { b.classList.toggle("on", b.dataset.v === v); b.setAttribute("aria-pressed", String(b.dataset.v === v)); });
   $("spList").className = v === "l" ? "sp-list" : "shelf sp-grid";
   $("spList").innerHTML = v === "l"
-    ? part.map((r) => `<li data-id="${r.id}" tabindex="0" role="button">${imgOr(r.cover, r.title, "sp-cv", r.isbn, r.authors)}<span class="sp-t"><b>${esc(r.title)}</b><small>${esc(spStatus(r))}</small></span>${r.score ? `<span class="sp-st" aria-label="별점 ${r.score}점">${"★".repeat(r.score)}</span>` : ""}</li>`).join("")
+    ? part.map((r) => `<li data-id="${r.id}" tabindex="0" role="button">${isImp(r) ? "" : imgOr(r.cover, r.title, "sp-cv", r.isbn, r.authors)}<span class="sp-t"><b>${esc(r.title)}</b><small>${esc(spStatus(r))}</small></span>${r.score ? `<span class="sp-st" aria-label="별점 ${r.score}점">${"★".repeat(r.score)}</span>` : ""}</li>`).join("")
     : part.map(cardHtml).join("");
   // 페이지 번호: 처음 · 지금 앞뒤 · 끝 (사이는 …)
   const show = [...new Set([1, spPageNo - 1, spPageNo, spPageNo + 1, pages])].filter((x) => x >= 1 && x <= pages).sort((a, b) => a - b);
@@ -912,7 +943,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   $("sAuthor").textContent = ""; $("sPages").textContent = ""; sheetArOff();
   $("sDesc").textContent = ""; $("sDesc").classList.remove("open");
   $("sTiming").textContent = "";
-  $("sMine").hidden = true; $("sMine").classList.remove("prog");
+  $("sMine").hidden = true; $("sMine").classList.remove("prog"); $("sJam").hidden = true;
   setImg($("sCover"), ex0?.cover);
   $("sOk").disabled = true; $("sOk").textContent = "확인"; $("sRead").hidden = true;
   $("scanSheet").showModal();
@@ -996,9 +1027,58 @@ async function openSheet(isbn, scanInfo, opts = {}) {
     $("sOk").textContent = foRec.done ? `다시 듣기 (${roundOf(foRec) + 1}번째)` : "이어서 듣기"; // v223: 들은 책은 다시 듣기가 먼저
     $("sRead").hidden = !!PEEK;
   }
+  if (!ex0) paintJam(isbn, b);
   paintWishBtn($("sWish"), { isbn, title: ex0?.title || b.title || "", authors: ex0?.authors || (b.authors || []).join(", "), cover: ex0?.cover || b.cover || "" });
   if (existing || foRec) $("sWish").hidden = true;
 }
+// v288: 바코드로 찍은 책이 잠수네에서 옮긴 기록(ISBN 없음)에 같은 제목으로 있으면 "읽었던 책"이라고 알려 줘요
+// 제목은 [J3] 같은 단계 표시·괄호·띄어쓰기·기호를 빼고 비교 (부제 ":" 앞만도 비교). 시리즈 다른 권이 걸릴 수 있어 합치기는 엄마가 골라요
+const jamKey = (t) => String(t || "").replace(/\[[^\]]*\]|\([^)]*\)|\{[^}]*\}|〈[^〉]*〉|<[^>]*>/g, " ").toLowerCase().replace(/[^a-z0-9가-힣:]/g, "");
+const jamKeys = (t) => { const k = jamKey(t), a = k.split(":")[0]; return [...new Set([k.replace(/:/g, ""), a].filter((x) => x.length >= 2))]; };
+// 똑같은 제목(exact)이 먼저, 없으면 부제를 뺀 앞부분만 같은 책(비슷한 제목)
+function jamFind(title) {
+  const full = jamKey(title).replace(/:/g, ""); if (full.length < 2) return { hits: [], exact: false };
+  const imp = records.filter(isImp);
+  const exact = imp.filter((r) => jamKey(r.title).replace(/:/g, "") === full);
+  if (exact.length) return { hits: sortByLastDay(exact), exact: true };
+  const ks = jamKeys(title);
+  return { hits: sortByLastDay(imp.filter((r) => jamKeys(r.title).some((k) => ks.includes(k)))), exact: false };
+}
+let jamHit = null, jamSame = [];
+function paintJam(isbn, b) {
+  const { hits, exact } = jamFind(b?.title); jamHit = hits[0] || null; jamSame = exact ? hits : jamHit ? [jamHit] : [];
+  $("sJam").hidden = !jamHit; if (!jamHit) return;
+  // 같은 책을 잠수네에서 여러 번 적었으면(줄이 여러 개거나 한 줄에 여러 번) 모두 더해서 "○번 읽음"
+  const d = lastDay(jamHit) || "", n = exact ? hits.reduce((a, r) => a + Math.max(1, timesRead(r)), 0) : Math.max(1, timesRead(jamHit));
+  const when = d ? `${n > 1 ? "마지막 " : ""}${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월` : "";
+  $("sJamT").innerHTML = `📋 <b>${exact ? "잠수네 기록에 있어요" : "잠수네 기록에 비슷한 제목이 있어요"}</b> · ${n}번 ${isFo(jamHit) ? "들음" : "읽음"}${when ? ` · ${when}` : ""}${!exact && hits.length > 1 ? ` · 비슷한 제목 ${hits.length}권` : ""}<small>${esc(jamHit.title)}</small>`;
+  $("sJamGo").hidden = !!PEEK;
+}
+$("sJamGo").addEventListener("click", () => {
+  const r = jamHit, isbn = sheet?.isbn, b = sheet?.book || {};
+  if (!r || !isbn || PEEK) return;
+  // 같은 제목으로 여러 줄 있던 잠수네 기록은 한 권으로 합쳐요 (책 왼쪽 아래 읽은 횟수 숫자가 모두 더해진 값으로)
+  const same = jamSame.filter((x) => records.includes(x));
+  if (same.length > 1) {
+    const old = [...same].sort((a, c) => (lastDay0(a) || "").localeCompare(lastDay0(c) || "")); // 오래된 것부터 1번째, 2번째…
+    const ss = [], fs = []; let off = 0;
+    for (const x of old) {
+      const n = Math.max(roundOf(x), ...(x.finishes || []).map((f) => f.round || 1), 1);
+      for (const se of x.sessions || []) ss.push({ ...se, round: off + (se.round || 1) });
+      for (const f of x.finishes || []) fs.push({ ...f, round: off + (f.round || 1) });
+      off += n;
+    }
+    r.sessions = ss.map((x) => { const { round, ...rest } = x; return round > 1 ? { ...rest, round } : rest; });
+    r.finishes = fs; r.round = off; r.done = true;
+    if (!r.score) r.score = Math.max(0, ...old.map((x) => x.score || 0)) || r.score;
+    const drop = new Set(old.filter((x) => x !== r).map((x) => x.id));
+    records = records.filter((x) => !drop.has(x.id)); allRecords = allRecords.filter((x) => !drop.has(x.id));
+  }
+  r.isbn = isbn; if (b.cover) r.cover = b.cover; if (!r.publisher && b.publisher) r.publisher = b.publisher; if (!r.totalPages && b.pages) r.totalPages = b.pages;
+  saveRecords(); render();
+  toast("잠수네 기록에 이 책을 이어 붙였어요");
+  openSheet(isbn, null);
+});
 // 형제 기록 한 줄 (v224): 같은 책을 다른 아이가 읽었거나 듣는 중이면 보여 주기
 function paintSib(isbn) { const el = $("sSib"), h = sibHtml(isbn); el.hidden = !h; el.innerHTML = h; }
 function sibHtml(isbn) {
@@ -3748,7 +3828,7 @@ function enterPeek(data, kid, uid = null, who = null) {
 }
 function exitPeek() {
   if (PARAMS.get("peek")) { location.href = "/#stats"; return; } // 주소로 들어온 구경은 다시 열기
-  PEEK = null; PEEK_UID = null; store = localStore; mem.clear();
+  PEEK = null; PEEK_UID = null; store = localStore; mem.clear(); memObj.clear();
   loadState();
   document.body.classList.remove("peek"); $("peekBar").hidden = true;
   popAt = 0; nbAt = 0; snAt = 0; // 구경하는 동안 숨겼던 홈의 인기글·요즘 책 읽는 집을 돌아오면 바로 다시 그림
@@ -4156,7 +4236,7 @@ $("importFile").addEventListener("change", async (e) => {
 // ---------- 내 책장: 골라서 지우기 (지금 고른 자녀의 책만) ----------
 let bulkF = "all";
 const bulkSel = new Set();
-const bulkShown = () => records.filter((r) => bulkF === "all" || shelfOf(r) === bulkF).sort(byLastDay);
+const bulkShown = () => sortByLastDay(records.filter((r) => bulkF === "all" || shelfOf(r) === bulkF));
 function paintBulkMeta() {
   const list = bulkShown(), n = bulkSel.size;
   $("bulkCount").textContent = n ? `${n}권 골랐어요` : `${list.length}권`;
