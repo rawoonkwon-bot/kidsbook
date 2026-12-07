@@ -748,6 +748,14 @@ export async function homeTop5(ko, days = 60, top = 12) {
   if (error) throw error;
   return data || [];
 }
+// v295: 홈 「엄마책장」 — 공개한 집의 엄마(어른)가 읽은 책, 순위 없이 최근 순서
+export async function homeMoms(limit = 40) {
+  if (!user) return [];
+  const c = await client();
+  const { data, error } = await c.rpc("home_moms", { p_limit: limit });
+  if (error) throw error;
+  return data || [];
+}
 export async function homeFeed(notes = 3, days = 60, top = 8) {
   if (!user) return null;
   const c = await client();

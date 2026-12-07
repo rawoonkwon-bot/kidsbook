@@ -285,7 +285,8 @@ const lastDay0 = (r) => { let m; for (const x of r.sessions) if (x.day && (m ===
 const lastDay = (r) => { const w = tickGet("ld", () => new WeakMap()); let v = w.get(r); if (v === undefined) { v = lastDay0(r) ?? null; w.set(r, v); } return v ?? undefined; };
 // 책장 한 칸에 먼저 보여 주는 권수: 두 줄 (휴대폰 한 줄 4권 · 컴퓨터는 표지를 작게 해서 한 줄 8권)
 const WIDE = matchMedia("(min-width: 900px)");
-const shelfShow = () => (WIDE.matches ? 20 : 8);
+const shelfShow = () => (WIDE.matches ? 12 : 5); // v295: 홈 책장은 칸마다 한 줄만 (휴대폰 5권 · 컴퓨터 12권)
+let wishOpen = false; // 나중에 볼 책: 「더 보기」로 펼침
 const shelfItems = {}; // 「더 보기」로 여는 책장 화면에 넘길 칸별 목록
 // 책장 순서: 마지막으로 읽은 날이 최근인 책부터 (같은 날이면 원래 순서)
 const byLastDay = (a, b) => (lastDay(b) || "").localeCompare(lastDay(a) || "");
@@ -529,26 +530,34 @@ function render() {
     const mine = PEEK ? [] : all.filter((w) => w.kid === (activeKid || null));
     $("wishSec").hidden = !mine.length;
     $("countWish").textContent = `${mine.length}권`;
-    $("shelfWish").innerHTML = mine.map((w) => `<li data-w="${esc(w.id)}" tabindex="0" role="button" title="${esc(w.title)}" aria-label="${esc(w.title)} · 나중에 볼 책">${imgOr(w.cover, w.title, "cover")}<span class="wish-badge" aria-hidden="true"></span></li>`).join("");
+    let wm = $("moreWish");
+    if (!wm) {
+      wm = document.createElement("button"); wm.type = "button"; wm.id = "moreWish"; wm.className = "shelf-more side";
+      $("shelfWish").before(wm);
+      wm.addEventListener("click", () => { wishOpen = !wishOpen; render(); });
+    }
+    wm.hidden = mine.length <= shelfShow();
+    wm.textContent = wishOpen ? "접기 ‹" : "더 보기 ›";
+    $("shelfWish").innerHTML = (wishOpen ? mine : mine.slice(0, shelfShow())).map((w) => `<li data-w="${esc(w.id)}" tabindex="0" role="button" title="${esc(w.title)}" aria-label="${esc(w.title)} · 나중에 볼 책">${imgOr(w.cover, w.title, "cover")}<span class="wish-badge" aria-hidden="true"></span></li>`).join("");
   }
   for (const [key, suffix] of [["ko", "Ko"], ["en", "En"], ["focus", "Fo"]]) {
     const all = sortByLastDay(list.filter((r) => shelfOf(r) === key));
     const items = all.filter((r) => !isImp(r)), imp = all.filter(isImp);
-    // 칸마다 두 줄(8권)만 먼저 보여 주고 나머지는 「더 보기」로
+    // 칸마다 한 줄만 먼저 보여 주고 나머지는 「더 보기」(칸 제목 오른쪽)로
     shelfItems[key] = items; shelfItems[key + IMP] = imp;
     $("shelf" + suffix).innerHTML = items.slice(0, shelfShow()).map(cardHtml).join("");
     let more = $("more" + suffix);
     if (!more) {
-      more = document.createElement("button"); more.type = "button"; more.id = "more" + suffix; more.className = "shelf-more";
-      $("shelf" + suffix).after(more);
+      more = document.createElement("button"); more.type = "button"; more.id = "more" + suffix; more.className = "shelf-more side";
+      $("shelf" + suffix).before(more);
       more.addEventListener("click", () => openShelfPage(key));
     }
     more.hidden = items.length <= shelfShow();
-    more.textContent = `더 보기 (${items.length - shelfShow()}권) ›`;
+    more.textContent = "더 보기 ›";
     let impB = $("imp" + suffix);
     if (!impB) {
       impB = document.createElement("button"); impB.type = "button"; impB.id = "imp" + suffix; impB.className = "shelf-more shelf-imp";
-      more.after(impB);
+      $("shelf" + suffix).after(impB);
       impB.addEventListener("click", () => openShelfPage(key + IMP));
     }
     impB.hidden = !imp.length;
@@ -5108,8 +5117,19 @@ async function renderHomeFeed() {
     const f = await sync.homeFeed(10, 60, 1);
     hrAll = f?.notes || []; paintHr();
   } catch { $("hrWrap").hidden = true; }
-  paintH5();
+  paintH5(); paintMoms();
 }
+// v295: 엄마책장 — 엄마들이 읽은 책을 순위 없이 다 (최근 읽은 순서, 옆으로 밀어 보기)
+let momList = [];
+async function paintMoms() {
+  try { momList = (await sync.homeMoms(60)).map((b) => ({ ...b, cover: olNoDefault(b.cover) })); } catch { momList = []; }
+  $("momWrap").hidden = !momList.length;
+  $("momRow").innerHTML = momList.map((b, i) => `<li><button type="button" data-k="${i}" title="${esc(b.title)}"><span class="h5-cv">${b.cover ? `<img src="${esc(b.cover)}" data-isbn="${esc(b.isbn || "")}" alt="" loading="lazy">` : `<em>${esc(b.title)}</em>`}</span><b>${esc(b.title)}</b>${b.n > 1 ? `<small>엄마 ${b.n}명</small>` : ""}</button></li>`).join("");
+}
+$("momRow").addEventListener("click", (e) => {
+  const k = e.target.closest("[data-k]"); if (!k) return;
+  const b = momList[Number(k.dataset.k)]; if (b) openBookInfo(b.isbn, b.title, auStr(b.authors), b.cover);
+});
 // v285: 요즘 별 다섯 개 인기책 — 한글책 / 영어책 탭 (고른 탭은 기억)
 const H5_KEY = "kbc-h5-lang", h5Cache = {};
 let h5Lang = (() => { try { return localStorage.getItem(H5_KEY) === "en" ? "en" : "ko"; } catch { return "ko"; } })();
@@ -7356,7 +7376,7 @@ async function paintAdmPick() {
   try {
     const st = await sync.adminPickStats(admPickDays);
     box.hidden = false;
-    box.innerHTML = `<details><summary>📚 책 고르기 · 최근 ${admPickDays}일 <b>${st.users}명</b>이 ${st.opens}번 열었어요</summary>
+    box.innerHTML = `<details><summary>📚 책방 서랍 · 최근 ${admPickDays}일 <b>${st.users}명</b>이 ${st.opens}번 열었어요</summary>
       <div class="aw-days">${[7, 30].map((d) => `<button type="button" data-pkd="${d}" aria-pressed="${d === admPickDays}">${d}일</button>`).join("")}</div>
       ${st.items.length ? `<table class="kg-tb"><thead><tr><th>누른 목록</th><th>횟수</th><th>회원</th></tr></thead><tbody>${st.items.map((x) => `<tr><td>${esc(PICK_KO[x.item] || x.item)}</td><td>${x.n}번</td><td>${x.u}명</td></tr>`).join("")}</tbody></table>` : `<p class="muted">아직 기록이 없어요. 오늘부터 쌓여요.</p>`}
       ${st.who.length ? `<p class="aw-h">많이 들어온 회원</p><ol class="aw-l">${st.who.map((x) => `<li>${esc(x.nick)} <small>${x.n}번</small></li>`).join("")}</ol>` : ""}

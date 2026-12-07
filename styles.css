@@ -1990,13 +1990,13 @@ body.peek .ed-pill.own { display: none !important; }
   .post-list.pv-photo { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
   .plr-w { width: 130px; }
   .plr-d { width: 60px; }
-  .port-wrap { grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); }
+  .port-wrap { grid-template-columns: minmax(0, 40fr) minmax(0, 60fr); } /* v295: 달력 10% 작게 (45:55 → 40:60) */
   .port-cal { padding: 16px 14px 18px; }
   .port-cal .cal-head b { font-size: 19px; }
   .port-cal .cal-nav { width: 32px; height: 32px; font-size: 18px; }
   .port-cal .cal-week span { font-size: 13.5px; padding: 2px 0 8px; }
   .port-cal .cal-grid { row-gap: 6px; column-gap: 5px; }
-  .port-cal .cal-grid button { min-height: 70px; font-size: 14px; padding: 7px 0 5px; gap: 4px; border-radius: 12px; }
+  .port-cal .cal-grid button { min-height: 63px; font-size: 14px; padding: 7px 0 5px; gap: 4px; border-radius: 12px; }
   .port-cal .cal-grid .ig { grid-template-columns: repeat(3, 14px); }
   .port-cal .cal-grid .ig .ico { width: 14px; height: 14px; }
   .port-cal .cal-legend { font-size: 14px; margin-top: 12px; }
@@ -3324,3 +3324,33 @@ a.ulink:hover { text-decoration-color: currentColor; }
 .nb-cmore { display: block; margin: 8px auto 0; }
 .nb-imp-n { font-size: 13px; margin: 6px 0 0; }
 .nb-ipg { margin-top: 10px; } /* v290: 잠수네 목록 쪽 번호 */
+
+/* v295: 그날 기록 창 — 카테고리를 작게 붙여서(휴대폰 5칸, 컴퓨터 한 줄), 위에도 닫기 ✕, 스크롤은 창 하나만 */
+#dayDialog .sheet { position: relative; }
+#dayDialog .day-x { position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; font-size: 15px; z-index: 1; }
+#dayDialog .day-title { padding-right: 44px; }
+#dayDialog .cats { grid-template-columns: repeat(5, 1fr); gap: 10px 2px; }
+#dayDialog .cats button { gap: 4px; font-size: 12px; letter-spacing: -.3px; white-space: nowrap; min-width: 0; }
+#dayDialog .cats .ic { width: 46px; height: 46px; border-radius: 15px; }
+#dayDialog .cats .ic .ico { width: 23px; height: 23px; }
+#dayDialog .cats .cnt { top: -3px; left: 50%; right: auto; margin-left: 12px; min-width: 17px; width: auto; height: 17px; padding: 0 4px; border-radius: 999px; font-size: 10px; line-height: 17px; text-align: center; }
+#dayDialog .day-list { max-height: none; overflow: visible; }
+#dayDialog { overflow-y: auto; overscroll-behavior: contain; }
+@media (min-width: 900px) {
+  #dayDialog .cats { display: flex; flex-wrap: wrap; gap: 10px 2px; }
+  #dayDialog .cats button { width: 66px; flex: none; }
+}
+
+/* v295: 홈 내 책장 — 칸마다 한 줄 (휴대폰 5권 · 컴퓨터 12권), 「더 보기」는 칸 제목 오른쪽 */
+.tab[data-tab="home"] .shelf { grid-template-columns: repeat(5, 1fr); }
+.shelf-sec { position: relative; }
+.shelf-sec > .shelf-more.side { position: absolute; top: 3px; right: 0; width: auto; margin: 0; padding: 4px 2px 4px 10px; background: none; box-shadow: none; color: var(--forest); font-size: 14px; }
+@media (min-width: 900px) {
+  main .tab[data-tab="home"] .shelf { grid-template-columns: repeat(12, 1fr); }
+}
+
+/* v295: 엄마책장 — 순위 없이 옆으로 밀어 보기 (컴퓨터도 8권 넘으면 옆으로) */
+@media (min-width: 900px) {
+  .mom-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 84px) / 8); overflow-x: auto; padding-bottom: 6px; }
+}
+.mom-row { align-items: start; }
