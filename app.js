@@ -5331,8 +5331,8 @@ function kidShelfHtml(st, kl, kid, n = KID_ROW) {
   if (!kid) return "";
   const recs = kidRecs(st, kl, kid);
   const row = (key) => {
-    const items = recs.filter((r) => shelfOf(r) === key).sort(byLastDay);
-    return items.length ? `<p class="kb-lab">${SHELVES[key]} <small>${items.length}</small></p><div class="kb-row">${items.slice(0, n).map((r) =>
+    const all = recs.filter((r) => shelfOf(r) === key), items = sortByLastDay(all.filter((r) => !isImp(r))); // v289: 표지 줄에는 바코드로 찍은 책만
+    return all.length ? `<p class="kb-lab">${SHELVES[key]} <small>${all.length.toLocaleString()}</small></p><div class="kb-row">${items.slice(0, n).map((r) =>
       `<button type="button" class="kb-tile" data-act="kbook" data-r="${esc(r.id)}" title="${esc(r.title)}">${imgOr(r.cover, r.title, "kb-cv", r.isbn, r.authors)}</button>`).join("")}</div>` : "";
   };
   const body = row("ko") + row("en");
@@ -5343,7 +5343,7 @@ const BOOKS_IC = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="curre
 // v247: 남의 집 책장 칸 — 요즘 모습(부드러운 한 줄) · 요즘 읽은 책(한줄평은 접어서) · 한글책/영어책 책장
 function nbShelfPane(st, kl, kid) {
   if (!kid) return "";
-  const recs = kidRecs(st, kl, kid).filter((r) => r.sessions?.length).sort(byLastDay);
+  const recs = sortByLastDay(kidRecs(st, kl, kid).filter((r) => r.sessions?.length));
   const jn = (st.data?.journal || []).filter((j) => (j.kid || kl[0]?.id) === kid && j.cat !== "secret");
   const since = localDay(new Date(Date.now() - 13 * 86400000)), days = new Set();
   for (const r of recs) for (const x of r.sessions) if (x.day >= since) days.add(x.day);
@@ -5355,9 +5355,21 @@ function nbShelfPane(st, kl, kid) {
   const recent = [];
   const notes = recs.filter((r) => String(r.note || "").trim()).slice(0, 8);
   const all = !!st.kall;
+  // v289: 책이 수천 권인 집에서 「책장 전체 보기」를 누르면 표지를 한꺼번에 다 그려 멈췄어요
+  // → 표지는 바코드로 찍은 책만 48권씩 「표지 더 보기」, 잠수네에서 옮긴 기록은 글자 목록으로 50줄부터 100줄씩 「더 보기」
+  const lim = st.klim || (st.klim = {});
   const shelf = (key) => {
     const items = recs.filter((r) => (key === "fo" ? isFo(r) : !isFo(r) && shelfOf(r) === key));
-    return items.length ? `<section class="nb-sec"><h4 class="shelf-title ${key}">${key === "ko" ? "한글책" : key === "en" ? "영어책" : "집중듣기"} <small>${items.length}</small></h4><div class="nb-grid">${(all ? items : items.slice(0, 8)).map(tile).join("")}</div></section>` : "";
+    if (!items.length) return "";
+    const cards = items.filter((r) => !isImp(r)), imp = items.filter(isImp);
+    const cn = all ? lim["c" + key] || 48 : 8, inN = lim["i" + key] || 50;
+    const impRow = (r) => { const d = lastDay(r) || ""; return `<li><button type="button" data-act="kview" data-k="${esc(kid)}" data-r="${esc(r.id)}"><b>${esc(r.title)}</b><small>${d ? `${d.slice(0, 4)}.${Number(d.slice(5, 7))}` : ""}${timesRead(r) > 1 ? ` · ${timesRead(r)}번` : ""}</small></button></li>`; };
+    return `<section class="nb-sec"><h4 class="shelf-title ${key}">${key === "ko" ? "한글책" : key === "en" ? "영어책" : "집중듣기"} <small>${items.length.toLocaleString()}</small></h4>`
+      + (cards.length ? `<div class="nb-grid">${cards.slice(0, cn).map(tile).join("")}</div>` : "")
+      + (all && cards.length > cn ? `<button type="button" class="link-btn nb-cmore" data-act="kmore" data-m="c${key}">표지 더 보기 (${(cards.length - cn).toLocaleString()}권) ›</button>` : "")
+      + (all && imp.length ? `<div class="nb-imp"><p class="nb-imp-h">☰ 잠수네에서 옮긴 기록 <small>${imp.length.toLocaleString()}권</small></p><ol>${imp.slice(0, inN).map(impRow).join("")}</ol>${imp.length > inN ? `<button type="button" class="link-btn nb-cmore" data-act="kmore" data-m="i${key}">더 보기 (${(imp.length - inN).toLocaleString()}권) ›</button>` : ""}</div>` : "")
+      + (!all && !cards.length && imp.length ? `<p class="muted nb-imp-n">잠수네에서 옮긴 기록 ${imp.length.toLocaleString()}권 · 아래 「책장 전체 보기」에서 목록으로 볼 수 있어요</p>` : "")
+      + `</section>`;
   };
   // v255: 그 집 아이 스탬프 (한글책·영어책 지금 판 + 다 자란 과수원 친구 수)
   const stc = (sh) => {
@@ -5718,6 +5730,10 @@ async function blogAct(e, st, root) {
     sheetAr("", r.title, r.authors || "", r.ar);
     setImg($("sCover"), r.cover || ""); $("scanSheet").showModal();
     paintRates("", r.title);
+  }
+  else if (a === "kmore") { // v289: 그 집 책장 표지·잠수네 목록 조금씩 더
+    const m = b.dataset.m, lim = st.klim || (st.klim = {}); lim[m] = (lim[m] || (m[0] === "c" ? 48 : 50)) + (m[0] === "c" ? 48 : 100);
+    const y = (root.closest("dialog") || document.scrollingElement).scrollTop; paintBlog(root, st); (root.closest("dialog") || document.scrollingElement).scrollTop = y;
   }
   else if (a === "kid") { // v255: 책장 전체 보기도 그 집 화면 안에서 펼쳐요 (노란 띠 구경 화면으로 안 넘어감)
     if (!st.data) { toast("지금은 볼 수 없는 책장이에요 (나만 보기로 바뀌었을 수 있어요)", 3500); return; }
