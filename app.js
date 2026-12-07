@@ -64,7 +64,7 @@ async function paintSAvg(isbn, title) {
   el.innerHTML = avgLine(d);
 }
 // 책 정보 창 (v243): 웬디북처럼 항목별 줄 — AR(+뉴) · 수준 · 분야 · 연령 · 주제 · 교(학년)
-let sInfoArgs = null, sInfoT = 0;
+let sInfoArgs = null, sInfoT = 0, sLex = null; // sLex: 스캔한 책의 렉사일 { isbn, title, lex, can, ref } (v293)
 const sInfoLater = () => { clearTimeout(sInfoT); sInfoT = setTimeout(paintSInfo, 30); };
 // AR 적기 (v243): 항목 줄 그 자리에서 "[ 2.6 ] 저장 취소"로 바뀌어요. 저장은 원래 AR 저장 길(arEditWire)로
 function arInline(e, p, repaint) {
@@ -114,8 +114,14 @@ function paintSInfo(force) {
   const arB = $("sArB"), has = !$("sAr").hidden && !arB.hidden;
   const nu = $("sUs").hidden ? "" : `<button type="button" class="bi-nu" data-us aria-label="미국 학교 추천 · 뉴베리">${$("sUs").querySelector("svg, .us-pair")?.outerHTML || ""}</button>`;
   // v292: 스캔 화면에도 렉사일 줄 (미국 학교 추천 목록 참고값이 있으면 그 값, 없으면 "미정 · 렉사일 찾기")
-  let lref = null; try { const i = usHit(x.isbn, x.title, x.authors); if (i >= 0 && US_LEX[i] && US_LEX[i] !== "NP") lref = Number(US_LEX[i]); } catch { /* 목록 없음 */ }
-  const lex = { txt: lref != null ? lexTxt(lref) : "", ref: lref != null, edit: false };
+  // v293: 회원이 적은 값을 불러오고, 바코드 있는 책이면 여기서 바로 "적기"
+  if (!sLex || sLex.isbn !== (x.isbn || "") || sLex.title !== x.title) {
+    let lref = null; try { const i = usHit(x.isbn, x.title, x.authors); if (i >= 0 && US_LEX[i] && US_LEX[i] !== "NP") lref = Number(US_LEX[i]); } catch { /* 목록 없음 */ }
+    const c = sLex = { isbn: x.isbn || "", title: x.title, lex: lref, can: true, ref: lref != null };
+    if (c.isbn && !isKoTitle(x.title)) sync.bookLex(c.isbn).then((m) => { if (!m || sLex !== c || m.lex == null) return; Object.assign(c, { lex: m.lex, can: !!m.can, mine: !!m.mine, by: m.by || "", ref: false }); sInfoLater(); }).catch(() => {});
+  }
+  const lhas = sLex.lex != null;
+  const lex = { txt: lhas ? lexTxt(sLex.lex) : "", ref: !!sLex.ref && lhas, edit: !!sLex.isbn && !!sync.myId() && !PEEK && (!lhas || sLex.can || sLex.ref) };
   el.innerHTML = infoRowsHtml(x, { show: !$("sAr").hidden, has, val: arB.textContent.replace(/^AR\s*/, ""), nu, find: $("sArFind").getAttribute("href") || "", lex, put: !!x.isbn && !!sync.myId(), again: () => { if (sInfoArgs === x) sInfoLater(); } });
   el.hidden = !el.innerHTML;
 }
@@ -811,18 +817,19 @@ function arEditWire(p, onSaved) {
   inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); save(); } });
 }
 // ---------- v282: 렉사일 적기 — 책 정보 칸의 AR 줄 바로 아래 한 줄 (AR 적기와 같은 모양) ----------
-function lexInline(e) {
+// v293: 스캔 책 정보 창에서도 씀 — cur(지금 책의 렉사일 상태), repaint(다시 그리기)를 넘겨요
+function lexInline(e, cur = () => lexCur, repaint = () => paintBpInfo(true)) {
   const t = e.target;
   if (t.closest("[data-lexfind]")) return true; // 제목 복사는 아래 lexCopy (누르는 순간 바로)
   if (t.closest("[data-lexno]")) {
-    const dd = t.closest("dd"), cur = lexCur?.lex != null && !lexCur.ref ? lexTxt(lexCur.lex).replace(/L$/, "") : "";
-    dd.innerHTML = `<span class="bi-edit"><input class="bi-in" inputmode="text" maxlength="7" placeholder="예: 680" aria-label="렉사일" value="${esc(cur)}" /><b class="lex-l">L</b><button type="button" class="bi-save" data-lexsave>저장</button><button type="button" class="bi-put" data-lexcancel>취소</button></span>`;
+    const c = cur(), dd = t.closest("dd"), v = c?.lex != null && !c.ref ? lexTxt(c.lex).replace(/L$/, "") : "";
+    dd.innerHTML = `<span class="bi-edit"><input class="bi-in" inputmode="text" maxlength="7" placeholder="예: 680" aria-label="렉사일" value="${esc(v)}" /><b class="lex-l">L</b><button type="button" class="bi-save" data-lexsave>저장</button><button type="button" class="bi-put" data-lexcancel>취소</button></span>`;
     const inp = dd.querySelector(".bi-in"); inp.focus();
     inp.addEventListener("keydown", (k) => { if (k.key === "Enter") { k.preventDefault(); dd.querySelector("[data-lexsave]").click(); } });
     return true;
   }
-  if (t.closest("[data-lexsave]")) { $("bpLexIn").value = t.closest("dd").querySelector(".bi-in").value; lexSave().then(() => paintBpInfo(true)); return true; }
-  if (t.closest("[data-lexcancel]")) { paintBpInfo(true); return true; }
+  if (t.closest("[data-lexsave]")) { lexSaveTo(cur(), t.closest("dd").querySelector(".bi-in").value).then((ok) => { if (ok && cur() === lexCur) { $("bpLexForm").hidden = true; lexShow(); } repaint(); }); return true; }
+  if (t.closest("[data-lexcancel]")) { repaint(); return true; }
   return false;
 }
 // 처음 적은 회원 · 관리자만 고쳐요. 회원이 적은 값이 없으면 미국 학교 추천 목록의 값을 참고로 보여 줘요
@@ -868,15 +875,23 @@ $("lexGoOpen").addEventListener("click", () => setTimeout(() => $("lexGo").close
 $("lexGoX").addEventListener("click", () => $("lexGo").close());
 $("bpLexFind").addEventListener("click", (e) => { e.preventDefault(); lexGoOpen(); });
 document.addEventListener("click", (e) => { const a = e.target.closest?.("a[data-lexfind]"); if (a) { e.preventDefault(); lexGoOpen(a.dataset.t || undefined); } }, true);
+// 렉사일 저장 (책 페이지·스캔 책 정보 창 같이 씀). 저장되면 true
+async function lexSaveTo(c, raw) {
+  if (!c?.isbn) { toast("바코드(ISBN)가 있는 책만 렉사일을 적을 수 있어요"); return false; }
+  const n = lexNum(raw);
+  if (n == null) { toast("렉사일은 숫자로 적어 주세요 (예: 680, BR100)"); return false; }
+  let st; try { st = await sync.setBookLex(c.isbn, n); } catch { toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요"); return false; }
+  if (st === "locked") { toast("이 책은 다른 회원이 먼저 렉사일을 적어 두었어요"); c.can = false; if (c === lexCur) { $("bpLexForm").hidden = true; lexPaint(true, c.title, ""); } return false; }
+  if (st !== "ok" && st !== "same") { toast("저장하지 못했어요"); return false; }
+  Object.assign(c, { lex: n, can: true, mine: true, by: sync.myNick() || "", ref: false });
+  toast(`렉사일 ${lexTxt(n)}로 저장했어요`);
+  if (bpNow?.isbn === c.isbn && c !== lexCur && lexCur?.isbn === c.isbn) { Object.assign(lexCur, { lex: n, can: true, mine: true, by: c.by, ref: false }); lexShow(); }
+  return true;
+}
 async function lexSave() {
   const c = lexCur; if (!c?.isbn) return;
-  const n = lexNum($("bpLexIn").value);
-  if (n == null) { toast("렉사일은 숫자로 적어 주세요 (예: 680, BR100)"); $("bpLexIn").focus(); return; }
-  let st; try { st = await sync.setBookLex(c.isbn, n); } catch { toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요"); return; }
-  if (st === "locked") { toast("이 책은 다른 회원이 먼저 렉사일을 적어 두었어요"); $("bpLexForm").hidden = true; lexPaint(true, c.title, ""); return; }
-  if (st !== "ok" && st !== "same") { toast("저장하지 못했어요"); return; }
-  Object.assign(c, { lex: n, can: true, mine: true, by: sync.myNick() || "", ref: false });
-  $("bpLexForm").hidden = true; lexShow(); toast(`렉사일 ${lexTxt(n)}로 저장했어요`);
+  if (lexNum($("bpLexIn").value) == null) { toast("렉사일은 숫자로 적어 주세요 (예: 680, BR100)"); $("bpLexIn").focus(); return; }
+  if (await lexSaveTo(c, $("bpLexIn").value)) { $("bpLexForm").hidden = true; lexShow(); }
 }
 $("bpLexOk").addEventListener("click", lexSave);
 $("bpLexIn").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); lexSave(); } });
@@ -927,6 +942,7 @@ $("scanSheet").addEventListener("close", () => { sAvgKey = ""; });
 { const mo = new MutationObserver(sInfoLater); for (const id of ["sAr", "sArB", "sUs"]) mo.observe($(id), { attributes: true, attributeFilter: ["hidden"], childList: true, characterData: true, subtree: true }); }
 $("sInfo").addEventListener("click", (e) => {
   if (arInline(e, "s", () => paintSInfo(true))) return;
+  if (lexInline(e, () => sLex, () => paintSInfo(true))) return; // v293
   if (e.target.closest("[data-us]")) $("sUs").click();
 });
 arEditWire("s");
