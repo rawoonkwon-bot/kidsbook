@@ -967,6 +967,13 @@ export async function readingKings(sy, t0, t1) {
 }
 
 // 관리자: 회원 최근 활동 (최근 N일) · 한 회원의 최근 활동 10개
+// v286: 회원별 아이 학년 (어른 제외, 학년은 해마다 저절로 올라감)
+export async function adminKidGrades() {
+  const c = await client();
+  const { data, error } = await c.rpc("admin_kid_grades");
+  if (error) throw error;
+  return data || [];
+}
 export async function adminActivity(days = 7) {
   const c = await client();
   const { data, error } = await c.rpc("admin_activity", { p_days: days });

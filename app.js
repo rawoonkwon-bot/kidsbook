@@ -7184,9 +7184,10 @@ async function openAdmin() {
   $("admList").innerHTML = `<li class="muted">불러오는 중…</li>`; $("admTiles").innerHTML = ""; $("admRep").hidden = true;
   if (!$("adminPage").open) $("adminPage").showModal();
   try {
-    const [ms, reps, acts] = await Promise.all([sync.adminMembers(), sync.adminReports(), sync.adminActivity(7).catch(() => [])]);
-    const am = new Map(acts.map((a) => [a.user_id, a]));
-    admMembers = ms.map((m) => ({ ...m, act: am.get(m.user_id) || null }));
+    const [ms, reps, acts, kg] = await Promise.all([sync.adminMembers(), sync.adminReports(), sync.adminActivity(7).catch(() => []), sync.adminKidGrades().catch(() => [])]);
+    const am = new Map(acts.map((a) => [a.user_id, a])), gm = new Map(kg.map((g) => [g.user_id, g.grades || []]));
+    admMembers = ms.map((m) => ({ ...m, act: am.get(m.user_id) || null, grades: gm.get(m.user_id) || [] }));
+    paintAdmKids();
     paintAdmAct();
     const now = Date.now();
     const tiles = [[ms.length, "전체 회원"], [ms.filter((m) => now - Date.parse(m.joined) < 7 * DAY).length, "이번 주 가입"], [ms.filter((m) => m.last_record && now - Date.parse(m.last_record) < 7 * DAY).length, "이번 주 기록"]];
@@ -7198,6 +7199,19 @@ async function openAdmin() {
     paintArReq();
     paintAdmWs();
   } catch { $("admList").innerHTML = `<li class="muted">불러오지 못했어요. 관리자만 볼 수 있어요.</li>`; }
+}
+// v286: 자녀 학년 — 회원 줄에 "아이 2명 (초3·7세)", 위에 학년별 통계
+const kidsTxt = (m) => `${m.kids}명${m.grades?.length ? ` ${m.grades.map((g) => `<i class="kg-chip${g === "졸업" ? " adult" : ""}">${esc(g === "?" ? "학년 모름" : g === "졸업" ? "어른?" : g)}</i>`).join("")}` : ""}`;
+const KG_BAND = [["유아", (g) => /세$/.test(g)], ["초1~2", (g) => g === "초1" || g === "초2"], ["초3~4", (g) => g === "초3" || g === "초4"], ["초5~6", (g) => g === "초5" || g === "초6"], ["중학생", (g) => g[0] === "중"], ["고등학생", (g) => g[0] === "고"]];
+function paintAdmKids() {
+  const box = $("admKids"), cnt = new Map(); let all = 0;
+  for (const m of admMembers) for (const g of m.grades || []) if (g !== "졸업") { cnt.set(g, (cnt.get(g) || 0) + 1); all++; }
+  box.hidden = !all; if (!all) return;
+  const homes = admMembers.filter((m) => m.grades?.some((g) => g !== "졸업")).length; // "졸업"은 예전에 엄마를 아이 칸에 넣은 경우라 통계에서 빼요
+  const bands = KG_BAND.map(([t, f]) => [t, [...cnt].filter(([g]) => f(g)).reduce((n, [, v]) => n + v, 0)]).filter(([, n]) => n);
+  box.innerHTML = `<details><summary>👧 자녀 학년 · 아이 <b>${all}명</b> <small>(${homes}집)</small></summary>
+    <div class="adm-tiles kg-t">${bands.map(([t, n]) => `<div><b>${n}</b><small>${t} · ${Math.round((n / all) * 100)}%</small></div>`).join("")}</div>
+  </details>`;
 }
 // 연산 프린트 사용 (v278)
 let admWsDays = 7;
@@ -7269,7 +7283,7 @@ function paintAdmList() {
     const tags = [m.user_id === sync.myId() ? `<i class="tag adm">관리자</i>` : "", now - Date.parse(m.joined) < 7 * DAY ? `<i class="tag new">새 회원</i>` : "",
       now - (tm(m.last_record) || tm(m.joined)) > 14 * DAY ? `<i class="tag idle">2주 넘게 쉼</i>` : "", m.banned ? `<i class="tag ban">글쓰기 막힘</i>` : ""].join("");
     return `<li><button type="button" class="adm-row" data-u="${esc(m.user_id)}">${avatar(m.nick || "?", null, "av")}
-      <span class="am"><span><b>${esc(m.nick || "(별명 없음)")}</b>${tags}</span><small>${esc(maskEmail(m.email))}${viaTag(m)} · 가입 ${admDay(m.joined)} · 아이 ${m.kids}명${m.writings ? ` · 글 ${m.writings}` : ""}</small>${m.act ? actChips(m.act) : ""}</span>
+      <span class="am"><span><b>${esc(m.nick || "(별명 없음)")}</b>${tags}</span><small>${esc(maskEmail(m.email))}${viaTag(m)} · 가입 ${admDay(m.joined)} · 아이 ${kidsTxt(m)}${m.writings ? ` · 글 ${m.writings}` : ""}</small>${m.act ? actChips(m.act) : ""}</span>
       <span class="ar">${m.books}권<em>${agoText(m.act?.last_at || m.last_record)}</em></span></button></li>`;
   }).join("") || `<li class="muted">찾는 회원이 없어요</li>`;
 }
@@ -7315,7 +7329,7 @@ async function openAdmUser(uid) {
   const m = admUser, me = uid === sync.myId();
   $("auHead").innerHTML = `${avatar(m.nick || "?", null, "av")}<div><b>${esc(m.nick || "(별명 없음)")}</b>${m.act ? actChips(m.act) : ""}<small>${esc(m.email || "")}${viaTag(m)}</small>
     <small>처음 가입: ${VIA_KO[m.signup_via] || "알 수 없음"} · 지금 로그인 방법: ${(({ k, e }) => [k && "카카오", e && "이메일"].filter(Boolean).join(", ") || "알 수 없음")(admVia(m))}</small>
-    <small>가입 ${admDay(m.joined)} · 마지막 로그인 ${admDay(m.last_sign_in)} · 아이 ${m.kids}명 · 책 ${m.books}권 · ${m.is_public ? "책장 공개" : `<i class="lk">${ico("lock")}</i>나만 보기`}</small></div>`;
+    <small>가입 ${admDay(m.joined)} · 마지막 로그인 ${admDay(m.last_sign_in)} · 아이 ${kidsTxt(m)} · 책 ${m.books}권 · ${m.is_public ? "책장 공개" : `<i class="lk">${ico("lock")}</i>나만 보기`}</small></div>`;
   $("auActs").innerHTML = [m.is_public ? `<button type="button" data-act="shelf">${ico("bookshelf")}책장 보기</button>` : "",
     me ? "" : `<button type="button" data-act="ban" class="${m.banned ? "on" : ""}">${ico("hand-stop")}${m.banned ? "글쓰기 막힘 · 풀기" : "글쓰기 막기"}</button>`,
     me ? "" : `<button type="button" data-act="wipe" class="del">${ico("trash")}쓴 글 전부 지우기</button>`,
