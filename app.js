@@ -5308,7 +5308,9 @@ function jinCats() {
     return { id: old?.id || `jin-${k.id}`, name: jinName(k), kid: k.id };
   });
   // 이미 생긴 엄마 진행글처럼 지금 아이와 안 맞는 칸은 보통 카테고리로 남겨서(글이 있으면 그대로) 직접 지우거나 이름을 바꿀 수 있게
-  const rest = stored.filter((c) => !used.has(c.id) && !(c.kid && mine.some((m) => m.kid === c.kid))).map((c) => ({ id: c.id, name: c.name }));
+  // v291: 예전에 저절로 생긴 엄마(어른) 진행글 칸("jin-어른id")은 이제 지워요 (지금까지 그 칸에 쓴 글은 없었어요)
+  const adultJin = new Set(kids.filter((k) => k.adult).flatMap((k) => [`jin-${k.id}`, jinName(k)]));
+  const rest = stored.filter((c) => !used.has(c.id) && !(c.kid && mine.some((m) => m.kid === c.kid)) && !(String(c.id).startsWith("jin-") && (adultJin.has(c.id) || adultJin.has(c.name) || (c.kid && kids.some((k) => k.adult && k.id === c.kid))))).map((c) => ({ id: c.id, name: c.name }));
   return [...mine, ...(stored.length ? rest : [{ id: "daily", name: "일상" }])];
 }
 // 바뀐 게 있으면 저장해 둠 (다른 회원도 카테고리 이름을 볼 수 있게)
