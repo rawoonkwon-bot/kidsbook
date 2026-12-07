@@ -3284,3 +3284,10 @@ img.cv-broken { background: var(--soft, #EDE6D6); }
 .lex-go .lg-copy .ico { width: 22px; height: 22px; padding: 0; margin: 0; background: none; border-radius: 0; box-shadow: none; }
 .lex-go .lg-copy.done { background: #DDE5D3; color: #1F3D27; border-color: #C5D6BC; }
 .lex-go .lg-open { width: 100%; text-decoration: none; display: flex; align-items: center; justify-content: center; }
+/* v285: 별 다섯 개 인기책 한글책·영어책 탭 */
+#h5Wrap .pop-head { gap: 8px; }
+#h5Wrap .pop-head .h5-sub { font-weight: 400; margin-left: 4px; }
+.h5-tabs { display: inline-flex; flex: none; background: #EEE8DC; border-radius: 999px; padding: 3px; margin-bottom: 10px; }
+.h5-tabs button { border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: #7A7264; padding: 5px 12px; border-radius: 999px; cursor: pointer; }
+.h5-tabs button.on { background: #fff; color: #1F3D27; box-shadow: 0 1px 3px rgba(60, 50, 30, .15); }
+.h5-row .h5-none { grid-column: 1 / -1; color: var(--muted); font-size: 13px; padding: 14px 0; }

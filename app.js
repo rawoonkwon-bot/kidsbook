@@ -2222,11 +2222,11 @@ function decorate(c) {
   if (c.kind === "focus") d.hybrid = true;
   if (c.kind === "time" || c.kind === "focus") {
     const listen = c.key === "listen" || c.key === "focus";
-    Object.assign(d, { what: listen ? "무엇을 들었나요?" : "무엇을 했나요?", whatPh: PH[c.key] || "예: 오늘 한 것", amount: "얼마나 했나요?", unit: "분" });
+    Object.assign(d, { what: listen ? "무엇을 들었나요?" : "무엇을 했나요?", whatPh: PH[c.key] || "예: 오늘 한 것", amount: listen ? "얼마나 들었나요?" : "얼마나 했나요?", unit: "분" });
   }
-  // 한글책·영어책·흘려듣기: 그날 전체 시간은 포트폴리오 제목 줄에서 바로 적음 (흘려듣기 창에는 시간 칸 없음)
-  if (c.kind === "book" || c.key === "listen") d.tot = true;
-  if (c.key === "listen") d.amount = null;
+  // 한글책·영어책: 그날 전체 시간은 포트폴리오 제목 줄에서 바로 적음
+  // v285: 흘려듣기는 집중듣기처럼 영상마다 시간을 적어요 (제목 줄 전체 시간 칸 없앰. 예전에 적은 전체 시간은 줄로 그대로 보여요)
+  if (c.kind === "book") d.tot = true;
   if (c.kind === "note") Object.assign(d, { text: c.key === "memo" ? "메모 · 일기" : c.key === "secret" ? "나만 보는 비밀 메모" : "내용", textPh: c.key === "secret" ? "여기 쓴 글과 사진은 나만 볼 수 있어요. 친구들은 책장을 구경해도 못 봐요." : "오늘 있었던 일, 느낀 점, 칭찬할 점을 일기처럼 자유롭게 적어요" });
   return d;
 }
@@ -2475,7 +2475,7 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
         // 박스 제목에 종류 이름·아이콘이 있으니, 기록에는 내용만
         const mins = j.minutes ? fmtMin(j.minutes) : "";
         const note = c.kind === "note" && !j.what;
-        const main = j.total ? `전체 읽은 시간 ${mins}` : j.what || mins || c.name;
+        const main = j.total ? `${c.key === "listen" ? "전체 들은 시간" : "전체 읽은 시간"} ${mins}` : j.what || mins || c.name;
         const sub = j.total ? j.text || "" : j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
         rows += `<div class="day-item link" data-edit="${j.id}">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}
           <div class="grow">${note ? richHtml(j.text, j.photos || [], "ph-row", "dn-text") + docsHtml(j.files) : `<b>${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${j.photos?.length ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}`}</div>
@@ -2705,8 +2705,8 @@ document.addEventListener("click", async (e) => {
   b.disabled = false;
 }, true);
 function openEntry(cat, entry = null, total = false) {
-  const c = CAT[cat]; entryCat = cat; editEntry = entry; entryTotal = !!(c.book && (total || entry?.total));
-  $("eTitle").textContent = `${c.name}${entryTotal ? " 전체 읽은 시간" : c.book ? " 읽은 시간" : ""}${entry ? " 고치기" : ""} · ${prettyDay(entry?.day || openDayKey)}`;
+  const c = CAT[cat]; entryCat = cat; editEntry = entry; entryTotal = !!((c.book && total) || entry?.total); // 예전 흘려듣기 전체 시간 줄도 고칠 수 있게
+  $("eTitle").textContent = `${c.name}${entryTotal ? (c.book ? " 전체 읽은 시간" : " 전체 들은 시간") : c.book ? " 읽은 시간" : ""}${entry ? " 고치기" : ""} · ${prettyDay(entry?.day || openDayKey)}`;
   // 수학: 문제집을 검색해서 고르면 표지가 함께 남아요
   eCover = entry?.cover || "";
   // 흘려듣기: 영화·TV를 검색해서 고르면 포스터가 함께 남아요
@@ -2717,7 +2717,7 @@ function openEntry(cat, entry = null, total = false) {
   paintERecent(cat, !!eMode && !entry && !entryTotal, eMode === "media" ? "최근 본 영상" : "최근 푼 문제집");
   $("eWhatWrap").hidden = !c.what; $("eWhatLabel").textContent = c.what || ""; $("eWhat").placeholder = c.whatPh || ""; $("eWhat").value = "";
   $("eAmountWrap").hidden = !c.amount; $("eAmountLabel").textContent = (c.amount || "").replace("몇 분", "얼마나"); $("eUnit").textContent = c.unit || ""; $("eAmount").value = ""; $("eHour").value = "";
-  if (entryTotal) { $("eWhatWrap").hidden = true; $("eAmountLabel").textContent = `오늘 ${c.name}을 모두 얼마나 읽었나요?`; }
+  if (entryTotal) { $("eWhatWrap").hidden = true; $("eAmountWrap").hidden = false; $("eAmountLabel").textContent = `오늘 ${c.name}을 모두 얼마나 ${c.book ? "읽었나요" : "들었나요"}?`; }
   $("eTextWrap").hidden = false; $("eTextLabel").textContent = c.text || "한 줄 메모 (선택)"; $("eText").placeholder = c.textPh || ""; $("eText").value = "";
   $("eText").rows = c.kind === "note" ? 9 : c.text ? 5 : 2;
   eRich.photos().forEach((p) => p.file && URL.revokeObjectURL(p.url));
@@ -4997,16 +4997,36 @@ const imgOk = (u) => new Promise((res) => {
 });
 async function renderHomeFeed() {
   try {
-    const f = await sync.homeFeed(10, 60, 16);
+    const f = await sync.homeFeed(10, 60, 1);
     hrAll = f?.notes || []; paintHr();
-    // 표지가 실제로 있는 책만 (Open Library는 표지가 없으면 빈 그림을 주므로 default=false로 확인)
-    const cand = (f?.top || []).map((b) => ({ ...b, cover: olNoDefault(b.cover) }));
-    const oks = await Promise.all(cand.map((b) => imgOk(b.cover)));
-    h5Top = cand.filter((_, i) => oks[i]).slice(0, 8); // 폰은 4권이 보이고 옆으로 밀면 8위까지
-    $("h5Wrap").hidden = !h5Top.length;
-    $("h5Row").innerHTML = h5Top.map((b, i) => `<li><button type="button" data-k="${i}" title="${esc(b.title)}"><span class="h5-cv">${b.cover ? `<img src="${esc(b.cover)}" data-isbn="${esc(b.isbn || "")}" alt="" loading="lazy">` : `<em>${esc(b.title)}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(b.title)}</b><small>${b.n}명이 ★5</small></button></li>`).join("");
-  } catch { $("hrWrap").hidden = true; $("h5Wrap").hidden = true; }
+  } catch { $("hrWrap").hidden = true; }
+  paintH5();
 }
+// v285: 요즘 별 다섯 개 인기책 — 한글책 / 영어책 탭 (고른 탭은 기억)
+const H5_KEY = "kbc-h5-lang", h5Cache = {};
+let h5Lang = (() => { try { return localStorage.getItem(H5_KEY) === "en" ? "en" : "ko"; } catch { return "ko"; } })();
+async function h5Load(l) {
+  if (h5Cache[l]) return h5Cache[l];
+  // 표지가 실제로 있는 책만 (Open Library는 표지가 없으면 빈 그림을 주므로 default=false로 확인)
+  const cand = (await sync.homeTop5(l === "ko", 60, 16)).map((b) => ({ ...b, cover: olNoDefault(b.cover) }));
+  const oks = await Promise.all(cand.map((b) => imgOk(b.cover)));
+  return (h5Cache[l] = cand.filter((_, i) => oks[i]).slice(0, 8)); // 폰은 4권이 보이고 옆으로 밀면 8위까지
+}
+async function paintH5() {
+  const l = h5Lang;
+  [...$("h5Tabs").children].forEach((b) => { const on = b.dataset.l === l; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+  let list; try { list = await h5Load(l); } catch { list = null; }
+  if (l !== h5Lang) return;
+  if (list == null) { if (!h5Top.length) $("h5Wrap").hidden = true; return; }
+  h5Top = list; $("h5Wrap").hidden = false;
+  $("h5Row").innerHTML = h5Top.length ? h5Top.map((b, i) => `<li><button type="button" data-k="${i}" title="${esc(b.title)}"><span class="h5-cv">${b.cover ? `<img src="${esc(b.cover)}" data-isbn="${esc(b.isbn || "")}" alt="" loading="lazy">` : `<em>${esc(b.title)}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(b.title)}</b><small>${b.n}명이 ★5</small></button></li>`).join("")
+    : `<li class="h5-none">아직 ${l === "ko" ? "한글책" : "영어책"} 별 다섯 개가 없어요</li>`;
+}
+$("h5Tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-l]"); if (!b || b.dataset.l === h5Lang) return;
+  h5Lang = b.dataset.l; try { localStorage.setItem(H5_KEY, h5Lang); } catch { /* 기억 못 해도 괜찮아요 */ }
+  paintH5();
+});
 function paintHr() {
   const show = hrAll.slice(0, hrOpen ? 10 : 3);
   $("hrWrap").hidden = !show.length;
@@ -6148,7 +6168,7 @@ function foGather(kid, d0, d1) {
     }
     for (const [what, g] of byWhat) {
       if (seen.has(norm(what))) continue; seen.add(norm(what));
-      items.push({ day: g.day, it: { t: String(what).slice(0, 200), ...(g.c ? { c: g.c } : {}), ...(c.kind === "time" && c.key !== "listen" && g.m ? { m: fmtMin(g.m) } : {}) } });
+      items.push({ day: g.day, it: { t: String(what).slice(0, 200), ...(g.c ? { c: g.c } : {}), ...(c.kind === "time" && g.m ? { m: fmtMin(g.m) } : {}) } });
     }
     // 그날 전체 시간을 따로 적은 날은 그 시간을, 아니면 하나씩 적은 시간을 더함
     let mins = 0; for (const v of days.values()) mins += c.tot && v.tot != null ? v.tot : v.etc + (v.tot || 0);

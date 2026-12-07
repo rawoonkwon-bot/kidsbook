@@ -682,6 +682,14 @@ export async function bumpView(id) {
   return typeof data === "number" ? data : null;
 }
 // 홈: 방금 올라온 한줄평 + 요즘 별 다섯 개 인기책 (공개 책장만)
+// v285: 요즘 별 다섯 개 인기책 — 한글책(ko=true) / 영어책(ko=false) 따로, 표지 있는 책만
+export async function homeTop5(ko, days = 60, top = 12) {
+  if (!user) return [];
+  const c = await client();
+  const { data, error } = await c.rpc("home_top5", { p_days: days, p_ko: ko, p_top: top });
+  if (error) throw error;
+  return data || [];
+}
 export async function homeFeed(notes = 3, days = 60, top = 8) {
   if (!user) return null;
   const c = await client();
