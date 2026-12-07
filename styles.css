@@ -3354,3 +3354,10 @@ a.ulink:hover { text-decoration-color: currentColor; }
   .mom-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 84px) / 8); overflow-x: auto; padding-bottom: 6px; }
 }
 .mom-row { align-items: start; }
+
+/* v296: 방명록 하트 · 답글 칸(여러 줄) */
+.gb-heart { display: inline-flex; align-items: center; gap: 3px; border: 0; background: none; padding: 4px 6px; font: inherit; font-size: 15px; line-height: 1; color: var(--muted); cursor: pointer; }
+.gb-heart span { font-size: 12.5px; font-weight: 700; }
+.gb-heart.on { color: #E5484D; }
+.gb-rbox { align-items: flex-end; }
+.gb-rbox textarea { flex: 1; min-width: 0; border: 0; border-radius: 12px; background: var(--card); box-shadow: var(--inset); padding: 9px 12px; font: inherit; resize: vertical; min-height: 44px; }

@@ -289,7 +289,35 @@ async function reconcile() {
 
 // 앱 시작할 때: 로그인 확인 + 기록 맞추기
 // 돌려주는 값: { user } 또는 { user: null } 또는 { user: null, error: true }(인터넷 없음)
+// v296: 예전 주소에서 「새 주소로 가기」를 누르면 로그인을 그대로 넘겨요 (#kbcmove=…). 예전 주소의 로그인은 지움
+export async function moveTo(url) {
+  const base = String(url).replace(/#.*$/, "");
+  try { await withTimeout(flush(), 8000); } catch { /* 못 올린 기록은 계정에 남아 있지 않아도 이 기기에 그대로 */ }
+  if (!user) return base;
+  try {
+    const c = await client();
+    const { data } = await c.auth.getSession(); const s = data?.session;
+    if (!s?.access_token || !s?.refresh_token) return base;
+    try { c.auth.stopAutoRefresh?.(); } catch { /* 없어도 괜찮아요 */ }
+    // 같은 로그인을 두 주소가 번갈아 새로 고치면 둘 다 풀릴 수 있어서, 예전 주소 쪽 로그인 정보는 지워요 (서버의 로그인은 그대로)
+    for (const k of Object.keys(localStorage)) if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k);
+    return `${base}#kbcmove=${encodeURIComponent(btoa(JSON.stringify({ a: s.access_token, r: s.refresh_token })))}`;
+  } catch { return base; }
+}
+async function takeMove() {
+  const m = /[#&]kbcmove=([^&]+)/.exec(location.hash);
+  if (!m) return;
+  history.replaceState(null, "", location.pathname + location.search); // 주소창에서 바로 지움
+  try {
+    const t = JSON.parse(atob(decodeURIComponent(m[1])));
+    const c = await client();
+    const { data } = await c.auth.getSession();
+    if (data?.session) return; // 이미 로그인돼 있으면 그대로
+    await withTimeout(c.auth.setSession({ access_token: t.a, refresh_token: t.r }), 8000);
+  } catch { /* 못 받으면 보통처럼 로그인 화면 */ }
+}
 export async function boot() {
+  await takeMove();
   try {
     const c = await client();
     const { data } = await withTimeout(c.auth.getSession(), 6000);
@@ -493,6 +521,14 @@ export async function setBookAr(isbn, ar) {
   const { data, error } = await c.rpc("set_book_ar", { p_isbn: isbn, p_ar: ar });
   if (error) throw error;
   return data; // "ok" · "same" · "locked"(다른 회원이 처음 적은 값)
+}
+// v296: 제목(+지은이)으로 우리 책 목록에서 ISBN 찾기 (ISBN 없이 기록한 책의 AR·렉사일용)
+export async function findIsbn(title, author = "") {
+  if (!title) return null;
+  const c = await client();
+  const { data, error } = await c.rpc("book_isbn_find", { p_title: String(title).slice(0, 300), p_author: String(author || "").slice(0, 200) });
+  if (error) throw error;
+  return /^97[89]\d{10}$/.test(data || "") ? data : null;
 }
 // 렉사일 (v282): 한 권 값 · 적기
 export async function bookLex(isbn) {
@@ -958,6 +994,20 @@ export async function addGuest(owner, body, secret = false, parentId = null) {
   const c = await client();
   const { error } = await c.from("guestbook").insert({ owner, body, secret, parent_id: parentId });
   if (error) throw error;
+}
+// v296: 방명록 하트 — { 글 id: { n, mine } }
+export async function guestLikes(owner) {
+  if (!user) return {};
+  const c = await client();
+  const { data, error } = await c.rpc("guest_likes", { p_owner: owner });
+  if (error) throw error;
+  return Object.fromEntries((data || []).map((x) => [x.gb_id, { n: x.n, mine: !!x.mine }]));
+}
+export async function toggleGuestLike(id) {
+  const c = await client();
+  const { data, error } = await c.rpc("toggle_guest_like", { p_id: id });
+  if (error) throw error;
+  return data ? { n: data.n || 0, mine: !!data.mine } : null;
 }
 export async function deleteGuest(id) {
   const c = await client();

@@ -860,11 +860,12 @@ function lexShow() {
 function lexPaint(en, title, au) {
   $("bpLexRow").hidden = !en; $("bpLexForm").hidden = true;
   if (!en) { lexCur = null; $("bpLexCred").hidden = true; return; }
-  let ref = null; try { const i = usHit(bpNow.isbn, title, au); if (i >= 0 && US_LEX[i] && US_LEX[i] !== "NP") ref = Number(US_LEX[i]); } catch { /* 목록 없음 */ }
-  lexCur = { isbn: bpNow.isbn, title, lex: ref, can: true, ref: ref != null };
+  const xi = bpIsbn();
+  let ref = null; try { const i = usHit(xi, title, au); if (i >= 0 && US_LEX[i] && US_LEX[i] !== "NP") ref = Number(US_LEX[i]); } catch { /* 목록 없음 */ }
+  lexCur = { isbn: xi, title, lex: ref, can: true, ref: ref != null };
   lexShow();
-  if (!bpNow.isbn) return;
-  const want = bpNow.isbn;
+  if (!xi) return;
+  const want = xi;
   sync.bookLex(want).then((m) => { if (!m || lexCur?.isbn !== want) return; Object.assign(lexCur, { lex: m.lex, can: !!m.can, mine: !!m.mine, by: m.by || "", ref: false }); lexShow(); }).catch(() => {});
 }
 $("bpLexEd").addEventListener("click", () => { $("bpLexForm").hidden = false; $("bpLexEd").hidden = true; $("bpLexIn").value = lexCur?.lex != null && !lexCur.ref ? lexTxt(lexCur.lex).replace(/L$/, "") : ""; $("bpLexIn").focus(); });
@@ -1978,6 +1979,8 @@ $("certPage").addEventListener("close", () => document.body.classList.remove("pr
 // ---------- 책장에서 책 눌렀을 때 ----------
 // ---------- 책 페이지 (책 정보 · 별점 분포 · 한줄평 · 같은 시리즈 · 책 소개) ----------
 let bpNow = null;
+// v296: AR·렉사일에 쓰는 ISBN — ISBN 없이 기록한 책은 같은 책의 ISBN을 찾아서(bpNow.xIsbn) 써요. 내 기록은 그대로
+const bpIsbn = () => bpNow?.isbn || bpNow?.xIsbn || "";
 const bpAuthors = (a) => (Array.isArray(a) ? a.join(", ") : String(a || ""));
 function bpPaintHead() {
   const b0 = bpNow.book || {}, r = bpNow.peekRec;
@@ -1988,7 +1991,7 @@ function bpPaintHead() {
   $("bpTitle").textContent = title;
   const au = r?.authors || bpAuthors(b.authors) || bpNow.author, pages = r?.totalPages || b.pages, cat = b.category || r?.category;
   $("bpMeta").innerHTML = [au && `<span class="bp-au">${esc(au)}</span>`, [b.publisher || r?.publisher, pages && `${pages}쪽`, cat].filter(Boolean).map(esc).join(" · ")].filter(Boolean).join("<br>"); // v244: 작가 / 출판사 · 쪽수 · 분류
-  bpInfoArgs = { title, authors: au, isbn: bpNow.isbn, publisher: b.publisher || r?.publisher || "" };
+  bpInfoArgs = { title, authors: au, isbn: bpIsbn(), publisher: b.publisher || r?.publisher || "" };
   paintBft($("bpBft"), title, au); paintLv($("bpLv"), title, au); paintTwin($("bpTwin"), title, au);
   const ser = r?.series || b.series;
   $("bpSer").hidden = !ser;
@@ -2003,13 +2006,14 @@ function bpPaintHead() {
   const myAr = !PEEK && bpNow.isbn ? (recsOf(bpNow.isbn).read?.ar || recsOf(bpNow.isbn).fo?.ar) : null;
   const own = bpNow.ar ?? myAr ?? r?.ar ?? null, refV = own == null && en ? arRef(title, au) : null;
   const ar = own ?? refV ?? null;
-  $("bpArRow").hidden = !en; $("bpArEd").hidden = !bpNow.isbn || !$("bpArForm").hidden;
-  if (arCur.bp?.isbn !== bpNow.isbn) $("bpArCred").hidden = true;
-  arCur.bp = { isbn: bpNow.isbn, ar, ref: refV != null }; arBadge("bp", ar);
-  $("bpArFind").hidden = !en; if (en) $("bpArFind").href = arFindUrl(bpNow.isbn, title, au);
+  const xi = bpIsbn();
+  $("bpArRow").hidden = !en; $("bpArEd").hidden = !xi || !$("bpArForm").hidden;
+  if (arCur.bp?.isbn !== xi) $("bpArCred").hidden = true;
+  arCur.bp = { isbn: xi, ar, ref: refV != null }; arBadge("bp", ar);
+  $("bpArFind").hidden = !en; if (en) $("bpArFind").href = arFindUrl(xi, title, au);
   lexPaint(en, title, au);
   $("bpArRepF")?.remove();
-  if (en && bpNow.isbn) { arCredPaint("bp", bpNow.isbn, arMetaCache.get(bpNow.isbn)); arCredit("bp", bpNow.isbn); } else $("bpArCred").hidden = true;
+  if (en && xi) { arCredPaint("bp", xi, arMetaCache.get(xi)); arCredit("bp", xi); } else $("bpArCred").hidden = true;
   const desc = b.description || r?.description || "";
   $("bpDescBox").hidden = !desc; $("bpDesc").textContent = desc; $("bpDesc").classList.remove("open");
   if (!desc && en && bpNow.isbn) { const want = bpNow.isbn; enDesc(want, title).then((d) => { if (d && bpNow?.isbn === want && !$("bpDesc").textContent) { $("bpDesc").textContent = d; $("bpDescBox").hidden = false; } }); }
@@ -2036,6 +2040,29 @@ function paintBpInfo(force) {
   el.innerHTML = infoRowsHtml(x, { show: !$("bpArRow").hidden, has, val: $("bpAr").textContent.replace(/^AR\s*/, ""), nu, find: $("bpArFind").getAttribute("href") || "", lex: lexInfo(), put: !!x.isbn && !!sync.myId() && !has, again: () => { if (bpInfoArgs === x) bpInfoLater(); } }, lists.length ? [["목록", lists.join(" · ")]] : []);
   el.hidden = !el.innerHTML;
 }
+// v296: ISBN 없이 기록한 영어책(제목으로 넣은 책 등) — 같은 책의 ISBN을 찾아 AR·렉사일 보기·적기에 써요
+const tKey = (t) => String(t || "").toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, "").replace(/[^0-9a-z가-힣]/g, "");
+async function bpFindIsbn(tok) {
+  const t = bpNow?.title || "", au = bpNow?.author || "";
+  if (!t || t === "책 정보" || isKoTitle(t)) return;
+  let isbn = null;
+  try { isbn = await sync.findIsbn(t, au); } catch { isbn = null; }
+  if (!isbn) {
+    try {
+      const r = await fetch(`/api/search?q=${encodeURIComponent(t.replace(/\([^)]*\)|\[[^\]]*\]/g, " ").trim())}`);
+      const list = (r.ok ? (await r.json()).results || [] : []).filter((x) => /^97[89]\d{10}$/.test(x.isbn || ""));
+      const k = tKey(t), sn = ((au.split(/[,&]/)[0] || "").trim().split(/\s+/).pop() || "").toLowerCase();
+      const byAu = (x) => !sn || (x.authors || []).join(" ").toLowerCase().includes(sn);
+      const near = (x) => { const q = tKey(x.title); return q.length >= 8 && k.length >= 8 && (q.startsWith(k) || k.startsWith(q)); };
+      const hit = list.find((x) => tKey(x.title) === k && byAu(x)) || (sn ? list.find((x) => near(x) && byAu(x)) : null);
+      isbn = hit?.isbn || null;
+    } catch { isbn = null; }
+  }
+  if (!isbn || bpNow?.tok !== tok || bpNow.isbn) return;
+  bpNow.xIsbn = isbn;
+  bpPaintHead();
+  sync.bookAr(isbn).then((ar) => { if (bpNow?.tok === tok && ar != null) { bpNow.ar = ar; bpPaintHead(); } });
+}
 async function openBookPage(isbn, opts = {}) {
   const tok = {};
   bpNow = { isbn: isbn || "", title: opts.title || "", author: opts.author || "", cover: opts.cover || "", tok, order: "new", limit: 5,
@@ -2059,6 +2086,7 @@ async function openBookPage(isbn, opts = {}) {
   $("bpArForm").hidden = true;
   bpLoadRates();
   if (bpNow.isbn) sync.bookAr(bpNow.isbn).then((ar) => { if (bpNow?.tok === tok && ar != null) { bpNow.ar = ar; bpPaintHead(); } });
+  else bpFindIsbn(tok);
   if (bpNow.isbn) {
     const [res, fx] = await Promise.all([lookupBook(bpNow.isbn, { needDescription: true }).catch(() => null), PEEK ? null : sync.bookFix(bpNow.isbn).catch(() => null)]);
     if (bpNow?.tok !== tok) return;
@@ -5615,6 +5643,7 @@ function paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n) {
 // ---------- 방명록: 블로그 옆에 최근 글 2개 + 전체보기 ----------
 async function loadGuest(st) {
   try { st.gb = await sync.guestbook(st.uid); } catch { st.gb = st.gb || null; }
+  try { st.gbLikes = await sync.guestLikes(st.uid); } catch { st.gbLikes = st.gbLikes || {}; } // v296: 방명록 하트
   return st.gb;
 }
 function gbPreview(st, n = st.me ? 2 : 10) {
@@ -5635,12 +5664,16 @@ async function openGuest(st) {
 function paintGuest() {
   const st = gbNow; if (!st) return;
   if (!st.gb) { $("gbList").innerHTML = `<li class="muted">불러오는 중…</li>`; return; }
-  const me = sync.myId(), all = st.gb, top = all.filter((g) => !g.parent_id);
+  const me = sync.myId(), all = st.gb, top = all.filter((g) => !g.parent_id), lk = st.gbLikes || {};
+  // v296: 답글에도 답글 (주인과 첫 글 쓴 사람이 이어서 이야기) · 답글은 엔터로 줄 바꿈 · 글마다 하트
+  const topOf = (g) => (g.parent_id ? all.find((x) => x.id === g.parent_id) : g);
+  const canReply = (g) => { const t = topOf(g); return !!me && !!t && (st.me || t.user_id === me); };
+  const heart = (g) => { const h = lk[g.id] || {}; return `<button type="button" class="gb-heart${h.mine ? " on" : ""}" data-g="like" data-id="${g.id}" aria-label="하트" aria-pressed="${h.mine ? "true" : "false"}">${h.mine ? "♥" : "♡"}${h.n ? `<span>${h.n}</span>` : ""}</button>`; };
   const row = (g, sub) => `<li class="gb-item${sub ? " sub" : ""}">
       <div class="gb-top"><button type="button" class="who" data-u="${esc(g.user_id)}">${avatar(g.nick, g.face, "av sm")}<b>${esc(g.nick)}</b></button>${g.secret ? `<span class="gb-lock" title="비밀글" aria-label="비밀글">${ico("lock")}</span>` : ""}<small>${ago(g.created_at)}</small>${edMark(g)}
-        <span class="gb-acts">${edBtn(g, "guestbook", 300)}${!sub && st.me ? `<button type="button" class="link-btn" data-g="reply" data-id="${g.id}">답글</button>` : ""}${g.user_id === me || st.me ? `<button type="button" class="icon-btn" data-g="del" data-id="${g.id}" aria-label="지우기" title="지우기">${ico("trash")}</button>` : `<button type="button" class="icon-btn" data-g="flag" data-id="${g.id}" aria-label="신고" title="신고">${ico("flag")}</button>`}</span></div>
+        <span class="gb-acts">${me ? heart(g) : ""}${edBtn(g, "guestbook", 300)}${canReply(g) ? `<button type="button" class="link-btn" data-g="reply" data-id="${g.id}">답글</button>` : ""}${g.user_id === me || st.me ? `<button type="button" class="icon-btn" data-g="del" data-id="${g.id}" aria-label="지우기" title="지우기">${ico("trash")}</button>` : `<button type="button" class="icon-btn" data-g="flag" data-id="${g.id}" aria-label="신고" title="신고">${ico("flag")}</button>`}</span></div>
       <p data-bd="${esc(g.id)}">${linkHtml(esc(g.body))}</p>
-      ${gbReply === g.id ? `<div class="gb-rbox"><input id="gbRIn" maxlength="300" placeholder="답글을 남겨요" /><button type="button" class="pill-btn" data-g="send" data-id="${g.id}">남기기</button></div>` : ""}</li>`;
+      ${gbReply === g.id ? `<div class="gb-rbox"><textarea id="gbRIn" maxlength="300" rows="2" placeholder="답글을 남겨요 (엔터는 줄 바꿈)"></textarea><button type="button" class="pill-btn" data-g="send" data-id="${g.id}">남기기</button></div>` : ""}</li>`;
   $("gbList").innerHTML = top.length ? top.map((g) => row(g) + [...all].filter((x) => x.parent_id === g.id).reverse().map((x) => row(x, true)).join("")).join("")
     : `<li class="muted">${st.me ? "아직 방명록이 없어요" : "첫 인사를 남겨 보세요 😊"}</li>`;
   if (gbReply) setTimeout(() => $("gbRIn")?.focus(), 30);
@@ -5663,13 +5696,22 @@ $("gbList").addEventListener("click", async (e) => {
   if (g === "reply") { gbReply = gbReply === id ? null : id; paintGuest(); }
   else if (g === "send") {
     const body = $("gbRIn").value.trim(); if (!body) return;
+    const g0 = gbNow.gb.find((x) => x.id === id), topId = g0?.parent_id || id; // 답글에 단 답글도 첫 글 아래로
+    const t0 = gbNow.gb.find((x) => x.id === topId);
     b.disabled = true;
-    try { await sync.addGuest(gbNow.uid, body, !!gbNow.gb.find((x) => x.id === id)?.secret, id); gbReply = null; await loadGuest(gbNow); paintGuest(); }
+    try { await sync.addGuest(gbNow.uid, body, !!t0?.secret, topId); gbReply = null; await loadGuest(gbNow); paintGuest(); }
     catch { toast("남기지 못했어요. 인터넷 연결을 확인해 주세요"); b.disabled = false; }
   } else if (g === "del") {
     if (!confirm("이 방명록 글을 지울까요?")) return;
     try { await sync.deleteGuest(id); await loadGuest(gbNow); paintGuest(); } catch { toast("지우지 못했어요"); }
   } else if (g === "flag") reportIt("guest", id);
+  else if (g === "like") {
+    if (b.disabled) return;
+    b.disabled = true;
+    try { const r = await sync.toggleGuestLike(id); if (r) { (gbNow.gbLikes ||= {})[id] = r; paintGuest(); } else toast("하트를 누르지 못했어요"); }
+    catch { toast("하트를 누르지 못했어요. 인터넷 연결을 확인해 주세요"); }
+    b.disabled = false;
+  }
 });
 
 // ---------- 👏 책 응원: 다른 집 아이 책 기록에 응원 보내기 / 내 책에 받은 응원 보기 ----------
@@ -6541,7 +6583,13 @@ async function mvWho() {
 const moveLater = () => { try { localStorage.setItem(MOVE_KEY, String(Date.now())); } catch { /* 다음에 */ } $("moveDialog").close(); };
 $("mvLater").addEventListener("click", moveLater);
 $("moveDialog").addEventListener("cancel", (e) => { e.preventDefault(); moveLater(); });
-$("mvGo").addEventListener("click", () => setTimeout(() => $("moveDialog").close(), 300));
+// v296: 로그인한 채로 새 주소로 (같은 창에서 이동 — 기다리는 동안 새 창이 막히지 않게)
+$("mvGo").addEventListener("click", async (e) => {
+  if (!AUTH.user || AUTH.offline) { setTimeout(() => $("moveDialog").close(), 300); return; }
+  e.preventDefault();
+  const b = $("mvGo"); if (b.dataset.busy) return; b.dataset.busy = "1"; b.textContent = "옮기는 중…";
+  location.href = await sync.moveTo(b.href);
+});
 setTimeout(maybeMove, 1600);
 
 // ---------- 앱을 켤 때 중요한 소식 팝업 ----------
