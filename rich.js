@@ -23,6 +23,11 @@ const stripTok = (t) => String(t || "").replace(TOK, "$3").replace(/[\uE000-\uE0
 // 이미 esc 된 글에서 꾸밈 표시만 정해진 span 으로 바꿈 (다른 html 은 들어갈 수 없음)
 const tokHtml = (h) => h.replace(TOK, (m, sz, c, t) => (sz || c ? `<span class="${[sz ? "fs-" + sz[1] : "", c ? "fc-" + c[1] : ""].filter(Boolean).join(" ")}">${t}</span>` : t)).replace(/[\uE000-\uE002]/g, "");
 
+// v287: 글 속 주소(https://…, www.…)를 눌러서 바로 가는 링크로. 이미 esc 된 글에 씀 (끝에 붙은 문장부호는 빼고)
+export const linkHtml = (h) => String(h).replace(/(\bhttps?:\/\/|\bwww\.)[^\s<>"]+?(?=(?:[.,!?;:)\]]|&quot;|&#39;|&lt;|&gt;)*(?:\s|$|<|&quot;|&#39;|&lt;|&gt;))/gi, (u) => {
+  const href = /^www\./i.test(u) ? "https://" + u : u;
+  return `<a class="ulink" href="${href}" target="_blank" rel="noopener noreferrer nofollow ugc">${u}</a>`;
+});
 // 사진 표시를 뺀 글만 (목록 미리보기 · 기록장 내보내기용)
 export const plainText = (body) => stripTok(String(body || "").split("\n").filter((l) => l.trim() !== MARK && l.trim() !== BMARK && l.trim() !== FMARK).join("\n")).replace(/\n{3,}/g, "\n\n").trim();
 
@@ -30,7 +35,7 @@ export const plainText = (body) => stripTok(String(body || "").split("\n").filte
 export function richHtml(body, photos = [], rowCls = "ph-row", textCls = "rt-p", books = [], folios = []) {
   const lines = String(body || "").split("\n");
   const out = []; let text = [], pics = [], i = 0, j = 0, q = 0;
-  const flushText = () => { const t = text.join("\n").trim(); if (stripTok(t).trim()) out.push(`<p class="${textCls}">${tokHtml(esc(t))}</p>`); text = []; };
+  const flushText = () => { const t = text.join("\n").trim(); if (stripTok(t).trim()) out.push(`<p class="${textCls}">${linkHtml(tokHtml(esc(t)))}</p>`); text = []; };
   const flushPics = () => { if (pics.length) out.push(`<div class="${rowCls}" data-paths="${esc(pics.join("|"))}"></div>`); pics = []; };
   for (const l of lines) {
     if (l.trim() === MARK) { flushText(); if (i < photos.length) pics.push(photos[i++]); }

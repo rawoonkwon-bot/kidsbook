@@ -5,7 +5,7 @@ import { readSujuNetRows, buildSujuNetRecords } from "./sujunet.js";
 import * as sync from "./sync.js";
 import { ico, toIcon, ICON_EMOJI, PICK } from "./icons.js";
 import { faceSvg, validFace, FACE_COLORS, FACE_COUNT } from "./faces.js";
-import { makeRich, makeRichCE, richHtml, plainText, folioHtml, MARK } from "./rich.js";
+import { makeRich, makeRichCE, richHtml, plainText, folioHtml, linkHtml, MARK } from "./rich.js";
 import { TEXTBOOK } from "./textbook.js";
 import { MID, MID_LABELS } from "./mid.js";
 import { EN, EN_LABELS } from "./enrec.js";
@@ -4624,7 +4624,7 @@ function cmtTree(list, canDel, canReport = true, tb = "comments") {
   const ids = new Set(list.map((c) => c.id));
   const top = list.filter((c) => !c.parent_id || !ids.has(c.parent_id));
   const row = (c, root) => `<li${root !== c.id ? ` class="re"` : ""}><div>${root !== c.id ? `<span class="re-mark">↳</span>` : ""}<button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button><small>${ago(c.created_at)}</small>${edMark(c)}
-      ${sync.myId() && !AUTH.offline ? `<button type="button" class="nh ch" data-ch="${esc(c.id)}" data-tb="${tb}" data-n="0" data-m="0" aria-label="댓글 좋아요">${HEART_()}</button>` : ""}${sync.myId() ? `<button type="button" class="re-btn" data-r="${root}" data-n="${esc(c.nick)}">답글</button>` : ""}${edBtn(c, tb, 1000)}${canDel(c) ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : canReport && sync.myId() ? `<button type="button" class="rp-btn" data-rp="${c.id}">신고</button>` : ""}</div><p data-bd="${esc(c.id)}">${esc(c.body)}</p></li>`;
+      ${sync.myId() && !AUTH.offline ? `<button type="button" class="nh ch" data-ch="${esc(c.id)}" data-tb="${tb}" data-n="0" data-m="0" aria-label="댓글 좋아요">${HEART_()}</button>` : ""}${sync.myId() ? `<button type="button" class="re-btn" data-r="${root}" data-n="${esc(c.nick)}">답글</button>` : ""}${edBtn(c, tb, 1000)}${canDel(c) ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : canReport && sync.myId() ? `<button type="button" class="rp-btn" data-rp="${c.id}">신고</button>` : ""}</div><p data-bd="${esc(c.id)}">${linkHtml(esc(c.body))}</p></li>`;
   return top.map((c) => row(c, c.id) + list.filter((r) => r.parent_id === c.id).map((r) => row(r, c.id)).join("")).join("")
     || `<li class="muted">첫 댓글을 남겨 보세요</li>`;
 }
@@ -5495,7 +5495,7 @@ function paintGuest() {
   const row = (g, sub) => `<li class="gb-item${sub ? " sub" : ""}">
       <div class="gb-top"><button type="button" class="who" data-u="${esc(g.user_id)}">${avatar(g.nick, g.face, "av sm")}<b>${esc(g.nick)}</b></button>${g.secret ? `<span class="gb-lock" title="비밀글" aria-label="비밀글">${ico("lock")}</span>` : ""}<small>${ago(g.created_at)}</small>${edMark(g)}
         <span class="gb-acts">${edBtn(g, "guestbook", 300)}${!sub && st.me ? `<button type="button" class="link-btn" data-g="reply" data-id="${g.id}">답글</button>` : ""}${g.user_id === me || st.me ? `<button type="button" class="icon-btn" data-g="del" data-id="${g.id}" aria-label="지우기" title="지우기">${ico("trash")}</button>` : `<button type="button" class="icon-btn" data-g="flag" data-id="${g.id}" aria-label="신고" title="신고">${ico("flag")}</button>`}</span></div>
-      <p data-bd="${esc(g.id)}">${esc(g.body)}</p>
+      <p data-bd="${esc(g.id)}">${linkHtml(esc(g.body))}</p>
       ${gbReply === g.id ? `<div class="gb-rbox"><input id="gbRIn" maxlength="300" placeholder="답글을 남겨요" /><button type="button" class="pill-btn" data-g="send" data-id="${g.id}">남기기</button></div>` : ""}</li>`;
   $("gbList").innerHTML = top.length ? top.map((g) => row(g) + [...all].filter((x) => x.parent_id === g.id).reverse().map((x) => row(x, true)).join("")).join("")
     : `<li class="muted">${st.me ? "아직 방명록이 없어요" : "첫 인사를 남겨 보세요 😊"}</li>`;
@@ -7135,7 +7135,7 @@ async function paintRc() {
     const list = await sync.recComments(r.owner, r.recId);
     if (rcNow !== r) return;
     const me = sync.myId();
-    $("rcList").innerHTML = list.map((c) => `<li><div><button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button><small>${ago(c.created_at)}</small>${edMark(c)}${edBtn(c, "rec_comments", 300)}${c.user_id === me || r.owner === me || sync.amAdmin() ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : ""}</div><p data-bd="${esc(c.id)}">${esc(c.body)}</p></li>`).join("")
+    $("rcList").innerHTML = list.map((c) => `<li><div><button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button><small>${ago(c.created_at)}</small>${edMark(c)}${edBtn(c, "rec_comments", 300)}${c.user_id === me || r.owner === me || sync.amAdmin() ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : ""}</div><p data-bd="${esc(c.id)}">${linkHtml(esc(c.body))}</p></li>`).join("")
       || `<li class="muted">첫 댓글을 남겨 보세요</li>`;
     const v = rxState.get(r.recId); if (v) { v.c = list.length; const el = document.querySelector(`#diRx [data-rx="${CSS.escape(r.recId)}"]`); if (el) paintRx(el.querySelector(".rx-like"), el.querySelector(".rx-cmt"), v.n, v.mine, v.c, r.owner === sync.myId()); }
   } catch { $("rcList").innerHTML = `<li class="muted">댓글을 불러오지 못했어요. 이 집이 책장을 나만 보기로 바꿨을 수 있어요</li>`; }
@@ -7198,21 +7198,38 @@ async function openAdmin() {
     paintAdmList();
     paintArReq();
     paintAdmWs();
+    paintAdmPick();
   } catch { $("admList").innerHTML = `<li class="muted">불러오지 못했어요. 관리자만 볼 수 있어요.</li>`; }
 }
 // v286: 자녀 학년 — 회원 줄에 "아이 2명 (초3·7세)", 위에 학년별 통계
 const kidsTxt = (m) => `${m.kids}명${m.grades?.length ? ` ${m.grades.map((g) => `<i class="kg-chip${g === "졸업" ? " adult" : ""}">${esc(g === "?" ? "학년 모름" : g === "졸업" ? "어른?" : g)}</i>`).join("")}` : ""}`;
-const KG_BAND = [["유아", (g) => /세$/.test(g)], ["초1~2", (g) => g === "초1" || g === "초2"], ["초3~4", (g) => g === "초3" || g === "초4"], ["초5~6", (g) => g === "초5" || g === "초6"], ["중학생", (g) => g[0] === "중"], ["고등학생", (g) => g[0] === "고"]];
+const KG_ORDER = ["3세", "4세", "5세", "6세", "7세", "초1", "초2", "초3", "초4", "초5", "초6", "중1", "중2", "중3", "고1", "고2", "고3", "?"];
 function paintAdmKids() {
   const box = $("admKids"), cnt = new Map(); let all = 0;
   for (const m of admMembers) for (const g of m.grades || []) if (g !== "졸업") { cnt.set(g, (cnt.get(g) || 0) + 1); all++; }
   box.hidden = !all; if (!all) return;
   const homes = admMembers.filter((m) => m.grades?.some((g) => g !== "졸업")).length; // "졸업"은 예전에 엄마를 아이 칸에 넣은 경우라 통계에서 빼요
-  const bands = KG_BAND.map(([t, f]) => [t, [...cnt].filter(([g]) => f(g)).reduce((n, [, v]) => n + v, 0)]).filter(([, n]) => n);
+
   box.innerHTML = `<details><summary>👧 자녀 학년 · 아이 <b>${all}명</b> <small>(${homes}집)</small></summary>
-    <div class="adm-tiles kg-t">${bands.map(([t, n]) => `<div><b>${n}</b><small>${t} · ${Math.round((n / all) * 100)}%</small></div>`).join("")}</div>
+    <table class="kg-tb"><thead><tr><th>학년</th><th>아이 수</th><th>비율</th></tr></thead><tbody>${KG_ORDER.filter((g) => cnt.get(g)).map((g) => `<tr><td>${g === "?" ? "학년 모름" : g}</td><td>${cnt.get(g)}명</td><td>${Math.round((cnt.get(g) / all) * 100)}%</td></tr>`).join("")}</tbody><tfoot><tr><td>합계</td><td>${all}명</td><td>100%</td></tr></tfoot></table>
   </details>`;
 }
+// v287: 책 고르기 들어온 회원
+let admPickDays = 7;
+const PICK_KO = { tb: "교과서 수록도서", snu: "서울대 추천도서", ct: "고전 시간여행", us: "미국 학교 추천", os: "원서 주제별 목록", ws: "연산 학습지 뽑기" };
+async function paintAdmPick() {
+  const box = $("admPick");
+  try {
+    const st = await sync.adminPickStats(admPickDays);
+    box.hidden = false;
+    box.innerHTML = `<details><summary>📚 책 고르기 · 최근 ${admPickDays}일 <b>${st.users}명</b>이 ${st.opens}번 열었어요</summary>
+      <div class="aw-days">${[7, 30].map((d) => `<button type="button" data-pkd="${d}" aria-pressed="${d === admPickDays}">${d}일</button>`).join("")}</div>
+      ${st.items.length ? `<table class="kg-tb"><thead><tr><th>누른 목록</th><th>횟수</th><th>회원</th></tr></thead><tbody>${st.items.map((x) => `<tr><td>${esc(PICK_KO[x.item] || x.item)}</td><td>${x.n}번</td><td>${x.u}명</td></tr>`).join("")}</tbody></table>` : `<p class="muted">아직 기록이 없어요. 오늘부터 쌓여요.</p>`}
+      ${st.who.length ? `<p class="aw-h">많이 들어온 회원</p><ol class="aw-l">${st.who.map((x) => `<li>${esc(x.nick)} <small>${x.n}번</small></li>`).join("")}</ol>` : ""}
+    </details>`;
+  } catch { box.hidden = true; }
+}
+$("admPick").addEventListener("click", (e) => { const b = e.target.closest("[data-pkd]"); if (!b) return; admPickDays = +b.dataset.pkd; paintAdmPick().then(() => { const d = $("admPick").querySelector("details"); if (d) d.open = true; }); });
 // 연산 프린트 사용 (v278)
 let admWsDays = 7;
 async function paintAdmWs() {
@@ -7520,7 +7537,7 @@ document.addEventListener("click", async (e) => {
   try {
     const row = await sync.editComment(box.dataset.tb, box.dataset.id, body);
     for (const list of [postNow?.comments, gbNow?.gb]) { const x = list?.find((y) => y.id === box.dataset.id); if (x) Object.assign(x, row); }
-    if (p) { p.textContent = row.body; p.hidden = false; }
+    if (p) { p.innerHTML = linkHtml(esc(row.body)); p.hidden = false; }
     const m = box.closest("li")?.querySelector(`[data-em="${CSS.escape(box.dataset.id)}"]`); if (m) m.textContent = " · 수정됨";
     box.remove(); toast("고쳤어요");
   } catch { save.disabled = false; toast("고치지 못했어요. 인터넷 연결을 확인해 주세요"); }
@@ -7658,7 +7675,10 @@ $("ctBody").addEventListener("click", (ev) => {
 $("ctClose").addEventListener("click", () => $("ctPage").close());
 $("ctCard").addEventListener("click", () => openCt());
 // 추천 도서 목록 모음 (v242)
-$("listsOpen").addEventListener("click", () => { $("listsPage").showModal(); $("listsPage").scrollTop = 0; });
+$("listsOpen").addEventListener("click", () => { $("listsPage").showModal(); $("listsPage").scrollTop = 0; sync.pickLogAdd("open"); });
+// v287: 책 고르기 안에서 어떤 목록을 눌렀는지 (관리 화면 통계용)
+const PICK_IDS = { tbOpen: "tb", snuOpen: "snu", ctCard: "ct", usOpen: "us", osOpen: "os", wsOpen: "ws" };
+$("listsPage").addEventListener("click", (e) => { const b = e.target.closest("[id]"); const k = b && PICK_IDS[b.id]; if (k) sync.pickLogAdd(k); }, true);
 $("listsClose").addEventListener("click", () => $("listsPage").close());
 // 책 페이지: 책 소개 아래 🕰 시대 배경 (v262) — 고전 시간여행 책이면 그 책만의 시대 설명 + 쌍둥이 책(한글↔영어),
 // 또래 역사소설·역사책·더 읽기 책이면 그 시대 소개만. 누르면 고전 시간여행의 그 시대로

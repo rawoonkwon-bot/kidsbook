@@ -3292,6 +3292,14 @@ img.cv-broken { background: var(--soft, #EDE6D6); }
 .h5-tabs button.on { background: #fff; color: #1F3D27; box-shadow: 0 1px 3px rgba(60, 50, 30, .15); }
 .h5-row .h5-none { grid-column: 1 / -1; color: var(--muted); font-size: 13px; padding: 14px 0; }
 /* v286: 관리 화면 자녀 학년 통계 */
-.adm-kids .kg-t { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 10px 0; }
 .kg-chip { display: inline-block; font-style: normal; font-size: 11.5px; font-weight: 700; line-height: 1; padding: 3px 6px; margin-left: 3px; border-radius: 6px; background: #E4EEDC; color: #2F5A2F; vertical-align: 1px; }
 .kg-chip.adult { background: #EEE7DA; color: #5B5244; }
+/* v287: 글·댓글 속 주소는 눌러서 바로 가요 */
+a.ulink { color: #2F6B3F; text-decoration: underline; text-decoration-color: #9CC3A3; text-underline-offset: 3px; word-break: break-all; }
+a.ulink:hover { text-decoration-color: currentColor; }
+.kg-tb { width: 100%; max-width: 360px; border-collapse: collapse; margin: 10px 0 2px; font-size: 14px; background: #fff; border-radius: 10px; overflow: hidden; }
+.kg-tb th, .kg-tb td { padding: 6px 12px; border-bottom: 1px solid #E6E1D6; text-align: right; }
+.kg-tb th:first-child, .kg-tb td:first-child { text-align: left; }
+.kg-tb thead th { background: #EEF3E9; color: #2F5A2F; font-weight: 700; font-size: 13px; }
+.kg-tb tbody tr:nth-child(even) td { background: #FAF8F3; }
+.kg-tb tfoot td { font-weight: 700; border-bottom: 0; background: #F4F0E6; }

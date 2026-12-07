@@ -1014,6 +1014,9 @@ export const adminArResolve = (id, apply) => rpc("admin_ar_resolve", { p_id: id,
 // 연산 프린트 사용 기록 (v278): 만든 · 인쇄 · QR 정답 횟수만, 문제 내용은 안 남겨요
 export const wsLogAdd = (kind, step, n = 1) => rpc("ws_log_add", { p_kind: kind, p_step: step || "", p_n: n }).catch(() => {});
 export const adminWsStats = (days = 7) => rpc("admin_ws_stats", { p_days: days });
+// v287: 책 고르기 화면을 연 횟수 · 그 안에서 누른 목록 (관리자만 숫자를 봐요)
+export const pickLogAdd = (item) => rpc("pick_log_add", { p_item: item }).catch(() => {});
+export const adminPickStats = (days = 7) => rpc("admin_pick_stats", { p_days: days });
 export const isBanErr = (e) => /banned/.test(e?.message || "");
 
 // ---------- 엄마 얼굴 사진 (작게 줄여서 avatars 버킷의 내 폴더에) ----------
