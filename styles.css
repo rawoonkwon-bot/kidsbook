@@ -3320,3 +3320,4 @@ a.ulink:hover { text-decoration-color: currentColor; }
 .nb-imp li small { color: var(--muted); flex: none; }
 .nb-cmore { display: block; margin: 8px auto 0; }
 .nb-imp-n { font-size: 13px; margin: 6px 0 0; }
+.nb-ipg { margin-top: 10px; } /* v290: 잠수네 목록 쪽 번호 */

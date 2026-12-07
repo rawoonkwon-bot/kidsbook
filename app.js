@@ -360,7 +360,7 @@ const cvqWait = new Map(); // 열쇠 → 같은 책을 기다리는 상자들
 const cvqQueue = []; let cvqBusy = 0;
 async function cvqLookup(t, a) {
   const n = cvqNorm(t); if (n.length < 2) return "";
-  const r = await fetch(`/api/search?src=kakao&q=${encodeURIComponent(String(t).replace(/\([^)]*\)/g, " ").trim())}`);
+  const r = await fetch(`/api/search?src=kakao&q=${encodeURIComponent(String(t).replace(/\([^)]*\)|\[[^\]]*\]/g, " ").trim())}`);
   if (!r.ok) throw new Error("search");
   const list = ((await r.json()).results || []).filter((b) => b.cover && cvqNorm(b.title) === n);
   if (!list.length) return "";
@@ -1136,8 +1136,11 @@ const paintShelf = () => {
 let AR_REF = null;
 import("./arref.js").then((m) => { AR_REF = m.AR_REF; }).catch(() => {});
 // 제목 앞 잠수네 단계 표시("[J2] My Dad", "[JK5] …")는 찾을 때만 뗌 — 회원 제목은 그대로
-const JAM_PRE = /^\s*\[\s*(J|JK)\s*(\d{1,2})\s*\]\s*/i;
-const jamLevel = (t) => { const m = JAM_PRE.exec(String(t || "")); return m ? m[1].toUpperCase() + m[2] : ""; };
+// v290: "[JK-]"처럼 숫자 없는 단계 표시도 찾을 때 뗌 (회원 기록 제목은 그대로)
+const JAM_PRE = /^\s*\[\s*(J|JK)\s*(\d{1,2}|-)?\s*\]\s*/i;
+const jamLevel = (t) => { const m = JAM_PRE.exec(String(t || "")); return m && m[2] && m[2] !== "-" ? m[1].toUpperCase() + m[2] : ""; };
+// v290: 바깥 검색(AR 찾기·웬디북·책 찾기)에 넣는 말에서만 단계 표시를 뗌
+const jamOff = (t) => String(t || "").replace(JAM_PRE, "").trim();
 const arNorm = (s) => (s || "").replace(JAM_PRE, "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().split(":")[0].split("(")[0].trim().replace(/^(the|a|an)\s+/, "").replace(/[^a-z0-9]/g, "");
 const arNormFull = (s) => (s || "").replace(JAM_PRE, "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/^(the|a|an)\s+/, "").replace(/[^a-z0-9]/g, "");
 // BooksForTopics 한 줄(책 종류 · 우리 나이) — 빼려면 BFT_LINE_ON = false
@@ -1162,7 +1165,7 @@ function paintBft(el, title, authors) {
 let AU = null, auWait = null;
 const auLoad = () => auWait || (auWait = import("./authors.js").then((m) => { AU = m.AU; }).catch(() => {}));
 // 제목으로 찾기: ISBN은 웬디북에 그 판이 없으면 0건이라, 여러 판이 다 나오는 제목을 먼저 (끝의 "(Paperback)" 같은 괄호는 뗌)
-const wendyTerm = (isbn, title) => String(title || "").replace(/\s*\([^)]*\)\s*$/, "").trim() || isbn || "";
+const wendyTerm = (isbn, title) => jamOff(title).replace(/\s*\([^)]*\)\s*$/, "").trim() || isbn || "";
 const wendyUrl = (isbn, title) => "https://www.wendybook.com/search/result?term=" + encodeURIComponent(wendyTerm(isbn, title));
 // 아이폰에서 웬디북 앱으로 열리면 검색어가 안 넘어가서: 누를 때 제목을 복사해 두고 붙여 넣게 안내
 // v251: 아이폰은 웬디북 앱으로 넘어가는 순간 비동기 복사(clipboard.writeText)가 끊겨서, 누르는 그 순간 바로 복사(execCommand)도 같이 해요
@@ -1297,7 +1300,7 @@ function arRef(title, authors) {
   return pick(AR_REF[arNorm(t)], false);
 }
 const arFindUrl = (isbn, title, authors) => {
-  const q = /^97[89]\d{10}$/.test(isbn || "") && !/^(97911|97889)/.test(isbn) ? isbn : [title, String(authors || "").split(",")[0]].filter(Boolean).join(" ");
+  const q = /^97[89]\d{10}$/.test(isbn || "") && !/^(97911|97889)/.test(isbn) ? isbn : [jamOff(title), String(authors || "").split(",")[0]].filter(Boolean).join(" ");
   return "https://www.arbookfind.com/Search?q=" + encodeURIComponent(q.trim());
 };
 const arNum = (v) => { const n = Math.round(parseFloat(v) * 10) / 10; return n > 0 && n < 15 ? n : null; };
@@ -1529,7 +1532,7 @@ for (const id of ["rEdTitle", "rEdSer", "rEdNo"]) $(id).addEventListener("keydow
 // 셀프등록: 제목으로 비슷한 책을 찾아 표지·쪽수 채우기
 let findResults = [];
 $("rFind").addEventListener("click", async () => {
-  const q = $("rTitle").value.trim();
+  const q = jamOff($("rTitle").value);
   if (q.length < 2) { toast("책 제목을 먼저 적어 주세요"); $("rTitle").focus(); return; }
   $("rFindList").hidden = false;
   $("rFindList").innerHTML = `<small>찾는 중…</small>`;
@@ -1551,7 +1554,7 @@ $("rArSave").addEventListener("click", async () => {
   if (!sync.myId()) { toast("로그인하면 AR 지수를 저장할 수 있어요"); return; }
   // 바코드 번호를 모르면 제목(+작가·쪽수)으로 같은 책을 찾아 그 번호로 저장
   if (!rec.isbn) {
-    const t = $("rTitle").value.trim(), au = $("rAuthor").value.trim().toLowerCase(), pg = Number($("rTotal").value) || 0;
+    const t = jamOff($("rTitle").value), au = $("rAuthor").value.trim().toLowerCase(), pg = Number($("rTotal").value) || 0; // v290: 잠수네 단계 표시는 떼고 같은 책 찾기
     const norm = (x) => String(x || "").toLowerCase().replace(/[^0-9a-z가-힣]/g, "");
     let hit = null;
     if (t.length >= 2) {
@@ -2543,8 +2546,8 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
         const tj = c.book ? journalOn(day, c.key).filter((j) => j.book === r.id && j.minutes) : [];
         const chips = tj.map((j) => `<button type="button" class="t-chip" data-edit="${j.id}" aria-label="읽은 시간 고치기">${ico("clock")} ${fmtMin(j.minutes)}</button>`).join("");
         rows += `<div class="day-item link" data-view="${r.id}">
-          ${r.cover ? `<img src="${esc(r.cover)}" data-isbn="${esc(r.isbn || "")}" alt="">` : `<span class="noc"></span>`}
-          <div class="grow"><b>${esc(r.title)}</b><small>${sessionsText(ss)}${chips}</small></div></div>`;
+          ${r.cover ? `<img src="${esc(r.cover)}" data-isbn="${esc(r.isbn || "")}" alt="">` : isImp(r) ? "" : `<span class="noc"></span>`}
+          <div class="grow"><b>${esc(r.title)}</b><small>${sessionsText(ss)}${chips}</small></div></div>`; // v290: 잠수네에서 옮긴 기록은 표지 네모 없이 글자만
       }
     }
     {
@@ -5362,12 +5365,14 @@ function nbShelfPane(st, kl, kid) {
     const items = recs.filter((r) => (key === "fo" ? isFo(r) : !isFo(r) && shelfOf(r) === key));
     if (!items.length) return "";
     const cards = items.filter((r) => !isImp(r)), imp = items.filter(isImp);
-    const cn = all ? lim["c" + key] || 48 : 8, inN = lim["i" + key] || 50;
+    const cn = all ? lim["c" + key] || 48 : 8;
+    // v290: 잠수네 목록은 「더 보기」로 늘리지 않고 쪽 번호로 (한 쪽 50줄)
+    const pg = st.kpg || (st.kpg = {}), IP = 50, ipages = Math.max(1, Math.ceil(imp.length / IP)), ip = Math.min(Math.max(1, pg[key] || 1), ipages);
     const impRow = (r) => { const d = lastDay(r) || ""; return `<li><button type="button" data-act="kview" data-k="${esc(kid)}" data-r="${esc(r.id)}"><b>${esc(r.title)}</b><small>${d ? `${d.slice(0, 4)}.${Number(d.slice(5, 7))}` : ""}${timesRead(r) > 1 ? ` · ${timesRead(r)}번` : ""}</small></button></li>`; };
     return `<section class="nb-sec"><h4 class="shelf-title ${key}">${key === "ko" ? "한글책" : key === "en" ? "영어책" : "집중듣기"} <small>${items.length.toLocaleString()}</small></h4>`
       + (cards.length ? `<div class="nb-grid">${cards.slice(0, cn).map(tile).join("")}</div>` : "")
       + (all && cards.length > cn ? `<button type="button" class="link-btn nb-cmore" data-act="kmore" data-m="c${key}">표지 더 보기 (${(cards.length - cn).toLocaleString()}권) ›</button>` : "")
-      + (all && imp.length ? `<div class="nb-imp"><p class="nb-imp-h">☰ 잠수네에서 옮긴 기록 <small>${imp.length.toLocaleString()}권</small></p><ol>${imp.slice(0, inN).map(impRow).join("")}</ol>${imp.length > inN ? `<button type="button" class="link-btn nb-cmore" data-act="kmore" data-m="i${key}">더 보기 (${(imp.length - inN).toLocaleString()}권) ›</button>` : ""}</div>` : "")
+      + (all && imp.length ? `<div class="nb-imp"><p class="nb-imp-h">☰ 잠수네에서 옮긴 기록 <small>${imp.length.toLocaleString()}권</small></p><ol start="${(ip - 1) * IP + 1}">${imp.slice((ip - 1) * IP, ip * IP).map(impRow).join("")}</ol>${ipages > 1 ? `<nav class="sp-pg nb-ipg" data-act="kpg" data-key="${key}" aria-label="쪽 넘기기">${pagerHtml(ip, ipages)}</nav>` : ""}</div>` : "")
       + (!all && !cards.length && imp.length ? `<p class="muted nb-imp-n">잠수네에서 옮긴 기록 ${imp.length.toLocaleString()}권 · 아래 「책장 전체 보기」에서 목록으로 볼 수 있어요</p>` : "")
       + `</section>`;
   };
@@ -5499,7 +5504,7 @@ function pfPane(st, kl, kid) {
     cells += `<button type="button" class="${cls}" ${cs.length && !out ? `data-act="pday" data-d="${day}"` : "disabled"} aria-label="${prettyDay(day)}${cs.length ? ` · ${cs.map((c) => c.name).join(", ")}` : ""}"><span class="dn">${d.getDate()}</span>${cs.length ? `<span class="ig">${icons}</span>` : ""}${cs.length && st.cheer?.get(`${kid}|${st.pm}`)?.has(day) ? CHEER_SVG : ""}</button>`;
   }
   const dayHtml = st.pday ? groups(st.pday).map(({ c, rows, tot }) => `<section class="day-group"><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(tot)}</span>` : ""}${rows.length ? `<small>${rows.length}</small>` : ""}</h4>${rows.map((x) => {
-      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img src="${esc(x.r.cover)}" data-isbn="${esc(x.r.isbn || "")}" alt="">` : `<span class="noc"></span>`}<div class="grow"><b>${esc(x.r.title)}</b><small>${sessionsText(x.ss)}${byBookMins(x)}</small></div></div>`;
+      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img src="${esc(x.r.cover)}" data-isbn="${esc(x.r.isbn || "")}" alt="">` : isImp(x.r) ? "" : `<span class="noc"></span>`}<div class="grow"><b>${esc(x.r.title)}</b><small>${sessionsText(x.ss)}${byBookMins(x)}</small></div></div>`;
       const j = x.j, mins = j.minutes ? fmtMin(j.minutes) : "", note = c.kind === "note" && !j.what;
       const main = j.what || mins || c.name, sub = j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
       return `<div class="day-item">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(j.text || "")}</small>` : `<b>${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}`}${j.photos?.length ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}${docsHtml(j.files)}</div></div>`;
@@ -5731,13 +5736,19 @@ async function blogAct(e, st, root) {
     setImg($("sCover"), r.cover || ""); $("scanSheet").showModal();
     paintRates("", r.title);
   }
+  else if (a === "kpg") { // v290: 그 집 잠수네 목록 쪽 넘기기 → 목록 맨 위로
+    const p = e.target.closest("button[data-p]"); if (!p || p.disabled) return;
+    const key = b.dataset.key, pg = st.kpg || (st.kpg = {}); pg[key] = Number(p.dataset.p);
+    paintBlog(root, st);
+    root.querySelector(`.nb-ipg[data-key="${key}"]`)?.closest(".nb-imp")?.scrollIntoView({ block: "start" });
+  }
   else if (a === "kmore") { // v289: 그 집 책장 표지·잠수네 목록 조금씩 더
     const m = b.dataset.m, lim = st.klim || (st.klim = {}); lim[m] = (lim[m] || (m[0] === "c" ? 48 : 50)) + (m[0] === "c" ? 48 : 100);
     const y = (root.closest("dialog") || document.scrollingElement).scrollTop; paintBlog(root, st); (root.closest("dialog") || document.scrollingElement).scrollTop = y;
   }
   else if (a === "kid") { // v255: 책장 전체 보기도 그 집 화면 안에서 펼쳐요 (노란 띠 구경 화면으로 안 넘어감)
     if (!st.data) { toast("지금은 볼 수 없는 책장이에요 (나만 보기로 바뀌었을 수 있어요)", 3500); return; }
-    st.tab = "sh"; st.kid = b.dataset.k; st.kall = !st.kall; paintBlog(root, st);
+    st.tab = "sh"; st.kid = b.dataset.k; st.kall = !st.kall; st.kpg = {}; paintBlog(root, st);
     if (!st.kall) root.querySelector(".nb-sec")?.scrollIntoView({ block: "start" });
   } else if (a === "follow") {
     const { uid, nick, face } = st, on = !follows.has(uid);
