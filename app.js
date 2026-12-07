@@ -238,7 +238,10 @@ const saveKids = () => {
 const mineNow = (x) => !activeKid || !x.kid || x.kid === activeKid;
 
 const tickMemo = new Map(); // v288: 한 번 그리는 동안만 쓰는 계산 기억 (아래 tickGet)
-let allRecords = readJSON(REC_KEY, []).map(migrate);
+// v292: 내 기록은 sync.js 가 읽고 씀(잠수네 기록은 폰에 가볍게 줄여 둠 — jam.js). 구경할 때는 메모리(memStore)
+const recLoad = () => (store === localStore ? sync.loadRecords() : readJSON(REC_KEY, []));
+const recSave = () => { if (store === localStore) sync.saveRecords(allRecords); else store.setItem(REC_KEY, JSON.stringify(allRecords)); };
+let allRecords = recLoad().map(migrate);
 let records = [];
 const viewRecords = () => { records = allRecords.filter(mineNow); tickMemo.clear(); };
 // 지금 보는 자녀의 기록(records)을 전체 기록에 반영해서 저장
@@ -247,7 +250,7 @@ const saveRecords = () => {
   for (const r of records) if (!r.kid && activeKid) r.kid = activeKid;
   const ids = new Set(records.map((r) => r.id));
   allRecords = [...records, ...allRecords.filter((r) => !ids.has(r.id) && !mineNow(r))];
-  store.setItem(REC_KEY, JSON.stringify(allRecords));
+  recSave();
 };
 viewRecords();
 saveRecords();
@@ -2298,7 +2301,7 @@ const saveJournal = () => {
 };
 viewJournal();
 const writeAll = () => {
-  store.setItem(REC_KEY, JSON.stringify(allRecords));
+  recSave();
   store.setItem(JOURNAL_KEY, JSON.stringify(allJournal));
 };
 
@@ -4441,7 +4444,7 @@ $("sujuSave").addEventListener("click", () => {
   const p = sujuPlan; if (!p || (!p.toAdd.length && !p.fills.length)) return;
   for (const f of p.fills) { const r = allRecords.find((x) => x.id === f.id); if (r && !r.srcLevel) r.srcLevel = f.jk; } // 이미 있는 책에 단계만 채움
   allRecords = [...p.toAdd, ...allRecords];
-  store.setItem(REC_KEY, JSON.stringify(allRecords)); // 기록은 동기화 대상
+  recSave(); // 기록은 동기화 대상
   viewRecords(); render();
   sujuPlan = null;
   $("sujuDialog").close("saved");
@@ -4496,7 +4499,7 @@ function loadState() {
   kids = readJSON(KIDS_KEY, []);
   activeKid = store.getItem(ACTIVE_KEY);
   if (!kids.some((k) => k.id === activeKid)) activeKid = kids[0]?.id || null;
-  allRecords = readJSON(REC_KEY, []).map(migrate); viewRecords();
+  allRecords = recLoad().map(migrate); viewRecords();
   allJournal = readJSON(JOURNAL_KEY, []); viewJournal();
   const cl = readJSON(CATS_KEY, null);
   catList = (Array.isArray(cl) ? cl : [...DEFAULT_CATS]).map((c) => ({ ...c, icon: toIcon(c.icon), ...(c.key === "secret" && c.name === "나만보기" ? { name: "비공개 메모" } : {}) }));

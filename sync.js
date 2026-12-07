@@ -1,9 +1,16 @@
 // 로그인(이메일)과 기록 동기화 — Supabase
 // 기록은 휴대폰(localStorage)에 먼저 저장하고, 로그인돼 있으면 잠시 뒤 계정(userdata 표)에 올림
+import { jamPack, jamUnpack, jamPublic, jamEmpty } from "./jam.js";
 const LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm";
-const KEYS = { kids: "kbc:kids:v1", cats: "kbc:cats:v1", records: "kbc:records:v1", journal: "kbc:journal:v1", wish: "kbc:wish:v1" };
+// v292: jam = 잠수네에서 가져온 기록을 가볍게 줄인 것 (jam.js) — 폰에도 계정에도 따로 둠
+const KEYS = { kids: "kbc:kids:v1", cats: "kbc:cats:v1", records: "kbc:records:v1", journal: "kbc:journal:v1", wish: "kbc:wish:v1", jam: "kbc:jam:v1" };
 const SYNCED = new Set(Object.values(KEYS));
 const CFG = "kbc:sbcfg", SUSER = "kbc:syncUser", SAT = "kbc:syncedAt", DIRTY = "kbc:dirty", EMAIL = "kbc:email", SNAP = "kbc:syncSnap";
+// JAMV: 계정에 있는 잠수네 기록(jam)의 지문 — 같으면 올리지도 받지도 않음 ("" = 계정에 없음)
+const JAMV = "kbc:jamV";
+// 예전 버전 앱에서 로그아웃하면 잠수네 칸이 남을 수 있음 → 로그인 안 된 폰에 계정 지문(JAMV)까지 남아 있으면 그 계정 것이니 지움
+// (로그인 없이 쓰는 폰의 잠수네 칸은 JAMV가 없어서 그대로)
+if (!localStorage.getItem("kbc:syncUser") && localStorage.getItem(JAMV) !== null) { localStorage.removeItem(KEYS.jam); localStorage.removeItem(JAMV); }
 
 // 비밀번호 재설정 메일 링크로 들어왔는지 (Supabase가 주소를 정리하기 전에 확인)
 export const RECOVERY = /type=recovery/.test(location.hash);
@@ -26,13 +33,33 @@ async function client() {
 }
 
 // ---------- 휴대폰 기록 읽기 / 쓰기 ----------
-function readLocal() {
-  return { kids: readJSON(KEYS.kids, []), cats: readJSON(KEYS.cats, null), records: readJSON(KEYS.records, []), journal: readJSON(KEYS.journal, []), wish: readJSON(KEYS.wish, []) };
+// 기록(records)은 늘 되살린 모양(잠수네 기록 포함)으로 주고받음. 폰에 쓸 때만 줄여서 두 칸에 나눠 씀
+const readRecords = () => jamUnpack(readJSON(KEYS.records, []), readJSON(KEYS.jam, {}));
+function writeRecords(list) {
+  const oj = localStorage.getItem(KEYS.jam), or = localStorage.getItem(KEYS.records);
+  // 잠수네 칸은 한 번 생기면 비어도 "{}"로 남김 → 칸이 없으면 '사라진 것'으로 알아볼 수 있음 (fetchRow)
+  const p = jamPack(list), j = jamEmpty(p.jam) ? (oj === null ? null : "{}") : JSON.stringify(p.jam), r = JSON.stringify(p.records);
+  if (oj === j && or === r) return false;
+  const put = (k, v) => (v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v));
+  // 줄어드는 칸을 먼저 써서 자리를 비움 (예: 처음 옮길 때 기록 칸이 450만 → 몇 글자로 줄고 잠수네 칸이 생김)
+  // 두 번째 칸에서 저장 공간이 모자라면 첫 칸을 원래대로 되돌림 → 기록을 잃지 않음 (오류는 예전처럼 앱에 알림)
+  const steps = [[KEYS.records, r, or], [KEYS.jam, j, oj]].filter(([, v, o]) => v !== o)
+    .sort((a, b) => ((a[1] || "").length - (a[2] || "").length) - ((b[1] || "").length - (b[2] || "").length));
+  const done = [];
+  try { for (const [k, v, o] of steps) { put(k, v); done.push([k, o]); } }
+  catch (e) { for (const [k, o] of done.reverse()) { try { put(k, o); } catch { /* 되돌릴 자리도 없으면 그대로 */ } } throw e; }
+  return true;
 }
+function readLocal() {
+  return { kids: readJSON(KEYS.kids, []), cats: readJSON(KEYS.cats, null), records: readRecords(), journal: readJSON(KEYS.journal, []), wish: readJSON(KEYS.wish, []) };
+}
+// 앱이 기록 전체를 읽고 쓸 때 (app.js recLoad / recSave)
+export const loadRecords = () => readRecords();
+export function saveRecords(list) { if (writeRecords(list)) touched(KEYS.records); }
 function writeLocal(d) {
   localStorage.setItem(KEYS.kids, JSON.stringify(d.kids || []));
   if (d.cats) localStorage.setItem(KEYS.cats, JSON.stringify(d.cats)); else localStorage.removeItem(KEYS.cats);
-  localStorage.setItem(KEYS.records, JSON.stringify(d.records || []));
+  writeRecords(d.records || []);
   localStorage.setItem(KEYS.journal, JSON.stringify(d.journal || []));
   localStorage.setItem(KEYS.wish, JSON.stringify(d.wish || []));
 }
@@ -116,15 +143,42 @@ export const onRemote = (fn) => remoteFns.add(fn);
 const notify = () => { for (const fn of remoteFns) { try { fn(); } catch (e) { console.error(e); } } };
 
 // ---------- 계정에 올리기 ----------
+const jamVer = (pub) => (jamEmpty(pub) ? "" : fp(pub));
+// 계정 기록 받기. 잠수네 기록(jam)은 지문이 이 기기가 아는 것과 다를 때만 받음 (같으면 이 기기 것을 그대로 씀)
 async function fetchRow() {
-  const [{ data: row0, error }, { data: priv, error: e2 }] = await Promise.all([
-    sb.from("userdata").select("data, is_public, updated_at").eq("user_id", user.id).maybeSingle(),
-    sb.from("userprivate").select("data").eq("user_id", user.id).maybeSingle(),
-  ]);
-  if (error) throw error;
-  if (e2) throw e2;
-  return row0 ? { ...row0, data: withSecrets(row0.data, priv) } : null;
+  for (let tries = 0; tries < 3; tries++) {
+    const [{ data: row0, error }, { data: priv, error: e2 }] = await Promise.all([
+      sb.from("userdata").select("data, is_public, updated_at, jam_v").eq("user_id", user.id).maybeSingle(),
+      sb.from("userprivate").select("data").eq("user_id", user.id).maybeSingle(),
+    ]);
+    if (error) throw error;
+    if (e2) throw e2;
+    if (!row0) return null;
+    const jv = row0.jam_v || "", known = localStorage.getItem(JAMV);
+    let jam;
+    // 이 기기에 잠수네 기록이 있었는데(지문이 있음) 칸이 없음 = 칸이 사라진 것 (다 지운 건 "{}"로 남음)
+    const lost = !!known && localStorage.getItem(KEYS.jam) === null;
+    if (known !== null && known === jv && !lost) jam = readJSON(KEYS.jam, {});
+    else if (!jv) jam = {};
+    else {
+      const { data: j, error: e3 } = await sb.from("userdata").select("jam, jam_v").eq("user_id", user.id).maybeSingle();
+      if (e3) throw e3;
+      if ((j?.jam_v || "") !== jv) continue; // 그 사이 다른 기기가 저장함 → 처음부터 다시
+      jam = j.jam || {};
+      if (lost) { // 사라진 칸을 계정 것(+ 나만 보는 잠수네 단계)으로 먼저 되살려 둠 → 합칠 때 '이 기기에서 지움'으로 잘못 보지 않게
+        const lv = priv?.data?.levels || {};
+        const fixed = Object.fromEntries(Object.entries(jam).map(([k, items]) => [k, (items || []).map((it) => (lv[it[0]] ? [...it.slice(0, 11), lv[it[0]]] : it))]));
+        localStorage.setItem(KEYS.jam, JSON.stringify(fixed));
+      }
+    }
+    const d = row0.data || {};
+    return { ...row0, jam_v: jv, data: withSecrets({ ...d, records: jamUnpack(d.records || [], jam) }, priv) };
+  }
+  throw new Error("busy");
 }
+// 계정과 맞췄을 때: 언제 것인지(SAT) + 잠수네 기록 지문(JAMV)을 같이 기억
+const setSynced = (row) => { localStorage.setItem(SAT, row.updated_at); localStorage.setItem(JAMV, row.jam_v || ""); };
+const clearSynced = () => { localStorage.removeItem(SAT); localStorage.removeItem(JAMV); };
 // 계정이 그 사이 바뀌었으면(다른 기기에서 저장) 먼저 합치고, 바뀌지 않았을 때만 올림 (최대 3번 다시 시도)
 async function pushNow() {
   if (!user || !sb) return;
@@ -133,31 +187,35 @@ async function pushNow() {
     const sat = localStorage.getItem(SAT);
     if (!sat) {
       const row = await fetchRow();
-      if (row) { writeLocal(merge3(readLocal(), row.data || {}, readSnap())); localStorage.setItem(SAT, row.updated_at); notify(); continue; }
+      if (row) { writeLocal(merge3(readLocal(), row.data || {}, readSnap())); setSynced(row); notify(); continue; }
     }
     const local = readLocal();
     const secrets = (local.journal || []).filter(isSecret);
     const { wish = [], ...rest } = local;
-    const pub = { ...rest, records: (local.records || []).map(({ srcLevel, ...r }) => r), journal: (local.journal || []).filter((j) => !isSecret(j)) };
+    const packed = jamPack(local.records || []);
+    const pub = { ...rest, records: packed.records.map(({ srcLevel, ...r }) => r), journal: (local.journal || []).filter((j) => !isSecret(j)) };
     const levels = Object.fromEntries((local.records || []).filter((r) => r.srcLevel).map((r) => [r.id, String(r.srcLevel).slice(0, 12)]));
+    // 잠수네 기록은 계정에 있는 것과 다를 때만 올림 (호박부부님 댁 기준 평소 저장 5MB → 몇 KB)
+    const jamPub = jamPublic(packed.jam), jv = jamVer(jamPub), sendJam = jv !== localStorage.getItem(JAMV);
+    const cols = { data: pub, ...(sendJam ? { jam: jv ? jamPub : null, jam_v: jv || null } : {}) };
     let res;
     if (sat) {
-      const { data, error } = await sb.from("userdata").update({ data: pub }).eq("user_id", user.id).eq("updated_at", sat).select("updated_at, is_public");
+      const { data, error } = await sb.from("userdata").update(cols).eq("user_id", user.id).eq("updated_at", sat).select("updated_at, is_public");
       if (error) throw error;
       res = data?.[0];
       if (!res) { // 다른 기기가 먼저 저장함 → 계정 기록과 합친 뒤 다시
         const row = await fetchRow();
-        if (row) { writeLocal(merge3(readLocal(), row.data || {}, readSnap())); localStorage.setItem(SAT, row.updated_at); notify(); edits++; continue; }
-        localStorage.removeItem(SAT); continue;
+        if (row) { writeLocal(merge3(readLocal(), row.data || {}, readSnap())); setSynced(row); notify(); edits++; continue; }
+        clearSynced(); continue;
       }
     } else {
-      const { data, error } = await sb.from("userdata").insert({ user_id: user.id, data: pub }).select("updated_at, is_public").single();
+      const { data, error } = await sb.from("userdata").insert({ user_id: user.id, ...cols }).select("updated_at, is_public").single();
       if (error) { if (error.code === "23505") continue; throw error; } // 그 사이 다른 기기가 처음 저장함
       res = data;
     }
     const { error: e2 } = await sb.from("userprivate").upsert({ user_id: user.id, data: { journal: secrets, wish, ...(Object.keys(levels).length ? { levels } : {}) } }, { onConflict: "user_id" });
     if (e2) throw e2;
-    localStorage.setItem(SAT, res.updated_at);
+    localStorage.setItem(SAT, res.updated_at); localStorage.setItem(JAMV, jv);
     saveSnap(local);
     isPublic = res.is_public;
     if (edits === startEdits) localStorage.removeItem(DIRTY);
@@ -176,7 +234,7 @@ export function refresh() {
       const row = await fetchRow();
       if (!row) return;
       if (localStorage.getItem(DIRTY)) { await pushNow(); return; }
-      writeLocal(row.data || {}); localStorage.setItem(SAT, row.updated_at); saveSnap(row.data || {}); isPublic = row.is_public;
+      writeLocal(row.data || {}); setSynced(row); saveSnap(row.data || {}); isPublic = row.is_public;
       notify();
     } catch { /* 다음에 다시 */ }
   });
@@ -215,16 +273,16 @@ async function reconcile() {
     writeLocal(merged);
     localStorage.setItem(SUSER, user.id);
     localStorage.removeItem(SNAP);
-    if (row) localStorage.setItem(SAT, row.updated_at); else localStorage.removeItem(SAT);
+    if (row) setSynced(row); else clearSynced();
     if (!row || hasData(mine)) { localStorage.setItem(DIRTY, "1"); await pushNow(); }
     else { saveSnap(merged); localStorage.removeItem(DIRTY); }
     return;
   }
-  if (!row) { localStorage.removeItem(SAT); localStorage.setItem(DIRTY, "1"); await pushNow(); return; }
+  if (!row) { clearSynced(); localStorage.setItem(DIRTY, "1"); await pushNow(); return; }
   const newer = row.updated_at !== localStorage.getItem(SAT);
   const dirty = !!localStorage.getItem(DIRTY);
-  if (newer && dirty) { writeLocal(merge3(local, row.data || {}, readSnap())); localStorage.setItem(SAT, row.updated_at); await pushNow(); }
-  else if (newer) { writeLocal(row.data || {}); localStorage.setItem(SAT, row.updated_at); saveSnap(row.data || {}); }
+  if (newer && dirty) { writeLocal(merge3(local, row.data || {}, readSnap())); setSynced(row); await pushNow(); }
+  else if (newer) { writeLocal(row.data || {}); setSynced(row); saveSnap(row.data || {}); }
   else if (dirty) await pushNow();
   else if (!readSnap()) saveSnap(local); // 계정과 같은 상태: 합치기 기준점을 처음 만들어 둠
 }
@@ -248,7 +306,7 @@ export async function boot() {
     const { error } = await withTimeout(c.auth.getUser(), 6000);
     if (error && (error.status === 403 || error.status === 404 || /not.?found|does not exist|user_not_found/i.test(`${error.code || ""} ${error.message || ""}`))) {
       await c.auth.signOut({ scope: "local" }).catch(() => {});
-      for (const k of [...SYNCED, SUSER, SAT, DIRTY, EMAIL, SNAP, "kbc:activeKid"]) localStorage.removeItem(k);
+      for (const k of [...SYNCED, SUSER, SAT, DIRTY, EMAIL, SNAP, JAMV, "kbc:activeKid"]) localStorage.removeItem(k);
       user = null;
       return { user: null };
     }
@@ -337,7 +395,7 @@ export async function signOut() {
   if (localStorage.getItem(DIRTY)) throw new Error("unsynced");
   const c = await client();
   await c.auth.signOut();
-  for (const k of [...SYNCED, SUSER, SAT, DIRTY, EMAIL, SNAP, "kbc:activeKid"]) localStorage.removeItem(k);
+  for (const k of [...SYNCED, SUSER, SAT, DIRTY, EMAIL, SNAP, JAMV, "kbc:activeKid"]) localStorage.removeItem(k);
 }
 export const currentEmail = () => user?.email || localStorage.getItem(EMAIL) || "";
 export const unsynced = () => !!localStorage.getItem(DIRTY);
@@ -362,9 +420,9 @@ export async function listPublic() {
 // 한 집의 기록 (보기만)
 export async function fetchUser(id) {
   const c = await client();
-  const { data, error } = await c.from("userdata").select("data").eq("user_id", id).maybeSingle();
+  const { data, error } = await c.from("userdata").select("data, jam").eq("user_id", id).maybeSingle();
   if (error) throw error;
-  return data?.data || null;
+  return data?.data ? { ...data.data, records: jamUnpack(data.data.records || [], data.jam) } : null;
 }
 
 // ---------- 함께 쓰는 책 목록 (바코드로 못 찾은 책을 회원이 등록) ----------
