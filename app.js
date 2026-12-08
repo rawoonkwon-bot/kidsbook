@@ -178,6 +178,8 @@ const BOOK_CATS = ["문학", "자연과학", "사회과학", "역사", "예술",
 const SHELVES = { ko: "한글책", en: "영어책", focus: "집중듣기" };
 // v288: 잠수네에서 옮긴 기록(ISBN·표지 없음)은 언제 읽은 책인지 표지로 헷갈리지 않게 책장 그림에서 빼고 목록으로만 보여 줘요
 const isImp = (r) => !r.isbn && !r.cover;
+var SCRAP = "_scrap", scr = { list: null, set: new Set(), at: 0 }; // v310: 내 스크랩 (맨 위에 두어 첫 화면에서도 쓸 수 있게)
+function scrKey(k, id) { return `${k}:${id}`; }
 const IMP = ":imp";
 const shelfName = (k) => SHELVES[k];
 const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ""}` : `${m}분`);
@@ -4849,6 +4851,7 @@ function paintPost() {
   $("pRx").hidden = false;
   paintRx($("pLike"), $("pCmtGo"), p.nLikes, p.liked, p.comments.length, mine);
   if ($("pWho").dataset.id !== p.id || !mine) { $("pWho").hidden = true; $("pWho").dataset.id = p.id; }
+  paintScrap($("pScrap"), $("pSWho"), "post", p);
   $("pActions").innerHTML = [
     adm ? actBtn("pin", "pin", p.pinned ? "공지 풀기" : "공지로 고정", p.pinned) : "",
     adm ? actBtn("pop", "bell", p.popup ? "팝업 끄기" : "앱 켤 때 팝업으로 알리기", p.popup) : "",
@@ -5600,6 +5603,7 @@ function catChips(st) {
   const chip = (id, name, n) => `<button type="button" data-act="cat" data-c="${esc(id)}" class="${st.cat === id ? "on" : ""}">${esc(name)} <small>${n}</small></button>`;
   const rows = [chip("", "전체", st.list.filter((b) => !isShort(b)).length), ...st.cats.filter((c) => !isBgCat(c) && (st.me || !c.kid || cnt.get(c.id))).map((c) => chip(c.id, c.name, cnt.get(c.id) || 0))];
   if (cnt.get(NOCAT) && st.cats.length) rows.push(chip(NOCAT, "미분류", cnt.get(NOCAT)));
+  if (st.me && scr.list?.length) rows.push(chip(SCRAP, "🔖 스크랩", scr.list.length)); // v310: 내 스크랩 (나만 보기)
   return rows.join("");
 }
 // 다른 집 블로그: 고른 아이의 책을 바로 보여 줌 (한글책·영어책 한 줄씩, 최근 읽은 순) → 「책장 전체 보기」는 구경 화면
@@ -5675,7 +5679,8 @@ function paintBlog(root, st) {
   const kl = st.me ? [] : st.data?.kids || [];
   const kidSel = kl.some((k) => k.id === st.kid) ? st.kid : kl[0]?.id; // 먼저 보여 줄 아이 (이름을 누르면 바뀜)
   const nb = follows.has(st.uid);
-  if (st.cat && st.cat !== NOCAT && !st.cats.some((c) => c.id === st.cat)) st.cat = "";
+  if (st.cat && st.cat !== NOCAT && st.cat !== SCRAP && !st.cats.some((c) => c.id === st.cat)) st.cat = "";
+  if (st.cat === SCRAP && !st.me) st.cat = "";
   const shown = st.cat ? st.list.filter((b) => catOf(st, b) === st.cat) : st.list.filter((b) => !isShort(b)); // 전체글에서는 바나나그램을 빼고 (위 사진 줄에 따로)
   // 아이 책장: 휴대폰은 옆 칸(프로필 아래), 컴퓨터는 넓은 칸 맨 위에 크게
   const shelfSec = (cls, n) => (st.me ? "" : `<section class="${cls}"><h3 class="sec-title">아이 책장</h3><div class="browse">${kl.length
@@ -5690,7 +5695,7 @@ function paintBlog(root, st) {
     <div class="bg-m">${bgSecHtml(st)}</div>
     ${shelfSec("ks-side", KID_ROW)}
     ${st.me || st.cats.some((c) => !c.kid) || st.list.some((b) => catOf(st, b) !== NOCAT) ? `<section class="bl-catsec"><div class="pop-head"><h3 class="sec-title"><span class="cs-pc">카테고리</span><span class="cs-m">블로그 <small class="muted">${st.list.filter((b) => !isShort(b)).length}</small></span></h3>${st.me ? `<button type="button" class="ed-pill sm" data-act="cats">${ico("pencil")}편집</button>` : ""}</div>
-      ${st.cats.length ? `<div class="bl-cats-w${st.catOpen ? " open" : ""}"><div class="bl-cats">${catChips(st)}</div><button type="button" class="cat-more" data-act="catmore" aria-label="${st.catOpen ? "카테고리 접기" : "카테고리 모두 보기"}">${ico("chevron-down")}</button></div>` : `<p class="muted bl-msg sm">카테고리를 만들어 글을 나눠 보세요. 예: 그림책 · 영어 원서 · 도서관 나들이</p>`}</section>` : ""}
+      ${st.cats.length || (st.me && scr.list?.length) ? `<div class="bl-cats-w${st.catOpen ? " open" : ""}"><div class="bl-cats">${catChips(st)}</div><button type="button" class="cat-more" data-act="catmore" aria-label="${st.catOpen ? "카테고리 접기" : "카테고리 모두 보기"}">${ico("chevron-down")}</button></div>` : `<p class="muted bl-msg sm">카테고리를 만들어 글을 나눠 보세요. 예: 그림책 · 영어 원서 · 도서관 나들이</p>`}</section>` : ""}
     ${tops.length && !st.cat ? `<section><div class="pop-head"><h3 class="sec-title">글감</h3><button type="button" class="link-btn" data-act="topics" data-t="all">전체보기 ›</button></div>
       <div class="tchips">${Object.keys(TOPIC).filter(n).map((t) => `<button type="button" class="tchip" data-act="topics" data-t="${t}">${ico(TOPIC[t][1])}${TOPIC[t][0]} <span>${n(t)}</span></button>`).join("")}</div></section>` : ""}
     ${tags.length && !st.cat ? `<section><h3 class="sec-title">태그</h3><div class="bl-tags">${tags.slice(0, 20).map((x) => `<button type="button" data-act="tag" data-tag="${esc(x.t)}">#${esc(x.t)} <small>${x.n}</small></button>`).join("")}</div></section>` : ""}
@@ -5705,6 +5710,7 @@ function paintBlog(root, st) {
       : `<ul class="bl-list">${shown.map((b) => `<li><button type="button" class="bl-row" data-act="post" data-id="${b.id}">${blogThumb(b, "bl-th")}<span class="grow"><b>${esc(b.title)}</b><em class="bl-pv">${esc(plainText(b.body || "").replace(/\s+/g, " ").slice(0, 140))}</em>
           <small>${!st.cat && catOf(st, b) !== NOCAT ? `${esc(st.cats.find((c) => c.id === b.cat).name)} · ` : ""}${ago(b.created_at)}${b.tags?.length ? ` · #${esc(b.tags[0])}` : ""} · ${b.is_public ? `조회 ${b.views || 0}` : `<i class="lk">${ico("lock")}</i>나만 보기`}${blCnt(b)}</small></span></button></li>`).join("")}</ul>`}
     </section></div></div>`;
+  if (st.me && st.cat === SCRAP) { const secs = root.querySelectorAll(".bl-main > section"); if (secs.length) secs[secs.length - 1].outerHTML = scrapPaneHtml(); }
   fillTopicImgs(root); fillSnImgs(root);
   if (!st.gb) loadGuest(st).then(() => { const s = root.querySelector(".gb-sec"); if (s) s.innerHTML = gbPreview(st); });
 }
@@ -5953,6 +5959,8 @@ async function renderMyBlog(force = false) {
   const root = $("myBlog");
   if (!AUTH.user || AUTH.offline) { root.innerHTML = `<p class="muted bl-msg">블로그는 인터넷에 연결돼 있을 때 볼 수 있어요.</p>`; return; }
   if (!sync.myNick()) { root.innerHTML = `<p class="muted bl-msg">블로그를 쓰려면 엄마 별명을 먼저 정해 주세요.</p><button type="button" class="btn dark" data-act="nick">엄마 별명 정하기</button>`; return; }
+  const n0 = scr.list?.length ?? -1; // v310: 내 스크랩 수가 바뀌면 다시 그려요
+  loadScraps().then(() => { if (myBlog && root.isConnected && (scr.list?.length ?? -1) !== n0) paintBlog(root, myBlog); });
   if (myBlog && !force) { paintBlog(root, myBlog); return; }
   if (!myBlog) paintBlog(root, null);
   try { const view = myBlog?.view; myBlog = await loadBlog(sync.myId()); if (view) myBlog.view = view; paintBlog(root, myBlog); }
@@ -5983,6 +5991,8 @@ async function blogAct(e, st, root) {
   if (a === "write") openBlogEdit(null);
   else if (a === "short") openShortEdit();
   else if (a === "post") openBlogPost(b.dataset.id, st);
+  else if (a === "scrapopen") { if (b.dataset.k === "post") openPost(b.dataset.id); else openBlogPost(b.dataset.id); }
+  else if (a === "scrapx") { try { await sync.setScrap(b.dataset.k, b.dataset.id, false); scr.set.delete(scrKey(b.dataset.k, b.dataset.id)); await loadScraps(true); if (!scr.list.length) st.cat = ""; paintBlog(root, st); } catch { toast("인터넷 연결을 확인해 주세요"); } }
   else if (a === "view") { st.view = b.dataset.v; paintBlog(root, st); }
   else if (a === "cat") { st.cat = st.cat === b.dataset.c ? "" : b.dataset.c; st.catOpen = false; paintBlog(root, st); root.querySelector(".bl-cats button.on")?.scrollIntoView({ inline: "center", block: "nearest" }); }
   else if (a === "catmore") { st.catOpen = !st.catOpen; paintBlog(root, st); }
@@ -6210,6 +6220,7 @@ function paintBlogPost() {
   $("bvRx").hidden = !b.is_public || !sync.myId();
   paintRx($("bvLike"), $("bvCmtGo"), b.nLikes, b.liked, b.nCmts, b.user_id === sync.myId());
   if ($("bvWho").dataset.id !== b.id || b.user_id !== sync.myId()) { $("bvWho").hidden = true; $("bvWho").dataset.id = b.id; }
+  paintScrap($("bvScrap"), $("bvSWho"), "blog", b);
   $("bvComments").innerHTML = ""; $("bvCnt").textContent = ""; setReTo("bv", null);
   if (b.is_public) loadBlogCmts();
 }
@@ -7488,8 +7499,63 @@ async function toggleWho(box, kind, id, owner = null) {
 }
 document.addEventListener("click", (e) => {
   const n = e.target.closest(".who-bub .who-n"); if (n) { openMom(n.dataset.u); return; }
-  const m = e.target.closest(".who-bub .who-more"); if (m) { const b = m.closest(".who-bub"); b.innerHTML = whoHtml(b._list || [], true); }
+  const m = e.target.closest(".who-bub .who-more"); if (m) { const b = m.closest(".who-bub"); b.innerHTML = (b.classList.contains("sc-who") ? scrapHead(b._list || []) : "") + whoHtml(b._list || [], true); }
 });
+// ---------- v310: 스크랩 (블로그 글 · 게시판 글) ----------
+// 남의 글: 하트·댓글 옆 책갈피(아이콘만) → 내 블로그 「🔖 스크랩」 칸(나만 보기)에 링크로 담아요
+// 내 글: 스크랩한 사람이 있으면 책갈피 + 숫자, 누르면 누가 했는지 이름 (글쓴이에게만, 알림은 없음)
+function BOOKMARK_() { return `<svg class="rx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-6-4-6 4z" stroke-linejoin="round"/></svg>`; }
+const scrapHead = (list) => `<b class="sc-h">🔖 이 글을 스크랩한 이웃 ${list.length}명</b>`;
+async function loadScraps(force = false) {
+  if (!sync.myId() || AUTH.offline) return scr;
+  if (!force && scr.list && Date.now() - scr.at < 60000) return scr;
+  try { const list = await sync.myScraps(); scr = { list, set: new Set(list.map((x) => scrKey(x.kind, x.target))), at: Date.now() }; }
+  catch { if (!scr.list) scr.list = []; }
+  return scr;
+}
+async function paintScrap(btn, who, kind, item) {
+  if (!btn || !item) return;
+  const me = sync.myId(), mine = item.user_id === me;
+  btn.dataset.k = kind; btn.dataset.id = item.id; btn.dataset.mine = mine ? "1" : "";
+  if (who.dataset.id !== item.id) { who.hidden = true; who.dataset.id = item.id; }
+  if (!me || AUTH.offline) { btn.hidden = true; return; }
+  if (mine) {
+    btn.hidden = true;
+    try {
+      const list = await sync.scrapWho(kind, item.id); if (btn.dataset.id !== item.id) return;
+      btn._list = list; btn.hidden = !list.length; btn.classList.toggle("on", list.length > 0);
+      btn.innerHTML = `${BOOKMARK_()}<span>${list.length}</span><i class="rx-chev">▾</i>`; btn.setAttribute("aria-label", `스크랩 ${list.length} · 누가 했는지 보기`);
+    } catch { btn.hidden = true; }
+    return;
+  }
+  btn.hidden = false; btn.innerHTML = BOOKMARK_();
+  const s = await loadScraps(); if (btn.dataset.id !== item.id) return;
+  const on = s.set.has(scrKey(kind, item.id));
+  btn.classList.toggle("on", on); btn.setAttribute("aria-label", on ? "스크랩 빼기" : "스크랩");
+}
+async function scrapClick(btn, who) {
+  const kind = btn.dataset.k, id = btn.dataset.id; if (!kind || !id) return;
+  if (btn.dataset.mine) {
+    if (!who.hidden) { who.hidden = true; return; }
+    const list = btn._list || []; if (!list.length) return;
+    who._list = list; who.hidden = false; who.innerHTML = scrapHead(list) + whoHtml(list, false);
+    return;
+  }
+  if (!sync.myNick()) { toast("스크랩하려면 엄마 별명을 먼저 정해 주세요"); openNick(false); return; }
+  const on = !btn.classList.contains("on"), k = scrKey(kind, id);
+  btn.classList.toggle("on", on); btn.setAttribute("aria-label", on ? "스크랩 빼기" : "스크랩");
+  try { await sync.setScrap(kind, id, on); if (on) scr.set.add(k); else scr.set.delete(k); scr.at = 0; toast(on ? "내 블로그 스크랩에 담았어요" : "스크랩에서 뺐어요"); }
+  catch { btn.classList.toggle("on", !on); toast("인터넷 연결을 확인해 주세요"); }
+}
+function scrapPaneHtml() {
+  const list = scr.list || [];
+  return `<section><div class="pop-head"><h3 class="sec-title">🔖 스크랩 <small class="muted">${list.length}</small></h3><small class="muted">나만 보여요</small></div>
+    ${list.length ? `<ul class="sc-list">${list.map((x) => `<li class="sc-row${x.ok ? "" : " gone"}"><button type="button" class="sc-open" data-act="scrapopen" data-k="${esc(x.kind)}" data-id="${esc(x.target)}"${x.ok ? "" : " disabled"}>
+      ${x.ok && x.photo ? `<img class="sc-th" data-sp="${esc(x.photo)}" alt="">` : `<span class="sc-th">🔖</span>`}
+      <span><b>${x.ok ? esc(x.title || "") : "볼 수 없는 글"}</b><small>${x.kind === "post" ? "게시판" : "블로그"}${x.ok && x.nick ? ` · ${esc(x.nick)}` : ""}${x.ok ? "" : " · 지워졌거나 나만 보기로 바뀌었어요"}</small></span></button>
+      <button type="button" class="sc-x" data-act="scrapx" data-k="${esc(x.kind)}" data-id="${esc(x.target)}" aria-label="스크랩에서 빼기">빼기</button></li>`).join("")}</ul>`
+      : `<p class="muted bl-msg">다른 집 블로그 글이나 게시판 글에서 책갈피를 누르면 여기에 모여요.</p>`}</section>`;
+}
 // 한줄평 하트 (v201): 기록 하나의 한줄평에 따로 누르는 하트 — rec_likes 에 rec_id "note:기록번호" 로 저장
 // (포트폴리오 날짜 하트 "day:…" 와는 따로 셉니다). 내 한줄평이면 누른 사람 보기
 // 누른 하트는 NH 에 기억해 두어, 한줄평 더 보기·접기처럼 목록을 다시 그려도 그대로 보여요 (v202)
@@ -7613,6 +7679,8 @@ $("rcList").addEventListener("click", async (e) => {
   const x = e.target.closest("[data-c]"); if (!x || !confirm("이 댓글을 지울까요?")) return;
   try { await sync.deleteRecComment(x.dataset.c); await paintRc(); } catch { toast("지우지 못했어요"); }
 });
+$("bvScrap").addEventListener("click", () => scrapClick($("bvScrap"), $("bvSWho")));
+$("pScrap").addEventListener("click", () => scrapClick($("pScrap"), $("pSWho")));
 $("bvCmtGo").addEventListener("click", () => { $("bvCIn").scrollIntoView({ block: "center", behavior: "smooth" }); setTimeout(() => $("bvCIn").focus(), 250); });
 $("bvLike").addEventListener("click", async () => {
   const b = blogNow; if (!b) return;
