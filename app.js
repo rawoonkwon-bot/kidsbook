@@ -2461,6 +2461,18 @@ const booksOn = (day, shelf) => records.flatMap((r) =>
   r.sessions.filter((s) => s.day === day && shelfOf(r) === shelf).map((s) => ({ r, s })));
 // 집중듣기(hybrid)는 스캔한 책 기록 + 직접 적은 기록을 모두 보여 줌
 const journalOn = (day, cat) => journal.filter((j) => j.day === day && j.cat === cat);
+// v299: 포트폴리오 활동 총 시간 — 그날(또는 그 달) 모든 활동 시간을 더함
+// 카테고리마다: 제목 줄에 "그날 전체 시간"을 적은 날은 그 시간, 아니면 책·기록마다 적은 시간을 더함 (모아보기와 같은 규칙)
+function actMins(d0, d1) {
+  const inR = (d) => !!d && d >= d0 && d <= d1, per = new Map(); // "day|cat" → { etc, tot }
+  const at = (d, k) => { const id = d + "|" + k; let v = per.get(id); if (!v) per.set(id, (v = { etc: 0, tot: null })); return v; };
+  const keys = new Map(CATS.filter((c) => c.kind !== "note" && c.key !== "secret").map((c) => [c.key, c]));
+  for (const r of records) { const k = shelfOf(r); const c = keys.get(k); if (!c || !(c.book || c.hybrid)) continue; for (const x of r.sessions) if (inR(x.day) && x.minutes) at(x.day, k).etc += x.minutes; }
+  for (const j of journal) { if (!keys.has(j.cat) || !inR(j.day) || !j.minutes) continue; const v = at(j.day, j.cat); if (j.total) v.tot = (v.tot || 0) + j.minutes; else v.etc += j.minutes; }
+  const byCat = new Map(), days = new Set(); let all = 0;
+  for (const [id, v] of per) { const [d, k] = id.split("|"), c = keys.get(k); const m = c.tot && v.tot != null ? v.tot : v.etc + (v.tot || 0); if (!m) continue; all += m; days.add(d); byCat.set(k, (byCat.get(k) || 0) + m); }
+  return { all, days: days.size, byCat: [...keys.values()].filter((c) => byCat.get(c.key)).map((c) => ({ c, m: byCat.get(c.key) })) };
+}
 // 책 기록이 있는 날, 그 책에 따로 적은 읽은 시간 → 책 줄에 합쳐 보여 줌
 const mergedTime = (day, c, j) => !!(c.book && j.book && j.minutes && booksOn(day, c.key).some(({ r }) => r.id === j.book));
 const countOn = (day, c) => (c.book || c.hybrid ? booksOn(day, c.key).length : 0) + journalOn(day, c.key).filter((j) => !mergedTime(day, c, j) && !(c.tot && j.total)).length;
@@ -2488,6 +2500,9 @@ async function loadCalCheer(y, m) {
 function renderCalendar() {
   const [y, m] = calYM.split("-").map(Number);
   $("calTitle").textContent = `${y}년 ${m}월`;
+  { const mm = actMins(`${calYM}-01`, `${calYM}-31`);
+    $("calTot").hidden = !mm.all;
+    $("calTot").innerHTML = mm.all ? `${ico("clock")} 이번 달 활동 <b>총 ${fmtMin(mm.all)}</b><small>${mm.days}일 · 하루 평균 ${fmtMin(Math.round(mm.all / mm.days))}</small>` : ""; }
   const first = new Date(y, m - 1, 1);
   const start = new Date(y, m - 1, 1 - first.getDay());
   const today = localDay();
@@ -2558,7 +2573,10 @@ let selDay = localDay();
 function renderDayInline() {
   if (selDay > localDay()) selDay = localDay();
   const html = dayGroupsHtml(selDay);
-  $("diTitle").textContent = prettyDay(selDay);
+  const am = actMins(selDay, selDay);
+  $("diTitle").innerHTML = `${esc(prettyDay(selDay))}${am.all ? ` <span class="act-tot">${ico("clock")} 총 ${fmtMin(am.all)}</span>` : ""}`;
+  $("diActBy").hidden = am.byCat.length < 2;
+  $("diActBy").innerHTML = am.byCat.map(({ c, m }) => `<span><i style="background:${c.color}"></i>${esc(c.name)} ${fmtMin(m)}</span>`).join("");
   // 하트 · 댓글은 기록마다가 아니라 그날 하루 전체에 하나
   const kn = kids.find((k) => k.id === activeKid)?.nick || "";
   // 하트 · 댓글은 날짜 제목 오른쪽에 (들어오자마자 보이게)
@@ -4837,8 +4855,8 @@ const edMark = (c) => (c.edited_at ? `<small class="ed-mark" data-em="${esc(c.id
 function cmtTree(list, canDel, canReport = true, tb = "comments") {
   const ids = new Set(list.map((c) => c.id));
   const top = list.filter((c) => !c.parent_id || !ids.has(c.parent_id));
-  const row = (c, root) => `<li${root !== c.id ? ` class="re"` : ""}><div>${root !== c.id ? `<span class="re-mark">↳</span>` : ""}<button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button><small>${ago(c.created_at)}</small>${edMark(c)}
-      ${sync.myId() && !AUTH.offline ? `<button type="button" class="nh ch" data-ch="${esc(c.id)}" data-tb="${tb}" data-n="0" data-m="0" aria-label="댓글 좋아요">${HEART_()}</button>` : ""}${sync.myId() ? `<button type="button" class="re-btn" data-r="${root}" data-n="${esc(c.nick)}">답글</button>` : ""}${edBtn(c, tb, 1000)}${canDel(c) ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : canReport && sync.myId() ? `<button type="button" class="rp-btn" data-rp="${c.id}">신고</button>` : ""}</div><p data-bd="${esc(c.id)}">${linkHtml(esc(c.body))}</p></li>`;
+  const row = (c, root) => `<li${root !== c.id ? ` class="re"` : ""}><div>${root !== c.id ? `<span class="re-mark">↳</span>` : ""}<button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button><small>${ago(c.created_at)}</small>${edMark(c)}${c.is_secret ? `<i class="sec-tag" title="비밀 댓글">🔒</i>` : ""}
+      ${sync.myId() && !AUTH.offline ? `<button type="button" class="nh ch" data-ch="${esc(c.id)}" data-tb="${tb}" data-n="0" data-m="0" aria-label="댓글 좋아요">${HEART_()}</button>` : ""}${sync.myId() ? `<button type="button" class="re-btn" data-r="${root}" data-n="${esc(c.nick)}">답글</button>` : ""}${edBtn(c, tb, 1000)}${canDel(c) ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : canReport && sync.myId() ? `<button type="button" class="rp-btn" data-rp="${c.id}">신고</button>` : ""}</div>${c.is_secret && c.body == null ? `<p class="sec-hid">🔒 비밀 댓글이에요</p>` : `<p data-bd="${esc(c.id)}">${linkHtml(esc(c.body))}</p>`}</li>`;
   return top.map((c) => row(c, c.id) + list.filter((r) => r.parent_id === c.id).map((r) => row(r, c.id)).join("")).join("")
     || `<li class="muted">첫 댓글을 남겨 보세요</li>`;
 }
@@ -6101,11 +6119,12 @@ $("bvComments").addEventListener("click", async (e) => {
   try { await sync.deleteBlogComment(b.dataset.c); loadBlogCmts(); }
   catch { toast("지우지 못했어요"); }
 });
+$("bvSecret").addEventListener("change", () => { $("bvSecNote").hidden = !$("bvSecret").checked; });
 $("bvCSend").addEventListener("click", async () => {
   const v = $("bvCIn").value.trim(); if (!v || !blogNow) return;
   if (!sync.myNick()) { openNick(false); return; }
   $("bvCSend").disabled = true;
-  try { await sync.addBlogComment(blogNow.id, v, reTo.bv?.id || null); $("bvCIn").value = ""; setReTo("bv", null); await loadBlogCmts(); }
+  try { await sync.addBlogComment(blogNow.id, v, reTo.bv?.id || null, $("bvSecret").checked); $("bvCIn").value = ""; $("bvSecret").checked = false; $("bvSecNote").hidden = true; setReTo("bv", null); await loadBlogCmts(); }
   catch (e) { toast(sync.isBanErr(e) ? BAN_MSG : "댓글을 올리지 못했어요. 인터넷 연결을 확인해 주세요", 3500); }
   $("bvCSend").disabled = false;
 });
@@ -6863,7 +6882,20 @@ const seenKey = () => "kbc-alert-seen-" + sync.myId();
 const readKey = () => "kbc-alert-read-" + sync.myId();
 const alKey = (a) => `${a.src}|${a.ref}|${a.created_at}`;
 let alerts = [], alSeen = 0, alRead = new Set();
-const alNew = (a) => Date.parse(a.created_at) > alSeen && !alRead.has(alKey(a));
+// v299: 하트 알림(lpost·lblog·lrec)은 조용히 — new 표시·빨간 숫자에 안 셈
+const AL_QUIET = new Set(["lpost", "lblog", "lrec", "lday"]);
+const alNew = (a) => !AL_QUIET.has(a.src) && Date.parse(a.created_at) > alSeen && !alRead.has(alKey(a));
+// 하트는 글 하나에 한 줄로 묶음 ("꽌시맘님 외 2명이 하트를 눌렀어요")
+function alGroup(list) {
+  const out = [], hearts = new Map();
+  for (const a of list) {
+    if (!AL_QUIET.has(a.src)) { out.push(a); continue; }
+    const k = a.src + "|" + a.ref, g = hearts.get(k);
+    if (g) { if (!g.nicks.includes(a.nick)) g.nicks.push(a.nick); }
+    else { const h = { ...a, nicks: [a.nick] }; hearts.set(k, h); out.push(h); }
+  }
+  return out;
+}
 function paintBell() {
   const n = alerts.filter(alNew).length;
   $("bellN").hidden = !n; $("bellN").textContent = n > 9 ? "9+" : String(n);
@@ -6881,7 +6913,7 @@ async function checkAlerts() {
   try {
     sync.myFollowers().then((ids) => { followers = new Set(ids); }).catch(() => {});
     const [list, srv, srvRead] = await Promise.all([sync.myAlerts(Date.now() - 30 * 864e5), sync.alertSeen().catch(() => 0), sync.alertRead().catch(() => [])]);
-    alerts = list.filter((x) => x.src !== "arty"); // v244: AR 🙏 알림은 안 보여요
+    alerts = alGroup(list.filter((x) => x.src !== "arty")); // v244: AR 🙏 알림은 안 보여요
     // 다른 기기(휴대폰·컴퓨터)에서 이미 봤으면 여기서도 본 것으로
     alSeen = Math.max(Number(localStorage.getItem(seenKey()) || 0), srv);
     localStorage.setItem(seenKey(), String(alSeen));
@@ -6891,16 +6923,24 @@ async function checkAlerts() {
     if ($("alertPage").open) paintAlerts();
   } catch { /* 조용히 넘어가요 */ }
 }
+// "day:아이id:2026-12-08" → "12월 8일 호수"
+const alDayTxt = (ref) => { const [, kid, d] = String(ref).split(":"); const kn = kids.find((k) => k.id === kid)?.nick; return d ? `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일${kn ? " " + kn : ""}` : "내"; };
+function alText(a) {
+  if (AL_QUIET.has(a.src)) return `<span><b>${esc(a.nicks?.[0] || a.nick || "(알 수 없음)")}</b> 님${a.nicks?.length > 1 ? ` 외 ${a.nicks.length - 1}명` : ""}이 ${a.src === "lpost" ? "내 게시판 글" : a.src === "lblog" ? "내 블로그 글" : a.src === "lday" ? `${alDayTxt(a.ref)} 포트폴리오 기록` : "내 한줄평"}에 ♥를 눌렀어요</span>`;
+  if (a.src === "join") return `<span>새 회원 <b>${esc(a.nick || "(별명 없음)")}</b> 님이 들어왔어요</span>`;
+  return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 ${a.src === "follow" ? "나를 이웃으로 추가했어요" : a.src === "arty" ? "내가 찾아 적은 AR에 🙏를" : a.src === "guest" ? (a.reply ? "방명록에 답글을" : "내 방명록에 글을") : a.src === "cheer" ? "책 기록에 응원을" : a.src === "rcmt" ? (a.reply ? "같이 댓글 단 기록에 댓글을" : "내 기록에 댓글을") : a.reply ? "내 댓글에 답글을" : `내 ${a.src === "blog" ? "블로그 글" : "글"}에 댓글을`} ${a.src === "follow" ? "" : a.src === "cheer" || a.src === "arty" ? "보냈어요" : "남겼어요"}</span>`;
+}
 function paintAlerts() {
   const nNew = alerts.filter(alNew).length;
   $("alAll").hidden = !nNew;
   $("alList").innerHTML = alerts.map((a) => `<li><button type="button" class="al-row${alNew(a) ? " new" : " read"}" data-src="${a.src}" data-ref="${esc(a.ref)}" data-k="${esc(alKey(a))}">
-      <span class="al-ic">${ico({ blog: "notebook", guest: "book", cheer: "thumb-up", rcmt: "message-circle", follow: "heart", arty: "thumb-up" }[a.src] || "message-circle")}</span>
-      <span class="al-tx"><span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 ${a.src === "follow" ? "나를 이웃으로 추가했어요" : a.src === "arty" ? "내가 찾아 적은 AR에 🙏를" : a.src === "guest" ? (a.reply ? "방명록에 답글을" : "내 방명록에 글을") : a.src === "cheer" ? "책 기록에 응원을" : a.src === "rcmt" ? (a.reply ? "같이 댓글 단 기록에 댓글을" : "내 기록에 댓글을") : a.reply ? "내 댓글에 답글을" : `내 ${a.src === "blog" ? "블로그 글" : "글"}에 댓글을`} ${a.src === "follow" ? "" : a.src === "cheer" || a.src === "arty" ? "보냈어요" : "남겼어요"}</span>
+      <span class="al-ic${AL_QUIET.has(a.src) ? " heart" : a.src === "join" ? " join" : ""}">${ico({ blog: "notebook", guest: "book", cheer: "thumb-up", rcmt: "message-circle", follow: "heart", arty: "thumb-up", lpost: "heart", lblog: "heart", lrec: "heart", lday: "heart", join: "user-plus" }[a.src] || "message-circle")}</span>
+      <span class="al-tx">${alText(a)}
         <small>${a.title ? `「${esc(a.title)}」 · ` : ""}${ago(a.created_at)}</small>${a.body ? `<em>${esc(a.body.length > 60 ? a.body.slice(0, 60) + "…" : a.body)}</em>` : ""}</span></button>${a.src === "follow" ? `<button type="button" class="al-fb${follows.has(a.ref) ? " on" : ""}" data-fb="${esc(a.ref)}" data-n="${esc(a.nick || "")}"${follows.has(a.ref) ? " disabled" : ""}>${follows.has(a.ref) ? "♥ 서로 이웃" : "＋ 서로 이웃 추가"}</button>` : ""}</li>`).join("")
     || `<li class="muted">최근 30일 동안 새 소식이 없어요</li>`;
 }
 $("bellBtn").addEventListener("click", async () => {
+  mineAl = null; [...$("alTabs").children].forEach((x) => x.classList.toggle("on", x.dataset.t === "al")); $("alPane").hidden = false; $("mineAlPane").hidden = true;
   $("alList").innerHTML = `<li class="muted">불러오는 중…</li>`; $("alAll").hidden = true;
   $("alertPage").showModal();
   await checkAlerts();
@@ -6914,6 +6954,28 @@ $("alAll").addEventListener("click", () => {
   paintBell(); paintAlerts();
 });
 $("alClose").addEventListener("click", () => $("alertPage").close());
+// v299: 알림 화면 [알림 | 내가 쓴 글]
+let mineAl = null;
+const MINE_KIND = { post: ["게시판", "pencil"], blog: ["블로그", "notebook"], cmt: ["게시판 댓글", "message-circle"], bcmt: ["블로그 댓글", "message-circle"] };
+async function paintMineAl() {
+  const el = $("mineList");
+  if (!mineAl) { el.innerHTML = `<li class="muted">불러오는 중…</li>`; try { mineAl = await sync.myWritings(60); } catch { el.innerHTML = `<li class="muted">불러오지 못했어요</li>`; return; } }
+  el.innerHTML = mineAl.map((w) => { const [lab, ic] = MINE_KIND[w.kind] || ["글", "pencil"];
+    return `<li><button type="button" class="al-row read" data-mk="${w.kind}" data-mr="${esc(w.ref)}"><span class="al-ic">${ico(ic)}</span><span class="al-tx"><span><i class="mine-k">${lab}</i> <b>${esc(w.title || "(제목 없음)")}</b></span><small>${ago(w.created_at)}</small>${w.body ? `<em>${esc(w.body.length > 60 ? w.body.slice(0, 60) + "…" : w.body)}</em>` : ""}</span></button></li>`; }).join("")
+    || `<li class="muted">아직 쓴 글이 없어요</li>`;
+}
+$("alTabs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-t]"); if (!b) return;
+  [...$("alTabs").children].forEach((x) => x.classList.toggle("on", x === b));
+  const mine = b.dataset.t === "mine"; $("alPane").hidden = mine; $("mineAlPane").hidden = !mine;
+  if (mine) paintMineAl();
+});
+$("mineList").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-mk]"); if (!b) return;
+  $("alertPage").close();
+  const k = b.dataset.mk, r = b.dataset.mr;
+  if (k === "post" || k === "cmt") openPost(r); else openBlogPost(r);
+});
 $("alList").addEventListener("click", async (e) => {
   // 나를 이웃으로 추가한 사람 → 나도 추가하면 서로 이웃
   const fb = e.target.closest("[data-fb]");
@@ -6933,7 +6995,11 @@ $("alList").addEventListener("click", async (e) => {
   if (b.dataset.k && !alRead.has(b.dataset.k)) { alRead.add(b.dataset.k); saveAlRead(); paintBell(); }
   $("alertPage").close();
   const { src, ref } = b.dataset;
-  if (src === "blog") openBlogPost(ref);
+  if (src === "blog" || src === "lblog") openBlogPost(ref);
+  else if (src === "lpost") openPost(ref);
+  else if (src === "lrec") { go("home"); openView(ref.replace(/^note:/, "")); }
+  else if (src === "lday") { const [, kid, d] = ref.split(":"); if (kid && kid !== "-" && kid !== activeKid && kids.some((k) => k.id === kid)) setKid(kid); selDay = d; calYM = d.slice(0, 7); go("port"); renderCalendar(); }
+  else if (src === "join") openMom(ref);
   else if (src === "guest") { // 내 방명록이면 내 것, 남의 방명록(내 글에 달린 답글)이면 그 집 것
     if (ref === sync.myId()) { go("blog"); renderMyBlog().then(() => myBlog && openGuest(myBlog)); }
     else loadBlog(ref).then((st) => openGuest(st)).catch(() => toast("불러오지 못했어요"));

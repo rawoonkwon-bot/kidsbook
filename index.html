@@ -128,12 +128,14 @@
         <b id="calTitle"></b>
         <button class="cal-nav" id="calNext" aria-label="다음 달">›</button>
       </div>
+      <p class="cal-tot" id="calTot" hidden></p>
       <div class="cal-week"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
       <div class="cal-grid" id="calGrid"></div>
       <p class="cal-legend" id="calLegend"></p>
       </div>
       <section class="day-inline" id="dayInline">
         <div class="di-head"><h3 class="di-title" id="diTitle"></h3><div id="diRx"></div></div>
+        <p class="act-by" id="diActBy" hidden></p>
         <div class="day-list" id="diList"></div>
         <button type="button" class="btn dark" id="diAdd">＋ 이 날 기록 더하기</button>
       </section>
@@ -1389,8 +1391,10 @@
         <div class="reply-to" id="bvReTo" hidden></div>
         <div class="comment-new">
           <textarea id="bvCIn" rows="2" maxlength="1000" placeholder="댓글을 적어 주세요"></textarea>
+          <label class="gb-sec-chk" title="비밀 댓글 (블로그 주인과 나만 봐요)"><input type="checkbox" id="bvSecret" aria-label="비밀 댓글 (블로그 주인과 나만 봐요)" /><span class="gs-off" data-ico="lock-open"></span><span class="gs-on" data-ico="lock"></span></label>
           <button type="button" class="btn dark" id="bvCSend">등록</button>
         </div>
+        <p class="sec-note" id="bvSecNote" hidden>🔒 비밀 댓글 — 블로그 주인과 나만 볼 수 있어요</p>
       </div>
       <button type="button" class="btn ghost to-list" data-close="blogView">목록으로</button>
     </div>
@@ -1414,8 +1418,12 @@
     <div class="page-in">
       <div class="page-top"><button type="button" class="x-btn" id="alClose" aria-label="닫기">✕</button></div>
       <h2 class="al-h">🔔 새 소식</h2>
-      <p class="muted al-sub">댓글·답글·방명록·응원이에요 (최근 30일) · 눌러 본 것만 읽음으로 바뀌어요 <button type="button" class="al-all" id="alAll" hidden>모두 읽음</button></p>
+      <div class="h5-tabs al-tabs" id="alTabs" role="tablist"><button type="button" data-t="al" role="tab" class="on">알림</button><button type="button" data-t="mine" role="tab">내가 쓴 글</button></div>
+      <div id="alPane">
+      <p class="muted al-sub">댓글·답글·방명록·응원·하트예요 (최근 30일) · 눌러 본 것만 읽음으로 바뀌어요 <button type="button" class="al-all" id="alAll" hidden>모두 읽음</button></p>
       <ul class="al-list" id="alList"></ul>
+      </div>
+      <div id="mineAlPane" hidden><p class="muted al-sub">내가 쓴 게시판 글·블로그 글·댓글이에요 (최근 것부터)</p><ul class="al-list mine-list" id="mineList"></ul></div>
     </div>
   </dialog>
 

@@ -1020,13 +1020,14 @@ export async function bumpBlogView(id) {
 // ---------- 블로그 댓글 · 알림 ----------
 export async function blogComments(blogId) {
   const c = await client();
-  const { data, error } = await c.from("blog_comments").select("id, parent_id, body, created_at, edited_at, user_id, profiles(nick, face)").eq("blog_id", blogId).order("created_at");
+  // v299: 비밀 댓글은 서버에서 내용을 가려서 보내요 (주인·쓴 사람·관리자만 내용이 와요)
+  const { data, error } = await c.rpc("blog_comments_list", { p_blog: blogId });
   if (error) throw error;
-  return (data || []).map((x) => ({ ...x, nick: x.profiles?.nick || "(알 수 없음)", face: x.profiles?.face || null }));
+  return (data || []).map((x) => ({ ...x, nick: x.nick || "(알 수 없음)", face: x.face || null }));
 }
-export async function addBlogComment(blogId, body, parentId = null) {
+export async function addBlogComment(blogId, body, parentId = null, secret = false) {
   const c = await client();
-  const { error } = await c.from("blog_comments").insert({ blog_id: blogId, body, parent_id: parentId });
+  const { error } = await c.from("blog_comments").insert({ blog_id: blogId, body, parent_id: parentId, ...(secret ? { is_secret: true } : {}) });
   if (error) throw error;
 }
 export async function deleteBlogComment(id) {
@@ -1109,9 +1110,27 @@ export async function alertRead() {
 export async function markAlertRead(keys) {
   try { const c = await client(); await c.from("profiles").update({ alert_read: keys }).eq("user_id", user.id); } catch { /* 다음에 */ }
 }
+// v299: 내가 쓴 글 모아 보기 — 게시판 글·블로그 글·댓글 (최근 것부터 n개)
+export async function myWritings(n = 60) {
+  const c = await client(), me = user?.id; if (!me) return [];
+  const [p, b, pc, bc] = await Promise.all([
+    c.from("posts").select("id, title, body, created_at").eq("user_id", me).order("created_at", { ascending: false }).limit(n),
+    c.from("blogs").select("id, title, created_at").eq("user_id", me).order("created_at", { ascending: false }).limit(n),
+    c.from("comments").select("post_id, body, created_at, posts(title)").eq("user_id", me).order("created_at", { ascending: false }).limit(n),
+    c.from("blog_comments").select("blog_id, body, created_at, blogs(title)").eq("user_id", me).order("created_at", { ascending: false }).limit(n),
+  ]);
+  for (const r of [p, b, pc, bc]) if (r.error) throw r.error;
+  const cut = (t) => String(t || "").replace(/\s+/g, " ").trim();
+  return [
+    ...(p.data || []).map((x) => ({ kind: "post", ref: x.id, title: x.title, body: "", created_at: x.created_at })),
+    ...(b.data || []).map((x) => ({ kind: "blog", ref: x.id, title: x.title, body: "", created_at: x.created_at })),
+    ...(pc.data || []).map((x) => ({ kind: "cmt", ref: x.post_id, title: x.posts?.title, body: cut(x.body), created_at: x.created_at })),
+    ...(bc.data || []).map((x) => ({ kind: "bcmt", ref: x.blog_id, title: x.blogs?.title, body: cut(x.body), created_at: x.created_at })),
+  ].sort((a, z) => z.created_at.localeCompare(a.created_at)).slice(0, n);
+}
 export async function myAlerts(since) {
   const c = await client();
-  const { data, error } = await c.rpc("my_alerts", { since: new Date(since).toISOString() });
+  const { data, error } = await c.rpc("my_alerts_v2", { since: new Date(since).toISOString() }); // v299: 하트·새 회원 포함
   if (error) throw error;
   return data || [];
 }
