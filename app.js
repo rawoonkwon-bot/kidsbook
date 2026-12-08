@@ -1627,7 +1627,7 @@ $("rFind").addEventListener("click", async () => {
     $("rFindList").innerHTML = findResults.length
       ? `<small>같은 책을 고르면 표지와 쪽수를 채워요</small>` + findResults.map((b, i) => `<button type="button" class="find-item" data-i="${i}">
           ${b.cover ? `<img src="${esc(b.cover)}" data-isbn="${esc(b.isbn || "")}" alt="">` : `<span class="noimg"></span>`}
-          <span><b>${esc(b.title)}</b><small>${esc((b.authors || []).join(", "))}${b.pages ? ` · ${b.pages}쪽` : ""}</small></span></button>`).join("")
+          <span><b>${esc(b.title)}</b><small>${esc([(b.authors || []).join(", "), b.publisher].filter(Boolean).join(" · "))}${b.pages ? ` · ${b.pages}쪽` : ""}</small></span></button>`).join("") /* v315: 출판사도 보여 줘서 판을 고르기 쉽게 */
       : `<small>비슷한 책을 찾지 못했어요. 제목과 쪽수를 직접 적어 주세요.</small>`;
   } catch { $("rFindList").innerHTML = `<small>찾지 못했어요. 인터넷 연결을 확인해 주세요.</small>`; }
 });
