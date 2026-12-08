@@ -3480,3 +3480,18 @@ a.ulink:hover { text-decoration-color: currentColor; }
 .bw-head .mom-chips button + button::before { content: "·"; margin: 0 10px; color: #B9BDB6; font-weight: 400; }
 .bw-head .mom-chips button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .bw-head .mom-chips button.on, .bw-head .mom-chips button[aria-pressed="true"], .bw-head .mom-chips button[aria-expanded="true"] { background: none; color: var(--forest, #2F5D3A); text-decoration: underline; text-underline-offset: 3px; }
+/* v315: 휴대폰 댓글·답글 칸 — 글 칸은 가로 전체, 자물쇠·등록은 아래 오른쪽에 작게 / 답글 줄 단추가 세로로 꺾이지 않게 */
+@media (max-width: 699px) {
+  .comment-new { flex-wrap: wrap; align-items: center; }
+  .comment-new textarea { flex: 1 1 100%; min-height: 72px; font-size: 16px; }
+  #bvCmtWrap .comment-new .gb-sec-chk, .comment-new .gb-sec-chk { width: 36px; height: 36px; margin-left: auto; }
+  .comment-new > .btn { padding: 8px 18px; font-size: 14px; min-height: 0; }
+  .comment-new > textarea + .btn { margin-left: auto; }
+  .comments .re-btn, .comments .ed-btn { white-space: nowrap; flex: none; padding: 4px 5px; font-size: 12.5px; }
+  .comments .x { flex: none; padding: 4px; }
+  .comments :has(> .re-btn) { gap: 4px; }
+  .comments :has(> .re-btn) > small { white-space: nowrap; font-size: 11.5px; }
+  .comments :has(> .re-btn) > .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+/* v315: 책 찾기 결과가 많아도 그 칸 안에서 위아래로 넘겨 보기 */
+#tFound, #rFindList, #tdList { max-height: 46vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
