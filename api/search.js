@@ -22,6 +22,27 @@ async function openLibrary(q) {
     isbn: (d.isbn || []).find((x) => /^97[89]\d{10}$/.test(x)) || "",
   }));
 }
+// 알라딘 상품 검색 (외국도서 포함) — 카카오·Google·Open Library에 없는 새 원서도 잡히게 (v314)
+async function aladin(q, key) {
+  if (!key) return [];
+  const r = await fetch(`https://www.aladin.co.kr/ttb/api/ItemSearch.aspx?ttbkey=${key}&Query=${encodeURIComponent(q)}&QueryType=Keyword&SearchTarget=All&MaxResults=6&start=1&output=js&Version=20131101&Cover=Big`);
+  if (!r.ok) return [];
+  const text = (await r.text()).trim().replace(/;$/, "");
+  return ((JSON.parse(text).item) || []).map((it) => ({
+    title: it.title, authors: it.author ? [it.author.replace(/\s*\([^)]*\)/g, "").split(",")[0].trim()] : [], publisher: it.publisher || "",
+    cover: https(it.cover), pages: it.subInfo?.itemPage || null, source: "알라딘",
+    isbn: /^97[89]\d{10}$/.test(it.isbn13 || "") ? it.isbn13 : "",
+  }));
+}
+// 엉뚱한 결과 거르기 (v314): 찾는 말의 낱말이 제목·지은이에 절반 넘게 들어 있어야 보여 줌
+const STOP = new Set(["the", "a", "an", "of", "and", "to", "in", "on", "for", "with"]);
+const words = (t) => String(t || "").toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, " ").split(/[^0-9a-z가-힣]+/).filter((w) => w && !STOP.has(w));
+function relevant(q, b) {
+  const qw = words(q); if (!qw.length || /^[\d\s-]+$/.test(q)) return true; // 숫자(ISBN)로 찾을 때는 거르지 않음
+  const hay = words(`${b.title} ${(b.authors || []).join(" ")}`), set = new Set(hay), flat = hay.join("");
+  const hit = qw.filter((w) => set.has(w) || (w.length >= 2 && /[가-힣]/.test(w) && flat.includes(w))).length;
+  return hit / qw.length >= 0.6;
+}
 async function google(q) {
   const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=6&printType=books`);
   if (!r.ok) return [];
@@ -35,7 +56,7 @@ async function google(q) {
 export default async function handler(req, res) {
   const q = String(req.query.q || "").trim().slice(0, 100);
   if (q.length < 2) return res.status(400).json({ error: "short query" });
-  const key = (process.env.KAKAO_REST_KEY || "").trim();
+  const key = (process.env.KAKAO_REST_KEY || "").trim(), akey = (process.env.ALADIN_TTB_KEY || "").trim();
   // 카카오만 (예: /api/search?q=변신&src=kakao&pub=민음사) — 다른 곳에는 묻지 않음
   if (req.query.src === "kakao") {
     const pub = String(req.query.pub || "").trim().slice(0, 30);
@@ -45,11 +66,11 @@ export default async function handler(req, res) {
     return res.status(200).json({ results: list.slice(0, 20) });
   }
   const korean = /[가-힣]/.test(q);
-  const jobs = korean ? [kakao(q, key), openLibrary(q), google(q)] : [openLibrary(q), google(q), kakao(q, key)];
+  const jobs = korean ? [kakao(q, key), aladin(q, akey), openLibrary(q), google(q)] : [google(q), aladin(q, akey), openLibrary(q), kakao(q, key)];
   const lists = await Promise.all(jobs.map((p) => withTimeout(p, 5000).catch(() => [])));
   const seen = new Set(), out = [];
   for (const list of lists) for (const b of list) {
-    if (!b.title) continue;
+    if (!b.title || !relevant(q, b)) continue;
     const k = `${b.title.toLowerCase()}|${b.pages || ""}|${b.cover ? 1 : 0}`;
     if (seen.has(k)) continue;
     seen.add(k); out.push(b);
