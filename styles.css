@@ -3365,3 +3365,6 @@ a.ulink:hover { text-decoration-color: currentColor; }
 .gb-heart.on { color: #E5484D; }
 .gb-rbox { align-items: flex-end; }
 .gb-rbox textarea { flex: 1; min-width: 0; border: 0; border-radius: 12px; background: var(--card); box-shadow: var(--inset); padding: 9px 12px; font: inherit; resize: vertical; min-height: 44px; }
+/* v298: 홈 게시판·블로그 새글/인기글 탭 */
+.nt-tabs { margin-left: auto; }
+.pop-list .nt-none { padding: 14px 4px; font-size: 13px; list-style: none; }

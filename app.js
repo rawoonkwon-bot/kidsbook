@@ -5175,27 +5175,36 @@ $("tdClose").addEventListener("click", () => { $("topicDialog").close(); if (tdF
 
 // ---------- 홈: 인기글 ----------
 let popAt = 0;
+const ntTab = { pop: "new", hb: "new" }, ntCache = { pop: {}, hb: {} }; // v298
 async function renderPopular(force = false) {
   if (PEEK || !AUTH.user || AUTH.offline) { for (const id of ["popWrap", "hbWrap", "hrWrap", "h5Wrap"]) $(id).hidden = true; return; }
   if (!force && Date.now() - popAt < 120000) return;
   popAt = Date.now();
   renderHomeFeed();
-  renderPopBlogs();
-  try {
-    const list = await sync.listPopular(5);
-    $("popWrap").hidden = !list.length;
-    $("popRow").innerHTML = list.map((p, i) => `<li><button type="button" data-id="${p.id}"><span class="pl-n">${i + 1}</span><i class="pl-tg ${esc(p.board || "")}">${esc(BOARDS[p.board] || "글")}</i><span class="pl-t">${esc(p.title)}</span><small>${ico("message")}${p.nComments || 0}</small></button></li>`).join("");
-  } catch { popAt = 0; $("popWrap").hidden = true; }
+  ntCache.pop = {}; ntCache.hb = {}; // 다시 그릴 때는 새로 받아요
+  paintNt("pop"); paintNt("hb");
 }
-// 홈: 블로그 인기글 (게시판 인기글 아래, 5개) (v200)
-async function renderPopBlogs() {
-  try {
-    const list = await sync.listPopularBlogs(5);
-    $("hbWrap").hidden = !list.length;
-    $("hbRow").innerHTML = list.map((b, i) => `<li><button type="button" data-id="${b.id}"><span class="pl-n">${i + 1}</span><span class="hb-tx"><span class="pl-t">${esc(b.title)}</span><small>${esc(b.nick)}${b.nLikes ? ` · ♥${b.nLikes}` : ""} · 조회 ${b.views || 0}</small></span>${b.photos?.length || b.topic?.title ? blogThumb(b, "hb-th") : ""}</button></li>`).join("");
-    fillTopicImgs($("hbRow"));
-  } catch { $("hbWrap").hidden = true; }
+// v298: 홈 게시판·블로그 칸 — [새글 | 인기글] 탭, 처음엔 새글 (각 5개)
+const NT_LOAD = {
+  pop: { new: () => sync.listNewPosts(5), pop: () => sync.listPopular(5) },
+  hb: { new: () => sync.listNewBlogs(5), pop: () => sync.listPopularBlogs(5) },
+};
+const ntRow = {
+  pop: (p, i, isNew) => `<li><button type="button" data-id="${p.id}"><span class="pl-n">${i + 1}</span><i class="pl-tg ${esc(p.board || "")}">${esc(BOARDS[p.board] || "글")}</i><span class="pl-t">${esc(p.title)}</span><small>${isNew ? `${ago(p.created_at)} · ` : ""}${ico("message")}${p.nComments || 0}</small></button></li>`,
+  hb: (b, i, isNew) => `<li><button type="button" data-id="${b.id}"><span class="pl-n">${i + 1}</span><span class="hb-tx"><span class="pl-t">${esc(b.title)}</span><small>${esc(b.nick)}${isNew ? ` · ${ago(b.created_at)}` : ""}${b.nLikes ? ` · ♥${b.nLikes}` : ""}${isNew ? "" : ` · 조회 ${b.views || 0}`}</small></span>${b.photos?.length || b.topic?.title ? blogThumb(b, "hb-th") : ""}</button></li>`,
+};
+async function paintNt(k) {
+  const t = ntTab[k], wrap = $(k === "pop" ? "popWrap" : "hbWrap"), row = $(k === "pop" ? "popRow" : "hbRow");
+  [...$(k + "Tabs").children].forEach((b) => { const on = b.dataset.t === t; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+  let list = ntCache[k][t];
+  if (!list) { try { list = ntCache[k][t] = await NT_LOAD[k][t](); } catch { if (k === "pop") popAt = 0; list = null; } }
+  if (ntTab[k] !== t) return;
+  if (list == null) { wrap.hidden = true; return; }
+  wrap.hidden = false;
+  row.innerHTML = list.length ? list.map((x, i) => ntRow[k](x, i, t === "new")).join("") : `<li class="nt-none muted">${t === "new" ? "아직 새 글이 없어요" : "요즘 인기글이 아직 없어요"}</li>`;
+  if (k === "hb") fillTopicImgs(row);
 }
+for (const k of ["pop", "hb"]) $(k + "Tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (!b || b.dataset.t === ntTab[k]) return; ntTab[k] = b.dataset.t; paintNt(k); });
 $("hbRow").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) openBlogPost(b.dataset.id); });
 // 홈: 방금 올라온 한줄평 (공개 책장의 한 줄 생각, 한 집에 하나씩) · 요즘 별 다섯 개 인기책
 let hrAll = [], hrOpen = false, h5Top = [];

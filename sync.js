@@ -853,6 +853,24 @@ export async function listPopular(n = 6) {
     .filter((p) => p.score > 0)
     .sort((a, b) => b.score - a.score || b.created_at.localeCompare(a.created_at)).slice(0, n);
 }
+// v298: 홈 게시판·블로그 「새글」 탭 — 최신순 n개 (블로그는 공개 글만, 바나나그램 빼고)
+export async function listNewPosts(n = 5) {
+  const c = await client();
+  const { data, error } = await withLikes((lc) => c.from("posts")
+    .select(`id, board, title, created_at, user_id, profiles(nick, face), comments(count), ${lc}`)
+    .order("created_at", { ascending: false }).limit(n));
+  if (error) throw error;
+  return (data || []).map((p) => ({ ...p, nick: p.profiles?.nick || "(알 수 없음)", face: p.profiles?.face || null, nComments: cnt(p.comments), nLikes: nLike(p) }));
+}
+export async function listNewBlogs(n = 5) {
+  const c = await client();
+  const { data, error } = await c.from("blogs")
+    .select("id, title, photos, topic, views, created_at, user_id, profiles(nick, face), blog_comments(count), blog_likes(count)")
+    .eq("is_public", true).order("created_at", { ascending: false }).limit(n * 4);
+  if (error) throw error;
+  return (data || []).filter((b) => !b.topic?.short).slice(0, n)
+    .map((b) => ({ ...b, nick: b.profiles?.nick || "(알 수 없음)", face: b.profiles?.face || null, nComments: cnt(b.blog_comments), nLikes: cnt(b.blog_likes) }));
+}
 // 홈 블로그 인기글: 모든 회원의 공개 블로그 글 (최근 2주, 바나나그램 빼고) — 게시판 인기글과 같은 점수
 export async function listPopularBlogs(n = 5) {
   const c = await client();
