@@ -1930,7 +1930,7 @@ function noteFlowers() {
 }
 let gardenHearts = { key: "", n: null };
 async function loadGardenHearts(flowers) {
-  const owner = sync.myId(); if (!owner || AUTH.offline || !flowers.length) return 0;
+  const owner = rxOwner(); if (!owner || AUTH.offline || !flowers.length) return 0;
   const key = `${owner}|${activeKid || "-"}|${flowers.length}`;
   if (gardenHearts.key === key && gardenHearts.n != null) return gardenHearts.n;
   const ids = flowers.map((r) => "note:" + r.id); let n = 0;
@@ -5626,7 +5626,7 @@ function nbShelfPane(st, kl, kid) {
   const stc = (sh) => {
     const n = kidRecs(st, kl, kid).filter((r) => !isFo(r) && shelfOf(r) === sh).flatMap((r) => r.finishes || []).length;
     const c = fruitState(n, STAMPS_PER_BOARD).cur, g = Math.floor(n / STAMPS_PER_BOARD);
-    return `<div class="nb-stp">${fruitSvg(c.kind, c.stage, c.lap, "nb-fr")}<span><small>${shWord(sh)} 스탬프</small><b>${c.on}<i>/${STAMPS_PER_BOARD}</i></b>${g ? `<small>과수원 친구 ${g}명</small>` : ""}</span></div>`;
+    return `<button type="button" class="nb-stp" data-act="kidorch" data-k="${esc(kid)}" data-sh="${sh}" aria-label="${shWord(sh)} 과수원 보기">${fruitSvg(c.kind, c.stage, c.lap, "nb-fr")}<span><small>${shWord(sh)} 스탬프</small><b>${c.on}<i>/${STAMPS_PER_BOARD}</i></b>${g ? `<small>과수원 친구 ${g}명</small>` : ""}</span></button>`;
   };
   return `<div class="nb-mood"><b>${mood}</b>${last ? `<small>최근 · ${esc(last.title)}</small>` : ""}</div>`
     + `<div class="nb-stamps">${stc("ko")}${stc("en")}</div>`
@@ -5978,6 +5978,15 @@ async function blogAct(e, st, root) {
     const k = (data?.kids || []).find((x) => x.id === r.kid) || (data?.kids || [])[0];
     // v255: 그 집 화면은 그대로 두고 위에 책 정보 창 (이 집 아이 기록 + 친구들 한줄평)
     openBookPage(r.isbn || "", { title: r.title, author: r.authors || "", cover: r.cover || "", peekRec: r, peekGrade: k ? gradeOf(k) : "" });
+  }
+  else if (a === "kidorch") { // 이웃 책장 스탬프 카드: 그 집 아이의 과수원을 구경 모드로 열기
+    const { data } = st;
+    for (const id of ["topicsPage", "postView", "blogView", "momPage"]) if ($(id).open) $(id).close();
+    momNow = null;
+    if (!data) { toast("지금은 볼 수 없는 과수원이에요 (나만 보기로 바뀌었을 수 있어요)", 3500); return; }
+    enterPeek(data, b.dataset.k, st.uid, st);
+    stampSh = b.dataset.sh === "en" ? "en" : "ko";
+    openOrchard();
   }
   else if (a === "kidport") {
     const { data } = st;
