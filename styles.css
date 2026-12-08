@@ -3417,3 +3417,8 @@ a.ulink:hover { text-decoration-color: currentColor; }
 /* v302: 홈에서 자녀 고르기 + 동그라미 4개는 내 기록 바로 위 */
 .home-kids { margin-top: 26px; }
 .home-kids .kidbar { margin: 0 0 12px; }
+
+/* v305: 답글의 답글 입력칸 — 휴대폰에서 넓게 (칸은 가로 전체, 버튼은 아래) */
+.gb-rbox { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.gb-rbox textarea { flex: none; width: 100%; box-sizing: border-box; min-height: 88px; font-size: 16px; line-height: 1.5; }
+.gb-rbox .pill-btn { align-self: flex-end; }
