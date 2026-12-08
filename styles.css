@@ -3448,3 +3448,24 @@ a.ulink:hover { text-decoration-color: currentColor; }
 .sc-row.gone .sc-open { opacity: .5; cursor: default; }
 .sc-row .sc-x { margin-left: auto; flex: none; border: 0; background: none; color: #8A918B; font-size: 13px; padding: 6px; cursor: pointer; }
 .rx-bar .rx-scrap[hidden] { display: none; }
+
+/* v311: 소식 탭 정리 — 「이번 주 · 이번 달」 탭 칸, 친구 구경 제목 줄, 내 이웃 작게 */
+.wk-wrap { background: var(--card, #FBFAF6); border-radius: 18px; box-shadow: var(--raise-s, 0 1px 6px rgba(30,40,30,.08)); padding: 16px 16px 10px; margin: 0 0 22px; }
+.wk-wrap > .sec-title { margin: 0 0 10px; }
+.wk-tabs { display: flex; gap: 4px; margin: 0 0 12px; background: #EFEDE6; border-radius: 999px; padding: 4px; }
+.wk-tabs button { flex: 1; border: 0; border-radius: 999px; padding: 8px 0; background: transparent; font: inherit; font-size: 14px; font-weight: 700; color: #6B726C; cursor: pointer; }
+.wk-tabs button.on { background: #fff; color: var(--ink, #1E2420); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.wk-body .wk-off { display: none !important; }
+.wk-body #wnWrap, .wk-body #kings, .wk-body #arHelp { margin: 0 !important; box-shadow: none !important; background: transparent !important; border: 0 !important; padding: 0 !important; }
+.wk-body #wnWrap .sec-title { display: none; }
+.wk-body #wnWrap .pop-head { justify-content: flex-start; margin: 0 0 6px; }
+.wk-body details.rk > summary { display: none; }
+.bw-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bw-head .page-title { flex: 1; margin-bottom: 0; }
+.bw-head .mom-chips { margin: 0; }
+.nb-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.nb-head .nb-all { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 12px; font-weight: 700; color: var(--forest, #2F5D3A); cursor: pointer; }
+#browseWrap .mom-list.nb-one { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+#browseWrap .nb-one .nb-face .nb-av { width: 42px; height: 42px; font-size: 17px; }
+#browseWrap .nb-one .nb-face small { font-size: 11px; }
+@media (min-width: 900px) { #browseWrap .mom-list.nb-one { grid-template-columns: repeat(14, minmax(0, 1fr)); } }
