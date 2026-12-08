@@ -3875,11 +3875,11 @@ async function renderBrowse() {
 // 내 이웃: 소식 화면에는 한 줄만 (휴대폰 5명 · 컴퓨터 10명), 나머지는 "이웃 전체 보기" 화면에서 찾기 · 쪽 넘기기
 const nbSorted = () => [...follows.values()].sort((a, b) => isMutual(b.user_id) - isMutual(a.user_id));
 function paintFollows() {
-  const all = nbSorted(), n1 = WIDE.matches ? 10 : 5;
+  const all = nbSorted(), n1 = WIDE.matches ? 14 : 6; // v311: 동그라미를 작게 해서 한 줄에 더 (컴퓨터 14 · 휴대폰 6)
   $("nbList").innerHTML = all.slice(0, n1).map((m) => momRow({ ...m, updated_at: null }, false)).join("")
     || `<li class="muted">아직 이웃이 없어요. 위의 학년이나 같은 책으로 친구를 찾아 이웃으로 추가해 보세요.</li>`;
   $("nbAll").hidden = all.length <= n1;
-  $("nbAll").innerHTML = `이웃 전체 보기 (${all.length}명) <span aria-hidden="true">→</span>`;
+  $("nbAll").innerHTML = `전체 보기 (${all.length}) ›`; // v311: 「내 이웃」 제목 오른쪽 작은 글씨
   if ($("nbPage").open) paintNbPage();
 }
 let nbpF = "all", nbpPg = 1;
@@ -3889,7 +3889,7 @@ function paintNbPage() {
   [...$("nbpSeg").children].forEach((b) => { b.setAttribute("aria-checked", String(b.dataset.f === nbpF)); b.textContent = b.dataset.f === "mu" ? `♥ 서로 이웃 ${mu.length}` : `전체 ${all.length}`; });
   let l = nbpF === "mu" ? mu : all;
   if (q) l = l.filter((m) => nT(m.nick).includes(q));
-  const per = WIDE.matches ? 40 : 30, pages = Math.max(1, Math.ceil(l.length / per));
+  const per = WIDE.matches ? 20 : 15, pages = Math.max(1, Math.ceil(l.length / per));
   nbpPg = Math.min(Math.max(1, nbpPg), pages);
   $("nbpPg").innerHTML = pagerHtml(nbpPg, pages);
   $("nbpList").innerHTML = l.slice((nbpPg - 1) * per, nbpPg * per).map((m) => momRow({ ...m, updated_at: null }, false)).join("")
@@ -8289,4 +8289,42 @@ document.addEventListener("click", (e) => { const b = e.target.closest("[data-cl
     } finally { fromPop = false; }
     setTimeout(() => { if (stack.length) arm(); }, 0); // 아직 열린 창이 있으면 다음 뒤로가기도 받음
   });
+}
+
+// ---------- v311: 소식 탭 정리 ----------
+// ① 맨 위 「📣 이번 주 · 이번 달」 한 칸에 한줄평 · 독서왕 · AR 도우미를 탭으로 (보이는 것만 탭, 하나뿐이면 탭 없이)
+{
+  const tab = document.querySelector('section.tab[data-tab="stats"]');
+  const wrap = document.createElement("section");
+  wrap.id = "wkWrap"; wrap.className = "wk-wrap"; wrap.hidden = true;
+  wrap.innerHTML = `<h3 class="sec-title">📣 이번 주 · 이번 달</h3><div class="wk-tabs" role="tablist"></div><div class="wk-body"></div>`;
+  tab.prepend(wrap);
+  const parts = [["wnWrap", "🏅 한줄평"], ["kings", "🏆 독서왕"], ["arHelp", "🔎 AR 도우미"]];
+  const body = wrap.querySelector(".wk-body"), tabs = wrap.querySelector(".wk-tabs");
+  for (const [id] of parts) { const el = $(id); body.appendChild(el); if (el.tagName === "DETAILS") el.open = true; }
+  let cur = "wnWrap";
+  const paintWk = () => {
+    const vis = parts.filter(([id]) => !$(id).hidden);
+    wrap.hidden = !vis.length;
+    if (vis.length && !vis.some(([id]) => id === cur)) cur = vis[0][0];
+    tabs.hidden = vis.length < 2;
+    tabs.innerHTML = vis.map(([id, t]) => `<button type="button" role="tab" data-w="${id}" class="${id === cur ? "on" : ""}" aria-selected="${id === cur}">${t}</button>`).join("");
+    for (const [id] of parts) { $(id).classList.toggle("wk-off", id !== cur); if ($(id).tagName === "DETAILS") $(id).open = true; }
+  };
+  tabs.addEventListener("click", (e) => { const b = e.target.closest("[data-w]"); if (!b) return; cur = b.dataset.w; paintWk(); });
+  const mo = new MutationObserver(paintWk);
+  for (const [id] of parts) mo.observe($(id), { attributes: true, attributeFilter: ["hidden"] });
+  paintWk();
+}
+// ② 컴퓨터: 「친구들 책장 구경」 제목 오른쪽에 학년 · 같은 책 읽은 친구 (휴대폰은 그대로 검색창 아래)
+{
+  const h2 = $("browseWrap").querySelector("h2.page-title"), chips = $("momChips"), home = chips.parentElement;
+  const row = document.createElement("div"); row.className = "bw-head"; h2.before(row); row.appendChild(h2);
+  const place = () => { if (WIDE.matches) { if (chips.parentElement !== row) row.appendChild(chips); } else if (chips.parentElement !== home) home.prepend(chips); };
+  WIDE.addEventListener?.("change", place); place();
+}
+// ③ 「내 이웃」 제목 오른쪽에 「전체 보기 (n) ›」 (카드 아래 줄은 없앰)
+{
+  const h = $("nbWrap").querySelector(".sec-title"), row = document.createElement("div");
+  row.className = "nb-head"; h.before(row); row.appendChild(h); row.appendChild($("nbAll")); $("nbAll").className = "nb-all";
 }
