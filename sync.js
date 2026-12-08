@@ -980,6 +980,24 @@ export async function getBlog(id) {
   ]).catch(() => [0, { data: null }]);
   return { ...data, nick: data.profiles?.nick || "(알 수 없음)", face: data.profiles?.face || null, nLikes: lc || 0, liked: !!mine };
 }
+// v310: 스크랩 (블로그 글 · 게시판 글) — 내 스크랩은 나만, 글쓴이는 누가 했는지 이름만
+export async function setScrap(kind, id, on) {
+  const c = await client();
+  const { error } = on ? await c.from("scraps").insert({ kind, target: id, user_id: user.id }) : await c.from("scraps").delete().eq("kind", kind).eq("target", id).eq("user_id", user.id);
+  if (error && error.code !== "23505") throw error;
+}
+export async function myScraps() {
+  const c = await client();
+  const { data, error } = await c.rpc("my_scraps");
+  if (error) throw error;
+  return data || [];
+}
+export async function scrapWho(kind, id) {
+  const c = await client();
+  const { data, error } = await c.rpc("scrap_who", { p_kind: kind, p_id: id });
+  if (error) throw error;
+  return data || [];
+}
 export async function likeBlog(id, on) {
   const c = await client();
   const { error } = on ? await c.from("blog_likes").insert({ blog_id: id, user_id: user.id }) : await c.from("blog_likes").delete().eq("blog_id", id).eq("user_id", user.id);
