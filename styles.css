@@ -3473,3 +3473,10 @@ a.ulink:hover { text-decoration-color: currentColor; }
 .bw-tt { flex: 1; min-width: 0; }
 .bw-head .bw-tt .page-title { flex: none; }
 .bw-tt .browse-help { margin-bottom: 0; }
+/* v313: 컴퓨터 친구 구경 — 학년 · 같은 책 읽은 친구를 단추 대신 글씨로 */
+.bw-head .mom-chips { gap: 0; align-items: center; }
+.bw-head .mom-chips button { background: none; box-shadow: none; padding: 4px 2px; font-size: 13.5px; font-weight: 700; color: var(--forest, #2F5D3A); border-radius: 0; }
+.bw-head .mom-chips button [data-ico] { display: none; }
+.bw-head .mom-chips button + button::before { content: "·"; margin: 0 10px; color: #B9BDB6; font-weight: 400; }
+.bw-head .mom-chips button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.bw-head .mom-chips button.on, .bw-head .mom-chips button[aria-pressed="true"], .bw-head .mom-chips button[aria-expanded="true"] { background: none; color: var(--forest, #2F5D3A); text-decoration: underline; text-underline-offset: 3px; }
