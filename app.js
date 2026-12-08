@@ -440,7 +440,7 @@ function go(tab) {
   document.querySelectorAll(".tabbar button").forEach((b) => b.toggleAttribute("aria-current", b.dataset.go === tab));
   document.querySelectorAll(".tabbar button[aria-current]").forEach((b) => b.setAttribute("aria-current", "page"));
   $("kidBar").classList.toggle("off", tab !== "home" && tab !== "port"); // 자녀 고르기는 홈·포트폴리오에서만
-  if (tab === "stats") { renderStats(); renderBrowse(); }
+  if (tab === "stats") { renderStats(); renderBrowse(); renderWeekNotes(); }
   if (tab === "port") renderCalendar();
   if (tab === "board") setTimeout(() => renderBoard()); // 게시판 코드가 아래에 있어서 한 박자 뒤에
   setTimeout(() => loadBoardNews()); // 게시판 새 글 표시 (1분에 한 번만 물어봄)
@@ -5304,6 +5304,27 @@ $("hrList").addEventListener("click", (e) => {
   const n = hrAll[Number(k.dataset.k)]; if (n) openBookInfo(n.isbn, n.title, "", n.cover);
 });
 $("hrMore").addEventListener("click", () => { hrOpen = !hrOpen; paintHr(); });
+// v300: 소식 — 이번 주의 한줄평 (월요일부터 쓴 공개 한줄평, 하트 많은 순 · 같으면 긴 글 순, 3개)
+var wnAll = [], wnAt = 0; // var: 첫 화면에서 먼저 불려도 괜찮게
+async function renderWeekNotes() {
+  if (PEEK || !AUTH.user || AUTH.offline) { $("wnWrap").hidden = true; return; }
+  if (Date.now() - wnAt < 120000) return;
+  wnAt = Date.now();
+  try { wnAll = await sync.weekNotes(3); } catch { wnAt = 0; wnAll = []; }
+  const now = new Date(), mon = new Date(now); mon.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+  const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+  $("wnWk").textContent = `${mon.getMonth() + 1}/${mon.getDate()} ~ ${sun.getMonth() + 1}/${sun.getDate()}`;
+  $("wnWrap").hidden = !wnAll.length;
+  $("wnList").innerHTML = wnAll.map((n, i) => `<li><i class="wn-rk">${i + 1}</i><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${n.cover ? `<img class="hr-cv" src="${esc(n.cover)}" data-isbn="${esc(n.isbn || "")}" alt="" loading="lazy">` : `<span class="hr-cv"></span>`}</button>
+    <div class="hr-tx"><button type="button" class="hr-q" data-k="${i}">“${esc(String(n.note || "").replace(/\s+/g, " "))}”</button>
+    <small><span class="hr-bt">${esc(n.title)}</span>${Number(n.score) > 0 ? starsHtml(Number(n.score)) : ""}</small>
+    <small><button type="button" class="hr-who" data-u="${esc(n.uid)}" data-kid="${esc(n.kid || "")}">${avatar(n.nick, n.face, "av xs")}${esc(n.nick || "")}</button>${n.grade ? ` · <span class="hr-gr">${esc(n.grade)}</span>` : ""} · ${hrAgo(n.at)}${nhBtn(n)}</small></div></li>`).join("");
+}
+$("wnList").addEventListener("click", (e) => {
+  const u = e.target.closest(".hr-who[data-u]"); if (u) { openMom(u.dataset.u, { tab: "sh", kid: u.dataset.kid }); return; }
+  const k = e.target.closest("[data-k]"); if (!k) return;
+  const n = wnAll[Number(k.dataset.k)]; if (n) openBookInfo(n.isbn, n.title, "", n.cover);
+});
 $("h5Row").addEventListener("click", (e) => {
   const k = e.target.closest("[data-k]"); if (!k) return;
   const b = h5Top[Number(k.dataset.k)]; if (b) openBookInfo(b.isbn, b.title, auStr(b.authors), b.cover);

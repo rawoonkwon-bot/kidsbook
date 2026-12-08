@@ -840,6 +840,14 @@ export async function homeFeed(notes = 3, days = 60, top = 8) {
   if (error) throw error;
   return data;
 }
+// v300: 이번 주(월요일부터)의 한줄평 — 하트 많은 순, 같으면 긴 글 순
+export async function weekNotes(n = 3) {
+  if (!user) return [];
+  const c = await client();
+  const { data, error } = await c.rpc("week_notes", { p_n: n });
+  if (error) throw error;
+  return data || [];
+}
 // 최근 2주 글 가운데 좋아요·댓글·조회수가 많은 글
 export async function listPopular(n = 6) {
   const c = await client();

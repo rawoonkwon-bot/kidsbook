@@ -3389,3 +3389,9 @@ a.ulink:hover { text-decoration-color: currentColor; }
 .sec-note { margin: 6px 2px 0; font-size: 12.5px; color: #2F5D3A; }
 .sec-tag { font-style: normal; font-size: 12px; flex: none; margin-left: 2px; }
 .sec-hid { color: var(--muted); font-size: 13.5px; background: #F4F0E6; border-radius: 10px; padding: 8px 10px; }
+
+/* v300: 소식 — 이번 주의 한줄평 */
+#wnWrap { margin-bottom: 18px; }
+.wn-wk { font-size: 12px; color: var(--mute, #777); margin-bottom: 10px; }
+.wn-list li { align-items: flex-start; }
+.wn-rk { font-style: normal; font-weight: 800; font-size: 14px; color: #2F7A45; min-width: 14px; padding-top: 2px; }
