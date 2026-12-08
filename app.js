@@ -976,7 +976,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   const { read: existing, fo: foRec } = recsOf(isbn);
   const ex0 = existing || foRec; // 화면에 보여 줄 내 기록
   sheet = { isbn, book: null, existing, fo: foRec };
-  paintSib(isbn);
+  paintSib(isbn, ex0?.title);
   $("sSeries").hidden = true; $("sSeries")._tok = ($("sSeries")._tok || 0) + 1; $("sSerBtn").hidden = true; $("sSeries").classList.remove("open");
   $("sCat").textContent = "책 정보";
   $("sTitle").textContent = "책 정보를 찾는 중…"; $("sMid").hidden = true;
@@ -1079,6 +1079,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
     $("sKFo").classList.toggle("on", want === "fo"); $("sKRead").classList.toggle("on", want === "read");
     $("sKind").hidden = false; $("sOk").hidden = true; $("sRead").hidden = true;
   }
+  paintSib(isbn, ex0?.title || b.title); // 제목을 알게 되면 잠수네 기록까지 다시 찾아요
   if (!ex0) paintJam(isbn, b);
   paintWishBtn($("sWish"), { isbn, title: ex0?.title || b.title || "", authors: ex0?.authors || (b.authors || []).join(", "), cover: ex0?.cover || b.cover || "" });
   if (existing || foRec) $("sWish").hidden = true;
@@ -1131,18 +1132,23 @@ $("sJamGo").addEventListener("click", () => {
   toast("잠수네 기록에 이 책을 이어 붙였어요");
   openSheet(isbn, null);
 });
-// 형제 기록 한 줄 (v224): 같은 책을 다른 아이가 읽었거나 듣는 중이면 보여 주기
-function paintSib(isbn) { const el = $("sSib"), h = sibHtml(isbn); el.hidden = !h; el.innerHTML = h; }
-function sibHtml(isbn) {
-  const by = new Map();
-  if (isbn && kids.length > 1 && !PEEK) for (const r of allRecords) {
-    if (r.isbn !== isbn || !r.kid || r.kid === activeKid) continue;
-    const fo = isFo(r), n = timesRead(r);
-    const t = n ? `<i class="sib-n ${rdKind(r)}" title="${n}번 ${fo ? "들음" : "읽음"}">${n}</i>` : `<small>${fo ? "듣는" : "읽는"} 중</small>`; // v243: 읽은 횟수를 색 동그라미 숫자로
-    by.set(r.kid, [...(by.get(r.kid) || []), t]);
+// v307: 책 기준 우리 집 기록 — 아이마다 「○번 읽음 / 읽는 중 / 안 읽음」 (지금 고른 아이 포함)
+// 바코드로 적은 기록은 ISBN으로, 잠수네에서 옮긴 기록(ISBN 없음)은 제목이 똑같은 것으로 찾아요
+function paintSib(isbn, title) { const el = $("sSib"), h = sibHtml(isbn, title); el.hidden = !h; el.innerHTML = h; }
+function sibHtml(isbn, title) {
+  if (!isbn || kids.length < 2 || PEEK) return "";
+  const key = jamKey(title).replace(/:/g, ""), by = new Map(kids.map((k) => [k.id, []]));
+  for (const r of allRecords) {
+    if (!r.kid || !by.has(r.kid)) continue;
+    if (r.isbn === isbn || (key.length >= 2 && isImp(r) && jamKey(r.title).replace(/:/g, "") === key)) by.get(r.kid).push(r);
   }
-  const list = [...by].map(([k, ts]) => { const kd = kids.find((x) => x.id === k); return kd ? `<span class="sib-k"><b>${esc(kd.nick)}</b> ${ts.join(" ")}</span>` : ""; }).filter(Boolean);
-  return list.join("");
+  return kids.map((kd) => {
+    const ts = by.get(kd.id).map((r) => {
+      const fo = isFo(r), n = timesRead(r);
+      return n ? `<i class="sib-n ${rdKind(r)}">${n}</i><small>번 ${fo ? "들음" : "읽음"}</small>` : `<small>${fo ? "듣는" : "읽는"} 중</small>`;
+    });
+    return `<span class="sib-k"><b>${esc(kd.nick)}</b> ${ts.length ? ts.join(" ") : `<small>안 읽음</small>`}</span>`;
+  }).join("");
 }
 // 진도 막대 (v243): 책 정보 창·상세보기
 function progHtml(r) {
@@ -2061,7 +2067,7 @@ function bpPaintHead() {
   $("bpDescBox").hidden = !desc; $("bpDesc").textContent = desc; $("bpDesc").classList.remove("open");
   if (!desc && en && bpNow.isbn) { const want = bpNow.isbn; enDesc(want, title).then((d) => { if (d && bpNow?.isbn === want && !$("bpDesc").textContent) { $("bpDesc").textContent = d; $("bpDescBox").hidden = false; } }); }
   // v243: 우리 집 기록 (진도 막대 · 형제 숫자)
-  const mineH = [ex && !ex.done ? `<div class="s-mine prog">${progHtml(ex)}</div>` : fo && !fo.done ? `<div class="s-mine prog">${progHtml(fo)}</div>` : "", bpNow.isbn && !PEEK ? sibHtml(bpNow.isbn) : ""].filter(Boolean);
+  const mineH = [ex && !ex.done ? `<div class="s-mine prog">${progHtml(ex)}</div>` : fo && !fo.done ? `<div class="s-mine prog">${progHtml(fo)}</div>` : "", bpNow.isbn && !PEEK ? sibHtml(bpNow.isbn, title) : ""].filter(Boolean);
   $("bpMine").innerHTML = mineH.map((h, i) => (i && !h.startsWith("<div") ? `<p class="s-sib">${h}</p>` : h.startsWith("<div") ? h : `<p class="s-sib">${h}</p>`)).join("");
   $("bpMine").hidden = !mineH.length;
   bpInfoLater();
