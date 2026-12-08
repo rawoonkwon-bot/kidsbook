@@ -3469,3 +3469,7 @@ a.ulink:hover { text-decoration-color: currentColor; }
 #browseWrap .nb-one .nb-face .nb-av { width: 42px; height: 42px; font-size: 17px; }
 #browseWrap .nb-one .nb-face small { font-size: 11px; }
 @media (min-width: 900px) { #browseWrap .mom-list.nb-one { grid-template-columns: repeat(14, minmax(0, 1fr)); } }
+/* v312: 친구 구경 제목 줄 — 단추를 제목·안내 글 가운데 높이에 */
+.bw-tt { flex: 1; min-width: 0; }
+.bw-head .bw-tt .page-title { flex: none; }
+.bw-tt .browse-help { margin-bottom: 0; }
