@@ -1092,7 +1092,7 @@ body.peek #wsOpen { display: none; }
 /* 종 알림 · 답글 */
 .top-btns { display: flex; gap: 8px; align-items: center; }
 .bell { position: relative; }
-.bell-n { position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #E24B4A; color: #fff; font: 800 11px/18px var(--font, sans-serif); font-style: normal; box-shadow: 0 0 0 2px var(--bg, #F3EFE6); }
+.bell-n { position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #E24B4A; color: #fff; font: 800 11px/18px var(--font, sans-serif); font-style: normal; box-shadow: 0 0 0 1.5px var(--bg, #F3EFE6); }
 .comments li.re { margin-left: 22px; background: var(--soft); }
 .re-mark { color: var(--muted); font-weight: 700; }
 .comments li .re-btn { border: 0; background: none; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; padding: 2px 4px; }
@@ -3422,3 +3422,6 @@ a.ulink:hover { text-decoration-color: currentColor; }
 .gb-rbox { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 .gb-rbox textarea { flex: none; width: 100%; box-sizing: border-box; min-height: 88px; font-size: 16px; line-height: 1.5; }
 .gb-rbox .pill-btn { align-self: flex-end; }
+/* v306: '요즘 책 읽는 집' 얼굴에 새 글 빨간 점 (휴대폰은 이웃 소식 칸 대신 이것) */
+.nb-wrap { position: relative; display: inline-flex; }
+.nb-dot { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: #E24B4A; box-shadow: 0 0 0 1.5px var(--bg, #F3EFE6); }

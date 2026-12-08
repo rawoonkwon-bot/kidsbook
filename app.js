@@ -5345,35 +5345,57 @@ async function renderNbRow(force = false) {
   nbAt = Date.now();
   try {
     const { list } = await sync.listMoms(0);
-    const show = list.filter((m) => m.kids?.length).slice(0, 15);
-    $("hnWrap").hidden = !show.length;
-    $("hnRow").innerHTML = show.map((m) => `<button type="button" class="nb-face${follows.has(m.user_id) ? " nb" : ""}" data-u="${esc(m.user_id)}" title="${esc(m.nick)}">
-      ${avatar(m.nick, m.face, "av nb-av")}<small>${esc(m.nick)}</small></button>`).join("");
+    nbShow = list.filter((m) => m.kids?.length);
+    paintNb();
   } catch { nbAt = 0; $("hnWrap").hidden = true; }
 }
-$("hnRow").addEventListener("click", (e) => { const b = e.target.closest("[data-u]"); if (b) openMom(b.dataset.u); });
+// v306: 새 글 올린 이웃(이웃 소식)은 맨 앞으로 + 얼굴에 빨간 점(안 본 소식만). 누르면 새 글 올린 칸(블로그/포트폴리오)으로
+let nbShow = null;
+function paintNb() {
+  if (!nbShow) return;
+  const seen = nnSeen(), news = nnList.map((x) => ({ user_id: x.user_id, nick: x.nick, face: x.face, nn: x }));
+  const ids = new Set(news.map((x) => x.user_id));
+  const show = [...news, ...nbShow.filter((m) => !ids.has(m.user_id))].slice(0, 15);
+  $("hnWrap").hidden = !show.length;
+  $("hnRow").innerHTML = show.map((m) => `<button type="button" class="nb-face${follows.has(m.user_id) ? " nb" : ""}" data-u="${esc(m.user_id)}"${m.nn ? ` data-t="${nnTab(m.nn)}"` : ""} title="${esc(m.nick)}">
+      <span class="nb-wrap">${avatar(m.nick, m.face, "av nb-av")}${m.nn && nnNew(m.nn, seen) ? `<i class="nb-dot" aria-label="새 글"></i>` : ""}</span><small>${esc(m.nick)}</small></button>`).join("");
+}
+$("hnRow").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-u]"); if (!b) return;
+  if (b.dataset.t) { nnMarkSeen(b.dataset.u); openMom(b.dataset.u, { tab: b.dataset.t }); }
+  else openMom(b.dataset.u);
+});
 $("hnMore").addEventListener("click", () => { go("stats"); setTimeout(() => $("browseWrap")?.scrollIntoView({ block: "start", behavior: "smooth" }), 150); });
 
 // ---------- v302: 홈 이웃 소식 — 내 이웃이 블로그·포트폴리오를 업데이트하면 한 줄씩 (나만 보임, 최근 7일) ----------
 // 한 사람당 한 줄(둘 다면 합침), 홈에는 3줄 · 더 보기로 전부. 안 본 소식엔 빨간 점 (누르면 사라짐, 이 기기에 기억)
 const NN_SEEN = "kbc:nnseen:v1", NN_HOME = 3;
 let nnAt = 0, nnList = [], nnAll = false;
+const NN_WIDE = matchMedia("(min-width: 900px)"); // v306: 목록 칸은 컴퓨터에서만, 휴대폰은 '요즘 책 읽는 집' 얼굴 점으로
+const nnTab = (x) => (x.blog_at && x.pf_at ? (x.blog_at > x.pf_at ? "bl" : "pf") : x.blog_at ? "bl" : "pf");
+function nnMarkSeen(uid) {
+  const x = nnList.find((y) => y.user_id === uid); if (!x) return;
+  const seen = nnSeen(); seen[x.user_id] = nnTime(x);
+  try { store.setItem(NN_SEEN, JSON.stringify(seen)); } catch { /* 저장 못 해도 괜찮아요 */ }
+  paintNn(); paintNb();
+}
 const nnSeen = () => readJSON(NN_SEEN, {});
 const nnTime = (x) => (x.blog_at > (x.pf_at || "") ? x.blog_at : x.pf_at) || "";
 const nnNew = (x, seen) => !seen[x.user_id] || nnTime(x) > seen[x.user_id];
 function nnPlace() { // 컴퓨터(넓은 화면): 오른쪽 칸 맨 위, 휴대폰: 바나나그램 바로 아래
-  const w = $("nnWrap"), wide = matchMedia("(min-width: 900px)").matches;
+  const w = $("nnWrap"), wide = NN_WIDE.matches;
+  if (!wide) w.hidden = true; else if (nnList.length) paintNn();
   if (wide) { if (w.parentNode !== $("homeRight")) $("homeRight").prepend(w); }
   else if (w.previousElementSibling !== $("snWrap")) $("snWrap").after(w);
 }
-matchMedia("(min-width: 900px)").addEventListener?.("change", nnPlace);
+NN_WIDE.addEventListener?.("change", nnPlace);
 function paintNn() {
   const seen = nnSeen(), fresh = nnList.filter((x) => nnNew(x, seen)); // 읽은 소식은 이 기기에서 다시 안 보여요
   const list = nnAll ? fresh : fresh.slice(0, NN_HOME);
-  $("nnWrap").hidden = !fresh.length;
+  $("nnWrap").hidden = !fresh.length || !NN_WIDE.matches; // 휴대폰은 칸 대신 '요즘 책 읽는 집' 얼굴 점
   $("nnList").innerHTML = list.map((x) => {
     const both = x.blog_at && x.pf_at, what = both ? "블로그 · 포트폴리오" : x.blog_at ? "블로그" : "포트폴리오";
-    const tab = both ? (x.blog_at > x.pf_at ? "bl" : "pf") : x.blog_at ? "bl" : "pf";
+    const tab = nnTab(x);
     return `<li><button type="button" class="nn-row" data-u="${esc(x.user_id)}" data-t="${tab}"><span class="nn-ic" aria-hidden="true">${x.blog_at && !(x.pf_at > x.blog_at) ? "✍️" : "📅"}</span>
       <span class="nn-tx"><b>${esc(x.nick || "")}</b>님 · ${what} 새 글</span>${nnNew(x, seen) ? `<i class="nn-dot" aria-label="새 소식"></i>` : ""}<small class="nn-t">${nnAgo(nnTime(x))}</small></button></li>`;
   }).join("");
@@ -5393,14 +5415,14 @@ async function renderNn(force = false) {
   nnAt = Date.now();
   try {
     nnList = await sync.neighborNews(7);
-    $("nnWrap").hidden = !nnList.length; // 이웃이 없거나 최근 7일 소식이 없으면 칸을 숨겨요
+    nnPlace(); // 소식이 없으면 칸을 숨기고, 휴대폰에서는 늘 숨겨요(얼굴 점으로 보여 줌)
     if (nnList.length) paintNn();
+    paintNb();
   } catch { nnAt = 0; $("nnWrap").hidden = true; }
 }
 $("nnList").addEventListener("click", (e) => {
   const b = e.target.closest("[data-u]"); if (!b) return;
-  const x = nnList.find((y) => y.user_id === b.dataset.u);
-  if (x) { const seen = nnSeen(); seen[x.user_id] = nnTime(x); try { store.setItem(NN_SEEN, JSON.stringify(seen)); } catch { /* 저장 못 해도 괜찮아요 */ } paintNn(); }
+  nnMarkSeen(b.dataset.u);
   openMom(b.dataset.u, { tab: b.dataset.t });
 });
 $("nnMore").addEventListener("click", () => { nnAll = !nnAll; paintNn(); });
