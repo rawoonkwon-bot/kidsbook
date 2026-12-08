@@ -5368,14 +5368,16 @@ function nnPlace() { // 컴퓨터(넓은 화면): 오른쪽 칸 맨 위, 휴대�
 }
 matchMedia("(min-width: 900px)").addEventListener?.("change", nnPlace);
 function paintNn() {
-  const seen = nnSeen(), list = nnAll ? nnList : nnList.slice(0, NN_HOME);
+  const seen = nnSeen(), fresh = nnList.filter((x) => nnNew(x, seen)); // 읽은 소식은 이 기기에서 다시 안 보여요
+  const list = nnAll ? fresh : fresh.slice(0, NN_HOME);
+  $("nnWrap").hidden = !fresh.length;
   $("nnList").innerHTML = list.map((x) => {
     const both = x.blog_at && x.pf_at, what = both ? "블로그 · 포트폴리오" : x.blog_at ? "블로그" : "포트폴리오";
     const tab = both ? (x.blog_at > x.pf_at ? "bl" : "pf") : x.blog_at ? "bl" : "pf";
     return `<li><button type="button" class="nn-row" data-u="${esc(x.user_id)}" data-t="${tab}"><span class="nn-ic" aria-hidden="true">${x.blog_at && !(x.pf_at > x.blog_at) ? "✍️" : "📅"}</span>
       <span class="nn-tx"><b>${esc(x.nick || "")}</b>님 · ${what} 새 글</span>${nnNew(x, seen) ? `<i class="nn-dot" aria-label="새 소식"></i>` : ""}<small class="nn-t">${nnAgo(nnTime(x))}</small></button></li>`;
   }).join("");
-  $("nnMore").hidden = nnList.length <= NN_HOME;
+  $("nnMore").hidden = fresh.length <= NN_HOME;
   $("nnMore").textContent = nnAll ? "접기 ‹" : "더 보기 ›";
 }
 function nnAgo(iso) {
