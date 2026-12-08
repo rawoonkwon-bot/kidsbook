@@ -978,7 +978,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   $("sTiming").textContent = "";
   $("sMine").hidden = true; $("sMine").classList.remove("prog"); $("sJam").hidden = true;
   setImg($("sCover"), ex0?.cover);
-  $("sOk").disabled = true; $("sOk").textContent = "확인"; $("sRead").hidden = true;
+  $("sOk").disabled = true; $("sOk").textContent = "확인"; $("sRead").hidden = true; $("sKind").hidden = true; $("sOk").hidden = false;
   $("scanSheet").showModal();
 
   // 회원이 고친 제목·시리즈가 있으면 그것으로 (시리즈 책이 시리즈 이름으로만 나올 때)
@@ -1059,6 +1059,18 @@ async function openSheet(isbn, scanInfo, opts = {}) {
     $("sMine").classList.add("link");
     $("sOk").textContent = foRec.done ? `다시 듣기 (${roundOf(foRec) + 1}번째)` : "이어서 듣기"; // v223: 들은 책은 다시 듣기가 먼저
     $("sRead").hidden = !!PEEK;
+  }
+  // v297: 들은 기록이나 읽은(영어책) 기록이 있으면 「집듣 ○번 · 영어책 ○번」을 보여 주고, 어느 쪽으로 기록할지 버튼 두 개
+  if (!PEEK && (foRec || (existing && shelfOf(existing) !== "ko"))) {
+    const rdName = existing && shelfOf(existing) === "ko" ? "한글책" : "영어책";
+    const st = (r, name, ing) => !r ? `${name} 아직` : r.done ? `${name} ${timesRead(r)}번` : `${name} ${ing}${r.totalPages ? ` ${pct(r)}%` : ""}`;
+    $("sMine").hidden = false; $("sMine").classList.remove("prog", "link");
+    $("sMine").textContent = `${st(foRec, "집듣", "듣는 중")} · ${st(existing, rdName, "읽는 중")}`;
+    const lab = (r, name) => !r ? `${name}으로 기록` : r.done ? `${name} ${roundOf(r) + 1}번째` : `${name} 이어서`;
+    $("sKFo").textContent = lab(foRec, "집듣"); $("sKRead").textContent = lab(existing, rdName);
+    const want = preferShelf === "focus" ? "fo" : preferShelf === "ko" || preferShelf === "en" ? "read" : existing ? "read" : "fo";
+    $("sKFo").classList.toggle("on", want === "fo"); $("sKRead").classList.toggle("on", want === "read");
+    $("sKind").hidden = false; $("sOk").hidden = true; $("sRead").hidden = true;
   }
   if (!ex0) paintJam(isbn, b);
   paintWishBtn($("sWish"), { isbn, title: ex0?.title || b.title || "", authors: ex0?.authors || (b.authors || []).join(", "), cover: ex0?.cover || b.cover || "" });
@@ -1145,10 +1157,21 @@ function startReread(r, pick = false) {
 $("scanSheet").addEventListener("close", () => {
   const v = $("scanSheet").returnValue;
   const s = sheet; sheet = null;
-  if (!s || (v !== "ok" && v !== "self" && v !== "view" && v !== "read")) return; // ✕ = 검색만 하고 끝
+  if (!s || (v !== "ok" && v !== "self" && v !== "view" && v !== "read" && v !== "kfo" && v !== "kread")) return; // ✕ = 검색만 하고 끝
+  if (v === "kfo" || v === "kread") { // v297: 고른 쪽 기록으로 이어 적기 (없으면 새로)
+    const fo = v === "kfo", r = fo ? s.fo : s.existing;
+    if (r) { if (r.done) startReread(r, true); else openRecord({ existing: r, pick: true }); return; }
+    openRecord({ isbn: s.isbn, book: s.book || bookOfRec(s.existing || s.fo), pick: true, notFocus: !fo });
+    chosenShelf = fo ? "focus" : "en"; shelfManual = true; paintShelf();
+    return;
+  }
   if (v === "view" && (s.existing || s.fo)) { openView((s.existing || s.fo).id); return; }
+  // 포트폴리오 칸에서 찍었으면 그 칸 종류(들은/읽은)의 기록으로 (같은 날 집듣한 책을 또 읽어도 따로 남게)
+  const want = preferShelf === "focus" ? "fo" : preferShelf === "ko" || preferShelf === "en" ? "read" : "";
+  if (want === "fo" && v === "ok" && !s.fo && s.existing) { openRecord({ isbn: s.isbn, book: s.book || bookOfRec(s.existing), pick: true }); return; }
+  if (want === "fo" && s.fo && v === "ok") { s.fo.done ? startReread(s.fo, true) : openRecord({ existing: s.fo, pick: true }); return; }
   if (s.existing) { s.existing.done && v === "ok" ? startReread(s.existing, true) : openRecord({ existing: s.existing, pick: true }); return; }
-  if (s.fo && v === "ok") { s.fo.done ? startReread(s.fo, true) : openRecord({ existing: s.fo, pick: true }); return; }
+  if (s.fo && v === "ok" && want !== "read") { s.fo.done ? startReread(s.fo, true) : openRecord({ existing: s.fo, pick: true }); return; }
   const bk = s.book || bookOfRec(s.fo); // 들은 기록이 있으면 그 책 정보로 읽은 기록을 새로 시작
   openRecord({ isbn: s.isbn, book: bk, self: v === "self" || !bk, pick: true, notFocus: !!s.fo });
 });
@@ -1339,7 +1362,19 @@ const arFindUrl = (isbn, title, authors) => {
 const arNum = (v) => { const n = Math.round(parseFloat(v) * 10) / 10; return n > 0 && n < 15 ? n : null; };
 let preferShelf = null; // 포트폴리오 날짜 시트에서 스캔하면 그 책장을 먼저 골라 둠
 let shelfManual = false; // 엄마가 책장을 직접 누르면 그 뒤로는 자동으로 바꾸지 않음
-$("shelfPick").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { chosenShelf = b.dataset.shelf; shelfManual = true; paintShelf(); } });
+$("shelfPick").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (kindSwitch(b.dataset.shelf)) return; chosenShelf = b.dataset.shelf; shelfManual = true; paintShelf(); });
+// 이미 들은 책을 「읽은 책」으로(또는 반대로) 고르면 그 기록을 옮기지 않고, 같은 책의 다른 기록(없으면 새 기록)을 엶 — 같은 날 집듣·읽기를 따로 남기게
+function kindSwitch(to) {
+  const r0 = rec?.existing;
+  if (!r0 || isFo(r0) === (to === "focus")) return false;
+  const twin = r0.isbn ? records.find((x) => x.isbn === r0.isbn && x !== r0 && isFo(x) === (to === "focus")) : null;
+  const d = rDay;
+  if (twin) openRecord({ existing: twin, reread: !!twin.done });
+  else openRecord({ isbn: r0.isbn || null, self: !r0.isbn, book: bookOfRec(r0) });
+  rDay = d; paintDate(); chosenShelf = to; shelfManual = true; paintShelf();
+  if (!twin) $("soFar").hidden = true;
+  return true;
+}
 // 제목·작가가 바뀌면 AR을 그 책 기준으로 다시 채움 — 칸이 비었거나 자동으로 채운 값 그대로일 때만 (직접 적은 값은 두고, 함께 쓰는 값으로 잠긴 책도 그대로)
 function refreshRecAr() {
   if (!rec || rec.arLock) return;
@@ -1639,6 +1674,7 @@ $("rFindList").addEventListener("click", (e) => {
 function saveRecord() {
   if (!rec) return;
   const r0 = rec.existing;
+  if (r0 && isFo(r0) !== (chosenShelf === "focus")) { kindSwitch(chosenShelf); toast("들은 기록과 읽은 기록은 따로 남겨요. 쪽수를 확인하고 저장해 주세요", 4000); return; }
   const prev = r0 && !rec.reread ? readTo(r0) : 0;
   const total = parseInt($("rTotal").value, 10) || null;
   const done = $("rDone").checked;
@@ -2682,8 +2718,9 @@ function fillDay(day) {
 // 일기 사진 보여 주기 (누르면 크게)
 async function fillPhotoRows(root) {
   for (const row of root.querySelectorAll(".ph-row[data-paths]")) {
-    const urls = await sync.photoUrls(row.dataset.paths.split("|"));
-    row.innerHTML = urls.map((u) => (u ? `<button type="button" class="ph-thumb" data-full="${esc(u)}"><img src="${esc(u)}" alt="일기 사진" loading="lazy"></button>` : `<span class="ph-thumb off"></span>`)).join("");
+    const ps = row.dataset.paths.split("|"), big = row.classList.contains("inl"); // 글 속에 크게 보이는 줄은 원본, 작은 칸은 미리보기
+    const [urls, small] = await Promise.all([sync.photoUrls(ps), big ? null : sync.thumbUrls(ps)]);
+    row.innerHTML = urls.map((u, i) => (u ? `<button type="button" class="ph-thumb" data-full="${esc(u)}"><img src="${esc(small?.[i] || u)}" alt="일기 사진" loading="lazy"></button>` : `<span class="ph-thumb off"></span>`)).join("");
   }
 }
 document.addEventListener("click", (e) => {
@@ -2911,32 +2948,64 @@ $("ePhotoFile").addEventListener("change", () => {
 });
 // 쓴 순서대로 사진을 올리고, 못 올린 사진 자리는 글에서 뺌 → { body, paths }
 async function uploadRich({ body, items }, folder, skip = false) {
-  const ok = [], paths = [];
-  let tried = 0;
-  for (const it of items) {
-    if (it.path) { ok.push(true); paths.push(it.path); continue; }
-    if (skip) { ok.push(false); continue; }
-    tried++;
-    toast(`사진 올리는 중 ${tried}/${items.filter((x) => x.file).length}`, 60000);
-    try {
-      const blob = await shrinkPhoto(it.file);
-      if (blob.size > MAX_PHOTO_BYTES) throw new Error("big"); // 줄인 뒤에도 5MB 넘으면 뺌
-      paths.push(await sync.uploadPhoto(blob, folder)); ok.push(true);
-    } catch { ok.push(false); }
-  }
+  // 사진은 3장씩 함께 올림 (글 속 순서는 그대로)
+  const all = items.filter((x) => x.file).length; let n = 0;
+  const got = await pool(items, 3, async (it) => {
+    if (it.path) return it.path;
+    if (skip || !it.file) return null;
+    try { return await upPhoto(it.file, folder); } catch { return null; } finally { toast(`사진 올리는 중 ${++n}/${all}`, 60000); }
+  });
+  const ok = got.map(Boolean), paths = got.filter(Boolean);
   let k = 0;
   const out = body.split("\n").filter((l) => (l.trim() === MARK ? ok[k++] : true)).join("\n").trim();
   return { body: out, paths, failed: ok.filter((x) => !x).length };
 }
-async function shrinkPhoto(file) {
-  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file));
-  const s = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
-  const cv = document.createElement("canvas");
-  cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s);
-  cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
-  bmp.close?.();
-  return new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error("toBlob"))), "image/jpeg", 0.82));
+// 사진 줄이기: 원본은 긴 쪽 1080px, 미리보기는 400px (WebP가 되면 WebP, 안 되면 JPG) — 같은 사진은 한 번만 줄임
+const WEBP = (() => { try { const c = document.createElement("canvas"); c.width = c.height = 1; return c.toDataURL("image/webp").startsWith("data:image/webp"); } catch { return false; } })();
+const encode = (cv, q) => new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error("toBlob"))), WEBP ? "image/webp" : "image/jpeg", WEBP ? q : q + 0.04));
+function scaled(bmp, max) {
+  const s = Math.min(1, max / Math.max(bmp.width, bmp.height)), cv = document.createElement("canvas");
+  cv.width = Math.max(1, Math.round(bmp.width * s)); cv.height = Math.max(1, Math.round(bmp.height * s));
+  const x = cv.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(bmp, 0, 0, cv.width, cv.height);
+  return cv;
 }
+const prepMemo = new WeakMap();
+// keep: 이미 알맞게 만든 그림(잠수네 PDF 그림·책 모음)은 원본을 그대로 두고 미리보기만 만듦
+function prepPhoto(file, keep = false) {
+  if (prepMemo.has(file)) return prepMemo.get(file);
+  const job = (async () => {
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file));
+    try {
+      const full = keep ? file : await encode(scaled(bmp, 1080), 0.8);
+      const thumb = await encode(scaled(bmp, 400), 0.72).catch(() => null);
+      return { full, thumb };
+    } finally { bmp.close?.(); }
+  })();
+  prepMemo.set(file, job); job.catch(() => prepMemo.delete(file));
+  return job;
+}
+async function upPhoto(file, folder, keep = false) {
+  const { full, thumb } = await prepPhoto(file, keep);
+  if (full.size > MAX_PHOTO_BYTES) throw new Error("big"); // 줄인 뒤에도 5MB 넘으면 뺌
+  return sync.uploadPhoto(full, folder, thumb);
+}
+// 여러 개를 n개씩 함께 (결과는 넣은 순서대로)
+async function pool(list, n, fn) {
+  const out = new Array(list.length); let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => { while (i < list.length) { const k = i++; out[k] = await fn(list[k], k); } }));
+  return out;
+}
+// 사진을 고르자마자 뒤에서 미리 줄여 둠 → 「올리기」를 누르면 바로 올라감 (2장씩)
+const prewarmQ = []; let prewarmOn = 0;
+function prewarm(files) {
+  prewarmQ.push(...files);
+  const run = async () => { prewarmOn++; while (prewarmQ.length) { const f = prewarmQ.shift(); try { await prepPhoto(f); } catch { /* 올릴 때 다시 */ } } prewarmOn--; };
+  while (prewarmOn < 2 && prewarmQ.length) run();
+}
+document.addEventListener("change", (e) => {
+  const t = e.target;
+  if (t instanceof HTMLInputElement && t.type === "file" && t.files?.length) prewarm([...t.files].filter((f) => f.type.startsWith("image/") && f.size < 40e6).slice(0, 30));
+}, true);
 let eCover = "";
 // 흘려듣기·수학: 이 아이가 최근에 본 영상 / 푼 문제집을 버튼으로 보여 주고, 누르면 이름·표지를 채움
 let eRecentList = [];
@@ -4467,7 +4536,7 @@ $("jinSave").addEventListener("click", async () => {
     if (cat === JIN_NEW) { const list = [...sync.myBlogCats(), { id: uid(), name: "진행글" }]; await sync.setBlogCats(list); cat = list[list.length - 1].id; $("jinCat").innerHTML = `<option value="${esc(cat)}">진행글</option>`; $("jinCat").value = cat; }
     for (const it of todo) {
       $("jinStatus").textContent = `올리는 중… ${done + 1} / ${todo.length}`;
-      const paths = []; for (const b of it.pics) paths.push(await sync.uploadPhoto(b, "blog"));
+      const paths = await pool(it.pics, 3, (b) => upPhoto(b, "blog", true));
       await sync.saveBlog({ title: it.title.trim().slice(0, 100), body: (jinHead(it) + it.body).slice(0, 20000), photos: paths, topic: null, tags: [], cat, is_public: pub });
       it.dup = true; done++;
     }
@@ -4670,7 +4739,7 @@ function paintBoard() {
   }
   if (bView === "photo" || (bView === "card" && WIDE.matches)) { // 사진: 글의 첫 번째 사진 (없으면 책 표지)
     const ths = [...el.querySelectorAll("[data-ph]")];
-    if (ths.length) sync.photoUrls(ths.map((x) => x.dataset.ph)).then((u) => ths.forEach((x, i) => { if (u[i]) x.innerHTML = `<img src="${esc(u[i])}" alt="" loading="lazy">`; })).catch(() => {});
+    if (ths.length) sync.thumbUrls(ths.map((x) => x.dataset.ph)).then((u) => ths.forEach((x, i) => { if (u[i]) x.innerHTML = `<img src="${esc(u[i])}" alt="" loading="lazy">`; })).catch(() => {});
     fillTopicImgs(el);
   }
 }
@@ -4963,7 +5032,7 @@ $("peSave").addEventListener("click", async () => {
     if (wTopic) {
       topic = { type: tType(wTopic), title: wTopic.title };
       for (const k of ["cover", "by", "photo"]) if (wTopic[k]) topic[k] = wTopic[k];
-      if (wTopic.file) { try { topic.photo = await sync.uploadPhoto(await shrinkPhoto(wTopic.file), "board"); } catch { /* 사진 없이 */ } }
+      if (wTopic.file) { try { topic.photo = await upPhoto(wTopic.file, "board"); } catch { /* 사진 없이 */ } }
     }
     const oldTp = writing?.topic?.photo;
     if (oldTp && oldTp !== topic?.photo) removed.push(oldTp);
@@ -5008,7 +5077,7 @@ function topicCover(t, cls) {
 const topicCardHtml = (t) => `<div class="topic-card">${topicCover(t, "tc-cover")}<div><small>${TOPIC[tType(t)][0]}</small><b>${esc(t.title)}</b>${t.by ? `<small>${esc(t.by)}</small>` : ""}</div></div>`;
 async function fillTopicImgs(root) {
   const els = [...root.querySelectorAll("img[data-tp]")]; if (!els.length) return;
-  const urls = await sync.photoUrls(els.map((e) => e.dataset.tp));
+  const urls = await sync.thumbUrls(els.map((e) => e.dataset.tp));
   els.forEach((e, i) => { if (urls[i]) e.src = urls[i]; });
 }
 // 글쓰기 화면의 글감
@@ -5236,9 +5305,9 @@ const SHORT_MAX = 300, SHORT_PICS = 5;
 let snAt = 0, snList = [], snFeedList = [], snEnd = false;
 const snSort = (l) => [...l].sort((x, y) => (follows.has(y.user_id) - follows.has(x.user_id)) || (y.created_at > x.created_at ? 1 : -1));
 const snThumb = (p, cls) => (p.photos?.length ? `<img class="${cls}" data-sp="${esc(p.photos[0])}" alt="">` : `<span class="${cls} sn-noimg">${ico("message")}</span>`);
-async function fillSnImgs(root) {
+async function fillSnImgs(root, big = false) { // big: 크게 보는 곳(바나나그램 펼쳐 보기)은 원본, 나머지는 미리보기
   const els = [...root.querySelectorAll("img[data-sp]")]; if (!els.length) return;
-  const urls = await sync.photoUrls(els.map((e) => e.dataset.sp));
+  const urls = await (big ? sync.photoUrls : sync.thumbUrls)(els.map((e) => e.dataset.sp));
   els.forEach((e, i) => { if (urls[i]) e.src = urls[i]; e.removeAttribute("data-sp"); });
 }
 const SHORT_ON_HOME = true; // 홈: "요즘 책 읽는 집" 바로 아래에 붙여서 사진 줄 (한 줄에 3장 보이고 옆으로 넘김)
@@ -5265,7 +5334,7 @@ function paintSnFeed() {
     <button type="button" class="sn-mt" data-id="${esc(p.id)}">${ico("heart")}${p.n_likes || 0}${ico("message")}${p.n_comments || 0}</button></article>`).join("")
     : `<p class="muted sn-empty">아직 바나나그램이 없어요.</p>`;
   $("snNext").hidden = snEnd;
-  fillSnImgs($("snFeed"));
+  fillSnImgs($("snFeed"), true);
 }
 async function loadSnFeed(more = false) {
   try {
@@ -5318,8 +5387,7 @@ $("seForm").addEventListener("submit", async (e) => {
   if (!body && !sePics.length) { toast("사진이나 글을 넣어 주세요"); return; }
   $("seSend").disabled = true; $("seSend").textContent = "올리는 중…";
   try {
-    const paths = [];
-    for (const p of sePics) { try { paths.push(await sync.uploadPhoto(await shrinkPhoto(p.file), "blog")); } catch { /* 그 사진만 빼고 */ } }
+    const paths = (await pool(sePics, 3, async (p) => { try { return await upPhoto(p.file, "blog"); } catch { return null; } })).filter(Boolean); // 3장씩 함께, 못 올린 사진만 빼고
     if (sePics.length && !paths.length) throw new Error("photo");
     await ensureJinCats().catch(() => {});
     let daily = jinCats().find((c) => !c.kid && c.name === "바나나그램"); // 바나나그램 카테고리 (없으면 만듦)
@@ -5972,7 +6040,7 @@ function paintBlogPost() {
   const ph = b.photos || [];
   if (isShort(b) && ph.length) { // 바나나그램: 인스타처럼 사진을 옆으로 넘겨 보고, 글은 아래에
     $("bvBody").innerHTML = `<div class="sg-car"><div class="sg-track">${ph.map((p) => `<img data-sp="${esc(p)}" alt="">`).join("")}</div>${ph.length > 1 ? `<span class="sg-cnt">1/${ph.length}</span><button type="button" class="sg-nav sg-prev" aria-label="이전 사진" hidden>‹</button><button type="button" class="sg-nav sg-next" aria-label="다음 사진">›</button><div class="sg-dots">${ph.map((_, i) => `<i class="${i ? "" : "on"}" data-i="${i}"></i>`).join("")}</div>` : ""}</div>${plainText(b.body) ? `<p class="sg-text">${esc(plainText(b.body))}</p>` : ""}`;
-    fillSnImgs($("bvBody"));
+    fillSnImgs($("bvBody"), true);
     const tr = $("bvBody").querySelector(".sg-track");
     if (ph.length > 1) tr.addEventListener("scroll", () => {
       const i = Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
@@ -6235,7 +6303,7 @@ $("beSave").addEventListener("click", async () => {
     if (wTopic) {
       topic = { type: tType(wTopic), title: wTopic.title };
       for (const k of ["cover", "by", "photo"]) if (wTopic[k]) topic[k] = wTopic[k];
-      if (wTopic.file) { try { topic.photo = await sync.uploadPhoto(await shrinkPhoto(wTopic.file), "blog"); } catch { /* 사진 없이 */ } }
+      if (wTopic.file) { try { topic.photo = await upPhoto(wTopic.file, "blog"); } catch { /* 사진 없이 */ } }
     }
     const fos = (rich.folios || []).slice(0, FOLIO_MAX); // 글 속 포트폴리오 묶음은 topic.folio 에 쓴 순서대로
     if (fos.length) topic = { ...(topic || {}), folio: fos };

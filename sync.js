@@ -423,7 +423,8 @@ export async function signOut() {
   if (localStorage.getItem(DIRTY)) throw new Error("unsynced");
   const c = await client();
   await c.auth.signOut();
-  for (const k of [...SYNCED, SUSER, SAT, DIRTY, EMAIL, SNAP, JAMV, "kbc:activeKid"]) localStorage.removeItem(k);
+  for (const k of [...SYNCED, SUSER, SAT, DIRTY, EMAIL, SNAP, JAMV, PURL, "kbc:activeKid"]) localStorage.removeItem(k);
+  urlCache.clear();
 }
 export const currentEmail = () => user?.email || localStorage.getItem(EMAIL) || "";
 export const unsynced = () => !!localStorage.getItem(DIRTY);
@@ -575,34 +576,74 @@ export async function shareBook(b) {
 
 // ---------- 일기 사진 (비공개 보관함, 공개한 회원 것만 다른 사람도 볼 수 있음) ----------
 const BUCKET = "photos";
-const urlCache = new Map();
+const urlCache = new Map(); // 경로 → [주소, 끝나는 때(ms)]
 export const canUpload = () => !!user;
-// folder: "private"(비밀 메모, 나만) · "board"(게시판, 회원 모두) · ""(일기, 공개 규칙 따름)
-export async function uploadPhoto(blob, folder = "") {
+// 작은 미리보기 사진: 같은 자리에 "_t.webp" (목록·작은 칸은 이걸 받고, 누르면 원본)
+export const thumbOf = (p) => String(p || "").replace(/\.[a-z0-9]+$/i, "") + "_t.webp";
+const withThumbs = (list) => [...list, ...list.map(thumbOf)];
+const isPriv = (p) => String(p).split("/")[1] === "private";
+// 사진 주소: 비밀 사진은 1시간, 나머지는 7일 쓰는 주소를 받아 휴대폰에 기억해 둠 → 같은 사진은 다시 안 받음
+const PURL = "kbc:purl:v1", WEEK = 7 * 86400, KEEP_MS = 86400000;
+let purlLoaded = false, purlT = 0;
+function purlLoad() {
+  if (purlLoaded) return; purlLoaded = true;
+  const now = Date.now(), m = readJSON(PURL, {});
+  for (const [k, v] of Object.entries(m || {})) if (Array.isArray(v) && v[1] - now > KEEP_MS && !urlCache.has(k)) urlCache.set(k, v);
+}
+function purlSave() {
+  clearTimeout(purlT);
+  purlT = setTimeout(() => {
+    const now = Date.now();
+    const keep = [...urlCache].filter(([k, v]) => !isPriv(k) && v[1] - now > KEEP_MS).slice(-1500);
+    try { localStorage.setItem(PURL, JSON.stringify(Object.fromEntries(keep))); } catch { /* 자리 없으면 기억 안 함 */ }
+  }, 800);
+}
+const fresh = (p) => { const v = urlCache.get(p); return v && v[1] - Date.now() > (isPriv(p) ? 5 * 60000 : KEEP_MS) ? v[0] : ""; };
+async function signPaths(paths) {
+  purlLoad();
+  const need = [...new Set(paths)].filter((p) => p && !fresh(p));
+  if (!need.length || !user) return;
+  try {
+    const c = await client(), now = Date.now();
+    for (const [list, ttl] of [[need.filter(isPriv), 3600], [need.filter((p) => !isPriv(p)), WEEK]]) {
+      if (!list.length) continue;
+      const { data } = await c.storage.from(BUCKET).createSignedUrls(list, ttl);
+      for (const d of data || []) if (d.signedUrl) urlCache.set(d.path, [d.signedUrl, now + ttl * 1000]); else if (d.path) noThumb.add(d.path);
+    }
+    purlSave();
+  } catch { /* 인터넷 없음 */ }
+}
+// folder: "private"(비밀 메모, 나만) · "board"(게시판, 회원 모두) · "blog" · ""(일기, 공개 규칙 따름)
+// thumb: 작은 미리보기 (있으면 같이 올림, 못 올려도 원본은 그대로)
+export async function uploadPhoto(blob, folder = "", thumb = null) {
   if (!user) throw new Error("login");
   const c = await client();
   if (folder === true) folder = "private";
-  const path = `${user.id}/${folder ? `${folder}/` : ""}${crypto.randomUUID()}.jpg`;
-  const { error } = await c.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
+  const type = blob.type === "image/webp" ? "image/webp" : "image/jpeg";
+  const path = `${user.id}/${folder ? `${folder}/` : ""}${crypto.randomUUID()}.${type === "image/webp" ? "webp" : "jpg"}`;
+  const { error } = await c.storage.from(BUCKET).upload(path, blob, { contentType: type, cacheControl: String(WEEK), upsert: false });
   if (error) throw error;
+  if (thumb) { try { await c.storage.from(BUCKET).upload(thumbOf(path), thumb, { contentType: thumb.type || "image/webp", cacheControl: String(WEEK), upsert: false }); } catch { /* 미리보기 없이 */ } }
   return path;
 }
-// 사진 주소(1시간 동안 쓸 수 있는 링크)
+// 사진 주소(원본)
 export async function photoUrls(paths) {
-  const need = paths.filter((p) => !urlCache.has(p));
-  if (need.length && user) {
-    try {
-      const c = await client();
-      const { data } = await c.storage.from(BUCKET).createSignedUrls(need, 3600);
-      for (const d of data || []) if (d.signedUrl) urlCache.set(d.path, d.signedUrl);
-    } catch { /* 인터넷 없음 */ }
-  }
-  return paths.map((p) => urlCache.get(p) || "");
+  await signPaths(paths);
+  return paths.map((p) => fresh(p) || urlCache.get(p)?.[0] || "");
+}
+// 작은 미리보기 주소 (미리보기가 없는 옛 사진은 원본 주소)
+const noThumb = new Set();
+export async function thumbUrls(paths) {
+  const tp = paths.map((p) => (p && !noThumb.has(thumbOf(p)) ? thumbOf(p) : ""));
+  await signPaths(tp.filter(Boolean));
+  const miss = paths.filter((p, i) => p && !(tp[i] && fresh(tp[i])));
+  if (miss.length) await signPaths(miss);
+  return paths.map((p, i) => (tp[i] && fresh(tp[i])) || fresh(p) || "");
 }
 export async function deletePhotos(paths) {
   const mine = (paths || []).filter((p) => user && p.startsWith(`${user.id}/`));
   if (!mine.length) return;
-  try { const c = await client(); await c.storage.from(BUCKET).remove(mine); } catch { /* 다음에 */ }
+  try { const c = await client(); await c.storage.from(BUCKET).remove(withThumbs(mine)); } catch { /* 다음에 */ }
 }
 // ---------- 게시판 첨부 파일 (문서만, 회원끼리 내려받기) ----------
 const FILES = "files";
@@ -716,7 +757,7 @@ export async function deletePost(post) {
   const { error } = await c.from("posts").delete().eq("id", post.id);
   if (error) throw error;
   const files = [...(post.photos || []), ...(post.topic?.photo ? [post.topic.photo] : [])];
-  if (files.length) { try { await c.storage.from(BUCKET).remove(files); } catch { /* 무시 */ } }
+  if (files.length) { try { await c.storage.from(BUCKET).remove(withThumbs(files)); } catch { /* 무시 */ } }
   const docs = (post.topic?.files || []).map((f) => f.path).filter(Boolean);
   if (docs.length) { try { await c.storage.from(FILES).remove(docs); } catch { /* 무시 */ } }
 }
@@ -947,7 +988,7 @@ export async function deleteBlog(b) {
   const { error } = await c.from("blogs").delete().eq("id", b.id);
   if (error) throw error;
   const files = [...(b.photos || []), ...(b.topic?.photo ? [b.topic.photo] : [])];
-  if (files.length) { try { await c.storage.from(BUCKET).remove(files); } catch { /* 무시 */ } }
+  if (files.length) { try { await c.storage.from(BUCKET).remove(withThumbs(files)); } catch { /* 무시 */ } }
   const docs = (b.topic?.files || []).map((f) => f.path).filter(Boolean);
   if (docs.length) await deleteFiles(docs);
 }

@@ -2725,6 +2725,10 @@ body.peek .ed-pill.own { display: none !important; }
 .ct-edh { margin: 0 0 6px; font-size: 12px; }
 
 .s-read { display: block; margin: 8px auto 0; font-size: 14px; }
+/* 들은 기록·읽은 기록이 있는 영어책: 어느 쪽으로 기록할지 두 버튼 (v297) */
+.s-kind { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.s-kind .btn.big { font-size: 16px; padding: 15px 8px; background: var(--card); color: var(--forest-d); border: 1.5px solid var(--line, #d9d4c7); }
+.s-kind .btn.big.on { background: var(--forest); color: #F3EFE6; border-color: var(--forest); }
 .s-sib { margin: 6px 2px 0; font-size: 13px; color: var(--muted); }
 .s-sib b { color: var(--ink); font-weight: 700; }
 
