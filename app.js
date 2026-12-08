@@ -5377,7 +5377,7 @@ $("hnMore").addEventListener("click", () => { go("stats"); setTimeout(() => $("b
 // 한 사람당 한 줄(둘 다면 합침), 홈에는 3줄 · 더 보기로 전부. 안 본 소식엔 빨간 점 (누르면 사라짐, 이 기기에 기억)
 const NN_SEEN = "kbc:nnseen:v1", NN_HOME = 3;
 let nnAt = 0, nnList = [], nnAll = false;
-const NN_WIDE = matchMedia("(min-width: 900px)"); // v306: 목록 칸은 컴퓨터에서만, 휴대폰은 '요즘 책 읽는 집' 얼굴 점으로
+const NN_WIDE = matchMedia("not all"); // v309: 이웃 소식 목록 칸은 컴퓨터에서도 빼요 — 어디서나 '요즘 책 읽는 집' 얼굴 빨간 점으로
 const nnTab = (x) => (x.blog_at && x.pf_at ? (x.blog_at > x.pf_at ? "bl" : "pf") : x.blog_at ? "bl" : "pf");
 function nnMarkSeen(uid) {
   const x = nnList.find((y) => y.user_id === uid); if (!x) return;
