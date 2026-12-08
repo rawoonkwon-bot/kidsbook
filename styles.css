@@ -3403,3 +3403,17 @@ a.ulink:hover { text-decoration-color: currentColor; }
 .wn-m { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wn-m .hr-who { font-size: 12px; }
 .wn-it .nh { flex: none; }
+
+/* v302: 홈 이웃 소식 (이웃이 블로그·포트폴리오를 업데이트하면 한 줄씩, 나만 보임) */
+.nn-list { list-style: none; margin: 0; padding: 2px 16px; }
+.nn-list li + li { border-top: 1px solid var(--line); }
+.nn-row { display: flex; align-items: center; gap: 9px; width: 100%; border: 0; background: none; padding: 11px 0; font: inherit; font-size: 14.5px; color: var(--ink); text-align: left; cursor: pointer; }
+.nn-ic { flex: none; font-size: 15px; line-height: 1; }
+.nn-tx { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nn-tx b { font-weight: 700; }
+.nn-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #E24B4A; }
+.nn-t { flex: none; font-size: 12px; color: var(--muted); }
+#nnWrap .sec-card { margin-bottom: 4px; }
+/* v302: 홈에서 자녀 고르기 + 동그라미 4개는 내 기록 바로 위 */
+.home-kids { margin-top: 26px; }
+.home-kids .kidbar { margin: 0 0 12px; }

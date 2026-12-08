@@ -45,14 +45,7 @@
   <main>
     <!-- ===== 홈 ===== -->
     <section class="tab" data-tab="home">
-      <h2 class="hero">읽은 책을 모두 스캔,<br>차곡차곡 독서를 기록해요 🔥</h2>
-
-      <div class="rings">
-        <div class="ring-card"><div class="ring" id="ringMonth"></div><small>이번 달</small></div>
-        <div class="ring-card"><div class="ring" id="ringPoint"></div><small>독서 포인트</small></div>
-        <button type="button" class="ring-card" id="ringStampKoBtn" aria-label="한글책 스탬프 보기"><div class="ring ko" id="ringStampKo"></div><small>한글책 스탬프</small></button>
-        <button type="button" class="ring-card" id="ringStampEnBtn" aria-label="영어책 스탬프 보기"><div class="ring en" id="ringStampEn"></div><small>영어책 스탬프</small></button>
-      </div>
+      <h2 class="hero">읽은 책을 모두 스캔,<br>차곡차곡 독서를 기록해요 ❤️</h2>
 
       <div id="hnWrap" hidden>
         <div class="pop-head"><h3 class="sec-title">요즘 책 읽는 집</h3><button type="button" class="link-btn hn-more" id="hnMore">친구 더 찾기 ›</button></div>
@@ -61,6 +54,11 @@
       <div id="snWrap" class="sn-join" hidden>
         <div class="pop-head sn-head"><h3 class="sec-title">바나나그램</h3><button type="button" class="sn-plus" id="snAdd" aria-label="바나나그램 쓰기" title="바나나그램 쓰기"><span data-ico="camera"></span></button><span class="grow"></span><button type="button" class="link-btn hn-more" id="snMore">더 보기 ›</button></div>
         <div class="sn-row" id="snRow"></div>
+      </div>
+      <!-- v302: 이웃 소식 (내 이웃의 블로그·포트폴리오 업데이트, 나만 보임). 컴퓨터에서는 오른쪽 칸 맨 위로 옮겨요 -->
+      <div id="nnWrap" hidden>
+        <div class="pop-head"><h3 class="sec-title">이웃 소식</h3><button type="button" class="link-btn hn-more" id="nnMore">더 보기 ›</button></div>
+        <div class="sec-card"><ul class="nn-list" id="nnList"></ul></div>
       </div>
 
       <button type="button" class="lp-row lists-home" id="listsOpen"><span class="lp-tx"><b>책방 서랍 <span class="new-pill" data-until="2026-12-18T00:00:00+09:00" aria-label="새로 생김">N</span></b><small>추천 목록 · 다음에 읽을 책 · 연산 학습지 뽑기</small></span><span class="lh-bs" aria-hidden="true"><span class="lh-b"><svg viewBox="0 0 30 30" width="24" height="24" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#2F7A45"/><text x="15" y="19.7" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="sans-serif">교</text></svg></span><span class="lh-b"><svg viewBox="0 0 30 20" width="26" height="17" aria-hidden="true"><rect width="30" height="20" rx="5" fill="#1F3A6E"/><text x="15" y="14.2" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff" font-family="sans-serif" letter-spacing=".3">SNU</text></svg></span><span class="lh-b"><svg viewBox="0 0 20 20" width="24" height="24" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#2F3D7A"/><path d="M10 4.3l1.75 3.6 3.95.55-2.87 2.75.7 3.9L10 13.25 6.47 15.1l.7-3.9L4.3 8.45l3.95-.55z" fill="#fff"/></svg></span><span class="lh-b"><svg viewBox="0 0 30 30" width="24" height="24" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#C9962A"/><text x="15" y="19.7" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="sans-serif">고</text></svg></span></span><span class="lp-go" aria-hidden="true">›</span></button>
@@ -76,9 +74,11 @@
           <div class="sec-card"><ol class="pop-list hb-list" id="hbRow"></ol></div>
         </div>
         </div>
+        <div class="home-col" id="homeRight">
         <div id="hrWrap" hidden>
           <div class="pop-head"><h3 class="sec-title">방금 올라온 한줄평</h3></div>
           <div class="sec-card"><ul class="hr-list" id="hrList"></ul><button type="button" class="sec-foot" id="hrMore">한줄평 더 보기 <span aria-hidden="true">→</span></button></div>
+        </div>
         </div>
       </div>
       <div id="h5Wrap" hidden>
@@ -88,6 +88,16 @@
       <div id="momWrap" hidden>
         <div class="pop-head"><h3 class="sec-title">엄마책장 <small class="h5-sub">엄마들이 읽은 책</small></h3></div>
         <ul class="h5-row mom-row" id="momRow"></ul>
+      </div>
+
+      <!-- v302: 홈에서는 자녀 고르기와 동그라미 4개가 내 기록(요즘 읽는 중 · 스탬프판 · 내 책장) 바로 위 -->
+      <div class="home-kids" id="homeKids">
+        <div class="rings">
+          <div class="ring-card"><div class="ring" id="ringMonth"></div><small>이번 달</small></div>
+          <div class="ring-card"><div class="ring" id="ringPoint"></div><small>독서 포인트</small></div>
+          <button type="button" class="ring-card" id="ringStampKoBtn" aria-label="한글책 스탬프 보기"><div class="ring ko" id="ringStampKo"></div><small>한글책 스탬프</small></button>
+          <button type="button" class="ring-card" id="ringStampEnBtn" aria-label="영어책 스탬프 보기"><div class="ring en" id="ringStampEn"></div><small>영어책 스탬프</small></button>
+        </div>
       </div>
 
       <h3 class="sec-title" id="readingHead" hidden>📖 요즘 읽는 중</h3>

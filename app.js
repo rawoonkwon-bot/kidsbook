@@ -435,16 +435,23 @@ function burst(n, then) {
 $("burst").addEventListener("click", () => burstDone?.());
 
 // ---------- 탭 ----------
+// v302: 자녀 고르기 칸 자리 — 홈에서는 #homeKids(동그라미 4개 위), 다른 탭에서는 원래 자리(머리줄)
+function placeKidBar(tab) {
+  const kb = $("kidBar"), home = $("homeKids");
+  if (tab === "home") { if (kb.parentNode !== home) home.prepend(kb); }
+  else if (kb.parentNode === home) $("usageBand").before(kb);
+}
 function go(tab) {
   document.querySelectorAll(".tab").forEach((s) => (s.hidden = s.dataset.tab !== tab));
   document.querySelectorAll(".tabbar button").forEach((b) => b.toggleAttribute("aria-current", b.dataset.go === tab));
   document.querySelectorAll(".tabbar button[aria-current]").forEach((b) => b.setAttribute("aria-current", "page"));
   $("kidBar").classList.toggle("off", tab !== "home" && tab !== "port"); // 자녀 고르기는 홈·포트폴리오에서만
+  placeKidBar(tab); // v302: 홈에서는 동그라미 4개 위(내 기록 바로 위), 포트폴리오에서는 맨 위
   if (tab === "stats") { renderStats(); renderBrowse(); renderWeekNotes(); }
   if (tab === "port") renderCalendar();
   if (tab === "board") setTimeout(() => renderBoard()); // 게시판 코드가 아래에 있어서 한 박자 뒤에
   setTimeout(() => loadBoardNews()); // 게시판 새 글 표시 (1분에 한 번만 물어봄)
-  if (tab === "home") setTimeout(() => { renderPopular(); renderNbRow(); renderShort(); });
+  if (tab === "home") setTimeout(() => { renderPopular(); renderNbRow(); renderShort(); renderNn(); });
   if (tab === "blog") setTimeout(() => renderMyBlog());
   window.scrollTo(0, 0);
   history.replaceState(null, "", location.pathname + location.search + (tab === "home" ? "" : `#${tab}`));
@@ -5346,6 +5353,55 @@ async function renderNbRow(force = false) {
 }
 $("hnRow").addEventListener("click", (e) => { const b = e.target.closest("[data-u]"); if (b) openMom(b.dataset.u); });
 $("hnMore").addEventListener("click", () => { go("stats"); setTimeout(() => $("browseWrap")?.scrollIntoView({ block: "start", behavior: "smooth" }), 150); });
+
+// ---------- v302: 홈 이웃 소식 — 내 이웃이 블로그·포트폴리오를 업데이트하면 한 줄씩 (나만 보임, 최근 7일) ----------
+// 한 사람당 한 줄(둘 다면 합침), 홈에는 3줄 · 더 보기로 전부. 안 본 소식엔 빨간 점 (누르면 사라짐, 이 기기에 기억)
+const NN_SEEN = "kbc:nnseen:v1", NN_HOME = 3;
+let nnAt = 0, nnList = [], nnAll = false;
+const nnSeen = () => readJSON(NN_SEEN, {});
+const nnTime = (x) => (x.blog_at > (x.pf_at || "") ? x.blog_at : x.pf_at) || "";
+const nnNew = (x, seen) => !seen[x.user_id] || nnTime(x) > seen[x.user_id];
+function nnPlace() { // 컴퓨터(넓은 화면): 오른쪽 칸 맨 위, 휴대폰: 바나나그램 바로 아래
+  const w = $("nnWrap"), wide = matchMedia("(min-width: 900px)").matches;
+  if (wide) { if (w.parentNode !== $("homeRight")) $("homeRight").prepend(w); }
+  else if (w.previousElementSibling !== $("snWrap")) $("snWrap").after(w);
+}
+matchMedia("(min-width: 900px)").addEventListener?.("change", nnPlace);
+function paintNn() {
+  const seen = nnSeen(), list = nnAll ? nnList : nnList.slice(0, NN_HOME);
+  $("nnList").innerHTML = list.map((x) => {
+    const both = x.blog_at && x.pf_at, what = both ? "블로그 · 포트폴리오" : x.blog_at ? "블로그" : "포트폴리오";
+    const tab = both ? (x.blog_at > x.pf_at ? "bl" : "pf") : x.blog_at ? "bl" : "pf";
+    return `<li><button type="button" class="nn-row" data-u="${esc(x.user_id)}" data-t="${tab}"><span class="nn-ic" aria-hidden="true">${x.blog_at && !(x.pf_at > x.blog_at) ? "✍️" : "📅"}</span>
+      <span class="nn-tx"><b>${esc(x.nick || "")}</b>님 · ${what} 새 글</span>${nnNew(x, seen) ? `<i class="nn-dot" aria-label="새 소식"></i>` : ""}<small class="nn-t">${nnAgo(nnTime(x))}</small></button></li>`;
+  }).join("");
+  $("nnMore").hidden = nnList.length <= NN_HOME;
+  $("nnMore").textContent = nnAll ? "접기 ‹" : "더 보기 ›";
+}
+function nnAgo(iso) {
+  const m = Math.floor((Date.now() - Date.parse(iso)) / 60000);
+  if (m < 1) return "방금"; if (m < 60) return `${m}분 전`;
+  const h = Math.floor(m / 60); if (h < 24) return `${h}시간 전`;
+  const d = Math.floor(h / 24); return d === 1 ? "어제" : `${d}일 전`;
+}
+async function renderNn(force = false) {
+  nnPlace();
+  if (PEEK || !AUTH.user || AUTH.offline) { $("nnWrap").hidden = true; return; }
+  if (!force && Date.now() - nnAt < 120000) { if (nnList.length) paintNn(); return; }
+  nnAt = Date.now();
+  try {
+    nnList = await sync.neighborNews(7);
+    $("nnWrap").hidden = !nnList.length; // 이웃이 없거나 최근 7일 소식이 없으면 칸을 숨겨요
+    if (nnList.length) paintNn();
+  } catch { nnAt = 0; $("nnWrap").hidden = true; }
+}
+$("nnList").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-u]"); if (!b) return;
+  const x = nnList.find((y) => y.user_id === b.dataset.u);
+  if (x) { const seen = nnSeen(); seen[x.user_id] = nnTime(x); try { store.setItem(NN_SEEN, JSON.stringify(seen)); } catch { /* 저장 못 해도 괜찮아요 */ } paintNn(); }
+  openMom(b.dataset.u, { tab: b.dataset.t });
+});
+$("nnMore").addEventListener("click", () => { nnAll = !nnAll; paintNn(); });
 
 // ---------- 이웃 소식: 사진 + 짧은 글 (블로그 "일상"에 저장) ----------
 const SHORT_MAX = 300, SHORT_PICS = 5;

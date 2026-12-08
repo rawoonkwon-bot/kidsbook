@@ -1004,6 +1004,13 @@ export async function shortFeed(before = null, limit = 12) {
   if (error) throw error;
   return data || [];
 }
+// v302: 홈 이웃 소식 — 내가 이웃으로 추가한 사람들의 최근 블로그 새 글 · 포트폴리오 업데이트 (나만 봄)
+export async function neighborNews(days = 7) {
+  const c = await client();
+  const { data, error } = await c.rpc("neighbor_news", { p_days: days });
+  if (error) throw error;
+  return data || [];
+}
 export async function setBlogPublic(id, v) {
   const c = await client();
   const { error } = await c.from("blogs").update({ is_public: !!v }).eq("id", id);
