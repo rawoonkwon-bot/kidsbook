@@ -8319,7 +8319,9 @@ document.addEventListener("click", (e) => { const b = e.target.closest("[data-cl
 // ② 컴퓨터: 「친구들 책장 구경」 제목 오른쪽에 학년 · 같은 책 읽은 친구 (휴대폰은 그대로 검색창 아래)
 {
   const h2 = $("browseWrap").querySelector("h2.page-title"), chips = $("momChips"), home = chips.parentElement;
-  const row = document.createElement("div"); row.className = "bw-head"; h2.before(row); row.appendChild(h2);
+  const row = document.createElement("div"); row.className = "bw-head"; h2.before(row);
+  const col = document.createElement("div"); col.className = "bw-tt"; row.appendChild(col); col.appendChild(h2); // v312: 제목 + 안내 글 한 묶음, 단추는 그 가운데 높이에
+  const help = $("browseWrap").querySelector(".browse-help"); if (help) col.appendChild(help);
   const place = () => { if (WIDE.matches) { if (chips.parentElement !== row) row.appendChild(chips); } else if (chips.parentElement !== home) home.prepend(chips); };
   WIDE.addEventListener?.("change", place); place();
 }
