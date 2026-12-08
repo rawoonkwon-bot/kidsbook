@@ -5315,10 +5315,9 @@ async function renderWeekNotes() {
   const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
   $("wnWk").textContent = `${mon.getMonth() + 1}/${mon.getDate()} ~ ${sun.getMonth() + 1}/${sun.getDate()}`;
   $("wnWrap").hidden = !wnAll.length;
-  $("wnList").innerHTML = wnAll.map((n, i) => `<li><i class="wn-rk">${i + 1}</i><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${n.cover ? `<img class="hr-cv" src="${esc(n.cover)}" data-isbn="${esc(n.isbn || "")}" alt="" loading="lazy">` : `<span class="hr-cv"></span>`}</button>
-    <div class="hr-tx"><button type="button" class="hr-q" data-k="${i}">“${esc(String(n.note || "").replace(/\s+/g, " "))}”</button>
-    <small><span class="hr-bt">${esc(n.title)}</span>${Number(n.score) > 0 ? starsHtml(Number(n.score)) : ""}</small>
-    <small><button type="button" class="hr-who" data-u="${esc(n.uid)}" data-kid="${esc(n.kid || "")}">${avatar(n.nick, n.face, "av xs")}${esc(n.nick || "")}</button>${n.grade ? ` · <span class="hr-gr">${esc(n.grade)}</span>` : ""} · ${hrAgo(n.at)}${nhBtn(n)}</small></div></li>`).join("");
+  $("wnList").innerHTML = wnAll.map((n, i) => `<li class="wn-it"><i class="wn-rk">${i + 1}</i><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${n.cover ? `<img class="wn-cv" src="${esc(n.cover)}" data-isbn="${esc(n.isbn || "")}" alt="" loading="lazy">` : `<span class="wn-cv"></span>`}</button>
+    <div class="wn-tx"><button type="button" class="wn-q" data-k="${i}">“${esc(String(n.note || "").replace(/\s+/g, " "))}”</button>
+    <small class="wn-m"><button type="button" class="hr-who" data-u="${esc(n.uid)}" data-kid="${esc(n.kid || "")}">${esc(n.nick || "")}</button> · ${esc(n.title)}</small></div>${nhBtn(n)}</li>`).join("");
 }
 $("wnList").addEventListener("click", (e) => {
   const u = e.target.closest(".hr-who[data-u]"); if (u) { openMom(u.dataset.u, { tab: "sh", kid: u.dataset.kid }); return; }

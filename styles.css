@@ -3395,3 +3395,11 @@ a.ulink:hover { text-decoration-color: currentColor; }
 .wn-wk { font-size: 12px; color: var(--mute, #777); margin-bottom: 10px; }
 .wn-list li { align-items: flex-start; }
 .wn-rk { font-style: normal; font-weight: 800; font-size: 14px; color: #2F7A45; min-width: 14px; padding-top: 2px; }
+.wn-list li.wn-it { align-items: center; gap: 8px; padding: 8px 0; }
+.wn-list .wn-rk { padding-top: 0; }
+.wn-cv { display: block; width: 26px; height: 36px; object-fit: cover; border-radius: 4px; background: var(--soft); }
+.wn-tx { flex: 1; min-width: 0; }
+.wn-q { display: block; width: 100%; border: 0; background: none; padding: 0; text-align: left; font: inherit; font-size: 14px; line-height: 1.4; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.wn-m { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wn-m .hr-who { font-size: 12px; }
+.wn-it .nh { flex: none; }
