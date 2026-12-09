@@ -1005,6 +1005,9 @@ export async function likeBlog(id, on) {
 }
 export async function saveBlog({ id, title, body, photos, topic = null, tags = [], cat = null, is_public = true }) {
   const c = await client();
+  // v316: PDF 등에서 섞여 들어온 보이지 않는 특수 문자(널 문자 등)는 데이터베이스가 받지 않으므로 지움
+  const clean = (t) => String(t ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "").replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
+  title = clean(title); body = clean(body);
   const row = { title, body, photos, topic, tags, cat, is_public };
   if (id) {
     const { error } = await c.from("blogs").update(row).eq("id", id);
