@@ -8433,7 +8433,8 @@ function bnPaint() {
     b.addEventListener("click", bnOpen); tb.prepend(b);
   }
   b.hidden = !AUTH.user || PEEK || BN.total == null;
-  b.innerHTML = `${BN_SVG}<b>${Number(BN.total || 0).toLocaleString()}</b>`;
+  const t = Number(BN.total || 0); // v327: 1만 개부터는 "1.2만"처럼 줄여서 (내역 창에는 정확한 숫자)
+  b.innerHTML = `${BN_SVG}<b>${t >= 10000 ? `${Math.floor(t / 1000) / 10}만` : t.toLocaleString()}</b>`;
 }
 async function bnLoad(announce = false) {
   if (!AUTH.user || AUTH.offline || PEEK) { bnPaint(); return; }
