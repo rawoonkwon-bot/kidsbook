@@ -3495,3 +3495,7 @@ a.ulink:hover { text-decoration-color: currentColor; }
 }
 /* v315: 책 찾기 결과가 많아도 그 칸 안에서 위아래로 넘겨 보기 */
 #tFound, #rFindList, #tdList { max-height: 46vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+/* v316: 달력 일곱 칸은 늘 같은 너비 — 기록 아이콘이 많은 날도 옆으로 밀리지 않게 (넘치는 아이콘은 칸 안에서 잘림) */
+.cal-week, .cal-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cal-grid button { min-width: 0; overflow: hidden; }
+.cal-grid .ig { max-width: 100%; overflow: hidden; }
