@@ -322,6 +322,7 @@ let toastTimer;
 const BK_B = `<svg class="bk-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="4.5" height="16" rx="1.2" fill="#2F5D3A"/><rect x="8.5" y="3" width="4.5" height="18" rx="1.2" fill="#C89B3C"/><rect x="14.2" y="6" width="4.5" height="15.5" rx="1.2" fill="#B7C9A8" transform="rotate(-14 16.4 21)"/><rect x="4" y="8" width="2.5" height="1.4" rx=".7" fill="#fff" opacity=".7"/><rect x="9.5" y="6" width="2.5" height="1.4" rx=".7" fill="#fff" opacity=".7"/><path d="M2 21.5h20" stroke="#2F5D3A" stroke-width="1.6" stroke-linecap="round"/></svg>`;
 const BK_C = `<svg class="bk-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="15.5" width="18" height="5" rx="1.4" fill="#2F5D3A"/><rect x="5" y="10" width="15" height="5" rx="1.4" fill="#C89B3C"/><rect x="4" y="4.5" width="14" height="5" rx="1.4" fill="#B7C9A8" transform="rotate(-5 11 7)"/><path d="M5.5 18h9M7 12.5h8M6.5 7h7" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".75"/></svg>`;
 function toast(msg, ms = 2400, html = false) {
+  bnSoon(); // v325: 저장 알림 뒤 바나나가 늘었는지 확인
   const t = $("toast");
   // 열린 창(dialog)이 있으면 그 안으로 옮겨서 창 뒤에 가려지지 않게 (v197)
   const host = [...document.querySelectorAll("dialog[open]")].pop() || document.body;
@@ -3853,7 +3854,7 @@ const agoDay = (iso) => {
   return n <= 0 ? "오늘 기록" : n === 1 ? "어제 기록" : n < 30 ? `${n}일 전 기록` : "한 달 넘게 쉬는 중";
 };
 const isMutual = (uid) => follows.has(uid) && followers.has(uid);
-const momRow = (m, nbMark = true) => `<li><button type="button" class="nb-face${nbMark && follows.has(m.user_id) ? " nb" : ""}" data-u="${esc(m.user_id)}" title="${esc(m.nick)}">${avatar(m.nick, m.face, "av nb-av")}<small>${esc(m.nick)}</small>${isMutual(m.user_id) ? `<small class="nb-mu">♥ 서로 이웃</small>` : ""}${m.tag ? `<small class="nb-tag">${esc(m.tag)}</small>` : ""}</button></li>`;
+const momRow = (m, nbMark = true) => `<li><button type="button" class="nb-face${isMutual(m.user_id) ? " mu" : follows.has(m.user_id) ? " nb" : ""}" data-u="${esc(m.user_id)}" title="${esc(m.nick)}">${avatar(m.nick, m.face, "av nb-av")}<small>${esc(m.nick)}</small>${m.tag ? `<small class="nb-tag">${esc(m.tag)}</small>` : ""}</button></li>`;
 let follows = new Map(), followsLoaded = false, momOffset = 0, followers = new Set();
 async function renderBrowse() {
   $("browseWrap").hidden = !!(PEEK || !AUTH.user || AUTH.offline);
@@ -5456,7 +5457,7 @@ $("nnMore").addEventListener("click", () => { nnAll = !nnAll; paintNn(); });
 // ---------- 이웃 소식: 사진 + 짧은 글 (블로그 "일상"에 저장) ----------
 const SHORT_MAX = 300, SHORT_PICS = 5;
 let snAt = 0, snList = [], snFeedList = [], snEnd = false;
-const snSort = (l) => [...l].sort((x, y) => (follows.has(y.user_id) - follows.has(x.user_id)) || (y.created_at > x.created_at ? 1 : -1));
+const snSort = (l) => [...l].sort((x, y) => (y.created_at > x.created_at ? 1 : -1)); // v325: 이웃 여부 없이 새 글이 맨 앞
 const snThumb = (p, cls) => (p.photos?.length ? `<img class="${cls}" data-sp="${esc(p.photos[0])}" alt="">` : `<span class="${cls} sn-noimg">${ico("message")}</span>`);
 async function fillSnImgs(root, big = false) { // big: 크게 보는 곳(바나나그램 펼쳐 보기)은 원본, 나머지는 미리보기
   const els = [...root.querySelectorAll("img[data-sp]")]; if (!els.length) return;
@@ -7786,7 +7787,7 @@ async function openCorner(cn) {
   try { list = await sync.listCornerPosts(cn); } catch { if (!head) return false; }
   if (!list.length && !head) return false;
   cnNow = cn;
-  $("cnTitle").textContent = cn === "gb" ? "📜 글방쪽지" : "📰 신문 읽어주는 엄마";
+  $("cnTitle").innerHTML = cn === "gb" ? `${GB_LOGO}글방쪽지` : "📰 신문 읽어주는 엄마"; // v325: 강변글방 로고
   $("cnList").innerHTML = list.length ? list.map((p) => `<li><button type="button" class="pl-row" data-id="${p.id}"><span class="plr-t">${esc(p.title)}${p.nComments ? ` <em>(${p.nComments})</em>` : ""}</span><span class="plr-w">${esc(p.nick)}</span><span class="plr-d">${ago(p.created_at)}</span></button></li>`).join("")
     : `<li class="muted">아직 코너 글이 없어요.${head ? " 첫 글을 올려 보세요!" : ""}</li>`;
   $("cnWrite").hidden = !head;
@@ -8411,3 +8412,81 @@ document.addEventListener("click", (e) => { const b = e.target.closest("[data-cl
   const h = $("nbWrap").querySelector(".sec-title"), row = document.createElement("div");
   row.className = "nb-head"; h.before(row); row.appendChild(h); row.appendChild($("nbAll")); $("nbAll").className = "nb-all";
 }
+
+// ---------- v325: 바나나 (기록·글로 모으는 우리 사이트 화폐) · 바나나 사랑방 새 글 점 ----------
+// 바나나 수는 서버(my_bananas)가 기록에서 직접 세요 — 화면에서 숫자를 바꿀 수 없어요
+var BN = { total: null, items: [], t: 0, own: false, tries: 0 };
+const BN_SVG = `<svg class="bn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.2 6 C 18.2 6, 21 9.6, 20.6 13.6 C 20.1 18.4, 15.4 21.4, 9.6 21.4 C 5.6 21.4, 2.6 20, 2.8 17.8 C 3 16.2, 4.8 15.6, 6.8 15.2 C 10.6 14.4, 12.6 11.8, 12.9 8.8 C 13 7.2, 12.9 6.2, 14.2 6 Z"/><path d="M12.6 2.8 L 16.2 2.4 M 14.4 2.6 L 14.3 6"/><path d="M13.6 15.9 Q 14.7 16.7 15.8 15.8" stroke-width="1.8"/></svg>`;
+function bnSoon() { // 무언가 저장하고 알림(toast)이 뜨면 잠시 뒤 바나나를 다시 세어 늘었으면 알려 줘요
+  if (!BN || BN.own) return; // 첫 화면 준비 전에는 건너뜀
+  clearTimeout(BN.t); BN.t = setTimeout(() => bnLoad(true), 1800);
+}
+function bnWhen(at) {
+  const d = new Date(at), day = localDay(d), today = localDay(), y = localDay(new Date(Date.now() - 864e5));
+  return day === today ? "오늘" : day === y ? "어제" : `${d.getMonth() + 1}월 ${d.getDate()}일`;
+}
+function bnPaint() {
+  const tb = document.querySelector(".top-btns"); if (!tb) return;
+  let b = $("bnBtn");
+  if (!b) {
+    b = document.createElement("button"); b.type = "button"; b.id = "bnBtn"; b.className = "bn-btn"; b.setAttribute("aria-label", "내 바나나");
+    b.addEventListener("click", bnOpen); tb.prepend(b);
+  }
+  b.hidden = !AUTH.user || PEEK || BN.total == null;
+  b.innerHTML = `${BN_SVG}<b>${Number(BN.total || 0).toLocaleString()}</b>`;
+}
+async function bnLoad(announce = false) {
+  if (!AUTH.user || AUTH.offline || PEEK) { bnPaint(); return; }
+  try {
+    const r = await sync.myBananas(30); if (!r) return;
+    const prev = BN.total; BN.total = Number(r.total) || 0; BN.items = r.items || [];
+    bnPaint();
+    if ($("bnSheet")?.open) bnSheetPaint();
+    if (announce && prev != null && BN.total > prev) {
+      const it = BN.items[0], what = it ? String(it.label).split(" · ")[0] : "";
+      BN.own = true; toast(`<span class="bn-toast">${BN_SVG}+${BN.total - prev}${what ? ` · ${esc(what)}` : ""}</span>`, 2800, true); BN.own = false;
+    }
+  } catch {}
+}
+function bnSheetPaint() {
+  const d = $("bnSheet"); if (!d) return;
+  d.innerHTML = `<div class="bn-in"><div class="bn-hd">${BN_SVG}<div class="grow"><b>내 바나나 ${Number(BN.total || 0).toLocaleString()}개</b><small>나중에 자료를 받을 때 쓸 수 있어요</small></div><button type="button" class="bn-x" data-x aria-label="닫기">✕</button></div>
+    <p class="bn-rule">게시판 글 +5 · 블로그 글 +3 <small>(200자 이상, 질문 게시판은 빼고)</small><br>바나나그램 +1 · 한줄평 +1 <small>(20자 이상)</small><br>포트폴리오 기록한 날 +1 · AR·렉사일 처음 넣기 +1</p>
+    <ul class="bn-list">${(BN.items || []).map((i) => `<li><small>${bnWhen(i.at)}</small><span>${esc(i.label)}</span><b>+${i.n}</b></li>`).join("") || `<li class="muted">아직 받은 바나나가 없어요</li>`}</ul></div>`;
+}
+function bnOpen() {
+  let d = $("bnSheet");
+  if (!d) {
+    d = document.createElement("dialog"); d.id = "bnSheet"; d.className = "bn-sheet"; document.body.append(d);
+    d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-x]")) d.close(); });
+  }
+  bnSheetPaint(); d.showModal(); bnLoad();
+}
+(function bnStart() {
+  if (!AUTH.user && BN.tries++ < 20) { setTimeout(bnStart, 1500); bnPaint(); return; }
+  bnLoad(); sarDots();
+})();
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { bnLoad(true); sarDots(); } });
+setInterval(() => { if (document.visibilityState === "visible") bnLoad(true); }, 120000);
+
+// 바나나 사랑방: 코너에 새 글이 올라오면 아이콘 오른쪽 위에 빨간 점 (눌러 보면 사라져요)
+const GB_LOGO = `<span class="gb-logo" role="img" aria-label="강변글방"></span>`;
+document.querySelectorAll('.sar-row[data-sar="gb"] .sar-ic').forEach((e) => { e.innerHTML = GB_LOGO; });
+async function sarDots() {
+  if (!AUTH.user || AUTH.offline) return;
+  for (const cn of ["gb", "news"]) {
+    const row = document.querySelector(`.sar-row[data-sar="${cn}"]`); if (!row) continue;
+    try {
+      const l = await sync.listCornerPosts(cn); const last = l[0]?.created_at; if (!last) continue;
+      const t = Date.parse(last); row.dataset.last = String(t);
+      let seen = 0; try { seen = Number(localStorage.getItem("kbc_cn_" + cn)) || 0; } catch {}
+      row.querySelector(".sar-ic")?.classList.toggle("has-dot", t > seen);
+      const s = row.querySelector(".sar-soon"); if (s) s.textContent = `새 글 · ${new Date(t).getMonth() + 1}월 ${new Date(t).getDate()}일`;
+    } catch {}
+  }
+}
+document.addEventListener("click", (e) => {
+  const r = e.target.closest?.(".sar-row[data-sar]"); if (!r || !r.dataset.last) return;
+  try { localStorage.setItem("kbc_cn_" + r.dataset.sar, r.dataset.last); } catch {}
+  r.querySelector(".sar-ic")?.classList.remove("has-dot");
+}, true);
