@@ -3516,3 +3516,40 @@ a.ulink:hover { text-decoration-color: currentColor; }
   .sar-rows { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 22px; }
   .sar-row { border-top: 1px dashed #EAD9A6; }
 }
+/* v325: 맨 위 바나나 · 종 · 설정은 단추 없이 아이콘만 */
+.top-btns { align-items: center; gap: 2px; }
+.top-btns .gear { background: none; box-shadow: none; width: 34px; height: 34px; position: relative; }
+.top-btns .gear .ico, .top-btns .gear svg { width: 24px; height: 24px; }
+.bn-btn { display: inline-flex; align-items: center; gap: 3px; border: 0; background: none; padding: 0 4px 0 0; font: inherit; font-weight: 800; font-size: 16px; color: var(--forest-d, #30523A); cursor: pointer; }
+.bn-btn[hidden] { display: none; }
+.bn-btn .bn-ic { width: 22px; height: 22px; }
+.bn-toast { display: inline-flex; align-items: center; gap: 4px; }
+.bn-toast .bn-ic { width: 20px; height: 20px; }
+.bn-sheet { margin: auto auto 0; width: 100%; max-width: 560px; border: 0; padding: 0; border-radius: 24px 24px 0 0; background: var(--bg, #F3EFE6); color: var(--ink, #1E2420); }
+.bn-sheet::backdrop { background: rgba(0, 0, 0, .35); }
+.bn-in { padding: 20px 18px 28px; max-height: 80vh; overflow: auto; box-sizing: border-box; }
+.bn-hd { display: flex; align-items: center; gap: 10px; color: var(--forest-d, #30523A); }
+.bn-hd .bn-ic { width: 40px; height: 40px; flex: none; }
+.bn-hd b { display: block; font-size: 20px; color: var(--ink, #1E2420); }
+.bn-hd small { font-size: 13px; color: var(--muted, #7A7468); }
+.bn-x { border: 0; background: none; font-size: 22px; color: #999; cursor: pointer; }
+.bn-rule { margin: 14px 0 8px; padding: 12px 14px; border-radius: 14px; background: #FFF7D6; font-size: 13px; line-height: 1.7; color: #5A4A12; }
+.bn-list { list-style: none; margin: 0; padding: 0; }
+.bn-list li { display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid #E3DCCB; font-size: 14.5px; }
+.bn-list li small { width: 58px; flex: none; color: #9A9384; }
+.bn-list li span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bn-list li b { color: #B98A00; }
+/* v325: 새것 표시는 모두 빨간 점 (알림 종 · N 표시 · 사랑방 새 글) */
+.bell-n { top: 5px; right: 6px; width: 7px; height: 7px; min-width: 0; padding: 0; border-radius: 50%; font-size: 0; line-height: 0; background: #E5484D; box-shadow: 0 0 0 1.5px var(--bg, #F3EFE6); }
+.new-pill { display: inline-block; width: 6px; height: 6px; min-width: 0; padding: 0; border-radius: 50%; font-size: 0; line-height: 0; background: #E5484D; vertical-align: top; margin-left: -2px; position: relative; top: -2px; }
+.new-pill[hidden] { display: none; }
+.sar-ic { position: relative; }
+.sar-ic.has-dot::after { content: ""; position: absolute; top: 1px; right: 1px; width: 7px; height: 7px; border-radius: 50%; background: #E5484D; box-shadow: 0 0 0 1.5px #FFF6DA; }
+.gb-logo { display: inline-block; width: 80%; aspect-ratio: 481 / 470; background: url(data:image/png;base64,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) center / contain no-repeat; }
+#cnTitle .gb-logo { width: 28px; vertical-align: -6px; margin-right: 6px; }
+/* v325: 이웃 테두리 — 서로 이웃 분홍, 나 혼자 이웃 초록, 아니면 연한 회색 */
+.nb-face.mu .nb-av { box-shadow: 0 0 0 2px var(--bg, #F3EFE6), 0 0 0 4px #D9628C; }
+.hn-sm .nb-face.mu .nb-av { box-shadow: 0 0 0 1.5px var(--bg, #F3EFE6), 0 0 0 3px #D9628C; }
+/* v325: 소식 — 독서 통계 제목 위아래 간격 */
+#statsTitle { margin-top: 24px; margin-bottom: 8px; }
+#statKids { margin-top: 6px; }
