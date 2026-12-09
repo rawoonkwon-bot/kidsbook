@@ -8438,7 +8438,7 @@ function bnPaint() {
 async function bnLoad(announce = false) {
   if (!AUTH.user || AUTH.offline || PEEK) { bnPaint(); return; }
   try {
-    const r = await sync.myBananas(30); if (!r) return;
+    const r = await sync.myBananas(6); // v326: 최근 몇 개만 if (!r) return;
     const prev = BN.total; BN.total = Number(r.total) || 0; BN.items = r.items || [];
     bnPaint();
     if ($("bnSheet")?.open) bnSheetPaint();
@@ -8452,7 +8452,7 @@ function bnSheetPaint() {
   const d = $("bnSheet"); if (!d) return;
   d.innerHTML = `<div class="bn-in"><div class="bn-hd">${BN_SVG}<div class="grow"><b>내 바나나 ${Number(BN.total || 0).toLocaleString()}개</b><small>나중에 자료를 받을 때 쓸 수 있어요</small></div><button type="button" class="bn-x" data-x aria-label="닫기">✕</button></div>
     <p class="bn-rule">게시판 글 +5 · 블로그 글 +3 <small>(200자 이상, 질문 게시판은 빼고)</small><br>바나나그램 +1 · 한줄평 +1 <small>(20자 이상)</small><br>포트폴리오 기록한 날 +1 · AR·렉사일 처음 넣기 +1</p>
-    <ul class="bn-list">${(BN.items || []).map((i) => `<li><small>${bnWhen(i.at)}</small><span>${esc(i.label)}</span><b>+${i.n}</b></li>`).join("") || `<li class="muted">아직 받은 바나나가 없어요</li>`}</ul></div>`;
+    <ul class="bn-list">${(BN.items || []).slice(0, 5).map((i) => `<li><small>${bnWhen(i.at)}</small><span>${esc(i.label)}</span><b>+${i.n}</b></li>`).join("") || `<li class="muted">아직 받은 바나나가 없어요</li>`}${(BN.items || []).length > 5 ? `<li class="bn-more" style="justify-content:center;color:#9A9384;border-bottom:0">⋯</li>` : ""}</ul></div>`;
 }
 function bnOpen() {
   let d = $("bnSheet");
