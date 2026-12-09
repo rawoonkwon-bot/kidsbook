@@ -1461,6 +1461,7 @@ $("rState").addEventListener("click", (e) => {
 const AR_HINT = "AR만 남기려면 「AR만 저장」을, 읽은 기록과 함께 남기려면 위의 「기록」을 눌러요";
 function openRecord({ existing = null, isbn = null, book = null, self = false, reread = false, pick = false, notFocus = false }) {
   rec = { existing, isbn: existing?.isbn || isbn, book, self, reread, pick, scanIsbn: pick && !existing && /^97[89]\d{10}$/.test(isbn || "") ? isbn : null }; // 바코드로 찍은 번호만 (제목으로 찾아 고른 책은 아님)
+  rmReset(); // v328: 메모·사진 칸 비우기
   // 스캔해서 들어왔을 때: 누구 기록인지 고르기 (아이가 둘 이상일 때)
   $("rKidWrap").hidden = !(pick && kids.length > 1 && !PEEK);
   $("rKids").innerHTML = kids.map((k) => `<button type="button" role="radio" data-kid="${k.id}" aria-checked="${k.id === activeKid}">${esc(k.nick)}${gradeOf(k) ? ` <small>${gradeOf(k)}</small>` : ""}</button>`).join("");
@@ -1728,7 +1729,7 @@ function saveRecord() {
     toast(`이미 ${fo ? "들은" : "읽은"} 책이라 ${again ? `${roundOf(twin) + 1}번째 ${fo ? "듣기" : "읽기"}로` : "그 기록에 이어서"} 적어요. 쪽수를 확인하고 저장해 주세요`, 4500);
     return;
   }
-  const session = { from, to, day: rDay, ...(minutes ? { minutes } : {}) };
+  const session = { from, to, day: rDay, ...(minutes ? { minutes } : {}) }; rmAttach(session); // v328
   if (ar && rec.isbn && !PEEK && ar !== rec.arShared) sync.setBookAr(rec.isbn, ar).catch(() => {});
   if (rec.noPages && total && !PEEK) sync.sharePages({ isbn: rec.isbn, title, authors: r0?.authors || (rec.book?.authors || []).join(", "), publisher: r0?.publisher || rec.book?.publisher, cover: r0?.cover || rec.book?.cover, pages: total }).catch(() => {});
   let r;
@@ -1775,6 +1776,7 @@ function saveRecord() {
     r.done = true; r.doneAt = Date.now(); r.doneDay = rDay;
     r.finishes = [...(r.finishes || []).filter((f) => f.round !== roundOf(r)), { round: roundOf(r), day: rDay, at: r.doneAt }];
   }
+  rmCover(r); // v328
   saveRecords();
   $("monthFilter").value = "all";
   render();
@@ -2679,7 +2681,7 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
         const chips = tj.map((j) => `<button type="button" class="t-chip" data-edit="${j.id}" aria-label="읽은 시간 고치기">${ico("clock")} ${fmtMin(j.minutes)}</button>`).join("");
         rows += `<div class="day-item link" data-view="${r.id}">
           ${r.cover ? `<img src="${esc(r.cover)}" data-isbn="${esc(r.isbn || "")}" alt="">` : isImp(r) ? "" : `<span class="noc"></span>`}
-          <div class="grow"><b>${esc(r.title)}</b><small>${sessionsText(ss)}${chips}</small></div></div>`; // v290: 잠수네에서 옮긴 기록은 표지 네모 없이 글자만
+          <div class="grow"><b>${esc(r.title)}</b><small>${sessionsText(ss)}${chips}</small>${rmDayHtml(ss)}</div></div>`; // v290: 잠수네에서 옮긴 기록은 표지 네모 없이 글자만
       }
     }
     {
@@ -6534,12 +6536,12 @@ $("mbGo").addEventListener("click", async () => {
   try {
     const kid = kids.find((k) => k.id === mb.kid);
     const wd = (d) => `${shortDay(d)} (${"일월화수목금토"[new Date(d + "T00:00:00").getDay()]})`;
-    const paths = picks.flatMap((g) => (g.memo || []).flatMap((j) => j.photos || []));
+    const paths = picks.flatMap((g) => (g.memo || []).flatMap((j) => j.photos || [])).concat(mbBookPhotos(picks, d0, d1)); // v328
     const ph = sync.canUpload() && paths.length ? await smallPhotos(paths) : {};
     const sum = picks.map((g) => `<tr><th>${esc(g.name)}</th><td>${g.memo ? `${g.n}개` : esc(g.folio?.s || "")}</td></tr>`).join("");
     const body = `<table class="sum">${sum}</table>` + picks.map((g) => {
       if (g.memo) return `<h3>${esc(g.name)} <small>${g.n}개</small></h3><ul>${g.memo.map((j) => `<li class="it"><span class="d">${wd(j.day)}</span>${j.what ? esc(j.what) : ""}${(j.text || "").trim() ? `<div class="memo">${esc(j.text.trim())}</div>` : ""}${phGrid(j.photos, ph)}</li>`).join("")}</ul>`;
-      return `<h3>${esc(g.name)} <small>${esc(g.folio?.s || "")}</small></h3><ul>${(g.rows || []).map((x) => `<li class="it"><div style="display:flex"><span class="d" style="flex:none">${wd(x.day)}</span><span>${esc(x.it.t)}${x.it.l ? ` <small style="color:#3E7CB1">${esc(x.it.l)}</small>` : ""}${x.it.m ? ` <small style="color:#7C7F8A">${esc(x.it.m)}</small>` : ""}${x.it.a ? `<div class="bk" style="color:#7C7F8A">${esc(x.it.a)}</div>` : ""}</span></div></li>`).join("")}</ul>`;
+      return `<h3>${esc(g.name)} <small>${esc(g.folio?.s || "")}</small></h3><ul>${(g.rows || []).map((x) => `<li class="it"><div style="display:flex"><span class="d" style="flex:none">${wd(x.day)}</span>${mbCov(x.it.c)}<span style="flex:1;min-width:0">${esc(x.it.t)}${x.it.l ? ` <small style="color:#3E7CB1">${esc(x.it.l)}</small>` : ""}${x.it.m ? ` <small style="color:#7C7F8A">${esc(x.it.m)}</small>` : ""}${x.it.a ? `<div class="bk" style="color:#7C7F8A">${esc(x.it.a)}</div>` : ""}</span></div>${mbMemo(x, d0, d1, ph)}</li>`).join("")}</ul>`;
     }).join("");
     const title = `${kid ? `${kid.nick} · ` : ""}${label} 모아보기`;
     $("mbDialog").close();
@@ -8491,3 +8493,76 @@ document.addEventListener("click", (e) => {
   try { localStorage.setItem("kbc_cn_" + r.dataset.sar, r.dataset.last); } catch {}
   r.querySelector(".sar-ic")?.classList.remove("has-dot");
 }, true);
+
+// ---------- v328: 책 기록에 한 줄 메모 · 사진 (한줄평과 따로, 그날 기록에 붙음) · 표지 사진 ----------
+var RM = { files: [], cover: null, auto: null };
+const RM_MAX = 5;
+$("focusRow").insertAdjacentHTML("afterend", `<div class="field" id="rmWrap"><span>한 줄 메모 (선택)</span>
+  <textarea id="rMemo" class="rm-ta" maxlength="300" rows="2" placeholder="오늘 읽으며 든 생각, 아이가 한 말을 짧게"></textarea>
+  <div class="rm-ph" id="rmPh"></div>
+  <small class="rm-hint">표지가 없는 책은 첫 사진이 표지 자리에 작게 들어가요</small>
+  <input type="file" id="rmIn" accept="image/*" multiple hidden></div>`);
+(() => { // 표지 칸을 누르면 표지 사진 고르기
+  const img = $("rCover"), w = document.createElement("div");
+  w.className = "cv-pick"; img.parentNode.insertBefore(w, img); w.append(img);
+  w.insertAdjacentHTML("beforeend", `<span class="cv-cam" id="rmCam">${ico("camera")}표지 사진</span><input type="file" id="rmCovIn" accept="image/*" hidden>`);
+  w.addEventListener("click", (e) => { if (PEEK || e.target.tagName === "INPUT") return; $("rmCovIn").click(); });
+})();
+function rmCovUI() { $("rmCam").hidden = !!$("rCover").getAttribute("src"); }
+function rmReset() {
+  if (!RM) return; // 첫 화면 준비 전
+  RM.files.forEach((f) => f.url && URL.revokeObjectURL(f.url));
+  RM = { files: [], cover: null, auto: null };
+  $("rMemo").value = ""; rmPaint(); setTimeout(rmCovUI, 0);
+}
+function rmPaint() {
+  $("rmPh").innerHTML = RM.files.map((f, i) => `<span class="rm-th" style="background-image:url(${f.url})"><button type="button" data-rmx="${i}" aria-label="사진 빼기">✕</button></span>`).join("")
+    + (RM.files.length < RM_MAX ? `<button type="button" class="rm-add" id="rmAdd">${ico("camera")}사진</button>` : "");
+}
+// 아주 작은 표지 (가로 120): 기록 안에 바로 넣어 어디서나 표지처럼 보임
+async function tinyCover(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file));
+  const s = Math.min(1, 120 / bmp.width, 180 / bmp.height);
+  const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s);
+  cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close?.();
+  return cv.toDataURL("image/jpeg", 0.72);
+}
+$("rmPh").addEventListener("click", (e) => {
+  const x = e.target.closest("[data-rmx]");
+  if (x) { const f = RM.files.splice(Number(x.dataset.rmx), 1)[0]; if (f?.url) URL.revokeObjectURL(f.url); if (!RM.files.length) RM.auto = null; rmPaint(); return; }
+  if (e.target.closest("#rmAdd")) $("rmIn").click();
+});
+$("rmIn").addEventListener("change", async () => {
+  const fs = [...$("rmIn").files].slice(0, RM_MAX - RM.files.length); $("rmIn").value = "";
+  for (const file of fs) RM.files.push({ file, url: URL.createObjectURL(file) });
+  rmPaint();
+  if (fs[0] && !RM.auto) { try { RM.auto = await tinyCover(RM.files[0].file); } catch {} }
+});
+$("rmCovIn").addEventListener("change", async () => {
+  const f = $("rmCovIn").files[0]; $("rmCovIn").value = ""; if (!f) return;
+  try { RM.cover = await tinyCover(f); $("rCover").src = RM.cover; $("rCover").hidden = false; rmCovUI(); } catch { toast("사진을 열지 못했어요"); }
+});
+function rmAttach(session) { // 저장할 때: 메모는 바로, 사진은 뒤에서 올린 뒤 그 기록에 붙임
+  const memo = $("rMemo").value.trim().slice(0, 300); if (memo) session.memo = memo;
+  const files = RM.files.map((f) => f.file); if (!files.length || PEEK || !sync.canUpload()) return;
+  (async () => {
+    const paths = (await pool(files, 3, async (f) => { try { return await upPhoto(f, ""); } catch { return null; } })).filter(Boolean);
+    if (paths.length) { session.photos = paths; saveRecords(); render(); toast(`사진 ${paths.length}장을 기록에 붙였어요`); }
+    else toast("사진은 올리지 못했어요. 인터넷 연결을 확인해 주세요", 3500);
+  })();
+}
+function rmCover(r) { if (RM.cover) r.cover = RM.cover; else if (!r.cover && RM.auto) r.cover = RM.auto; }
+// 포트폴리오 그날 칸: 책 줄 아래 메모 · 사진
+const rmDayHtml = (ss) => {
+  const memos = ss.map((s) => s.memo).filter(Boolean), ps = ss.flatMap((s) => s.photos || []);
+  return (memos.length ? `<small class="rm-memo">${memos.map(esc).join("<br>")}</small>` : "") + (ps.length ? `<div class="ph-row" data-paths="${esc(ps.join("|"))}"></div>` : "");
+};
+// 모아보기: 책 표지 · 그 기간의 메모 · 사진
+const mbCov = (c) => (c ? `<img src="${esc(c)}" alt="" style="flex:none;width:30px;height:43px;object-fit:cover;margin-right:8px;border-radius:4px">` : `<span style="flex:none;width:30px;height:43px;margin-right:8px;border-radius:4px;background:#EEE9DD"></span>`);
+function mbSessions(x, d0, d1) {
+  const mine = (r) => r.kid === mb.kid || (!r.kid && mb.kid === kids[0]?.id);
+  const r = allRecords.find((r) => mine(r) && ((x.it.n && r.isbn === x.it.n) || r.title === x.it.t));
+  return r ? (r.sessions || []).filter((s) => s.day >= d0 && s.day <= d1 && (s.memo || s.photos?.length)) : [];
+}
+const mbBookPhotos = (picks, d0, d1) => picks.flatMap((g) => (g.rows || []).flatMap((x) => mbSessions(x, d0, d1).flatMap((s) => s.photos || [])));
+const mbMemo = (x, d0, d1, ph) => mbSessions(x, d0, d1).map((s) => `${s.memo ? `<div class="memo">${esc(s.memo)}</div>` : ""}${phGrid(s.photos, ph)}`).join("");
