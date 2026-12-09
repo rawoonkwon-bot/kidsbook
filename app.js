@@ -2231,7 +2231,7 @@ function fillView(r) {
     const ss = roundSessions(r, n).sort((a, b) => a.day.localeCompare(b.day));
     const fin = (r.finishes || []).find((f) => f.round === n);
     const head = rounds > 1 || fin ? `<li class="round-h"><b>${n}번째</b><span>${ss[0] ? shortDay(ss[0].day) : ""}${fin ? ` ~ ${shortDay(fin.day)} · 다 ${isFo(r) ? "들음" : "읽음"}` : ` ~ ${isFo(r) ? "듣는" : "읽는"} 중`}</span></li>` : "";
-    return head + ss.map((s) => `<li><span>${prettyDay(s.day)}</span><b>${sessionText(s)}</b></li>`).join("");
+    return head + ss.map((s) => `<li><span>${prettyDay(s.day)}</span><b>${sessionText(s)}</b>${vsMemo(s)}</li>`).join(""); // v330: 메모·사진
   }).join("");
   const bt = bookTimes(r); // 따로 적은 읽은 시간
   if (bt.length) $("vSessions").innerHTML += `<li class="round-h"><b>${ico("clock")} 읽은 시간</b><span>모두 ${fmtMin(bookMins(r))}</span></li>` + bt.map((x) => `<li><span>${prettyDay(x.day)}</span><b>${fmtMin(x.minutes)}</b></li>`).join("");
@@ -2243,7 +2243,7 @@ function fillView(r) {
   $("vMore").hidden = false;
   $("vTime").hidden = true; // 읽은 시간은 책마다 적지 않고 포트폴리오에서 그날 한글책·영어책 전체로 적어요
   $("vMore").textContent = r.done ? `다시 ${isFo(r) ? "듣기" : "읽기"} (${rounds + 1}번째)` : "이어서 기록하기";
-  $("vSessH").textContent = isFo(r) ? "🎧 들은 기록" : "📖 읽은 기록";
+  $("vSessH").textContent = isFo(r) ? "🎧 들은 기록" : "📖 읽은 기록"; vsFold(); // v330: 최근 3개만
   $("vActivity").hidden = isFo(r) || !(r.done && !(r.bonusRounds || []).includes(rounds));
   $("vScore").innerHTML = r.score ? `${starsHtml(r.score)} ${r.score}점` : "주지 않았어요";
   $("vNote").textContent = r.note || "적지 않았어요";
@@ -8566,3 +8566,22 @@ function mbSessions(x, d0, d1) {
 }
 const mbBookPhotos = (picks, d0, d1) => picks.flatMap((g) => (g.rows || []).flatMap((x) => mbSessions(x, d0, d1).flatMap((s) => s.photos || [])));
 const mbMemo = (x, d0, d1, ph) => mbSessions(x, d0, d1).map((s) => `${s.memo ? `<div class="memo">${esc(s.memo)}</div>` : ""}${phGrid(s.photos, ph)}`).join("");
+
+// ---------- v330: 책 정보의 읽은·들은 기록은 최근 3개만, 나머지는 「⋯ 더 보기」 · 기록마다 메모·사진 ----------
+const VS_SHOW = 3;
+function vsFold() {
+  const ol = $("vSessions"); if (!ol) return;
+  const ses = [...ol.children].filter((li) => !li.classList.contains("round-h") && !li.classList.contains("vs-more"));
+  if (ses.length > VS_SHOW + 1) {
+    const cut = ses[ses.length - VS_SHOW], kids0 = [...ol.children];
+    const hide = kids0.slice(0, kids0.indexOf(cut));
+    const n = hide.filter((li) => !li.classList.contains("round-h")).length;
+    hide.forEach((li) => { li.hidden = true; });
+    const more = document.createElement("li"); more.className = "vs-more";
+    more.innerHTML = `<button type="button">⋯ 지난 기록 ${n}개 더 보기</button>`;
+    more.querySelector("button").addEventListener("click", (e) => { e.preventDefault(); hide.forEach((li) => { li.hidden = false; }); more.remove(); });
+    ol.prepend(more);
+  }
+  fillPhotoRows(ol);
+}
+const vsMemo = (s) => (s.memo || s.photos?.length ? `<div class="vs-memo">${s.memo ? esc(s.memo) : ""}${s.photos?.length ? `<div class="ph-row" data-paths="${esc(s.photos.join("|"))}"></div>` : ""}</div>` : "");
