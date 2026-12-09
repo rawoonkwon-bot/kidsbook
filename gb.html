@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>글방쪽지 · 고전 탐험대 안내 · 바나나북코드</title>
+<link rel="icon" href="/icon.svg" />
+<style>
+:root{--bg:#F3EFE6;--card:#FBF9F4;--line:#E2DCCF;--ink:#1E2420;--muted:#6E776F;--forest:#2F5D3A;--sage-l:#DDE5D3;--pink:#B83F7A;--raise:2px 2px 6px #D9D2C3,-2px -2px 6px #FFFFFF}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Pretendard",-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+main{max-width:620px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px) 18px 40px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.top button{min-height:40px;padding:0 14px;border-radius:12px;border:0;background:var(--card);box-shadow:var(--raise);font:inherit;font-size:14px;font-weight:700;color:var(--ink);cursor:pointer}
+.sec{background:var(--card);border-radius:18px;box-shadow:var(--raise);padding:20px 18px;margin:14px 0}
+.kick{font-size:13px;font-weight:700;color:var(--forest);margin:0 0 2px}
+h1{font-size:26px;line-height:1.25;margin:0 0 4px}
+h1 .tag{display:inline-block;vertical-align:4px;font-size:12px;background:var(--pink);color:#fff;border-radius:8px;padding:1px 8px;margin-left:6px}
+.sub{color:var(--muted);font-size:14px;margin:0 0 12px}
+h2{font-size:17px;color:var(--forest);margin:18px 0 8px}
+p{margin:0 0 10px}
+.three{display:grid;gap:8px}
+.three div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.three b{display:block;color:var(--forest)}
+.three span{font-size:14px;color:#4B544D}
+ol{margin:0;padding-left:20px}ol li{margin-bottom:4px}
+.note{font-size:14px;color:var(--muted)}
+/* 길 + 도장 */
+.road{position:relative;height:178px;margin-top:6px}
+.road svg.path{position:absolute;inset:0;width:100%;height:100%}
+.st{position:absolute;top:36px;width:100px;margin-left:-50px;text-align:center}
+.st.s1{left:17%}.st.s2{left:50%}.st.s3{left:83%}
+.dot{position:relative;width:84px;height:84px;margin:0 auto;border-radius:50%;border:4px solid #D6CFC0;background:var(--card)}
+.dot img{width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:top;display:block}
+.dot.off img{filter:grayscale(1) opacity(.45)}
+.dot.next{border-color:var(--forest);box-shadow:0 0 0 7px rgba(47,93,58,.2)}
+.dot.done{border-color:var(--c)}
+.n{position:absolute;left:-4px;top:-4px;width:22px;height:22px;border-radius:50%;background:var(--card);box-shadow:var(--raise);font-size:12px;font-weight:700;display:grid;place-items:center;color:var(--muted);z-index:4}
+.dot.next .n{background:var(--forest);color:#fff}.dot.done .n{display:none}
+.st p{margin:8px 0 0;font-size:13px;font-weight:600}
+.stamp{position:absolute;left:-4px;top:-4px;width:84px;height:84px;pointer-events:none;z-index:5;mix-blend-mode:multiply;opacity:.93}
+.stamp.drop{animation:slam .62s cubic-bezier(.55,0,.75,.35) both}
+@keyframes slam{0%{transform:translate(26px,-140px) scale(2.6) rotate(-38deg);opacity:0;filter:blur(2px)}55%{opacity:.35}78%{transform:translate(0,0) scale(.9) rotate(-10deg);opacity:1;filter:none}88%{transform:scale(1.06) rotate(-13deg)}100%{transform:scale(1) rotate(-12deg);opacity:.93}}
+.dot.hit{animation:squash .42s .45s ease-out}
+@keyframes squash{25%{transform:scale(.86,.8)}60%{transform:scale(1.05)}}
+.ring{position:absolute;inset:-4px;border-radius:50%;border:3px solid var(--pink);opacity:0;pointer-events:none}
+.ring.go{animation:ring .55s .48s ease-out}
+@keyframes ring{0%{opacity:.7;transform:scale(.9)}100%{opacity:0;transform:scale(1.9)}}
+.kw{position:absolute;left:50%;top:-30px;transform:translateX(-50%) scale(0);font-weight:900;font-size:26px;color:var(--pink);z-index:7;pointer-events:none;text-shadow:2px 2px 0 #fff,-2px -2px 0 #fff;white-space:nowrap}
+.kw.go{animation:kw .9s .48s cubic-bezier(.2,1.6,.4,1) forwards}
+@keyframes kw{0%{transform:translateX(-50%) scale(0) rotate(-10deg);opacity:1}35%{transform:translateX(-50%) scale(1.2) rotate(-8deg)}70%{opacity:1}100%{transform:translateX(-50%) translateY(-16px) scale(1);opacity:0}}
+.again{display:block;margin:0 auto;min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--forest);color:#F3EFE6;font:inherit;font-weight:700;cursor:pointer}
+.steps{list-style:none;padding:0;margin:0}
+.steps li{display:grid;grid-template-columns:28px 1fr;gap:8px;margin-bottom:10px}
+.steps i{font-style:normal;width:26px;height:26px;border-radius:50%;background:var(--forest);color:#fff;font-weight:700;font-size:13px;display:grid;place-items:center}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
+th{background:#F3EFE6;font-size:13px;color:#4B544D}
+td.g{white-space:nowrap;font-weight:700}td.k{text-align:right;white-space:nowrap}
+.d{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.q{list-style:none;padding:0;margin:0;counter-reset:q}
+.q li{counter-increment:q;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px 10px 42px;margin-bottom:8px;position:relative}
+.q li::before{content:counter(q);position:absolute;left:12px;top:11px;width:22px;height:22px;border-radius:50%;background:var(--pink);color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center}
+.q small{display:block;color:var(--muted);font-size:13px}
+.board{display:block;width:100%;min-height:50px;margin-top:6px;border-radius:14px;border:0;background:var(--pink);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+@media print{body{background:#fff}.top,.again,.board{display:none}.sec{box-shadow:none;border:1px solid var(--line);break-inside:avoid}main{max-width:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><button type="button" id="back">‹ 앱으로</button><button type="button" id="print">PDF로 저장 · 인쇄</button></div>
+
+  <section class="sec">
+    <p class="kick">바나나 사랑방 · 엄마 선생님 코너</p>
+    <h1>글방쪽지가 열려요</h1>
+    <p class="sub">고전으로 아이들 글을 키우는 글방 선생님이 일주일에 한 번 보내는 쪽지</p>
+    <p>고전을 읽히고 싶은데 어디서부터 시작해야 할지 막막하셨나요? 아이가 책을 다 읽고도 "재밌었어"에서 멈춰 속상하셨나요? <b>강변글방 선생님</b>이 일주일에 한 번, 바나나북코드 게시판에 가볍게 읽을 수 있는 글을 올려 주시기로 했어요.</p>
+    <h2>이런 이야기가 올라와요</h2>
+    <div class="three">
+      <div><b>고전에서 내 생각 꺼내기</b><span>줄거리 다음에 "그래서?"를 묻는 법, 아이 말 속의 당연함을 한 번 더 들여다보는 법</span></div>
+      <div><b>왜 고전을 읽을까</b><span>교과서의 정답 주제 말고 내가 찾은 주제, 고전이 역사·사회와 이어지는 순간</span></div>
+      <div><b>글쓰기 한 수</b><span>"좋았다·슬펐다"를 넘어서는 한 문장, 초고를 편하게 쓰는 법 같은 짧은 조언</span></div>
+    </div>
+    <h2>이렇게 함께해요</h2>
+    <ol>
+      <li>홈의 <b>바나나 사랑방 › 글방쪽지</b>에서 매주 새 글을 읽어요.</li>
+      <li>글에 나온 책은 책 카드로 붙어 있어서 누르면 바로 책 정보로 가요.</li>
+      <li>읽고 든 생각, 아이와 나눈 이야기를 댓글로 남겨 주세요. 질문도 좋아요.</li>
+      <li>읽기만 하고 지나가도 괜찮아요. 부담 없는 쪽지예요.</li>
+    </ol>
+  </section>
+
+  <section class="sec">
+    <p class="kick" style="color:var(--pink)">함께 해 볼 활동 · 시안</p>
+    <h1>고전 탐험대<span class="tag">의견을 듣고 있어요</span></h1>
+    <p class="sub">아이세움 논술명작 48권으로 떠나는 시간여행 (초 2~4학년) 추천</p>
+    <p>신화의 바다에서 출발해 어린 왕자의 별까지, 시대 순서로 이어진 길을 따라 고전을 읽어 가는 활동이에요. 책 한 권이 정거장 하나예요.</p>
+    <div class="road" id="road">
+      <svg class="path" viewBox="0 0 300 178" preserveAspectRatio="none"><path d="M51 78 L249 78" stroke="#DDE5D3" stroke-width="16" fill="none" stroke-linecap="round"/><path id="done" d="M51 78 L150 78" stroke="#B7C9A8" stroke-width="16" fill="none" stroke-linecap="round"/><path d="M51 78 L249 78" stroke="#fff" stroke-width="2" stroke-dasharray="7 9" fill="none"/></svg>
+      <div class="st s1"><div class="dot done" id="d10" style="--c:#D8711F"><img alt="허풍선이 남작의 모험 표지" src="https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F546356%3Ftimestamp%3D20261201111416"><span class="n">10</span></div><p>허풍선이 남작</p></div>
+      <div class="st s2"><div class="dot next" id="tgt" style="--c:#B83F7A"><img alt="난중일기 표지" src="https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F546510%3Ftimestamp%3D20230906163140"><span class="n">11</span><div class="ring" id="ring"></div></div><span class="kw" id="kw">꽝!</span><p>난중일기</p></div>
+      <div class="st s3"><div class="dot off" id="nxt"><img alt="열하일기 표지" src="https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F547040%3Ftimestamp%3D20221025150513"><span class="n">12</span></div><p>열하일기</p></div>
+    </div>
+    <button type="button" class="again" id="again">도장 꽝! 다시 보기</button>
+    <h2>이렇게 해요</h2>
+    <ul class="steps">
+      <li><i>1</i><div><b>길을 열어요</b><br>고전 시간여행 화면에서 고전 탐험대를 열면 아이 이름으로 길이 나와요.</div></li>
+      <li><i>2</i><div><b>표지를 눌러 책을 만나요</b><br>정거장마다 아이세움 표지가 있고, 누르면 줄거리와 그 시대 이야기가 나와요.</div></li>
+      <li><i>3</i><div><b>읽으면 도장 꽝!</b><br>완독을 기록하면 표지 위에 탐험대 도장이 꽝 찍혀요. 읽은 날짜도 함께 찍혀요.</div></li>
+      <li><i>4</i><div><b>구간을 다 채우면 완주</b><br>10개 구간마다 완주 배지가 붙고, 48권을 다 채우면 탐험대 완주예요.</div></li>
+    </ul>
+    <p class="note">다른 출판사 판으로 읽어도 같은 책이면 도장이 찍히게 할 생각이에요. 화면은 시안이라 의견을 듣고 바뀔 수 있어요.</p>
+  </section>
+
+  <section class="sec">
+    <p class="kick" style="color:var(--pink)">고전 탐험대 · 10구간 48권</p>
+    <h1 style="font-size:22px">탐험 길 한눈에 보기</h1>
+    <table>
+      <tr><th>구간</th><th>정거장 (아이세움 논술명작)</th><th style="text-align:right;white-space:nowrap">권수</th></tr>
+      <tr><td class="g"><span class="d" style="background:#C49A12"></span>1. 신화의 바다</td><td>그리스 로마 신화, 일리아드 오디세이, 플루타르크 영웅전, 아라비안나이트</td><td class="k">4</td></tr>
+      <tr><td class="g"><span class="d" style="background:#D8711F"></span>2. 대항해의 바다</td><td>돈키호테, 삼총사, 로빈슨 크루소, 걸리버 여행기, 보물섬, 허풍선이 남작의 모험</td><td class="k">6</td></tr>
+      <tr><td class="g"><span class="d" style="background:#B83F7A"></span>3. 우리 역사 쉼터</td><td>난중일기, 열하일기</td><td class="k">2</td></tr>
+      <tr><td class="g"><span class="d" style="background:#C0392B"></span>4. 유럽의 옛이야기</td><td>사랑의 요정, 몬테크리스토 백작, 눈의 여왕, 꼬마 철학자, 이상한 나라의 앨리스</td><td class="k">5</td></tr>
+      <tr><td class="g"><span class="d" style="background:#2A7F86"></span>5. 바다와 신대륙</td><td>모비 딕, 톰 아저씨의 오두막, 작은 아씨들, 2년간의 휴가, 지구에서 달까지, 해저 2만 리</td><td class="k">6</td></tr>
+      <tr><td class="g"><span class="d" style="background:#3F8F4E"></span>6. 유럽 시골길</td><td>별, 하이디, 플랜더스의 개, 사랑의 학교, 파브르 곤충기, 홍당무</td><td class="k">6</td></tr>
+      <tr><td class="g"><span class="d" style="background:#7B4BB0"></span>7. 큰 도시의 비밀</td><td>80일간의 세계 일주, 오페라의 유령, 셜록 홈스의 모험, 타임머신, 괴도 신사 아르센 뤼팽</td><td class="k">5</td></tr>
+      <tr><td class="g"><span class="d" style="background:#2B6CB0"></span>8. 먼 나라 친구들</td><td>정글북, 엄마 찾아 삼만리, 빨간 머리 앤, 시턴 동물기, 오즈의 마법사</td><td class="k">5</td></tr>
+      <tr><td class="g"><span class="d" style="background:#7E8780"></span>9. 20세기의 문</td><td>닐스의 이상한 모험, 피터 팬, 악동 일기, 사랑의 가족, 파랑새, 비밀의 화원, 키다리 아저씨</td><td class="k">7</td></tr>
+      <tr><td class="g"><span class="d" style="background:#1F4F7A"></span>10. 전쟁과 별</td><td>안네의 일기, 어린 왕자</td><td class="k">2</td></tr>
+    </table>
+    <h2>여러분 생각을 들려주세요</h2>
+    <p class="note">게시판의 글방쪽지 안내 글에 댓글로 편하게 남겨 주세요. 한 줄이어도 큰 도움이 돼요.</p>
+    <ol class="q">
+      <li>우리 아이와 해 보고 싶나요?<small>해 보고 싶다 / 글쎄 / 우리 아이와는 안 맞을 것 같다</small></li>
+      <li>몇 학년 아이와 하게 될까요? 초 2~4학년 추천이 맞아 보이나요?</li>
+      <li>빼거나 더 넣고 싶은 책이 있나요?<small>다른 출판사 판, 우리 집에 있는 고전도 알려 주세요</small></li>
+      <li>도장 말고 이런 게 있으면 좋겠다 싶은 것이 있나요?<small>예: 구간 완주 배지, 겨울방학 함께하기, 친구들 진행 보기</small></li>
+    </ol>
+    <button type="button" class="board" id="board">게시판에서 의견 남기기 ›</button>
+  </section>
+</main>
+<script>
+{
+const $=(id)=>document.getElementById(id);
+const today=()=>{const d=new Date();return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`;};
+const stamp=(k,color,rot)=>`<svg class="stamp" viewBox="0 0 100 100" style="color:${color};transform:rotate(${rot}deg)"><defs><filter id="ink${k}" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="${k}" result="n"/><feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.3 1.45" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in" result="c"/><feTurbulence type="fractalNoise" baseFrequency="0.06" seed="${k+2}" result="w"/><feDisplacementMap in="c" in2="w" scale="2.5"/></filter><path id="tp${k}" d="M13 50 a37 37 0 0 1 74 0"/><path id="bp${k}" d="M16 50 a34 34 0 0 0 68 0"/></defs><g filter="url(#ink${k})"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="5"/><circle cx="50" cy="50" r="40" fill="none" stroke="currentColor" stroke-width="1.6"/><text font-size="10.5" font-weight="900" fill="currentColor" letter-spacing="1.2"><textPath href="#tp${k}" startOffset="50%" text-anchor="middle">고전 시간여행</textPath></text><text font-size="9" font-weight="900" fill="currentColor" letter-spacing="1"><textPath href="#bp${k}" startOffset="50%" text-anchor="middle" dominant-baseline="hanging">★ 탐험대 ★</textPath></text><rect x="19" y="39" width="62" height="22" fill="none" stroke="currentColor" stroke-width="2.2"/><text x="50" y="56" text-anchor="middle" font-size="15" font-weight="900" fill="currentColor" letter-spacing="4">도착</text><text x="50" y="72" text-anchor="middle" font-size="8" font-weight="900" fill="currentColor">${today()}</text></g></svg>`;
+$("d10").insertAdjacentHTML("beforeend", stamp(10, "#A33D12", 9));
+const tgt=$("tgt");
+function play(){
+  tgt.querySelector(".stamp")?.remove();
+  tgt.className="dot next"; $("nxt").className="dot off"; $("ring").className="ring"; $("kw").className="kw";
+  $("done").setAttribute("d","M51 78 L150 78");
+  void tgt.offsetWidth;
+  tgt.className="dot done hit";
+  tgt.insertAdjacentHTML("beforeend", stamp(11, "#8E2457", -12));
+  tgt.querySelector(".stamp").classList.add("drop");
+  $("ring").classList.add("go"); $("kw").classList.add("go");
+  setTimeout(()=>{ $("done").setAttribute("d","M51 78 L249 78"); $("nxt").className="dot next"; }, 900);
+}
+$("again").addEventListener("click", play);
+const io=new IntersectionObserver((es)=>{ if(es.some((e)=>e.isIntersecting)){ play(); io.disconnect(); } },{threshold:.6});
+io.observe($("road"));
+$("back").addEventListener("click", ()=>{ if (history.length > 1) history.back(); else location.href="/"; });
+$("print").addEventListener("click", ()=>{ try { window.print(); } catch (e) {} });
+$("board").addEventListener("click", ()=>{ location.href="/#board"; });
+}
+</script>
+</body>
+</html>

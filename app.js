@@ -8208,6 +8208,7 @@ $("ctCard").addEventListener("click", () => openCt());
 // v318: 바나나 사랑방 (엄마 선생님 코너 · 함께 미션) — 아직 준비 중이라 안내 후 게시판으로
 document.querySelectorAll(".sar-row").forEach((b) => b.addEventListener("click", () => {
   if (b.dataset.sar === "news") { go("board"); openPost("01ed4f19-726d-42d3-8da8-e77c4e2aecfd"); return; } // v319: 의견 묻는 글로 바로
+  if (b.dataset.sar === "gb") { location.href = "/gb.html"; return; } // v320: 글방쪽지 안내 화면
   toast("곧 열려요! 조금만 기다려 주세요 🙂", 3000);
 }));
 $("listsOpen").addEventListener("click", () => { $("listsPage").showModal(); $("listsPage").scrollTop = 0; sync.pickLogAdd("open"); });
