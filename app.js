@@ -2231,7 +2231,7 @@ function fillView(r) {
     const ss = roundSessions(r, n).sort((a, b) => a.day.localeCompare(b.day));
     const fin = (r.finishes || []).find((f) => f.round === n);
     const head = rounds > 1 || fin ? `<li class="round-h"><b>${n}번째</b><span>${ss[0] ? shortDay(ss[0].day) : ""}${fin ? ` ~ ${shortDay(fin.day)} · 다 ${isFo(r) ? "들음" : "읽음"}` : ` ~ ${isFo(r) ? "듣는" : "읽는"} 중`}</span></li>` : "";
-    return head + ss.map((s) => `<li><span>${prettyDay(s.day)}</span><b>${sessionText(s)}</b>${vsMemo(s)}</li>`).join(""); // v330: 메모·사진
+    return head + ss.map((s) => `<li data-si="${r.sessions.indexOf(s)}"><span>${prettyDay(s.day)}</span><b>${sessionText(s)}</b>${vsMemo(s)}</li>`).join(""); // v330: 메모·사진
   }).join("");
   const bt = bookTimes(r); // 따로 적은 읽은 시간
   if (bt.length) $("vSessions").innerHTML += `<li class="round-h"><b>${ico("clock")} 읽은 시간</b><span>모두 ${fmtMin(bookMins(r))}</span></li>` + bt.map((x) => `<li><span>${prettyDay(x.day)}</span><b>${fmtMin(x.minutes)}</b></li>`).join("");
@@ -2243,7 +2243,7 @@ function fillView(r) {
   $("vMore").hidden = false;
   $("vTime").hidden = true; // 읽은 시간은 책마다 적지 않고 포트폴리오에서 그날 한글책·영어책 전체로 적어요
   $("vMore").textContent = r.done ? `다시 ${isFo(r) ? "듣기" : "읽기"} (${rounds + 1}번째)` : "이어서 기록하기";
-  $("vSessH").textContent = isFo(r) ? "🎧 들은 기록" : "📖 읽은 기록"; vsFold(); // v330: 최근 3개만
+  $("vSessH").textContent = isFo(r) ? "🎧 들은 기록" : "📖 읽은 기록"; VS_REC = r; vsFold(); // v330: 최근 3개만
   $("vActivity").hidden = isFo(r) || !(r.done && !(r.bonusRounds || []).includes(rounds));
   $("vScore").innerHTML = r.score ? `${starsHtml(r.score)} ${r.score}점` : "주지 않았어요";
   $("vNote").textContent = r.note || "적지 않았어요";
@@ -2954,6 +2954,7 @@ function openEntry(cat, entry = null, total = false) {
       eRich.refresh();
     });
   }
+  ejLoad(isNote ? [] : entry?.photos || []); // v331: 메모 사진
   paintPhotos();
   $("dayDialog").close("away"); returnDay = openDayKey || returnDay;
   $("entryDialog").showModal();
@@ -3070,7 +3071,7 @@ $("entryDialog").addEventListener("close", async () => {
   const cat = entryCat; entryCat = null;
   const old = editEntry; editEntry = null;
   const isNote = CAT[cat].kind === "note";
-  const rich = isNote ? eRich.get() : { body: "", items: [] };
+  const rich = isNote ? eRich.get() : { body: "", items: ejItems() }; // v331: 메모 사진
   const what = $("eWhat").value.trim(), text = isNote ? rich.body : $("eText").value.trim(), minutes = !CAT[cat].amount && !entryTotal ? (old?.minutes || null) // 시간 칸이 없는 창(흘려듣기): 예전에 적은 시간은 그대로 둠
     : ((parseInt($("eHour").value, 10) || 0) * 60 + (parseInt($("eAmount").value, 10) || 0)) || null;
   const all = rich.items;
@@ -8585,3 +8586,78 @@ function vsFold() {
   fillPhotoRows(ol);
 }
 const vsMemo = (s) => (s.memo || s.photos?.length ? `<div class="vs-memo">${s.memo ? esc(s.memo) : ""}${s.photos?.length ? `<div class="ph-row" data-paths="${esc(s.photos.join("|"))}"></div>` : ""}</div>` : "");
+
+// ---------- v331: 지난 기록에도 메모·사진 넣기 (책 정보의 기록 줄을 누르면) · 흘려듣기 등 메모에도 사진 ----------
+var VS = { r: null, s: null, items: [] };
+document.body.insertAdjacentHTML("beforeend", `<dialog id="vsEdit" class="vs-edit"><form method="dialog">
+  <h3 id="vsEditT"></h3>
+  <label class="field"><span>한 줄 메모 (선택)</span><textarea id="vsMemoIn" class="rm-ta" maxlength="300" rows="3" placeholder="그날 읽으며 든 생각, 아이가 한 말을 짧게"></textarea></label>
+  <div class="rm-ph" id="vsPh"></div><input type="file" id="vsIn" accept="image/*" multiple hidden>
+  <div class="vs-btns"><button type="button" class="btn ghost" id="vsCancel">취소</button><button type="button" class="btn dark" id="vsSave">저장</button></div>
+</form></dialog>`);
+function phPick(items, root, addId) { // 사진 칸 그리기 (예전 사진은 주소를 받아 와서)
+  root.innerHTML = items.map((p, i) => `<span class="rm-th" style="background-image:url(${p.url || ""})"><button type="button" data-phx="${i}" aria-label="사진 빼기">✕</button></span>`).join("")
+    + (items.length < RM_MAX ? `<button type="button" class="rm-add" id="${addId}">${ico("camera")}사진</button>` : "");
+}
+async function phUrls(items, repaint) {
+  const need = items.filter((p) => p.path && !p.url); if (!need.length) return;
+  try { const urls = await sync.thumbUrls(need.map((p) => p.path)); need.forEach((p, i) => { p.url = urls[i] || ""; }); repaint(); } catch {}
+}
+function vsOpen(r, si) {
+  const s = r?.sessions?.[si]; if (!s || PEEK) return;
+  VS = { r, s, items: (s.photos || []).map((path) => ({ path, url: "" })) };
+  $("vsEditT").textContent = `${prettyDay(s.day)} · ${sessionText(s)}`;
+  $("vsMemoIn").value = s.memo || "";
+  const paint = () => phPick(VS.items, $("vsPh"), "vsAdd"); paint(); phUrls(VS.items, paint);
+  $("vsEdit").showModal();
+}
+$("vsPh").addEventListener("click", (e) => {
+  const x = e.target.closest("[data-phx]");
+  if (x) { const p = VS.items.splice(Number(x.dataset.phx), 1)[0]; if (p?.file) URL.revokeObjectURL(p.url); phPick(VS.items, $("vsPh"), "vsAdd"); return; }
+  if (e.target.closest("#vsAdd")) $("vsIn").click();
+});
+$("vsIn").addEventListener("change", () => {
+  for (const f of [...$("vsIn").files].slice(0, RM_MAX - VS.items.length)) VS.items.push({ file: f, url: URL.createObjectURL(f) });
+  $("vsIn").value = ""; phPick(VS.items, $("vsPh"), "vsAdd");
+});
+$("vsCancel").addEventListener("click", () => $("vsEdit").close());
+$("vsSave").addEventListener("click", async () => {
+  const { r, s, items } = VS; if (!r || !s) return;
+  $("vsSave").disabled = true;
+  const memo = $("vsMemoIn").value.trim().slice(0, 300);
+  if (memo) s.memo = memo; else delete s.memo;
+  const kept = items.filter((p) => p.path).map((p) => p.path), fresh = items.filter((p) => p.file);
+  const gone = (s.photos || []).filter((p) => !kept.includes(p));
+  let paths = kept;
+  if (fresh.length) {
+    if (!sync.canUpload()) toast("사진은 인터넷에 연결돼 있을 때 올릴 수 있어요. 메모만 저장했어요", 3500);
+    else paths = kept.concat((await pool(fresh.map((p) => p.file), 3, async (f) => { try { return await upPhoto(f, ""); } catch { return null; } })).filter(Boolean));
+    fresh.forEach((p) => URL.revokeObjectURL(p.url));
+  }
+  if (paths.length) s.photos = paths; else delete s.photos;
+  if (gone.length) sync.deletePhotos(gone);
+  if (!r.cover && paths.length && fresh[0]) { try { r.cover = await tinyCover(fresh[0].file); } catch {} }
+  saveRecords(); render(); $("vsSave").disabled = false; $("vsEdit").close();
+  if ($("viewPage")?.open || document.querySelector("dialog[open] #vSessions")) fillView(r);
+  toast("메모를 저장했어요");
+});
+// 흘려듣기 · 수학 등 (일기가 아닌 칸): 한 줄 메모 아래 사진
+var EJ = [];
+$("eTextWrap").insertAdjacentHTML("beforeend", `<div class="rm-ph" id="ejPh"></div><input type="file" id="ejIn" accept="image/*" multiple hidden>`);
+function ejLoad(paths) { EJ = (paths || []).map((path) => ({ path, url: "" })); const paint = () => phPick(EJ, $("ejPh"), "ejAdd"); paint(); phUrls(EJ, paint); }
+const ejItems = () => EJ.slice();
+$("ejPh").addEventListener("click", (e) => {
+  const x = e.target.closest("[data-phx]");
+  if (x) { const p = EJ.splice(Number(x.dataset.phx), 1)[0]; if (p?.file) URL.revokeObjectURL(p.url); phPick(EJ, $("ejPh"), "ejAdd"); return; }
+  if (e.target.closest("#ejAdd")) $("ejIn").click();
+});
+$("ejIn").addEventListener("change", () => {
+  for (const f of [...$("ejIn").files].slice(0, RM_MAX - EJ.length)) EJ.push({ file: f, url: URL.createObjectURL(f) });
+  $("ejIn").value = ""; phPick(EJ, $("ejPh"), "ejAdd");
+});
+// 책 정보: 기록 줄을 누르면 메모·사진 고치기
+document.addEventListener("click", (e) => {
+  const li = e.target.closest?.("#vSessions li[data-si]"); if (!li || e.target.closest(".ph-thumb")) return;
+  vsOpen(VS_REC, Number(li.dataset.si));
+});
+var VS_REC = null;
