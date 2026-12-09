@@ -5461,7 +5461,9 @@ $("nnMore").addEventListener("click", () => { nnAll = !nnAll; paintNn(); });
 const SHORT_MAX = 300, SHORT_PICS = 5;
 let snAt = 0, snList = [], snFeedList = [], snEnd = false;
 const snSort = (l) => [...l].sort((x, y) => (y.created_at > x.created_at ? 1 : -1)); // v325: 이웃 여부 없이 새 글이 맨 앞
-const snThumb = (p, cls) => (p.photos?.length ? `<img class="${cls}" data-sp="${esc(p.photos[0])}" alt="">` : `<span class="${cls} sn-noimg">${ico("message")}</span>`);
+const snBodyTx = (p) => plainText(p.body).replace(/[\uFFFC\uFFFD]/g, "").replace(/\s+/g, " ").trim();
+// v332: 사진 없는 바나나그램은 아이콘 대신 글을 카드에 바로 (4줄까지)
+const snThumb = (p, cls) => (p.photos?.length ? `<img class="${cls}" data-sp="${esc(p.photos[0])}" alt="">` : `<span class="${cls} sn-txcard"><span>${esc(snBodyTx(p)) || "글"}</span></span>`);
 async function fillSnImgs(root, big = false) { // big: 크게 보는 곳(바나나그램 펼쳐 보기)은 원본, 나머지는 미리보기
   const els = [...root.querySelectorAll("img[data-sp]")]; if (!els.length) return;
   const urls = await (big ? sync.photoUrls : sync.thumbUrls)(els.map((e) => e.dataset.sp));
@@ -5476,7 +5478,7 @@ async function renderShort(force = false) {
     snList = snSort(await sync.shortFeed(null, 20)).slice(0, 12);
     $("snWrap").hidden = false;
     $("snRow").innerHTML = snList.length ? snList.map((p) => `<button type="button" class="sn-card" data-id="${esc(p.id)}" title="${esc(p.nick || "")}"><span class="sn-imw">${snThumb(p, "sn-im")}${avatar(p.nick, p.face, "av xs sn-av")}</span>
-      <span class="sn-tx">${esc(plainText(p.body).replace(/[\uFFFC\uFFFD]/g, "").replace(/\s+/g, " ").trim()) || "사진"}</span></button>`).join("")
+      <span class="sn-tx">${p.photos?.length ? esc(snBodyTx(p)) || "사진" : esc(p.nick || "")}</span></button>`).join("")
       : `<p class="muted sn-empty">아직 바나나그램이 없어요. 사진 한 장과 짧은 글로 첫 소식을 남겨 보세요!</p>`;
     $("snMore").hidden = !snList.length; // 글이 없으면 "더 보기" 줄은 숨김
     fillSnImgs($("snRow"));
