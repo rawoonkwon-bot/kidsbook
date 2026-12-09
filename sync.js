@@ -693,6 +693,7 @@ export async function loadProfile() {
   ]);
   if (error) throw error;
   profile = p || null; admin = !!a;
+  try { await loadCornerHeads(); } catch { /* 코너장 표시는 다음에 */ }
   return profile;
 }
 export async function setNick(nick, face = profile?.face || null) {
@@ -728,6 +729,26 @@ export async function boardNews() {
   const out = {};
   for (const p of data || []) if (p.user_id !== user?.id && !out[p.board]) out[p.board] = p.created_at;
   return out;
+}
+// v323: 바나나 사랑방 코너장 (글방쪽지 gb · 신문 읽어주는 엄마 news)
+let corners = [], heads = new Map();
+export const myCorners = () => corners;
+export const cornerOf = (uid) => heads.get(uid) || [];
+export async function loadCornerHeads() {
+  const c = await client();
+  const { data, error } = await c.from("corner_heads").select("user_id, corner");
+  if (error) throw error;
+  heads = new Map();
+  for (const r of data || []) heads.set(r.user_id, [...(heads.get(r.user_id) || []), r.corner]);
+  corners = user ? heads.get(user.id) || [] : [];
+  return heads;
+}
+export async function listCornerPosts(corner) {
+  const c = await client();
+  const { data, error } = await c.from("posts").select("id, title, created_at, user_id, profiles(nick), comments(count)")
+    .eq("topic->>corner", corner).order("created_at", { ascending: false }).limit(100);
+  if (error) throw error;
+  return (data || []).map((p) => ({ ...p, nick: p.profiles?.nick || "(알 수 없음)", nComments: cnt(p.comments) }));
 }
 export async function getPost(id) {
   const c = await client();
@@ -1250,6 +1271,9 @@ export const pickLogAdd = (item) => rpc("pick_log_add", { p_item: item }).catch(
 export const adminPickStats = (days = 7) => rpc("admin_pick_stats", { p_days: days });
 // v322: 바나나 사랑방 코너별 누른 기록 (관리자만)
 export const adminSarStats = (days = 7) => rpc("admin_sar_stats", { p_days: days });
+// v323: 코너장 임명 · 코너장이 보는 자기 코너 통계
+export const adminCornerSet = (uid, corner, on) => rpc("admin_corner_set", { p_user: uid, p_corner: corner, p_on: !!on });
+export const cornerSarStats = (days = 7) => rpc("corner_sar_stats", { p_days: days });
 export const isBanErr = (e) => /banned/.test(e?.message || "");
 
 // ---------- 엄마 얼굴 사진 (작게 줄여서 avatars 버킷의 내 폴더에) ----------

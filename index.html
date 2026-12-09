@@ -1353,6 +1353,7 @@
         <input type="file" id="peFile" accept=".pdf,.xlsx,.xls,.docx,.doc,.pptx,.ppt,.hwp,.hwpx,.txt,.csv" multiple hidden />
       </div>
       <ul class="file-list" id="peFiles"></ul>
+      <label class="pop-chk" id="peCornerRow" hidden>코너 글로 올리기 <select id="peCorner"></select> <small>(코너장만)</small></label>
       <label class="pop-chk" id="pePopRow" hidden><input type="checkbox" id="pePop" /> <span data-ico="bell"></span> 앱 켤 때 팝업으로 알리기 <small>(관리자만 · 공지로도 고정돼요)</small></label>
       <p class="file-note" id="peFileNote" hidden>직접 만든 자료만 올려 주세요. 문서 파일만, 하나에 10MB · 3개까지 붙일 수 있고 회원이면 누구나 내려받을 수 있어요.</p>
       <div class="field">
@@ -1630,6 +1631,14 @@
       <p class="muted adm-sub">✓ 를 누르면 신고만 정리되고 글은 그대로 남아요</p>
       <ul class="w-list" id="arList"></ul>
     </div>
+  </dialog>
+  <dialog id="cornerPage" class="page">
+    <div class="page-top"><button type="button" class="x-btn" id="cnClose" aria-label="닫기">✕</button></div>
+    <h2 class="page-title" id="cnTitle"></h2>
+    <button type="button" class="btn lime big" id="cnWrite" hidden>✏️ 새 코너 글 쓰기</button>
+    <ul class="post-list pv-list" id="cnList"></ul>
+    <button type="button" class="btn ghost" id="cnGuide"></button>
+    <div class="adm-ws" id="cnStats" hidden></div>
   </dialog>
   <dialog id="admUserPage" class="page">
     <div class="page-in">

@@ -4715,6 +4715,12 @@ $("setNick").addEventListener("click", () => { $("settingsDialog").close("away")
 
 // ---------- 게시판 ----------
 const BOARDS = { free: "자유", books: "책 추천", qna: "질문" };
+// v323: 바나나 사랑방 코너장 배지 · 코너 글
+const CN_KO = { gb: "✏️ 글방쪽지", news: "📰 신문" };
+const CN_OP = { news: "01ed4f19-726d-42d3-8da8-e77c4e2aecfd", gb: "058f5676-2f24-4eb4-9f31-c3686d3688d8" }; // 코너 의견 글
+const cBadge = (uid) => sync.cornerOf(uid).map((c) => `<i class="cn-badge" style="font-style:normal;font-size:11px;font-weight:700;color:#fff;background:${c === "gb" ? "#2F5D3A" : "#B83F7A"};border-radius:6px;padding:0 5px;margin-left:4px;white-space:nowrap;vertical-align:1px">${CN_KO[c]} 코너장</i>`).join("");
+const cnMine = (p) => { const c = p?.topic?.corner || p?.topic?.corner_op; return !!c && sync.myCorners().includes(c); };
+let wCornerPre = "";
 let board = "free", boardLoaded = "", postNow = null;
 const viewed = new Set(); // 이번에 앱을 켜고 조회수를 올린 글
 const ago = (iso) => {
@@ -4767,7 +4773,7 @@ function paintBoard() {
         ${bThumb(p, "pr-th")}<span class="pr-tx">
         <b>${bPin(p)}${esc(p.title)}</b>
         <span class="pr-pv">${esc(plainText(p.body || "").replace(/\s+/g, " ").slice(0, 90))}</span>
-        <small><span class="who">${avatar(p.nick, p.face, "av xs")}${esc(p.nick)}</span><span>${ago(p.created_at)}</span>${p.views ? `<span>${ico("eye")} ${p.views}</span>` : ""}${p.nComments ? `<span>${ico("message")} ${p.nComments}</span>` : ""}${p.nLikes ? `<span>${ico("heart")} ${p.nLikes}</span>` : ""}</small></span>
+        <small><span class="who">${avatar(p.nick, p.face, "av xs")}${esc(p.nick)}${cBadge(p.user_id)}</span><span>${ago(p.created_at)}</span>${p.views ? `<span>${ico("eye")} ${p.views}</span>` : ""}${p.nComments ? `<span>${ico("message")} ${p.nComments}</span>` : ""}${p.nLikes ? `<span>${ico("heart")} ${p.nLikes}</span>` : ""}</small></span>
       </button></li>`).join("");
   }
   if (bView === "photo" || (bView === "card" && WIDE.matches)) { // 사진: 글의 첫 번째 사진 (없으면 책 표지)
@@ -4836,11 +4842,11 @@ async function openPost(id) {
 }
 function paintMeta() {
   const p = postNow;
-  $("pMeta").innerHTML = `<button type="button" class="nick-link" data-u="${esc(p.user_id)}">${avatar(p.nick, p.face, "av xs")}${esc(p.nick)}</button> · ${ago(p.created_at)}${p.updated_at && Date.parse(p.updated_at) - Date.parse(p.created_at) > 60000 ? " · 고침" : ""} · 조회 ${p.views || 0}`;
+  $("pMeta").innerHTML = `<button type="button" class="nick-link" data-u="${esc(p.user_id)}">${avatar(p.nick, p.face, "av xs")}${esc(p.nick)}</button>${cBadge(p.user_id)} · ${ago(p.created_at)}${p.updated_at && Date.parse(p.updated_at) - Date.parse(p.created_at) > 60000 ? " · 고침" : ""} · 조회 ${p.views || 0}`;
 }
 function paintPost() {
   const p = postNow, mine = p.user_id === sync.myId(), adm = sync.amAdmin();
-  $("pBoard").textContent = `${BOARDS[p.board] || ""}${p.pinned ? " · 공지" : ""}`;
+  $("pBoard").textContent = `${BOARDS[p.board] || ""}${p.pinned ? " · 공지" : ""}${p.topic?.corner ? ` · ${CN_KO[p.topic.corner]} 코너 글` : ""}`;
   $("pTitle").textContent = p.title;
   paintMeta();
   $("pTopic").innerHTML = p.topic?.title ? topicCardHtml(p.topic) : "";
@@ -4860,7 +4866,7 @@ function paintPost() {
     !mine && !adm && sync.myId() ? actBtn("report", "flag", "신고") : "",
   ].join("");
   $("pCnt").textContent = p.comments.length || "";
-  $("pComments").innerHTML = cmtTree(p.comments, (c) => c.user_id === sync.myId() || adm, !adm, "comments");
+  $("pComments").innerHTML = cmtTree(p.comments, (c) => c.user_id === sync.myId() || adm || cnMine(p), !adm && !cnMine(p), "comments");
   fillCh($("pComments"));
   setReTo("p", null);
 }
@@ -4871,7 +4877,7 @@ const edMark = (c) => (c.edited_at ? `<small class="ed-mark" data-em="${esc(c.id
 function cmtTree(list, canDel, canReport = true, tb = "comments") {
   const ids = new Set(list.map((c) => c.id));
   const top = list.filter((c) => !c.parent_id || !ids.has(c.parent_id));
-  const row = (c, root) => `<li${root !== c.id ? ` class="re"` : ""}><div>${root !== c.id ? `<span class="re-mark">↳</span>` : ""}<button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button><small>${ago(c.created_at)}</small>${edMark(c)}${c.is_secret ? `<i class="sec-tag" title="비밀 댓글">🔒</i>` : ""}
+  const row = (c, root) => `<li${root !== c.id ? ` class="re"` : ""}><div>${root !== c.id ? `<span class="re-mark">↳</span>` : ""}<button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button>${cBadge(c.user_id)}<small>${ago(c.created_at)}</small>${edMark(c)}${c.is_secret ? `<i class="sec-tag" title="비밀 댓글">🔒</i>` : ""}
       ${sync.myId() && !AUTH.offline ? `<button type="button" class="nh ch" data-ch="${esc(c.id)}" data-tb="${tb}" data-n="0" data-m="0" aria-label="댓글 좋아요">${HEART_()}</button>` : ""}${sync.myId() ? `<button type="button" class="re-btn" data-r="${root}" data-n="${esc(c.nick)}">답글</button>` : ""}${edBtn(c, tb, 1000)}${canDel(c) ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : canReport && sync.myId() ? `<button type="button" class="rp-btn" data-rp="${c.id}">신고</button>` : ""}</div>${c.is_secret && c.body == null ? `<p class="sec-hid">🔒 비밀 댓글이에요</p>` : `<p data-bd="${esc(c.id)}">${linkHtml(esc(c.body))}</p>`}</li>`;
   return top.map((c) => row(c, c.id) + list.filter((r) => r.parent_id === c.id).map((r) => row(r, c.id)).join("")).join("")
     || `<li class="muted">첫 댓글을 남겨 보세요</li>`;
@@ -4980,6 +4986,13 @@ function openWrite(p = null) {
   if (items.length > marks) body = [body.trim(), ...Array(items.length - marks).fill(MARK)].filter(Boolean).join("\n");
   pRich.set(body, items, [], (p?.topic?.books || []).map((b) => ({ ...b })));
   $("pePopRow").hidden = !sync.amAdmin(); $("pePop").checked = !!p?.popup;
+  { // v323: 코너장(관리자)은 코너 글로 올릴 수 있어요
+    const cur = p ? p.topic?.corner || "" : wCornerPre;
+    const cs = [...new Set([...(sync.amAdmin() ? ["gb", "news"] : sync.myCorners()), ...(cur ? [cur] : [])])];
+    $("peCornerRow").hidden = !cs.length;
+    $("peCorner").innerHTML = `<option value="">일반 글</option>` + cs.map((c) => `<option value="${c}">${CN_KO[c]} 코너 글</option>`).join("");
+    $("peCorner").value = cur; wCornerPre = "";
+  }
   if (p?.photos?.length) sync.photoUrls(p.photos).then((urls) => { const m = new Map(p.photos.map((pa, i) => [pa, urls[i]])); items.forEach((x) => { if (x.path) x.url = m.get(x.path) || ""; }); pRich.refresh(); });
   const bd = p?.board || board;
   [...$("peBoard").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.b === bd)));
@@ -5082,6 +5095,9 @@ $("peSave").addEventListener("click", async () => {
     if (docFail) toast(`파일 ${docFail}개는 올리지 못했어요`, 3000);
     if (docs.length) topic = { ...(topic || {}), files: docs };
     const goneDocs = (writing?.topic?.files || []).map((f) => f.path).filter((x) => x && !docs.some((d) => d.path === x));
+    { const cn = $("peCornerRow").hidden ? writing?.topic?.corner || "" : $("peCorner").value; // v323: 코너 글 표시 · 의견 글 표시는 그대로
+      if (cn) topic = { ...(topic || {}), corner: cn };
+      if (writing?.topic?.corner_op) topic = { ...(topic || {}), corner_op: writing.topic.corner_op }; }
     const id = await sync.savePost({ id: writing?.id, board: bd, title, body, photos: paths, topic });
     // 관리자: 앱 켤 때 팝업으로 알리기 (체크를 바꿨을 때만)
     if (sync.amAdmin() && $("pePop").checked !== !!writing?.popup) { try { await sync.setPopup(id, $("pePop").checked); } catch { toast("팝업은 켜지 못했어요. 글을 열어 종 단추를 눌러 주세요", 3500); } }
@@ -5093,6 +5109,7 @@ $("peSave").addEventListener("click", async () => {
     fresh.forEach((x) => URL.revokeObjectURL(x.url)); pRich.clear();
     $("postEdit").close();
     toast(writing ? "글을 고쳤어요" : "글을 올렸어요");
+    if ($("cornerPage").open) openCorner(cnNow);
     board = bd; boardLoaded = ""; renderBoard(true);
     openPost(id);
   } catch (e) { toast(sync.isBanErr(e) ? BAN_MSG : "올리지 못했어요. 인터넷 연결을 확인해 주세요", 3500); }
@@ -7661,7 +7678,7 @@ async function paintRc() {
     const list = await sync.recComments(r.owner, r.recId);
     if (rcNow !== r) return;
     const me = sync.myId();
-    $("rcList").innerHTML = list.map((c) => `<li><div><button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button><small>${ago(c.created_at)}</small>${edMark(c)}${edBtn(c, "rec_comments", 300)}${c.user_id === me || r.owner === me || sync.amAdmin() ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : ""}</div><p data-bd="${esc(c.id)}">${linkHtml(esc(c.body))}</p></li>`).join("")
+    $("rcList").innerHTML = list.map((c) => `<li><div><button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button>${cBadge(c.user_id)}<small>${ago(c.created_at)}</small>${edMark(c)}${edBtn(c, "rec_comments", 300)}${c.user_id === me || r.owner === me || sync.amAdmin() ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : ""}</div><p data-bd="${esc(c.id)}">${linkHtml(esc(c.body))}</p></li>`).join("")
       || `<li class="muted">첫 댓글을 남겨 보세요</li>`;
     const v = rxState.get(r.recId); if (v) { v.c = list.length; const el = document.querySelector(`#diRx [data-rx="${CSS.escape(r.recId)}"]`); if (el) paintRx(el.querySelector(".rx-like"), el.querySelector(".rx-cmt"), v.n, v.mine, v.c, r.owner === sync.myId()); }
   } catch { $("rcList").innerHTML = `<li class="muted">댓글을 불러오지 못했어요. 이 집이 책장을 나만 보기로 바꿨을 수 있어요</li>`; }
@@ -7761,6 +7778,34 @@ async function paintAdmPick() {
   } catch { box.hidden = true; }
 }
 $("admPick").addEventListener("click", (e) => { const b = e.target.closest("[data-pkd]"); if (!b) return; admPickDays = +b.dataset.pkd; paintAdmPick().then(() => { const d = $("admPick").querySelector("details"); if (d) d.open = true; }); });
+// v323: 코너 화면 — 코너 글 목록 · 코너장은 글쓰기와 통계
+let cnNow = "";
+async function openCorner(cn) {
+  const head = sync.amAdmin() || sync.myCorners().includes(cn);
+  let list = [];
+  try { list = await sync.listCornerPosts(cn); } catch { if (!head) return false; }
+  if (!list.length && !head) return false;
+  cnNow = cn;
+  $("cnTitle").textContent = cn === "gb" ? "📜 글방쪽지" : "📰 신문 읽어주는 엄마";
+  $("cnList").innerHTML = list.length ? list.map((p) => `<li><button type="button" class="pl-row" data-id="${p.id}"><span class="plr-t">${esc(p.title)}${p.nComments ? ` <em>(${p.nComments})</em>` : ""}</span><span class="plr-w">${esc(p.nick)}</span><span class="plr-d">${ago(p.created_at)}</span></button></li>`).join("")
+    : `<li class="muted">아직 코너 글이 없어요.${head ? " 첫 글을 올려 보세요!" : ""}</li>`;
+  $("cnWrite").hidden = !head;
+  $("cnGuide").textContent = cn === "gb" ? "글방쪽지 · 고전 탐험대 안내 보기 ›" : "신문 코너 의견 글 보기 ›";
+  $("cnStats").hidden = !head; $("cnStats").innerHTML = "";
+  if (head) paintCnStats(cn);
+  if (!$("cornerPage").open) $("cornerPage").showModal();
+  return true;
+}
+async function paintCnStats(cn) {
+  try {
+    const st = (await sync.cornerSarStats(30)).filter((x) => x.item === "sar_" + cn);
+    $("cnStats").innerHTML = `<p class="aw-h">📊 코너 통계 · 최근 30일 <small>(코너장만 보여요)</small></p>` + st.map((x) => `<p class="muted">사랑방에서 ${x.n}번 눌렀어요 · 회원 ${x.u}명${x.guest ? ` · 손님 ${x.guest}번` : ""}</p>${x.who.length ? `<ol class="aw-l">${x.who.map((w) => `<li>${esc(w.nick)} <small>${w.n}번 · ${ago(w.last)}</small></li>`).join("")}</ol>` : ""}`).join("");
+  } catch { $("cnStats").hidden = true; }
+}
+$("cnClose").addEventListener("click", () => $("cornerPage").close());
+$("cnList").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) openPost(b.dataset.id); });
+$("cnWrite").addEventListener("click", () => { wCornerPre = cnNow; openWrite(); });
+$("cnGuide").addEventListener("click", () => { if (cnNow === "gb") location.href = "/gb.html"; else openPost(CN_OP.news); });
 // v322: 바나나 사랑방 코너별로 누른 회원
 let admSarDays = 7;
 const SAR_KO = { sar_news: "📰 신문 읽어주는 엄마", sar_gb: "✏️ 글방쪽지" };
@@ -7896,6 +7941,7 @@ async function openAdmUser(uid) {
     <small>처음 가입: ${VIA_KO[m.signup_via] || "알 수 없음"} · 지금 로그인 방법: ${(({ k, e }) => [k && "카카오", e && "이메일"].filter(Boolean).join(", ") || "알 수 없음")(admVia(m))}</small>
     <small>가입 ${admDay(m.joined)} · 마지막 로그인 ${admDay(m.last_sign_in)} · 아이 ${kidsTxt(m)} · 책 ${m.books}권 · ${m.is_public ? "책장 공개" : `<i class="lk">${ico("lock")}</i>나만 보기`}</small></div>`;
   $("auActs").innerHTML = [m.is_public ? `<button type="button" data-act="shelf">${ico("bookshelf")}책장 보기</button>` : "",
+    ...["gb", "news"].map((c) => { const on = sync.cornerOf(m.user_id).includes(c); return `<button type="button" data-act="cn" data-cn="${c}" class="${on ? "on" : ""}">${CN_KO[c]} 코너장${on ? " · 해제하기" : " 임명하기"}</button>`; }),
     me ? "" : `<button type="button" data-act="ban" class="${m.banned ? "on" : ""}">${ico("hand-stop")}${m.banned ? "글쓰기 막힘 · 풀기" : "글쓰기 막기"}</button>`,
     me ? "" : `<button type="button" data-act="wipe" class="del">${ico("trash")}쓴 글 전부 지우기</button>`,
     me ? "" : `<button type="button" data-act="kick" class="del">${ico("user-x")}회원 내보내기 (계정 지우기)</button>`].join("");
@@ -7921,6 +7967,12 @@ $("auClose").addEventListener("click", () => { $("admUserPage").close(); openAdm
 $("auList").addEventListener("click", (e) => wAction(e, () => openAdmUser(admUser.user_id)));
 $("auActs").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]"); const m = admUser; if (!b || !m) return;
+  if (b.dataset.act === "cn") { // v323: 코너장 임명 · 해제
+    const c = b.dataset.cn, on = !sync.cornerOf(m.user_id).includes(c);
+    if (!confirm(`${m.nick || "이 회원"}님을 ${CN_KO[c]} 코너장${on ? "으로 임명할까요?" : "에서 해제할까요?"}`)) return;
+    try { await sync.adminCornerSet(m.user_id, c, on); await sync.loadCornerHeads(); boardLoaded = ""; toast(on ? "코너장으로 임명했어요" : "코너장에서 해제했어요"); openAdmUser(m.user_id); } catch { toast("바꾸지 못했어요"); }
+    return;
+  }
   if (b.dataset.act === "shelf") { for (const id of ["admUserPage", "adminPage"]) $(id).close(); openMom(m.user_id); return; }
   if (b.dataset.act === "ban") {
     const on = !m.banned;
@@ -8227,6 +8279,7 @@ $("ctCard").addEventListener("click", () => openCt());
 document.querySelectorAll(".sar-row").forEach((b) => b.addEventListener("click", async () => {
   // v322: 코너별로 누른 기록 (관리 화면 통계용) — 글방쪽지는 페이지를 떠나니 잠깐 기다렸다가 이동
   if (b.dataset.sar === "news" || b.dataset.sar === "gb") { const p = sync.pickLogAdd("sar_" + b.dataset.sar); if (b.dataset.sar === "gb") await Promise.race([p, new Promise((r) => setTimeout(r, 700))]); }
+  if ((b.dataset.sar === "news" || b.dataset.sar === "gb") && await openCorner(b.dataset.sar)) return; // v323: 코너 글이 있거나 코너장이면 코너 화면
   if (b.dataset.sar === "news") { go("board"); openPost("01ed4f19-726d-42d3-8da8-e77c4e2aecfd"); return; } // v319: 의견 묻는 글로 바로
   if (b.dataset.sar === "gb") { location.href = "/gb.html"; return; } // v320: 글방쪽지 안내 화면
   toast("곧 열려요! 조금만 기다려 주세요 🙂", 3000);
