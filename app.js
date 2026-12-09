@@ -8508,7 +8508,7 @@ $("focusRow").insertAdjacentHTML("afterend", `<div class="field" id="rmWrap"><sp
   w.insertAdjacentHTML("beforeend", `<span class="cv-cam" id="rmCam">${ico("camera")}표지 사진</span><input type="file" id="rmCovIn" accept="image/*" hidden>`);
   w.addEventListener("click", (e) => { if (PEEK || e.target.tagName === "INPUT") return; $("rmCovIn").click(); });
 })();
-function rmCovUI() { $("rmCam").hidden = !!$("rCover").getAttribute("src"); }
+function rmCovUI() { const s = $("rCover").getAttribute("src") || ""; $("rmCam").hidden = !!s && !s.startsWith("data:image/gif"); } // 빈 표지(투명 그림)일 때만 「표지 사진」
 function rmReset() {
   if (!RM) return; // 첫 화면 준비 전
   RM.files.forEach((f) => f.url && URL.revokeObjectURL(f.url));
