@@ -3586,3 +3586,8 @@ a.ulink:hover { text-decoration-color: currentColor; }
 .vs-btns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
 #vSessions li[data-si] { cursor: pointer; }
 #ejPh { margin-top: 8px; }
+/* v332: 바나나그램 크게 보기 — 긴 캡처 사진도 자르지 않고 통째로 (4:5 틀, 남는 곳은 베이지 여백) */
+#bvBody .sg-track img { aspect-ratio: 4 / 5; object-fit: contain; background: #E8E2D6; }
+/* v332: 사진 없는 바나나그램 — 홈 줄에서 글 카드로 */
+.sn-im.sn-txcard { display: block; background: #DDE5D3; padding: 9px 9px 28px; overflow: hidden; }
+.sn-txcard > span { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; font-size: 11.5px; line-height: 1.45; color: #1F3D27; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
