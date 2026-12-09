@@ -3240,6 +3240,7 @@ function renderStats() {
   const mmax = Math.max(1, ...Object.values(mp));
   renderTimeChart();
   renderMath();
+  renderMonthTable();
   $("statMonths").innerHTML = months.map((m) => `
     <div class="vbar" title="${m} ${mp[m]}쪽">${mp[m] ? `<b>${mp[m]}</b>` : ""}<i style="height:${(mp[m] / mmax) * 82}%"></i><small>${Number(m.slice(5))}월</small></div>`).join("");
 }
@@ -4145,7 +4146,7 @@ function blogDocHtml(list, exportedAt, o = {}) {
   const body = [...groups].map(([n, bs]) => `<section class="kid"><h2>${esc(n)} <small>${bs.length}개</small></h2>${bs.map((b) => {
     const t = plainText(b.body || "").replaceAll(MARK, "").trim();
     return `<article><h3>${esc(b.title || "(제목 없음)")}</h3><div class="d">${esc(plainDay(localDay(new Date(b.created_at))))}${b.is_public ? "" : ' <span class="lock">🔒 나만 보기</span>'}</div>
-      ${b.topic?.title ? `<p class="bk">📖 글감: ${esc(b.topic.title)}${b.topic.by ? ` (${esc(b.topic.by)})` : ""}</p>` : ""}
+      ${b.topic?.title ? `<p class="bk">📖 글감: ${[b.topic, ...topicMore(b.topic)].map((x) => `${esc(x.title)}${x.by ? ` (${esc(x.by)})` : ""}`).join(", ")}</p>` : ""}
       ${t ? `<div class="memo">${esc(t)}</div>` : ""}
       ${b.photos?.length || b.topic?.files?.length ? `<div class="att" style="margin-left:0">${b.photos?.length ? `📷 사진 ${b.photos.length}장 ` : ""}${(b.topic?.files || []).map((f) => `📎 ${esc(f.name)}`).join(" ")}</div>` : ""}${phGrid(b.photos, o.ph)}
       ${b.tags?.length ? `<p>${b.tags.map((x) => `<span class="tag">#${esc(x)}</span>`).join("")}</p>` : ""}</article>`;
@@ -5129,6 +5130,10 @@ function topicCover(t, cls) {
   if (t.photo) return `<img class="${cls}" data-tp="${esc(t.photo)}" alt="">`;
   return `<span class="${cls} tp-ph t-${tType(t)}">${ico(TOPIC[tType(t)][1])}</span>`;
 }
+// v333: 블로그 글감에 책 여러 권 — 첫 책은 topic 그대로, 더 붙인 책은 topic.more [{ title, cover, by, isbn }]
+const TOPIC_MORE_MAX = 9;
+const topicMore = (t) => (tType(t) === "book" && Array.isArray(t?.more) ? t.more.filter((x) => x?.title) : []);
+const topicCardsHtml = (t) => [t, ...topicMore(t).map((x) => ({ type: "book", ...x }))].map((x) => topicCardHtml(x)).join("");
 const topicCardHtml = (t) => `<div class="topic-card">${topicCover(t, "tc-cover")}<div><small>${TOPIC[tType(t)][0]}</small><b>${esc(t.title)}</b>${t.by ? `<small>${esc(t.by)}</small>` : ""}</div></div>`;
 async function fillTopicImgs(root) {
   const els = [...root.querySelectorAll("img[data-tp]")]; if (!els.length) return;
@@ -5138,8 +5143,11 @@ async function fillTopicImgs(root) {
 // 글쓰기 화면의 글감
 let wTopic = null, topicTo = "peTopic"; // 글감을 그릴 곳 (게시판 글쓰기 / 블로그 글쓰기) // { type, title, cover?, by?, photo?(저장된 사진), file?, url?(새 사진 미리보기) }
 function paintWTopic() {
+  const more = topicTo === "beTopic" && wTopic ? topicMore(wTopic) : [];
   $(topicTo).innerHTML = wTopic
     ? `<div class="topic-pick">${topicCardHtml(wTopic)}<button type="button" class="x" id="peTopicRm" aria-label="글감 빼기">✕</button></div>`
+      + more.map((x, i) => `<div class="topic-pick more" data-mi="${i}">${topicCardHtml({ type: "book", ...x })}<button type="button" class="x" data-mrm="${i}" aria-label="이 책 빼기">✕</button></div>`).join("")
+      + (topicTo === "beTopic" && tType(wTopic) === "book" && more.length < TOPIC_MORE_MAX ? `<button type="button" class="btn ghost topic-add tp-more-add" id="tpMoreAdd">＋ 책 더 붙이기</button>` : "")
     : topicTo === "beTopic" ? "" : `<button type="button" class="btn ghost topic-add" id="peTopicAdd">＋ 글감 붙이기</button>`;
   fillTopicImgs($(topicTo));
 }
@@ -5150,8 +5158,8 @@ $("peTopic").addEventListener("click", (e) => {
 let tdType = "book", tdFile = null, tdItems = [], tdFor = "topic"; // tdFor: "topic" 글감 / "book" 글 사이 책 카드
 function openTopicPick(forWhat = "topic") {
   tdFor = forWhat;
-  $("tdType").hidden = tdFor === "book"; $("tdHead").textContent = tdFor === "book" ? "책 넣기" : "글감 붙이기";
-  tdType = tdFor === "book" ? "book" : wTopic ? tType(wTopic) : "book"; tdFile = null;
+  $("tdType").hidden = tdFor !== "topic"; $("tdHead").textContent = tdFor === "book" ? "책 넣기" : tdFor === "more" ? "책 더 붙이기" : "글감 붙이기";
+  tdType = tdFor !== "topic" ? "book" : wTopic ? tType(wTopic) : "book"; tdFile = null;
   $("tdTitle").value = wTopic && tdType !== "book" ? wTopic.title : "";
   $("tdQ").value = "";
   paintTd();
@@ -5196,8 +5204,16 @@ $("tdList").addEventListener("click", (e) => {
   const b = e.target.closest("[data-i]"); if (!b) return;
   const it = tdItems[Number(b.dataset.i)];
   if (tdFor === "book") { pRich.insertBook({ title: it.title, ...(it.by ? { by: it.by } : {}), ...(it.pub ? { pub: it.pub } : {}), ...(it.cover ? { cover: it.cover } : {}), ...(it.isbn ? { isbn: it.isbn } : {}) }); $("topicDialog").close(); return; }
+  const pick = { title: it.title, ...(it.cover ? { cover: it.cover } : {}), ...(it.by ? { by: it.by } : {}), ...(it.isbn ? { isbn: it.isbn } : {}) };
+  if (tdFor === "more") { // v333: 글감 책 더 붙이기 (같은 책은 한 번만)
+    const all = [wTopic, ...topicMore(wTopic)].map((x) => x.title.trim().toLowerCase());
+    if (all.includes(pick.title.trim().toLowerCase())) toast("이미 붙인 책이에요");
+    else wTopic = { ...wTopic, more: [...topicMore(wTopic), pick].slice(0, TOPIC_MORE_MAX) };
+    $("topicDialog").close(); paintWTopic(); return;
+  }
+  const keepMore = wTopic && tType(wTopic) === "book" ? topicMore(wTopic) : [];
   if (wTopic?.url) URL.revokeObjectURL(wTopic.url);
-  wTopic = { type: "book", title: it.title, ...(it.cover ? { cover: it.cover } : {}), ...(it.by ? { by: it.by } : {}) };
+  wTopic = { type: "book", ...pick, ...(keepMore.length ? { more: keepMore } : {}) };
   $("topicDialog").close(); paintWTopic();
 });
 function paintTdCover() {
@@ -5571,9 +5587,11 @@ function blogTopics(st) {
   const g = new Map();
   for (const p of st?.list || []) {
     if (!p.topic?.title) continue;
-    const key = `${tType(p.topic)}|${p.topic.title.trim().toLowerCase()}`;
-    if (!g.has(key)) g.set(key, { key, topic: p.topic, posts: [] });
-    g.get(key).posts.push(p);
+    for (const t of [p.topic, ...topicMore(p.topic).map((x) => ({ type: "book", ...x }))]) { // v333: 여러 권이면 책마다
+      const key = `${tType(t)}|${t.title.trim().toLowerCase()}`;
+      if (!g.has(key)) g.set(key, { key, topic: t, posts: [] });
+      if (!g.get(key).posts.includes(p)) g.get(key).posts.push(p);
+    }
   }
   return [...g.values()];
 }
@@ -6209,7 +6227,7 @@ function paintBlogPost() {
   const b = blogNow, mine = b.user_id === sync.myId();
   paintBlogMeta();
   $("bvTitle").textContent = b.title; $("bvTitle").hidden = !!b.topic?.short; // 짧은 글은 제목 없이 본문만
-  $("bvTopic").innerHTML = b.topic?.title ? topicCardHtml(b.topic) : "";
+  $("bvTopic").innerHTML = b.topic?.title ? topicCardsHtml(b.topic) : "";
   fillTopicImgs($("bvTopic"));
   // 글 사이사이에 쓴 순서대로 사진 (예전 글은 사진이 맨 뒤)
   const ph = b.photos || [];
@@ -6462,7 +6480,15 @@ $("beTagIn").addEventListener("keydown", (e) => {
 });
 $("beTagIn").addEventListener("blur", () => { if ($("beTagIn").value.trim()) { addTagsFrom($("beTagIn").value); $("beTagIn").value = ""; } });
 $("beTopic").addEventListener("click", (e) => {
-  if (e.target.closest("#peTopicRm")) { if (wTopic?.url) URL.revokeObjectURL(wTopic.url); wTopic = null; paintWTopic(); return; }
+  const mrm = e.target.closest("[data-mrm]");
+  if (mrm) { const m = topicMore(wTopic); m.splice(Number(mrm.dataset.mrm), 1); wTopic = { ...wTopic, more: m }; paintWTopic(); return; }
+  if (e.target.closest("#tpMoreAdd")) { openTopicPick("more"); return; }
+  if (e.target.closest("[data-mi]")) return;
+  if (e.target.closest("#peTopicRm")) { // 첫 책을 빼면 다음 책이 글감 자리로
+    const m = topicMore(wTopic);
+    if (wTopic?.url) URL.revokeObjectURL(wTopic.url);
+    wTopic = m.length ? { type: "book", ...m[0], ...(m.length > 1 ? { more: m.slice(1) } : {}) } : null; paintWTopic(); return;
+  }
   if (e.target.closest("#peTopicAdd") || e.target.closest(".topic-card")) openTopicPick();
 });
 $("beSave").addEventListener("click", async () => {
@@ -6479,7 +6505,8 @@ $("beSave").addEventListener("click", async () => {
     let topic = null;
     if (wTopic) {
       topic = { type: tType(wTopic), title: wTopic.title };
-      for (const k of ["cover", "by", "photo"]) if (wTopic[k]) topic[k] = wTopic[k];
+      for (const k of ["cover", "by", "photo", "isbn"]) if (wTopic[k]) topic[k] = wTopic[k];
+      if (topicMore(wTopic).length) topic.more = topicMore(wTopic).map(({ title, cover, by, isbn }) => ({ title, ...(cover ? { cover } : {}), ...(by ? { by } : {}), ...(isbn ? { isbn } : {}) }));
       if (wTopic.file) { try { topic.photo = await upPhoto(wTopic.file, "blog"); } catch { /* 사진 없이 */ } }
     }
     const fos = (rich.folios || []).slice(0, FOLIO_MAX); // 글 속 포트폴리오 묶음은 topic.folio 에 쓴 순서대로
@@ -8663,3 +8690,35 @@ document.addEventListener("click", (e) => {
   vsOpen(VS_REC, Number(li.dataset.si));
 });
 var VS_REC = null;
+
+// ---------- v333: 달별 기록표 (컴퓨터에서만 보임 · 잠수네 표처럼) ----------
+// 최근 12달 + 평균. 기록한 날 / 분야별 하루 평균(그 달 시간 ÷ 기록한 날) / 하루 평균 합계 / 한 달 총 시간. 앱에 적은 기록만
+const mtHm = (m) => { m = Math.round(m || 0); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
+function renderMonthTable() {
+  const el = $("mtTable"); if (!el) return;
+  const now = new Date(), thisM = localDay().slice(0, 7);
+  let months = Array.from({ length: 12 }, (_, i) => localDay(new Date(now.getFullYear(), now.getMonth() - 11 + i, 1)).slice(0, 7));
+  const inM = new Set(months);
+  const days = Object.fromEntries(months.map((m) => [m, new Set()])), mins = {}; // mins[cat][month]
+  const add = (day, k, v) => { if (!v || !k) return; const m = day.slice(0, 7); ((mins[k] ||= {})[m] = (mins[k][m] || 0) + v); };
+  for (const r of records) { const k = isFo(r) ? "focus" : shelfOf(r) === "en" ? "en" : "ko"; for (const s of r.sessions || []) { if (!s.day || !inM.has(s.day.slice(0, 7))) continue; days[s.day.slice(0, 7)].add(s.day); add(s.day, k, s.minutes || 0); } }
+  for (const j of journal) { if (!j.day || !inM.has(j.day.slice(0, 7))) continue; days[j.day.slice(0, 7)].add(j.day); if (j.minutes) add(j.day, j.cat, j.minutes); }
+  while (months.length > 1 && !days[months[0]].size) months.shift(); // 기록을 시작한 달부터 (최대 12달)
+  const order = CATS.map((c) => c.key);
+  const keys = Object.keys(mins).sort((a, b) => ((order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99)));
+  const nd = (m) => days[m].size;
+  const used = months.filter((m) => nd(m));
+  const allDays = used.reduce((a, m) => a + nd(m), 0);
+  const tot = (m) => keys.reduce((a, k) => a + (mins[k][m] || 0), 0);
+  const name = (k) => CAT[k]?.name || shelfName(k) || k;
+  const col = (k) => CAT[k]?.color || CAT_COLOR[k] || "#2F5D3A";
+  const cell = (v, txt) => (v ? `<td>${txt}</td>` : `<td class="z">·</td>`);
+  const head = `<thead><tr><th></th>${months.map((m, i) => `<th class="${m === thisM ? "now" : ""}">${i === 0 || m.endsWith("-01") ? `<small>${m.slice(0, 4)}</small>` : ""}${Number(m.slice(5))}월</th>`).join("")}<th class="avg">평균</th></tr></thead>`;
+  const rowDays = `<tr class="mt-days"><th>기록한 날</th>${months.map((m) => cell(nd(m), `${nd(m)}일`)).join("")}<td class="avg">${used.length ? `${Math.round(allDays / used.length)}일` : "·"}</td></tr>`;
+  const rowsCat = keys.map((k) => { const sum = used.reduce((a, m) => a + (mins[k][m] || 0), 0); return `<tr><th><i style="background:${col(k)}"></i>${esc(name(k))}</th>${months.map((m) => { const v = mins[k][m] || 0; return cell(v && nd(m), mtHm(v / nd(m))); }).join("")}<td class="avg">${sum && allDays ? mtHm(sum / allDays) : "·"}</td></tr>`; }).join("");
+  const allMin = used.reduce((a, m) => a + tot(m), 0);
+  const rowSum = `<tr class="mt-sum"><th>하루 평균 합계</th>${months.map((m) => cell(tot(m) && nd(m), mtHm(tot(m) / nd(m)))).join("")}<td class="avg">${allMin && allDays ? mtHm(allMin / allDays) : "·"}</td></tr>`;
+  const rowTot = `<tr class="mt-tot"><th>한 달 총 시간</th>${months.map((m) => cell(tot(m), mtHm(tot(m)))).join("")}<td class="avg">${used.length && allMin ? mtHm(allMin / used.length) : "·"}</td></tr>`;
+  el.innerHTML = head + `<tbody>${rowDays}${rowsCat}${rowSum}${rowTot}</tbody>`;
+  $("mtInfo").textContent = allMin ? "앱에 적은 시간만 모았어요 · 하루 평균 = 그 달 시간 ÷ 기록한 날 · 평균 칸은 기록이 있는 달끼리" : "아직 시간을 적은 기록이 없어요. 책 기록이나 포트폴리오에 읽은 시간을 적으면 여기에 모여요.";
+}
