@@ -63,8 +63,17 @@ td.g{white-space:nowrap;font-weight:700}td.k{text-align:right;white-space:nowrap
 .q li::before{content:counter(q);position:absolute;left:12px;top:11px;width:22px;height:22px;border-radius:50%;background:var(--pink);color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center}
 .q small{display:block;color:var(--muted);font-size:13px}
 .board{display:block;width:100%;min-height:50px;margin-top:6px;border-radius:14px;border:0;background:var(--pink);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.cbox textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:15px;background:#fff;resize:vertical}
+.cbox .board:disabled{opacity:.5}
+.cmsg{font-size:14px;color:var(--muted);margin:6px 0 0}
+.clist{list-style:none;padding:0;margin:14px 0 0}
+.clist li{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.clist .who{font-size:13px;font-weight:700;color:var(--forest)}.clist .who time{font-weight:400;color:var(--muted);margin-left:6px}
+.clist .who button{float:right;border:0;background:none;color:var(--muted);font:inherit;font-size:12px;cursor:pointer}
+.clist p{margin:2px 0 0;white-space:pre-wrap;word-break:break-word;font-size:15px}
+.clist .rp{margin-left:18px;background:#F7F4EC}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
-@media print{body{background:#fff}.top,.again,.board{display:none}.sec{box-shadow:none;border:1px solid var(--line);break-inside:avoid}main{max-width:none}}
+@media print{body{background:#fff}.top,.again,.board,.cbox{display:none}.sec{box-shadow:none;border:1px solid var(--line);break-inside:avoid}main{max-width:none}}
 </style>
 </head>
 <body>
@@ -130,14 +139,20 @@ td.g{white-space:nowrap;font-weight:700}td.k{text-align:right;white-space:nowrap
       <tr><td class="g"><span class="d" style="background:#1F4F7A"></span>10. 전쟁과 별</td><td>안네의 일기, 어린 왕자</td><td class="k">2</td></tr>
     </table>
     <h2>여러분 생각을 들려주세요</h2>
-    <p class="note">게시판의 글방쪽지 안내 글에 댓글로 편하게 남겨 주세요. 한 줄이어도 큰 도움이 돼요.</p>
+    <p class="note">아래 칸에 편하게 남겨 주세요. 한 줄이어도 큰 도움이 돼요. 남긴 의견은 게시판 "글방쪽지 · 고전 탐험대 의견 받아요" 글에도 함께 보여요.</p>
     <ol class="q">
       <li>우리 아이와 해 보고 싶나요?<small>해 보고 싶다 / 글쎄 / 우리 아이와는 안 맞을 것 같다</small></li>
       <li>몇 학년 아이와 하게 될까요? 초 2~4학년 추천이 맞아 보이나요?</li>
       <li>빼거나 더 넣고 싶은 책이 있나요?<small>다른 출판사 판, 우리 집에 있는 고전도 알려 주세요</small></li>
       <li>도장 말고 이런 게 있으면 좋겠다 싶은 것이 있나요?<small>예: 구간 완주 배지, 겨울방학 함께하기, 친구들 진행 보기</small></li>
     </ol>
-    <button type="button" class="board" id="board">게시판에서 의견 남기기 ›</button>
+    <div class="cbox" id="cbox">
+      <textarea id="ctext" maxlength="2000" placeholder="예) 2번: 3학년 아이랑 해 보고 싶어요!"></textarea>
+      <button type="button" class="board" id="csend">의견 남기기</button>
+      <p class="cmsg" id="cmsg"></p>
+    </div>
+    <h2 id="chead">남겨 주신 의견</h2>
+    <ul class="clist" id="clist"><li class="cmsg">불러오는 중…</li></ul>
   </section>
 </main>
 <script>
@@ -163,8 +178,58 @@ const io=new IntersectionObserver((es)=>{ if(es.some((e)=>e.isIntersecting)){ pl
 io.observe($("road"));
 $("back").addEventListener("click", ()=>{ if (history.length > 1) history.back(); else location.href="/"; });
 $("print").addEventListener("click", ()=>{ try { window.print(); } catch (e) {} });
-$("board").addEventListener("click", ()=>{ location.href="/#board"; });
 }
+</script>
+<script type="module">
+// v321: 의견은 게시판 글(글방쪽지 · 고전 탐험대 의견 받아요)의 댓글로 저장 — 앱과 같은 로그인 그대로 씀
+const POST="058f5676-2f24-4eb4-9f31-c3686d3688d8";
+const LIB="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm";
+const $=(id)=>document.getElementById(id);
+const esc=(t)=>String(t??"").replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=(iso)=>{const d=new Date(iso);return `${d.getMonth()+1}.${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;};
+let sb=null, me=null;
+async function client(){
+  if(sb) return sb;
+  let cfg=null; try{cfg=JSON.parse(localStorage.getItem("kbc:sbcfg"));}catch{}
+  try{const r=await fetch("/api/config",{cache:"no-store"}); if(r.ok){cfg=await r.json(); localStorage.setItem("kbc:sbcfg",JSON.stringify(cfg));}}catch{}
+  const {createClient}=await import(LIB);
+  sb=createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+  return sb;
+}
+async function load(){
+  const c=await client();
+  const {data,error}=await c.from("comments").select("id, parent_id, body, created_at, user_id, profiles(nick)").eq("post_id",POST).order("created_at");
+  if(error) throw error;
+  const list=data||[], top=list.filter((x)=>!x.parent_id).reverse(), rp=(id)=>list.filter((x)=>x.parent_id===id);
+  const row=(x,cls="")=>`<li class="${cls}"><div class="who">${esc(x.profiles?.nick||"회원")}<time>${fmt(x.created_at)}</time>${me&&x.user_id===me?`<button data-del="${x.id}">지우기</button>`:""}</div><p>${esc(x.body)}</p></li>`;
+  $("chead").textContent=`남겨 주신 의견 ${list.length?list.length+"개":""}`;
+  $("clist").innerHTML=list.length?top.map((x)=>row(x)+rp(x.id).map((y)=>row(y,"rp")).join("")).join(""):`<li class="cmsg">아직 의견이 없어요. 첫 의견을 남겨 주세요 🙂</li>`;
+}
+async function init(){
+  try{
+    const c=await client();
+    const {data}=await c.auth.getSession(); me=data?.session?.user?.id||null;
+    if(!me){ $("ctext").disabled=true; $("ctext").placeholder="로그인하면 의견을 남길 수 있어요"; $("csend").textContent="로그인하러 가기 ›"; }
+    await load();
+  }catch(e){ $("clist").innerHTML=`<li class="cmsg">의견을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</li>`; }
+}
+$("csend").addEventListener("click", async()=>{
+  if(!me){ location.href="/"; return; }
+  const body=$("ctext").value.trim(); if(!body){ $("cmsg").textContent="내용을 적어 주세요."; return; }
+  $("csend").disabled=true; $("cmsg").textContent="";
+  try{
+    const {error}=await (await client()).from("comments").insert({post_id:POST,body});
+    if(error) throw error;
+    $("ctext").value=""; $("cmsg").textContent="고마워요! 의견이 남겨졌어요 🙏"; await load();
+  }catch(e){ $("cmsg").textContent="남기지 못했어요. 다시 시도해 주세요."; }
+  $("csend").disabled=false;
+});
+$("clist").addEventListener("click", async(e)=>{
+  const b=e.target.closest("[data-del]"); if(!b||!confirm("이 의견을 지울까요?")) return;
+  const {error}=await (await client()).from("comments").delete().eq("id",b.dataset.del);
+  if(!error) load();
+});
+init();
 </script>
 </body>
 </html>
