@@ -7729,6 +7729,7 @@ async function openAdmin() {
     paintArReq();
     paintAdmWs();
     paintAdmPick();
+    paintAdmSar();
   } catch { $("admList").innerHTML = `<li class="muted">불러오지 못했어요. 관리자만 볼 수 있어요.</li>`; }
 }
 // v286: 자녀 학년 — 회원 줄에 "아이 2명 (초3·7세)", 위에 학년별 통계
@@ -7752,7 +7753,7 @@ async function paintAdmPick() {
   try {
     const st = await sync.adminPickStats(admPickDays);
     box.hidden = false;
-    box.innerHTML = `<details><summary>📚 책방 서랍 · 최근 ${admPickDays}일 <b>${st.users}명</b>이 ${st.opens}번 열었어요</summary>
+    box.innerHTML = `<details><summary>📚 바나나책방 서랍 · 최근 ${admPickDays}일 <b>${st.users}명</b>이 ${st.opens}번 열었어요</summary>
       <div class="aw-days">${[7, 30].map((d) => `<button type="button" data-pkd="${d}" aria-pressed="${d === admPickDays}">${d}일</button>`).join("")}</div>
       ${st.items.length ? `<table class="kg-tb"><thead><tr><th>누른 목록</th><th>횟수</th><th>회원</th></tr></thead><tbody>${st.items.map((x) => `<tr><td>${esc(PICK_KO[x.item] || x.item)}</td><td>${x.n}번</td><td>${x.u}명</td></tr>`).join("")}</tbody></table>` : `<p class="muted">아직 기록이 없어요. 오늘부터 쌓여요.</p>`}
       ${st.who.length ? `<p class="aw-h">많이 들어온 회원</p><ol class="aw-l">${st.who.map((x) => `<li>${esc(x.nick)} <small>${x.n}번</small></li>`).join("")}</ol>` : ""}
@@ -7760,6 +7761,23 @@ async function paintAdmPick() {
   } catch { box.hidden = true; }
 }
 $("admPick").addEventListener("click", (e) => { const b = e.target.closest("[data-pkd]"); if (!b) return; admPickDays = +b.dataset.pkd; paintAdmPick().then(() => { const d = $("admPick").querySelector("details"); if (d) d.open = true; }); });
+// v322: 바나나 사랑방 코너별로 누른 회원
+let admSarDays = 7;
+const SAR_KO = { sar_news: "📰 신문 읽어주는 엄마", sar_gb: "✏️ 글방쪽지" };
+async function paintAdmSar() {
+  const box = $("admSar");
+  try {
+    const st = await sync.adminSarStats(admSarDays);
+    const tot = st.reduce((a, x) => a + x.n, 0);
+    box.hidden = false;
+    box.innerHTML = `<details><summary>🏠 바나나 사랑방 · 최근 ${admSarDays}일 <b>${tot}번</b> 눌렀어요</summary>
+      <div class="aw-days">${[7, 30].map((d) => `<button type="button" data-sard="${d}" aria-pressed="${d === admSarDays}">${d}일</button>`).join("")}</div>
+      <table class="kg-tb"><thead><tr><th>코너</th><th>횟수</th><th>회원</th></tr></thead><tbody>${st.map((x) => `<tr><td>${SAR_KO[x.item] || esc(x.item)}</td><td>${x.n}번</td><td>${x.u}명${x.guest ? ` <small>· 손님 ${x.guest}번</small>` : ""}</td></tr>`).join("")}</tbody></table>
+      ${st.map((x) => `<p class="aw-h">${SAR_KO[x.item] || esc(x.item)} 누른 회원</p>${x.who.length ? `<ol class="aw-l">${x.who.map((w) => `<li>${esc(w.nick)} <small>${w.n}번 · ${ago(w.last)}</small></li>`).join("")}</ol>` : `<p class="muted">아직 없어요. 오늘부터 쌓여요.</p>`}`).join("")}
+    </details>`;
+  } catch { box.hidden = true; }
+}
+$("admSar").addEventListener("click", (e) => { const b = e.target.closest("[data-sard]"); if (!b) return; admSarDays = +b.dataset.sard; paintAdmSar().then(() => { const d = $("admSar").querySelector("details"); if (d) d.open = true; }); });
 // 연산 프린트 사용 (v278)
 let admWsDays = 7;
 async function paintAdmWs() {
@@ -8206,7 +8224,9 @@ $("ctClose").addEventListener("click", () => $("ctPage").close());
 $("ctCard").addEventListener("click", () => openCt());
 // 추천 도서 목록 모음 (v242)
 // v318: 바나나 사랑방 (엄마 선생님 코너 · 함께 미션) — 아직 준비 중이라 안내 후 게시판으로
-document.querySelectorAll(".sar-row").forEach((b) => b.addEventListener("click", () => {
+document.querySelectorAll(".sar-row").forEach((b) => b.addEventListener("click", async () => {
+  // v322: 코너별로 누른 기록 (관리 화면 통계용) — 글방쪽지는 페이지를 떠나니 잠깐 기다렸다가 이동
+  if (b.dataset.sar === "news" || b.dataset.sar === "gb") { const p = sync.pickLogAdd("sar_" + b.dataset.sar); if (b.dataset.sar === "gb") await Promise.race([p, new Promise((r) => setTimeout(r, 700))]); }
   if (b.dataset.sar === "news") { go("board"); openPost("01ed4f19-726d-42d3-8da8-e77c4e2aecfd"); return; } // v319: 의견 묻는 글로 바로
   if (b.dataset.sar === "gb") { location.href = "/gb.html"; return; } // v320: 글방쪽지 안내 화면
   toast("곧 열려요! 조금만 기다려 주세요 🙂", 3000);

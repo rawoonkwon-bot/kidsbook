@@ -1248,6 +1248,8 @@ export const adminWsStats = (days = 7) => rpc("admin_ws_stats", { p_days: days }
 // v287: 책 고르기 화면을 연 횟수 · 그 안에서 누른 목록 (관리자만 숫자를 봐요)
 export const pickLogAdd = (item) => rpc("pick_log_add", { p_item: item }).catch(() => {});
 export const adminPickStats = (days = 7) => rpc("admin_pick_stats", { p_days: days });
+// v322: 바나나 사랑방 코너별 누른 기록 (관리자만)
+export const adminSarStats = (days = 7) => rpc("admin_sar_stats", { p_days: days });
 export const isBanErr = (e) => /banned/.test(e?.message || "");
 
 // ---------- 엄마 얼굴 사진 (작게 줄여서 avatars 버킷의 내 폴더에) ----------
