@@ -1240,6 +1240,7 @@ export const adminDeleteUser = (uid, confirm) => rpc("admin_delete_user", { uid,
 // "AR이 다른가요? 알려 주기" (v238)
 export const sendArRequest = (isbn, title, cur, ar, src) => rpc("send_ar_request", { p_isbn: isbn, p_title: title || "", p_cur: cur, p_ar: ar, p_src: src || "" });
 export const adminArRequests = () => rpc("admin_ar_requests");
+export const adminIsbnTodo = () => rpc("admin_isbn_todo"); // v317: ISBN을 아직 안 찾아본 책 수
 export const adminArResolve = (id, apply) => rpc("admin_ar_resolve", { p_id: id, p_apply: !!apply });
 // 연산 프린트 사용 기록 (v278): 만든 · 인쇄 · QR 정답 횟수만, 문제 내용은 안 남겨요
 export const wsLogAdd = (kind, step, n = 1) => rpc("ws_log_add", { p_kind: kind, p_step: step || "", p_n: n }).catch(() => {});

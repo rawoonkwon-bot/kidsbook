@@ -7720,6 +7720,8 @@ async function openAdmin() {
     const now = Date.now();
     const tiles = [[ms.length, "전체 회원"], [ms.filter((m) => now - Date.parse(m.joined) < 7 * DAY).length, "이번 주 가입"], [ms.filter((m) => m.last_record && now - Date.parse(m.last_record) < 7 * DAY).length, "이번 주 기록"]];
     try { const u = await sync.adminUsage(); if (u) tiles.push([`${usePct(u.files, u.files_max)}%`, `사진 공간 (${fmtSize(u.files)} / 1GB)`], [`${usePct(u.db, u.db_max)}%`, `기록 공간 (${fmtSize(u.db)} / 500MB)`]); } catch { /* 숫자 없이 */ }
+    // v317: 아직 ISBN을 안 찾아본 책 (잠수네 기록이 새로 올라오면 늘어나요)
+    try { const t = await sync.adminIsbnTodo(); if (t) tiles.push([t.untried, `ISBN 안 찾아본 책${t.untried && (t.members || []).length ? ` (${t.members.slice(0, 3).map((m) => `${esc(m.nick)} ${m.n}`).join(" · ")})` : ""}`]); } catch { /* 숫자 없이 */ }
     $("admTiles").innerHTML = tiles.map(([n, t]) => `<div><b>${n}</b><small>${t}</small></div>`).join("");
     $("admRep").hidden = !reps.length;
     $("admRep").innerHTML = `🚨 신고된 글 <b>${reps.length}개</b> 확인하기 ›`;
