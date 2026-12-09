@@ -3591,3 +3591,26 @@ a.ulink:hover { text-decoration-color: currentColor; }
 /* v332: 사진 없는 바나나그램 — 홈 줄에서 글 카드로 */
 .sn-im.sn-txcard { display: block; background: #DDE5D3; padding: 9px 9px 28px; overflow: hidden; }
 .sn-txcard > span { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; font-size: 11.5px; line-height: 1.45; color: #1F3D27; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+/* v333: 달별 기록표 — 컴퓨터에서만 (휴대폰은 그대로) */
+.mt-box { display: none; }
+@media (min-width: 900px) {
+  .mt-box { display: block; grid-column: 1 / -1; }
+  .mt-scroll { overflow-x: auto; }
+  .mt { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mt th, .mt td { padding: 7px 6px; text-align: center; border-bottom: 1px solid var(--line); }
+  .mt thead th { font-size: 13px; color: var(--muted); font-weight: 700; vertical-align: bottom; }
+  .mt thead th small { display: block; font-size: 11px; font-weight: 600; opacity: .8; }
+  .mt thead th.now { color: var(--forest); }
+  .mt tbody th { text-align: left; font-weight: 700; color: var(--ink); padding-right: 12px; }
+  .mt tbody th i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+  .mt td.z { color: #C9C3B5; }
+  .mt .avg { background: var(--sage-l); font-weight: 800; color: var(--forest-d); }
+  .mt-days td { color: var(--muted); }
+  .mt-sum th, .mt-sum td, .mt-tot th, .mt-tot td { font-weight: 800; border-top: 2px solid var(--line); }
+  .mt-tot td:not(.z) { color: var(--forest-d); }
+}
+/* v333: 블로그 글감 책 여러 권 */
+#beTopic .topic-pick + .topic-pick, #bvTopic .topic-card + .topic-card { margin-top: 8px; }
+.topic-pick.more .topic-card { cursor: default; }
+.tp-more-add { margin-top: 8px; padding: 8px 14px; font-size: 14px; }
+#bvTopic:not(:empty) { margin-bottom: 20px; } /* 글감과 글 사이 여백 */
