@@ -3570,3 +3570,10 @@ a.ulink:hover { text-decoration-color: currentColor; }
 .rm-add .ico, .rm-add svg { width: 20px; height: 20px; }
 .rm-hint { display: block; margin-top: 6px; color: #9A9384; font-size: 12px; }
 .rm-memo { display: block; margin-top: 4px; color: var(--ink, #1E2420); white-space: pre-wrap; }
+/* v330: 책 정보 — 지난 기록 접기 · 기록별 메모 */
+#vSessions li { flex-wrap: wrap; }
+#vSessions li[hidden] { display: none; }
+#vSessions .vs-more { justify-content: center; background: none; box-shadow: none; padding: 0; }
+#vSessions .vs-more button { border: 0; background: none; color: #7A7468; font: inherit; font-weight: 700; padding: 8px 12px; cursor: pointer; }
+#vSessions .vs-memo { flex-basis: 100%; margin-top: 6px; font-size: 14px; color: var(--ink, #1E2420); white-space: pre-wrap; text-align: left; }
+#vSessions .vs-memo .ph-row { margin-top: 6px; }
