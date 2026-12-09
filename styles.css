@@ -3614,3 +3614,21 @@ a.ulink:hover { text-decoration-color: currentColor; }
 .topic-pick.more .topic-card { cursor: default; }
 .tp-more-add { margin-top: 8px; padding: 8px 14px; font-size: 14px; }
 #bvTopic:not(:empty) { margin-bottom: 20px; } /* 글감과 글 사이 여백 */
+/* v334: 관리자 화면 정리 — 묶음 제목 · 메뉴 사용 표 */
+.adm-h { margin: 22px 2px 8px; font-size: 17px; color: var(--forest-d); display: flex; align-items: baseline; gap: 8px; }
+.adm-h small { font-size: 12px; color: var(--muted); font-weight: 600; }
+.adm-todo:not(:has(> :not([hidden]))) { display: none; }
+.adm-todo > * { margin: 0 0 8px; }
+.adm-isbn { background: var(--card); box-shadow: var(--raise-s); border-radius: 14px; padding: 10px 12px; font-size: 14px; }
+.adm-isbn small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.adm-menu { background: var(--card); border-radius: 16px; padding: 10px 12px; box-shadow: var(--raise-s); }
+.adm-menu .aw-days { align-items: center; margin-top: 0; }
+.adm-menu .aw-days small { margin-left: 6px; color: var(--muted); font-size: 12.5px; }
+.mn-tb { width: 100%; }
+.mn-tb .mn-g th { text-align: left; padding-top: 10px; font-size: 12.5px; color: var(--forest); }
+.mn-tb td.mb { width: 38%; }
+.mn-tb td.mb i { display: block; height: 8px; border-radius: 4px; background: var(--sage); min-width: 2px; }
+.mn-tb tr.z td { color: #B9B2A3; } .mn-tb tr.z td.mb i { background: transparent; }
+.mn-who { margin-top: 8px; } .mn-who summary { cursor: pointer; font-size: 14px; font-weight: 700; }
+.mn-note { font-size: 11.5px; margin: 8px 0 0; }
+.adm-store { margin-bottom: 10px; grid-template-columns: repeat(2, 1fr); }
