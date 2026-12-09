@@ -3499,3 +3499,20 @@ a.ulink:hover { text-decoration-color: currentColor; }
 .cal-week, .cal-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .cal-grid button { min-width: 0; overflow: hidden; }
 .cal-grid .ig { max-width: 100%; overflow: hidden; }
+
+/* 바나나 사랑방 */
+.hero-hv { color: #E5484D; }
+.sar { background: #FFF7DE; border: 1px solid #EED89A; border-radius: 14px; padding: 8px 12px 4px; margin: 0 0 12px; }
+.sar-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 2px 0 4px; }
+.sar-h b { font-size: 16px; color: #5A4300; }
+.sar-h small { font-size: 12px; color: #8A7A55; }
+.sar-row { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 0; border: 0; border-top: 1px dashed #EAD9A6; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.sar-ic { width: 32px; height: 32px; flex: none; border-radius: 10px; background: #fff; border: 1px solid #EED89A; display: flex; align-items: center; justify-content: center; font-size: 17px; }
+.sar-t { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; color: #1E2420; }
+.sar-new { font-style: normal; font-size: 11px; font-weight: 500; color: #fff; background: #E5484D; border-radius: 99px; padding: 1px 7px; margin-left: 6px; vertical-align: 1px; }
+.sar-st { font-size: 12px; color: #993C1D; background: #FAECE7; border-radius: 99px; padding: 2px 8px; white-space: nowrap; }
+.sar-soon { font-size: 11px; color: #8A7A55; background: #F1E7C8; border-radius: 99px; padding: 2px 8px; white-space: nowrap; }
+@media (min-width: 900px) {
+  .sar-rows { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 22px; }
+  .sar-row { border-top: 1px dashed #EAD9A6; }
+}

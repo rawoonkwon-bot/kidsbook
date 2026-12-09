@@ -8205,6 +8205,11 @@ $("ctBody").addEventListener("click", (ev) => {
 $("ctClose").addEventListener("click", () => $("ctPage").close());
 $("ctCard").addEventListener("click", () => openCt());
 // 추천 도서 목록 모음 (v242)
+// v318: 바나나 사랑방 (엄마 선생님 코너 · 함께 미션) — 아직 준비 중이라 안내 후 게시판으로
+document.querySelectorAll(".sar-row").forEach((b) => b.addEventListener("click", () => {
+  toast(b.dataset.sar === "news" ? "신문 읽어주는 엄마는 준비 중이에요. 게시판 공지 글에 의견을 남겨 주세요 🙏" : "곧 열려요! 조금만 기다려 주세요 🙂", 3500);
+  if (b.dataset.sar === "news") go("board");
+}));
 $("listsOpen").addEventListener("click", () => { $("listsPage").showModal(); $("listsPage").scrollTop = 0; sync.pickLogAdd("open"); });
 // v287: 책 고르기 안에서 어떤 목록을 눌렀는지 (관리 화면 통계용)
 const PICK_IDS = { tbOpen: "tb", snuOpen: "snu", ctCard: "ct", usOpen: "us", osOpen: "os", wsOpen: "ws" };
