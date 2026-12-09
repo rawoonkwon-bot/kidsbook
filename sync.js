@@ -512,6 +512,27 @@ export async function saveBookDesc(isbn, desc, src) {
   if (!user) return;
   try { const c = await client(); await c.rpc("save_book_desc", { p_isbn: isbn, p_desc: desc, p_src: src }); } catch { /* 저장 못 해도 화면엔 보임 */ }
 }
+// v335: 영어 책 소개 「한국어로 보기」 — 켜져 있는지, 저장된 글 읽기, 새로 옮기기(로그인한 회원만)
+let koOnP = null;
+export const koOn = () => (koOnP = koOnP || fetch("/api/ko").then((r) => r.json()).then((j) => !!j?.on).catch(() => false));
+export async function bookKo(isbn) {
+  if (!/^\d{13}$/.test(isbn || "")) return null;
+  try { const c = await client(); const { data } = await c.from("book_ko").select("ko").eq("isbn", isbn).maybeSingle(); return data?.ko || null; } catch { return null; }
+}
+export async function koMake(isbn, text) { // 돌려주는 것: { ko } 또는 { err: "login" | "limit" | "fail" }
+  if (!user) return { err: "login" };
+  try {
+    const c = await client(); const { data } = await c.auth.getSession(); const tok = data?.session?.access_token;
+    if (!tok) return { err: "login" };
+    const r = await fetch("/api/ko", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}` }, body: JSON.stringify({ text }) });
+    if (r.status === 401) return { err: "login" };
+    if (r.status === 429) return { err: "limit" };
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j?.ko) return { err: "fail" };
+    if (/^\d{13}$/.test(isbn || "")) c.rpc("save_book_ko", { p_isbn: isbn, p_ko: j.ko }).then(() => {}, () => {});
+    return { ko: j.ko };
+  } catch { return { err: "fail" }; }
+}
 export async function bookAr(isbn) {
   if (!/^\d{13}$/.test(isbn || "")) return null;
   try { const c = await client(); const { data } = await c.from("book_ar").select("ar").eq("isbn", isbn).maybeSingle(); return data ? Number(data.ar) : null; } catch { return null; }

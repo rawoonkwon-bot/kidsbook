@@ -2179,6 +2179,38 @@ $("bpInfo").addEventListener("click", (e) => {
 $("bpSer").addEventListener("click", () => { if (!$("bpSeries").hidden) $("bpSeries").scrollIntoView({ block: "start", behavior: "smooth" }); });
 $("bookPage").querySelector(".bp-in").append($("bpArCred")); // "AR이 다른가요?"·누가 찾았는지는 맨 아래로
 $("bpDesc").addEventListener("click", () => $("bpDesc").classList.toggle("open"));
+// v335: 영어 책 소개 아래 「한국어로 보기」 — 한 번 옮긴 책은 저장해 두고 다시 씀
+function koAttach(id, getIsbn) {
+  const el = $(id); if (!el) return;
+  const btn = document.createElement("button"); btn.type = "button"; btn.className = "ko-btn"; btn.hidden = true; el.after(btn);
+  let en = "", ko = "", showKo = false, busy = false;
+  const isEn = (t) => t.length >= 40 && !/[가-힣]/.test(t) && /[A-Za-z]{3}/.test(t);
+  const paint = () => { btn.textContent = busy ? "옮기는 중…" : showKo ? "원문 보기" : "한국어로 보기"; btn.disabled = busy; };
+  new MutationObserver(() => {
+    const t = el.textContent || "";
+    if ((showKo && t === ko) || (!showKo && t === en)) return; // 우리가 바꾼 것
+    en = t; ko = ""; showKo = false; busy = false; btn.hidden = true; paint();
+    if (isEn(t)) sync.koOn().then((on) => { if (on && en === t) btn.hidden = false; });
+  }).observe(el, { childList: true, characterData: true, subtree: true });
+  btn.addEventListener("click", async () => {
+    if (busy) return;
+    if (showKo) { showKo = false; el.textContent = en; paint(); return; }
+    const src = en, isbn = getIsbn() || "";
+    if (!ko) {
+      busy = true; paint();
+      let k = await sync.bookKo(isbn);
+      if (!k) { const r = await sync.koMake(isbn, src); k = r.ko || ""; if (!k) toast(r.err === "login" ? "로그인하면 한국어로 볼 수 있어요" : r.err === "limit" ? "오늘은 여기까지예요. 내일 다시 눌러 주세요" : "지금은 옮기지 못했어요. 잠시 뒤에 다시 눌러 주세요"); }
+      busy = false;
+      if (en !== src) { paint(); return; } // 그 사이 다른 책으로 바뀜
+      ko = k;
+    }
+    if (ko) { showKo = true; el.textContent = ko; }
+    paint();
+  });
+}
+koAttach("sDesc", () => sheet?.isbn);
+koAttach("rDesc", () => rec?.isbn);
+koAttach("bpDesc", () => bpNow?.xIsbn || bpNow?.isbn);
 $("bpNotes").addEventListener("click", (e) => {
   const o = e.target.closest("[data-ord]");
   if (o && bpNow && o.dataset.ord !== bpNow.order) { bpNow.order = o.dataset.ord; bpLoadRates(); return; }

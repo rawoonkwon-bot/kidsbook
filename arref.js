@@ -18,3 +18,6 @@ for (const [k, v] of Object.entries({"abiyoyo":[[2.2,"seeger"]],"aliensloveunder
 
 // v303: 회원이 올린 영어책 AR (웹 검색 — TeachingBooks·출판사·서점 표기)
 for (const [k, v] of Object.entries({"weloveyoumrpanda":[[0.9,""]],"wolfcamp":[[1.9,"zuill"]],"threestoriesaboutadog":[[1.2,"larochelle"]],"miretteonthehighwire":[[3.6,"mccully"]],"trickstertalefromtheamericansouthwest":[[2.6,"mcdermott"]],"curiousgeorgesaveshispennies":[[3.3,"rey"]],"tackylocksthe3bears":[[3.3,"lester"]],"sparky":[[3.0,"offill"]],"orrisandtimble":[[3.0,"dicamillo"]],"howtedgeiselgrewuptobecomedrseuss":[[5.7,"krull"]],"inthezone":[[3.1,"peirce"]],"margrethareyscuriousgeorgegoestoachocolatefactory":[[3.5,"rey"]],"mejane":[[3.2,"mcdonnell"]],"buz":[[1.4,"egielski"]],"russellthesheep":[[1.9,"scotton"]],"thankyoumrpanda":[[1.0,"antony"]],"winniemidnightdragon":[[2.3,"thomas"]]})) (AR_REF[k] = AR_REF[k] || []).push(...v.filter(([n, a]) => !AR_REF[k]?.some(([m, b]) => m === n && b === a)));
+
+// v335: 회원이 올린 영어책 AR 4권 (TeachingBooks의 ATOS 값, 12/9)
+for (const [k, v] of Object.entries({"outliers":[[7.8,"gladwell"]],"justgoingtothedentist":[[2.4,"mayer"]],"singlepebble":[[3.6,"christensen"]],"howsantagothisjob":[[3.5,"krensky"]]})) (AR_REF[k] = AR_REF[k] || []).push(...v.filter(([n, a]) => !AR_REF[k]?.some(([m, b]) => m === n && b === a)));
