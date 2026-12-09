@@ -1039,6 +1039,13 @@ export async function saveBlog({ id, title, body, photos, topic = null, tags = [
   if (error) throw error;
   return data.id;
 }
+// v325: 내 바나나 — 서버가 기록에서 직접 세요 (합계 + 최근 받은 내역)
+export async function myBananas(limit = 30) {
+  const c = await client();
+  const { data, error } = await c.rpc("my_bananas", { p_limit: limit });
+  if (error) throw error;
+  return data;
+}
 // 이웃 소식: 공개한 짧은 글 (사진 · 300자)
 export async function shortFeed(before = null, limit = 12) {
   const c = await client();
