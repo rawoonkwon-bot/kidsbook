@@ -3877,3 +3877,8 @@ dialog.av-pop::backdrop { background: rgba(30, 36, 32, .45); }
 .sar-row .sar-t small { display: block; font-size: 11px; font-weight: 500; color: #8A6F86; margin-top: 1px; }
 .sar-row.nw-today .sar-soon { background: #fff; color: #7A3E73; font-weight: 800; border: 1px solid #DCC6D8; }
 .sar-row.nw-today.nw-done .sar-soon { font-weight: 700; color: #8A6F86; }
+
+/* v355: 시간 더하기 작은 단추 (+5분 · +10분 · +30분 · +1시간) */
+.t-add { display: flex; gap: 6px; margin-top: 6px; }
+.t-add button { font: inherit; font-size: 12px; font-weight: 500; line-height: 1.2; padding: 3px 9px; border: 1px solid var(--line, #ddd); border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; }
+.t-add button:active { background: var(--soft); }
