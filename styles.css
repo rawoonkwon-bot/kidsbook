@@ -3744,3 +3744,9 @@ a.ulink:hover { text-decoration-color: currentColor; }
 .adm-fold > summary .af-go { margin-left: auto; font-size: 12.5px; font-weight: 700; color: var(--forest); }
 .adm-fold[open] > summary .af-go { font-size: 0; }
 .adm-fold[open] > summary .af-go::after { content: "접기 ‹"; font-size: 12.5px; }
+/* v347: 친구들 책장 구경 — 휴대폰에서도 학년 · 같은 책 읽은 친구를 단추 대신 글자 링크로 (컴퓨터와 같게) */
+.mom-chips { gap: 0; align-items: center; margin: 2px 2px 12px; }
+.mom-chips button { background: none; box-shadow: none; padding: 4px 2px; font-size: 14px; font-weight: 700; color: var(--forest, #2F5D3A); border-radius: 0; }
+.mom-chips button [data-ico] { display: none; }
+.mom-chips button + button::before { content: "·"; margin: 0 10px; color: #B9BDB6; font-weight: 400; }
+.mom-chips button.on, .mom-chips button[aria-pressed="true"], .mom-chips button[aria-expanded="true"] { background: none; color: var(--forest, #2F5D3A); text-decoration: underline; text-underline-offset: 3px; }
