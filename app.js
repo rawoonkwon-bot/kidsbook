@@ -7829,6 +7829,7 @@ async function openAdmin() {
     paintAdmList();
     paintArReq();
     paintAdmMenu();
+    paintAdmCorner();
     paintAdmWs();
     // 관리 도구: 저장 공간
     try { const u = await sync.adminUsage(); if (u) $("admStore").innerHTML = [[`${usePct(u.files, u.files_max)}%`, `사진 공간 (${fmtSize(u.files)} / 1GB)`], [`${usePct(u.db, u.db_max)}%`, `기록 공간 (${fmtSize(u.db)} / 500MB)`]].map(([n, t]) => `<div><b>${n}</b><small>${t}</small></div>`).join(""); } catch { /* 숫자 없이 */ }
@@ -7890,18 +7891,24 @@ async function openCorner(cn) {
     : `<li class="muted">아직 코너 글이 없어요.${head ? " 첫 글을 올려 보세요!" : ""}</li>`;
   $("cnWrite").hidden = !head;
   $("cnGuide").textContent = cn === "gb" ? "글방쪽지 · 고전 탐험대 안내 보기 ›" : "신문 코너 의견 글 보기 ›";
-  $("cnStats").hidden = !head; $("cnStats").innerHTML = "";
-  if (head) paintCnStats(cn);
   if (!$("cornerPage").open) $("cornerPage").showModal();
   return true;
 }
-async function paintCnStats(cn) {
+// v345: 코너 통계는 관리자 화면에 — 두 코너 최근 30일 (관리자 · 그 코너 코너장은 빼고 셈)
+async function paintAdmCorner() {
+  const box = $("admCorner");
   try {
-    const st = (await sync.cornerSarStats(30)).filter((x) => x.item === "sar_" + cn);
-    // v341: 접어서 — 한 줄 요약만 보이고 누르면 회원 목록
-    const x = st[0] || { n: 0, u: 0, guest: 0, who: [] };
-    $("cnStats").innerHTML = `<details class="cn-st"><summary><b>📊 코너 통계 · 최근 30일</b> <small>${x.n}번 · 회원 ${x.u}명${x.guest ? ` · 손님 ${x.guest}번` : ""} · 코너장만 보여요</small></summary>${x.who.length ? `<ol class="aw-l">${x.who.map((w) => `<li>${esc(w.nick)} <small>${w.n}번 · ${ago(w.last)}</small></li>`).join("")}</ol>` : `<p class="muted">아직 누른 회원이 없어요</p>`}</details>`;
-  } catch { $("cnStats").hidden = true; }
+    const cns = [["gb", "글방쪽지"], ["news", "신문 읽어주는 엄마"]];
+    const [st, ...posts] = await Promise.all([sync.cornerSarStats(30), ...cns.map(([cn]) => sync.listCornerPosts(cn).catch(() => []))]);
+    box.innerHTML = cns.map(([cn, t], k) => {
+      const x = st.find((y) => y.item === "sar_" + cn) || { n: 0, u: 0, guest: 0, who: [] };
+      const ps = posts[k], sum = (f) => ps.reduce((a, p) => a + (p[f] || 0), 0);
+      // v345: 연재 글마다 조회 · 댓글 · 하트
+      const pl = ps.length ? `<p class="aw-h">연재 글 ${ps.length}개 · 조회 ${sum("views")} · 댓글 ${sum("nComments")} · ♥ ${sum("nLikes")}</p><ol class="aw-l cn-pl" reversed>${ps.map((p) => `<li>${esc(p.title)} <small>조회 ${p.views || 0} · 댓글 ${p.nComments} · ♥ ${p.nLikes}</small></li>`).join("")}</ol>` : `<p class="muted">아직 연재 글이 없어요</p>`;
+      const who = x.who.length ? `<p class="aw-h">들어온 회원</p><ol class="aw-l">${x.who.map((w) => `<li>${esc(w.nick)} <small>${w.n}번 · ${ago(w.last)}</small></li>`).join("")}</ol>` : `<p class="muted">아직 들어온 회원이 없어요</p>`;
+      return `<details class="cn-st"><summary><b>${t}</b> <small>글 ${ps.length}개 · 댓글 ${sum("nComments")} · ♥ ${sum("nLikes")} · 들어온 ${x.n}번 · 회원 ${x.u}명${x.guest ? ` · 손님 ${x.guest}번` : ""}</small></summary>${pl}${who}</details>`;
+    }).join("") + `<p class="muted mn-note">사랑방 줄 · 게시판 안내 줄을 눌러 코너에 들어온 횟수 · 관리자와 그 코너 코너장은 빼고 셈</p>`;
+  } catch { box.innerHTML = `<p class="muted">불러오지 못했어요</p>`; }
 }
 $("cnClose").addEventListener("click", () => $("cornerPage").close());
 $("cnList").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) openPost(b.dataset.id); });
