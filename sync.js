@@ -242,7 +242,8 @@ export function refresh() {
 }
 let lastCheck = Date.now();
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - lastCheck > 15000) { lastCheck = Date.now(); refresh(); } });
-setInterval(() => { if (document.visibilityState === "visible") { lastCheck = Date.now(); refresh(); } }, 60000);
+// v351: 켜 둔 채로는 3분마다 (전엔 1분) — 다른 앱에 갔다 오면 바로 확인하는 건 그대로
+setInterval(() => { if (document.visibilityState === "visible" && Date.now() - lastCheck > 170000) { lastCheck = Date.now(); refresh(); } }, 180000);
 export function flush() {
   clearTimeout(timer); timer = null;
   if (!localStorage.getItem(DIRTY) || !user) return Promise.resolve();
@@ -473,18 +474,26 @@ export async function bookRatings(isbn, title, limit = 5) {
 // 우리가 정리한 추천 도서 목록(book_intros)에 있는 책이면 한 줄 소개를 돌려줌 (로그인 없이도 읽기 가능)
 // 제목은 띄어쓰기·기호를 빼고 맞춤. "(양장본)" 같은 괄호와 ":", " - " 뒤 부제는 빼고 한 번 더 찾음
 const titleKey = (t) => (t || "").replace(/[^0-9A-Za-z가-힣]/g, "");
+const introMem = new Map(); // v351: 추천 목록 한 줄 소개는 잘 안 바뀌어서 앱을 켜 둔 동안 기억 (기기 저장 공간은 기록에 양보)
 export async function bookIntro(title) {
   const t = (title || "").trim();
   if (!t) return null;
+  if (introMem.has(t)) return introMem.get(t);
+  const v = await bookIntroNet(t);
+  if (v !== undefined) { introMem.set(t, v); if (introMem.size > 500) introMem.delete(introMem.keys().next().value); }
+  return v ?? null;
+}
+async function bookIntroNet(t) {
   const noParen = t.replace(/\([^)]*\)|\[[^\]]*\]/g, " ");
   const keys = [...new Set([t, noParen, noParen.split(/\s*[:：=]\s*|\s+-\s+/)[0]].map(titleKey).filter((k) => k.length >= 2))];
   if (!keys.length) return null;
   try {
     const c = await client();
     const { data, error } = await withTimeout(c.from("book_intros").select("one_line").in("title_key", keys).limit(1), 3000);
-    if (error || !data?.length) return null;
+    if (error) return undefined; // 못 물어봤으면 기억하지 않아요
+    if (!data?.length) return null;
     return data[0].one_line || null;
-  } catch { return null; }
+  } catch { return undefined; }
 }
 export async function sharedBook(isbn) {
   if (!user || !/^\d{13}$/.test(isbn || "")) return null;
@@ -536,14 +545,28 @@ export async function koMake(isbn, text) { // 돌려주는 것: { ko } 또는 { 
 export async function lvExtra() {
   try { const c = await client(); const { data } = await withTimeout(c.from("book_lv").select("k,au,line").limit(5000), 5000); return data || []; } catch { return []; }
 }
+// v351: 책 한 권 정보 한 번에 (AR · AR 찾아 준 사람 · 렉사일 · 고친 제목) — 10분 동안 기억, 같은 책은 한 번만 물어요
+const binfo = new Map(); // isbn → { at, p }
+function bookInfo(isbn) {
+  const h = binfo.get(isbn);
+  if (h && Date.now() - h.at < 10 * 60 * 1000) return h.p;
+  const p = client().then((c) => c.rpc("book_info", { p_isbn: isbn })).then(({ data, error }) => { if (error) throw error; return data || {}; });
+  binfo.set(isbn, { at: Date.now(), p });
+  p.catch(() => binfo.delete(isbn));
+  if (binfo.size > 300) binfo.delete(binfo.keys().next().value);
+  return p;
+}
+export const bookInfoForget = (isbn) => binfo.delete(isbn); // 적거나 고친 뒤에는 새로
 export async function bookAr(isbn) {
   if (!/^\d{13}$/.test(isbn || "")) return null;
+  if (user) { try { const d = await bookInfo(isbn); return d.ar != null ? Number(d.ar) : null; } catch { /* 따로 물어요 */ } }
   try { const c = await client(); const { data } = await c.from("book_ar").select("ar").eq("isbn", isbn).maybeSingle(); return data ? Number(data.ar) : null; } catch { return null; }
 }
 export async function setBookAr(isbn, ar) {
   if (!user || !/^\d{13}$/.test(isbn || "") || !(ar > 0 && ar < 15)) return;
   const c = await client();
   const { data, error } = await c.rpc("set_book_ar", { p_isbn: isbn, p_ar: ar });
+  bookInfoForget(isbn);
   if (error) throw error;
   return data; // "ok" · "same" · "locked"(다른 회원이 처음 적은 값)
 }
@@ -558,6 +581,7 @@ export async function findIsbn(title, author = "") {
 // 렉사일 (v282): 한 권 값 · 적기
 export async function bookLex(isbn) {
   if (!/^\d{13}$/.test(isbn || "")) return null;
+  if (user) { try { return (await bookInfo(isbn)).lex || null; } catch { /* 따로 물어요 */ } }
   const c = await client();
   const { data, error } = await c.rpc("book_lex_get", { p_isbn: isbn });
   if (error) throw error;
@@ -567,12 +591,14 @@ export async function setBookLex(isbn, lex) {
   if (!user || !/^\d{13}$/.test(isbn || "")) return "bad";
   const c = await client();
   const { data, error } = await c.rpc("set_book_lex", { p_isbn: isbn, p_lex: lex });
+  bookInfoForget(isbn);
   if (error) throw error;
   return data;
 }
 // AR 한 권: 누가 찾아 줬는지 · 🙏 수 · 내가 눌렀는지 · 내가 고칠 수 있는지
 export async function arMeta(isbn) {
   if (!/^\d{13}$/.test(isbn || "")) return null;
+  if (user) { try { return (await bookInfo(isbn)).meta || null; } catch { /* 따로 물어요 */ } }
   const c = await client();
   const { data, error } = await c.rpc("book_ar_meta", { p_isbn: isbn });
   if (error) throw error;
@@ -581,6 +607,7 @@ export async function arMeta(isbn) {
 export async function arThanks(isbn) {
   const c = await client();
   const { data, error } = await c.rpc("toggle_ar_thanks", { p_isbn: isbn });
+  bookInfoForget(isbn);
   if (error) throw error;
   return data;
 }
@@ -766,6 +793,15 @@ export async function loadCornerHeads() {
   for (const r of data || []) heads.set(r.user_id, [...(heads.get(r.user_id) || []), r.corner]);
   corners = user ? heads.get(user.id) || [] : [];
   return heads;
+}
+// v351: 사랑방 빨간 점용 — 두 코너의 가장 새 글 제목·시각만 (요청 하나, 가볍게)
+export async function cornerLatest() {
+  const c = await client();
+  const { data, error } = await c.from("posts").select("title, created_at, cn:topic->>corner").in("topic->>corner", ["gb", "news"]).order("created_at", { ascending: false }).limit(20);
+  if (error) throw error;
+  const out = {};
+  for (const p of data || []) if (!out[p.cn]) out[p.cn] = p;
+  return out;
 }
 export async function listCornerPosts(corner) {
   const c = await client();
@@ -1049,13 +1085,13 @@ export async function blogList(uid) {
 }
 export async function getBlog(id) {
   const c = await client();
+  // v351: 글 · 하트 수 · 내가 눌렀나를 한꺼번에 (전엔 글을 받은 뒤에 하트를 물어 두 번 기다렸어요)
+  const lcP = c.from("blogs").select("like_count").eq("id", id).maybeSingle().then((r) => (r.error ? c.from("blog_likes").select("blog_id", { count: "exact", head: true }).eq("blog_id", id).then((o) => o.count || 0) : r.data?.like_count || 0)).catch(() => 0);
+  const mineP = c.from("blog_likes").select("blog_id").eq("blog_id", id).eq("user_id", user.id).maybeSingle().then((r) => r.data).catch(() => null);
   const { data, error } = await c.from("blogs").select(BLOG_COLS + ", profiles(nick, face)").eq("id", id).maybeSingle();
   if (error) throw error;
   if (!data) return null;
-  const [lc, { data: mine }] = await Promise.all([
-    c.from("blogs").select("like_count").eq("id", id).maybeSingle().then((r) => (r.error ? c.from("blog_likes").select("blog_id", { count: "exact", head: true }).eq("blog_id", id).then((o) => o.count || 0) : r.data?.like_count || 0)),
-    c.from("blog_likes").select("blog_id").eq("blog_id", id).eq("user_id", user.id).maybeSingle(),
-  ]).catch(() => [0, { data: null }]);
+  const [lc, mine] = await Promise.all([lcP, mineP]);
   return { ...data, nick: data.profiles?.nick || "(알 수 없음)", face: data.profiles?.face || null, nLikes: lc || 0, liked: !!mine };
 }
 // v310: 스크랩 (블로그 글 · 게시판 글) — 내 스크랩은 나만, 글쓴이는 누가 했는지 이름만
@@ -1479,6 +1515,7 @@ export async function myFollowers() {
 // ---------- 회원이 고친 책 제목·시리즈 (같은 ISBN을 찍는 다른 회원에게도) ----------
 export async function bookFix(isbn) {
   if (!user || !/^\d{13}$/.test(isbn || "")) return null;
+  try { return (await bookInfo(isbn)).fix || null; } catch { /* 따로 물어요 */ }
   const c = await client();
   const { data, error } = await c.from("book_fixes").select("title, series").eq("isbn", isbn).maybeSingle();
   if (error) throw error;
@@ -1488,6 +1525,7 @@ export async function fixBookTitle(isbn, title, series) {
   if (!user || !/^\d{13}$/.test(isbn || "") || !title) return;
   const c = await client();
   const { error } = await c.rpc("fix_book_title", { p_isbn: isbn, p_title: title.slice(0, 200), p_series: (series || "").slice(0, 100) });
+  bookInfoForget(isbn);
   if (error) throw error;
 }
 
