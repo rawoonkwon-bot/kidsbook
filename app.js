@@ -5326,6 +5326,11 @@ const imgOk = (u) => new Promise((res) => {
   im.onerror = () => { clearTimeout(t); res(false); };
   im.src = u;
 });
+// v350: 지난번 홈을 먼저 보여 준 뒤 새 것이 오면 다시 그려요 (sync.homeBundle이 알려 줘요)
+window.addEventListener("kbc:home", () => {
+  for (const k of Object.keys(h5Cache)) delete h5Cache[k];
+  renderHomeFeed(); renderNn(true); renderShort(true);
+});
 async function renderHomeFeed() {
   try {
     const f = await sync.homeFeed(10, 60, 1);
@@ -7144,12 +7149,15 @@ function saveAlRead() {
   const arr = [...alRead];
   localStorage.setItem(readKey(), JSON.stringify(arr)); sync.markAlertRead(arr);
 }
+let alAt = 0; // v350: 마지막으로 알림을 확인한 때
 async function checkAlerts() {
   $("bellBtn").hidden = !sync.myId();
   if (!sync.myId()) return;
+  alAt = Date.now();
   try {
-    sync.myFollowers().then((ids) => { followers = new Set(ids); }).catch(() => {});
-    const [list, srv, srvRead] = await Promise.all([sync.myAlerts(Date.now() - 30 * 864e5), sync.alertSeen().catch(() => 0), sync.alertRead().catch(() => [])]);
+    // v350: 알림 · 본 때 · 읽음 · 이웃 — 요청 4개를 하나로
+    const { list, seen: srv, read: srvRead, followers: fl } = await sync.alertsBundle(Date.now() - 30 * 864e5);
+    followers = new Set(fl);
     alerts = alGroup(list.filter((x) => x.src !== "arty")); // v244: AR 🙏 알림은 안 보여요
     // 다른 기기(휴대폰·컴퓨터)에서 이미 봤으면 여기서도 본 것으로
     alSeen = Math.max(Number(localStorage.getItem(seenKey()) || 0), srv);
@@ -7247,8 +7255,9 @@ $("alList").addEventListener("click", async (e) => {
   else if (src === "rcmt") { const [owner, recId] = ref.split("/"); openRc(owner, recId, b.querySelector("small")?.textContent.match(/「(.+)」/)?.[1] || ""); }
   else openPost(ref);
 });
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkAlerts(); });
-setInterval(() => { if (document.visibilityState === "visible") checkAlerts(); }, 3 * 60 * 1000);
+// v350: 알림은 5분마다 (전엔 3분) · 다른 앱에 1분 넘게 있다 돌아오면 바로 한 번
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - alAt > 60 * 1000) checkAlerts(); });
+setInterval(() => { if (document.visibilityState === "visible" && Date.now() - alAt > 4 * 60 * 1000) checkAlerts(); }, 5 * 60 * 1000);
 checkAlerts();
 
 // 기록 화면에서 아이 바꾸기: 그 아이 책장 기준으로 다시 열어요 (이미 읽던 책이면 이어서)
@@ -8552,6 +8561,7 @@ async function bnLoad(announce = false) {
   try {
     const r = await sync.myBananas(6); // v326: 최근 몇 개만 if (!r) return;
     const prev = BN.total; BN.total = Number(r.total) || 0; BN.items = r.items || [];
+    try { localStorage.setItem("kbc:bn:" + (sync.myId() || ""), String(BN.total)); } catch {} // v350: 다음에 열 때 먼저 보여 줄 숫자
     bnPaint();
     if ($("bnSheet")?.open) bnSheetPaint();
     if (announce && prev != null && BN.total > prev) {
@@ -8574,12 +8584,18 @@ function bnOpen() {
   }
   bnSheetPaint(); d.showModal(); bnLoad();
 }
+// v350: 서버가 붐빌 때를 생각해 바나나는 뒤로 미뤄 세요 — 앱 연 뒤 8초, 저장 직후(bnSoon), 바나나 창 열 때,
+//        5분 넘게 다른 앱에 있다 돌아왔을 때만 (2분마다 세던 것은 없앴어요)
 (function bnStart() {
   if (!AUTH.user && BN.tries++ < 20) { setTimeout(bnStart, 1500); bnPaint(); return; }
-  bnLoad(); sarDots();
+  try { const v = localStorage.getItem("kbc:bn:" + (sync.myId() || "")); if (v != null && BN.total == null) { BN.total = Number(v) || 0; bnPaint(); } } catch {} // 지난번 숫자 먼저
+  setTimeout(() => bnLoad(), 8000); setTimeout(sarDots, 3000);
 })();
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { bnLoad(true); sarDots(); } });
-setInterval(() => { if (document.visibilityState === "visible") bnLoad(true); }, 120000);
+let bnHidAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") { bnHidAt = Date.now(); return; }
+  if (bnHidAt && Date.now() - bnHidAt > 5 * 60 * 1000) { bnLoad(true); sarDots(); }
+});
 
 // 바나나 사랑방: 코너에 새 글이 올라오면 아이콘 오른쪽 위에 빨간 점 (눌러 보면 사라져요)
 const GB_LOGO = `<span class="gb-logo" role="img" aria-label="강변글방"></span>`;
