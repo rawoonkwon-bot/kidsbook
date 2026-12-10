@@ -1796,6 +1796,15 @@ function saveRecord() {
 $("rSave").type = "button";
 $("rSave").addEventListener("click", saveRecord);
 $("rSave2").addEventListener("click", saveRecord); // 맨 아래 기록하기 (내용을 다 적고 바로 누르게)
+// v355: 시간 칸 "+5분·+10분·+30분·+1시간" — 지금 적힌 시간에 더하고, 분이 60을 넘으면 시간으로 넘김
+const tPair = (h, m) => (parseInt($(h).value, 10) || 0) * 60 + (parseInt($(m).value, 10) || 0);
+const tSet = (h, m, t) => { $(h).value = Math.floor(t / 60) || ""; $(m).value = t % 60 || ""; };
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".t-add [data-add]"); if (!b) return;
+  e.preventDefault(); const w = b.parentElement;
+  tSet(w.dataset.h, w.dataset.m, Math.max(0, tPair(w.dataset.h, w.dataset.m)) + +b.dataset.add);
+});
+[["rHour", "rMin"], ["eHour", "eAmount"]].forEach(([h, m]) => $(m).addEventListener("change", () => { if ((parseInt($(m).value, 10) || 0) >= 60) tSet(h, m, tPair(h, m)); }));
 ["rFrom", "rTo", "rTotal", "rHour", "rMin"].forEach((id) => $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveRecord(); } }));
 $("recordPage").addEventListener("close", () => { rec = null; });
 
