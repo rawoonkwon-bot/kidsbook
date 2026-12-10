@@ -6075,7 +6075,15 @@ async function openMom(uid, go = null) {
   } catch { if (momNow?.uid === uid) $("momBlog").innerHTML = `<p class="muted bl-msg">불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>`; }
 }
 $("mClose").addEventListener("click", () => { $("momPage").close(); momNow = null; });
+// v348: 프로필 사진 — 저장된 크기(240px) 그대로 가운데에 살짝 띄워 보기 (바깥을 누르면 닫혀요)
+function avPop(src, nick) {
+  let d = $("avPop");
+  if (!d) { d = document.createElement("dialog"); d.id = "avPop"; d.className = "av-pop"; d.addEventListener("click", () => d.close()); document.body.append(d); }
+  d.innerHTML = `<img src="${esc(src)}" alt="">${nick ? `<b>${esc(nick)}</b>` : ""}`;
+  d.showModal();
+}
 async function blogAct(e, st, root) {
+  const avi = e.target.closest(".bl-head .av-ph img"); if (avi) { avPop(avi.src, st?.nick); return; } // v348: 프로필 사진 누르면 조금 크게
   const rxb = e.target.closest(".rx button"); if (rxb) { rxClick(rxb); return; }
   const b = e.target.closest("[data-act]"); if (!b) return;
   const a = b.dataset.act;
