@@ -5034,6 +5034,12 @@ function openWrite(p = null) {
     $("peCornerRow").hidden = !cs.length;
     $("peCorner").innerHTML = `<option value="">일반 글</option>` + cs.map((c) => `<option value="${c}">${CN_KO[c]} 코너 글</option>`).join("");
     $("peCorner").value = cur; wCornerPre = "";
+    const N = p?.topic?.news; // v352: 신문 코너 — 칼럼 / 어린이판 / 중고등판
+    $("peNwEd").value = N ? N.ed || "kid" : "";
+    $("peNwNo").value = N?.no || ""; $("peNwDay").value = N?.day || localDay();
+    $("peNwItems").value = (N?.items || []).map((x) => [x.k, x.t, x.q].filter(Boolean).join(" | ")).join("\n");
+    $("peNwLine").value = p?.topic?.line || "";
+    peNewsPaint();
   }
   if (p?.photos?.length) sync.photoUrls(p.photos).then((urls) => { const m = new Map(p.photos.map((pa, i) => [pa, urls[i]])); items.forEach((x) => { if (x.path) x.url = m.get(x.path) || ""; }); pRich.refresh(); });
   const bd = p?.board || board;
@@ -5139,6 +5145,14 @@ $("peSave").addEventListener("click", async () => {
     const goneDocs = (writing?.topic?.files || []).map((f) => f.path).filter((x) => x && !docs.some((d) => d.path === x));
     { const cn = $("peCornerRow").hidden ? writing?.topic?.corner || "" : $("peCorner").value; // v323: 코너 글 표시 · 의견 글 표시는 그대로
       if (cn) topic = { ...(topic || {}), corner: cn };
+      if (cn === "news" && !$("peNewsRow").hidden) { // v352: 신문 정보 · 칼럼 대표 한 줄
+        const ed = $("peNwEd").value;
+        if (ed) {
+          const items = $("peNwItems").value.split("\n").map((l) => l.split("|").map((x) => x.trim())).filter((a) => a[0] || a[1]).slice(0, 8)
+            .map(([k, t, q]) => ({ k: String(k || "").slice(0, 10), t: String(t || "").slice(0, 120), ...(q ? { q: q.slice(0, 120) } : {}) }));
+          topic = { ...(topic || {}), news: { ed, no: Math.max(0, parseInt($("peNwNo").value, 10) || 0), day: $("peNwDay").value || localDay(), items } };
+        } else { const ln = $("peNwLine").value.trim().slice(0, 80); if (ln) topic = { ...(topic || {}), line: ln }; }
+      } else if (cn === "news") { if (writing?.topic?.news) topic = { ...(topic || {}), news: writing.topic.news }; if (writing?.topic?.line) topic = { ...(topic || {}), line: writing.topic.line }; }
       if (writing?.topic?.corner_op) topic = { ...(topic || {}), corner_op: writing.topic.corner_op }; }
     const id = await sync.savePost({ id: writing?.id, board: bd, title, body, photos: paths, topic });
     // 관리자: 앱 켤 때 팝업으로 알리기 (체크를 바꿨을 때만)
@@ -7912,6 +7926,8 @@ async function openCorner(cn) {
   if (!list.length && !head) return false;
   cnNow = cn;
   $("cnTitle").innerHTML = cn === "gb" ? `${GB_LOGO}글방쪽지` : "📰 신문 읽어주는 엄마"; // v325: 강변글방 로고
+  $("cnNews").hidden = cn !== "news"; $("cnList").hidden = cn === "news"; $("cornerPage").classList.toggle("is-news", cn === "news"); // v352: 신문 코너는 세 탭
+  if (cn === "news") nwOpen(list);
   $("cnList").innerHTML = list.length ? list.map((p, i) => `<li><button type="button" class="pl-row" data-id="${p.id}"><span class="plr-t"><span class="cn-no">${list.length - i}</span>${esc(p.title)}${p.nComments ? ` <em>(${p.nComments})</em>` : ""}</span><span class="plr-w">${esc(p.nick)}</span><span class="plr-d">${ago(p.created_at)}</span></button></li>`).join("")
     : `<li class="muted">아직 코너 글이 없어요.${head ? " 첫 글을 올려 보세요!" : ""}</li>`;
   $("cnWrite").hidden = !head;
@@ -7939,6 +7955,203 @@ $("cnClose").addEventListener("click", () => $("cornerPage").close());
 $("cnList").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) openPost(b.dataset.id); });
 $("cnWrite").addEventListener("click", () => { wCornerPre = cnNow; openWrite(); });
 $("cnGuide").addEventListener("click", () => { if (cnNow === "gb") location.href = "/gb.html"; else openPost(CN_OP.news); });
+// ---------- v352: 신문 읽어주는 엄마 — 엄마 칼럼 · 같이 읽기 · 우리 집 도장 ----------
+// 신문 = 코너 글 topic.news {ed, no, day, items:[{k,t,q}]} + PDF · 칼럼 = topic.news 없는 코너 글(대표 한 줄 topic.line)
+// 같이 읽기 = news_reads(공개 이야기 · ♡) · 도장 = 포트폴리오 '신문' 칸 기록(아이별, 한 호에 한 번)
+const NW_SEC = { 경제: "#1F5C8A", 과학: "#2E7D6B", 사회: "#A0612A", 국제: "#2F5D3A", 문화: "#7A3E73" };
+const NW_ED = { kid: "어린이판", teen: "중고등판" };
+const NW_GOAL = 20, NW_ORD = ["첫째", "둘째", "셋째", "넷째", "다섯째"];
+const nw = { posts: [], tab: "", ed: "", at: {}, f: "", reads: {}, cnt: {}, kid: "" };
+const nwKids = () => kids.filter((k) => !k.adult);
+const nwTeen = (k) => { if (!k) return false; const i = gradeIdx(k); return i >= GRADES.indexOf("중1") && i < GRADES.indexOf("졸업"); };
+const nwLabel = (k) => { const i = nwKids().findIndex((x) => x.id === k.id); return [gradeOf(k), NW_ORD[i] || ""].filter(Boolean).join(" "); };
+const nwIssues = (ed) => nw.posts.filter((p) => p.topic?.news && (p.topic.news.ed || "kid") === ed);
+const nwCols = () => nw.posts.filter((p) => !p.topic?.news);
+const nwStamp = (postId, kid) => allJournal.find((j) => j.cat === "news" && j.news === postId && j.kid === kid);
+const nwDayTxt = (iso, ed) => { const d = new Date((iso || "") + "T00:00:00"); if (isNaN(d)) return ""; const m = d.getMonth() + 1, dd = d.getDate();
+  return ed === "teen" ? `${m}월 ${Math.ceil((dd + new Date(d.getFullYear(), d.getMonth(), 1).getDay()) / 7)}주` : `${m}월 ${dd}일 ${"일월화수목금토"[d.getDay()]}요일`; };
+const nwSeen = (k) => { try { return JSON.parse(localStorage.getItem("kbc_nw_" + k) || "[]"); } catch { return []; } };
+const nwMark = (k, id) => { try { const a = nwSeen(k); if (!a.includes(id)) localStorage.setItem("kbc_nw_" + k, JSON.stringify([...a, id].slice(-300))); } catch {} };
+function nwEnsureCat() { // 처음 도장 찍을 때 포트폴리오에 '신문' 칸을 만들어 둬요 (메모 앞)
+  if (catList.some((c) => c.key === "news")) return;
+  const at = catList.findIndex((c) => c.kind === "note");
+  catList.splice(at < 0 ? catList.length : at, 0, { key: "news", icon: "news", name: "신문", kind: "time" });
+  saveCats(); refreshCats();
+}
+function nwOpen(list) {
+  nw.posts = list;
+  const kk = nwKids();
+  if (!nw.kid || !kk.some((k) => k.id === nw.kid)) nw.kid = (kk.find((k) => k.id === activeKid) || kk[0])?.id || "";
+  if (!nw.ed) nw.ed = nwTeen(kk.find((k) => k.id === nw.kid)) && nwIssues("teen").length ? "teen" : "kid";
+  if (!nw.tab) nw.tab = "col";
+  nwPaint();
+  const ids = nw.posts.filter((p) => p.topic?.news).map((p) => p.id);
+  sync.newsReadCounts(ids).then((c) => { nw.cnt = c; nwPaint(); }).catch(() => {});
+}
+function nwTabs() {
+  const cols = nwCols(), lastCol = cols[0];
+  const colDot = lastCol && !nwSeen("col").includes(lastCol.id);
+  const today = nwIssues("kid")[0];
+  const readDot = today && today.topic.news.day === localDay() && !nwKids().some((k) => nwStamp(today.id, k.id)) && !nwSeen("iss").includes(today.id);
+  return `<div class="nw-tabs" role="tablist">${[["col", "엄마 칼럼", colDot], ["read", "같이 읽기", readDot], ["stamp", "우리 집 도장", false]]
+    .map(([k, t, d]) => `<button type="button" role="tab" data-nwtab="${k}" class="${nw.tab === k ? "on" : ""}${d ? " dot" : ""}" aria-selected="${nw.tab === k}">${t}</button>`).join("")}</div>`;
+}
+function nwPaint() {
+  const box = $("cnNews");
+  const body = nw.tab === "read" ? nwRead() : nw.tab === "stamp" ? nwStampTab() : nwColTab();
+  box.innerHTML = nwTabs() + body;
+  if (nw.tab === "read") nwLoadReads();
+}
+function nwColTab() {
+  const cols = nwCols();
+  if (!cols.length) return `<div class="nw-empty">아직 칼럼이 없어요. 곧 만나요!</div>`;
+  const [c, ...past] = cols, seen = nwSeen("col");
+  const head = `<div class="nw-card nw-col"><div class="nw-date">최신 · ${cols.length}편 · ${new Date(c.created_at).getMonth() + 1}월 ${new Date(c.created_at).getDate()}일</div>
+    <h3>${esc(c.title)}</h3><div class="nw-by">${esc(c.nick)} · 코너장</div>${c.topic?.line ? `<p class="nw-line">“${esc(c.topic.line)}”</p>` : ""}
+    <button type="button" class="nw-btn on" data-nwpost="${c.id}">칼럼 읽기</button></div>`;
+  const list = past.length ? `<h4 class="nw-hh">지난 칼럼</h4><div class="nw-list">${past.map((p, i) => `<button type="button" class="nw-li" data-nwpost="${p.id}"><span class="nw-no">${cols.length - 1 - i}편</span><span class="t">${esc(p.title)}</span><span class="c">${seen.includes(p.id) ? "✓" : ""}</span></button>`).join("")}</div>`
+    : `<h4 class="nw-hh">지난 칼럼</h4><div class="nw-list"><div class="nw-li muted"><span class="nw-no">2편</span><span class="t">곧 만나요</span></div></div>`;
+  return head + list;
+}
+function nwRead() {
+  const ed = nw.ed, iss = nwIssues(ed);
+  const pan = `<div class="nw-pan">${["kid", "teen"].map((e) => `<button type="button" data-nwed="${e}" class="${e === ed ? "on" : ""}">${NW_ED[e]}<small>${e === "kid" ? "매일" : "주 1회"}</small></button>`).join("")}</div>`;
+  if (!iss.length) return pan + (ed === "teen" ? `<div class="nw-card nw-soon"><div class="big">🗞️</div><b>중고등판은 곧 나와요</b><p>일주일에 한 번, 한 주의 큰 기사를<br>조금 더 깊게 읽어요</p></div><button type="button" class="nw-tip" data-nwed="kid">그동안은 <b>어린이판</b>을 형제가 같이 읽어도 좋아요 ›</button>`
+    : `<div class="nw-empty">아직 올라온 어린이판이 없어요.</div>`);
+  const at = Math.min(nw.at[ed] || 0, iss.length - 1), p = iss[at], N = p.topic.news;
+  const latest = at === 0, isToday = ed === "kid" ? N.day === localDay() : latest;
+  const pills = `<div class="nw-iss">${iss.slice(0, 30).map((x, i) => `<button type="button" data-nwat="${i}" class="${i === at ? "on" : ""}">${i === 0 ? (ed === "kid" ? (x.topic.news.day === localDay() ? "오늘 · " : "최신 · ") : "이번 주 · ") : ""}제${x.topic.news.no || iss.length - i}호</button>`).join("")}</div>`;
+  const f = (p.topic.files || []).find((x) => /\.pdf$/i.test(x.name || x.path));
+  const stamped = nwKids().length && nwKids().every((k) => nwStamp(p.id, k.id));
+  const homes = nw.cnt[p.id] || 0;
+  const card = `<div class="nw-card"><div class="nw-top"><span class="nw-date${latest ? "" : " old"}">${nwDayTxt(N.day, ed)}${latest ? "" : " · 지난 신문"}</span><b>${NW_ED[ed]} 제${N.no || iss.length - at}호</b></div>
+    <div class="nw-chips">${(N.items || []).map((it) => `<span><i style="background:${NW_SEC[it.k] || "#8A8A7A"}"></i>${esc(it.t)}</span>`).join("")}</div>
+    <div class="nw-btns">${f ? `<button type="button" class="nw-btn" data-nwpdf="${esc(f.path)}">PDF 보기</button>` : `<button type="button" class="nw-btn" data-nwpost="${p.id}">신문 글 보기</button>`}
+    <button type="button" class="nw-btn on" data-nwgo="${p.id}"${stamped ? " disabled" : ""}>${stamped ? "우리 집 다 읽었어요 ✓" : latest ? "우리도 같이 읽었어요" : "늦게라도 같이 읽었어요"}</button></div></div>
+    ${latest ? "" : `<p class="nw-past">지난 호도 읽으면 <b>읽은 날</b> 도장으로 찍혀요 · 신문 모으기 칸도 채워져요</p>`}`;
+  const secs = [...new Set((N.items || []).map((x) => x.k).filter(Boolean))];
+  const reads = nw.reads[p.id];
+  const by = (k) => (reads || []).filter((r) => r.line && (!k || (r.secs || []).includes(k)));
+  const flt = reads && by().length ? `<div class="nw-flt"><button type="button" data-nwf="" class="${!nw.f ? "on" : ""}">전체 ${by().length}</button>${secs.map((k) => by(k).length ? `<button type="button" data-nwf="${esc(k)}" class="${nw.f === k ? "on" : ""}">${esc(k)} ${by(k).length}</button>` : "").join("")}</div>` : "";
+  const shown = reads ? by(secs.includes(nw.f) ? nw.f : "").sort((a, b) => (b.mine - a.mine) || (b.nLikes - a.nLikes) || (Date.parse(b.created_at) - Date.parse(a.created_at))) : [];
+  const stories = !reads ? `<p class="muted nw-load">이야기 불러오는 중…</p>` : shown.length ? shown.map((r) => nwStory(r, N)).join("")
+    : `<div class="nw-empty nw-dash">아직 이야기가 없어요.<br><b>첫 번째로 식탁 한 줄을 남겨 주세요</b> 🟣<br><small>한 꼭지만 읽어도 좋아요</small></div>`;
+  const ttl = isToday ? (ed === "kid" ? "오늘 식탁 이야기" : "이번 주 식탁 이야기") : `제${N.no || iss.length - at}호 식탁 이야기`;
+  return pan + pills + card + `<h4 class="nw-hh">${ttl}<small>${homes}집</small></h4>` + flt + stories;
+}
+function nwStory(r, N) {
+  const k = (r.secs || [])[0], it = (N.items || []).find((x) => x.k === k);
+  const who = [...(r.kids || []).map((x) => x.label).filter(Boolean), ...(r.with_who || [])].join(" · ");
+  return `<div class="nw-st${r.mine ? " mine" : ""}"><div class="k"><i style="background:${NW_SEC[k] || "#8A8A7A"}"></i>${r.mine ? "우리 집" : esc([k, it?.t].filter(Boolean).join(" · "))}${r.mine ? `<span class="tag">${r.pub ? "" : "나만 보기 · "}${ago(r.created_at)}</span>` : ""}</div>
+    <q>${esc(r.line)}</q><div class="f"><span>${esc(who)}</span><button type="button" class="h${r.liked ? " on" : ""}" data-nwlike="${r.id}"${r.mine || !r.pub ? " disabled" : ""} aria-label="공감">${r.liked ? "♥" : "♡"} ${r.nLikes || 0}</button></div></div>`;
+}
+async function nwLoadReads(force) {
+  const iss = nwIssues(nw.ed); if (!iss.length) return;
+  const p = iss[Math.min(nw.at[nw.ed] || 0, iss.length - 1)];
+  if (nw.reads[p.id] && !force) return;
+  try { nw.reads[p.id] = await sync.newsReads(p.id); } catch { nw.reads[p.id] = []; }
+  if (nw.tab === "read" && $("cornerPage").open) nwPaint();
+}
+function nwStampTab() {
+  const kk = nwKids();
+  if (!kk.length) return `<div class="nw-empty">아이를 먼저 추가해 주세요. 도장은 아이마다 따로 모여요.</div>`;
+  const kid = kk.find((k) => k.id === nw.kid) || kk[0];
+  const ym = localDay().slice(0, 7), mon = +ym.slice(5);
+  const all = allJournal.filter((j) => j.cat === "news" && j.kid === kid.id).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  const month = all.filter((j) => String(j.day).startsWith(ym));
+  const tiles = Array.from({ length: NW_GOAL }, (_, i) => { const j = month[i]; if (!j) return `<i><em>${i + 1}</em></i>`;
+    return `<i class="on${j.text ? "" : " lt"}" style="--c:${NW_SEC[j.sec] || "#7A3E73"}">${j.ed === "teen" ? `<span class="j">중</span>` : ""}<em>${i + 1}</em></i>`; }).join("");
+  const days = new Set(month.map((j) => j.day)).size, mins = month.reduce((a, j) => a + (+j.minutes || 0), 0), lines = month.filter((j) => j.text).length;
+  const rec = all.slice(-10).reverse();
+  return `<div class="nw-kids">${kk.map((k) => `<button type="button" data-nwkid="${k.id}" class="${k.id === kid.id ? "on" : ""}">${esc(NW_ORD[kk.indexOf(k)] || k.nick)}${gradeOf(k) ? ` · ${gradeOf(k)}` : ""}</button>`).join("")}</div>
+    <div class="nw-card"><div class="nw-bh"><b>${esc(NW_ORD[kk.indexOf(kid)] || kid.nick)}가 ${mon}월에 모은 신문</b><span>${Math.min(month.length, NW_GOAL)} / ${NW_GOAL}장</span></div>
+    <div class="nw-tiles">${tiles}</div>
+    <div class="nw-lg"><span>윗줄 색 = 분야</span><span><i></i>한 줄 씀</span><span><i class="lt"></i>안 씀</span><span><b>중</b> 중고등판</span></div>
+    <div class="nw-stats"><div><b>${days}일</b><small>읽은 날</small></div><div><b>${mins}분</b><small>읽은 시간</small></div><div><b>${lines}줄</b><small>남긴 한 줄</small></div></div></div>
+    <h4 class="nw-hh">${esc(NW_ORD[kk.indexOf(kid)] || kid.nick)} 기록</h4>
+    <div class="nw-list">${rec.length ? rec.map((j) => `<div class="nw-li rec"><span class="d">${+j.day.slice(5, 7)}/${+j.day.slice(8)}</span><span class="t">${esc(j.what || "신문")}<small>${esc(j.with || "")}${j.text ? ` · <b>“${esc(j.text)}”</b>` : " · 한 줄 없음"}</small></span><span class="c">${j.minutes ? `${j.minutes}분` : ""}</span></div>`).join("")
+      : `<div class="nw-li muted"><span class="t">아직 도장이 없어요. 「같이 읽기」에서 첫 도장을 찍어 보세요</span></div>`}</div>`;
+}
+let nwGoPost = null;
+function nwSheetOpen(postId) {
+  const p = nw.posts.find((x) => x.id === postId); if (!p) return;
+  const kk = nwKids();
+  if (!kk.length) { toast("아이를 먼저 추가해 주세요. 도장은 아이마다 따로 모여요", 3000); return; }
+  nwGoPost = p; const N = p.topic.news;
+  $("nwShSub").textContent = `${NW_ED[N.ed || "kid"]} 제${N.no || ""}호 · ${nwDayTxt(N.day, N.ed)} — 한 꼭지만 읽어도 좋아요`;
+  $("nwShSecs").innerHTML = (N.items || []).map((it, i) => `<button type="button" data-k="${esc(it.k)}" data-i="${i}" class="${i === 0 ? "on" : ""}">${esc(it.k ? `${it.k} · ` : "")}${esc((it.t || "").slice(0, 14))}${(it.t || "").length > 14 ? "…" : ""}</button>`).join("");
+  $("nwShWho").innerHTML = kk.map((k) => { const done = nwStamp(p.id, k.id); return `<button type="button" data-kid="${k.id}" class="${!done ? "on" : "done"}"${done ? " disabled" : ""}>${esc(NW_ORD[kk.indexOf(k)])}${done ? " ✓" : ""}</button>`; }).join("")
+    + ["엄마", "아빠"].map((w) => `<button type="button" data-w="${w}">${w}</button>`).join("");
+  $("nwShLine").value = ""; $("nwShPriv").checked = false; $("nwShMin").value = "10";
+  nwHint(); $("nwSheet").showModal();
+}
+function nwHint() {
+  const b = $("nwShSecs").querySelector("button.on"), it = nwGoPost?.topic.news.items?.[+b?.dataset.i];
+  $("nwShHint").hidden = !it?.q; if (it?.q) $("nwShHint").innerHTML = `💡 <b>식탁 질문</b> ${esc(it.q)}`;
+}
+$("nwShSecs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; b.classList.toggle("on"); if (!$("nwShSecs").querySelector(".on")) b.classList.add("on"); nwHint(); });
+$("nwShWho").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) b.classList.toggle("on"); });
+$("nwShGo").addEventListener("click", async () => {
+  const p = nwGoPost; if (!p) return;
+  const N = p.topic.news, kk = nwKids();
+  const kidIds = [...$("nwShWho").querySelectorAll("button.on[data-kid]")].map((b) => b.dataset.kid).filter((id) => !nwStamp(p.id, id));
+  if (!kidIds.length) { toast("도장 받을 아이를 골라 주세요", 2500); return; }
+  const secs = [...$("nwShSecs").querySelectorAll("button.on")].map((b) => b.dataset.k).filter(Boolean);
+  const with_who = [...$("nwShWho").querySelectorAll("button.on[data-w]")].map((b) => b.dataset.w);
+  const line = $("nwShLine").value.trim().slice(0, 200), minutes = +$("nwShMin").value || null, pub = !$("nwShPriv").checked;
+  const ks = kidIds.map((id) => kk.find((k) => k.id === id)).filter(Boolean);
+  $("nwShGo").disabled = true;
+  try {
+    await sync.addNewsRead({ post_id: p.id, ed: N.ed || "kid", kids: ks.map((k) => ({ id: k.id, label: nwLabel(k) })), with_who, secs, line: line || null, minutes, pub, read_day: localDay() });
+  } catch { $("nwShGo").disabled = false; toast("올리지 못했어요. 인터넷 연결을 확인해 주세요", 3000); return; }
+  nwEnsureCat();
+  const day = localDay(), what = `${NW_ED[N.ed || "kid"]} 제${N.no || ""}호${secs.length ? ` · ${secs.join(", ")}` : ""}`;
+  for (const k of ks) {
+    const others = ks.filter((x) => x.id !== k.id).map((x) => NW_ORD[kk.indexOf(x)]);
+    const w = [...others, ...with_who];
+    allJournal.push({ id: uid(), day, cat: "news", kid: k.id, news: p.id, ed: N.ed || "kid", sec: secs[0] || "", what, with: w.length ? `${w.join("·")}와` : "혼자", minutes, text: line });
+  }
+  store.setItem(JOURNAL_KEY, JSON.stringify(allJournal)); viewJournal(); render();
+  $("nwShGo").disabled = false; $("nwSheet").close();
+  nw.cnt[p.id] = (nw.cnt[p.id] || 0) + (nw.reads[p.id]?.some((r) => r.mine) ? 0 : 1);
+  await nwLoadReads(true); nwPaint();
+  const n = allJournal.filter((j) => j.cat === "news" && j.kid === ks[0].id && String(j.day).startsWith(day.slice(0, 7))).length;
+  toast(`🟣 ${ks.map((k) => NW_ORD[kk.indexOf(k)]).join("·")} 도장 쾅! 이번 달 ${n}장째`, 3000);
+});
+async function nwPdf(path) {
+  const w = window.open("", "_blank");
+  try { const u = await sync.fileViewUrl(path); if (w) w.location.href = u; else location.href = u; }
+  catch { w?.close(); toast("PDF를 열지 못했어요. 인터넷 연결을 확인해 주세요", 3000); }
+}
+$("cnNews").addEventListener("click", async (e) => {
+  const t = e.target.closest("button"); if (!t || t.disabled) return;
+  const d = t.dataset;
+  if (d.nwtab) { nw.tab = d.nwtab; if (d.nwtab === "read") { const i = nwIssues("kid")[0]; if (i) nwMark("iss", i.id); } nwPaint(); return; }
+  if (d.nwed) { nw.ed = d.nwed; nw.f = ""; nwPaint(); return; }
+  if (d.nwat) { nw.at[nw.ed] = +d.nwat; nw.f = ""; nwPaint(); return; }
+  if (d.nwf !== undefined) { nw.f = d.nwf; nwPaint(); return; }
+  if (d.nwkid) { nw.kid = d.nwkid; nwPaint(); return; }
+  if (d.nwpost) { nwMark("col", d.nwpost); openPost(d.nwpost); return; }
+  if (d.nwpdf) { nwPdf(d.nwpdf); return; }
+  if (d.nwgo) { nwSheetOpen(d.nwgo); return; }
+  if (d.nwlike) {
+    const iss = nwIssues(nw.ed), p = iss[Math.min(nw.at[nw.ed] || 0, iss.length - 1)], r = nw.reads[p?.id]?.find((x) => x.id === d.nwlike); if (!r) return;
+    r.liked = !r.liked; r.nLikes = Math.max(0, (r.nLikes || 0) + (r.liked ? 1 : -1)); nwPaint();
+    try { await sync.likeNewsRead(r.id, r.liked); } catch { r.liked = !r.liked; r.nLikes += r.liked ? 1 : -1; nwPaint(); toast("공감하지 못했어요", 2000); }
+  }
+});
+function peNewsPaint() { // 글쓰기: 신문 코너 글이면 종류(칼럼/신문)와 신문 정보 칸
+  const on = !$("peCornerRow").hidden && $("peCorner").value === "news";
+  $("peNewsRow").hidden = !on;
+  const ed = $("peNwEd").value;
+  $("peNwIssue").hidden = !ed; $("peNwLineRow").hidden = !!ed;
+}
+$("peCorner").addEventListener("change", peNewsPaint);
+$("peNwEd").addEventListener("change", () => {
+  peNewsPaint();
+  const ed = $("peNwEd").value; if (!ed || $("peNwNo").value) return;
+  sync.listCornerPosts("news").then((l) => { const n = l.filter((p) => p.topic?.news && (p.topic.news.ed || "kid") === ed).reduce((a, p) => Math.max(a, +p.topic.news.no || 0), 0); if (!$("peNwNo").value) $("peNwNo").value = n + 1; }).catch(() => {});
+});
 // 연산 프린트 사용 (v278)
 let admWsDays = 7;
 async function paintAdmWs() {
@@ -8613,6 +8826,15 @@ async function sarDots() {
       row.querySelector(".sar-ic")?.classList.toggle("has-dot", t > seen || Date.now() - t < CN_DOT_KEEP); // v341: 새 글은 3일 동안 점 유지
       const fresh = Date.now() - t < CN_DOT_KEEP; row.classList.toggle("is-new", fresh); // v344: 새 글 3일 동안 줄을 분홍으로 + 새 글 제목
       const s = row.querySelector(".sar-soon"); if (s) s.textContent = fresh ? `NEW · ${l[0].title}` : `새 글 · ${new Date(t).getMonth() + 1}월 ${new Date(t).getDate()}일`;
+      const ni = cn === "news" ? lat.newsIssue : null; // v352: 오늘 어린이판이 나왔으면 「오늘의 신문 제N호」 (보라 글씨) · 우리 아이가 다 읽으면 「읽음 ✓」
+      row.classList.toggle("nw-today", !!(ni && ni.nw?.day === localDay()));
+      if (ni && ni.nw?.day === localDay() && s) {
+        const done = nwKids().length && nwKids().every((k) => nwStamp(ni.id, k.id));
+        s.textContent = done ? `제${ni.nw.no || ""}호 읽음 ✓` : `오늘의 신문 제${ni.nw.no || ""}호`;
+        row.classList.toggle("nw-done", !!done); row.classList.remove("is-new");
+        row.querySelector(".sar-ic")?.classList.toggle("has-dot", !done);
+        sync.newsReadCounts([ni.id]).then((c) => { const n = c[ni.id] || 0; const tt = row.querySelector(".sar-t"); if (tt && n) tt.innerHTML = `신문 읽어주는 엄마<small>오늘 ${n}집 같이 읽었어요</small>`; }).catch(() => {});
+      }
     } catch {}
   }
   paintCnNote();

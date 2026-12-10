@@ -1360,6 +1360,13 @@
       </div>
       <ul class="file-list" id="peFiles"></ul>
       <label class="pop-chk" id="peCornerRow" hidden>코너 글로 올리기 <select id="peCorner"></select> <small>(코너장만)</small></label>
+      <div class="pe-news" id="peNewsRow" hidden>
+        <label>종류 <select id="peNwEd"><option value="">엄마 칼럼</option><option value="kid">어린이판 신문</option><option value="teen">중고등판 신문</option></select></label>
+        <div class="pe-nw-issue" id="peNwIssue"><label>호수 <input type="number" id="peNwNo" min="1" max="9999" inputmode="numeric" placeholder="3" /></label><label>날짜 <input type="date" id="peNwDay" /></label>
+          <label class="pe-nw-items">꼭지 <small>한 줄에 하나 · 분야 | 제목 | 식탁 질문(없어도 돼요)</small><textarea id="peNwItems" rows="5" placeholder="경제 | 30분 만에 오는 ‘즉시 배송’ 장보기 | 30분 만에 오면 좋기만 할까?"></textarea></label>
+          <small class="muted">PDF는 위 📎 파일 붙이기로 하나만 붙여 주세요</small></div>
+        <label id="peNwLineRow">대표 한 줄 <small>(칼럼 카드에 보여요)</small><input type="text" id="peNwLine" maxlength="80" placeholder="처음엔 작게, 가볍게, 쉽게 시작해요" /></label>
+      </div>
       <label class="pop-chk" id="pePopRow" hidden><input type="checkbox" id="pePop" /> <span data-ico="bell"></span> 앱 켤 때 팝업으로 알리기 <small>(관리자만 · 공지로도 고정돼요)</small></label>
       <p class="file-note" id="peFileNote" hidden>직접 만든 자료만 올려 주세요. 문서 파일만, 하나에 10MB · 3개까지 붙일 수 있고 회원이면 누구나 내려받을 수 있어요.</p>
       <div class="field">
@@ -1652,10 +1659,30 @@
     <div class="page-in">
       <div class="page-top"><button type="button" class="x-btn" id="cnClose" aria-label="닫기">✕</button></div>
       <h2 class="page-title" id="cnTitle"></h2>
+      <div id="cnNews" hidden></div>
       <ul class="post-list pv-list" id="cnList"></ul>
       <button type="button" class="btn lime cn-write" id="cnWrite" hidden>✏️ 새 코너 글 쓰기</button>
       <button type="button" class="btn ghost" id="cnGuide"></button>
     </div>
+  </dialog>
+  <dialog id="nwSheet" class="nw-sheet">
+    <form method="dialog" class="nw-sh">
+      <div class="nw-grab"></div>
+      <h3>오늘 식탁에서 나온 말 한 줄</h3>
+      <p class="nw-sub" id="nwShSub"></p>
+      <p class="nw-lb">어떤 기사 읽었어요?</p>
+      <div class="nw-pills" id="nwShSecs"></div>
+      <p class="nw-lb">한 줄</p>
+      <textarea id="nwShLine" rows="2" maxlength="200" placeholder="식탁에서 나온 말을 그대로 적어 보세요"></textarea>
+      <p class="nw-hint" id="nwShHint" hidden></p>
+      <p class="nw-lb">누구랑</p>
+      <div class="nw-pills" id="nwShWho"></div>
+      <div class="nw-row"><label>읽은 시간 <select id="nwShMin"><option value="">안 적기</option><option>5</option><option selected>10</option><option>15</option><option>20</option><option>30</option></select>분</label></div>
+      <label class="nw-row nw-priv"><input type="checkbox" id="nwShPriv" /> 나만 보기 <small>끄면 다른 집도 볼 수 있어요 · 아이 이름은 안 보여요</small></label>
+      <button type="button" class="nw-go" id="nwShGo">올리고 도장 찍기</button>
+      <p class="nw-note">한 줄을 쓰면 도장이 진하게 찍혀요 · 안 써도 도장은 찍혀요</p>
+      <button type="submit" class="nw-cancel">닫기</button>
+    </form>
   </dialog>
   <dialog id="admUserPage" class="page">
     <div class="page-in">

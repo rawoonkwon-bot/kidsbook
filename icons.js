@@ -59,6 +59,7 @@ export const ICONS = {
   "movie": '<path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M8 4l0 16"/><path d="M16 4l0 16"/><path d="M4 8l4 0"/><path d="M4 16l4 0"/><path d="M4 12l16 0"/><path d="M16 8l4 0"/><path d="M16 16l4 0"/>',
   "ticket": '<path d="M15 5l0 2"/><path d="M15 11l0 2"/><path d="M15 17l0 2"/><path d="M5 5h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-3a2 2 0 0 0 0 -4v-3a2 2 0 0 1 2 -2"/>',
   "device-tv": '<path d="M3 9a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z"/><path d="M16 3l-4 4l-4 -4"/>',
+  "news": '<path d="M16 6h3a1 1 0 0 1 1 1v11a2 2 0 0 1 -4 0v-13a1 1 0 0 0 -1 -1h-10a1 1 0 0 0 -1 1v12a3 3 0 0 0 3 3h11"/><path d="M8 8l4 0"/><path d="M8 12l4 0"/><path d="M8 16l4 0"/>',
   "notebook": '<path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-11a1 1 0 0 1 -1 -1v-14a1 1 0 0 1 1 -1m3 0v18"/><path d="M13 8l2 0"/><path d="M13 12l2 0"/>',
   "message": '<path d="M8 9h8"/><path d="M8 13h6"/><path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12"/>',
   "heart": '<path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/>',
@@ -85,7 +86,7 @@ const FROM_EMOJI = { "📕": "book", "📖": "book", "📚": "book", "📘": "ab
   "🌏": "world", "🌍": "world", "🈶": "language", "🧘": "yoga", "🏃": "run", "💻": "code", "🗣️": "message", "🚲": "bike", "♟️": "chess", "🌱": "plant", "❤️": "heart", "🔒": "lock" };
 export const toIcon = (v) => (ICONS[v] ? v : FROM_EMOJI[v] || FROM_EMOJI[String(v || "").split(String.fromCharCode(0xFE0F)).join("")] || "star");
 // 백업 기록장(인터넷 없이 여는 파일)용 이모지
-export const ICON_EMOJI = { book: "📕", abc: "📘", headphones: "🎧", ear: "👂", pencil: "📝", "math-symbols": "➗", star: "⭐", music: "🎵", piano: "🎹",
+export const ICON_EMOJI = { news: "📰", book: "📕", abc: "📘", headphones: "🎧", ear: "👂", pencil: "📝", "math-symbols": "➗", star: "⭐", music: "🎵", piano: "🎹",
   "ball-football": "⚽", swimming: "🏊", palette: "🎨", puzzle: "🧩", microscope: "🔬", world: "🌏", language: "🈶", yoga: "🧘", run: "🏃", code: "💻",
   bike: "🚲", chess: "♟️", brush: "✏️", plant: "🌱", message: "🗣️", heart: "❤️", lock: "🔒" };
 // 새 카테고리에서 고를 수 있는 아이콘

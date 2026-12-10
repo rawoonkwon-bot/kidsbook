@@ -797,18 +797,57 @@ export async function loadCornerHeads() {
 // v351: 사랑방 빨간 점용 — 두 코너의 가장 새 글 제목·시각만 (요청 하나, 가볍게)
 export async function cornerLatest() {
   const c = await client();
-  const { data, error } = await c.from("posts").select("title, created_at, cn:topic->>corner").in("topic->>corner", ["gb", "news"]).order("created_at", { ascending: false }).limit(20);
+  const { data, error } = await c.from("posts").select("id, title, created_at, cn:topic->>corner, nw:topic->news").in("topic->>corner", ["gb", "news"]).order("created_at", { ascending: false }).limit(20);
   if (error) throw error;
   const out = {};
-  for (const p of data || []) if (!out[p.cn]) out[p.cn] = p;
+  for (const p of data || []) {
+    if (!out[p.cn]) out[p.cn] = p;
+    if (p.cn === "news" && p.nw && (p.nw.ed || "kid") === "kid" && !out.newsIssue) out.newsIssue = p; // v352: 홈 꼬리표용 가장 새 어린이판
+  }
   return out;
 }
 export async function listCornerPosts(corner) {
   const c = await client();
-  const { data, error } = await withLikes((lc) => c.from("posts").select(`id, title, views, created_at, user_id, profiles(nick), comments(count), ${lc}`)
+  const { data, error } = await withLikes((lc) => c.from("posts").select(`id, title, views, created_at, user_id, topic, profiles(nick), comments(count), ${lc}`)
     .eq("topic->>corner", corner).order("created_at", { ascending: false }).limit(100)); // v345: 조회 · 하트도 (관리자 코너 통계)
   if (error) throw error;
   return (data || []).map((p) => ({ ...p, nick: p.profiles?.nick || "(알 수 없음)", nComments: cnt(p.comments), nLikes: nLike(p) }));
+}
+// ---------- v352: 신문 읽어주는 엄마 — 같이 읽기 ----------
+// 신문 = 코너 글 topic.news {ed: kid|teen, no, day, items:[{k,t,q}]} + 붙인 PDF · 같이 읽은 기록 = news_reads
+export async function fileViewUrl(path) {
+  const c = await client();
+  const { data, error } = await c.storage.from(FILES).createSignedUrl(path, 600);
+  if (error) throw error;
+  return data.signedUrl;
+}
+export async function newsReads(postId) {
+  const c = await client();
+  const { data, error } = await c.from("news_reads").select("id, user_id, kids, with_who, secs, line, minutes, pub, read_day, created_at, news_read_likes(count)")
+    .eq("post_id", postId).order("created_at", { ascending: false }).limit(200);
+  if (error) throw error;
+  const ids = (data || []).map((r) => r.id);
+  let mine = new Set();
+  if (ids.length && user) { const { data: lk } = await c.from("news_read_likes").select("read_id").eq("user_id", user.id).in("read_id", ids); mine = new Set((lk || []).map((x) => x.read_id)); }
+  return (data || []).map((r) => ({ ...r, nLikes: cnt(r.news_read_likes), liked: mine.has(r.id), mine: r.user_id === user?.id }));
+}
+export async function newsReadCounts(postIds) {
+  if (!postIds.length) return {};
+  const c = await client();
+  const { data, error } = await c.rpc("news_read_counts", { post_ids: postIds });
+  if (error) throw error;
+  return Object.fromEntries((data || []).map((r) => [r.post_id, r.homes]));
+}
+export async function addNewsRead(r) {
+  const c = await client();
+  const { data, error } = await c.from("news_reads").insert({ ...r, user_id: user.id }).select("id").single();
+  if (error) throw error;
+  return data.id;
+}
+export async function likeNewsRead(id, on) {
+  const c = await client();
+  const { error } = on ? await c.from("news_read_likes").insert({ read_id: id, user_id: user.id }) : await c.from("news_read_likes").delete().eq("read_id", id).eq("user_id", user.id);
+  if (error && error.code !== "23505") throw error;
 }
 export async function getPost(id) {
   const c = await client();
