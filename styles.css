@@ -3671,3 +3671,17 @@ a.ulink:hover { text-decoration-color: currentColor; }
 }
 /* v337: 이웃 집 포트폴리오 — 아이 이름 단추와 달력 사이 띄우기 */
 .blog .browse + .port-wrap { margin-top: 14px; }
+/* v337: 게시판 글 보기의 파일 목록도 같은 분홍 상자 */
+#pFiles { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 8px; }
+#pFiles li { padding: 0; border: 1px solid #F3C6BF; background: #FCEBE8; border-radius: 999px; max-width: 100%; font-size: 13.5px; }
+#pFiles .file-dl { padding: 7px 14px; color: #8E3B30; border-radius: 999px; gap: 8px; }
+#pFiles .file-dl:active { background: #F8D3CE; }
+#pFiles .ico { width: 16px; height: 16px; color: #C2574B; }
+#pFiles b { font-weight: 600; }
+#pFiles small { margin-left: 4px; color: #A8665C; }
+@media (max-width: 899px) {
+  #pFiles li { width: 100%; border-radius: 12px; }
+  #pFiles .file-dl { border-radius: 12px; padding: 9px 12px; }
+  #pFiles small { margin-left: auto; }
+}
+#pFiles:empty { display: none; }
