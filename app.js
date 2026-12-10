@@ -7157,13 +7157,14 @@ const alDayTxt = (ref) => { const [, kid, d] = String(ref).split(":"); const kn 
 function alText(a) {
   if (AL_QUIET.has(a.src)) return `<span><b>${esc(a.nicks?.[0] || a.nick || "(알 수 없음)")}</b> 님${a.nicks?.length > 1 ? ` 외 ${a.nicks.length - 1}명` : ""}이 ${a.src === "lpost" ? "내 게시판 글" : a.src === "lblog" ? "내 블로그 글" : a.src === "lday" ? `${alDayTxt(a.ref)} 포트폴리오 기록` : "내 한줄평"}에 ♥를 눌렀어요</span>`;
   if (a.src === "join") return `<span>새 회원 <b>${esc(a.nick || "(별명 없음)")}</b> 님이 들어왔어요</span>`;
+  if (a.src === "nick") return `<span><b>${esc(a.nick || "(별명 없음)")}</b> 님이 별명을 변경했어요</span>`; // v346: 관리자만
   return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 ${a.src === "follow" ? "나를 이웃으로 추가했어요" : a.src === "arty" ? "내가 찾아 적은 AR에 🙏를" : a.src === "guest" ? (a.reply ? "방명록에 답글을" : "내 방명록에 글을") : a.src === "cheer" ? "책 기록에 응원을" : a.src === "rcmt" ? (a.reply ? "같이 댓글 단 기록에 댓글을" : "내 기록에 댓글을") : a.reply ? "내 댓글에 답글을" : `내 ${a.src === "blog" ? "블로그 글" : "글"}에 댓글을`} ${a.src === "follow" ? "" : a.src === "cheer" || a.src === "arty" ? "보냈어요" : "남겼어요"}</span>`;
 }
 function paintAlerts() {
   const nNew = alerts.filter(alNew).length;
   $("alAll").hidden = !nNew;
   $("alList").innerHTML = alerts.map((a) => `<li><button type="button" class="al-row${alNew(a) ? " new" : " read"}" data-src="${a.src}" data-ref="${esc(a.ref)}" data-k="${esc(alKey(a))}">
-      <span class="al-ic${AL_QUIET.has(a.src) ? " heart" : a.src === "join" ? " join" : ""}">${ico({ blog: "notebook", guest: "book", cheer: "thumb-up", rcmt: "message-circle", follow: "heart", arty: "thumb-up", lpost: "heart", lblog: "heart", lrec: "heart", lday: "heart", join: "user-plus" }[a.src] || "message-circle")}</span>
+      <span class="al-ic${AL_QUIET.has(a.src) ? " heart" : a.src === "join" || a.src === "nick" ? " join" : ""}">${ico({ blog: "notebook", guest: "book", cheer: "thumb-up", rcmt: "message-circle", follow: "heart", arty: "thumb-up", lpost: "heart", lblog: "heart", lrec: "heart", lday: "heart", join: "user-plus", nick: "pencil" }[a.src] || "message-circle")}</span>
       <span class="al-tx">${alText(a)}
         <small>${a.title ? `「${esc(a.title)}」 · ` : ""}${ago(a.created_at)}</small>${a.body ? `<em>${esc(a.body.length > 60 ? a.body.slice(0, 60) + "…" : a.body)}</em>` : ""}</span></button>${a.src === "follow" ? `<button type="button" class="al-fb${follows.has(a.ref) ? " on" : ""}" data-fb="${esc(a.ref)}" data-n="${esc(a.nick || "")}"${follows.has(a.ref) ? " disabled" : ""}>${follows.has(a.ref) ? "♥ 서로 이웃" : "＋ 서로 이웃 추가"}</button>` : ""}</li>`).join("")
     || `<li class="muted">최근 30일 동안 새 소식이 없어요</li>`;
@@ -7228,7 +7229,7 @@ $("alList").addEventListener("click", async (e) => {
   else if (src === "lpost") openPost(ref);
   else if (src === "lrec") { go("home"); openView(ref.replace(/^note:/, "")); }
   else if (src === "lday") { const [, kid, d] = ref.split(":"); if (kid && kid !== "-" && kid !== activeKid && kids.some((k) => k.id === kid)) setKid(kid); selDay = d; calYM = d.slice(0, 7); go("port"); renderCalendar(); }
-  else if (src === "join") openMom(ref);
+  else if (src === "join" || src === "nick") openMom(ref);
   else if (src === "guest") { // 내 방명록이면 내 것, 남의 방명록(내 글에 달린 답글)이면 그 집 것
     if (ref === sync.myId()) { go("blog"); renderMyBlog().then(() => myBlog && openGuest(myBlog)); }
     else loadBlog(ref).then((st) => openGuest(st)).catch(() => toast("불러오지 못했어요"));
@@ -7863,6 +7864,7 @@ async function paintAdmMenu() {
   const box = $("admMenu");
   try {
     const st = await sync.adminMenuStats(admMenuDays);
+    $("admMenuSum").textContent = `최근 ${admMenuDays}일 · 회원 ${st.users}명이 눌렀어요`; // v346: 접은 줄에 한 줄 요약
     const by = new Map(st.items.map((x) => [x.item, x])), max = Math.max(1, ...st.items.map((x) => x.n));
     const row = ([k, t]) => { const x = by.get(k) || { n: 0, u: 0 }; return `<tr class="${x.n ? "" : "z"}"><td>${t}</td><td class="mb"><i style="width:${(x.n / max) * 100}%"></i></td><td>${x.n}번</td><td>${x.u}명</td></tr>`; };
     box.innerHTML = `<div class="aw-days">${[7, 30].map((d) => `<button type="button" data-mnd="${d}" aria-pressed="${d === admMenuDays}">${d}일</button>`).join("")}<small>최근 ${admMenuDays}일 · 회원 <b>${st.users}명</b>이 눌렀어요</small></div>
