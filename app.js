@@ -7886,7 +7886,7 @@ async function openCorner(cn) {
   if (!list.length && !head) return false;
   cnNow = cn;
   $("cnTitle").innerHTML = cn === "gb" ? `${GB_LOGO}글방쪽지` : "📰 신문 읽어주는 엄마"; // v325: 강변글방 로고
-  $("cnList").innerHTML = list.length ? list.map((p, i) => `<li><button type="button" class="pl-row" data-id="${p.id}"><span class="plr-t"><span class="cn-no">${list.length - i}번</span>${esc(p.title)}${p.nComments ? ` <em>(${p.nComments})</em>` : ""}</span><span class="plr-w">${esc(p.nick)}</span><span class="plr-d">${ago(p.created_at)}</span></button></li>`).join("")
+  $("cnList").innerHTML = list.length ? list.map((p, i) => `<li><button type="button" class="pl-row" data-id="${p.id}"><span class="plr-t"><span class="cn-no">${list.length - i}</span>${esc(p.title)}${p.nComments ? ` <em>(${p.nComments})</em>` : ""}</span><span class="plr-w">${esc(p.nick)}</span><span class="plr-d">${ago(p.created_at)}</span></button></li>`).join("")
     : `<li class="muted">아직 코너 글이 없어요.${head ? " 첫 글을 올려 보세요!" : ""}</li>`;
   $("cnWrite").hidden = !head;
   $("cnGuide").textContent = cn === "gb" ? "글방쪽지 · 고전 탐험대 안내 보기 ›" : "신문 코너 의견 글 보기 ›";
@@ -8566,7 +8566,8 @@ async function sarDots() {
       const t = Date.parse(last); row.dataset.last = String(t);
       let seen = 0; try { seen = Number(localStorage.getItem("kbc_cn_" + cn)) || 0; } catch {}
       row.querySelector(".sar-ic")?.classList.toggle("has-dot", t > seen || Date.now() - t < CN_DOT_KEEP); // v341: 새 글은 3일 동안 점 유지
-      const s = row.querySelector(".sar-soon"); if (s) s.textContent = `새 글 · ${new Date(t).getMonth() + 1}월 ${new Date(t).getDate()}일`;
+      const fresh = Date.now() - t < CN_DOT_KEEP; row.classList.toggle("is-new", fresh); // v344: 새 글 3일 동안 줄을 분홍으로 + 새 글 제목
+      const s = row.querySelector(".sar-soon"); if (s) s.textContent = fresh ? `NEW · ${l[0].title}` : `새 글 · ${new Date(t).getMonth() + 1}월 ${new Date(t).getDate()}일`;
     } catch {}
   }
   paintCnNote();
