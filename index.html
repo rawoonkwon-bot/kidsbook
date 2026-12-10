@@ -447,6 +447,7 @@
       <div class="field" id="focusRow" hidden>
         <span><span id="timeIco" data-ico="ear"></span><span id="timeLabel">집중듣기 시간</span> <small id="timeOpt" hidden>(적고 싶을 때만)</small></span>
         <div class="min-row"><input id="rHour" type="number" inputmode="numeric" min="0" placeholder="0" aria-label="시간" /><span>시간</span><input id="rMin" type="number" inputmode="numeric" min="0" max="59" placeholder="0" aria-label="분" /><span>분</span></div>
+        <div class="t-add" data-h="rHour" data-m="rMin"><button type="button" data-add="5">+5분</button><button type="button" data-add="10">+10분</button><button type="button" data-add="30">+30분</button><button type="button" data-add="60">+1시간</button></div>
       </div>
       <button type="button" class="btn dark big r-save2" id="rSave2">기록하기</button>
       <p class="timing" id="rTiming"></p>
@@ -804,6 +805,7 @@
       <label class="field" id="eAmountWrap">
         <span id="eAmountLabel"></span>
         <div class="pages-row"><input id="eHour" type="number" inputmode="numeric" min="0" placeholder="0" aria-label="시간" /><span>시간</span><input id="eAmount" type="number" inputmode="numeric" min="0" max="59" placeholder="0" aria-label="분" /><span id="eUnit"></span></div>
+        <div class="t-add" data-h="eHour" data-m="eAmount"><button type="button" data-add="5">+5분</button><button type="button" data-add="10">+10분</button><button type="button" data-add="30">+30분</button><button type="button" data-add="60">+1시간</button></div>
       </label>
       <label class="field" id="eTextWrap">
         <span id="eTextLabel"></span>
