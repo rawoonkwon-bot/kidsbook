@@ -188,6 +188,7 @@
         <select id="bRows" class="bv-rows" aria-label="한 쪽에 보일 줄 수" hidden><option value="10">10줄 보기</option><option value="20">20줄 보기</option><option value="30">30줄 보기</option></select>
         <div class="sp-vt bv-vt" id="bvBar" role="group" aria-label="보기 방식"><button type="button" data-v="card"><span data-ico="layout-grid"></span>카드</button><button type="button" data-v="list"><span data-ico="list"></span>목록</button><button type="button" data-v="photo"><span data-ico="camera"></span>사진</button></div>
       </div>
+      <div class="cn-notes" id="bCnNote" hidden></div>
       <ul class="post-list" id="postList"></ul>
       <nav class="sp-pg b-pg" id="bPg" aria-label="쪽 넘기기"></nav>
     </section>
@@ -1648,7 +1649,7 @@
     <div class="page-in">
       <div class="page-top"><button type="button" class="x-btn" id="cnClose" aria-label="닫기">✕</button></div>
       <h2 class="page-title" id="cnTitle"></h2>
-      <button type="button" class="btn lime big" id="cnWrite" hidden>✏️ 새 코너 글 쓰기</button>
+      <button type="button" class="btn lime cn-write" id="cnWrite" hidden>✏️ 새 코너 글 쓰기</button>
       <ul class="post-list pv-list" id="cnList"></ul>
       <div class="adm-ws" id="cnStats" hidden></div>
       <button type="button" class="btn ghost" id="cnGuide"></button>
