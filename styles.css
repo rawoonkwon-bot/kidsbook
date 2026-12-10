@@ -3656,3 +3656,18 @@ a.ulink:hover { text-decoration-color: currentColor; }
 #vSessions li:not(.round-h):not(.vs-more):last-child { border-bottom: 0; }
 #vSessions li > b { margin-left: auto; font-weight: 600; }
 #vSessions .vs-pen { font-style: normal; font-size: 11px; opacity: .4; margin-left: 6px; }
+/* v337: 글에 붙은 파일 — BI 분홍 상자, 컴퓨터에서는 짧은 알약 · 본문과 간격 */
+.file-list.dl { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 8px; }
+.file-list.dl li { padding: 0; border: 1px solid #F3C6BF; background: #FCEBE8; border-radius: 999px; max-width: 100%; font-size: 13.5px; }
+.file-list.dl .file-dl { padding: 7px 14px; color: #8E3B30; border-radius: 999px; gap: 8px; }
+.file-list.dl .file-dl:active { background: #F8D3CE; }
+.file-list.dl .ico { width: 16px; height: 16px; color: #C2574B; }
+.file-list.dl b { font-weight: 600; }
+.file-list.dl small { margin-left: 4px; color: #A8665C; }
+@media (max-width: 899px) {
+  .file-list.dl li { width: 100%; border-radius: 12px; }
+  .file-list.dl .file-dl { border-radius: 12px; padding: 9px 12px; }
+  .file-list.dl small { margin-left: auto; }
+}
+/* v337: 이웃 집 포트폴리오 — 아이 이름 단추와 달력 사이 띄우기 */
+.blog .browse + .port-wrap { margin-top: 14px; }
