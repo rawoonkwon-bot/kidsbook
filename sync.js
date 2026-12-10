@@ -742,14 +742,14 @@ export async function listPosts(board) {
   const c = await client();
   const { data, error } = await withLikes((lc) => c.from("posts")
     .select(`id, board, title, body, photos, pinned, views, topic, created_at, user_id, profiles(nick, face), comments(count), ${lc}`)
-    .eq("board", board).order("pinned", { ascending: false }).order("created_at", { ascending: false }).limit(300));
+    .eq("board", board).is("topic->>corner", null).order("pinned", { ascending: false }).order("created_at", { ascending: false }).limit(300));
   if (error) throw error;
   return (data || []).map((p) => ({ ...p, nick: p.profiles?.nick || "(알 수 없음)", face: p.profiles?.face || null, nComments: cnt(p.comments), nLikes: nLike(p) }));
 }
 // 게시판마다 남이 올린 가장 최근 글의 시각 (새 글 표시용)
 export async function boardNews() {
   const c = await client();
-  const { data, error } = await c.from("posts").select("board, created_at, user_id").order("created_at", { ascending: false }).limit(40);
+  const { data, error } = await c.from("posts").select("board, created_at, user_id").is("topic->>corner", null).order("created_at", { ascending: false }).limit(40);
   if (error) throw error;
   const out = {};
   for (const p of data || []) if (p.user_id !== user?.id && !out[p.board]) out[p.board] = p.created_at;
@@ -900,7 +900,7 @@ export async function listPopular(n = 6) {
   const since = new Date(Date.now() - 14 * 86400000).toISOString();
   const { data, error } = await withLikes((lc) => c.from("posts")
     .select(`id, board, title, body, photos, topic, views, created_at, user_id, profiles(nick, face), comments(count), ${lc}`)
-    .gte("created_at", since).order("created_at", { ascending: false }).limit(200));
+    .gte("created_at", since).is("topic->>corner", null).order("created_at", { ascending: false }).limit(200));
   if (error) throw error;
   return (data || []).map((p) => ({ ...p, nick: p.profiles?.nick || "(알 수 없음)", face: p.profiles?.face || null, nComments: cnt(p.comments), nLikes: nLike(p) }))
     .map((p) => ({ ...p, score: p.nLikes * 3 + p.nComments * 2 + (p.views || 0) }))
@@ -912,7 +912,7 @@ export async function listNewPosts(n = 5) {
   const c = await client();
   const { data, error } = await withLikes((lc) => c.from("posts")
     .select(`id, board, title, created_at, user_id, profiles(nick, face), comments(count), ${lc}`)
-    .order("created_at", { ascending: false }).limit(n));
+    .is("topic->>corner", null).order("created_at", { ascending: false }).limit(n));
   if (error) throw error;
   return (data || []).map((p) => ({ ...p, nick: p.profiles?.nick || "(알 수 없음)", face: p.profiles?.face || null, nComments: cnt(p.comments), nLikes: nLike(p) }));
 }
