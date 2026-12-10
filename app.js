@@ -2279,9 +2279,10 @@ function fillView(r) {
   $("vSessH").textContent = isFo(r) ? "🎧 들은 기록" : "📖 읽은 기록"; VS_REC = r; vsFold(); // v330: 최근 3개만
   $("vActivity").hidden = isFo(r) || !(r.done && !(r.bonusRounds || []).includes(rounds));
   $("vScore").innerHTML = r.score ? `${starsHtml(r.score)} ${r.score}점` : "주지 않았어요";
-  $("vNote").textContent = r.note || "적지 않았어요";
+  $("vNote").textContent = r.note || ""; // v336: 책 전체 한줄평 (날마다 생각은 기록 줄 메모)
+  $("vNote").hidden = $("vNote").previousElementSibling.hidden = !r.note;
   $("vRates").hidden = !sync.myId();
-  if ($("vSeriesBox")._for !== r.id + "|" + (r.series || "")) { $("vSeriesBox")._for = r.id + "|" + (r.series || ""); paintSeries($("vSeriesBox"), r.series, r.isbn, r.title); }
+  $("vSeriesBox").hidden = true; // v336: 같은 시리즈는 책 페이지에서만 (기록 화면은 짧게)
   if (!$("vRates").hidden && $("vRates")._for !== r.id) { $("vRates")._for = r.id; $("vRates").innerHTML = `<small>읽은 친구들의 생각을 불러오는 중…</small>`; fillRates($("vRates"), r.isbn, r.title); }
   paintCheer(r);
   $("vCat").value = BOOK_CATS.includes(r.category) ? r.category : "";
@@ -8660,7 +8661,7 @@ function vsFold() {
   }
   fillPhotoRows(ol);
 }
-const vsMemo = (s) => (s.memo || s.photos?.length ? `<div class="vs-memo">${s.memo ? esc(s.memo) : ""}${s.photos?.length ? `<div class="ph-row" data-paths="${esc(s.photos.join("|"))}"></div>` : ""}</div>` : "");
+const vsMemo = (s) => (s.memo || s.photos?.length ? `<div class="vs-memo">${s.memo ? esc(s.memo) : ""}${s.photos?.length ? `<div class="ph-row" data-paths="${esc(s.photos.join("|"))}"></div>` : ""}</div>` : PEEK ? "" : `<i class="vs-pen" aria-hidden="true">✏️</i>`); // v336: 메모 없으면 연필 (눌러서 적기)
 
 // ---------- v331: 지난 기록에도 메모·사진 넣기 (책 정보의 기록 줄을 누르면) · 흘려듣기 등 메모에도 사진 ----------
 var VS = { r: null, s: null, items: [] };
@@ -8767,4 +8768,13 @@ function renderMonthTable() {
   const rowTot = `<tr class="mt-tot"><th>한 달 총 시간</th>${months.map((m) => cell(tot(m), mtHm(tot(m)))).join("")}<td class="avg">${used.length && allMin ? mtHm(allMin / used.length) : "·"}</td></tr>`;
   el.innerHTML = head + `<tbody>${rowDays}${rowsCat}${rowSum}${rowTot}</tbody>`;
   $("mtInfo").textContent = allMin ? "앱에 적은 시간만 모았어요 · 하루 평균 = 그 달 시간 ÷ 기록한 날 · 평균 칸은 기록이 있는 달끼리" : "아직 시간을 적은 기록이 없어요. 책 기록이나 포트폴리오에 읽은 시간을 적으면 여기에 모여요.";
+}
+
+// ---------- v336: 책 기록 보기 짧게 — 진도율 짧은 막대 + 우리 집 책장은 작은 단추로 한 줄에 ----------
+{
+  const lab = $("vHome").closest("label"), row = document.createElement("div");
+  row.className = "v-prow"; $("vProgress").before(row); row.append($("vProgress"), lab);
+  lab.title = "우리 집 책장에 있는 책";
+  lab.querySelector("span").firstChild.textContent = "우리 집 책";
+  $("vSessH").insertAdjacentHTML("afterend", `<small class="vs-hint" id="vsHint">줄을 누르면 그날 메모·사진을 적어요</small>`);
 }
