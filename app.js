@@ -1325,7 +1325,8 @@ document.addEventListener("click", async (e) => {
 // 책 수준 한 줄(렉사일·우리 단계): AR이 없는 성인책·고전 원서용. 나중에 빼려면 LV_LINE_ON = false
 const LV_LINE_ON = true;
 let LV = null, lvWait = null;
-const lvLoad = () => lvWait || (lvWait = import("./lv.js").then((m) => { LV = m.LV; }).catch(() => {}));
+// v339: lv.js에 더해 DB(book_lv)에 넣어 둔 수준 줄도 합침 — 매일 채우는 줄은 앱을 다시 올리지 않아도 보임
+const lvLoad = () => lvWait || (lvWait = Promise.all([import("./lv.js"), sync.lvExtra()]).then(([m, rows]) => { LV = m.LV; for (const r of rows || []) { if (!r?.k || !r.line) continue; const l = (LV[r.k] = LV[r.k] || []); if (!l.some(([a, t]) => a === (r.au || "") && t === r.line)) l.push([r.au || "", r.line]); } }).catch(() => {}));
 function lvLine(title, authors) {
   if (!LV || !title || isKoTitle(title)) return "";
   let au = (Array.isArray(authors) ? authors.join(" ") : authors || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();

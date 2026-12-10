@@ -533,6 +533,10 @@ export async function koMake(isbn, text) { // 돌려주는 것: { ko } 또는 { 
     return { ko: j.ko };
   } catch { return { err: "fail" }; }
 }
+// v339: DB에 넣어 둔 영어책 수준 줄 (book_lv). 못 읽으면 빈 목록
+export async function lvExtra() {
+  try { const c = await client(); const { data } = await withTimeout(c.from("book_lv").select("k,au,line").limit(5000), 5000); return data || []; } catch { return []; }
+}
 export async function bookAr(isbn) {
   if (!/^\d{13}$/.test(isbn || "")) return null;
   try { const c = await client(); const { data } = await c.from("book_ar").select("ar").eq("isbn", isbn).maybeSingle(); return data ? Number(data.ar) : null; } catch { return null; }
