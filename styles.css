@@ -3714,3 +3714,20 @@ a.ulink:hover { text-decoration-color: currentColor; }
 /* v343: 글 보기 — 글쓴이 줄과 본문 사이를 본문 3줄 정도 띄우기 (게시판 · 코너 글 / 블로그는 조금만) */
 #postView .post-meta { margin-bottom: 72px; }
 #blogView .post-meta { margin-bottom: 28px; }
+/* v344: 게시판 · 코너 글 모두 글쓴이 줄과 본문 사이 두 줄 정도 */
+#postView .post-meta { margin-bottom: 48px; }
+/* v344: 코너 화면(글방쪽지 · 신문 읽어주는 엄마)도 컴퓨터에서 글 보기와 같은 폭 */
+@media (min-width: 900px) { #cornerPage .page-in { max-width: 820px; } }
+/* v344: 코너 연재 번호를 동그라미로 */
+.cn-no { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; margin-right: 8px; border-radius: 999px; background: var(--forest); color: #fff; font-size: 12px; font-weight: 800; vertical-align: 1px; }
+/* v344: 바나나 사랑방 — 새 글 3일 동안 줄을 분홍으로, 꼬리표에 새 글 제목 */
+.sar-row.is-new { background: #FCEBE8; border-radius: 12px; padding-left: 8px; padding-right: 8px; border-top-color: transparent; }
+.sar-row.is-new + .sar-row { border-top-color: transparent; }
+.sar-row.is-new .sar-soon { background: #fff; color: #C2392B; font-weight: 800; max-width: 55%; overflow: hidden; text-overflow: ellipsis; border: 1px solid #F3C6BF; }
+/* v344: 회원 관리 — 컴퓨터에서는 넓게, 회원 목록은 두 줄로 */
+@media (min-width: 900px) {
+  #adminPage .page-in { max-width: 900px; }
+  #adminPage .adm-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #adminPage .adm-list > li:only-child { grid-column: 1 / -1; }
+  #adminPage .adm-list > li > .adm-row { height: 100%; }
+}
