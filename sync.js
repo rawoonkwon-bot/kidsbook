@@ -441,8 +441,7 @@ export async function setPublic(v) {
 // 공개한 다른 집들의 자녀 목록
 export async function listPublic() {
   const c = await client();
-  const { data, error } = await c.from("userdata").select("user_id, kids:data->kids, updated_at")
-    .eq("is_public", true).neq("user_id", user.id).order("updated_at", { ascending: false }).limit(80);
+  const { data, error } = await c.rpc("public_homes", { p_offset: 0, p_limit: 80 }); // v349: 기록 전체 대신 색인(rx_user)에서 아이 목록만
   if (error) throw error;
   return data || [];
 }
@@ -952,8 +951,7 @@ async function withProfiles(rows) {
 }
 export async function listMoms(offset = 0) {
   const c = await client();
-  const { data, error } = await c.from("userdata").select("user_id, kids:data->kids, updated_at")
-    .eq("is_public", true).neq("user_id", user.id).order("updated_at", { ascending: false }).range(offset, offset + PAGE - 1);
+  const { data, error } = await c.rpc("public_homes", { p_offset: offset, p_limit: PAGE }); // v349: 색인에서
   if (error) throw error;
   return { list: await withProfiles(data || []), more: (data || []).length === PAGE };
 }
@@ -965,7 +963,7 @@ export async function searchMoms(q) {
   const { data: ps, error } = await c.from("profiles").select("user_id").ilike("nick", `%${s}%`).neq("user_id", user.id).limit(40);
   if (error) throw error;
   if (!ps?.length) return [];
-  const { data, error: e2 } = await c.from("userdata").select("user_id, kids:data->kids, updated_at").eq("is_public", true).in("user_id", ps.map((p) => p.user_id));
+  const { data, error: e2 } = await c.rpc("public_homes_in", { p_uids: ps.map((p) => p.user_id) }); // v349: 색인에서
   if (e2) throw e2;
   return (await withProfiles(data || [])).slice(0, 20);
 }
