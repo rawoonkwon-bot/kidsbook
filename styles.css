@@ -3705,3 +3705,9 @@ a.ulink:hover { text-decoration-color: currentColor; }
 /* v341: 코너 화면 — '안내 보기'는 화면 맨 아래에 */
 #cornerPage .page-in { min-height: 100dvh; }
 #cornerPage #cnGuide { margin-top: auto; }
+/* v342: 코너 — 글 쓰기 단추 작게 · 연재 번호 · 게시판 맨 위 새 글 안내 */
+#cornerPage .cn-write { align-self: flex-start; padding: 8px 16px; font-size: 14px; }
+.cn-no { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 999px; background: var(--sage-l); color: var(--forest); font-size: 12px; font-weight: 800; vertical-align: 1px; }
+.cn-notes { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; }
+.cn-note { border: 1px solid #F3C6BF; background: #FCEBE8; color: #8E3B30; border-radius: 12px; padding: 9px 12px; font: inherit; font-size: 14px; font-weight: 700; text-align: left; cursor: pointer; }
+.cn-note small { font-weight: 500; color: #A8665C; margin-left: 4px; }
