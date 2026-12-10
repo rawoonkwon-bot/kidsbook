@@ -8603,10 +8603,11 @@ document.querySelectorAll('.sar-row[data-sar="gb"] .sar-ic').forEach((e) => { e.
 var CN_DOT_KEEP = 3 * 864e5; // 글방쪽지 · 신문 읽어주는 엄마: 새 글 빨간 점을 3일 동안 (눌러 봐도 남음)
 async function sarDots() {
   if (!AUTH.user || AUTH.offline) return;
+  let lat; try { lat = await sync.cornerLatest(); } catch { return; } // v351: 두 코너를 요청 하나로
   for (const cn of ["gb", "news"]) {
     const row = document.querySelector(`.sar-row[data-sar="${cn}"]`); if (!row) continue;
     try {
-      const l = await sync.listCornerPosts(cn); const last = l[0]?.created_at; if (!last) continue;
+      const l = lat[cn] ? [lat[cn]] : []; const last = l[0]?.created_at; if (!last) continue;
       const t = Date.parse(last); row.dataset.last = String(t);
       let seen = 0; try { seen = Number(localStorage.getItem("kbc_cn_" + cn)) || 0; } catch {}
       row.querySelector(".sar-ic")?.classList.toggle("has-dot", t > seen || Date.now() - t < CN_DOT_KEEP); // v341: 새 글은 3일 동안 점 유지
