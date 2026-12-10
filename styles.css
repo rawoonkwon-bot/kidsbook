@@ -3685,3 +3685,8 @@ a.ulink:hover { text-decoration-color: currentColor; }
   #pFiles small { margin-left: auto; }
 }
 #pFiles:empty { display: none; }
+/* v339: 컴퓨터 블로그 글쓰기 — 글이 길어도 도구 막대(사진·글감·꾸미기·파일·저장)가 위 제목줄 바로 아래에 붙어 있게 */
+@media (min-width: 1000px) {
+  #blogEdit .rt-box { overflow: visible; }
+  #blogEdit .be-dock { top: 68px; }
+}
