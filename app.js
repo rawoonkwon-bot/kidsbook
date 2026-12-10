@@ -4887,7 +4887,7 @@ function paintMeta() {
 }
 function paintPost() {
   const p = postNow, mine = p.user_id === sync.myId(), adm = sync.amAdmin();
-  $("pBoard").textContent = `${BOARDS[p.board] || ""}${p.pinned ? " · 공지" : ""}${p.topic?.corner ? ` · ${CN_KO[p.topic.corner]} 코너 글` : ""}`;
+  $("pBoard").textContent = p.topic?.corner ? `${CN_KO[p.topic.corner]} 코너 글` : `${BOARDS[p.board] || ""}${p.pinned ? " · 공지" : ""}`; // v343: 코너 글은 '자유 ·' 없이
   $("pTitle").textContent = p.title;
   paintMeta();
   $("pTopic").innerHTML = p.topic?.title ? topicCardHtml(p.topic) : "";
