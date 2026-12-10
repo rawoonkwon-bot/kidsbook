@@ -770,10 +770,10 @@ export async function loadCornerHeads() {
 }
 export async function listCornerPosts(corner) {
   const c = await client();
-  const { data, error } = await c.from("posts").select("id, title, created_at, user_id, profiles(nick), comments(count)")
-    .eq("topic->>corner", corner).order("created_at", { ascending: false }).limit(100);
+  const { data, error } = await withLikes((lc) => c.from("posts").select(`id, title, views, created_at, user_id, profiles(nick), comments(count), ${lc}`)
+    .eq("topic->>corner", corner).order("created_at", { ascending: false }).limit(100)); // v345: 조회 · 하트도 (관리자 코너 통계)
   if (error) throw error;
-  return (data || []).map((p) => ({ ...p, nick: p.profiles?.nick || "(알 수 없음)", nComments: cnt(p.comments) }));
+  return (data || []).map((p) => ({ ...p, nick: p.profiles?.nick || "(알 수 없음)", nComments: cnt(p.comments), nLikes: nLike(p) }));
 }
 export async function getPost(id) {
   const c = await client();
