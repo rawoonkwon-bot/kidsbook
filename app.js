@@ -5068,7 +5068,7 @@ for (const ev of ["mousedown", "pointerdown"]) { $("peBookAdd").addEventListener
 // 게시판도 글씨 크기·색 (블로그와 같은 방식)
 $("peFmt").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.s) pRich.style("s", b.dataset.s); else pRich.style("c", b.dataset.c);
+  if (b.dataset.u) pRich.style("u", fmtUnder($("peRich")) ? "0" : "1"); else if (b.dataset.s) pRich.style("s", b.dataset.s); else pRich.style("c", b.dataset.c);
 });
 $("peBookAdd").addEventListener("click", () => {
   if (pRich.books().length >= MAX_POST_BOOKS) { toast(`책은 ${MAX_POST_BOOKS}권까지 넣을 수 있어요`); return; }
@@ -6523,7 +6523,7 @@ const bBox = makeFileBox($("beFileAdd"), $("beFile"), $("beFiles"), $("beFileNot
 for (const id of ["bePhotoAdd", "beFmt", "beFmtBtn", "beDraft"]) { $(id).addEventListener("pointerdown", (e) => e.preventDefault()); $(id).addEventListener("mousedown", (e) => e.preventDefault()); }
 $("beFmt").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.s) bRich.style("s", b.dataset.s); else bRich.style("c", b.dataset.c);
+  if (b.dataset.u) bRich.style("u", fmtUnder($("beRich")) ? "0" : "1"); else if (b.dataset.s) bRich.style("s", b.dataset.s); else bRich.style("c", b.dataset.c);
 });
 $("beTags").addEventListener("click", (e) => { const b = e.target.closest("[data-rm]"); if (b) { bTags.splice(Number(b.dataset.rm), 1); paintBTags(); } });
 $("beTagIn").addEventListener("keydown", (e) => {
@@ -7897,7 +7897,9 @@ async function openCorner(cn) {
 async function paintCnStats(cn) {
   try {
     const st = (await sync.cornerSarStats(30)).filter((x) => x.item === "sar_" + cn);
-    $("cnStats").innerHTML = `<p class="aw-h">📊 코너 통계 · 최근 30일 <small>(코너장만 보여요)</small></p>` + st.map((x) => `<p class="muted">사랑방에서 ${x.n}번 눌렀어요 · 회원 ${x.u}명${x.guest ? ` · 손님 ${x.guest}번` : ""}</p>${x.who.length ? `<ol class="aw-l">${x.who.map((w) => `<li>${esc(w.nick)} <small>${w.n}번 · ${ago(w.last)}</small></li>`).join("")}</ol>` : ""}`).join("");
+    // v341: 접어서 — 한 줄 요약만 보이고 누르면 회원 목록
+    const x = st[0] || { n: 0, u: 0, guest: 0, who: [] };
+    $("cnStats").innerHTML = `<details class="cn-st"><summary><b>📊 코너 통계 · 최근 30일</b> <small>${x.n}번 · 회원 ${x.u}명${x.guest ? ` · 손님 ${x.guest}번` : ""} · 코너장만 보여요</small></summary>${x.who.length ? `<ol class="aw-l">${x.who.map((w) => `<li>${esc(w.nick)} <small>${w.n}번 · ${ago(w.last)}</small></li>`).join("")}</ol>` : `<p class="muted">아직 누른 회원이 없어요</p>`}</details>`;
   } catch { $("cnStats").hidden = true; }
 }
 $("cnClose").addEventListener("click", () => $("cornerPage").close());
@@ -8553,6 +8555,7 @@ setInterval(() => { if (document.visibilityState === "visible") bnLoad(true); },
 // 바나나 사랑방: 코너에 새 글이 올라오면 아이콘 오른쪽 위에 빨간 점 (눌러 보면 사라져요)
 const GB_LOGO = `<span class="gb-logo" role="img" aria-label="강변글방"></span>`;
 document.querySelectorAll('.sar-row[data-sar="gb"] .sar-ic').forEach((e) => { e.innerHTML = GB_LOGO; });
+var CN_DOT_KEEP = 3 * 864e5; // 글방쪽지 · 신문 읽어주는 엄마: 새 글 빨간 점을 3일 동안 (눌러 봐도 남음)
 async function sarDots() {
   if (!AUTH.user || AUTH.offline) return;
   for (const cn of ["gb", "news"]) {
@@ -8561,7 +8564,7 @@ async function sarDots() {
       const l = await sync.listCornerPosts(cn); const last = l[0]?.created_at; if (!last) continue;
       const t = Date.parse(last); row.dataset.last = String(t);
       let seen = 0; try { seen = Number(localStorage.getItem("kbc_cn_" + cn)) || 0; } catch {}
-      row.querySelector(".sar-ic")?.classList.toggle("has-dot", t > seen);
+      row.querySelector(".sar-ic")?.classList.toggle("has-dot", t > seen || Date.now() - t < CN_DOT_KEEP); // v341: 새 글은 3일 동안 점 유지
       const s = row.querySelector(".sar-soon"); if (s) s.textContent = `새 글 · ${new Date(t).getMonth() + 1}월 ${new Date(t).getDate()}일`;
     } catch {}
   }
@@ -8569,7 +8572,7 @@ async function sarDots() {
 document.addEventListener("click", (e) => {
   const r = e.target.closest?.(".sar-row[data-sar]"); if (!r || !r.dataset.last) return;
   try { localStorage.setItem("kbc_cn_" + r.dataset.sar, r.dataset.last); } catch {}
-  r.querySelector(".sar-ic")?.classList.remove("has-dot");
+  if (Date.now() - Number(r.dataset.last) >= CN_DOT_KEEP) r.querySelector(".sar-ic")?.classList.remove("has-dot");
 }, true);
 
 // ---------- v328: 책 기록에 한 줄 메모 · 사진 (한줄평과 따로, 그날 기록에 붙음) · 표지 사진 ----------
@@ -8778,4 +8781,11 @@ function renderMonthTable() {
   lab.title = "우리 집 책장에 있는 책";
   lab.querySelector("span").firstChild.textContent = "우리 집 책";
   $("vSessH").insertAdjacentHTML("afterend", `<small class="vs-hint" id="vsHint">줄을 누르면 그날 메모·사진을 적어요</small>`);
+}
+
+// ---------- v340: 글씨 꾸미기에 밑줄 (게시판 · 블로그 글쓰기) — 고른 글자가 이미 밑줄이면 빼고, 아니면 긋기 ----------
+function fmtUnder(root) {
+  const s = getSelection(); if (!s.rangeCount) return false;
+  const n = s.getRangeAt(0).startContainer, el = n.nodeType === 3 ? n.parentElement : n;
+  return !!el && root.contains(el) && !!el.closest(".fu-1");
 }
