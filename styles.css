@@ -3690,3 +3690,18 @@ a.ulink:hover { text-decoration-color: currentColor; }
   #blogEdit .rt-box { overflow: visible; }
   #blogEdit .be-dock { top: 68px; }
 }
+/* v340: 글씨 꾸미기 — 밑줄 */
+.fu-1 { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.rt-ud { display: inline-flex; background: var(--soft); border-radius: 999px; padding: 2px; }
+.rt-ud button { border: 0; background: transparent; color: var(--forest); font-weight: 800; font-size: 15px; padding: 3px 10px; border-radius: 999px; cursor: pointer; line-height: 1.2; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.rt-ud button:active { transform: scale(.9); }
+/* v340: 게시판 글쓰기도 글이 길어지면 도구 줄(사진·책·파일·꾸미기)이 위에 붙어 있게 (블로그와 같게) */
+#postEdit .rt-box { overflow: visible; }
+#postEdit .rt-bar { position: sticky; top: 68px; z-index: 5; background: var(--card); border-radius: 16px 16px 0 0; }
+/* v341: 코너 통계 접기 · 번호 줄 맞춤 */
+.cn-st summary { cursor: pointer; font-size: 15px; padding: 6px 0; }
+.cn-st summary small { display: block; margin: 2px 0 0 1.4em; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.cn-st ol.aw-l { padding-left: 2.4em; }
+/* v341: 코너 화면 — '안내 보기'는 화면 맨 아래에 */
+#cornerPage .page-in { min-height: 100dvh; }
+#cornerPage #cnGuide { margin-top: auto; }
