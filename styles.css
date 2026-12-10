@@ -3711,3 +3711,6 @@ a.ulink:hover { text-decoration-color: currentColor; }
 .cn-notes { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; }
 .cn-note { border: 1px solid #F3C6BF; background: #FCEBE8; color: #8E3B30; border-radius: 12px; padding: 9px 12px; font: inherit; font-size: 14px; font-weight: 700; text-align: left; cursor: pointer; }
 .cn-note small { font-weight: 500; color: #A8665C; margin-left: 4px; }
+/* v343: 글 보기 — 글쓴이 줄과 본문 사이를 본문 3줄 정도 띄우기 (게시판 · 코너 글 / 블로그는 조금만) */
+#postView .post-meta { margin-bottom: 72px; }
+#blogView .post-meta { margin-bottom: 28px; }
