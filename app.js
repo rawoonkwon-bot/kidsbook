@@ -3032,7 +3032,7 @@ async function uploadRich({ body, items }, folder, skip = false) {
   const out = body.split("\n").filter((l) => (l.trim() === MARK ? ok[k++] : true)).join("\n").trim();
   return { body: out, paths, failed: ok.filter((x) => !x).length };
 }
-// 사진 줄이기: 원본은 긴 쪽 1080px, 미리보기는 400px (WebP가 되면 WebP, 안 되면 JPG) — 같은 사진은 한 번만 줄임
+// 사진 줄이기: 원본은 긴 쪽 900px(v354, 전엔 1080), 미리보기는 400px (WebP가 되면 WebP, 안 되면 JPG) — 같은 사진은 한 번만 줄임
 const WEBP = (() => { try { const c = document.createElement("canvas"); c.width = c.height = 1; return c.toDataURL("image/webp").startsWith("data:image/webp"); } catch { return false; } })();
 const encode = (cv, q) => new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error("toBlob"))), WEBP ? "image/webp" : "image/jpeg", WEBP ? q : q + 0.04));
 function scaled(bmp, max) {
@@ -3048,7 +3048,7 @@ function prepPhoto(file, keep = false) {
   const job = (async () => {
     const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file));
     try {
-      const full = keep ? file : await encode(scaled(bmp, 1080), 0.8);
+      const full = keep ? file : await encode(scaled(bmp, 900), 0.76);
       const thumb = await encode(scaled(bmp, 400), 0.72).catch(() => null);
       return { full, thumb };
     } finally { bmp.close?.(); }
@@ -5565,7 +5565,24 @@ function paintSnFeed() {
     <button type="button" class="sn-mt" data-id="${esc(p.id)}">${ico("heart")}${p.n_likes || 0}${ico("message")}${p.n_comments || 0}</button></article>`).join("")
     : `<p class="muted sn-empty">아직 바나나그램이 없어요.</p>`;
   $("snNext").hidden = snEnd;
-  fillSnImgs($("snFeed"), true);
+  fillSnFeedImgs($("snFeed"));
+}
+// v354: 바나나그램 펼쳐 보기 — 미리보기(400px)로 먼저 다 띄우고, 화면에 보이는 사진만 원본으로 바꿈 (옆으로 넘긴 사진·아래 글은 그때)
+let snIo = null;
+async function fillSnFeedImgs(root) {
+  snIo?.disconnect(); snIo = null;
+  const els = [...root.querySelectorAll("img[data-sp]")]; if (!els.length) return;
+  const paths = els.map((e) => e.dataset.sp);
+  let th = []; try { th = await sync.thumbUrls(paths); } catch { /* 인터넷 없음 */ }
+  els.forEach((e, i) => { e.decoding = "async"; e.dataset.full = paths[i]; if (th[i]) e.src = th[i]; e.removeAttribute("data-sp"); });
+  if (!("IntersectionObserver" in window)) return;
+  const io = snIo = new IntersectionObserver(async (ents) => {
+    const vis = ents.filter((x) => x.isIntersecting).map((x) => x.target); if (!vis.length) return;
+    vis.forEach((v) => io.unobserve(v));
+    let u = []; try { u = await sync.photoUrls(vis.map((v) => v.dataset.full)); } catch { return; }
+    vis.forEach((v, i) => { v.removeAttribute("data-full"); if (!u[i] || v.src === u[i]) return; const im = new Image(); im.onload = () => { if (v.isConnected) v.src = u[i]; }; im.src = u[i]; });
+  }, { rootMargin: "150px" });
+  els.forEach((e) => io.observe(e));
 }
 async function loadSnFeed(more = false) {
   try {
