@@ -1625,6 +1625,8 @@
       <h3 class="adm-h">메뉴 사용 <small>회원들이 무엇을 눌렀나</small></h3>
       <div class="adm-ws adm-menu" id="admMenu"></div>
       <div class="adm-arq adm-ws" id="admWs" hidden></div>
+      <h3 class="adm-h">코너 통계 <small>최근 30일 · 코너에 들어온 회원</small></h3>
+      <div class="adm-ws adm-corner" id="admCorner"></div>
       <h3 class="adm-h">회원</h3>
       <div class="adm-arq adm-ws adm-kids" id="admKids" hidden></div>
       <input id="admQ" class="sub-input" type="search" placeholder="별명이나 이메일로 찾기" autocomplete="off" />
@@ -1649,9 +1651,8 @@
     <div class="page-in">
       <div class="page-top"><button type="button" class="x-btn" id="cnClose" aria-label="닫기">✕</button></div>
       <h2 class="page-title" id="cnTitle"></h2>
-      <button type="button" class="btn lime cn-write" id="cnWrite" hidden>✏️ 새 코너 글 쓰기</button>
       <ul class="post-list pv-list" id="cnList"></ul>
-      <div class="adm-ws" id="cnStats" hidden></div>
+      <button type="button" class="btn lime cn-write" id="cnWrite" hidden>✏️ 새 코너 글 쓰기</button>
       <button type="button" class="btn ghost" id="cnGuide"></button>
     </div>
   </dialog>
