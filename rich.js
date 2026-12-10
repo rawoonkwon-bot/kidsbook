@@ -17,11 +17,11 @@ export const folioHtml = (f, g = 0) => {
 export const bookCardHtml = (b, i, tag = "button") => `<${tag}${tag === "button" ? ' type="button"' : ""} class="bk-card" data-bk="${i}">${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy">` : `<span class="noimg"></span>`}<span><b>${esc(b.title)}</b>${b.by || b.pub ? `<small>${esc([b.by, b.pub].filter(Boolean).join(" · "))}</small>` : ""}</span></${tag}>`;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-// 글씨 꾸미기(블로그): 고른 글자를 "\uE000 s3c2 \uE001 글자 \uE002" 로 저장. 크기 s1(작게)/s3(크게), 색 c1~c4 만 허용
-const TOK = /\uE000(s[13])?(c[1-4])?\uE001([^\uE000-\uE002]*)\uE002/g;
-const stripTok = (t) => String(t || "").replace(TOK, "$3").replace(/[\uE000-\uE002]/g, "");
+// 글씨 꾸미기(블로그): 고른 글자를 "\uE000 s3c2u \uE001 글자 \uE002" 로 저장. 크기 s1(작게)/s3(크게), 색 c1~c4, 밑줄 u (v340) 만 허용
+const TOK = /\uE000(s[13])?(c[1-4])?(u)?\uE001([^\uE000-\uE002]*)\uE002/g;
+const stripTok = (t) => String(t || "").replace(TOK, "$4").replace(/[\uE000-\uE002]/g, "");
 // 이미 esc 된 글에서 꾸밈 표시만 정해진 span 으로 바꿈 (다른 html 은 들어갈 수 없음)
-const tokHtml = (h) => h.replace(TOK, (m, sz, c, t) => (sz || c ? `<span class="${[sz ? "fs-" + sz[1] : "", c ? "fc-" + c[1] : ""].filter(Boolean).join(" ")}">${t}</span>` : t)).replace(/[\uE000-\uE002]/g, "");
+const tokHtml = (h) => h.replace(TOK, (m, sz, c, u, t) => (sz || c || u ? `<span class="${[sz ? "fs-" + sz[1] : "", c ? "fc-" + c[1] : "", u ? "fu-1" : ""].filter(Boolean).join(" ")}">${t}</span>` : t)).replace(/[\uE000-\uE002]/g, "");
 
 // v287: 글 속 주소(https://…, www.…)를 눌러서 바로 가는 링크로. 이미 esc 된 글에 씀 (끝에 붙은 문장부호는 빼고)
 export const linkHtml = (h) => String(h).replace(/(\bhttps?:\/\/|\bwww\.)[^\s<>"]+?(?=(?:[.,!?;:)\]]|&quot;|&#39;|&lt;|&gt;)*(?:\s|$|<|&quot;|&#39;|&lt;|&gt;))/gi, (u) => {
@@ -311,9 +311,9 @@ export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => 
     changed();
     return skipped;
   }
-  // 글씨 꾸미기: kind "s"(1 작게·2 보통·3 크게) 또는 "c"(0 기본·1~4)
+  // 글씨 꾸미기: kind "s"(1 작게·2 보통·3 크게) · "c"(0 기본·1~4) · "u"(1 밑줄 · 0 밑줄 빼기)
   function style(kind, v) {
-    const cls = (kind === "s" ? "fs-" : "fc-") + v;
+    const cls = (kind === "s" ? "fs-" : kind === "u" ? "fu-" : "fc-") + v;
     const r = restore();
     const s = getSelection();
     if (r.collapsed) {
@@ -332,6 +332,16 @@ export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => 
       if (a > 0) n = n.splitText(a);
       const sp = document.createElement("span"); sp.className = cls; n.before(sp); sp.append(n); spans.push(sp);
     }
+    // 밑줄 빼기: 밑줄 친 칸 안에 있으면 그 칸을 앞·가운데·뒤로 나눠서 가운데만 밑줄을 뺌 (밑줄은 안쪽에서 지울 수 없어서)
+    if (kind === "u" && v === "0") for (const sp of spans) {
+      for (let anc = sp.parentElement?.closest(".fu-1"); anc && root.contains(anc); anc = sp.parentElement?.closest(".fu-1")) {
+        const r1 = document.createRange(); r1.setStart(anc, 0); r1.setEndBefore(sp); const pre = r1.extractContents();
+        const r2 = document.createRange(); r2.setStartAfter(sp); r2.setEnd(anc, anc.childNodes.length); const post = r2.extractContents();
+        const mid = anc.cloneNode(false); mid.classList.remove("fu-1"); mid.append(...anc.childNodes);
+        const a1 = anc.cloneNode(false); a1.append(pre); const a2 = anc.cloneNode(false); a2.append(post);
+        anc.replaceWith(...[a1, mid, a2].filter((x) => x === mid || x.textContent.replace(/\u200B/g, "").length));
+      }
+    }
     if (spans.length) { const c = document.createRange(); c.setStartBefore(spans[0]); c.setEndAfter(spans.at(-1)); s.removeAllRanges(); s.addRange(c); saved = c.cloneRange(); }
     onChange();
   }
@@ -341,7 +351,7 @@ export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => 
     const flush = () => { lines.push(cur); cur = []; just = true; };
     const styleOf = (el, st) => {
       const c = el.classList; const n = { ...st };
-      for (const k of c) { let m = /^fs-([123])$/.exec(k); if (m) n.s = m[1]; m = /^fc-([0-4])$/.exec(k); if (m) n.c = m[1]; }
+      for (const k of c) { let m = /^fs-([123])$/.exec(k); if (m) n.s = m[1]; m = /^fc-([0-4])$/.exec(k); if (m) n.c = m[1]; m = /^fu-([01])$/.exec(k); if (m) n.u = m[1]; }
       return n;
     };
     const walk = (node, st) => {
@@ -358,7 +368,7 @@ export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => 
     };
     walk(root, {});
     if (cur.length) flush();
-    const code = (st) => (st.s === "1" || st.s === "3" ? "s" + st.s : "") + (st.c && st.c !== "0" ? "c" + st.c : "");
+    const code = (st) => (st.s === "1" || st.s === "3" ? "s" + st.s : "") + (st.c && st.c !== "0" ? "c" + st.c : "") + (st.u === "1" ? "u" : "");
     const txt = lines.map((l) => {
       if (l === MARK || l === FMARK || l === BMARK) return l;
       const runs = [];
