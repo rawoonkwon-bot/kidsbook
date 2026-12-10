@@ -863,8 +863,40 @@ export async function bumpView(id) {
 }
 // 홈: 방금 올라온 한줄평 + 요즘 별 다섯 개 인기책 (공개 책장만)
 // v285: 요즘 별 다섯 개 인기책 — 한글책(ko=true) / 영어책(ko=false) 따로, 표지 있는 책만
+// ---------- v350: 홈 한 번에 (home_bundle) + 지난번 홈을 먼저 보여 주기 ----------
+// 한줄평 · 엄마책장 · 별 다섯 개 · 이웃 소식 · 바나나그램을 요청 하나로 받아요.
+// 기기에 지난번 홈을 기억해 두었다가 앱을 열면 그걸 바로 쓰고, 새 것이 오면 "kbc:home" 알림을 보내 다시 그려요.
+let hbD = null, hbAt = 0, hbP = null, hbStale = false, hbUid = null;
+const hbKey = () => "kbc:hb:" + (user?.id || "");
+function hbLocal() {
+  if (hbUid !== user?.id) { hbD = null; hbAt = 0; hbStale = false; hbUid = user?.id; } // 다른 계정이면 새로
+  if (hbD) return hbD;
+  try { const v = JSON.parse(localStorage.getItem(hbKey()) || "null"); if (v?.d) { hbD = v.d; hbAt = 0; hbStale = true; } } catch { /* 없어요 */ }
+  return hbD;
+}
+export function homeBundle(maxAge = 60000) {
+  if (!user) return Promise.resolve(null);
+  hbLocal();
+  if (hbD && !hbStale && Date.now() - hbAt < maxAge) return Promise.resolve(hbD);
+  if (hbP) return hbP;
+  hbP = client().then((c) => c.rpc("home_bundle")).then(({ data, error }) => {
+    if (error) throw error;
+    const again = hbStale || !!hbD; hbD = data; hbAt = Date.now(); hbStale = false;
+    try { localStorage.setItem(hbKey(), JSON.stringify({ d: data, at: hbAt })); } catch { /* 공간이 모자라면 기억만 못 해요 */ }
+    if (again) window.dispatchEvent(new Event("kbc:home")); // 먼저 보여 준 것을 새 것으로
+    return data;
+  }).finally(() => { hbP = null; });
+  return hbP;
+}
+// 홈 칸들이 부르는 곳: 지난번 것이 있으면 바로 주고(새 것은 뒤에서 받아 와요), 없으면 기다려요
+async function hbPart(k) {
+  const loc = hbLocal();
+  if (loc && (hbStale || Date.now() - hbAt >= 60000)) { homeBundle().catch(() => {}); return loc[k]; }
+  return (await homeBundle())?.[k];
+}
 export async function homeTop5(ko, days = 60, top = 12) {
   if (!user) return [];
+  if (days === 60 && top === 16) { try { return (await hbPart(ko ? "top_ko" : "top_en")) || []; } catch { /* 따로 받아요 */ } }
   const c = await client();
   const { data, error } = await c.rpc("home_top5", { p_days: days, p_ko: ko, p_top: top });
   if (error) throw error;
@@ -873,6 +905,7 @@ export async function homeTop5(ko, days = 60, top = 12) {
 // v295: 홈 「엄마책장」 — 공개한 집의 엄마(어른)가 읽은 책, 순위 없이 최근 순서
 export async function homeMoms(limit = 40) {
   if (!user) return [];
+  if (limit === 60) { try { return (await hbPart("moms")) || []; } catch { /* 따로 받아요 */ } }
   const c = await client();
   const { data, error } = await c.rpc("home_moms", { p_limit: limit });
   if (error) throw error;
@@ -880,6 +913,7 @@ export async function homeMoms(limit = 40) {
 }
 export async function homeFeed(notes = 3, days = 60, top = 8) {
   if (!user) return null;
+  if (notes === 10 && days === 60 && top === 1) { try { return await hbPart("feed"); } catch { /* 따로 받아요 */ } }
   const c = await client();
   const { data, error } = await c.rpc("home_feed", { p_notes: notes, p_days: days, p_top: top });
   if (error) throw error;
@@ -1071,6 +1105,7 @@ export async function myBananas(limit = 30) {
 }
 // 이웃 소식: 공개한 짧은 글 (사진 · 300자)
 export async function shortFeed(before = null, limit = 12) {
+  if (!before && limit === 20 && user) { try { return (await hbPart("sn")) || []; } catch { /* 따로 받아요 */ } }
   const c = await client();
   const { data, error } = await c.rpc("short_feed", { p_limit: limit, p_before: before });
   if (error) throw error;
@@ -1078,6 +1113,7 @@ export async function shortFeed(before = null, limit = 12) {
 }
 // v302: 홈 이웃 소식 — 내가 이웃으로 추가한 사람들의 최근 블로그 새 글 · 포트폴리오 업데이트 (나만 봄)
 export async function neighborNews(days = 7) {
+  if (days === 7 && user) { try { return (await hbPart("nn")) || []; } catch { /* 따로 받아요 */ } }
   const c = await client();
   const { data, error } = await c.rpc("neighbor_news", { p_days: days });
   if (error) throw error;
@@ -1297,7 +1333,31 @@ export const adminArResolve = (id, apply) => rpc("admin_ar_resolve", { p_id: id,
 export const wsLogAdd = (kind, step, n = 1) => rpc("ws_log_add", { p_kind: kind, p_step: step || "", p_n: n }).catch(() => {});
 export const adminWsStats = (days = 7) => rpc("admin_ws_stats", { p_days: days });
 // v287: 책 고르기 화면을 연 횟수 · 그 안에서 누른 목록 (관리자만 숫자를 봐요)
-export const pickLogAdd = (item) => rpc("pick_log_add", { p_item: item }).catch(() => {});
+// v350: 메뉴 누른 기록은 모아 두었다가 2분마다 · 앱을 내릴 때 한 번에 보내요 (서버 요청 줄이기)
+//        코너(sar_)는 코너 통계·이동 때문에 지금처럼 바로 보내요
+const pickQ = []; let pickT = 0;
+export function pickLogAdd(item) {
+  if (String(item).startsWith("sar_")) return rpc("pick_log_add", { p_item: item }).catch(() => {});
+  const now = Date.now();
+  if (pickQ.some((q) => q.item === item && now - q.at < 10000)) return Promise.resolve(); // 10초 안 같은 것은 한 번만
+  pickQ.push({ item, at: now });
+  if (pickQ.length >= 30) pickFlush(); else if (!pickT) pickT = setTimeout(pickFlush, 120000);
+  return Promise.resolve();
+}
+export function pickFlush() {
+  clearTimeout(pickT); pickT = 0;
+  if (!pickQ.length || !user) return;
+  const q = pickQ.splice(0), now = Date.now();
+  rpc("pick_log_add_many", { p_items: q.map((x) => x.item), p_ago: q.map((x) => Math.round((now - x.at) / 1000)) }).catch(() => {});
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") pickFlush(); });
+// v350: 알림 한 번에 — 알림 · 마지막으로 본 때 · 읽은 알림 · 나를 이웃으로 둔 사람
+export async function alertsBundle(since) {
+  const c = await client();
+  const { data, error } = await c.rpc("alerts_bundle", { since: new Date(since).toISOString() });
+  if (error) throw error;
+  return { list: data?.alerts || [], seen: data?.seen ? Date.parse(data.seen) : 0, read: Array.isArray(data?.read) ? data.read : [], followers: data?.followers || [] };
+}
 export const adminPickStats = (days = 7) => rpc("admin_pick_stats", { p_days: days });
 export const adminMenuStats = (days = 7) => rpc("admin_menu_stats", { p_days: days }); // v334: 메뉴 사용
 // v322: 바나나 사랑방 코너별 누른 기록 (관리자만)
@@ -1311,7 +1371,7 @@ export const isBanErr = (e) => /banned/.test(e?.message || "");
 export async function uploadAvatar(blob) {
   const c = await client();
   const path = `${user.id}/${Date.now()}.jpg`;
-  const { error } = await c.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+  const { error } = await c.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false }); // v350: 이름이 늘 새것이라 오래 기억해도 돼요
   if (error) throw error;
   // 예전 사진은 지움 (남아도 문제는 없음)
   try {
