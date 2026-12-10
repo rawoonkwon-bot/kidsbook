@@ -4776,6 +4776,7 @@ let bList = [], bPg = 1, bQ = "";
 const bNorm = (t) => String(t || "").toLowerCase().replace(/\s+/g, "");
 const bShown = () => { const q = bNorm(bQ); return q ? bList.filter((p) => bNorm(p.title + " " + plainText(p.body || "") + " " + p.nick).includes(q)) : bList; };
 async function renderBoard(force = false) {
+  paintCnNote();
   [...$("boardPick").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.b === board)));
   if (!AUTH.user || AUTH.offline) { $("postList").innerHTML = `<li class="muted">게시판은 인터넷에 연결돼 있을 때 볼 수 있어요.</li>`; $("bPg").innerHTML = ""; return; }
   if (!force && boardLoaded === board) return;
@@ -7885,7 +7886,7 @@ async function openCorner(cn) {
   if (!list.length && !head) return false;
   cnNow = cn;
   $("cnTitle").innerHTML = cn === "gb" ? `${GB_LOGO}글방쪽지` : "📰 신문 읽어주는 엄마"; // v325: 강변글방 로고
-  $("cnList").innerHTML = list.length ? list.map((p) => `<li><button type="button" class="pl-row" data-id="${p.id}"><span class="plr-t">${esc(p.title)}${p.nComments ? ` <em>(${p.nComments})</em>` : ""}</span><span class="plr-w">${esc(p.nick)}</span><span class="plr-d">${ago(p.created_at)}</span></button></li>`).join("")
+  $("cnList").innerHTML = list.length ? list.map((p, i) => `<li><button type="button" class="pl-row" data-id="${p.id}"><span class="plr-t"><span class="cn-no">${list.length - i}번</span>${esc(p.title)}${p.nComments ? ` <em>(${p.nComments})</em>` : ""}</span><span class="plr-w">${esc(p.nick)}</span><span class="plr-d">${ago(p.created_at)}</span></button></li>`).join("")
     : `<li class="muted">아직 코너 글이 없어요.${head ? " 첫 글을 올려 보세요!" : ""}</li>`;
   $("cnWrite").hidden = !head;
   $("cnGuide").textContent = cn === "gb" ? "글방쪽지 · 고전 탐험대 안내 보기 ›" : "신문 코너 의견 글 보기 ›";
@@ -8568,6 +8569,14 @@ async function sarDots() {
       const s = row.querySelector(".sar-soon"); if (s) s.textContent = `새 글 · ${new Date(t).getMonth() + 1}월 ${new Date(t).getDate()}일`;
     } catch {}
   }
+  paintCnNote();
+}
+// v342: 코너 글은 코너에만 — 대신 게시판 맨 위에 3일 동안 「새 글이 올라왔어요」 한 줄 (누르면 코너로)
+function paintCnNote() {
+  const box = $("bCnNote"); if (!box) return;
+  const ks = ["gb", "news"].map((cn) => [cn, Number(document.querySelector(`.sar-row[data-sar="${cn}"]`)?.dataset.last) || 0]).filter(([, t]) => t && Date.now() - t < CN_DOT_KEEP);
+  box.hidden = !ks.length;
+  box.innerHTML = ks.map(([cn, t]) => `<button type="button" class="cn-note" data-cn="${cn}">${cn === "gb" ? "📮 글방쪽지" : "📰 신문 읽어주는 엄마"} 새 글이 올라왔어요 <small>${new Date(t).getMonth() + 1}월 ${new Date(t).getDate()}일</small> ›</button>`).join("");
 }
 document.addEventListener("click", (e) => {
   const r = e.target.closest?.(".sar-row[data-sar]"); if (!r || !r.dataset.last) return;
@@ -8789,3 +8798,4 @@ function fmtUnder(root) {
   const n = s.getRangeAt(0).startContainer, el = n.nodeType === 3 ? n.parentElement : n;
   return !!el && root.contains(el) && !!el.closest(".fu-1");
 }
+$("bCnNote").addEventListener("click", (e) => { const b = e.target.closest("[data-cn]"); if (b) { sync.pickLogAdd("sar_" + b.dataset.cn); openCorner(b.dataset.cn); } });
