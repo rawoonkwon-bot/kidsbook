@@ -7818,7 +7818,13 @@ const DAY = 864e5;
 let admMembers = [], admSort = "act", admUser = null, admFilt = "";
 const maskEmail = (e) => String(e || "").replace(/^(.{1,3})[^@]*@.*$/, "$1…@…");
 const admDay = (t) => { if (!t) return "-"; const d = new Date(t); return `${d.getMonth() + 1}/${String(d.getDate()).padStart(2, "0")}`; };
-const agoText = (t) => { if (!t) return "기록 없음"; const n = Math.floor((Date.now() - Date.parse(t)) / DAY); return n <= 0 ? "오늘 기록" : n === 1 ? "어제 기록" : `${n}일 전`; };
+// v349: 마지막 활동 — 시각이 있으면 "방금 전 · 12분 전 · 3시간 전"까지 (서버에 이미 있는 기록만 써요)
+const agoText = (t) => {
+  if (!t) return "기록 없음";
+  const ms = Date.now() - Date.parse(t);
+  if (String(t).length > 10 && ms < DAY) { const m = Math.floor(ms / 60000); return m < 5 ? "방금 전" : m < 60 ? `${m}분 전` : `${Math.floor(m / 60)}시간 전`; }
+  const n = Math.floor(ms / DAY); return n <= 0 ? "오늘 기록" : n === 1 ? "어제 기록" : `${n}일 전`;
+};
 $("setAdmin").addEventListener("click", () => { $("settingsDialog").close(); openAdmin(); });
 async function openAdmin() {
   $("admList").innerHTML = `<li class="muted">불러오는 중…</li>`; $("admTiles").innerHTML = ""; $("admStore").innerHTML = ""; $("admMenu").innerHTML = `<p class="muted">불러오는 중…</p>`; $("admRep").hidden = true; $("admIsbn").hidden = true;
@@ -8385,7 +8391,12 @@ document.querySelectorAll(".sar-row").forEach((b) => b.addEventListener("click",
   if (b.dataset.sar === "gb") { location.href = "/gb.html"; return; } // v320: 글방쪽지 안내 화면
   toast("곧 열려요! 조금만 기다려 주세요 🙂", 3000);
 }));
-$("listsOpen").addEventListener("click", () => { $("listsPage").showModal(); $("listsPage").scrollTop = 0; sync.pickLogAdd("open"); });
+// v349: 서랍 빨간 점 — 서랍 안 목록(단추 id) 모음이 마지막으로 열어 본 때와 다르면 켜고, 열면 그 사람에게는 꺼져요
+const LISTS_KEY = "kbc:listsSeen";
+const listsSig = () => [...$("listsPage").querySelectorAll(".lp-row[id]")].map((b) => b.id).sort().join(",");
+const listsDot = () => { let seen = ""; try { seen = localStorage.getItem(LISTS_KEY) || ""; } catch {} $("listsDot").hidden = seen === listsSig(); };
+listsDot();
+$("listsOpen").addEventListener("click", () => { $("listsPage").showModal(); $("listsPage").scrollTop = 0; sync.pickLogAdd("open"); try { localStorage.setItem(LISTS_KEY, listsSig()); } catch {} listsDot(); });
 // v287: 책 고르기 안에서 어떤 목록을 눌렀는지 (관리 화면 통계용)
 const PICK_IDS = { tbOpen: "tb", snuOpen: "snu", ctCard: "ct", usOpen: "us", osOpen: "os", wsOpen: "ws" };
 $("listsPage").addEventListener("click", (e) => { const b = e.target.closest("[id]"); const k = b && PICK_IDS[b.id]; if (k) sync.pickLogAdd(k); }, true);
