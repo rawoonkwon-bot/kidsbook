@@ -4204,7 +4204,7 @@ function blogDocHtml(list, exportedAt, o = {}) {
 let pdfK = "port", pdfBlogs = null;
 async function pdfBlogList() {
   if (pdfBlogs) return pdfBlogs;
-  pdfBlogs = myBlog?.list || await sync.blogList(sync.myId());
+  pdfBlogs = await sync.blogList(sync.myId(), true); // v363: 목록은 앞부분만이라 본문 전체를 따로
   return pdfBlogs;
 }
 function pdfMonths() {
@@ -4368,7 +4368,7 @@ async function exportAll() {
   const d = backupData();
   let xl = null; try { if (allRecords.length) xl = await bookXlsx(); } catch { /* 엑셀 없이 */ }
   let blogs = null; // 블로그 글은 서버에 있어서 인터넷이 될 때만
-  if (sync.myId() && !AUTH.offline) { try { blogs = await sync.blogList(sync.myId()); } catch { blogs = null; } }
+  if (sync.myId() && !AUTH.offline) { try { blogs = await sync.blogList(sync.myId(), true); } catch { blogs = null; } }
   const json = JSON.stringify(d, null, 2);
   const readme = `바나나북코드 기록 파일 (${localDay()})\r\n\r\n` +
     (xl ? `1_책장_도서목록.xlsx : 책장에 있는 책을 엑셀로 정리했어요. 아이마다 시트 한 장, 마지막 시트에 합계가 있어요.\r\n` : "") +
@@ -4589,7 +4589,7 @@ $("jinFile").addEventListener("change", async () => {
   let bad = 0;
   try {
     const J = await import("./jinpdf.js"); await J.loadLib();
-    let mine = []; try { mine = await sync.blogList(sync.myId()); } catch { /* 겹침 확인만 못 함 */ }
+    let mine = []; try { mine = await sync.blogList(sync.myId(), true); } catch { /* 겹침 확인만 못 함 */ }
     const have = new Set(mine.map((b) => String(b.body || "").split("\n\n")[0]));
     for (let i = 0; i < files.length; i++) {
       jinPaint(`읽는 중… ${i + 1} / ${files.length}`);

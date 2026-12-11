@@ -1152,9 +1152,12 @@ export async function postsBy(uid) {
 // ---------- 엄마 블로그 ----------
 const BLOG_COLS = "id, title, body, photos, topic, tags, cat, is_public, views, created_at, updated_at, user_id, like_count, cmt_count"; // v279: 목록에 하트·댓글 수
 // 한 엄마의 블로그 글 (남의 블로그는 공개 글만 — 서버가 걸러 줌)
-export async function blogList(uid) {
+// v363: 목록은 본문 앞 300자만 (body_pv) — 글을 열 때 getBlog가 본문 전체를 받아요. full: 내보내기·가져오기처럼 본문 전체가 필요할 때
+export async function blogList(uid, full = false) {
   const c = await client();
-  const { data, error } = await c.from("blogs").select(BLOG_COLS).eq("user_id", uid).order("created_at", { ascending: false }).limit(300);
+  const q = (cols) => c.from("blogs").select(cols).eq("user_id", uid).order("created_at", { ascending: false }).limit(300);
+  let { data, error } = await q(full ? BLOG_COLS : BLOG_COLS.replace("body,", "body:body_pv,"));
+  if (error && !full) ({ data, error } = await q(BLOG_COLS)); // 서버에 body_pv가 없으면 예전처럼
   if (error) throw error;
   return data || [];
 }

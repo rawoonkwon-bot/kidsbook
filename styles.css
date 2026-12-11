@@ -548,9 +548,9 @@ dialog { background: var(--bg); }
 .roi.hit { border-color: var(--sage); }
 .logo { width: 34px; height: 34px; display: block; }
 
-.welcome { position: fixed; inset: 0; z-index: 900; background: #F3EFE6; display: flex; align-items: center; justify-content: center; transition: opacity .4s ease; }
+.welcome { position: fixed; inset: 0; z-index: 900; background: #F3EFE6; display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; transition: opacity .4s ease; } /* v363: 화면이 낮으면(앱 안 브라우저) 스크롤 */
 .welcome.out { opacity: 0; pointer-events: none; }
-.welcome-in { width: min(320px, 86vw); text-align: center; animation: welcomeUp .6s ease both; }
+.welcome-in { width: min(320px, 86vw); margin: auto 0; padding: 20px 0; text-align: center; animation: welcomeUp .6s ease both; }
 .welcome-faces { width: 100%; height: auto; display: block; }
 .welcome h2 { font-size: 26px; color: #1F3D27; margin: 18px 0 6px; }
 .welcome p { font-size: 14px; color: #4A5A4C; margin: 0 0 22px; }
