@@ -3919,3 +3919,14 @@ dialog.av-pop::backdrop { background: rgba(30, 36, 32, .45); }
 .n-merge small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
 .n-merge .go { margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .n-merge .ic { font-size: 20px; }
+/* v360: 코너 글 예약 올리기 */
+.pe-sch { margin: 6px 0 8px; padding: 10px 12px; border-radius: 12px; background: #FFF6DA; font-size: 14px; display: flex; flex-direction: column; gap: 8px; }
+.pe-sch[hidden], .pe-sch [hidden] { display: none !important; }
+.pe-sch label { font-weight: 700; color: #6A5A30; }
+.pe-sch small { display: block; font-weight: 500; color: #8A7A50; margin: 2px 0 0 22px; }
+.pe-sch input[type=datetime-local] { font: inherit; padding: 7px 9px; border: 1px solid #E6D49A; border-radius: 8px; background: #fff; }
+.sch-tag { display: inline-block; margin-right: 6px; font-size: 11.5px; font-weight: 800; color: #8A5A00; background: #FFF0C2; border-radius: 99px; padding: 1px 8px; vertical-align: 1px; }
+.nw-sch { background: #FFF6DA; border-radius: 14px; padding: 10px 14px 4px; margin-bottom: 14px; font-size: 13px; color: #6A5A30; }
+.nw-sch small { color: #8A7A50; }
+.nw-sch .nw-li { border-top: 1px solid #F1E3B0; }
+.pv-sch { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: #FFF6DA; color: #6A5A30; font-size: 13px; font-weight: 700; }

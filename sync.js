@@ -829,7 +829,7 @@ export async function loadCornerHeads() {
 // v351: 사랑방 빨간 점용 — 두 코너의 가장 새 글 제목·시각만 (요청 하나, 가볍게)
 export async function cornerLatest() {
   const c = await client();
-  const { data, error } = await c.from("posts").select("id, title, created_at, cn:topic->>corner, nw:topic->news").in("topic->>corner", cnInfo.map((x) => x.key)).order("created_at", { ascending: false }).limit(40);
+  const { data, error } = await c.from("posts").select("id, title, created_at, cn:topic->>corner, nw:topic->news").in("topic->>corner", cnInfo.map((x) => x.key)).lte("created_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(40); // v360: 예약 글은 공개 뒤에
   if (error) throw error;
   const out = {};
   for (const p of data || []) {
@@ -840,7 +840,7 @@ export async function cornerLatest() {
 }
 export async function listCornerPosts(corner) {
   const c = await client();
-  const { data, error } = await withLikes((lc) => c.from("posts").select(`id, title, views, created_at, user_id, topic, profiles(nick), comments(count), ${lc}`)
+  const { data, error } = await withLikes((lc) => c.from("posts").select(`id, title, views, created_at, publish_at, user_id, topic, profiles(nick), comments(count), ${lc}`)
     .eq("topic->>corner", corner).order("created_at", { ascending: false }).limit(100)); // v345: 조회 · 하트도 (관리자 코너 통계)
   if (error) throw error;
   return (data || []).map((p) => ({ ...p, nick: p.profiles?.nick || "(알 수 없음)", nComments: cnt(p.comments), nLikes: nLike(p) }));
@@ -884,7 +884,7 @@ export async function likeNewsRead(id, on) {
 export async function getPost(id) {
   const c = await client();
   const [{ data: post, error }, { data: comments }, { data: mine }] = await Promise.all([
-    withLikes((lc) => c.from("posts").select(`id, board, title, body, photos, pinned, popup, views, topic, created_at, updated_at, user_id, profiles(nick, face), ${lc}`).eq("id", id).maybeSingle()),
+    withLikes((lc) => c.from("posts").select(`id, board, title, body, photos, pinned, popup, views, topic, created_at, publish_at, updated_at, user_id, profiles(nick, face), ${lc}`).eq("id", id).maybeSingle()),
     c.from("comments").select("id, parent_id, body, created_at, edited_at, user_id, profiles(nick, face)").eq("post_id", id).order("created_at"),
     c.from("likes").select("post_id").eq("post_id", id).eq("user_id", user.id).maybeSingle(),
   ]);
@@ -893,14 +893,15 @@ export async function getPost(id) {
   return { ...post, nick: post.profiles?.nick || "(알 수 없음)", face: post.profiles?.face || null, nLikes: nLike(post), liked: !!mine,
     comments: (comments || []).map((x) => ({ ...x, nick: x.profiles?.nick || "(알 수 없음)", face: x.profiles?.face || null })) };
 }
-export async function savePost({ id, board, title, body, photos, topic = null }) {
+export async function savePost({ id, board, title, body, photos, topic = null, publish }) {
   const c = await client();
+  const pa = publish === undefined ? {} : { publish_at: publish }; // v360: 코너 글 예약 올리기 (null = 지금 올리기)
   if (id) {
-    const { error } = await c.from("posts").update({ board, title, body, photos, topic }).eq("id", id);
+    const { error } = await c.from("posts").update({ board, title, body, photos, topic, ...pa }).eq("id", id);
     if (error) throw error;
     return id;
   }
-  const { data, error } = await c.from("posts").insert({ board, title, body, photos, topic }).select("id").single();
+  const { data, error } = await c.from("posts").insert({ board, title, body, photos, topic, ...pa }).select("id").single();
   if (error) throw error;
   return data.id;
 }

@@ -4910,7 +4910,7 @@ async function openPost(id) {
 }
 function paintMeta() {
   const p = postNow;
-  $("pMeta").innerHTML = `<button type="button" class="nick-link" data-u="${esc(p.user_id)}">${avatar(p.nick, p.face, "av xs")}${esc(p.nick)}</button>${cBadge(p.user_id)} · ${ago(p.created_at)}${p.updated_at && Date.parse(p.updated_at) - Date.parse(p.created_at) > 60000 ? " · 고침" : ""} · 조회 ${p.views || 0}`;
+  $("pMeta").innerHTML = `<button type="button" class="nick-link" data-u="${esc(p.user_id)}">${avatar(p.nick, p.face, "av xs")}${esc(p.nick)}</button>${cBadge(p.user_id)} · ${Date.parse(p.created_at) > Date.now() ? nwSchTag(p).replace(/<[^>]+>/g, "") : ago(p.created_at)}${p.updated_at && Date.parse(p.updated_at) - Date.parse(p.created_at) > 60000 ? " · 고침" : ""} · 조회 ${p.views || 0}`;
 }
 function paintPost() {
   const p = postNow, mine = p.user_id === sync.myId(), adm = sync.amAdmin();
@@ -5067,12 +5067,19 @@ function openWrite(p = null) {
     $("peNwItems").value = (N?.items || []).map((x) => [x.k, x.t, x.q].filter(Boolean).join(" | ")).join("\n");
     $("peNwLine").value = p?.topic?.line || "";
     peNewsPaint();
+    // v360: 예약 올리기 — 새 코너 글, 또는 아직 공개 전인 예약 글만
+    const sch = p && Date.parse(p.created_at) > Date.now();
+    wSchOk = !p || sch;
+    $("peSch").checked = !!sch;
+    const t = sch ? new Date(p.created_at) : (() => { const d = new Date(Date.now() + 864e5); d.setHours(7, 0, 0, 0); return d; })();
+    $("peSchAt").value = new Date(t.getTime() - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+    peSchPaint();
   }
   if (p?.photos?.length) sync.photoUrls(p.photos).then((urls) => { const m = new Map(p.photos.map((pa, i) => [pa, urls[i]])); items.forEach((x) => { if (x.path) x.url = m.get(x.path) || ""; }); pRich.refresh(); });
   const bd = p?.board || board;
   [...$("peBoard").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.b === bd)));
   $("peTitle").value = p?.title || "";
-  $("peSave").textContent = p ? "고치기" : "올리기";
+  $("peSave").textContent = p ? "고치기" : "올리기"; peSchPaint(); // v360: 예약 글이면 「예약 고치기」
   paintWPhotos();
   wFiles = (p?.topic?.files || []).map((f) => ({ ...f })); paintWFiles();
   if (wTopic?.url) URL.revokeObjectURL(wTopic.url);
@@ -5181,7 +5188,13 @@ $("peSave").addEventListener("click", async () => {
         } else { const ln = $("peNwLine").value.trim().slice(0, 80); if (ln) topic = { ...(topic || {}), line: ln }; }
       } else if (cn === "news") { if (writing?.topic?.news) topic = { ...(topic || {}), news: writing.topic.news }; if (writing?.topic?.line) topic = { ...(topic || {}), line: writing.topic.line }; }
       if (writing?.topic?.corner_op) topic = { ...(topic || {}), corner_op: writing.topic.corner_op }; }
-    const id = await sync.savePost({ id: writing?.id, board: bd, title, body, photos: paths, topic });
+    let publish; // v360: 예약 — 켜면 그 시각, 예약 글에서 끄면 지금 올리기
+    if (!$("peSchRow").hidden) {
+      if ($("peSch").checked) { const t = new Date($("peSchAt").value); if (isNaN(t) || t.getTime() < Date.now() + 120000) { throw Object.assign(new Error("예약 시간은 지금보다 2분 뒤 이후로 골라 주세요"), { sch: 1 }); } publish = t.toISOString(); }
+      else if (writing) publish = null;
+    }
+    const id = await sync.savePost({ id: writing?.id, board: bd, title, body, photos: paths, topic, publish });
+    if (publish) toast(`⏰ ${new Date(publish).getMonth() + 1}/${new Date(publish).getDate()} ${String(new Date(publish).getHours()).padStart(2, "0")}:${String(new Date(publish).getMinutes()).padStart(2, "0")}에 올라가요`, 3500);
     // 관리자: 앱 켤 때 팝업으로 알리기 (체크를 바꿨을 때만)
     if (sync.amAdmin() && $("pePop").checked !== !!writing?.popup) { try { await sync.setPopup(id, $("pePop").checked); } catch { toast("팝업은 켜지 못했어요. 글을 열어 종 단추를 눌러 주세요", 3500); } }
     if (goneDocs.length) sync.deleteFiles(goneDocs);
@@ -5195,7 +5208,7 @@ $("peSave").addEventListener("click", async () => {
     if ($("cornerPage").open) openCorner(cnNow);
     board = bd; boardLoaded = ""; renderBoard(true);
     openPost(id);
-  } catch (e) { toast(sync.isBanErr(e) ? BAN_MSG : "올리지 못했어요. 인터넷 연결을 확인해 주세요", 3500); }
+  } catch (e) { toast(sync.isBanErr(e) ? BAN_MSG : e?.sch ? e.message : "올리지 못했어요. 인터넷 연결을 확인해 주세요", 3500); }
   $("peSave").disabled = false;
 });
 
@@ -7985,6 +7998,8 @@ document.addEventListener("click", (e) => {
 }, true);
 // v323: 코너 화면 — 코너 글 목록 · 코너장은 글쓰기와 통계
 let cnNow = "";
+const nwSchTag = (p) => { const t = Date.parse(p.created_at); if (!(t > Date.now())) return ""; const d = new Date(t); // v360: 예약 글 (글쓴이·관리자만 보여요)
+  return `<span class="sch-tag">⏰ ${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")} 예약</span>`; };
 async function openCorner(cn) {
   const head = sync.amAdmin() || sync.myCorners().includes(cn);
   let list = [];
@@ -7996,7 +8011,7 @@ async function openCorner(cn) {
   $("cnIntro").textContent = old ? "" : info?.intro || ""; $("cnIntro").hidden = !$("cnIntro").textContent;
   $("cnNews").hidden = cn !== "news"; $("cnList").hidden = cn === "news"; $("cornerPage").classList.toggle("is-news", cn === "news"); // v352: 신문 코너는 세 탭
   if (cn === "news") nwOpen(list);
-  $("cnList").innerHTML = list.length ? list.map((p, i) => `<li><button type="button" class="pl-row" data-id="${p.id}"><span class="plr-t"><span class="cn-no">${list.length - i}</span>${esc(p.title)}${p.nComments ? ` <em>(${p.nComments})</em>` : ""}</span><span class="plr-w">${esc(p.nick)}</span><span class="plr-d">${ago(p.created_at)}</span></button></li>`).join("")
+  $("cnList").innerHTML = list.length ? list.map((p, i) => `<li><button type="button" class="pl-row" data-id="${p.id}"><span class="plr-t"><span class="cn-no">${list.length - i}</span>${nwSchTag(p)}${esc(p.title)}${p.nComments ? ` <em>(${p.nComments})</em>` : ""}</span><span class="plr-w">${esc(p.nick)}</span><span class="plr-d">${Date.parse(p.created_at) > Date.now() ? "예약" : ago(p.created_at)}</span></button></li>`).join("")
     : `<li class="muted">아직 코너 글이 없어요.${head ? " 첫 글을 올려 보세요!" : ""}</li>`;
   $("cnWrite").hidden = !head;
   $("cnGuide").textContent = cn === "gb" ? "글방쪽지 · 고전 탐험대 안내 보기 ›" : "신문 코너 의견 글 보기 ›"; $("cnGuide").hidden = !old;
@@ -8081,7 +8096,8 @@ function nwEnsureCat() { // 처음 도장 찍을 때 포트폴리오에 '신문'
   saveCats(); refreshCats();
 }
 function nwOpen(list) {
-  nw.posts = list;
+  nw.sch = list.filter((p) => Date.parse(p.created_at) > Date.now()); // v360: 예약 글은 탭에서 빼고 위에 따로
+  nw.posts = list.filter((p) => !(Date.parse(p.created_at) > Date.now()));
   const kk = nwKids();
   if (!nw.kid || !kk.some((k) => k.id === nw.kid)) nw.kid = (kk.find((k) => k.id === activeKid) || kk[0])?.id || "";
   if (!nw.ed) nw.ed = nwTeen(kk.find((k) => k.id === nw.kid)) && nwIssues("teen").length ? "teen" : "kid";
@@ -8095,16 +8111,18 @@ function nwTabs() {
   const colDot = lastCol && !nwSeen("col").includes(lastCol.id);
   const today = nwIssues("kid")[0];
   // v357: 오늘 신문을 아직 다 안 읽었거나(아이별 도장), 마지막으로 본 뒤 다른 집 이야기가 늘었으면 빨간 점
-  const readDot = !!today && nw.tab !== "read" && ((today.topic.news.day === localDay() && !nwKids().every((k) => nwStamp(today.id, k.id)))
-    || (nw.cnt[today.id] || 0) > nwHomesSeen(today.id));
+  // v360: 새 신문은 같이 읽기 탭을 한 번 열면 꺼지고, 그 뒤 다른 집 이야기가 늘면 다시 떠요 (도장과는 상관없음)
+  const readDot = !!today && nw.tab !== "read" && ((today.topic.news.day === localDay() && !nwSeen("iss").includes(today.id))
+    || (nwSeen("iss").includes(today.id) && (nw.cnt[today.id] || 0) > nwHomesSeen(today.id)));
   return `<div class="nw-tabs" role="tablist">${[["col", "엄마 칼럼", colDot], ["read", "같이 읽기", readDot], ["stamp", "우리 집 도장", false]]
     .map(([k, t, d]) => `<button type="button" role="tab" data-nwtab="${k}" class="${nw.tab === k ? "on" : ""}${d ? " dot" : ""}" aria-selected="${nw.tab === k}">${t}</button>`).join("")}</div>`;
 }
 function nwPaint() {
   const box = $("cnNews");
-  if (nw.tab === "read") { const t = nwIssues("kid")[0]; if (t && nw.cnt[t.id] != null) nwHomesMark(t.id, nw.cnt[t.id]); }
+  if (nw.tab === "read") { const t = nwIssues("kid")[0]; if (t) { nwMark("iss", t.id); if (nw.cnt[t.id] != null) nwHomesMark(t.id, nw.cnt[t.id]); } }
   const body = nw.tab === "read" ? nwRead() : nw.tab === "stamp" ? nwStampTab() : nwColTab();
-  box.innerHTML = nwTabs() + body;
+  const sch = (nw.sch || []).length ? `<div class="nw-sch"><b>⏰ 예약한 글 ${nw.sch.length}개</b> <small>나와 관리자만 보여요</small>${nw.sch.slice().reverse().map((p) => `<button type="button" class="nw-li" data-nwpost="${p.id}">${nwSchTag(p)}<span class="t">${esc(p.title)}</span></button>`).join("")}</div>` : "";
+  box.innerHTML = sch + nwTabs() + body;
   if (nw.tab === "read") nwLoadReads();
 }
 function nwColTab() {
@@ -8248,6 +8266,14 @@ $("cnNews").addEventListener("click", async (e) => {
     try { await sync.likeNewsRead(r.id, r.liked); } catch { r.liked = !r.liked; r.nLikes += r.liked ? 1 : -1; nwPaint(); toast("공감하지 못했어요", 2000); }
   }
 });
+let wSchOk = false;
+function peSchPaint() { // v360: 코너 글이면 「⏰ 예약 올리기」
+  $("peSchRow").hidden = !(wSchOk && !$("peCornerRow").hidden && $("peCorner").value);
+  $("peSchAt").hidden = !$("peSch").checked;
+  $("peSave").textContent = writing ? (!$("peSchRow").hidden && $("peSch").checked ? "예약 고치기" : wSchOk ? "지금 올리기" : "고치기") : (!$("peSchRow").hidden && $("peSch").checked ? "예약 올리기" : "올리기");
+}
+$("peSch").addEventListener("change", peSchPaint);
+$("peCorner").addEventListener("change", peSchPaint);
 function peNewsPaint() { // 글쓰기: 신문 코너 글이면 종류(칼럼/신문)와 신문 정보 칸
   const on = !$("peCornerRow").hidden && $("peCorner").value === "news";
   $("peNewsRow").hidden = !on;
