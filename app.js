@@ -4765,9 +4765,12 @@ $("setNick").addEventListener("click", () => { $("settingsDialog").close("away")
 // ---------- 게시판 ----------
 const BOARDS = { free: "자유", books: "책 추천", qna: "질문" };
 // v323: 바나나 사랑방 코너장 배지 · 코너 글
-const CN_KO = { gb: "✏️ 글방쪽지", news: "📰 신문" };
+// v356: 코너 이름·색은 서버 corners 표에서 (gb·news는 예전 짧은 이름 그대로)
+const cnKo = (c) => (c === "gb" ? "✏️ 글방쪽지" : c === "news" ? "📰 신문" : (({ icon, name }) => `${icon} ${name}`)(sync.cornerInfo(c) || { icon: "📌", name: c }));
+const cnLong = (c) => (c === "gb" ? "📮 글방쪽지" : c === "news" ? "📰 신문 읽어주는 엄마" : cnKo(c));
+const cnColor = (c) => (/^#[0-9a-f]{6}$/i.test(sync.cornerInfo(c)?.color || "") ? sync.cornerInfo(c).color : "#7A5A2F");
 const CN_OP = { news: "01ed4f19-726d-42d3-8da8-e77c4e2aecfd", gb: "058f5676-2f24-4eb4-9f31-c3686d3688d8" }; // 코너 의견 글
-const cBadge = (uid) => sync.cornerOf(uid).map((c) => `<i class="cn-badge" style="font-style:normal;font-size:11px;font-weight:700;color:#fff;background:${c === "gb" ? "#2F5D3A" : "#B83F7A"};border-radius:6px;padding:0 5px;margin-left:4px;white-space:nowrap;vertical-align:1px">${CN_KO[c]} 코너장</i>`).join("");
+const cBadge = (uid) => sync.cornerOf(uid).map((c) => `<i class="cn-badge" style="font-style:normal;font-size:11px;font-weight:700;color:#fff;background:${cnColor(c)};border-radius:6px;padding:0 5px;margin-left:4px;white-space:nowrap;vertical-align:1px">${cnKo(c)} 코너장</i>`).join("");
 const cnMine = (p) => { const c = p?.topic?.corner || p?.topic?.corner_op; return !!c && sync.myCorners().includes(c); };
 let wCornerPre = "";
 let board = "free", boardLoaded = "", postNow = null;
@@ -4896,7 +4899,7 @@ function paintMeta() {
 }
 function paintPost() {
   const p = postNow, mine = p.user_id === sync.myId(), adm = sync.amAdmin();
-  $("pBoard").textContent = p.topic?.corner ? `${CN_KO[p.topic.corner]} 코너 글` : `${BOARDS[p.board] || ""}${p.pinned ? " · 공지" : ""}`; // v343: 코너 글은 '자유 ·' 없이
+  $("pBoard").textContent = p.topic?.corner ? `${cnKo(p.topic.corner)} 코너 글` : `${BOARDS[p.board] || ""}${p.pinned ? " · 공지" : ""}`; // v343: 코너 글은 '자유 ·' 없이
   $("pTitle").textContent = p.title;
   paintMeta();
   $("pTopic").innerHTML = p.topic?.title ? topicCardHtml(p.topic) : "";
@@ -5039,9 +5042,9 @@ function openWrite(p = null) {
   $("pePopRow").hidden = !sync.amAdmin(); $("pePop").checked = !!p?.popup;
   { // v323: 코너장(관리자)은 코너 글로 올릴 수 있어요
     const cur = p ? p.topic?.corner || "" : wCornerPre;
-    const cs = [...new Set([...(sync.amAdmin() ? ["gb", "news"] : sync.myCorners()), ...(cur ? [cur] : [])])];
+    const cs = [...new Set([...(sync.amAdmin() ? sync.cornersAll().map((x) => x.key) : sync.myCorners()), ...(cur ? [cur] : [])])];
     $("peCornerRow").hidden = !cs.length;
-    $("peCorner").innerHTML = `<option value="">일반 글</option>` + cs.map((c) => `<option value="${c}">${CN_KO[c]} 코너 글</option>`).join("");
+    $("peCorner").innerHTML = `<option value="">일반 글</option>` + cs.map((c) => `<option value="${c}">${esc(cnKo(c))} 코너 글</option>`).join("");
     $("peCorner").value = cur; wCornerPre = "";
     const N = p?.topic?.news; // v352: 신문 코너 — 칼럼 / 어린이판 / 중고등판
     $("peNwEd").value = N ? N.ed || "kid" : "";
@@ -7949,15 +7952,19 @@ async function openCorner(cn) {
   const head = sync.amAdmin() || sync.myCorners().includes(cn);
   let list = [];
   try { list = await sync.listCornerPosts(cn); } catch { if (!head) return false; }
-  if (!list.length && !head) return false;
+  const old = cn === "gb" || cn === "news", info = sync.cornerInfo(cn); // v356: 새 코너는 글이 없어도 열려요 (안내 · 신청 링크)
+  if (!list.length && !head && old) return false;
   cnNow = cn;
-  $("cnTitle").innerHTML = cn === "gb" ? `${GB_LOGO}글방쪽지` : "📰 신문 읽어주는 엄마"; // v325: 강변글방 로고
+  $("cnTitle").innerHTML = cn === "gb" ? `${GB_LOGO}글방쪽지` : cn === "news" ? "📰 신문 읽어주는 엄마" : `${esc(info?.icon || "📌")} ${esc(info?.name || "")}`; // v325: 강변글방 로고
+  $("cnIntro").textContent = old ? "" : info?.intro || ""; $("cnIntro").hidden = !$("cnIntro").textContent;
   $("cnNews").hidden = cn !== "news"; $("cnList").hidden = cn === "news"; $("cornerPage").classList.toggle("is-news", cn === "news"); // v352: 신문 코너는 세 탭
   if (cn === "news") nwOpen(list);
   $("cnList").innerHTML = list.length ? list.map((p, i) => `<li><button type="button" class="pl-row" data-id="${p.id}"><span class="plr-t"><span class="cn-no">${list.length - i}</span>${esc(p.title)}${p.nComments ? ` <em>(${p.nComments})</em>` : ""}</span><span class="plr-w">${esc(p.nick)}</span><span class="plr-d">${ago(p.created_at)}</span></button></li>`).join("")
     : `<li class="muted">아직 코너 글이 없어요.${head ? " 첫 글을 올려 보세요!" : ""}</li>`;
   $("cnWrite").hidden = !head;
-  $("cnGuide").textContent = cn === "gb" ? "글방쪽지 · 고전 탐험대 안내 보기 ›" : "신문 코너 의견 글 보기 ›";
+  $("cnGuide").textContent = cn === "gb" ? "글방쪽지 · 고전 탐험대 안내 보기 ›" : "신문 코너 의견 글 보기 ›"; $("cnGuide").hidden = !old;
+  const lk = !old && /^https:\/\/\S+$/.test(info?.link || "") ? info.link : ""; // v356: 새 코너 신청 링크 (안내 바로 아래, 새 창)
+  $("cnLink").hidden = !lk; if (lk) { $("cnLink").href = lk; $("cnLink").textContent = `📝 ${info.link_label || "신청하기"} ›`; }
   if (!$("cornerPage").open) $("cornerPage").showModal();
   return true;
 }
@@ -7965,7 +7972,7 @@ async function openCorner(cn) {
 async function paintAdmCorner() {
   const box = $("admCorner");
   try {
-    const cns = [["gb", "글방쪽지"], ["news", "신문 읽어주는 엄마"]];
+    const cns = sync.cornersAll().map((x) => [x.key, esc(x.name) + (x.hidden ? " (숨김)" : "")]);
     const [st, ...posts] = await Promise.all([sync.cornerSarStats(30), ...cns.map(([cn]) => sync.listCornerPosts(cn).catch(() => []))]);
     box.innerHTML = cns.map(([cn, t], k) => {
       const x = st.find((y) => y.item === "sar_" + cn) || { n: 0, u: 0, guest: 0, who: [] };
@@ -7976,7 +7983,37 @@ async function paintAdmCorner() {
       return `<details class="cn-st"><summary><b>${t}</b> <small>글 ${ps.length}개 · 댓글 ${sum("nComments")} · ♥ ${sum("nLikes")} · 들어온 ${x.n}번 · 회원 ${x.u}명${x.guest ? ` · 손님 ${x.guest}번` : ""}</small></summary>${pl}${who}</details>`;
     }).join("") + `<p class="muted mn-note">사랑방 줄 · 게시판 안내 줄을 눌러 코너에 들어온 횟수 · 관리자와 그 코너 코너장은 빼고 셈</p>`;
   } catch { box.innerHTML = `<p class="muted">불러오지 못했어요</p>`; }
+  paintAdmCnMng();
 }
+// v356: 관리자 — 사랑방 코너 만들기 · 고치기 (코너장은 회원 화면에서 임명)
+let cneKey = "";
+function paintAdmCnMng() {
+  const box = $("admCnMng"); if (!box) return;
+  const hd = (k) => admMembers.filter((m) => sync.cornerOf(m.user_id).includes(k)).map((m) => m.nick || "?");
+  box.innerHTML = sync.cornersAll().map((x) => `<button type="button" class="cnm-row" data-cne="${esc(x.key)}"><span class="cnm-ic" style="background:${cnColor(x.key)}">${esc(x.icon || "📌")}</span><span class="cnm-t"><b>${esc(x.name)}${x.hidden ? " <em>숨김</em>" : ""}</b><small>순서 ${x.sort} · 코너장 ${esc(hd(x.key).join(", ") || "없음")}${x.link ? " · 신청 링크 있음" : ""}</small></span><span class="cnm-go">고치기 ›</span></button>`).join("")
+    + `<button type="button" class="btn ghost cnm-add" data-cne="">＋ 새 코너 만들기</button>`;
+}
+function openCnEdit(k) {
+  cneKey = k; const x = k ? sync.cornerInfo(k) : null;
+  $("cneTitle").textContent = x ? "코너 고치기" : "새 코너 만들기";
+  $("cneName").value = x?.name || ""; $("cneIcon").value = x?.icon || ""; $("cneColor").value = x?.color || "#7A5A2F";
+  $("cneSort").value = x ? x.sort : Math.max(0, ...sync.cornersAll().map((y) => y.sort || 0)) + 1;
+  $("cneNote").value = x?.note || ""; $("cneIntro").value = x?.intro || ""; $("cneLink").value = x?.link || ""; $("cneLinkLabel").value = x?.link_label || "";
+  $("cneHidden").checked = !!x?.hidden; $("cneOld").hidden = !(k === "gb" || k === "news");
+  $("cnEdit").showModal();
+}
+$("admCnMng").addEventListener("click", (e) => { const b = e.target.closest("[data-cne]"); if (b) openCnEdit(b.dataset.cne); });
+$("cneCancel").addEventListener("click", () => $("cnEdit").close());
+$("cneSave").addEventListener("click", async () => {
+  const name = $("cneName").value.trim(), link = $("cneLink").value.trim();
+  if (!name) { toast("코너 이름을 적어 주세요"); $("cneName").focus(); return; }
+  if (link && !/^https:\/\/\S+$/.test(link)) { toast("링크는 https:// 로 시작하는 주소만 돼요"); $("cneLink").focus(); return; }
+  const o = { key: cneKey, name, icon: $("cneIcon").value.trim(), color: $("cneColor").value, sort: parseInt($("cneSort").value, 10) || 10,
+    note: $("cneNote").value.trim(), intro: $("cneIntro").value.trim(), link, link_label: $("cneLinkLabel").value.trim(), hidden: $("cneHidden").checked };
+  $("cneSave").disabled = true;
+  try { await sync.adminCornerSave(o); await sync.loadCorners(); $("cnEdit").close(); toast(cneKey ? "코너를 고쳤어요" : "새 코너를 만들었어요"); paintAdmCnMng(); paintSarRows(); sarDots(true); }
+  catch { toast("저장하지 못했어요"); } finally { $("cneSave").disabled = false; }
+});
 $("cnClose").addEventListener("click", () => $("cornerPage").close());
 $("cnList").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) openPost(b.dataset.id); });
 $("cnWrite").addEventListener("click", () => { wCornerPre = cnNow; openWrite(); });
@@ -8296,7 +8333,7 @@ async function openAdmUser(uid) {
     <small>처음 가입: ${VIA_KO[m.signup_via] || "알 수 없음"} · 지금 로그인 방법: ${(({ k, e }) => [k && "카카오", e && "이메일"].filter(Boolean).join(", ") || "알 수 없음")(admVia(m))}</small>
     <small>가입 ${admDay(m.joined)} · 마지막 접속 ${admDay(m.last_sign_in)} · 아이 ${kidsTxt(m)} · 책 ${m.books}권 · ${m.is_public ? "책장 공개" : `<i class="lk">${ico("lock")}</i>나만 보기`}</small></div>`;
   $("auActs").innerHTML = [m.is_public ? `<button type="button" data-act="shelf">${ico("bookshelf")}책장 보기</button>` : "",
-    ...["gb", "news"].map((c) => { const on = sync.cornerOf(m.user_id).includes(c); return `<button type="button" data-act="cn" data-cn="${c}" class="${on ? "on" : ""}">${CN_KO[c]} 코너장${on ? " · 해제하기" : " 임명하기"}</button>`; }),
+    ...sync.cornersAll().map((x) => x.key).map((c) => { const on = sync.cornerOf(m.user_id).includes(c); return `<button type="button" data-act="cn" data-cn="${c}" class="${on ? "on" : ""}">${esc(cnKo(c))} 코너장${on ? " · 해제하기" : " 임명하기"}</button>`; }),
     me ? "" : `<button type="button" data-act="ban" class="${m.banned ? "on" : ""}">${ico("hand-stop")}${m.banned ? "글쓰기 막힘 · 풀기" : "글쓰기 막기"}</button>`,
     me ? "" : `<button type="button" data-act="wipe" class="del">${ico("trash")}쓴 글 전부 지우기</button>`,
     me ? "" : `<button type="button" data-act="kick" class="del">${ico("user-x")}회원 내보내기 (계정 지우기)</button>`].join("");
@@ -8324,7 +8361,7 @@ $("auActs").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]"); const m = admUser; if (!b || !m) return;
   if (b.dataset.act === "cn") { // v323: 코너장 임명 · 해제
     const c = b.dataset.cn, on = !sync.cornerOf(m.user_id).includes(c);
-    if (!confirm(`${m.nick || "이 회원"}님을 ${CN_KO[c]} 코너장${on ? "으로 임명할까요?" : "에서 해제할까요?"}`)) return;
+    if (!confirm(`${m.nick || "이 회원"}님을 ${cnKo(c)} 코너장${on ? "으로 임명할까요?" : "에서 해제할까요?"}`)) return;
     try { await sync.adminCornerSet(m.user_id, c, on); await sync.loadCornerHeads(); boardLoaded = ""; toast(on ? "코너장으로 임명했어요" : "코너장에서 해제했어요"); openAdmUser(m.user_id); } catch { toast("바꾸지 못했어요"); }
     return;
   }
@@ -8631,14 +8668,15 @@ $("ctClose").addEventListener("click", () => $("ctPage").close());
 $("ctCard").addEventListener("click", () => openCt());
 // 추천 도서 목록 모음 (v242)
 // v318: 바나나 사랑방 (엄마 선생님 코너 · 함께 미션) — 아직 준비 중이라 안내 후 게시판으로
-document.querySelectorAll(".sar-row").forEach((b) => b.addEventListener("click", async () => {
-  // v322: 코너별로 누른 기록 (관리 화면 통계용) — 글방쪽지는 페이지를 떠나니 잠깐 기다렸다가 이동
-  if (b.dataset.sar === "news" || b.dataset.sar === "gb") { const p = sync.pickLogAdd("sar_" + b.dataset.sar); if (b.dataset.sar === "gb") await Promise.race([p, new Promise((r) => setTimeout(r, 700))]); }
-  if ((b.dataset.sar === "news" || b.dataset.sar === "gb") && await openCorner(b.dataset.sar)) return; // v323: 코너 글이 있거나 코너장이면 코너 화면
+$("sarWrap").addEventListener("click", async (e) => {
+  const b = e.target.closest(".sar-row"); if (!b) return;
+  // v322: 코너별로 누른 기록 (관리 화면 통계용) — 글방쪽지는 페이지를 떠나니 잠깐 기다렸다가 이동 · v356: 코너는 서버 목록에서
+  if (b.dataset.sar !== "mission") { const p = sync.pickLogAdd("sar_" + b.dataset.sar); if (b.dataset.sar === "gb") await Promise.race([p, new Promise((r) => setTimeout(r, 700))]); }
+  if (b.dataset.sar !== "mission" && await openCorner(b.dataset.sar)) return; // v323: 코너 글이 있거나 코너장이면 코너 화면
   if (b.dataset.sar === "news") { go("board"); openPost("01ed4f19-726d-42d3-8da8-e77c4e2aecfd"); return; } // v319: 의견 묻는 글로 바로
   if (b.dataset.sar === "gb") { location.href = "/gb.html"; return; } // v320: 글방쪽지 안내 화면
   toast("곧 열려요! 조금만 기다려 주세요 🙂", 3000);
-}));
+});
 // v349: 서랍 빨간 점 — 서랍 안 목록(단추 id) 모음이 마지막으로 열어 본 때와 다르면 켜고, 열면 그 사람에게는 꺼져요
 const LISTS_KEY = "kbc:listsSeen";
 const listsSig = () => [...$("listsPage").querySelectorAll(".lp-row[id]")].map((b) => b.id).sort().join(",");
@@ -8838,12 +8876,25 @@ document.addEventListener("visibilitychange", () => {
 
 // 바나나 사랑방: 코너에 새 글이 올라오면 아이콘 오른쪽 위에 빨간 점 (눌러 보면 사라져요)
 const GB_LOGO = `<span class="gb-logo" role="img" aria-label="강변글방"></span>`;
-document.querySelectorAll('.sar-row[data-sar="gb"] .sar-ic').forEach((e) => { e.innerHTML = GB_LOGO; });
+// v356: 사랑방 코너 줄은 서버 코너 목록으로 그림 (숨긴 코너는 빼고, 「함께하기 미션」 줄은 맨 아래 그대로)
+// v356: 숨긴 코너(준비 중)는 관리자와 그 코너 코너장에게만 보여요 — 미리 글을 올려 두고 열 수 있게
+const sarList = () => sync.cornersAll().filter((x) => !x.hidden || sync.amAdmin() || sync.myCorners().includes(x.key));
+function paintSarRows() {
+  const box = document.querySelector("#sarWrap .sar-rows"); if (!box) return;
+  const ms = box.querySelector('[data-sar="mission"]');
+  box.querySelectorAll(".sar-row:not([data-sar=\"mission\"])").forEach((r) => r.remove());
+  for (const x of sarList()) {
+    box.insertBefore(Object.assign(document.createElement("div"), { innerHTML: `<button type="button" class="sar-row${x.hidden ? " is-prep" : ""}" data-sar="${esc(x.key)}"><span class="sar-ic" aria-hidden="true">${x.key === "gb" ? GB_LOGO : esc(x.icon || "📌")}</span><span class="sar-t">${esc(x.name)}</span><span class="sar-soon">${x.hidden ? "준비 중 · 회원에겐 안 보여요" : esc(x.note || "")}</span></button>` }).firstChild, ms);
+  }
+}
+paintSarRows();
+addEventListener("kbc:corners", () => { paintSarRows(); if (sarLat) sarDots(true); if ($("adminPage")?.open) paintAdmCnMng(); });
 var CN_DOT_KEEP = 3 * 864e5; // 글방쪽지 · 신문 읽어주는 엄마: 새 글 빨간 점을 3일 동안 (눌러 봐도 남음)
-async function sarDots() {
+let sarLat = null;
+async function sarDots(cached = false) {
   if (!AUTH.user || AUTH.offline) return;
-  let lat; try { lat = await sync.cornerLatest(); } catch { return; } // v351: 두 코너를 요청 하나로
-  for (const cn of ["gb", "news"]) {
+  let lat; if (cached && sarLat) lat = sarLat; else { try { lat = sarLat = await sync.cornerLatest(); } catch { return; } } // v351: 코너를 요청 하나로
+  for (const cn of sarList().map((x) => x.key)) {
     const row = document.querySelector(`.sar-row[data-sar="${cn}"]`); if (!row) continue;
     try {
       const l = lat[cn] ? [lat[cn]] : []; const last = l[0]?.created_at; if (!last) continue;
@@ -8868,9 +8919,9 @@ async function sarDots() {
 // v342: 코너 글은 코너에만 — 대신 게시판 맨 위에 3일 동안 「새 글이 올라왔어요」 한 줄 (누르면 코너로)
 function paintCnNote() {
   const box = $("bCnNote"); if (!box) return;
-  const ks = ["gb", "news"].map((cn) => [cn, Number(document.querySelector(`.sar-row[data-sar="${cn}"]`)?.dataset.last) || 0]).filter(([, t]) => t && Date.now() - t < CN_DOT_KEEP);
+  const ks = sync.cornersShown().map((x) => x.key).map((cn) => [cn, Number(document.querySelector(`.sar-row[data-sar="${cn}"]`)?.dataset.last) || 0]).filter(([, t]) => t && Date.now() - t < CN_DOT_KEEP);
   box.hidden = !ks.length;
-  box.innerHTML = ks.map(([cn, t]) => `<button type="button" class="cn-note" data-cn="${cn}">${cn === "gb" ? "📮 글방쪽지" : "📰 신문 읽어주는 엄마"} 새 글이 올라왔어요 <small>${new Date(t).getMonth() + 1}월 ${new Date(t).getDate()}일</small> ›</button>`).join("");
+  box.innerHTML = ks.map(([cn, t]) => `<button type="button" class="cn-note" data-cn="${cn}">${esc(cnLong(cn))} 새 글이 올라왔어요 <small>${new Date(t).getMonth() + 1}월 ${new Date(t).getDate()}일</small> ›</button>`).join("");
 }
 document.addEventListener("click", (e) => {
   const r = e.target.closest?.(".sar-row[data-sar]"); if (!r || !r.dataset.last) return;
