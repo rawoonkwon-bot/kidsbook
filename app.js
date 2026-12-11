@@ -4736,10 +4736,25 @@ function openNick(first = false) {
   nFace = validFace(sync.myFace()) ? { ...sync.myFace() } : { f: 0, c: 0 };
   paintFacePick();
   $("nCancel").hidden = first;
+  const pv = sync.myProviders(); $("nMerge").hidden = !(first && pv.includes("kakao") && !pv.includes("email")); // v359: 카카오로 처음 들어온 사람만
   $("nickDialog").showModal();
   setTimeout(() => $("nIn").focus(), 50);
 }
 $("nickDialog").addEventListener("cancel", (e) => { if (nickFirst) e.preventDefault(); });
+// v359: 예전 계정과 합치기 — 빈 새 계정을 지우고, 예전 이메일로 로그인하면 카카오를 그 계정에 연결
+const MERGE_KEY = "kbc:mergeKakao";
+$("nMerge").addEventListener("click", async () => {
+  if (!confirm("예전 이메일 계정과 합칠까요?\n\n1. 카카오로 방금 만들어진 빈 계정은 지워져요\n2. 예전 이메일과 비밀번호로 로그인해 주세요\n3. 로그인하면 카카오를 예전 계정에 연결해 드려요\n\n다음부터는 카카오로 눌러도 예전 기록 그대로 들어와요.")) return;
+  $("nMerge").disabled = true;
+  try { await sync.deleteMeIfEmpty(); }
+  catch (e) {
+    $("nMerge").disabled = false;
+    toast(/not empty|old/.test(String(e?.message)) ? "이미 기록이 있는 계정이라 합칠 수 없어요. bananabookcode@gmail.com 으로 알려 주세요" : "지금은 합칠 수 없어요. 인터넷 연결을 확인해 주세요", 5000);
+    return;
+  }
+  try { localStorage.setItem(MERGE_KEY, String(Date.now())); } catch {}
+  location.reload();
+});
 $("nIn").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("nSave").click(); } });
 $("nSave").addEventListener("click", async () => {
   const v = $("nIn").value.trim();
@@ -6931,7 +6946,12 @@ if (PEEK) {
   hideWelcome();
 } else {
   if (PEEK_ID) { history.replaceState(null, "", location.pathname); toast("지금은 볼 수 없는 책장이에요 (나만 보기로 바뀌었을 수 있어요)", 3500); }
-  if (!AUTH.user) showAuth("login", AUTH.error ? "인터넷에 연결한 뒤 다시 열어 주세요." : "");
+  const mergeAt = (() => { try { return +localStorage.getItem(MERGE_KEY) || 0; } catch { return 0; } })(), merging = mergeAt && Date.now() - mergeAt < 864e5; // v359: 합치기 하루 안
+  if (!AUTH.user) showAuth("login", AUTH.error ? "인터넷에 연결한 뒤 다시 열어 주세요." : merging ? "예전에 가입한 이메일과 비밀번호로 로그인해 주세요. 로그인하면 카카오를 연결해 드려요." : "");
+  else if (merging && !sync.myProviders().includes("kakao")) {
+    try { localStorage.removeItem(MERGE_KEY); } catch {}
+    setTimeout(async () => { hideWelcome(); if (confirm("예전 계정으로 들어왔어요 🙂\n이제 카카오를 이 계정에 연결할까요?\n(카카오로 잠깐 갔다가 돌아와요)")) { try { await sync.linkWith("kakao"); } catch { toast("연결하지 못했어요. 설정 → 카카오 계정 연결에서 다시 해 주세요", 4000); } } }, 900);
+  }
   else if (sync.RECOVERY) showAuth("newpw");
   else if (PROFILE === null) setTimeout(() => { hideWelcome(); openTutorial(() => openNick(true)); }, 900); // 처음 가입: 사용법 → 엄마 별명 → 아이 등록
   else if (!kids.length) setTimeout(() => { hideWelcome(); openKids(true); }, 900);
