@@ -678,7 +678,8 @@ async function paintSeries(el, series, isbn, title) {
   if (tok !== el._tok) return;
   if (!list) { el.innerHTML = `<h4>${BK_B} 같은 시리즈</h4><small class="muted">인터넷에 연결돼 있을 때 볼 수 있어요</small>`; return; }
   const norm = (t) => String(t || "").replace(/\s+/g, "");
-  const mine = (b) => records.some((r) => (b.isbn && r.isbn === b.isbn) || norm(r.title) === norm(b.title));
+  const myIsbn = new Set(records.map((r) => r.isbn).filter(Boolean)), myT = new Set(records.map((r) => norm(r.title))); // v362
+  const mine = (b) => (b.isbn && myIsbn.has(b.isbn)) || myT.has(norm(b.title));
   const cur = (b) => (isbn && b.isbn === isbn) || (!b.isbn && norm(b.title) === norm(title));
   el._list = list;
   el.innerHTML = `<h4>${BK_B} 같은 시리즈 <small>· ${esc(serName(series))}${list.length ? ` · ${list.length}권` : ""}</small></h4>` + (list.length > 1 || (list.length === 1 && !cur(list[0]))
@@ -7352,6 +7353,23 @@ $("rKids").addEventListener("click", (e) => {
 // ---------- 교과서 수록도서: 제목 옆 학년 동그라미 ----------
 // 바코드(ISBN)가 같으면 바로, 아니면 제목+지은이로 맞춰 봐요 (짧은 제목은 지은이까지 같아야 해요)
 function nT(s) { return String(s || "").toLowerCase().replace(/\[[^\]]*\]|\([^)]*\)/g, "").replace(/[^0-9a-z가-힣]/g, ""); } // 함수로 둬야 홈 화면(먼저 그림)에서도 쓸 수 있어요
+// v362: 기록이 수천 권인 집에서 추천 목록 '읽은 책' 맞추기가 수 초 걸려서 — 기록 색인을 한 번만 만들어 씀 (결과는 예전과 같음: 기록 순서상 먼저 맞는 기록)
+const recIdx = () => tickGet("ridx", () => {
+  const byIsbn = new Map(), byNt = new Map(), byP3 = new Map(), push = (m, k, x) => { const l = m.get(k); if (l) l.push(x); else m.set(k, [x]); };
+  records.forEach((r, i) => {
+    const x = { r, i, nt: nT(r.title), au: String(r.authors || "").replace(/\s/g, "") };
+    if (r.isbn && !byIsbn.has(r.isbn)) byIsbn.set(r.isbn, x);
+    push(byNt, x.nt, x); if (x.nt.length >= 3) push(byP3, x.nt.slice(0, 3), x);
+  });
+  return { byIsbn, byNt, byP3 };
+});
+function recMatch(isbns, nt0, a0, rev) {
+  const I = recIdx(); let best = null;
+  for (const s of isbns) { const x = I.byIsbn.get(s); if (x && (!best || x.i < best.i)) best = x; }
+  const ok = (x) => { const auOk = a0 && x.au.includes(a0); return (x.nt === nt0 && (nt0.length >= 4 || auOk)) || (auOk && ((nt0.length >= 3 && x.nt.startsWith(nt0)) || (rev && x.nt.length >= 4 && nt0.startsWith(x.nt)))); };
+  for (const x of (nt0.length >= 3 ? I.byP3.get(nt0.slice(0, 3)) : I.byNt.get(nt0)) || []) if ((!best || x.i < best.i) && ok(x)) best = x;
+  return best?.r || null;
+}
 const TB_I = new Map(), TB_T = [];
 for (const [t, a, g, is] of TEXTBOOK) {
   for (const i of is.split(" ").filter(Boolean)) TB_I.set(i, (TB_I.get(i) || "") + g);
@@ -7376,12 +7394,7 @@ let tbTab = null;
 function tbMine() {
   const hit = new Map();
   TEXTBOOK.forEach(([t, a, , is], i) => {
-    const isbns = is.split(" ").filter(Boolean), nt0 = nT(t), a0 = a.replace(/\s/g, "");
-    const r = records.find((r) => {
-      if (r.isbn && isbns.includes(r.isbn)) return true;
-      const nt = nT(r.title), au = String(r.authors || "").replace(/\s/g, ""), auOk = a0 && au.includes(a0);
-      return (nt === nt0 && (nt0.length >= 4 || auOk)) || (auOk && ((nt0.length >= 3 && nt.startsWith(nt0)) || (nt.length >= 4 && nt0.startsWith(nt))));
-    });
+    const r = recMatch(is.split(" ").filter(Boolean), nT(t), a.replace(/\s/g, ""), true);
     if (r) hit.set(i, r);
   });
   return hit;
@@ -7508,12 +7521,8 @@ const snuAu = (i) => SNU[i][1] || SNU_COVER[i]?.[3] || "";
 function snuMine() {
   const hit = new Map();
   SNU.forEach(([t], i) => {
-    const isbn = SNU_COVER[i]?.[2], nt0 = nT(t), a0 = snuAu(i).replace(/\s/g, "").split(/[,·]/)[0];
-    const r = records.find((r) => {
-      if (isbn && r.isbn === isbn) return true;
-      const nt = nT(r.title), au = String(r.authors || "").replace(/\s/g, ""), auOk = a0 && au.includes(a0);
-      return (nt === nt0 && (nt0.length >= 4 || auOk)) || (auOk && nt0.length >= 3 && nt.startsWith(nt0));
-    });
+    const isbn = SNU_COVER[i]?.[2];
+    const r = recMatch(isbn ? [isbn] : [], nT(t), snuAu(i).replace(/\s/g, "").split(/[,·]/)[0], false);
     if (r) hit.set(i, r);
   });
   return hit;
@@ -8650,7 +8659,8 @@ const ctKid = (id) => (CT_KID[id] || []).length ? `<div class="ct-hist ct-kid"><
 const ctMore = (id) => (CT_MORE[id] || []).length ? `<div class="ct-hist ct-more2"><b>🔭 그 시대 더 읽기</b>${CT_MORE[id].map(([t, k, age]) => `<button type="button" class="ct-hb" data-cth="${esc(t)}"><span>『${esc(t)}』 <small>${esc(k)} · ${esc(age)}</small></span></button>`).join("")}</div>` : "";
 const ctHist = (id) => (CT_HIST[id] || []).length ? `<div class="ct-hist"><b>📜 역사 먼저 읽기</b>${CT_HIST[id].map(([lv, t, v]) => `<button type="button" class="ct-hb" data-cth="${esc(t)}" data-ctv="${esc(v)}"><i>${lv}</i><span>『${esc(t)}』${v ? ` <small>${esc(v)}</small>` : ""}</span></button>`).join("")}</div>` : "";
 const ctNorm = (s) => String(s || "").replace(/[\s·,.:「」『』<>()\[\]-]/g, "").toLowerCase();
-const ctRead = (b) => { const n = ctNorm(b.t); return n.length > 1 && records.some((r) => { const m = ctNorm(r.title); return m === n || (m.startsWith(n) && m.length - n.length < 12); }); };
+const ctTitles = () => tickGet("ctn", () => records.map((r) => ctNorm(r.title))); // v362: 기록 제목은 한 번만 다듬기
+const ctRead = (b) => { const n = ctNorm(b.t); return n.length > 1 && ctTitles().some((m) => m === n || (m.startsWith(n) && m.length - n.length < 12)); };
 const CT_COLORS = ["#8A4B3C", "#3E5C7A", "#5B3A4A", "#4F6B4A", "#7A5C3E", "#2E4A5A", "#6B4F7A", "#5E6B3A", "#7A2E2E", "#3A5E5A"];
 const ctColor = (t) => CT_COLORS[[...String(t)].reduce((a, c) => a + c.charCodeAt(0), 0) % CT_COLORS.length];
 // 표지: 카카오 책 검색에서 한 번 찾아 era.js 에 저장해 둔 민음사 판 표지 (v199). 못 불러오면 색깔 표지
