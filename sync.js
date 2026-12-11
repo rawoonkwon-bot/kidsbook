@@ -456,11 +456,12 @@ export async function listPublic() {
   return data || [];
 }
 // 한 집의 기록 (보기만)
+// v362: 잠수네 기록은 나만 보기 — 남의 책장을 볼 때는 앱에서 기록한 책만 받아요 (잠수네 기록은 1MB 가까이 돼서 받지 않음)
 export async function fetchUser(id) {
   const c = await client();
-  const { data, error } = await c.from("userdata").select("data, jam").eq("user_id", id).maybeSingle();
+  const { data, error } = await c.from("userdata").select("data").eq("user_id", id).maybeSingle();
   if (error) throw error;
-  return data?.data ? { ...data.data, records: jamUnpack(data.data.records || [], data.jam) } : null;
+  return data?.data ? { ...data.data, records: jamUnpack(data.data.records || [], null) } : null;
 }
 
 // ---------- 함께 쓰는 책 목록 (바코드로 못 찾은 책을 회원이 등록) ----------
