@@ -785,19 +785,39 @@ export async function boardNews() {
 let corners = [], heads = new Map();
 export const myCorners = () => corners;
 export const cornerOf = (uid) => heads.get(uid) || [];
+// v356: 코너 목록은 서버 corners 표 (관리자가 만들고 고침) — 지난번 목록을 먼저 쓰고, 받으면 "kbc:corners"
+const CN_DEF = [
+  { key: "news", name: "신문 읽어주는 엄마", icon: "📰", color: "#B83F7A", note: "의견 받는 중", intro: "", link: "", link_label: "", sort: 1, hidden: false },
+  { key: "gb", name: "글방쪽지", icon: "📜", color: "#2F5D3A", note: "예정 · 안내 보기", intro: "", link: "", link_label: "", sort: 2, hidden: false }];
+let cnInfo = (() => { try { const v = JSON.parse(localStorage.getItem("kbc:cn") || "null"); return Array.isArray(v) && v.length ? v : CN_DEF; } catch { return CN_DEF; } })();
+export const cornersAll = () => cnInfo;
+export const cornersShown = () => cnInfo.filter((x) => !x.hidden);
+export const cornerInfo = (k) => cnInfo.find((x) => x.key === k) || null;
+export async function loadCorners() {
+  const c = await client();
+  const { data, error } = await c.from("corners").select("key, name, icon, color, note, intro, link, link_label, sort, hidden").order("sort").order("created_at");
+  if (error || !data?.length) return cnInfo;
+  const sig = JSON.stringify(data), changed = sig !== JSON.stringify(cnInfo);
+  cnInfo = data; try { localStorage.setItem("kbc:cn", sig); } catch {}
+  if (changed) dispatchEvent(new Event("kbc:corners"));
+  return cnInfo;
+}
+export const adminCornerSave = (o) => rpc("admin_corner_save", { p: o });
 export async function loadCornerHeads() {
   const c = await client();
+  loadCorners().catch(() => {});
   const { data, error } = await c.from("corner_heads").select("user_id, corner");
   if (error) throw error;
   heads = new Map();
   for (const r of data || []) heads.set(r.user_id, [...(heads.get(r.user_id) || []), r.corner]);
   corners = user ? heads.get(user.id) || [] : [];
+  dispatchEvent(new Event("kbc:corners")); // v356: 내가 코너장인 준비 중 코너도 사랑방에 보이게
   return heads;
 }
 // v351: 사랑방 빨간 점용 — 두 코너의 가장 새 글 제목·시각만 (요청 하나, 가볍게)
 export async function cornerLatest() {
   const c = await client();
-  const { data, error } = await c.from("posts").select("id, title, created_at, cn:topic->>corner, nw:topic->news").in("topic->>corner", ["gb", "news"]).order("created_at", { ascending: false }).limit(20);
+  const { data, error } = await c.from("posts").select("id, title, created_at, cn:topic->>corner, nw:topic->news").in("topic->>corner", cnInfo.map((x) => x.key)).order("created_at", { ascending: false }).limit(40);
   if (error) throw error;
   const out = {};
   for (const p of data || []) {
