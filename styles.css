@@ -3908,3 +3908,6 @@ dialog.av-pop::backdrop { background: rgba(30, 36, 32, .45); }
 .cne-ck { flex-direction: row !important; align-items: center; gap: 6px !important; font-size: 14px !important; color: var(--ink) !important; }
 .cne-help { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
 .cne-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.nw-hint .q { display: block; margin-top: 3px; }
+.nw-hint .q em { font-style: normal; font-weight: 800; color: #7A3E73; margin-right: 6px; }
+.nw-st .k i + i { margin-left: -2px; }

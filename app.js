@@ -8034,6 +8034,8 @@ const nwStamp = (postId, kid) => allJournal.find((j) => j.cat === "news" && j.ne
 const nwDayTxt = (iso, ed) => { const d = new Date((iso || "") + "T00:00:00"); if (isNaN(d)) return ""; const m = d.getMonth() + 1, dd = d.getDate();
   return ed === "teen" ? `${m}월 ${Math.ceil((dd + new Date(d.getFullYear(), d.getMonth(), 1).getDay()) / 7)}주` : `${m}월 ${dd}일 ${"일월화수목금토"[d.getDay()]}요일`; };
 const nwSeen = (k) => { try { return JSON.parse(localStorage.getItem("kbc_nw_" + k) || "[]"); } catch { return []; } };
+const nwHomesSeen = (id) => { try { return +(JSON.parse(localStorage.getItem("kbc_nw_homes") || "{}")[id] || 0); } catch { return 0; } };
+const nwHomesMark = (id, n) => { try { const o = JSON.parse(localStorage.getItem("kbc_nw_homes") || "{}"); o[id] = n; const ks = Object.keys(o); if (ks.length > 60) delete o[ks[0]]; localStorage.setItem("kbc_nw_homes", JSON.stringify(o)); } catch {} };
 const nwMark = (k, id) => { try { const a = nwSeen(k); if (!a.includes(id)) localStorage.setItem("kbc_nw_" + k, JSON.stringify([...a, id].slice(-300))); } catch {} };
 function nwEnsureCat() { // 처음 도장 찍을 때 포트폴리오에 '신문' 칸을 만들어 둬요 (메모 앞)
   if (catList.some((c) => c.key === "news")) return;
@@ -8055,12 +8057,15 @@ function nwTabs() {
   const cols = nwCols(), lastCol = cols[0];
   const colDot = lastCol && !nwSeen("col").includes(lastCol.id);
   const today = nwIssues("kid")[0];
-  const readDot = today && today.topic.news.day === localDay() && !nwKids().some((k) => nwStamp(today.id, k.id)) && !nwSeen("iss").includes(today.id);
+  // v357: 오늘 신문을 아직 다 안 읽었거나(아이별 도장), 마지막으로 본 뒤 다른 집 이야기가 늘었으면 빨간 점
+  const readDot = !!today && nw.tab !== "read" && ((today.topic.news.day === localDay() && !nwKids().every((k) => nwStamp(today.id, k.id)))
+    || (nw.cnt[today.id] || 0) > nwHomesSeen(today.id));
   return `<div class="nw-tabs" role="tablist">${[["col", "엄마 칼럼", colDot], ["read", "같이 읽기", readDot], ["stamp", "우리 집 도장", false]]
     .map(([k, t, d]) => `<button type="button" role="tab" data-nwtab="${k}" class="${nw.tab === k ? "on" : ""}${d ? " dot" : ""}" aria-selected="${nw.tab === k}">${t}</button>`).join("")}</div>`;
 }
 function nwPaint() {
   const box = $("cnNews");
+  if (nw.tab === "read") { const t = nwIssues("kid")[0]; if (t && nw.cnt[t.id] != null) nwHomesMark(t.id, nw.cnt[t.id]); }
   const body = nw.tab === "read" ? nwRead() : nw.tab === "stamp" ? nwStampTab() : nwColTab();
   box.innerHTML = nwTabs() + body;
   if (nw.tab === "read") nwLoadReads();
@@ -8103,9 +8108,11 @@ function nwRead() {
   return pan + pills + card + `<h4 class="nw-hh">${ttl}<small>${homes}집</small></h4>` + flt + stories;
 }
 function nwStory(r, N) {
-  const k = (r.secs || [])[0], it = (N.items || []).find((x) => x.k === k);
+  const ks = r.secs || [], k = ks[0], it = (N.items || []).find((x) => x.k === k); // v353: 고른 꼭지 모두 표시
   const who = [...(r.kids || []).map((x) => x.label).filter(Boolean), ...(r.with_who || [])].join(" · ");
-  return `<div class="nw-st${r.mine ? " mine" : ""}"><div class="k"><i style="background:${NW_SEC[k] || "#8A8A7A"}"></i>${r.mine ? "우리 집" : esc([k, it?.t].filter(Boolean).join(" · "))}${r.mine ? `<span class="tag">${r.pub ? "" : "나만 보기 · "}${ago(r.created_at)}</span>` : ""}</div>
+  const dots = (ks.length ? ks : [""]).map((x) => `<i style="background:${NW_SEC[x] || "#8A8A7A"}"></i>`).join("");
+  const lab = ks.length > 1 ? ks.join(" · ") : [k, it?.t].filter(Boolean).join(" · ");
+  return `<div class="nw-st${r.mine ? " mine" : ""}"><div class="k">${dots}${r.mine ? `우리 집${ks.length ? ` · ${esc(ks.join(" · "))}` : ""}` : esc(lab)}${r.mine ? `<span class="tag">${r.pub ? "" : "나만 보기 · "}${ago(r.created_at)}</span>` : ""}</div>
     <q>${esc(r.line)}</q><div class="f"><span>${esc(who)}</span><button type="button" class="h${r.liked ? " on" : ""}" data-nwlike="${r.id}"${r.mine || !r.pub ? " disabled" : ""} aria-label="공감">${r.liked ? "♥" : "♡"} ${r.nLikes || 0}</button></div></div>`;
 }
 async function nwLoadReads(force) {
@@ -8148,9 +8155,10 @@ function nwSheetOpen(postId) {
   $("nwShLine").value = ""; $("nwShPriv").checked = false; $("nwShMin").value = "10";
   nwHint(); $("nwSheet").showModal();
 }
-function nwHint() {
-  const b = $("nwShSecs").querySelector("button.on"), it = nwGoPost?.topic.news.items?.[+b?.dataset.i];
-  $("nwShHint").hidden = !it?.q; if (it?.q) $("nwShHint").innerHTML = `💡 <b>식탁 질문</b> ${esc(it.q)}`;
+function nwHint() { // v353: 고른 기사마다 식탁 질문을 한 줄씩
+  const its = [...$("nwShSecs").querySelectorAll("button.on")].map((b) => nwGoPost?.topic.news.items?.[+b.dataset.i]).filter((it) => it?.q);
+  $("nwShHint").hidden = !its.length;
+  $("nwShHint").innerHTML = its.length ? `<b>💡 식탁 질문</b>` + its.map((it) => `<span class="q"><em>${esc(it.k || "")}</em>${esc(it.q)}</span>`).join("") : "";
 }
 $("nwShSecs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; b.classList.toggle("on"); if (!$("nwShSecs").querySelector(".on")) b.classList.add("on"); nwHint(); });
 $("nwShWho").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) b.classList.toggle("on"); });
@@ -8189,7 +8197,7 @@ async function nwPdf(path) {
 $("cnNews").addEventListener("click", async (e) => {
   const t = e.target.closest("button"); if (!t || t.disabled) return;
   const d = t.dataset;
-  if (d.nwtab) { nw.tab = d.nwtab; if (d.nwtab === "read") { const i = nwIssues("kid")[0]; if (i) nwMark("iss", i.id); } nwPaint(); return; }
+  if (d.nwtab) { nw.tab = d.nwtab; nwPaint(); return; }
   if (d.nwed) { nw.ed = d.nwed; nw.f = ""; nwPaint(); return; }
   if (d.nwat) { nw.at[nw.ed] = +d.nwat; nw.f = ""; nwPaint(); return; }
   if (d.nwf !== undefined) { nw.f = d.nwf; nwPaint(); return; }
