@@ -66,8 +66,6 @@
       <div class="sar" id="sarWrap">
         <div class="sar-h"><b>바나나 사랑방</b><small>엄마 선생님 코너 · 함께 미션</small></div>
         <div class="sar-rows">
-          <button type="button" class="sar-row" data-sar="news"><span class="sar-ic" aria-hidden="true">📰</span><span class="sar-t">신문 읽어주는 엄마</span><span class="sar-soon">의견 받는 중</span></button>
-          <button type="button" class="sar-row" data-sar="gb"><span class="sar-ic" aria-hidden="true">📜</span><span class="sar-t">글방쪽지</span><span class="sar-soon">예정 · 안내 보기</span></button>
           <button type="button" class="sar-row" data-sar="mission"><span class="sar-ic" aria-hidden="true">🤝</span><span class="sar-t">함께하기 미션</span><span class="sar-soon">곧 열려요</span></button>
         </div>
       </div>
@@ -1635,6 +1633,8 @@
       <div class="adm-ws adm-menu" id="admMenu"></div>
       </details>
       <div class="adm-arq adm-ws" id="admWs" hidden></div>
+      <h3 class="adm-h">코너 관리 <small>사랑방 코너 만들기 · 고치기</small></h3>
+      <div class="adm-ws adm-cnm" id="admCnMng"></div>
       <h3 class="adm-h">코너 통계 <small>최근 30일 · 코너에 들어온 회원</small></h3>
       <div class="adm-ws adm-corner" id="admCorner"></div>
       <h3 class="adm-h">회원</h3>
@@ -1661,11 +1661,28 @@
     <div class="page-in">
       <div class="page-top"><button type="button" class="x-btn" id="cnClose" aria-label="닫기">✕</button></div>
       <h2 class="page-title" id="cnTitle"></h2>
+      <p class="cn-intro" id="cnIntro" hidden></p>
+      <a class="btn lime cn-apply" id="cnLink" target="_blank" rel="noopener noreferrer" hidden></a>
       <div id="cnNews" hidden></div>
       <ul class="post-list pv-list" id="cnList"></ul>
       <button type="button" class="btn lime cn-write" id="cnWrite" hidden>✏️ 새 코너 글 쓰기</button>
       <button type="button" class="btn ghost" id="cnGuide"></button>
     </div>
+  </dialog>
+  <dialog id="cnEdit" class="nw-sheet cne-sheet">
+    <form method="dialog" class="nw-sh cne">
+      <div class="nw-grab"></div>
+      <h3 id="cneTitle">새 코너 만들기</h3>
+      <label>코너 이름<input id="cneName" maxlength="30" placeholder="예: 테트리스 몰입데이" /></label>
+      <div class="cne-3"><label>아이콘<input id="cneIcon" maxlength="8" placeholder="🧩" /></label><label>색<input id="cneColor" type="color" value="#7A5A2F" /></label><label>순서<input id="cneSort" type="number" inputmode="numeric" /></label></div>
+      <label>줄 오른쪽 작은 글씨<input id="cneNote" maxlength="30" placeholder="예: 신청 받는 중" /></label>
+      <label>코너 안내 (코너에 들어가면 맨 위에)<textarea id="cneIntro" rows="2" maxlength="300" placeholder="예: 한 달에 한 번, 아이들과 테트리스처럼 몰입해서 공부하는 날이에요"></textarea></label>
+      <label>신청 링크 (https:// 로 시작)<input id="cneLink" type="url" inputmode="url" placeholder="https://..." /></label>
+      <label>링크 단추 글씨<input id="cneLinkLabel" maxlength="20" placeholder="신청하기" /></label>
+      <label class="cne-ck"><input type="checkbox" id="cneHidden" /> 사랑방에서 숨기기</label>
+      <p class="cne-help">코너장은 회원 관리에서 회원을 눌러 임명해요.<span id="cneOld" hidden> 이 코너는 원래 있던 코너라 안내·링크는 예전 방식 그대로예요.</span></p>
+      <div class="cne-btns"><button type="button" class="btn ghost" id="cneCancel">취소</button><button type="button" class="btn dark" id="cneSave">저장</button></div>
+    </form>
   </dialog>
   <dialog id="nwSheet" class="nw-sheet">
     <form method="dialog" class="nw-sh">
