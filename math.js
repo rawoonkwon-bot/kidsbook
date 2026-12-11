@@ -1449,6 +1449,8 @@ M3[1].steps.at(-1).h = () => {
 // ---------- 목차 ----------
 const GR = [["E1", "초1", E1], ["E2", "초2", E2], ["E3", "초3", E3], ["E4", "초4", E4], ["E5", "초5", E5], ["E6", "초6", E6], ["M1", "중1", M1], ["M2", "중2", M2], ["M3", "중3", M3], ["H1", "공통수학1", H1], ["H2", "공통수학2", H2], ["H3", "대수", H3]];
 const STEPS = new Map();
+// v368: 풀이 칸 넓히기 — 새 번호(-W)는 이 문제 수로 (중학생 손글씨 기준: 일차방정식 46mm, 연립 57~76mm)
+const WIDE = { M1C6: 10, M1D1: 10, M1D2: 10, M1D3: 10, M1D4: 10, M2B8: 12, M2D1: 8, M2D2: 8, M2D3: 8, M2D4: 6, M2D5: 6, M3D4: 10, M3D5: 8 };
 export const CURRICULUM = GR.map(([g, label, units]) => ({
   g, label,
   units: units.map((u, ui) => {
@@ -1456,6 +1458,7 @@ export const CURRICULUM = GR.map(([g, label, units]) => ({
     const steps = u.steps.map((st, si) => {
       const id = `${g}${u.sem || ""}${L_}${si + 1}`;
       const info = { id, g, label, sem: u.sem, unit: u.name, no: si + 1, total: u.steps.length, title: st.t, n: st.n || 20, v: !!st.v, spec: st };
+      if (WIDE[id]) { st.wn = WIDE[id]; info.n = WIDE[id]; }
       STEPS.set(id, info);
       return info;
     });
@@ -1467,18 +1470,18 @@ const CIRC = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮";
 export const circ = (n) => CIRC[n - 1] || `(${n})`;
 
 // 문제지 번호: ID-씨앗(4글자)[-V]
-export const makeCode = (id, vertical) => `${id}-${newSeed()}${vertical ? "-V" : ""}-N`;
+export const makeCode = (id, vertical) => `${id}-${newSeed()}${vertical ? "-V" : ""}${!vertical && STEPS.get(id)?.spec.wn ? "-W" : "-N"}`; // v368: -W = 풀이 칸 넓힘(wn문제). 이미 나간 -N 번호는 그대로
 export function parseCode(code) {
-  const m = /^([EMH]\d{1,2}[A-H]\d{1,2})-([A-Z2-9]{4})(-V)?(-N)?$/.exec(String(code || "").trim().toUpperCase());
+  const m = /^([EMH]\d{1,2}[A-H]\d{1,2})-([A-Z2-9]{4})(-V)?(-N|-W)?$/.exec(String(code || "").trim().toUpperCase());
   if (!m || !STEPS.has(m[1])) return null;
   const nv = !!m[4] || m[1][0] === "H" || !!STEPS.get(m[1]).spec.newOnly;
-  return { id: m[1], seed: m[2], vertical: !!m[3] && STEPS.get(m[1]).v, nv };
+  return { id: m[1], seed: m[2], vertical: !!m[3] && STEPS.get(m[1]).v, nv, wide: m[4] === "-W" && !m[3] && !!STEPS.get(m[1]).spec.wn };
 }
 export function makeSheet(code) {
   const c = parseCode(code); if (!c) return null;
   const st = STEPS.get(c.id), sp = st.spec;
   R = mulberry(seedNum(c.id, c.seed)); NV = c.nv;
-  const n = c.vertical ? sp.vn || sp.n || 20 : sp.n || 20;
+  const n = c.vertical ? sp.vn || sp.n || 20 : c.wide ? sp.wn : sp.n || 20;
   const nh = NV && sp.h && !c.vertical ? sp.nh ?? Math.max(2, Math.round(n / 4)) : 0; // 뒤쪽 약 25%는 중급(★)
   const out = [], seen = new Set();
   const fill = (mk, want, hard) => {
@@ -1492,7 +1495,7 @@ export function makeSheet(code) {
   fill(sp.mk, n - nh, false);
   if (nh) fill(sp.h === true ? sp.mk : sp.h, n, true);
   R = Math.random; NV = false; HM = false;
-  return { code: `${c.id}-${c.seed}${c.vertical ? "-V" : ""}${c.nv && c.id[0] !== "H" && !sp.newOnly ? "-N" : ""}`, step: st, vertical: c.vertical, probs: out };
+  return { code: `${c.id}-${c.seed}${c.vertical ? "-V" : ""}${c.wide ? "-W" : c.nv && c.id[0] !== "H" && !sp.newOnly ? "-N" : ""}`, step: st, vertical: c.vertical, probs: out };
 }
 
 // ---------- 그리기 ----------
@@ -1505,9 +1508,10 @@ const vHtml = (v, big) => {
 // 고등: 출판 문제처럼 문자는 기울이고(log·sin 등은 똑바로), 글꼴은 바탕체 계열
 const UPRIGHT = ["log", "sin", "cos", "tan", "lim"];
 function mathify(h) {
-  return String(h).split(/(<[^>]+>|&[a-z#0-9]+;)/).map((t, i) => (i % 2 ? t : t.replace(/[a-z]+|[αβθ]/g, (w) => (UPRIGHT.includes(w) ? w : [...w].map((c) => `<i class="v">${c}</i>`).join(""))))).join("");
+  return String(h).split(/(<[^>]+>|&[a-z#0-9]+;)/).map((t, i) => (i % 2 ? t : t.replace(/[가-힣][가-힣 ,.?]*[가-힣]|[가-힣]|[a-z]+|[αβθ]/g, (w) => (/[가-힣]/.test(w) ? `<span class="ko">${w}</span>` : UPRIGHT.includes(w) ? w : [...w].map((c) => `<i class="v">${c}</i>`).join(""))))).join(""); // 한글은 조금 작게(.ko)
 }
 const isH = (st) => st.g[0] === "H";
+const MATHF = true; // v368: 초·중·고 모두 같은 문제 글씨체(바탕체 계열 + 문자 기울임 + 한글 작게)
 export function sheetHtml(sh, qr) {
   const st = sh.step, sp = st.spec, n = sh.probs.length;
   const cols = sh.vertical ? sp.vc || 4 : sp.cols || 2;
@@ -1516,8 +1520,8 @@ export function sheetHtml(sh, qr) {
   const inst = sp.inst || (isDiv ? (sh.probs.some((p) => String(p.a).includes("···")) ? "나눗셈을 하여 몫과 나머지를 구하세요." : "나눗셈을 하세요.") : "계산하세요.");
   const body = sh.probs.map((p, i) => sh.vertical
     ? `<div class="ws-qv${isDiv ? " div" : ""}"><b>${i + 1}</b>${vHtml(p.v, sp.big)}</div>`
-    : `<div class="ws-q"><b${p.h ? ' class="wsh"' : ""}>${i + 1}</b><span>${isH(st) ? mathify(p.q) : p.q}</span></div>`).join("");
-  return `<section class="ws-page${isH(st) ? " hs" : ""}">
+    : `<div class="ws-q"><b${p.h ? ' class="wsh"' : ""}>${i + 1}</b><span>${MATHF || isH(st) ? mathify(p.q) : p.q}</span></div>`).join("");
+  return `<section class="ws-page${MATHF || isH(st) ? " hs" : ""}${isH(st) ? " hh" : ""}">
   <header class="ws-top"><div><div class="ws-kick">바나나북코드 연산 · ${esc(kickOf(st))}</div><div class="ws-tt">${st.no}) ${esc(st.title)}</div><div class="ws-sub">${esc(st.unit)} · ${st.total}단계 중 ${st.no}단계${sh.vertical ? " · 세로셈" : ""} · 문제지 번호 ${sh.code}</div></div>
   ${qr ? `<div class="ws-qr">${qr}<div>정답 보기</div></div>` : ""}</header>
   <div class="ws-meta"><span>이름</span><span>날짜</span><span>맞은 개수 &nbsp;&nbsp;&nbsp;&nbsp;/ ${n}</span></div>
@@ -1526,8 +1530,8 @@ export function sheetHtml(sh, qr) {
 </section>`;
 }
 const plainLen = (h) => String(h).replace(/<[^>]+>/g, "").length;
-export const answersBlock = (sh) => `<div class="ws-ak${isH(sh.step) ? " hs" : ""}"><div class="ws-akh"><b>${sh.step.no}) ${esc(sh.step.title)}</b><span>${sh.code}</span></div>
-  <ol class="ws-akl${sh.probs.some((p) => plainLen(p.a) > 22) ? " wide" : ""}">${sh.probs.map((p) => `<li${p.h ? ' class="wsh"' : ""}><span>${isH(sh.step) ? mathify(p.a) : p.a}</span></li>`).join("")}</ol></div>`;
+export const answersBlock = (sh) => `<div class="ws-ak${MATHF || isH(sh.step) ? " hs" : ""}"><div class="ws-akh"><b>${sh.step.no}) ${esc(sh.step.title)}</b><span>${sh.code}</span></div>
+  <ol class="ws-akl${sh.probs.some((p) => plainLen(p.a) > 22) ? " wide" : ""}">${sh.probs.map((p) => `<li${p.h ? ' class="wsh"' : ""}><span>${MATHF || isH(sh.step) ? mathify(p.a) : p.a}</span></li>`).join("")}</ol></div>`;
 // 정답 묶음 하나의 높이(mm) 어림 — 분수·루트·Σ가 있는 줄은 높게, 행렬 줄은 더 높게
 const ansH = (sh) => {
   const cols = sh.probs.some((p) => plainLen(p.a) > 22) ? 2 : 4; let h = 14;

@@ -78,7 +78,7 @@ button { font: inherit; color: inherit; }
 
 .hero { font-size: 24px; line-height: 1.35; letter-spacing: -.6px; margin: 10px 0 18px; }
 .page-title { font-size: 26px; letter-spacing: -.6px; margin: 10px 0 6px; }
-.page-title .ws-ic { width: 1.05em; height: 1.05em; vertical-align: -0.15em; margin-right: 8px; } /* v364: 연산 프린트 제목 + − × ÷ 배지 */
+.page-title .ws-ic { width: 1.3em; height: 1.3em; vertical-align: -0.28em; margin-right: 8px; } /* v364: 연산 프린트 제목 123 배지(책방 서랍과 같게) */
 .sec-title { font-size: 17px; margin: 26px 0 10px; }
 .sec-title.big { font-size: 21px; }
 .sec-title small { font-size: 13px; font-weight: 600; color: var(--muted); margin-left: 4px; }
@@ -1002,7 +1002,7 @@ body.peek .tabbar [data-go="blog"] { display: none; }
 .ws-lv button[aria-pressed="true"] { background: var(--forest); color: #F3EFE6; }
 .ws-gr { display: flex; gap: 6px; flex-wrap: wrap; padding-bottom: 4px; }
 .ws-gr button { border: 0; border-radius: 999px; padding: 8px 15px; font: inherit; font-weight: 800; font-size: 15px; background: var(--card); box-shadow: var(--raise-s); color: var(--muted); cursor: pointer; }
-.ws-gr button[aria-checked="true"] { background: var(--lime); color: var(--ink); box-shadow: none; }
+.ws-gr button[aria-checked="true"] { background: var(--forest); color: #F3EFE6; box-shadow: none; }
 .ws-unit { margin-top: 6px; }
 .ws-unit h4 { margin: 10px 0 6px; font-size: 16px; display: flex; align-items: baseline; gap: 8px; }
 .ws-unit h4 small { font-size: 12px; font-weight: 700; color: var(--forest); background: var(--sage-l); border-radius: 999px; padding: 2px 8px; }

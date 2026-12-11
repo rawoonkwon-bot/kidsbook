@@ -8799,9 +8799,16 @@ $("sarWrap").addEventListener("click", async (e) => {
 });
 // v349: 서랍 빨간 점 — 서랍 안 목록(단추 id) 모음이 마지막으로 열어 본 때와 다르면 켜고, 열면 그 사람에게는 꺼져요
 const LISTS_KEY = "kbc:listsSeen";
-const listsSig = () => [...$("listsPage").querySelectorAll(".lp-row[id]")].map((b) => b.id).sort().join(",");
+// v368: 줄에 data-ver가 있으면 그 판까지 셈 → 판이 바뀌면 서랍 빨간 점이 다시 켜짐
+const listsSig = () => [...$("listsPage").querySelectorAll(".lp-row[id]")].map((b) => b.id + (b.dataset.ver ? "@" + b.dataset.ver : "")).sort().join(",");
 const listsDot = () => { let seen = ""; try { seen = localStorage.getItem(LISTS_KEY) || ""; } catch {} $("listsDot").hidden = seen === listsSig(); };
 listsDot();
+// v368: 서랍 안 줄 빨간 점 — 새로 바뀐 줄(data-ver)을 그 회원이 아직 안 눌렀으면 켜짐, 누르면 꺼짐
+const LP_SEEN = "kbc:lpSeen";
+const lpSeen = () => { try { return JSON.parse(localStorage.getItem(LP_SEEN) || "{}") || {}; } catch { return {}; } };
+const lpDots = () => { const s = lpSeen(); $("listsPage").querySelectorAll(".lp-row[data-ver]").forEach((b) => { const d = b.querySelector(".lp-dot"); if (d) d.hidden = s[b.id] === b.dataset.ver; }); };
+lpDots();
+$("listsPage").addEventListener("click", (e) => { const b = e.target.closest(".lp-row[data-ver]"); if (!b) return; const s = lpSeen(); s[b.id] = b.dataset.ver; try { localStorage.setItem(LP_SEEN, JSON.stringify(s)); } catch {} lpDots(); }, true);
 $("listsOpen").addEventListener("click", () => { $("listsPage").showModal(); $("listsPage").scrollTop = 0; sync.pickLogAdd("open"); try { localStorage.setItem(LISTS_KEY, listsSig()); } catch {} listsDot(); });
 // v287: 책 고르기 안에서 어떤 목록을 눌렀는지 (관리 화면 통계용)
 const PICK_IDS = { tbOpen: "tb", snuOpen: "snu", ctCard: "ct", usOpen: "us", osOpen: "os", wsOpen: "ws" };
