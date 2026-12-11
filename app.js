@@ -7112,15 +7112,15 @@ let wsCur = null; // 지금 미리보기에 띄운 문제지 { id, n } — 인�
 function wsDefaultGrade() {
   const saved = localStore.getItem(WS_GRADE_KEY); if (saved) return saved;
   const k = kids.find((x) => x.id === activeKid); const i = k ? gradeIdx(k) : -1;
-  return i >= 5 && i <= 10 ? `E${i - 4}` : i >= 11 && i <= 13 ? `M${i - 10}` : "E1";
+  return i >= 5 && i <= 10 ? `E${i - 4}` : i >= 11 && i <= 13 ? `M${i - 10}` : i >= 14 && i <= 16 ? "H1" : "E1";
 }
 let wsGrade = null;
 function paintWs() {
   const M = WSM;
-  // 초등 / 중등을 먼저 고르고, 그 안에서 학년
+  // 초등 / 중등 / 고등을 먼저 고르고, 그 안에서 학년(고등은 과목)
   const lv = (wsGrade || "E1")[0];
-  $("wsGrades").innerHTML = `<div class="ws-lv">${[["E", "초등"], ["M", "중등"]].map(([k, t]) => `<button type="button" data-lv="${k}" aria-pressed="${k === lv}">${t}</button>`).join("")}</div>
-    <div class="ws-gr" role="radiogroup" aria-label="학년">${M.CURRICULUM.filter((g) => g.g[0] === lv).map((g) => `<button type="button" role="radio" data-g="${g.g}" aria-checked="${g.g === wsGrade}">${g.g.slice(1)}학년</button>`).join("")}</div>`;
+  $("wsGrades").innerHTML = `<div class="ws-lv">${[["E", "초등"], ["M", "중등"], ["H", "고등"]].map(([k, t]) => `<button type="button" data-lv="${k}" aria-pressed="${k === lv}">${t}</button>`).join("")}</div>
+    <div class="ws-gr" role="radiogroup" aria-label="학년">${M.CURRICULUM.filter((g) => g.g[0] === lv).map((g) => `<button type="button" role="radio" data-g="${g.g}" aria-checked="${g.g === wsGrade}">${g.g[0] === "H" ? g.label : `${g.g.slice(1)}학년`}</button>`).join("")}</div>`;
   const gr = M.CURRICULUM.find((g) => g.g === wsGrade) || M.CURRICULUM[0];
   $("wsUnits").innerHTML = gr.units.map((u) => `
     <section class="ws-unit"><h4>${esc(u.name)}${u.sem ? `<small>${u.sem}학기</small>` : ""}</h4>
@@ -8340,7 +8340,7 @@ async function paintAdmWs() {
   const box = $("admWs");
   try {
     const [st] = await Promise.all([sync.adminWsStats(admWsDays), wsLoad()]);
-    const name = new Map(); for (const g of WSM.CURRICULUM) for (const u of g.units) for (const s of u.steps) name.set(s.id, `${g.g[0] === "E" ? "초" : "중"}${g.g.slice(1)} ${s.title}`);
+    const name = new Map(); for (const g of WSM.CURRICULUM) for (const u of g.units) for (const s of u.steps) name.set(s.id, `${g.g[0] === "H" ? g.label : (g.g[0] === "E" ? "초" : "중") + g.g.slice(1)} ${s.title}`);
     box.hidden = false;
     box.innerHTML = `<details><summary>🧮 연산 프린트 · 최근 ${admWsDays}일 <b>${st.make}장</b> 만들었어요</summary>
       <div class="aw-days">${[7, 30].map((d) => `<button type="button" data-wsd="${d}" aria-pressed="${d === admWsDays}">${d}일</button>`).join("")}</div>

@@ -1,4 +1,4 @@
-// 바나나북코드 연산 프린트 — 초1~중3 단원·단계별 문제 생성기
+// 바나나북코드 연산 프린트 — 초1~고등(연산 단원) 단원·단계별 문제 생성기
 // 같은 문제지 번호(code)를 넣으면 언제나 같은 문제가 다시 만들어져요. (정답 QR도 이 번호로 정답을 다시 계산)
 
 // ---------- 난수 (번호 → 같은 문제) ----------
@@ -10,6 +10,7 @@ export const newSeed = () => Array.from({ length: 4 }, () => SEED_CH[Math.floor(
 const seedNum = (id, s) => { let h = 2166136261; for (const c of id + "|" + s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 
 let R = Math.random;
+let NV = false, HM = false; // HM: 지금 중급(★) 문제를 만드는 중 // 새 문제지 번호(-N): 중급(★) 섞기 + 지저분한 답 거르기. 예전 번호는 예전 그대로
 const ri = (a, b) => a + Math.floor(R() * (b - a + 1));
 const pick = (arr) => arr[Math.floor(R() * arr.length)];
 const coin = (p = 0.5) => R() < p;
@@ -122,7 +123,7 @@ function lin(terms) {
 const mono = (c, e) => termH(typeof c === "number" ? Q(c) : c, e, true);
 
 // 근호
-const RT = (r) => `√<span class="rad">${r}</span>`; // (class 이름 "rt"는 블로그 글쓰기 칸과 겹쳐서 "rad")
+const RT = (r) => `<span class="rtx"><svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60 L2.3 55.5 L5.1 87 L9.35 0 L10 0 L5.55 100 L4.75 100 L1.25 62 Z"/></svg><span class="rad">${r}</span></span>`; // (class 이름 "rt"는 블로그 글쓰기 칸과 겹쳐서 "rad")
 function sqf(n) { let c = 1, r = n; for (let k = 2; k * k <= r; k++) while (r % (k * k) === 0) { r /= k * k; c *= k; } return [c, r]; } // √n = c√r
 // 근호식 S: Map r → Q (r=1은 유리수)
 const sur = (...t) => { const m = new Map(); for (const [c, r] of t) sadd1(m, typeof c === "number" ? Q(c) : c, r); return m; };
@@ -675,8 +676,778 @@ const M3 = [
   ] },
 ];
 
+// ---------- 고등학교 (2022 개정, 연산 단원만) ----------
+const X1 = (c) => poly(...c.map((v, i) => [v, { x: c.length - 1 - i }])); // [3, 0, -2, 1] → 3x³ − 2x + 1
+const evalQ = (p, a) => { let s = Q(0); for (const [k, c] of p) { let t = c; for (let i = 0; i < (unkey(k).x || 0); i++) t = qm(t, a); s = qa(s, t); } return s; };
+const big = (p, M) => [...p.values()].some((c) => Math.abs(c.n) > M); // 계수가 M 넘으면 다시
+const NW = (h) => `<span class="nw">${h}</span>`; // 줄바꿈 없이 한 덩어리
+const pk = (p) => ph(p).replace(/<[^>]+>/g, "");
+// x² + sx + c 를 정수 범위에서 끝까지 인수분해한 조각들
+function facQ(s, c) {
+  const D = s * s - 4 * c, r = Math.round(Math.sqrt(Math.max(D, 0)));
+  if (D >= 0 && r * r === D) return [linF((-s - r) / 2), linF((-s + r) / 2)];
+  return [`(${quadH(1, s, c)})`];
+}
+const linF = (root) => (root === 0 ? "x" : fac(1, -root)); // 근 r → (x − r)
+// 조각들 → 같은 것 묶어 거듭제곱, 일차 먼저
+function joinF(parts) {
+  const cnt = new Map(); for (const p of parts) cnt.set(p, (cnt.get(p) || 0) + 1);
+  const ks = [...cnt.keys()].sort((a, b) => (a.includes("<sup>") ? 1 : 0) - (b.includes("<sup>") ? 1 : 0) || (a === "x" ? -1 : b === "x" ? 1 : 0));
+  return ks.map((k) => (cnt.get(k) > 1 ? powH(k, cnt.get(k)) : k)).join("");
+}
+// 허수 단위 i (교과서처럼 기울인 글씨)
+const IU = `<span class="iu">i</span>`;
+// 복소수 {re, im} (Q)
+const CX = (a, b = 0) => ({ re: typeof a === "number" ? Q(a) : a, im: typeof b === "number" ? Q(b) : b });
+const cxa = (z, w) => CX(qa(z.re, w.re), qa(z.im, w.im));
+const cxs = (z, w) => CX(qs(z.re, w.re), qs(z.im, w.im));
+const cxm = (z, w) => CX(qs(qm(z.re, w.re), qm(z.im, w.im)), qa(qm(z.re, w.im), qm(z.im, w.re)));
+const cxd = (z, w) => { const den = qa(qm(w.re, w.re), qm(w.im, w.im)); const t = cxm(z, CX(w.re, Q(-w.im.n, w.im.d))); return CX(qd(t.re, den), qd(t.im, den)); };
+function cxH(z) {
+  const r = z.re, m = z.im;
+  if (!m.n) return fq(r);
+  const ab = Q(Math.abs(m.n), m.d), ib = ab.n === 1 && ab.d === 1 ? IU : (ab.d === 1 ? ab.n : F(ab.n, ab.d)) + IU;
+  if (!r.n) return (m.n < 0 ? MI : "") + ib;
+  return fq(r) + (m.n < 0 ? ` ${MI} ` : " + ") + ib;
+}
+const cxP = (z) => `(${cxH(z)})`;
+const rcx = (M = 6) => CX(nz(-M, M), nz(-M, M));
+// 허근: x = (p ± k√r i) / q
+function imRoot(b, a, D) { // D < 0, 근 (−b ± √D) / 2a
+  let [k, r] = sqf(-D), p = -b, q = 2 * a;
+  const g = gcd(gcd(p, k), q); p /= g; k /= g; q /= g; if (q < 0) { p = -p; q = -q; }
+  const im = `${k > 1 ? k : ""}${r > 1 ? RT(r) : ""}${IU}`, top = `${p ? N(p) + " ± " : "±"}${im}`;
+  return `x = ${q === 1 ? top : F(top, q)}`;
+}
+// 행렬
+const PAR = (r) => `<svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true"><path d="${r ? "M1 1 C7 18 7 82 1 99" : "M9 1 C3 18 3 82 9 99"}"/></svg>`;
+const MX = (A) => `<span class="mx">${PAR(0)}<span class="mxg" style="grid-template-columns:repeat(${A[0].length},auto)">${A.flat().map((v) => `<i>${N(v)}</i>`).join("")}</span>${PAR(1)}</span>`;
+const rmx = (r, c, M = 5) => Array.from({ length: r }, () => Array.from({ length: c }, () => ri(-M, M)));
+const mmul = (A, B) => A.map((row) => B[0].map((_, j) => row.reduce((s, v, k) => s + v * B[k][j], 0)));
+const mlin = (a, A, b, B) => A.map((row, i) => row.map((v, j) => a * v + b * B[i][j]));
+const kH = (k) => (k === 1 ? "" : k === -1 ? MI : N(k));
+const PERM = (n, r) => { let v = 1; for (let i = 0; i < r; i++) v *= n - i; return v; };
+const FACT = (n) => PERM(n, n);
+const COMB = (n, r) => PERM(n, r) / FACT(r);
+const nPr = (n, r, L_ = "P") => `<sub>${n}</sub>${L_}<sub>${r}</sub>`;
+
+const H1 = [
+  { name: "다항식의 연산", steps: [
+    S("다항식의 덧셈과 뺄셈", () => {
+      const mk = () => X1([nz(-4, 4), ri(-5, 5), ri(-5, 5), ri(-6, 6)]);
+      const A = mk(), B = mk(), a = pick([1, 1, 2, 3]), b = pick([1, -1, 2, -2, -3]);
+      const r = padd(pscale(A, a), pscale(B, b)); if (big(r, 30)) return [null];
+      const sgn_ = b < 0 ? MI : "+", bb = Math.abs(b);
+      return [`${pk(A)}|${pk(B)}|${a}${b}`, P(`${NW(`A = ${ph(A)},`)}<br>${NW(`B = ${ph(B)}`)} 일 때,<br>${NW(`${a > 1 ? a : ""}A ${sgn_} ${bb > 1 ? bb : ""}B`)}`, ph(r))];
+    }, { n: 12, cols: 1, inst: "식을 계산하세요." }),
+    S("다항식의 곱셈", () => {
+      const f = ri(0, 2);
+      const A = f === 2 ? X1([nz(-3, 3), ri(-5, 5), nz(-5, 5)]) : X1([nz(-4, 4), nz(-6, 6)]);
+      const B = f === 0 ? X1([nz(-3, 3), ri(-5, 5), nz(-6, 6)]) : X1([nz(-3, 3), ri(-4, 4), ri(-4, 4), nz(-5, 5)]);
+      if (A.size < 2 || B.size < 2 || big(pmul(A, B), 30)) return [null];
+      return [`${pk(A)}|${pk(B)}`, P(eq(`(${ph(A)})(${ph(B)})`), ph(pmul(A, B)))];
+    }, { n: 16 }),
+    S("곱셈 공식 (세제곱)", () => {
+      const f = ri(0, 3), p = ri(1, 2), q = nz(-3, 3), v = coin(0.35) ? { y: 1 } : {};
+      const A = poly([p, { x: 1 }], [q, v]);
+      if (f <= 1) return [`0${pk(A)}`, P(eq(powH(`(${ph(A)})`, 3)), ph(ppow(A, 3)))];
+      if (f === 2) { // (a + b)(a² − ab + b²)
+        const B = poly([p * p, { x: 2 }], [-p * q, { x: 1, ...v }], [q * q, v.y ? { y: 2 } : {}]);
+        return [`2${pk(A)}`, P(eq(`(${ph(A)})(${ph(B)})`), ph(pmul(A, B)))];
+      }
+      const C = poly([nz(-2, 2), { x: 1 }], [nz(-2, 2), { y: 1 }], [nz(-3, 3), {}]); // (a + b + c)²
+      return [`3${pk(C)}`, P(eq(powH(`(${ph(C)})`, 2)), ph(ppow(C, 2)))];
+    }, { n: 16 }),
+    S("다항식의 나눗셈 (몫과 나머지)", () => {
+      const two = coin(0.35);
+      const D = two ? X1([1, ri(-3, 3), nz(-4, 4)]) : X1([pick([1, 1, 1, 2]), nz(-5, 5)]);
+      const Qt = two ? X1([nz(-3, 3), ri(-4, 4)]) : X1([nz(-3, 3), ri(-4, 4), ri(-5, 5)]);
+      const Rm = two ? X1([ri(-5, 5), ri(-6, 6)]) : X1([ri(-9, 9)]);
+      const A = padd(pmul(Qt, D), Rm); if (big(A, 30)) return [null];
+      return [`${pk(A)}|${pk(D)}`, P(`(${ph(A)}) ÷ (${ph(D)})`, `몫 ${ph(Qt)},&ensp;나머지 ${ph(Rm)}`)];
+    }, { n: 10, cols: 1, inst: "몫과 나머지를 구하세요." }),
+    S("조립제법", () => {
+      const a = nz(-4, 4), d3 = coin(0.6);
+      const Qt = d3 ? X1([nz(-3, 3), ri(-5, 5), ri(-6, 6)]) : X1([nz(-2, 2), ri(-4, 4), ri(-4, 4), ri(-5, 5)]);
+      const r = ri(-9, 9), A = padd(pmul(Qt, X1([1, -a])), X1([r])); if (big(A, 30)) return [null];
+      return [`${pk(A)}|${a}`, P(`(${ph(A)}) ÷ ${fac(1, -a)}`, `몫 ${ph(Qt)},&ensp;나머지 ${N(r)}`)];
+    }, { n: 12, cols: 1, inst: "조립제법을 이용하여 몫과 나머지를 구하세요." }),
+  ] },
+  { name: "나머지정리", steps: [
+    S("나머지 구하기", () => {
+      const f = X1([nz(-3, 3), ri(-5, 5), ri(-6, 6), ri(-9, 9)]);
+      const half = HM, a = half ? Q(sgn(), pick([2, 2, 3])) : Q(nz(-3, 3)), rv = evalQ(f, a); if (!qi(rv) || Math.abs(rv.n) > 50) return [null];
+      const dv = half ? fac(a.d, -a.n) : fac(1, -a.n);
+      return [`${pk(f)}|${fq(a)}`, P(`${NW(`f(x) = ${ph(f)}`)} 일 때,<br>f(x)를 ${NW(dv)} 로 나눈 나머지`, fq(evalQ(f, a)))];
+    }, { n: 12, cols: 1, inst: "나머지정리를 이용하여 나머지를 구하세요." }),
+  ] },
+  { name: "인수분해", steps: [
+    S("인수분해 공식 (세제곱)", () => {
+      const f = ri(0, 2), p = ri(1, 2), q = nz(-3, 3), v = coin(0.3) ? { y: 1 } : {};
+      if (gcd(p, q) !== 1) return [null];
+      const A = poly([p, { x: 1 }], [q, v]);
+      if (f === 0) { const B = poly([p * p, { x: 2 }], [-p * q, { x: 1, ...v }], [q * q, v.y ? { y: 2 } : {}]); return [`0${pk(A)}`, P(ph(pmul(A, B)), `(${ph(A)})(${ph(B)})`)]; }
+      if (f === 1) return [`1${pk(A)}`, P(ph(ppow(A, 3)), powH(`(${ph(A)})`, 3))];
+      const C = poly([nz(-2, 2), { x: 1 }], [nz(-2, 2), { y: 1 }], [nz(-3, 3), {}]); if ([...C.values()].reduce((g_, v) => gcd(g_, v.n), 0) > 1) return [null]; const C2 = ph(C).startsWith(MI) ? pscale(C, -1) : C;
+      return [`2${pk(C2)}`, P(ph(ppow(C2, 2)), powH(`(${ph(C2)})`, 2))];
+    }, { n: 16, inst: "인수분해하세요." }),
+    S("복이차식과 치환", () => {
+      const f = ri(0, 2);
+      if (f === 0) { // x⁴ − (p+q)x² + pq
+        const opts = [1, 4, 9, 2, 3, -1, -2, -4], p = pick(opts), q = pick(opts); if (p === q || (p < 0 && q < 0)) return [null];
+        const one = (t) => (t > 0 && Number.isInteger(Math.sqrt(t)) ? [linF(-Math.sqrt(t)), linF(Math.sqrt(t))] : [`(${quadH(1, 0, -t)})`]);
+        return [`0${Math.min(p, q)}${Math.max(p, q)}`, P(ph(X1([1, 0, -(p + q), 0, p * q])), joinF([...one(p), ...one(q)]))];
+      }
+      if (f === 1) { // (x² + k)² − (mx)²
+        const k = ri(1, 5), m = ri(1, 4); if (m * m >= 4 * k || 2 * k === m * m) return [null];
+        return [`1${k}${m}`, P(ph(X1([1, 0, 2 * k - m * m, 0, k * k])), `(${quadH(1, m, k)})(${quadH(1, -m, k)})`)];
+      }
+      const s = nz(-3, 3), p = nz(-6, 6), q = nz(-6, 6); if (p === q || p + q === 0) return [null];
+      const T = ph(X1([1, s, 0])), u = -(p + q), w = p * q;
+      const qh = `${powH(`(${T})`, 2)} ${u < 0 ? MI : "+"} ${Math.abs(u) === 1 ? "" : Math.abs(u)}(${T}) ${w < 0 ? MI : "+"} ${Math.abs(w)}`;
+      return [`2${s}${Math.min(p, q)}${Math.max(p, q)}`, P(qh, joinF([...facQ(s, -p), ...facQ(s, -q)]))];
+    }, { n: 12, cols: 1, inst: "인수분해하세요." }),
+    S("인수정리를 이용한 인수분해", () => {
+      const f = ri(0, 2), a = ri(-4, 4), b = ri(-4, 4), c = ri(-4, 4);
+      if (f === 0) { if (a === b && b === c) return [null]; const p = pmul(pmul(X1([1, -a]), X1([1, -b])), X1([1, -c])); if (p.size < 3 || big(p, 50)) return [null]; return [`0${[a, b, c].sort().join()}`, P(ph(p), joinF([linF(a), linF(b), linF(c)]))]; }
+      const s = ri(-4, 4), t = nz(-6, 6); if (!a || s * s - 4 * t >= 0 && Number.isInteger(Math.sqrt(s * s - 4 * t))) return [null];
+      const p = pmul(X1([1, -a]), X1([1, s, t]));
+      if (f === 1) { if (big(p, 50)) return [null]; return [`1${a}${s}${t}`, P(ph(p), `${linF(a)}(${quadH(1, s, t)})`)]; }
+      const p4 = pmul(p, X1([1, -b])); if (!b || b === a || big(p4, 50)) return [null]; // 사차식
+      return [`2${a}${b}${s}${t}`, P(ph(p4), joinF([linF(a), linF(b), `(${quadH(1, s, t)})`]))];
+    }, { n: 12, cols: 1, inst: "인수분해하세요." }),
+  ] },
+  { name: "복소수", steps: [
+    S("복소수의 덧셈·뺄셈·곱셈", () => {
+      const f = ri(0, 3), z = rcx(5), w = rcx(5);
+      if (f === 0) return [`0${cxH(z)}${cxH(w)}`, P(eq(`${cxP(z)} + ${cxP(w)}`), cxH(cxa(z, w)))];
+      if (f === 1) return [`1${cxH(z)}${cxH(w)}`, P(eq(`${cxP(z)} ${MI} ${cxP(w)}`), cxH(cxs(z, w)))];
+      if (f === 2) { const r = cxm(z, w); if (Math.abs(r.re.n) > 30 || Math.abs(r.im.n) > 30) return [null]; return [`2${cxH(z)}${cxH(w)}`, P(eq(`${cxP(z)}${cxP(w)}`), cxH(r))]; }
+      const z2 = rcx(3); return [`3${cxH(z2)}`, P(eq(powH(cxP(z2), 2)), cxH(cxm(z2, z2)))];
+    }),
+    S("복소수의 나눗셈", () => {
+      const w = rcx(3);
+      if (coin(0.7)) { const ans = rcx(4), z = cxm(ans, w); if (Math.abs(z.re.n) > 30 || Math.abs(z.im.n) > 30) return [null]; return [`0${cxH(z)}/${cxH(w)}`, P(eq(F(cxH(z), cxH(w))), cxH(ans))]; }
+      const z = coin(0.3) ? CX(ri(1, 9)) : rcx(5), r = cxd(z, w); if (![1, 2, 5, 10].includes(r.re.d) || ![1, 2, 5, 10].includes(r.im.d) || Math.abs(r.re.n) > 9 || Math.abs(r.im.n) > 9) return [null];
+      return [`1${cxH(z)}/${cxH(w)}`, P(eq(F(cxH(z), cxH(w))), cxH(r))];
+    }, { n: 16 }),
+    S("i의 거듭제곱, 음수의 제곱근", () => {
+      const f = ri(0, 4), I = [CX(1), CX(0, 1), CX(-1), CX(0, -1)];
+      if (f === 0) { const n = ri(5, 99); return [`0${n}`, P(eq(`${IU}<sup>${n}</sup>`), cxH(I[n % 4]))]; }
+      if (f === 1) { const n = ri(3, 50); return [`1${n}`, P(eq(powH(`(${MI}${IU})`, n)), cxH(n % 2 ? CX(Q(-I[n % 4].re.n), Q(-I[n % 4].im.n)) : I[n % 4]))]; }
+      if (f === 2) { const m = ri(2, 30), n = ri(2, 30); if (m >= n) return [null]; return [`2${m}${n}`, P(eq(`${IU}<sup>${m}</sup> + ${IU}<sup>${n}</sup>`), cxH(cxa(I[m % 4], I[n % 4])))]; }
+      const t = pick([1, 2, 3, 5]), k1 = ri(1, 4), k2 = ri(1, 4), a = k1 * k1 * t, b = k2 * k2 * t;
+      if (a === 1 || b === 1 || a > 50 || b > 50) return [null];
+      if (f === 3) return [`3${a}${b}`, P(eq(`${RT(`${MI}${a}`)} × ${RT(`${MI}${b}`)}`), N(-k1 * k2 * t))];
+      const m = ri(2, 4), b2 = pick([2, 3, 5, 6, 7]); if (b2 * m * m > 50) return [null]; // √a ÷ √(−b) = −m i
+      return [`4${m}${b2}`, P(eq(F(RT(b2 * m * m), RT(`${MI}${b2}`))), `${MI}${m}${IU}`)];
+    }, { n: 24, cols: 3 }),
+  ] },
+  { name: "이차방정식", steps: [
+    S("근의 공식 (허근 포함)", () => {
+      const a = ri(1, 3), b = ri(-6, 6), c = nz(-7, 7), D = b * b - 4 * a * c;
+      if (Math.abs(D) > 60 || sqf(Math.abs(D))[1] > 50 || D === 0 || (D > 0 && Number.isInteger(Math.sqrt(D))) || gcd(gcd(a, b), c) > 1) return [null];
+      if (D > 0 && coin(0.6)) return [null]; // 허근이 더 많이 나오게
+      return [`${a}${b}${c}`, P(`${quadH(a, b, c)} = 0`, D < 0 ? imRoot(b, a, D) : pmRoot(-b, 1, D, 2 * a))];
+    }, { n: 16, inst: "이차방정식을 푸세요." }),
+    S("판별식으로 근 판별하기", () => {
+      const f = pick([0, 1, 1, 2, 2]); let a, b, c;
+      if (f === 0) { const k = pick([1, 1, 1, 4, 9]), m = pick([1, 2, 3].filter((v) => v * v === k)), h = nz(-4, 4); if (gcd(m, h) !== 1) return [null]; a = k; b = -2 * m * h; c = h * h; if (coin(0.3)) { a = -a; b = -b; c = -c; } } // (mx − h)² 꼴, 공통인수 없음
+      else { a = nz(-3, 3); b = ri(-6, 6); c = nz(-7, 7); const D = b * b - 4 * a * c; if (!D || (f === 1) !== (D > 0) || gcd(gcd(a, b), c) > 1) return [null]; }
+      const D = b * b - 4 * a * c;
+      return [`${a}${b}${c}`, P(`${quadH(a, b, c)} = 0`, D > 0 ? "서로 다른 두 실근" : D < 0 ? "서로 다른 두 허근" : "중근")];
+    }, { n: 16, inst: "판별식을 이용하여 근을 판별하세요." }),
+    S("근과 계수의 관계", () => {
+      const a = pick([1, 1, 1, 1, 2]), b = nz(-6, 6), c = nz(-6, 6), s = Q(-b, a), p = Q(c, a); if (gcd(gcd(a, b), c) > 1) return [null];
+      const E = [
+        ["α + β", s], ["αβ", p],
+        ["α<sup>2</sup> + β<sup>2</sup>", qs(qm(s, s), qm(Q(2), p))],
+        [`${F(1, "α")} + ${F(1, "β")}`, qd(s, p)],
+        [powH("(α − β)", 2), qs(qm(s, s), qm(Q(4), p))],
+        ["α<sup>3</sup> + β<sup>3</sup>", qs(qm(qm(s, s), s), qm(Q(3), qm(p, s)))],
+        [`${F("β", "α")} + ${F("α", "β")}`, qd(qs(qm(s, s), qm(Q(2), p)), p)],
+        ["(α + 1)(β + 1)", qa(qa(p, s), Q(1))],
+        ["α<sup>2</sup>β + αβ<sup>2</sup>", qm(p, s)],
+      ];
+      const k = HM ? pick([4, 5, 6, 8]) : pick([0, 1, 2, 3, 7]), [eH, v] = E[k]; if (v.d > 3 || Math.abs(v.n / v.d) > 100) return [null];
+      return [`${a}${b}${c}${k}`, P(`이차방정식 ${NW(`${quadH(a, b, c)} = 0`)} 의<br>두 근 α, β 에 대하여 ${NW(eH)} 의 값`, fq(v))];
+    }, { n: 12, cols: 1, inst: "근과 계수의 관계를 이용하여 값을 구하세요." }),
+  ] },
+  { name: "경우의 수", steps: [
+    S("순열과 조합의 계산", () => {
+      const f = ri(0, 4);
+      if (f === 0) { const n = ri(3, 10), r = ri(1, Math.min(4, n)); if (PERM(n, r) > 1000) return [null]; return [`0${n}${r}`, P(eq(nPr(n, r)), PERM(n, r))]; }
+      if (f === 1) { const n = ri(3, 12), r = ri(1, Math.min(5, n)); if (COMB(n, r) > 1000) return [null]; return [`1${n}${r}`, P(eq(nPr(n, r, "C")), COMB(n, r))]; }
+      if (f === 2) { const n = ri(0, 6); return [`2${n}`, P(eq(`${n}!`), FACT(n))]; }
+      if (f === 3) { const n = ri(5, 15), r = n - ri(1, 2); return [`3${n}${r}`, P(eq(nPr(n, r, "C")), COMB(n, r))]; }
+      const n = ri(3, 8), r = ri(1, 3), m = ri(3, 8), k = ri(1, 3), op = pick(["+", "×"]);
+      if (r > n || k > m) return [null];
+      const v = op === "+" ? PERM(n, r) + COMB(m, k) : COMB(n, r) * COMB(m, k); if (v > 1000) return [null];
+      return [`4${n}${r}${m}${k}${op}`, P(eq(op === "+" ? `${nPr(n, r)} + ${nPr(m, k, "C")}` : `${nPr(n, r, "C")} × ${nPr(m, k, "C")}`), v)];
+    }, { n: 24, cols: 3 }),
+  ] },
+  { name: "행렬", steps: [
+    S("행렬의 덧셈·뺄셈·실수배", () => {
+      const f = ri(0, 2), r = pick([2, 2, 1]), c = r === 1 ? 3 : pick([2, 2, 3]), A = rmx(r, c, 4), B = rmx(r, c, 4);
+      if (f === 0) return [`0${A}${B}`, P(eq(`${MX(A)} + ${MX(B)}`), MX(mlin(1, A, 1, B)))];
+      if (f === 1) return [`1${A}${B}`, P(eq(`${MX(A)} ${MI} ${MX(B)}`), MX(mlin(1, A, -1, B)))];
+      const a = nz(-3, 3), b = pick([2, -2, 3, -3, 1, -1]);
+      if (mlin(a, A, b, B).flat().some((v) => Math.abs(v) > 20)) return [null]; return [`2${A}${B}${a}${b}`, P(eq(`${kH(a)}${MX(A)} ${b < 0 ? MI : "+"} ${Math.abs(b) === 1 ? "" : Math.abs(b)}${MX(B)}`), MX(mlin(a, A, b, B)))];
+    }, { n: 12 }),
+    S("행렬의 곱셈", () => {
+      const f = ri(0, 3), M = 3;
+      const [A, B] = f === 0 ? [rmx(2, 2, M), rmx(2, 2, M)] : f === 1 ? [rmx(2, 2, M), rmx(2, 1, M)] : f === 2 ? [rmx(1, 2, M), rmx(2, 2, M)] : [rmx(2, 1, M), rmx(1, 2, M)];
+      if (mmul(A, B).flat().some((v) => Math.abs(v) > 20)) return [null]; return [`${f}${A}|${B}`, P(eq(`${MX(A)}${MX(B)}`), MX(mmul(A, B)))];
+    }, { n: 12 }),
+  ] },
+];
+
+// 공통수학2
+const PT = (x, y) => `(${fq(typeof x === "number" ? Q(x) : x)}, ${fq(typeof y === "number" ? Q(y) : y)})`;
+const ptName = (n, x, y) => `${n}${PT(x, y)}`;
+const FN = (n, body) => `${n}(x) = ${body}`;
+const OC = (a, b) => `(${a}∘${b})`;
+const H2 = [
+  { name: "평면좌표", steps: [
+    S("두 점 사이의 거리", () => {
+      const x1 = ri(-6, 6), y1 = ri(-6, 6), dx = ri(-8, 8), dy = ri(-8, 8);
+      if (!dx && !dy) return [null];
+      const d2 = dx * dx + dy * dy, [k, r] = sqf(d2); if (r > 30 && !coin(0.2)) return [null];
+      return [`${x1}${y1}${dx}${dy}`, P(`${NW(`A${PT(x1, y1)}, B${PT(x1 + dx, y1 + dy)}`)} 사이의 거리`, sh(sur([1, d2])))];
+    }, { n: 16, cols: 2, inst: "두 점 사이의 거리를 구하세요." }),
+    S("선분의 내분점", () => {
+      const m = ri(1, 4), n = ri(1, 4), x1 = ri(-6, 6), y1 = ri(-6, 6), vx = ri(-3, 3), vy = ri(-3, 3);
+      if (m === n || gcd(m, n) > 1 || (!vx && !vy)) return [null];
+      const x2 = x1 + (m + n) * vx, y2 = y1 + (m + n) * vy; if (Math.abs(x2) > 15 || Math.abs(y2) > 15) return [null];
+      return [`${x1}${y1}${x2}${y2}${m}${n}`, P(`${NW(`A${PT(x1, y1)}, B${PT(x2, y2)}`)} 일 때,<br>선분 AB를 ${NW(`${m} : ${n}`)} 로 내분하는 점`, PT(x1 + m * vx, y1 + m * vy))];
+    }, { n: 12, cols: 1, inst: "내분하는 점의 좌표를 구하세요." }),
+    S("중점과 무게중심", () => {
+      const tri = coin(0.5), k = tri ? 3 : 2, p = Array.from({ length: k }, () => [ri(-8, 8), ri(-8, 8)]);
+      const sx = p.reduce((s, v) => s + v[0], 0), sy = p.reduce((s, v) => s + v[1], 0);
+      if (sx % k || sy % k) return [null];
+      const nm = ["A", "B", "C"], pts = p.map((v, i) => NW(nm[i] + PT(v[0], v[1]))).join(", ");
+      return [`${pts}`, P(tri ? `${pts} 인<br>삼각형 ABC의 무게중심` : `${pts} 일 때,<br>선분 AB의 중점`, PT(sx / k, sy / k))];
+    }, { n: 12, cols: 1, inst: "점의 좌표를 구하세요." }),
+  ] },
+  { name: "원의 방정식", steps: [
+    S("원의 중심과 반지름", () => {
+      const a = ri(-6, 6), b = ri(-6, 6), sq = coin(0.7), r2 = sq ? ri(1, 7) ** 2 : pick([2, 3, 5, 6, 7, 8, 10, 12, 13, 18, 20]);
+      const c = a * a + b * b - r2; if (!a && !b) return [null];
+      const eqH = ph(poly([1, { x: 2 }], [1, { y: 2 }], [-2 * a, { x: 1 }], [-2 * b, { y: 1 }], [c, {}]));
+      return [`${a}${b}${r2}`, P(`${eqH} = 0`, `중심 ${PT(a, b)},&ensp;반지름 ${sh(sur([1, r2]))}`)];
+    }, { n: 12, cols: 1, inst: "원의 중심의 좌표와 반지름의 길이를 구하세요." }),
+  ] },
+  { name: "함수", steps: [
+    S("합성함수의 값", () => {
+      const a = nz(-4, 4), b = ri(-6, 6), c = nz(-2, 2), d = ri(-6, 6), k = ri(-3, 3), sq = coin(0.5);
+      if (a === 1 && !b) return [null];
+      const f = (x) => a * x + b, g = (x) => (sq ? c * x * x + d : c * x + d), fg = coin();
+      const v = fg ? f(g(k)) : g(f(k)); if (Math.abs(v) > 80) return [null];
+      const gH = sq ? ph(poly([c, { x: 2 }], [d, {}])) : L(c, d);
+      return [`${a}${b}${c}${d}${k}${sq}${fg}`, P(`${NW(FN("f", L(a, b)) + ",")}&ensp;${NW(FN("g", gH))} 일 때,<br>${NW(`${OC(fg ? "f" : "g", fg ? "g" : "f")}(${N(k)})`)}`, N(v))];
+    }, { n: 12, cols: 1, inst: "합성함수의 값을 구하세요." }),
+    S("합성함수 구하기", () => {
+      const a = nz(-4, 4), b = ri(-6, 6), c = nz(-3, 3), d = ri(-6, 6), sq = coin(0.4), fg = coin();
+      if (a === 1 && !b) return [null];
+      const F_ = poly([a, { x: 1 }], [b, {}]), G_ = sq ? poly([c, { x: 2 }], [d, {}]) : poly([c, { x: 1 }], [d, {}]);
+      // 바깥(안) : 안을 x 자리에 넣기
+      const comp = (out, inn) => { let r = new Map(); for (const [k, co] of out) { const e = unkey(k).x || 0; r = padd(r, pscale(ppow(inn, e), co)); } return r; };
+      const res = fg ? comp(F_, G_) : comp(G_, F_);
+      if (big(res, 40)) return [null];
+      return [`${a}${b}${c}${d}${sq}${fg}`, P(`${NW(FN("f", ph(F_)) + ",")}&ensp;${NW(FN("g", ph(G_)))} 일 때,<br>${NW(`${OC(fg ? "f" : "g", fg ? "g" : "f")}(x)`)}`, ph(res))];
+    }, { n: 12, cols: 1, inst: "합성함수를 구하세요." }),
+    S("역함수 구하기", () => {
+      const a = nz(-5, 5), b = nz(-8, 8); if (Math.abs(a) === 1 && coin(0.6)) return [null];
+      if (coin(0.5)) return [`0${a}${b}`, P(`${NW(FN("f", L(a, b)))} 의 역함수`, `${FN("f<sup>−1</sup>", L(Q(1, a), Q(-b, a)))}`)];
+      const k = ri(-4, 4), v = a * k + b; // f⁻¹(v) = k
+      return [`1${a}${b}${v}`, P(`${NW(FN("f", L(a, b)))} 일 때,<br>${NW(`f<sup>−1</sup>(${N(v)})`)}`, N(k))];
+    }, { n: 12, cols: 1, inst: "역함수 또는 역함수의 값을 구하세요." }),
+  ] },
+];
+
+// 대수
+const RTN = (n, x) => (n === 2 ? RT(x) : `<span class="rtn"><sup>${n}</sup>${RT(x)}</span>`); // n제곱근
+const XP = (q) => (q.d === 1 ? N(q.n) : (q.n < 0 ? MI : "") + F(Math.abs(q.n), q.d)); // 지수 html
+const PW = (b, q) => (q.n === 1 && q.d === 1 ? String(b) : `${b}<sup>${XP(q)}</sup>`);
+const LG = (b, x) => `<span class="lg">log${b === 10 ? "" : `<sub class="lb${String(b).includes('class="f"') ? " lbf" : ""}">${b}</sub>`}&thinsp;<span class="la">${x}</span></span>`;
+const qpow = (b, m) => (m >= 0 ? Q(b ** m) : Q(1, b ** -m)); // 정수 b, 정수 m
+const PIc = `<span class="pi">π</span>`;
+const PI_ = (q) => { // q·π
+  if (!q.n) return "0";
+  const s = q.n < 0 ? MI : "", n = Math.abs(q.n), top = `${n === 1 ? "" : n}${PIc}`;
+  return s + (q.d === 1 ? top : F(top, q.d));
+};
+// 삼각함수 값: [q, r] = q√r
+const TB = { 0: [Q(0), 1], 30: [Q(1, 2), 1], 45: [Q(1, 2), 2], 60: [Q(1, 2), 3], 90: [Q(1), 1] };
+const neg_ = ([q, r]) => [Q(-q.n, q.d), r];
+function sinD(d) { d = ((d % 360) + 360) % 360; if (d <= 90) return TB[d]; if (d <= 180) return TB[180 - d]; if (d <= 270) return neg_(TB[d - 180]); return neg_(TB[360 - d]); }
+const cosD = (d) => sinD(90 - d);
+function tanD(d) { d = ((d % 180) + 180) % 180; if (d === 90) return null; const T = { 0: [Q(0), 1], 30: [Q(1, 3), 3], 45: [Q(1), 1], 60: [Q(1), 3] }; return d < 90 ? T[d] : neg_(T[180 - d]); }
+const trigH = ([q, r]) => sh(sur([q, r]));
+const SG = (top, bot) => `<span class="sg"><b>Σ</b><i class="st">${top}</i><i class="sb">${bot}</i></span>`;
+const AN = (k = "n") => `a<sub>${k}</sub>`;
+const nLin = (a, b) => L(a, b).replace(/x/g, "n");
+
+const H3 = [
+  { name: "지수", steps: [
+    S("거듭제곱근", () => {
+      const f = ri(0, 3);
+      if (f === 0) { const n = pick([3, 3, 4, 5]), k = ri(2, 5), s = n % 2 && coin(0.3) ? -1 : 1; if (k ** n > 1000) return [null]; return [`0${n}${k}${s}`, P(eq(RTN(n, N(s * k ** n))), N(s * k))]; }
+      if (f === 1) { const n = pick([3, 3, 4]), k = ri(2, 4), T = k ** n; if (T > 300) return [null]; const ds_ = []; for (let a = 2; a < T; a++) if (T % a === 0 && Math.round(a ** (1 / n)) ** n !== a && Math.round((T / a) ** (1 / n)) ** n !== T / a) ds_.push(a); if (!ds_.length) return [null]; const a = pick(ds_); return [`1${n}${a}`, P(eq(`${RTN(n, a)} × ${RTN(n, T / a)}`), k)]; }
+      if (f === 2) { const n = pick([3, 3, 4]), k = ri(2, 4), b = pick([2, 3, 4, 5]), a = b * k ** n; if (a > 400 || Math.round(b ** (1 / n)) ** n === b) return [null]; return [`2${n}${a}${b}`, P(eq(F(RTN(n, a), RTN(n, b))), k)]; }
+      const m = pick([2, 3]), n = pick([2, 3]), k = ri(2, 5), a = k ** (m * n); if (a > 1000) return [null];
+      return [`3${m}${n}${k}`, P(eq(RTN(m, RTN(n, a))), k)];
+    }, { n: 24, cols: 3 }),
+    S("유리수 지수", () => {
+      const b = pick([2, 2, 3, 5]), k = ri(2, b === 2 ? 6 : 4), a = b ** k, q = pick([...Array(k).keys()].map((i) => i + 1).filter((d) => k % d === 0 && d > 1));
+      if (!q) return [null];
+      const p = nz(-3, 3); if (gcd(p, q) !== 1) return [null];
+      const m = (k * p) / q, v = qpow(b, m); if (Math.abs(m) > (b === 2 ? 7 : 4)) return [null];
+      return [`${a}${p}${q}`, P(eq(PW(a, Q(p, q))), fq(v))];
+    }, { n: 24, cols: 3 }),
+    S("지수법칙을 이용한 계산", () => {
+      const b = pick([2, 3, 5]), f = ri(0, 2);
+      if (f === 0) { const e1 = Q(nz(-5, 6)), e2 = Q(nz(-5, 5)), e3 = Q(nz(-4, 4)), s = qs(qa(e1, e2), e3); if (!qi(s) || Math.abs(s.n) > (b === 2 ? 6 : 3)) return [null]; return [`0${b}${fq(e1)}${fq(e2)}${fq(e3)}`, P(eq(`${PW(b, e1)} × ${PW(b, e2)} ÷ ${PW(b, e3)}`), fq(qpow(b, s.n)))]; }
+      if (f === 1) { const d = pick([2, 3, 4]), p1 = nz(-5, 7), p2 = nz(-5, 7), s = Q(p1 + p2, d); if (!qi(s) || gcd(p1, d) !== 1 || Math.abs(s.n) > (b === 2 ? 6 : 3)) return [null]; return [`1${b}${p1}${p2}${d}`, P(eq(`${PW(b, Q(p1, d))} × ${PW(b, Q(p2, d))}`), fq(qpow(b, s.n)))]; }
+      const d = pick([2, 3, 4]), p = nz(-3, 3), m = pick([2, 3, 4, 6]); const s = Q(p * m, d); if (!qi(s) || gcd(p, d) !== 1 || Math.abs(s.n) > (b === 2 ? 6 : 3)) return [null];
+      return [`2${b}${p}${d}${m}`, P(eq(powH(`(${PW(b, Q(p, d))})`, m)), fq(qpow(b, s.n)))];
+    }, { n: 10, cols: 2 }),
+  ] },
+  { name: "로그", steps: [
+    S("로그의 값", () => {
+      const f = ri(0, 2);
+      if (f === 0) { const c = pick([2, 2, 3, 5]), m = pick([1, 1, 2, 3]), n = ri(-3, 6), base = c ** m; if (!n || base > 27 || Math.abs(n) > (c === 2 ? 6 : 3)) return [null]; const x = n > 0 ? String(c ** n) : F(1, c ** -n); return [`0${base}${n}`, P(eq(LG(base, x)), fq(Q(n, m)))]; }
+      if (f === 1) { const c = pick([2, 3]), n = ri(1, 3); return [`1${c}${n}`, P(eq(LG(F(1, c), String(c ** n))), N(-n))]; }
+      const n = ri(-3, 4), sq = coin(0.25); if (!n && !sq) return [null];
+      if (sq) { const k = pick([1, 3]); return [`2s${k}`, P(eq(LG(10, RT(10 ** k))), fq(Q(k, 2)))]; }
+      const x = n >= 0 ? String(10 ** n) : ds(1, -n); return [`2${n}`, P(eq(LG(10, x)), N(n))];
+    }, { n: 24, cols: 3 }),
+    S("로그의 성질", () => {
+      const b = pick([2, 3, 5, 6, 10]), f = ri(0, 2), k = ri(1, b >= 6 ? 2 : 3), T = b ** k;
+      if (f === 0) { const ds_ = []; for (let a = 2; a < T; a++) if (T % a === 0 && a !== b) ds_.push(a); if (!ds_.length) return [null]; const a = pick(ds_); if (T / a === b || T / a === 1) return [null]; return [`0${b}${a}`, P(eq(`${LG(b, a)} + ${LG(b, T / a)}`), k)]; }
+      if (f === 1) { const y = pick([2, 3, 5, 7]); if (y % b === 0 || b % y === 0 || y * T > 500) return [null]; return [`1${b}${y}${k}`, P(eq(`${LG(b, y * T)} ${MI} ${LG(b, y)}`), k)]; }
+      const x = pick([2, 3, 6, 10, 12]), y = (x * x) / T; if (!Number.isInteger(y) || y === 1 || x % b === 0 && x === b) return [null];
+      return [`2${b}${x}${k}`, P(eq(`2${LG(b, x)} ${MI} ${LG(b, y)}`), k)];
+    }, { n: 10, cols: 2 }),
+    S("밑의 변환", () => {
+      const f = ri(0, 3), c = pick([2, 2, 3]);
+      if (f === 0) { const i = ri(1, 2), j = ri(1, 4), mid = pick([3, 5, 7].filter((v) => v !== c)); if (c ** i > 9 || c ** j > 81) return [null]; return [`0${c}${i}${j}${mid}`, P(eq(`${LG(c ** i, mid)} × ${LG(mid, c ** j)}`), fq(Q(j, i)))]; }
+      if (f === 1) { const m = ri(2, 3), n = ri(1, 5); if (c ** m > 27 || c ** n > 243 || n % m === 0) return [null]; return [`1${c}${m}${n}`, P(eq(LG(c ** m, c ** n)), fq(Q(n, m)))]; }
+      if (f === 2) { const x = ri(2, 9); if (x === c || x === c * c) return [null]; if (coin()) return [`2a${c}${x}`, P(eq(`${c}<sup>${LG(c, x)}</sup>`), x)]; if (c ** 2 > 9 && c === 3) return [null]; return [`2b${c}${x}`, P(eq(`${c * c}<sup>${LG(c, x)}</sup>`), x * x)]; }
+      const N_ = pick([6, 10, 12, 15]), pr = { 6: [2, 3], 10: [2, 5], 12: [3, 4], 15: [3, 5] }[N_];
+      return [`3${N_}`, P(eq(`${F(1, LG(pr[0], N_))} + ${F(1, LG(pr[1], N_))}`), 1)];
+    }, { n: 10, cols: 2 }),
+  ] },
+  { name: "삼각함수", steps: [
+    S("호도법", () => {
+      const q = Q(nz(-8, 16), pick([6, 4, 3, 2, 1])); if (q.d === 1 && Math.abs(q.n) > 4) return [null];
+      const deg = (q.n * 180) / q.d; if (!Number.isInteger(deg) || Math.abs(deg) > 720) return [null];
+      return coin() ? [`d${deg}`, P(`${N(deg)}° 를 호도법으로`, PI_(q))] : [`r${deg}`, P(`${PI_(q)} 를 육십분법으로`, `${N(deg)}°`)];
+    }, { n: 16, cols: 2, inst: "알맞게 나타내세요." }),
+    S("삼각함수의 값", () => {
+      const fn = pick(["sin", "cos", "tan"]), deg = pick([30, 45, 60]) * ri(-4, 12) + pick([0, 0, 90]), d0 = ((deg % 360) + 360) % 360;
+      if (!deg) return [null];
+      const v = fn === "sin" ? sinD(deg) : fn === "cos" ? cosD(deg) : tanD(deg); if (!v) return [null];
+      const q = Q(deg, 180), ang = coin(0.25) && deg >= 0 && deg <= 360 ? `${deg}°` : (q.n < 0 ? `(${PI_(q)})` : PI_(q));
+      return [`${fn}${deg}`, P(eq(`${fn}&thinsp;${ang}`), trigH(v))];
+    }, { n: 24, cols: 3 }),
+    S("삼각함수 사이의 관계", () => {
+      const f = HM ? 1 : 0;
+      if (f === 0) {
+        const [a, b, c] = pick([[3, 4, 5], [5, 12, 13], [8, 15, 17]]), sw = coin(), [p, q] = sw ? [b, a] : [a, b], quad = ri(1, 4);
+        const sS = quad <= 2 ? 1 : -1, sC = quad === 1 || quad === 4 ? 1 : -1, given = coin() ? "sin" : "cos";
+        const sv = Q(sS * p, c), cv = Q(sC * q, c), tv = Q(sS * sC * p, q);
+        const rng = ["0 &lt; θ &lt; " + PI_(Q(1, 2)), PI_(Q(1, 2)) + " &lt; θ &lt; " + PIc, PIc + " &lt; θ &lt; " + PI_(Q(3, 2)), PI_(Q(3, 2)) + " &lt; θ &lt; " + PI_(Q(2))][quad - 1];
+        const gH = given === "sin" ? `sin&thinsp;θ = ${fq(sv)}` : `cos&thinsp;θ = ${fq(cv)}`;
+        const ans = given === "sin" ? `cos&thinsp;θ = ${fq(cv)},&ensp;tan&thinsp;θ = ${fq(tv)}` : `sin&thinsp;θ = ${fq(sv)},&ensp;tan&thinsp;θ = ${fq(tv)}`;
+        return [`0${p}${q}${c}${quad}${given}`, P(`${NW(rng)} 이고 ${NW(gH)} 일 때,<br>${given === "sin" ? "cos&thinsp;θ, tan&thinsp;θ" : "sin&thinsp;θ, tan&thinsp;θ"} 의 값`, ans)];
+      }
+      const s = pick([Q(1, 2), Q(1, 3), Q(2, 3), Q(1, 4), Q(3, 4), Q(1, 5), Q(-1, 2), Q(-1, 3)]), v = qd(qs(qm(s, s), Q(1)), Q(2));
+      return [`1${fq(s)}`, P(`${NW(`sin&thinsp;θ + cos&thinsp;θ = ${fq(s)}`)} 일 때,<br>${NW("sin&thinsp;θ cos&thinsp;θ")} 의 값`, fq(v))];
+    }, { n: 8, cols: 2, inst: "삼각함수 사이의 관계를 이용하여 값을 구하세요." }),
+  ] },
+  { name: "수열", steps: [
+    S("등차수열", () => {
+      const f = HM ? 2 : ri(0, 1), a1 = ri(-10, 15), d = nz(-5, 6);
+      if (f === 0) return [`0${a1}${d}`, P(`첫째항이 ${N(a1)}, 공차가 ${N(d)} 인<br>${NW(`등차수열의 일반항 ${AN()}`)}`, `${AN()} = ${nLin(d, a1 - d)}`)];
+      if (f === 1) { const n = ri(10, 30), v = a1 + (n - 1) * d; if (Math.abs(v) > 150) return [null]; return [`1${a1}${d}${n}`, P(`첫째항이 ${N(a1)}, 공차가 ${N(d)} 인<br>${NW(`등차수열의 제${n}항`)}`, N(v))]; }
+      const i = ri(2, 5), j = i + ri(2, 6), ai = a1 + (i - 1) * d, aj = a1 + (j - 1) * d;
+      return [`2${a1}${d}${i}${j}`, P(`${NW(`${AN(i)} = ${N(ai)},&ensp;${AN(j)} = ${N(aj)}`)} 인<br>${NW(`등차수열의 일반항 ${AN()}`)}`, `${AN()} = ${nLin(d, a1 - d)}`)];
+    }, { n: 8, cols: 2, inst: "물음에 답하세요." }),
+    S("등비수열", () => {
+      const f = HM ? 2 : ri(0, 1), a1 = pick([1, 2, 3, 4, 5, -1, -2, -3]), r = pick([2, 3, -2, -3, 2]);
+      const gen = `${AN()} = ${a1 === 1 ? "" : a1 === -1 ? MI : `${N(a1)} × `}${powH(r < 0 ? `(${N(r)})` : r, "n−1")}`;
+      if (f === 0) return [`0${a1}${r}`, P(`첫째항이 ${N(a1)}, 공비가 ${N(r)} 인<br>${NW(`등비수열의 일반항 ${AN()}`)}`, gen)];
+      if (f === 1) { const n = ri(4, 8), v = a1 * r ** (n - 1); if (Math.abs(v) > 1500) return [null]; return [`1${a1}${r}${n}`, P(`첫째항이 ${N(a1)}, 공비가 ${N(r)} 인<br>${NW(`등비수열의 제${n}항`)}`, N(v))]; }
+      const i = ri(1, 3), j = i + pick([1, 3, 3]), ai = a1 * r ** (i - 1), aj = a1 * r ** (j - 1); if (Math.abs(aj) > 500) return [null]; // 차가 홀수 → 공비가 하나
+      return [`2${a1}${r}${i}${j}`, P(`${NW(`${AN(i)} = ${N(ai)},&ensp;${AN(j)} = ${N(aj)}`)} 인<br>${NW(`등비수열의 일반항 ${AN()}`)}`, gen)];
+    }, { n: 8, cols: 2, inst: "물음에 답하세요." }),
+    S("등차수열과 등비수열의 합", () => {
+      const f = ri(0, 2);
+      if (f === 0) { const a1 = ri(-5, 10), d = nz(-3, 5), n = ri(8, 20), S_ = (n * (2 * a1 + (n - 1) * d)) / 2; if (Math.abs(S_) > 900) return [null]; return [`0${a1}${d}${n}`, P(`첫째항이 ${N(a1)}, 공차가 ${N(d)} 인 등차수열의<br>${NW(`첫째항부터 제${n}항까지의 합`)}`, N(S_))]; }
+      if (f === 1) { const a1 = ri(1, 9), d = ri(2, 5), n = ri(8, 16), last = a1 + (n - 1) * d, S_ = (n * (a1 + last)) / 2; return [`1${a1}${d}${n}`, P(eq(`${NW(`${a1} + ${a1 + d} + ${a1 + 2 * d} + ··· + ${last}`)}`), S_)]; }
+      const a1 = pick([1, 2, 3, 5]), r = pick([2, 2, 3]), n = ri(4, r === 2 ? 8 : 5), S_ = (a1 * (r ** n - 1)) / (r - 1); if (S_ > 1000) return [null];
+      return [`2${a1}${r}${n}`, P(eq(NW(`${a1} + ${a1 * r} + ${a1 * r * r} + ··· + ${a1 * r ** (n - 1)}`)), S_)];
+    }, { n: 8, cols: 2 }),
+    S("Σ의 계산", () => {
+      const f = ri(0, 3), n = ri(5, 10), sumk = (n * (n + 1)) / 2, sumk2 = (n * (n + 1) * (2 * n + 1)) / 6, sumk3 = sumk * sumk;
+      if (f === 0) { const a = nz(-4, 5), b = ri(-6, 6); return [`0${a}${b}${n}`, P(eq(`${SG(n, "k=1")}(${L(a, b).replace(/x/g, "k")})`), N(a * sumk + b * n))]; }
+      if (f === 1) { const c = ri(-3, 3), v = sumk2 + c * sumk; return [`1${c}${n}`, P(eq(`${SG(n, "k=1")}${c ? `(k<sup>2</sup> ${c < 0 ? MI : "+"} ${Math.abs(c) === 1 ? "" : Math.abs(c)}k)` : "k<sup>2</sup>"}`), N(v))]; }
+      if (f === 2) { const m = ri(4, 7), s3 = ((m * (m + 1)) / 2) ** 2; return [`2${m}`, P(eq(`${SG(m, "k=1")}k<sup>3</sup>`), s3)]; }
+      const m = ri(3, 8); return [`3${m}`, P(eq(`${SG(m, "k=1")}2<sup>k</sup>`), 2 ** (m + 1) - 2)];
+    }, { n: 10, cols: 2 }),
+  ] },
+];
+
+// ---------- 고등 중급(★) 문제 ----------
+const OV = (s) => `<span class="ov">${s}</span>`; // 켤레 z̄
+const sgnT = (v, first) => (first ? (v < 0 ? MI : "") : v < 0 ? ` ${MI} ` : " + "); // 부호
+const PYTH = [[3, 4, 5], [6, 8, 10], [5, 12, 13], [8, 6, 10], [4, 3, 5], [12, 5, 13]];
+const hx = {
+  // 공통수학1
+  "다항식의 덧셈과 뺄셈": () => {
+    if (coin()) {
+      const mk = () => poly([nz(-4, 4), { x: 2 }], [ri(-5, 5), { x: 1, y: 1 }], [nz(-4, 4), { y: 2 }], [ri(-5, 5), { x: 1 }], [ri(-6, 6), {}]);
+      const A = mk(), B = mk(), a = pick([1, 2, 3]), b = pick([1, -1, 2, -2, -3]), r = padd(pscale(A, a), pscale(B, b)); if (big(r, 30) || r.size < 3) return [null];
+      return [`h0${pk(A)}|${pk(B)}|${a}${b}`, P(`${NW(`A = ${ph(A)},`)}<br>${NW(`B = ${ph(B)}`)} 일 때,<br>${NW(`${a > 1 ? a : ""}A ${b < 0 ? MI : "+"} ${Math.abs(b) > 1 ? Math.abs(b) : ""}B`)}`, ph(r))];
+    }
+    const mk = () => X1([nz(-3, 3), ri(-5, 5), ri(-5, 5), ri(-6, 6)]), A = mk(), B = mk(), X = padd(pscale(B, 2), pscale(A, -1)); if (big(X, 30)) return [null];
+    return [`h1${pk(A)}|${pk(B)}`, P(`${NW(`A = ${ph(A)},`)}<br>${NW(`B = ${ph(B)}`)} 일 때,<br>${NW("X + A = 2B")} 를 만족하는 다항식 X`, `X = ${ph(X)}`)];
+  },
+  "다항식의 곱셈": () => {
+    if (coin()) {
+      const A = poly([1, { x: 1 }], [nz(-3, 3), { y: 1 }], [ri(-3, 3), {}]), B = poly([nz(-2, 2), { x: 1 }], [nz(-3, 3), { y: 1 }], [ri(-2, 2), {}]), r = pmul(A, B); if (big(r, 30) || A.size < 3) return [null];
+      return [`h0${pk(A)}|${pk(B)}`, P(eq(`(${ph(A)})(${ph(B)})`), ph(r))];
+    }
+    const A = X1([1, nz(-4, 4), nz(-5, 5)]), B = X1([nz(-3, 3), nz(-4, 4), nz(-5, 5)]), r = pmul(A, B), e = pick([1, 2, 3]), c = r.get(key({ x: e }));
+    return [`h1${pk(A)}|${pk(B)}|${e}`, P(`${NW(`(${ph(A)})(${ph(B)})`)} 의<br>전개식에서 ${NW(e === 1 ? "x" : `x<sup>${e}</sup>`)} 의 계수`, N(c ? c.n : 0))];
+  },
+  "곱셈 공식 (세제곱)": () => {
+    const f = ri(0, 2), k = ri(1, 3);
+    if (f === 0) { const B = poly([1, { x: 2 }], [k * k, {}]); return [`h0${k}`, P(eq(`${fac(1, -k)}${fac(1, k)}(${ph(B)})`), ph(pmul(pmul(X1([1, -k]), X1([1, k])), B)))]; }
+    if (f === 1) { const A = X1([1, k, k * k]), B = X1([1, -k, k * k]); return [`h1${k}`, P(eq(`(${ph(A)})(${ph(B)})`), ph(pmul(A, B)))]; }
+    const a = nz(-4, 4), b = nz(-4, 4), c = nz(-4, 4); if (a === b || b === c || a === c) return [null];
+    const r = pmul(pmul(X1([1, a]), X1([1, b])), X1([1, c])); if (big(r, 40)) return [null];
+    return [`h2${[a, b, c].sort()}`, P(eq(`${fac(1, a)}${fac(1, b)}${fac(1, c)}`), ph(r))];
+  },
+  "곱셈 공식의 변형": () => {
+    const f = ri(0, 2);
+    if (f === 0) { const s = nz(-5, 5), p = nz(-6, 6), v = s ** 3 - 3 * p * s; if (Math.abs(v) > 300 || s * s < 4 * p) return [null]; return [`h0${s}${p}`, P(`${NW(`x + y = ${N(s)},&ensp;xy = ${N(p)}`)} 일 때,<br>${NW("x<sup>3</sup> + y<sup>3</sup>")} 의 값`, N(v))]; }
+    if (f === 1) { const k = nz(-5, 5), sq = coin(); if (Math.abs(k) < 2) return [null]; const v = sq ? k * k - 2 : k ** 3 - 3 * k; return [`h1${k}${sq}`, P(`${NW(`x + ${F(1, "x")} = ${N(k)}`)} 일 때,&ensp;${NW(sq ? `x<sup>2</sup> + ${F(1, "x<sup>2</sup>")}` : `x<sup>3</sup> + ${F(1, "x<sup>3</sup>")}`)} 의 값`, N(v))]; }
+    const s = nz(-6, 6), t = nz(-8, 8), v = s * s - 2 * t; if (v < 0 || s * s < 3 * t) return [null];
+    return [`h2${s}${t}`, P(`${NW(`a + b + c = ${N(s)},&ensp;ab + bc + ca = ${N(t)}`)} 일 때,<br>${NW("a<sup>2</sup> + b<sup>2</sup> + c<sup>2</sup>")} 의 값`, N(v))];
+  },
+  "다항식의 나눗셈 (몫과 나머지)": () => {
+    const m = pick([2, 3]), b = nz(-4, 4); if (gcd(m, b) !== 1) return [null];
+    const D = X1([m, b]), Qt = X1([nz(-3, 3), ri(-4, 4), ri(-4, 4)]), Rm = X1([ri(-6, 6)]), A = padd(pmul(Qt, D), Rm); if (big(A, 30)) return [null];
+    return [`h${pk(A)}|${pk(D)}`, P(`(${ph(A)}) ÷ (${ph(D)})`, `몫 ${ph(Qt)},&ensp;나머지 ${ph(Rm)}`)];
+  },
+  "조립제법": () => {
+    const m = pick([2, 2, 3]), s = sgn(), Qt = coin() ? X1([nz(-3, 3), ri(-4, 4), ri(-4, 4)]) : X1([nz(-2, 2), 0, ri(-3, 3), ri(-4, 4)]), r = ri(-6, 6);
+    const A = padd(pmul(Qt, X1([m, -s])), X1([r])); if (big(A, 30)) return [null];
+    if (coin()) return [`h0${pk(A)}${m}${s}`, P(`(${ph(A)}) ÷ ${NW(`(x ${s > 0 ? MI : "+"} ${F(1, m)})`)}`, `몫 ${ph(pscale(Qt, m))},&ensp;나머지 ${N(r)}`)];
+    return [`h1${pk(A)}${m}${s}`, P(`(${ph(A)}) ÷ ${fac(m, -s)}`, `몫 ${ph(Qt)},&ensp;나머지 ${N(r)}`)];
+  },
+  "인수분해 공식 (세제곱)": () => {
+    if (coin(0.35)) { const k = ri(1, 2); return [`h0${k}`, P(ph(X1([1, 0, 0, 0, 0, 0, -(k ** 6)])), `${fac(1, k)}${fac(1, -k)}(${quadH(1, k, k * k)})(${quadH(1, -k, k * k)})`)]; }
+    const p = nz(-3, 3), q = nz(-3, 3); if (p + q === 0) return [null];
+    const lin_ = ph(X1([1, p])), qd_ = quadH(1, 2 * p - q, p * p - p * q + q * q);
+    return [`h1${p}${q}`, P(`${powH(`(${lin_})`, 3)} ${q < 0 ? MI : "+"} ${Math.abs(q) ** 3}`, `${fac(1, p + q)}(${qd_})`)];
+  },
+  "복이차식과 치환": () => {
+    if (coin()) { // (x+a)(x+b)(x+c)(x+d) + k, a+d = b+c
+      const sum = nz(-5, 5), a = ri(-4, 4), b = ri(-4, 4), d = sum - a, c = sum - b; if (a === b || a === c || Math.abs(c) > 6 || Math.abs(d) > 6) return [null];
+      const P1 = a * d, P2 = b * c, p = ri(-8, 8), q = -(P1 + P2) - p, k = p * q - P1 * P2; if (!k || Math.abs(k) > 60) return [null];
+      const qh = `${[a, b, c, d].map((v) => (v ? fac(1, v) : "x")).join("")} ${k < 0 ? MI : "+"} ${Math.abs(k)}`;
+      return [`h0${[a, b, c, d].sort()}${k}`, P(qh, joinF([...facQ(sum, -p), ...facQ(sum, -q)]))];
+    }
+    const s = nz(-4, 4), u = nz(-4, 4), v = nz(-4, 4), p = ri(-6, 6), q = -(u + v) - p, k = p * q - u * v; if (u === v || !k || Math.abs(k) > 40) return [null];
+    const T = (c) => quadH(1, s, c);
+    return [`h1${s}${u}${v}${k}`, P(`(${T(u)})(${T(v)}) ${k < 0 ? MI : "+"} ${Math.abs(k)}`, joinF([...facQ(s, -p), ...facQ(s, -q)]))];
+  },
+  "인수정리를 이용한 인수분해": () => {
+    const m = pick([2, 3]), s = nz(-3, 3), a = nz(-3, 3), b = ri(-3, 3); if (gcd(m, s) !== 1 || a === b) return [null];
+    const p = pmul(pmul(X1([m, -s]), X1([1, -a])), X1([1, -b])); if (big(p, 50)) return [null];
+    return [`h${m}${s}${[a, b].sort()}`, P(ph(p), `${fac(m, -s)}${joinF([linF(a), linF(b)])}`)];
+  },
+  "복소수의 덧셈·뺄셈·곱셈": () => {
+    if (coin(0.6)) { // 복소수가 서로 같을 조건
+      const x = nz(-5, 5), y = nz(-5, 5), z1 = CX(ri(1, 3), nz(-3, 3)), z2 = CX(ri(1, 3), nz(-3, 3)); if (z1.re.n * z2.im.n - z1.im.n * z2.re.n === 0) return [null];
+      const R_ = cxa(cxm(z1, CX(x)), cxm(z2, CX(y)));
+      return [`h0${cxH(z1)}${cxH(z2)}${x}${y}`, P(`${NW(`${cxP(z1)}x + ${cxP(z2)}y = ${cxH(R_)}`)} 를<br>만족하는 실수 x, y 의 값`, `x = ${N(x)},&ensp;y = ${N(y)}`)];
+    }
+    const a = nz(-4, 4), b = nz(-4, 4), v = a * a + b * b + 2 * a;
+    return [`h1${a}${b}`, P(`${NW(`z = ${cxH(CX(a, b))}`)} 일 때,&ensp;${NW(`z${OV("z")} + z + ${OV("z")}`)} 의 값`, N(v))];
+  },
+  "복소수의 나눗셈": () => {
+    if (coin()) { const a = ri(1, 3), b = ri(1, 3), z = CX(a, b), w = CX(a, -b), v = cxa(cxd(z, w), cxd(w, z)); return [`h0${a}${b}`, P(eq(`${F(cxH(z), cxH(w))} + ${F(cxH(w), cxH(z))}`), cxH(v))]; }
+    const n = ri(3, 30), s = sgn(), z = CX(1, s), w = CX(1, -s), I = [CX(1), CX(0, 1), CX(-1), CX(0, -1)], base = cxd(z, w); // = ±i
+    let v = CX(1); for (let i = 0; i < n; i++) v = cxm(v, base);
+    return [`h1${n}${s}`, P(eq(powH(`(${F(cxH(z), cxH(w))})`, n)), cxH(v))];
+  },
+  "i의 거듭제곱, 음수의 제곱근": () => {
+    if (coin()) { const n = ri(5, 30); let v = CX(0), t = CX(1); for (let i = 1; i <= n; i++) { t = cxm(t, CX(0, 1)); v = cxa(v, t); } return [`h0${n}`, P(eq(`${IU} + ${IU}<sup>2</sup> + ${IU}<sup>3</sup> + ··· + ${IU}<sup>${n}</sup>`), cxH(v))]; }
+    const k = ri(2, 4), s = sgn(); let v = CX(1); for (let i = 0; i < 2 * k; i++) v = cxm(v, CX(1, s));
+    return [`h1${k}${s}`, P(eq(powH(cxP(CX(1, s)), 2 * k)), cxH(v))];
+  },
+  "근의 공식 (허근 포함)": () => {
+    const d = pick([2, 3, 4, 6]), a = ri(1, 3), b = ri(-6, 6), c = nz(-7, 7), D = b * b - 4 * a * c;
+    if (D === 0 || (D > 0 && Number.isInteger(Math.sqrt(D))) || Math.abs(D) > 60 || sqf(Math.abs(D))[1] > 50 || gcd(gcd(a, b), c) > 1) return [null];
+    return [`h${a}${b}${c}${d}`, P(`${lin([[Q(a, d), "x2"], [Q(b, d), "x"], [Q(c, d), ""]])} = 0`, D < 0 ? imRoot(b, a, D) : pmRoot(-b, 1, D, 2 * a))];
+  },
+  "판별식으로 근 판별하기": () => {
+    const k1 = ri(-5, 5), k2 = ri(-5, 5), m = k1 + k2, n_ = -k1 * k2; if (k1 >= k2 || !m) return [null];
+    const cH = lin([[m, "a"], [n_, ""]]);
+    return [`h${k1}${k2}`, P(`${NW(`x<sup>2</sup> + 2ax ${cH.startsWith(MI) ? MI + " " + cH.slice(1) : "+ " + cH} = 0`)} 이<br>중근을 가질 때, 실수 a 의 값`, `a = ${N(k1)} 또는 a = ${N(k2)}`)];
+  },
+  "순열과 조합의 계산": () => {
+    const f = ri(0, 2), n = ri(4, 12);
+    if (f === 0) return [`h0${n}`, P(`${NW(`${nPr("n", 2)} = ${PERM(n, 2)}`)} 일 때, n`, `n = ${n}`)];
+    if (f === 1) return [`h1${n}`, P(`${NW(`${nPr("n", 2, "C")} = ${COMB(n, 2)}`)} 일 때, n`, `n = ${n}`)];
+    const r = ri(1, 4); return [`h2${r}`, P(`${NW(`${nPr("n", r, "C")} = ${nPr("n", r + 2, "C")}`)} 일 때, n`, `n = ${2 * r + 2}`)];
+  },
+  "행렬의 덧셈·뺄셈·실수배": () => {
+    const A = rmx(2, 2, 4), X = rmx(2, 2, 4), k = pick([2, 3]);
+    if (coin()) { const B = mlin(1, A, k, X); if (B.flat().some((v) => Math.abs(v) > 20)) return [null]; return [`h0${A}${X}${k}`, P(`A = ${MX(A)},&ensp;B = ${MX(B)} 일 때,<br>${NW(`A + ${k}X = B`)} 를 만족하는 행렬 X`, `X = ${MX(X)}`)]; }
+    const B = mlin(k, A, -1, X); if (B.flat().some((v) => Math.abs(v) > 20)) return [null];
+    return [`h1${A}${X}${k}`, P(`A = ${MX(A)},&ensp;B = ${MX(B)} 일 때,<br>${NW(`${k}A ${MI} X = B`)} 를 만족하는 행렬 X`, `X = ${MX(X)}`)];
+  },
+  "행렬의 곱셈": () => {
+    const A = rmx(2, 2, 3), f = ri(0, 2), A2 = mmul(A, A);
+    if (f === 0) return [`h0${A}`, P(`A = ${MX(A)} 일 때, A<sup>2</sup>`, MX(A2))];
+    if (f === 1) { const k = pick([2, 3]), r = mlin(1, A2, -k, A); if (r.flat().some((v) => Math.abs(v) > 25)) return [null]; return [`h1${A}${k}`, P(`A = ${MX(A)} 일 때, ${NW(`A<sup>2</sup> ${MI} ${k}A`)}`, MX(r))]; }
+    const B = rmx(2, 2, 3), r = mlin(1, mmul(A, B), -1, mmul(B, A)); if (r.flat().some((v) => Math.abs(v) > 25)) return [null];
+    return [`h2${A}${B}`, P(`A = ${MX(A)},&ensp;B = ${MX(B)} 일 때,<br>${NW(`AB ${MI} BA`)}`, MX(r))];
+  },
+  // 공통수학2
+  "두 점 사이의 거리": () => {
+    const [dx, dy, d] = pick(PYTH), x2 = ri(-6, 6), y1 = ri(-6, 6), y2 = y1 + (coin() ? dy : -dy), a1 = x2 - dx, a2 = x2 + dx;
+    return [`h${x2}${y1}${y2}${d}`, P(`${NW(`A(a, ${N(y1)}), B${PT(x2, y2)}`)} 사이의 거리가 ${d} 일 때,<br>a 의 값`, `a = ${N(a1)} 또는 a = ${N(a2)}`)];
+  },
+  "선분의 내분점": () => {
+    const m = ri(1, 3), n = ri(1, 3), x1 = ri(-6, 6), y1 = ri(-6, 6), vx = ri(-3, 3), vy = ri(-3, 3); if (m === n || gcd(m, n) > 1 || (!vx && !vy)) return [null];
+    const px = x1 + m * vx, py = y1 + m * vy, bx = x1 + (m + n) * vx, by = y1 + (m + n) * vy; if (Math.abs(bx) > 15 || Math.abs(by) > 15) return [null];
+    return [`h${x1}${y1}${px}${py}${m}${n}`, P(`${NW(`A${PT(x1, y1)}`)} 이고, 선분 AB를 ${NW(`${m} : ${n}`)} 로<br>내분하는 점이 ${NW(`P${PT(px, py)}`)} 일 때, 점 B`, `B${PT(bx, by)}`)];
+  },
+  "중점과 무게중심": () => {
+    const a = [ri(-6, 6), ri(-6, 6)], b = [ri(-6, 6), ri(-6, 6)], c = [ri(-6, 6), ri(-6, 6)], gx = a[0] + b[0] + c[0], gy = a[1] + b[1] + c[1]; if (gx % 3 || gy % 3) return [null];
+    return [`h${a}${b}${c}`, P(`${NW(`A${PT(a[0], a[1])}, B${PT(b[0], b[1])}`)} 이고<br>삼각형 ABC의 무게중심이 ${NW(`G${PT(gx / 3, gy / 3)}`)} 일 때, 점 C`, `C${PT(c[0], c[1])}`)];
+  },
+  "원의 중심과 반지름": () => {
+    const a = ri(-5, 5), b = ri(-5, 5), r = ri(1, 6); if (!a && !b) return [null];
+    if (coin()) { const k = pick([2, 3]), c = a * a + b * b - r * r; const eqH = ph(poly([k, { x: 2 }], [k, { y: 2 }], [-2 * k * a, { x: 1 }], [-2 * k * b, { y: 1 }], [k * c, {}])); if ([...eqH.matchAll(/\d+/g)].some((m_) => +m_[0] > 99)) return [null]; return [`h0${a}${b}${r}${k}`, P(`${eqH} = 0`, `중심 ${PT(a, b)},&ensp;반지름 ${r}`)]; }
+    const eqH = ph(poly([1, { x: 2 }], [1, { y: 2 }], [-2 * a, { x: 1 }], [-2 * b, { y: 1 }])), k = a * a + b * b - r * r;
+    return [`h1${a}${b}${r}`, P(`${NW(`${eqH} + k = 0`)} 이<br>반지름의 길이가 ${r} 인 원일 때, k 의 값`, `k = ${N(k)}`)];
+  },
+  "합성함수의 값": () => {
+    const a = nz(-3, 3), b = ri(-5, 5), c = nz(-3, 3), d = ri(-5, 5), t = ri(-4, 4); if (a === 1 && !b) return [null];
+    const v = a * (c * t + d) + b;
+    return [`h${a}${b}${c}${d}${t}`, P(`${NW(FN("f", L(a, b)) + ",")}&ensp;${NW(FN("g", L(c, d)))} 일 때,<br>${NW(`${OC("f", "g")}(k) = ${N(v)}`)} 일 때, k 의 값`, `k = ${N(t)}`)];
+  },
+  "합성함수 구하기": () => {
+    const a = nz(-3, 3), b = ri(-5, 5), p = nz(-3, 3), q = ri(-5, 5); if (Math.abs(a) === 1) return [null];
+    return [`h${a}${b}${p}${q}`, P(`${NW(FN("f", L(a, b)) + ",")}&ensp;${NW(`${OC("f", "g")}(x) = ${L(a * p, a * q + b)}`)} 일 때,<br>${NW("g(x)")}`, FN("g", L(p, q)))];
+  },
+  "역함수 구하기": () => {
+    const a = nz(-4, 4), b = ri(-6, 6), c = nz(-3, 3), k = ri(-3, 3), t = ri(-4, 4), d = a * t + b - c * k; // f⁻¹(g(k)) = t
+    if (Math.abs(d) > 9 || (a === 1 && !b)) return [null];
+    return [`h${a}${b}${c}${d}${k}`, P(`${NW(FN("f", L(a, b)) + ",")}&ensp;${NW(FN("g", L(c, d)))} 일 때,<br>${NW(`(f<sup>−1</sup>∘g)(${N(k)})`)} 의 값`, N(t))];
+  },
+  // 대수
+  "거듭제곱근": () => {
+    const r = pick([2, 3]), cs = [nz(-3, 3), nz(-3, 3), nz(-3, 3)].map((c) => [Math.abs(c), c < 0 ? -1 : 1]), tot = cs.reduce((s_, [c, sg_]) => s_ + sg_ * c, 0);
+    if (!tot || cs.some(([c], i) => cs.findIndex(([c2]) => c2 === c) !== i) || cs.some(([c]) => c ** 3 * r > 200)) return [null];
+    const H = cs.map(([c, sg_], i) => sgnT(sg_, i === 0) + RTN(3, c ** 3 * r)).join("");
+    return [`h${H}`, P(eq(H), `${tot === 1 ? "" : tot === -1 ? MI : N(tot)}${RTN(3, r)}`)];
+  },
+  "유리수 지수": () => {
+    const b = pick([2, 3]), i = ri(1, b === 2 ? 3 : 2), j = ri(1, b === 2 ? 3 : 2), p = Q(nz(-3, 3), pick([2, 3, 4])), q = Q(nz(-3, 3), pick([2, 3, 4])), div = coin(0.4);
+    const e = qa(qm(Q(i), p), qm(Q(div ? -j : j), q)); if (!qi(e) || Math.abs(e.n) > (b === 2 ? 5 : 3) || i === j || p.d === 1 || q.d === 1) return [null];
+    return [`h${b}${i}${j}${fq(p)}${fq(q)}${div}`, P(eq(`${PW(b ** i, p)} ${div ? "÷" : "×"} ${PW(b ** j, q)}`), fq(qpow(b, e.n)))];
+  },
+  "지수법칙을 이용한 계산": () => {
+    const k = ri(2, 6), plus = coin(0.7), a = `${PW("a", Q(1, 2))} ${plus ? "+" : MI} ${PW("a", Q(-1, 2))}`;
+    return [`h${k}${plus}`, P(`${NW(`${a} = ${k}`)} 일 때,&ensp;${NW(`a + a<sup>${MI}1</sup>`)} 의 값`, plus ? k * k - 2 : k * k + 2)];
+  },
+  "로그의 값": () => {
+    const f = ri(0, 2);
+    if (f === 0) { const c = pick([2, 3]), n = ri(1, 5), m = pick([2, 3]); if (n % m === 0) return [null]; return [`h0${c}${n}${m}`, P(eq(LG(c, RTN(m, c ** n))), fq(Q(n, m)))]; }
+    if (f === 1) { const c = pick([2, 3]), n = ri(1, 4); return [`h1${c}${n}`, P(eq(LG(RT(c), c ** n)), 2 * n)]; }
+    const c = pick([2, 3]), m = 2, n = nz(-3, 3); if (n % 2 === 0) return [null]; const x = n > 0 ? String(c ** n) : F(1, c ** -n);
+    return [`h2${c}${n}`, P(eq(LG(c * c, x)), fq(Q(n, m)))];
+  },
+  "로그의 성질": () => {
+    const L_ = [[12, [2, 1]], [18, [1, 2]], [24, [3, 1]], [36, [2, 2]], [54, [1, 3]], [72, [3, 2]], [6, [1, 1]], [48, [4, 1]]];
+    if (coin(0.7)) { const [x, [i, j]] = pick(L_); return [`h0${x}`, P(`${NW("log 2 = a,&ensp;log 3 = b")} 일 때,<br>${NW(LG(10, x))} 를 a, b 로 나타내기`, lin([[i, "a"], [j, "b"]]))]; }
+    const x = pick([5, 15, 45, 0.6]), ans = { 5: [[-1, "a"], [1, ""]], 15: [[-1, "a"], [1, "b"], [1, ""]], 45: [[-1, "a"], [2, "b"], [1, ""]], 0.6: [[1, "a"], [1, "b"], [-1, ""]] }[x];
+    return [`h1${x}`, P(`${NW("log 2 = a,&ensp;log 3 = b")} 일 때,<br>${NW(LG(10, x))} 를 a, b 로 나타내기`, lin(ans))];
+  },
+  "밑의 변환": () => {
+    const L_ = [[6, 12, F("a + 2", "a + 1")], [3, 8, F(3, "a")], [9, 2, F(1, "2a")], [2, 18, "2a + 1"], [3, 12, F("a + 2", "a")], [6, 3, F("a", "a + 1")], [2, 12, "a + 2"]];
+    const [b, x, ans] = pick(L_);
+    return [`h${b}${x}`, P(`${NW(`${LG(2, 3)} = a`)} 일 때,&ensp;${NW(LG(b, x))} 를 a 로 나타내기`, ans)];
+  },
+  "삼각함수의 값": () => {
+    const T_ = { sin: sinD, cos: cosD, tan: tanD }, pickT = () => { const fn = pick(["sin", "cos", "tan"]), deg = pick([30, 45, 60, 120, 135, 150, 210, 225, 240, 300, 315, 330]), v = T_[fn](deg); return v ? [fn, deg, v] : null; };
+    const A = pickT(), B = pickT(); if (!A || !B || A[1] === B[1]) return [null];
+    const ang = (d) => PI_(Q(d, 180)), op = pick(["+", "×"]);
+    const sa = sur(A[2]), sb = sur(B[2]), r = op === "+" ? sadd(sa, sb) : smul(sa, sb); if ([...r.keys()].some((k) => k > 6)) return [null];
+    return [`h${A[0]}${A[1]}${B[0]}${B[1]}${op}`, P(eq(`${A[0]}&thinsp;${ang(A[1])} ${op} ${B[0]}&thinsp;${ang(B[1])}`), sh(r))];
+  },
+  "등차수열과 등비수열의 합": () => {
+    if (coin(0.65)) { const p = nz(-3, 3), q = ri(-5, 5); return [`h0${p}${q}`, P(`첫째항부터 제n항까지의 합 ${NW(`S<sub>n</sub> = ${ph(poly([p, { x: 2 }], [q, { x: 1 }])).replace(/x/g, "n")}`)} 인<br>수열의 일반항 ${AN()}`, `${AN()} = ${nLin(2 * p, q - p)}`)]; }
+    const r = pick([2, 3]); return [`h1${r}`, P(`첫째항부터 제n항까지의 합 ${NW(`S<sub>n</sub> = ${r}<sup>n</sup> ${MI} 1`)} 인<br>수열의 일반항 ${AN()}`, `${AN()} = ${r === 2 ? "" : `${r - 1} × `}${powH(r, "n−1")}`)];
+  },
+  "Σ의 계산": () => {
+    const f = ri(0, 2);
+    if (f === 0) { const lo = ri(2, 4), hi = ri(lo + 3, 10), a = nz(-3, 3), b = ri(-4, 4); let v = 0; for (let k = lo; k <= hi; k++) v += a * k + b; return [`h0${lo}${hi}${a}${b}`, P(eq(`${SG(hi, `k=${lo}`)}(${L(a, b).replace(/x/g, "k")})`), N(v))]; }
+    if (f === 1) { const n = ri(4, 8), c = nz(-2, 2); let v = 0; for (let k = 1; k <= n; k++) v += (k + c) ** 2; return [`h1${n}${c}`, P(eq(`${SG(n, "k=1")}${powH(`(${L(1, c).replace(/x/g, "k")})`, 2)}`), v)]; }
+    const n = ri(4, 12); return [`h2${n}`, P(eq(`${SG(n, "k=1")}${F(1, "k(k + 1)")}`), fq(Q(n, n + 1)))];
+  },
+};
+// 새 단계: 곱셈 공식의 변형 (공통수학1 다항식의 연산), 문자가 여러 개인 인수분해 (공통수학1 인수분해)
+H1[0].steps.splice(3, 0, S("곱셈 공식의 변형", () => {
+  const f = ri(0, 2), s = nz(-6, 6), p = nz(-8, 8);
+  if (f === 0) return [`0${s}${p}`, P(`${NW(`x + y = ${N(s)},&ensp;xy = ${N(p)}`)} 일 때,<br>${NW("x<sup>2</sup> + y<sup>2</sup>")} 의 값`, N(s * s - 2 * p))];
+  if (f < 2 && s * s - 4 * p < 0) return [null]; // 실수 x, y
+  if (f === 1) return [`1${s}${p}`, P(`${NW(`x + y = ${N(s)},&ensp;xy = ${N(p)}`)} 일 때,<br>${NW(powH("(x − y)", 2))} 의 값`, N(s * s - 4 * p))];
+  return [`2${s}${p}`, P(`${NW(`x − y = ${N(s)},&ensp;xy = ${N(p)}`)} 일 때,<br>${NW("x<sup>2</sup> + y<sup>2</sup>")} 의 값`, N(s * s + 2 * p))];
+}, { n: 10, cols: 2, inst: "곱셈 공식의 변형을 이용하여 값을 구하세요." }));
+H1[2].steps.push(S("문자가 여러 개인 식의 인수분해", () => {
+  const a = nz(-4, 4), b = nz(-4, 4); if (a === b) return [null];
+  const A = poly([1, { x: 1 }], [a, { y: 1 }]), B = poly([1, { x: 1 }], [b, { y: 1 }]);
+  return [`${Math.min(a, b)}${Math.max(a, b)}`, P(ph(pmul(A, B)), `(${ph(A)})(${ph(B)})`)];
+}, { n: 10, cols: 2, inst: "인수분해하세요." }));
+hx["문자가 여러 개인 식의 인수분해"] = () => {
+  if (coin()) { // (x + py + q)(x + ry + s)
+    const p = nz(-3, 3), q = nz(-4, 4), r = nz(-3, 3), s_ = nz(-4, 4); if (p === r && q === s_) return [null];
+    const A = poly([1, { x: 1 }], [p, { y: 1 }], [q, {}]), B = poly([1, { x: 1 }], [r, { y: 1 }], [s_, {}]), E_ = pmul(A, B); if (big(E_, 30)) return [null];
+    return [`h0${[pk(A), pk(B)].sort()}`, P(ph(E_), `(${ph(A)})(${ph(B)})`)];
+  }
+  const k = nz(-4, 4), A = poly([1, { x: 1 }], [1, { y: 1 }], [-k, {}]), B = poly([1, { x: 1 }], [-1, { y: 1 }], [k, {}]); // x² − (y − k)²
+  return [`h1${k}`, P(ph(pmul(A, B)), `(${ph(A)})(${ph(B)})`)];
+};
+for (const G of [H1, H2, H3]) for (const u of G) for (const st of u.steps) if (hx[st.t]) st.h = hx[st.t];
+for (const t of ["근과 계수의 관계", "나머지 구하기", "삼각함수 사이의 관계", "등차수열", "등비수열"]) for (const G of [H1, H3]) for (const u of G) for (const st of u.steps) if (st.t === t) st.h = true;
+
+// 고등 풀이 자리: 짧음(그대로) · 보통 2칸×5줄 · 긺 2칸×4줄
+const H_MID = ["곱셈 공식 (세제곱)", "인수분해 공식 (세제곱)", "나머지 구하기", "복소수의 덧셈·뺄셈·곱셈", "복소수의 나눗셈", "근의 공식 (허근 포함)", "행렬의 덧셈·뺄셈·실수배", "행렬의 곱셈", "두 점 사이의 거리", "합성함수의 값", "역함수 구하기"];
+const H_LONG = ["다항식의 곱셈", "다항식의 나눗셈 (몫과 나머지)", "조립제법", "복이차식과 치환", "인수정리를 이용한 인수분해", "근과 계수의 관계", "선분의 내분점", "원의 중심과 반지름", "합성함수 구하기"];
+for (const G of [H1, H2]) for (const u of G) for (const st of u.steps) {
+  if (H_MID.includes(st.t)) Object.assign(st, { n: 10, cols: 2 });
+  else if (H_LONG.includes(st.t)) Object.assign(st, { n: 8, cols: 2 });
+  else if (st.t === "다항식의 덧셈과 뺄셈") Object.assign(st, { n: 6, cols: 2 }); // 문제가 세 줄이라 자리 넉넉히
+  else if (st.t === "중점과 무게중심") Object.assign(st, { n: 16, cols: 2 });
+}
+
+// ---------- 중등 중급(★) 문제 + 새 번호에서 지저분한 답 거르기 ----------
+const fDens = (h) => [...String(h).matchAll(/<span class="f"><i>[^<]*<\/i><i>(\d+)<\/i><\/span>/g)].map((m) => +m[1]);
+const nums = (h) => (String(h).replace(/<sup>.*?<\/sup>/g, "").replace(/<[^>]+>/g, " ").match(/\d+/g) || []).map(Number);
+const okAns = (maxDen, maxN) => (p) => fDens(p.a).every((d) => d <= maxDen) && nums(p.a).every((v) => v <= maxN);
+const mxH = {
+  M1: {
+    "덧셈과 뺄셈이 섞인 계산": { ok: okAns(30, 99) },
+    "정수와 유리수의 곱셈": { ok: okAns(40, 200) },
+    "거듭제곱의 계산": {
+      ok: okAns(30, 500),
+      h: () => {
+        const a = pick([2, 3]), m = ri(2, a === 2 ? 5 : 3), k = ri(2, m), s1 = -1, n = ri(3, 101), v = s1 ** m * a ** (m - k) - (-1) ** n;
+        return [`h${a}${m}${k}${s1}${n % 2}`, P(eq(`${powH(`(${s1 < 0 ? MI : ""}${a})`, m)} × ${powH(`(${F(1, a)})`, k)} ${MI} ${powH(`(${MI}1)`, n)}`), N(v))];
+      },
+    },
+    "괄호와 거듭제곱이 있는 혼합 계산": {
+      h: () => { // a − [b × {(−c)² − d}] ÷ e
+        const c = ri(2, 4), d = ri(1, 12), b = nz(-3, 3), inner = c * c - d, e = pick([1, 2, 3, 4]); if (!inner || (b * inner) % e) return [null];
+        const a = ri(-9, 9), v = a - (b * inner) / e; if (Math.abs(v) > 60) return [null];
+        return [`h${a}${b}${c}${d}${e}`, P(eq(`${N(a)} ${MI} [${b < 0 ? `(${N(b)})` : b} × {${powH(`(${MI}${c})`, 2)} ${MI} ${d}}${e > 1 ? ` ÷ ${e}` : ""}]`), N(v))];
+      },
+    },
+    "일차식과 수의 나눗셈": { ok: okAns(30, 60) },
+    "이항하여 풀기": {
+      h: () => { // x 에 대한 일차방정식 ax + b = cx + d 의 해가 x = t 일 때 a
+        const t = nz(-5, 5), a = nz(-6, 6), c = nz(-6, 6), d = ri(-9, 9); if (a === c) return [null];
+        const b = c * t + d - a * t; if (Math.abs(b) > 20) return [null];
+        return [`h${t}${a}${c}${d}`, P(`x 에 대한 일차방정식 ${NW(`ax ${b < 0 ? MI : "+"} ${Math.abs(b)} = ${L(c, d)}`)} 의<br>해가 ${NW(`x = ${N(t)}`)} 일 때, 상수 a 의 값`, `a = ${N(a)}`)];
+      },
+    },
+  },
+  M2: {
+    "단항식의 곱셈과 나눗셈": {
+      h: () => {
+        const A = poly([nz(-6, 6), { x: ri(1, 3), y: ri(0, 2) }]), C = poly([nz(-5, 5), { x: ri(0, 2), y: ri(1, 2) }]), B = pmul(A, C);
+        if (coin()) return [`h0${ph(A)}${ph(C)}`, P(`${monoP(A, 1)} × ${BX} = ${ph(B)}`, ph(C))];
+        return [`h1${ph(A)}${ph(C)}`, P(`${BX} ÷ ${monoP(A)} = ${ph(C)}`, ph(B))];
+      },
+      inst: "계산하세요. □ 안에는 알맞은 식을 써넣으세요.",
+    },
+    "다항식의 덧셈과 뺄셈": {
+      h: () => { // ax − [by − {cx − (dy + e)}]
+        const a = ri(1, 6), b = ri(1, 6), c = ri(1, 6), d = ri(1, 5), e = nz(-7, 7);
+        const qh = `${a === 1 ? "" : a}x ${MI} [${b === 1 ? "" : b}y ${MI} {${c === 1 ? "" : c}x ${MI} (${lin([[d, "y"], [e, ""]])})}]`;
+        return [`h${a}${b}${c}${d}${e}`, P(eq(qh), lin([[a - c, "x"], [-(b + d), "y"], [-e, ""]]))];
+      },
+    },
+  },
+  M3: {
+    "제곱근 구하기": {
+      h: () => { // p < x < q 일 때 √(x − p)² ± √(x − q)²
+        const p = nz(-4, 3), q = p + ri(2, 5), plus = coin(); if (!q) return [null]; const A = RT(powH(`(${L(1, -p)})`, 2)), B = RT(powH(`(${L(1, -q)})`, 2));
+        const r = plus ? lin([[q - p, ""]]) : lin([[2, "x"], [-(p + q), ""]]); // (x−p) + (q−x) = q−p, (x−p) − (q−x) = 2x − p − q
+        return [`h${p}${q}${plus}`, P(`${NW(`${N(p)} &lt; x &lt; ${N(q)}`)} 일 때,<br>${NW(`${A} ${plus ? "+" : MI} ${B}`)}`, r)];
+      },
+      inst: "계산하세요.",
+    },
+    "분모의 유리화": {
+      h: () => {
+        if (coin()) { // a / (√b − c),  b − c² = d
+          const c = ri(1, 3), b = pick([2, 3, 5, 6, 7, 10, 11]), d = b - c * c, s = sgn(); if (!d || b === c * c) return [null];
+          const k = pick([1, 2, 3]), a = k * Math.abs(d); if (a > 20) return [null];
+          const r = sur([Q(a * Math.sign(d), Math.abs(d)), b], [Q(s * a * c * Math.sign(d), Math.abs(d)), 1]); // a(√b ± c)/(b − c²)
+          return [`h0${a}${b}${c}${s}`, P(eq(F(a, `${RT(b)} ${s > 0 ? MI : "+"} ${c}`)), sh(r))];
+        }
+        const c = pick([2, 3, 5]), b = c + pick([1, 1, 2, 3]), k = ri(1, 3), d = b - c, a = k * d; if ([4, 9].includes(b)) return [null];
+        return [`h1${a}${b}${c}`, P(eq(F(a, `${RT(b)} + ${RT(c)}`)), `${sh(sur([k, b]))} ${MI} ${sh(sur([k, c]))}`)];
+      },
+    },
+    "복잡한 식의 인수분해": {
+      h: () => {
+        const k = nz(-4, 4);
+        if (coin()) { const A = poly([1, { x: 1 }], [1, { y: 1 }], [-k, {}]), B = poly([1, { x: 1 }], [-1, { y: 1 }], [k, {}]); return [`h0${k}`, P(ph(pmul(A, B)), `(${ph(A)})(${ph(B)})`)]; }
+        const m = ri(1, 4), A = poly([1, { x: 1 }], [m, {}], [1, { y: 1 }]), B = poly([1, { x: 1 }], [m, {}], [-1, { y: 1 }]);
+        return [`h1${m}`, P(ph(pmul(A, B)), `(${ph(A)})(${ph(B)})`)];
+      },
+    },
+  },
+};
+for (const [G, tab] of [[M1, mxH.M1], [M2, mxH.M2], [M3, mxH.M3]]) for (const u of G) for (const st of u.steps) { const t = tab[st.t]; if (t) Object.assign(st, t); }
+// 새 단계 (새 번호에서만): 중2 등식의 변형, 중3 곱셈 공식의 활용
+M2[1].steps.push(S("등식의 변형", () => {
+  const v = coin() ? ["x", "y"] : ["y", "x"], a = nz(-6, 6), b = nz(-5, 5), c = ri(-12, 12); if (Math.abs(b) === 1 && coin(0.5)) return [null];
+  const [s_, o] = v, cs = s_ === "y" ? b : a, co = s_ === "y" ? a : b; // cs·s + co·o = c → s = −co/cs·o + c/cs
+  return [`${a}${b}${c}${s_}`, P(`${NW(`${lin([[a, "x"], [b, "y"], [0, ""]])} = ${N(c)}`)}&ensp;(${s_} 에 관하여)`, `${s_} = ${lin([[Q(-co, cs), o], [Q(c, cs), ""]])}`)];
+}, { n: 10, cols: 2, newOnly: true, inst: "( ) 안의 문자에 관하여 푸세요." }));
+M2[1].steps.at(-1).h = () => { // k(x + py) = qx + r 을 x 에 관하여 → (k − q)x = r − kp·y
+  const k = nz(-4, 4), q = nz(-4, 4), m = k - q; if (!m || Math.abs(m) > 3) return [null];
+  const p = nz(-3, 3), r = m * ri(-4, 4), kp = k * p; if ((kp % m) !== 0) return [null];
+  return [`h${k}${p}${q}${r}`, P(`${NW(`${k === 1 ? "" : k === -1 ? MI : N(k)}(${lin([[1, "x"], [p, "y"]])}) = ${L(q, r)}`)}&ensp;(x 에 관하여)`, `x = ${lin([[-kp / m, "y"], [r / m, ""]])}`)];
+};
+M3[1].steps.push(S("곱셈 공식을 이용한 수의 계산", () => {
+  const f = ri(0, 2), base = pick([10, 20, 30, 50, 100]), d = ri(1, 4);
+  if (f === 0) { const n = base + d; return [`0${n}`, P(eq(`${n}<sup>2</sup>`), n * n)]; }
+  if (f === 1) { const n = base - d; return [`1${n}`, P(eq(`${n}<sup>2</sup>`), n * n)]; }
+  return [`2${base}${d}`, P(eq(`${base + d} × ${base - d}`), (base + d) * (base - d))];
+}, { n: 16, cols: 2, newOnly: true, inst: "곱셈 공식을 이용하여 계산하세요." }));
+M3[1].steps.at(-1).h = () => {
+  const f = ri(0, 2), s = nz(-6, 6), p = nz(-8, 8);
+  if (f === 0) return [`h0${s}${p}`, P(`${NW(`x + y = ${N(s)},&ensp;xy = ${N(p)}`)} 일 때,<br>${NW("x<sup>2</sup> + y<sup>2</sup>")} 의 값`, N(s * s - 2 * p))];
+  if (s * s - 4 * p < 0) return [null]; // 실수 x, y
+  if (f === 1) return [`h1${s}${p}`, P(`${NW(`x + y = ${N(s)},&ensp;xy = ${N(p)}`)} 일 때,<br>${NW(powH("(x − y)", 2))} 의 값`, N(s * s - 4 * p))];
+  const k = nz(-5, 5); if (Math.abs(k) < 2) return [null];
+  return [`h2${k}`, P(`${NW(`x + ${F(1, "x")} = ${N(k)}`)} 일 때,&ensp;${NW(`x<sup>2</sup> + ${F(1, "x<sup>2</sup>")}`)} 의 값`, N(k * k - 2))];
+};
+
 // ---------- 목차 ----------
-const GR = [["E1", "초1", E1], ["E2", "초2", E2], ["E3", "초3", E3], ["E4", "초4", E4], ["E5", "초5", E5], ["E6", "초6", E6], ["M1", "중1", M1], ["M2", "중2", M2], ["M3", "중3", M3]];
+const GR = [["E1", "초1", E1], ["E2", "초2", E2], ["E3", "초3", E3], ["E4", "초4", E4], ["E5", "초5", E5], ["E6", "초6", E6], ["M1", "중1", M1], ["M2", "중2", M2], ["M3", "중3", M3], ["H1", "공통수학1", H1], ["H2", "공통수학2", H2], ["H3", "대수", H3]];
 const STEPS = new Map();
 export const CURRICULUM = GR.map(([g, label, units]) => ({
   g, label,
@@ -696,34 +1467,47 @@ const CIRC = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮";
 export const circ = (n) => CIRC[n - 1] || `(${n})`;
 
 // 문제지 번호: ID-씨앗(4글자)[-V]
-export const makeCode = (id, vertical) => `${id}-${newSeed()}${vertical ? "-V" : ""}`;
+export const makeCode = (id, vertical) => `${id}-${newSeed()}${vertical ? "-V" : ""}-N`;
 export function parseCode(code) {
-  const m = /^([EM]\d{1,2}[A-H]\d{1,2})-([A-Z2-9]{4})(-V)?$/.exec(String(code || "").trim().toUpperCase());
+  const m = /^([EMH]\d{1,2}[A-H]\d{1,2})-([A-Z2-9]{4})(-V)?(-N)?$/.exec(String(code || "").trim().toUpperCase());
   if (!m || !STEPS.has(m[1])) return null;
-  return { id: m[1], seed: m[2], vertical: !!m[3] && STEPS.get(m[1]).v };
+  const nv = !!m[4] || m[1][0] === "H" || !!STEPS.get(m[1]).spec.newOnly;
+  return { id: m[1], seed: m[2], vertical: !!m[3] && STEPS.get(m[1]).v, nv };
 }
 export function makeSheet(code) {
   const c = parseCode(code); if (!c) return null;
   const st = STEPS.get(c.id), sp = st.spec;
-  R = mulberry(seedNum(c.id, c.seed));
+  R = mulberry(seedNum(c.id, c.seed)); NV = c.nv;
   const n = c.vertical ? sp.vn || sp.n || 20 : sp.n || 20;
+  const nh = NV && sp.h && !c.vertical ? sp.nh ?? Math.max(2, Math.round(n / 4)) : 0; // 뒤쪽 약 25%는 중급(★)
   const out = [], seen = new Set();
-  for (let t = 0; out.length < n && t < 30000; t++) {
-    const [k, p] = sp.mk();
-    if (k == null || seen.has(k)) continue;
-    seen.add(k); out.push(p);
-  }
-  R = Math.random;
-  return { code: `${c.id}-${c.seed}${c.vertical ? "-V" : ""}`, step: st, vertical: c.vertical, probs: out };
+  const fill = (mk, want, hard) => {
+    HM = hard;
+    for (let t = 0; out.length < want && t < 30000; t++) {
+      const [k, p] = mk();
+      if (k == null || seen.has(k) || (NV && sp.ok && !hard && !sp.ok(p))) continue;
+      seen.add(k); out.push(hard ? { ...p, h: true } : p);
+    }
+  };
+  fill(sp.mk, n - nh, false);
+  if (nh) fill(sp.h === true ? sp.mk : sp.h, n, true);
+  R = Math.random; NV = false; HM = false;
+  return { code: `${c.id}-${c.seed}${c.vertical ? "-V" : ""}${c.nv && c.id[0] !== "H" && !sp.newOnly ? "-N" : ""}`, step: st, vertical: c.vertical, probs: out };
 }
 
 // ---------- 그리기 ----------
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-export const kickOf = (st) => (st.g[0] === "E" ? `${st.g[1]}학년 ${st.sem}학기` : `중학교 ${st.g[1]}학년`) + ` · ${st.unit}`;
+export const kickOf = (st) => (st.g[0] === "E" ? `${st.g[1]}학년 ${st.sem}학기` : st.g[0] === "H" ? `고등 ${st.label}` : `중학교 ${st.g[1]}학년`) + ` · ${st.unit}`;
 const vHtml = (v, big) => {
   if (v.t === "div") return `<div class="ws-ld"><span class="ws-dv">${v.dv}</span><span class="ws-dd">${v.dd}</span></div>`;
   return `<div class="ws-v${big ? " big" : ""}"><div>${v.a}</div><div class="ws-ln"><span>${v.op}</span>${v.b}</div><div class="ws-ans"></div></div>`;
 };
+// 고등: 출판 문제처럼 문자는 기울이고(log·sin 등은 똑바로), 글꼴은 바탕체 계열
+const UPRIGHT = ["log", "sin", "cos", "tan", "lim"];
+function mathify(h) {
+  return String(h).split(/(<[^>]+>|&[a-z#0-9]+;)/).map((t, i) => (i % 2 ? t : t.replace(/[a-z]+|[αβθ]/g, (w) => (UPRIGHT.includes(w) ? w : [...w].map((c) => `<i class="v">${c}</i>`).join(""))))).join("");
+}
+const isH = (st) => st.g[0] === "H";
 export function sheetHtml(sh, qr) {
   const st = sh.step, sp = st.spec, n = sh.probs.length;
   const cols = sh.vertical ? sp.vc || 4 : sp.cols || 2;
@@ -732,19 +1516,30 @@ export function sheetHtml(sh, qr) {
   const inst = sp.inst || (isDiv ? (sh.probs.some((p) => String(p.a).includes("···")) ? "나눗셈을 하여 몫과 나머지를 구하세요." : "나눗셈을 하세요.") : "계산하세요.");
   const body = sh.probs.map((p, i) => sh.vertical
     ? `<div class="ws-qv${isDiv ? " div" : ""}"><b>${i + 1}</b>${vHtml(p.v, sp.big)}</div>`
-    : `<div class="ws-q"><b>${i + 1}</b><span>${p.q}</span></div>`).join("");
-  return `<section class="ws-page">
+    : `<div class="ws-q"><b${p.h ? ' class="wsh"' : ""}>${i + 1}</b><span>${isH(st) ? mathify(p.q) : p.q}</span></div>`).join("");
+  return `<section class="ws-page${isH(st) ? " hs" : ""}">
   <header class="ws-top"><div><div class="ws-kick">바나나북코드 연산 · ${esc(kickOf(st))}</div><div class="ws-tt">${st.no}) ${esc(st.title)}</div><div class="ws-sub">${esc(st.unit)} · ${st.total}단계 중 ${st.no}단계${sh.vertical ? " · 세로셈" : ""} · 문제지 번호 ${sh.code}</div></div>
   ${qr ? `<div class="ws-qr">${qr}<div>정답 보기</div></div>` : ""}</header>
   <div class="ws-meta"><span>이름</span><span>날짜</span><span>맞은 개수 &nbsp;&nbsp;&nbsp;&nbsp;/ ${n}</span></div>
-  <p class="ws-inst">${inst}</p>
+  <p class="ws-inst">${inst}${sh.probs.some((p) => p.h) ? `<span class="ws-mark"><i>★</i> 표시는 조금 어려운 문제예요</span>` : ""}</p>
   <div class="${sh.vertical ? "ws-gv" : "ws-g"}" style="grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr)">${body}</div>
 </section>`;
 }
 const plainLen = (h) => String(h).replace(/<[^>]+>/g, "").length;
-export const answersBlock = (sh) => `<div class="ws-ak"><div class="ws-akh"><b>${sh.step.no}) ${esc(sh.step.title)}</b><span>${sh.code}</span></div>
-  <ol class="ws-akl${sh.probs.some((p) => plainLen(p.a) > 22) ? " wide" : ""}">${sh.probs.map((p) => `<li><span>${p.a}</span></li>`).join("")}</ol></div>`;
-export const answerPageHtml = (sheets) => `<section class="ws-page ws-apage"><header class="ws-top"><div><div class="ws-kick">바나나북코드 연산</div><div class="ws-tt">정답</div></div></header>${sheets.map(answersBlock).join("")}</section>`;
+export const answersBlock = (sh) => `<div class="ws-ak${isH(sh.step) ? " hs" : ""}"><div class="ws-akh"><b>${sh.step.no}) ${esc(sh.step.title)}</b><span>${sh.code}</span></div>
+  <ol class="ws-akl${sh.probs.some((p) => plainLen(p.a) > 22) ? " wide" : ""}">${sh.probs.map((p) => `<li${p.h ? ' class="wsh"' : ""}><span>${isH(sh.step) ? mathify(p.a) : p.a}</span></li>`).join("")}</ol></div>`;
+// 정답 묶음 하나의 높이(mm) 어림 — 분수·루트·Σ가 있는 줄은 높게, 행렬 줄은 더 높게
+const ansH = (sh) => {
+  const cols = sh.probs.some((p) => plainLen(p.a) > 22) ? 2 : 4; let h = 14;
+  for (let i = 0; i < sh.probs.length; i += cols) { const row = sh.probs.slice(i, i + cols).map((p) => String(p.a)); h += row.some((a) => a.includes('class="mx"')) ? 15 : row.some((a) => /class="(f|rtx|rtn|sg)"/.test(a)) ? 11 : 7.6; }
+  return h;
+};
+// 정답이 한 장을 넘으면 저절로 여러 장으로 나눔
+export const answerPageHtml = (sheets) => {
+  const pages = [[]]; let used = 0;
+  for (const sh of sheets) { const h = ansH(sh); if (pages.at(-1).length && used + h > 232) { pages.push([]); used = 0; } pages.at(-1).push(sh); used += h; }
+  return pages.map((ps, i) => `<section class="ws-page ws-apage"><header class="ws-top"><div><div class="ws-kick">바나나북코드 연산</div><div class="ws-tt">정답${pages.length > 1 ? ` <small>(${i + 1}/${pages.length})</small>` : ""}</div></div></header>${ps.map(answersBlock).join("")}</section>`).join("");
+};
 
 // QR (정답 보기 주소) — 처음 쓸 때만 불러옴
 let qrMod = null;
