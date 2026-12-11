@@ -4649,6 +4649,26 @@ render();
 go(["port", "stats", "board", "blog"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home");
 warmUpDetector();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+// v364: 서비스워커가 "우리 보관함에 없는 표지"를 알려 주면, 로그인한 폰이 작게 줄여(200px webp) 한 번만 올려 둠 → 다음부터 모두 빨리
+const coverQ = [], coverSeen = new Set(); let coverBusy = 0, coverDone = 0;
+function coverFill() {
+  while (coverBusy < 2 && coverQ.length && coverDone < 30) {
+    const { key, src } = coverQ.shift(); coverBusy++; coverDone++;
+    new Promise((ok, no) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => ok(im); im.onerror = no; im.src = src; setTimeout(no, 20000); })
+      .then((im) => {
+        if (im.naturalWidth < 20) return null; // 표지 없음(1px 그림)
+        const w = Math.min(200, im.naturalWidth), h = Math.round(im.naturalHeight * w / im.naturalWidth), cv = document.createElement("canvas");
+        cv.width = w; cv.height = h; const g = cv.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(im, 0, 0, w, h);
+        return new Promise((r) => cv.toBlob(r, "image/webp", 0.8));
+      })
+      .then((b) => (b && b.size < 150000 ? sync.coverPut(key, b) : null))
+      .catch(() => {}).finally(() => { coverBusy--; coverFill(); });
+  }
+}
+navigator.serviceWorker?.addEventListener?.("message", (e) => {
+  const d = e.data; if (d?.type !== "cover-miss" || !d.key || coverSeen.has(d.key)) return;
+  coverSeen.add(d.key); coverQ.push({ key: d.key, src: d.src }); setTimeout(coverFill, 3000);
+});
 // 새 버전 알림 (v237): 앱이 다시 화면에 나올 때 서버 버전(sw.js의 kbc-v○○○)을 확인
 // 적는 중(열린 창·입력 중)이 아니고 10분 넘게 안 봤으면 조용히 새로고침, 아니면 아래 띠만 띄움
 let appVer = null, hiddenAt = 0, verBusy = false;
@@ -8173,10 +8193,12 @@ function nwRead() {
 }
 function nwStory(r, N) {
   const ks = r.secs || [], k = ks[0], it = (N.items || []).find((x) => x.k === k); // v353: 고른 꼭지 모두 표시
-  const who = [...(r.kids || []).map((x) => x.label).filter(Boolean), ...(r.with_who || [])].join(" · ");
+  // v364: 쓴 사람 별명 + 아이 별명(학년) — 예전 글은 아이 별명이 없어서 "초5 둘째"처럼
+  const kidTx = (x) => { const g = String(x.label || "").split(" ")[0]; return x.nick ? `${x.nick}${/\d/.test(g) ? ` ${g}` : ""}` : x.label; };
+  const who = [r.profiles?.nick || "", ...(r.kids || []).map(kidTx).filter(Boolean), ...(r.with_who || [])].filter(Boolean).join(" · ");
   const dots = (ks.length ? ks : [""]).map((x) => `<i style="background:${NW_SEC[x] || "#8A8A7A"}"></i>`).join("");
   const lab = ks.length > 1 ? ks.join(" · ") : [k, it?.t].filter(Boolean).join(" · ");
-  return `<div class="nw-st${r.mine ? " mine" : ""}"><div class="k">${dots}${r.mine ? `우리 집${ks.length ? ` · ${esc(ks.join(" · "))}` : ""}` : esc(lab)}${r.mine ? `<span class="tag">${r.pub ? "" : "나만 보기 · "}${ago(r.created_at)}</span>` : ""}</div>
+  return `<div class="nw-st${r.mine ? " mine" : ""}"><div class="k">${dots}${r.mine ? `우리 집${lab ? ` · ${esc(lab)}` : ""}` : esc(lab)}${r.mine ? `<span class="tag">${r.pub ? "" : "나만 보기 · "}${ago(r.created_at)}</span>` : ""}</div>
     <q>${esc(r.line)}</q><div class="f"><span>${esc(who)}</span><button type="button" class="h${r.liked ? " on" : ""}" data-nwlike="${r.id}"${r.mine || !r.pub ? " disabled" : ""} aria-label="공감">${r.liked ? "♥" : "♡"} ${r.nLikes || 0}</button></div></div>`;
 }
 async function nwLoadReads(force) {
@@ -8237,7 +8259,7 @@ $("nwShGo").addEventListener("click", async () => {
   const ks = kidIds.map((id) => kk.find((k) => k.id === id)).filter(Boolean);
   $("nwShGo").disabled = true;
   try {
-    await sync.addNewsRead({ post_id: p.id, ed: N.ed || "kid", kids: ks.map((k) => ({ id: k.id, label: nwLabel(k) })), with_who, secs, line: line || null, minutes, pub, read_day: localDay() });
+    await sync.addNewsRead({ post_id: p.id, ed: N.ed || "kid", kids: ks.map((k) => ({ id: k.id, label: nwLabel(k), nick: String(k.nick || "").slice(0, 12) })), with_who, secs, line: line || null, minutes, pub, read_day: localDay() });
   } catch { $("nwShGo").disabled = false; toast("올리지 못했어요. 인터넷 연결을 확인해 주세요", 3000); return; }
   nwEnsureCat();
   const day = localDay(), what = `${NW_ED[N.ed || "kid"]} 제${N.no || ""}호${secs.length ? ` · ${secs.join(", ")}` : ""}`;
@@ -8918,12 +8940,14 @@ async function bnLoad(announce = false) {
   if (!AUTH.user || AUTH.offline || PEEK) { bnPaint(); return; }
   try {
     const r = await sync.myBananas(6); // v326: 최근 몇 개만 if (!r) return;
-    const prev = BN.total; BN.total = Number(r.total) || 0; BN.items = r.items || [];
+    const prev = BN.total, prevItems = BN.items || []; BN.total = Number(r.total) || 0; BN.items = r.items || [];
     try { localStorage.setItem("kbc:bn:" + (sync.myId() || ""), String(BN.total)); } catch {} // v350: 다음에 열 때 먼저 보여 줄 숫자
     bnPaint();
     if ($("bnSheet")?.open) bnSheetPaint();
     if (announce && prev != null && BN.total > prev) {
-      const it = BN.items[0], what = it ? String(it.label).split(" · ")[0] : "";
+      // v364: 맨 위 것이 아니라 "새로 생긴 것"의 이름으로 — 포트폴리오 기록은 그날 0시로 세서 맨 위가 아닐 수 있어요 (신문 도장 뒤 "렉사일"로 뜨던 것)
+      const key = (x) => `${x.kind}|${x.label}|${x.at}`, had = new Set(prevItems.map(key));
+      const it = prevItems.length ? BN.items.find((x) => !had.has(key(x))) : null, what = it ? String(it.label).split(" · ")[0] : "";
       BN.own = true; toast(`<span class="bn-toast">${BN_SVG}+${BN.total - prev}${what ? ` · ${esc(what)}` : ""}</span>`, 2800, true); BN.own = false;
     }
   } catch {}
