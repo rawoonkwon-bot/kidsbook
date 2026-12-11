@@ -803,6 +803,9 @@ export async function loadCorners() {
   return cnInfo;
 }
 export const adminCornerSave = (o) => rpc("admin_corner_save", { p: o });
+// v358: 신문 PDF · 게시판/블로그 첨부 파일을 누른 횟수 (누를 때만 한 줄, 같은 파일 30초 안에 또 누르면 한 번)
+export const fileDlAdd = (kind, path, label = "") => { if (user && path) rpc("file_dl_add", { p_kind: kind, p_path: path, p_label: String(label || "").slice(0, 100) }).catch(() => {}); };
+export const adminFileDlStats = (days = 30) => rpc("admin_file_dl_stats", { p_days: days });
 export async function loadCornerHeads() {
   const c = await client();
   loadCorners().catch(() => {});
