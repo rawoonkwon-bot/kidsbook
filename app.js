@@ -2962,7 +2962,7 @@ document.addEventListener("click", async (e) => {
   if (!sync.myId()) { toast("로그인한 회원만 내려받을 수 있어요"); return; }
   if (b.disabled) return;
   b.disabled = true;
-  try { const a = document.createElement("a"); a.href = await sync.fileUrl(b.dataset.fp, b.dataset.fn); a.download = b.dataset.fn; a.rel = "noopener"; document.body.append(a); a.click(); a.remove(); }
+  try { const a = document.createElement("a"); a.href = await sync.fileUrl(b.dataset.fp, b.dataset.fn); a.download = b.dataset.fn; a.rel = "noopener"; document.body.append(a); a.click(); a.remove(); if (b.closest("#bvPhotos")) sync.fileDlAdd("blog", b.dataset.fp, `${$("bvTitle").textContent} · ${b.dataset.fn}`); }
   catch { toast("내려받지 못했어요. 인터넷 연결을 확인해 주세요", 3000); }
   b.disabled = false;
 }, true);
@@ -5099,7 +5099,7 @@ $("pFiles").addEventListener("click", async (e) => {
   const f = postNow.topic?.files?.[Number(b.dataset.i)]; if (!f) return;
   if (!sync.myId()) { toast("로그인한 회원만 내려받을 수 있어요"); return; }
   b.disabled = true;
-  try { const a = document.createElement("a"); a.href = await sync.fileUrl(f.path, f.name); a.download = f.name; a.rel = "noopener"; document.body.append(a); a.click(); a.remove(); }
+  try { const a = document.createElement("a"); a.href = await sync.fileUrl(f.path, f.name); a.download = f.name; a.rel = "noopener"; document.body.append(a); a.click(); a.remove(); sync.fileDlAdd("post", f.path, `${postNow.title || ""} · ${f.name}`); }
   catch { toast("내려받지 못했어요. 인터넷 연결을 확인해 주세요", 3000); }
   b.disabled = false;
 });
@@ -6937,7 +6937,7 @@ if (PEEK) {
   else if (!kids.length) setTimeout(() => { hideWelcome(); openKids(true); }, 900);
   else if (PROFILE && PROFILE.tu_seen === false) setTimeout(() => { hideWelcome(); openTutorial(); }, 900); // 이미 가입한 회원: 사용법 한 번
   else { welcome.addEventListener("click", hideWelcome); setTimeout(hideWelcome, 1300); setTimeout(() => maybeNews().finally(() => setTimeout(() => maybeA2(), 400)), 1500); }
-  if (AUTH.user && sync.amAdmin()) setTimeout(checkUsage, 2500);
+  if (AUTH.user && sync.amAdmin() && (() => { try { return localStorage.getItem("kbc:usageDay") !== localDay(); } catch { return true; } })()) setTimeout(checkUsage, 2500); // v358: 저장 공간 확인은 하루 한 번
 }
 
 // ---------- v276: 예전 주소(kidsbook-theta.vercel.app)로 들어오면 이사 안내 ----------
@@ -6997,6 +6997,7 @@ $("newsDialog").addEventListener("cancel", (e) => { e.preventDefault(); newsDone
 const usePct = (n, max) => Math.round((100 * (+n || 0)) / (+max || 1));
 async function checkUsage() {
   let u; try { u = await sync.adminUsage(); } catch { return; }
+  try { localStorage.setItem("kbc:usageDay", localDay()); } catch {}
   if (!u) return;
   const f = usePct(u.files, u.files_max), d = usePct(u.db, u.db_max), top = Math.max(f, d);
   if (top < 70) return;
@@ -7896,6 +7897,7 @@ async function openAdmin() {
     paintAdmList();
     paintArReq();
     paintAdmMenu();
+    paintAdmDl();
     paintAdmCorner();
     paintAdmWs();
     // 관리 도구: 저장 공간
@@ -7940,6 +7942,21 @@ async function paintAdmMenu() {
   } catch { box.innerHTML = `<p class="muted">불러오지 못했어요</p>`; }
 }
 $("admMenu").addEventListener("click", (e) => { const b = e.target.closest("[data-mnd]"); if (b) { admMenuDays = +b.dataset.mnd; paintAdmMenu(); } });
+// v358: 자료 내려받기 — 신문 PDF · 게시판 · 블로그 첨부 파일을 누른 횟수 (관리자 빼고)
+let admDlDays = 30;
+const DL_KO = { news: "🗞️ 신문", post: "📋 게시판", blog: "📝 블로그" };
+async function paintAdmDl() {
+  const box = $("admDl");
+  try {
+    const st = await sync.adminFileDlStats(admDlDays);
+    $("admDlSum").textContent = `최근 ${admDlDays}일 · ${st.n}번 · 회원 ${st.u}명`;
+    const max = Math.max(1, ...st.items.map((x) => x.n));
+    box.innerHTML = `<div class="aw-days">${[7, 30].map((d) => `<button type="button" data-dld="${d}" aria-pressed="${d === admDlDays}">${d}일</button>`).join("")}<small>최근 ${admDlDays}일 · <b>${st.n}번</b> · 회원 <b>${st.u}명</b></small></div>
+      ${st.items.length ? `<table class="kg-tb mn-tb"><thead><tr><th>자료</th><th></th><th>횟수</th><th>회원</th></tr></thead><tbody>${st.items.map((x) => `<tr><td>${DL_KO[x.kind] || ""} ${esc(x.label || x.path.split("/").pop())}</td><td class="mb"><i style="width:${(x.n / max) * 100}%"></i></td><td>${x.n}번</td><td>${x.u}명</td></tr>`).join("")}</tbody></table>` : `<p class="muted">아직 기록이 없어요</p>`}
+      <p class="muted mn-note">12월 11일부터 세요 · 같은 파일을 30초 안에 또 누르면 한 번으로 · 관리자 계정은 빼고 셈</p>`;
+  } catch { box.innerHTML = `<p class="muted">불러오지 못했어요</p>`; }
+}
+$("admDl").addEventListener("click", (e) => { const b = e.target.closest("[data-dld]"); if (b) { admDlDays = +b.dataset.dld; paintAdmDl(); } });
 // 아래 메뉴 · 책 스캔 · 종 · 바나나 서랍 · 바나나그램 더 보기 누른 것 세기 (로그인한 회원만, 메뉴 이름만 남아요)
 const MENU_LOG = [[".tabbar [data-go]", (b) => "m_" + b.dataset.go], ["#fab", "m_scan"], ["#bnBtn", "m_bn"], ["#bellBtn", "m_bell"], ["#snMore", "m_snmore"]];
 document.addEventListener("click", (e) => {
@@ -8094,7 +8111,7 @@ function nwRead() {
   const homes = nw.cnt[p.id] || 0;
   const card = `<div class="nw-card"><div class="nw-top"><span class="nw-date${latest ? "" : " old"}">${nwDayTxt(N.day, ed)}${latest ? "" : " · 지난 신문"}</span><b>${NW_ED[ed]} 제${N.no || iss.length - at}호</b></div>
     <div class="nw-chips">${(N.items || []).map((it) => `<span><i style="background:${NW_SEC[it.k] || "#8A8A7A"}"></i>${esc(it.t)}</span>`).join("")}</div>
-    <div class="nw-btns">${f ? `<button type="button" class="nw-btn" data-nwpdf="${esc(f.path)}">PDF 보기</button>` : `<button type="button" class="nw-btn" data-nwpost="${p.id}">신문 글 보기</button>`}
+    <div class="nw-btns">${f ? `<button type="button" class="nw-btn" data-nwpdf="${esc(f.path)}" data-nwlb="${esc(`${NW_ED[ed]} 제${N.no || iss.length - at}호`)}">PDF 보기</button>` : `<button type="button" class="nw-btn" data-nwpost="${p.id}">신문 글 보기</button>`}
     <button type="button" class="nw-btn on" data-nwgo="${p.id}"${stamped ? " disabled" : ""}>${stamped ? "우리 집 다 읽었어요 ✓" : latest ? "우리도 같이 읽었어요" : "늦게라도 같이 읽었어요"}</button></div></div>
     ${latest ? "" : `<p class="nw-past">지난 호도 읽으면 <b>읽은 날</b> 도장으로 찍혀요 · 신문 모으기 칸도 채워져요</p>`}`;
   const secs = [...new Set((N.items || []).map((x) => x.k).filter(Boolean))];
@@ -8203,7 +8220,7 @@ $("cnNews").addEventListener("click", async (e) => {
   if (d.nwf !== undefined) { nw.f = d.nwf; nwPaint(); return; }
   if (d.nwkid) { nw.kid = d.nwkid; nwPaint(); return; }
   if (d.nwpost) { nwMark("col", d.nwpost); openPost(d.nwpost); return; }
-  if (d.nwpdf) { nwPdf(d.nwpdf); return; }
+  if (d.nwpdf) { nwPdf(d.nwpdf); sync.fileDlAdd("news", d.nwpdf, d.nwlb); return; } // v358: 신문 PDF 본 횟수
   if (d.nwgo) { nwSheetOpen(d.nwgo); return; }
   if (d.nwlike) {
     const iss = nwIssues(nw.ed), p = iss[Math.min(nw.at[nw.ed] || 0, iss.length - 1)], r = nw.reads[p?.id]?.find((x) => x.id === d.nwlike); if (!r) return;
