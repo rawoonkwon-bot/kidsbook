@@ -3931,3 +3931,5 @@ dialog.av-pop::backdrop { background: rgba(30, 36, 32, .45); }
 .nw-sch small { color: #8A7A50; }
 .nw-sch .nw-li { border-top: 1px solid #F1E3B0; }
 .pv-sch { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: #FFF6DA; color: #6A5A30; font-size: 13px; font-weight: 700; }
+.nw-lb .nw-cnt { float: right; font-weight: 600; color: #9A9A8A; font-size: 11.5px; }
+.nw-st q { white-space: pre-line; }

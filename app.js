@@ -8187,7 +8187,7 @@ function nwRead() {
   const flt = reads && by().length ? `<div class="nw-flt"><button type="button" data-nwf="" class="${!nw.f ? "on" : ""}">전체 ${by().length}</button>${secs.map((k) => by(k).length ? `<button type="button" data-nwf="${esc(k)}" class="${nw.f === k ? "on" : ""}">${esc(k)} ${by(k).length}</button>` : "").join("")}</div>` : "";
   const shown = reads ? by(secs.includes(nw.f) ? nw.f : "").sort((a, b) => (b.mine - a.mine) || (b.nLikes - a.nLikes) || (Date.parse(b.created_at) - Date.parse(a.created_at))) : [];
   const stories = !reads ? `<p class="muted nw-load">이야기 불러오는 중…</p>` : shown.length ? shown.map((r) => nwStory(r, N)).join("")
-    : `<div class="nw-empty nw-dash">아직 이야기가 없어요.<br><b>첫 번째로 식탁 한 줄을 남겨 주세요</b> 🟣<br><small>한 꼭지만 읽어도 좋아요</small></div>`;
+    : `<div class="nw-empty nw-dash">아직 이야기가 없어요.<br><b>첫 번째로 식탁 이야기를 남겨 주세요</b> 🟣<br><small>한 꼭지만 읽어도 좋아요</small></div>`;
   const ttl = isToday ? (ed === "kid" ? "오늘 식탁 이야기" : "이번 주 식탁 이야기") : `제${N.no || iss.length - at}호 식탁 이야기`;
   return pan + pills + card + `<h4 class="nw-hh">${ttl}<small>${homes}집</small></h4>` + flt + stories;
 }
@@ -8201,11 +8201,27 @@ function nwStory(r, N) {
   return `<div class="nw-st${r.mine ? " mine" : ""}"><div class="k">${dots}${r.mine ? `우리 집${lab ? ` · ${esc(lab)}` : ""}` : esc(lab)}${r.mine ? `<span class="tag">${r.pub ? "" : "나만 보기 · "}${ago(r.created_at)}</span>` : ""}</div>
     <q>${esc(r.line)}</q><div class="f"><span>${esc(who)}</span><button type="button" class="h${r.liked ? " on" : ""}" data-nwlike="${r.id}"${r.mine || !r.pub ? " disabled" : ""} aria-label="공감">${r.liked ? "♥" : "♡"} ${r.nLikes || 0}</button></div></div>`;
 }
+// v364: 같은 집이 같은 이야기를 아이별로 따로 올렸으면 카드 하나로 (첫째·둘째 함께, ♡는 합쳐서)
+function nwMerge(rs) {
+  const out = [], by = new Map();
+  for (const r of rs) {
+    const key = r.line ? `${r.user_id}|${r.line.trim()}` : "";
+    const m = key && by.get(key);
+    if (!m) { const c = { ...r, ids: [r.id], kids: [...(r.kids || [])], with_who: [...(r.with_who || [])], secs: [...(r.secs || [])] }; out.push(c); if (key) by.set(key, c); continue; }
+    m.ids.push(r.id);
+    for (const k of r.kids || []) if (!m.kids.some((x) => x.label === k.label)) m.kids.push(k);
+    for (const w of r.with_who || []) if (!m.with_who.includes(w)) m.with_who.push(w);
+    for (const x of r.secs || []) if (!m.secs.includes(x)) m.secs.push(x);
+    m.nLikes = (m.nLikes || 0) + (r.nLikes || 0); m.liked = m.liked || r.liked; m.pub = m.pub || r.pub;
+  }
+  for (const m of out) m.kids.sort((a, b) => NW_ORD.indexOf((a.label || "").split(" ").pop()) - NW_ORD.indexOf((b.label || "").split(" ").pop()));
+  return out;
+}
 async function nwLoadReads(force) {
   const iss = nwIssues(nw.ed); if (!iss.length) return;
   const p = iss[Math.min(nw.at[nw.ed] || 0, iss.length - 1)];
   if (nw.reads[p.id] && !force) return;
-  try { nw.reads[p.id] = await sync.newsReads(p.id); } catch { nw.reads[p.id] = []; }
+  try { nw.reads[p.id] = nwMerge(await sync.newsReads(p.id)); } catch { nw.reads[p.id] = []; }
   if (nw.tab === "read" && $("cornerPage").open) nwPaint();
 }
 function nwStampTab() {
@@ -8222,10 +8238,10 @@ function nwStampTab() {
   return `<div class="nw-kids">${kk.map((k) => `<button type="button" data-nwkid="${k.id}" class="${k.id === kid.id ? "on" : ""}">${esc(NW_ORD[kk.indexOf(k)] || k.nick)}${gradeOf(k) ? ` · ${gradeOf(k)}` : ""}</button>`).join("")}</div>
     <div class="nw-card"><div class="nw-bh"><b>${esc(NW_ORD[kk.indexOf(kid)] || kid.nick)}가 ${mon}월에 모은 신문</b><span>${Math.min(month.length, NW_GOAL)} / ${NW_GOAL}장</span></div>
     <div class="nw-tiles">${tiles}</div>
-    <div class="nw-lg"><span>윗줄 색 = 분야</span><span><i></i>한 줄 씀</span><span><i class="lt"></i>안 씀</span><span><b>중</b> 중고등판</span></div>
-    <div class="nw-stats"><div><b>${days}일</b><small>읽은 날</small></div><div><b>${mins}분</b><small>읽은 시간</small></div><div><b>${lines}줄</b><small>남긴 한 줄</small></div></div></div>
+    <div class="nw-lg"><span>윗줄 색 = 분야</span><span><i></i>이야기 씀</span><span><i class="lt"></i>안 씀</span><span><b>중</b> 중고등판</span></div>
+    <div class="nw-stats"><div><b>${days}일</b><small>읽은 날</small></div><div><b>${mins}분</b><small>읽은 시간</small></div><div><b>${lines}개</b><small>남긴 이야기</small></div></div></div>
     <h4 class="nw-hh">${esc(NW_ORD[kk.indexOf(kid)] || kid.nick)} 기록</h4>
-    <div class="nw-list">${rec.length ? rec.map((j) => `<div class="nw-li rec"><span class="d">${+j.day.slice(5, 7)}/${+j.day.slice(8)}</span><span class="t">${esc(j.what || "신문")}<small>${esc(j.with || "")}${j.text ? ` · <b>“${esc(j.text)}”</b>` : " · 한 줄 없음"}</small></span><span class="c">${j.minutes ? `${j.minutes}분` : ""}</span></div>`).join("")
+    <div class="nw-list">${rec.length ? rec.map((j) => `<div class="nw-li rec"><span class="d">${+j.day.slice(5, 7)}/${+j.day.slice(8)}</span><span class="t">${esc(j.what || "신문")}<small>${esc(j.with || "")}${j.text ? ` · <b>“${esc(j.text)}”</b>` : " · 이야기 없음"}</small></span><span class="c">${j.minutes ? `${j.minutes}분` : ""}</span></div>`).join("")
       : `<div class="nw-li muted"><span class="t">아직 도장이 없어요. 「같이 읽기」에서 첫 도장을 찍어 보세요</span></div>`}</div>`;
 }
 let nwGoPost = null;
@@ -8238,7 +8254,7 @@ function nwSheetOpen(postId) {
   $("nwShSecs").innerHTML = (N.items || []).map((it, i) => `<button type="button" data-k="${esc(it.k)}" data-i="${i}" class="${i === 0 ? "on" : ""}">${esc(it.k ? `${it.k} · ` : "")}${esc((it.t || "").slice(0, 14))}${(it.t || "").length > 14 ? "…" : ""}</button>`).join("");
   $("nwShWho").innerHTML = kk.map((k) => { const done = nwStamp(p.id, k.id); return `<button type="button" data-kid="${k.id}" class="${!done ? "on" : "done"}"${done ? " disabled" : ""}>${esc(NW_ORD[kk.indexOf(k)])}${done ? " ✓" : ""}</button>`; }).join("")
     + ["엄마", "아빠"].map((w) => `<button type="button" data-w="${w}">${w}</button>`).join("");
-  $("nwShLine").value = ""; $("nwShPriv").checked = false; $("nwShMin").value = "10";
+  $("nwShLine").value = ""; $("nwShCnt").textContent = "0 / 500자"; $("nwShPriv").checked = false; $("nwShMin").value = "10";
   nwHint(); $("nwSheet").showModal();
 }
 function nwHint() { // v353: 고른 기사마다 식탁 질문을 한 줄씩
@@ -8247,6 +8263,7 @@ function nwHint() { // v353: 고른 기사마다 식탁 질문을 한 줄씩
   $("nwShHint").innerHTML = its.length ? `<b>💡 식탁 질문</b>` + its.map((it) => `<span class="q"><em>${esc(it.k || "")}</em>${esc(it.q)}</span>`).join("") : "";
 }
 $("nwShSecs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; b.classList.toggle("on"); if (!$("nwShSecs").querySelector(".on")) b.classList.add("on"); nwHint(); });
+$("nwShLine").addEventListener("input", () => { $("nwShCnt").textContent = `${$("nwShLine").value.length} / 500자`; }); // v364: 식탁 이야기 500자
 $("nwShWho").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) b.classList.toggle("on"); });
 $("nwShGo").addEventListener("click", async () => {
   const p = nwGoPost; if (!p) return;
@@ -8255,7 +8272,7 @@ $("nwShGo").addEventListener("click", async () => {
   if (!kidIds.length) { toast("도장 받을 아이를 골라 주세요", 2500); return; }
   const secs = [...$("nwShSecs").querySelectorAll("button.on")].map((b) => b.dataset.k).filter(Boolean);
   const with_who = [...$("nwShWho").querySelectorAll("button.on[data-w]")].map((b) => b.dataset.w);
-  const line = $("nwShLine").value.trim().slice(0, 200), minutes = +$("nwShMin").value || null, pub = !$("nwShPriv").checked;
+  const line = $("nwShLine").value.trim().slice(0, 500), minutes = +$("nwShMin").value || null, pub = !$("nwShPriv").checked;
   const ks = kidIds.map((id) => kk.find((k) => k.id === id)).filter(Boolean);
   $("nwShGo").disabled = true;
   try {
@@ -8294,7 +8311,7 @@ $("cnNews").addEventListener("click", async (e) => {
   if (d.nwlike) {
     const iss = nwIssues(nw.ed), p = iss[Math.min(nw.at[nw.ed] || 0, iss.length - 1)], r = nw.reads[p?.id]?.find((x) => x.id === d.nwlike); if (!r) return;
     r.liked = !r.liked; r.nLikes = Math.max(0, (r.nLikes || 0) + (r.liked ? 1 : -1)); nwPaint();
-    try { await sync.likeNewsRead(r.id, r.liked); } catch { r.liked = !r.liked; r.nLikes += r.liked ? 1 : -1; nwPaint(); toast("공감하지 못했어요", 2000); }
+    try { if (r.liked) await sync.likeNewsRead(r.id, true); else await Promise.all((r.ids || [r.id]).map((id) => sync.likeNewsRead(id, false))); } catch { r.liked = !r.liked; r.nLikes += r.liked ? 1 : -1; nwPaint(); toast("공감하지 못했어요", 2000); }
   }
 });
 let wSchOk = false;
