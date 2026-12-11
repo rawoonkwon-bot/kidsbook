@@ -144,6 +144,7 @@ const notify = () => { for (const fn of remoteFns) { try { fn(); } catch (e) { c
 
 // ---------- 계정에 올리기 ----------
 const jamVer = (pub) => (jamEmpty(pub) ? "" : fp(pub));
+const jamSorted = (j) => Object.fromEntries(Object.keys(j || {}).sort().map((k) => [k, [...(j[k] || [])].sort((a, b) => (String(a[0]) < String(b[0]) ? -1 : String(a[0]) > String(b[0]) ? 1 : 0))]));
 // 계정 기록 받기. 잠수네 기록(jam)은 지문이 이 기기가 아는 것과 다를 때만 받음 (같으면 이 기기 것을 그대로 씀)
 async function fetchRow() {
   for (let tries = 0; tries < 3; tries++) {
@@ -196,7 +197,8 @@ async function pushNow() {
     const pub = { ...rest, records: packed.records.map(({ srcLevel, ...r }) => r), journal: (local.journal || []).filter((j) => !isSecret(j)) };
     const levels = Object.fromEntries((local.records || []).filter((r) => r.srcLevel).map((r) => [r.id, String(r.srcLevel).slice(0, 12)]));
     // 잠수네 기록은 계정에 있는 것과 다를 때만 올림 (호박부부님 댁 기준 평소 저장 5MB → 몇 KB)
-    const jamPub = jamPublic(packed.jam), jv = jamVer(jamPub), sendJam = jv !== localStorage.getItem(JAMV);
+    // v364: 기기마다 기록 순서가 달라도(합치기 뒤 등) 같은 지문이 나오게 아이·기록 id 순서로 정렬 — 전엔 순서만 달라도 잠수네 1MB+를 매번 다시 올림
+    const jamPub = jamSorted(jamPublic(packed.jam)), jv = jamVer(jamPub), sendJam = jv !== localStorage.getItem(JAMV);
     const cols = { data: pub, ...(sendJam ? { jam: jv ? jamPub : null, jam_v: jv || null } : {}) };
     let res;
     if (sat) {
@@ -856,7 +858,7 @@ export async function fileViewUrl(path) {
 }
 export async function newsReads(postId) {
   const c = await client();
-  const { data, error } = await c.from("news_reads").select("id, user_id, kids, with_who, secs, line, minutes, pub, read_day, created_at, news_read_likes(count)")
+  const { data, error } = await c.from("news_reads").select("id, user_id, kids, with_who, secs, line, minutes, pub, read_day, created_at, profiles(nick), news_read_likes(count)")
     .eq("post_id", postId).order("created_at", { ascending: false }).limit(200);
   if (error) throw error;
   const ids = (data || []).map((r) => r.id);
@@ -1475,6 +1477,15 @@ export const adminSarStats = (days = 7) => rpc("admin_sar_stats", { p_days: days
 export const adminCornerSet = (uid, corner, on) => rpc("admin_corner_set", { p_user: uid, p_corner: corner, p_on: !!on });
 export const cornerSarStats = (days = 7) => rpc("corner_sar_stats", { p_days: days });
 export const isBanErr = (e) => /banned/.test(e?.message || "");
+
+// v364: 책 표지 보관함 — 미국 Open Library 표지(한 장 2초 넘게)를 책 번호별로 한 번만 받아 covers 버킷에 둠
+// key: "isbn/9780...webp" 또는 "id/12345.webp" · 이미 있으면 그대로(덮어쓰지 않음)
+export async function coverPut(key, blob) {
+  if (!user || !/^(isbn|id)\/[0-9X]{1,13}\.webp$/.test(key)) return false;
+  const c = await client();
+  const { error } = await c.storage.from("covers").upload(key, blob, { contentType: "image/webp", cacheControl: "31536000", upsert: false });
+  return !error || /exist|duplicate/i.test(error.message || "");
+}
 
 // ---------- 엄마 얼굴 사진 (작게 줄여서 avatars 버킷의 내 폴더에) ----------
 export async function uploadAvatar(blob) {
