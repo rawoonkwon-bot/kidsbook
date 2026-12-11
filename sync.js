@@ -428,6 +428,15 @@ export async function signOut() {
   urlCache.clear();
 }
 export const currentEmail = () => user?.email || localStorage.getItem(EMAIL) || "";
+// v359: 예전 계정과 합치기 — 카카오로 처음 들어와 새로 생긴 빈 계정만 스스로 지우고(서버가 별명·아이·기록·글이 없을 때만 지움) 이 휴대폰에서 로그아웃
+export const myProviders = () => user?.app_metadata?.providers || [user?.app_metadata?.provider].filter(Boolean);
+export async function deleteMeIfEmpty() {
+  await rpc("delete_me_if_empty");
+  const c = await client();
+  await c.auth.signOut({ scope: "local" }).catch(() => {});
+  for (const k of [...SYNCED, SUSER, SAT, DIRTY, EMAIL, SNAP, JAMV, PURL, "kbc:activeKid"]) localStorage.removeItem(k);
+  urlCache.clear();
+}
 export const unsynced = () => !!localStorage.getItem(DIRTY);
 
 // ---------- 공개 · 둘러보기 ----------
