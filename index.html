@@ -1345,7 +1345,7 @@
   <!-- 게시판: 글쓰기 -->
   <dialog id="postEdit" class="page">
     <div class="page-in">
-      <div class="page-top"><button type="button" class="x-btn" id="peClose" aria-label="닫기">✕</button><button type="button" class="pill-btn" id="peSave">올리기</button></div>
+      <div class="page-top"><button type="button" class="x-btn" id="peClose" aria-label="닫기">✕</button><span class="pe-acts"><button type="button" class="pe-draft" id="peDraft">임시저장</button><button type="button" class="pill-btn" id="peSave">올리기</button></span></div>
       <div class="seg small" id="peBoard" role="radiogroup" aria-label="게시판">
         <button type="button" role="radio" data-b="free">자유</button>
         <button type="button" role="radio" data-b="books">책 추천</button>
@@ -1496,7 +1496,7 @@
             <button type="button" class="be-tl" id="beFmtBtn" aria-expanded="false"><span data-ico="typography"></span><b>꾸미기</b></button>
             <button type="button" class="be-tl" id="beFileAdd"><span data-ico="paperclip"></span><b>파일</b></button>
             <button type="button" class="be-tl" id="beFolioBtn"><span data-ico="folder"></span><b>포트폴리오</b></button>
-            <button type="button" class="be-tl sv" id="beDraft"><span data-ico="device-floppy"></span><b>저장</b><small id="beDraftNote"></small></button>
+            <button type="button" class="be-tl sv" id="beDraft"><span data-ico="device-floppy"></span><b>임시저장</b><small id="beDraftNote"></small></button>
           </div>
         </div>
         <div id="beTopic" class="rt-topic"></div>
@@ -1762,7 +1762,7 @@
   <!-- 짧은 글 쓰기 -->
   <dialog id="shortEdit" class="bottom">
     <form method="dialog" class="sheet se-in" id="seForm">
-      <div class="page-top"><b class="se-title">바나나그램<small>사진과 짧은 글</small></b><button type="button" class="x-btn" id="seClose" aria-label="닫기">✕</button></div>
+      <div class="page-top"><b class="se-title">바나나그램<small>사진과 짧은 글</small></b><span class="pe-acts"><button type="button" class="pe-draft" id="seDraft">임시저장</button><button type="button" class="x-btn" id="seClose" aria-label="닫기">✕</button></span></div>
       <div class="se-pics" id="sePics"></div>
       <input type="file" id="seFile" accept="image/*" multiple hidden />
       <textarea id="seText" maxlength="300" rows="4" placeholder="오늘 있었던 일을 짧게 남겨요"></textarea>
