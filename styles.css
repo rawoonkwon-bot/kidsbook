@@ -3984,3 +3984,9 @@ dialog.av-pop::backdrop { background: rgba(30, 36, 32, .45); }
 .nw-sh { position: relative; }
 .nw-x { position: absolute; top: 12px; right: 14px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #F4F0E8; color: #6A6070; font-size: 17px; cursor: pointer; }
 .nw-sh h3 { padding-right: 44px; }
+/* v386: 기록 댓글 창 — 넓게, 닫기는 오른쪽 위 ✕, 등록은 댓글 칸 바로 밑 */
+#rcDialog { width: min(520px, 97vw); }
+.rc-sheet { padding: 16px 14px 14px; gap: 10px; }
+.rc-head { display: flex; align-items: center; gap: 8px; }
+.rc-head h3 { flex: 1; margin: 0; min-width: 0; }
+#rcDialog .comment-new { padding-bottom: 0; }
