@@ -178,8 +178,42 @@ async function fetchRow() {
   throw new Error("busy");
 }
 // 계정과 맞췄을 때: 언제 것인지(SAT) + 잠수네 기록 지문(JAMV)을 같이 기억
-const setSynced = (row) => { localStorage.setItem(SAT, row.updated_at); localStorage.setItem(JAMV, row.jam_v || ""); };
+const setSynced = (row) => { localStorage.setItem(SAT, row.updated_at); localStorage.setItem(JAMV, row.jam_v || ""); if (row.data) savePushSnap(row.updated_at, pubOf(row.data).pub); };
 const clearSynced = () => { localStorage.removeItem(SAT); localStorage.removeItem(JAMV); };
+// ---------- v370: 바뀐 책만 올리기 ----------
+// 계정에 올라가 있는 모양(pub: 잠수네 뺀 기록 · 나만보기 뺀 일기)을 기록마다 지문으로 기억(PSNAP, 그때의 updated_at과 함께)
+// → 다음 저장 때 새로 생기거나 고친 것 · 지운 id만 보냄 (책 한 권 기록에 190KB → 1~2KB). 안 맞으면 예전처럼 통째로
+const PSNAP = "kbc:pushSnap";
+function pubOf(local) {
+  const { wish = [], ...rest } = local;
+  const packed = jamPack(local.records || []);
+  const pub = { ...rest, records: packed.records.map(({ srcLevel, ...r }) => r), journal: (local.journal || []).filter((j) => !isSecret(j)) };
+  return { pub, packed, wish };
+}
+const savePushSnap = (sat, pub) => { try { localStorage.setItem(PSNAP, JSON.stringify({ sat, rec: idMap(pub.records), jr: idMap(pub.journal) })); } catch { localStorage.removeItem(PSNAP); } };
+function deltaOf(list, snapMap) {
+  const up = [], seen = new Set();
+  for (const x of list || []) {
+    if (x?.id == null) return null; // id 없는 것이 있으면 통째로
+    if (seen.has(x.id)) return null; // 같은 id가 둘이면 통째로
+    seen.add(x.id);
+    if (snapMap[x.id] !== fp(x)) up.push(x);
+  }
+  return { up, del: Object.keys(snapMap).filter((id) => !seen.has(id)), n: (list || []).length };
+}
+async function pushDelta(sat, pub, jamCols) {
+  const ps = readJSON(PSNAP, null);
+  if (!ps || ps.sat !== sat || !ps.rec || !ps.jr) return undefined;
+  const R = deltaOf(pub.records, ps.rec), J = deltaOf(pub.journal, ps.jr);
+  if (!R || !J) return undefined;
+  const { records, journal, ...set } = pub;
+  const args = { p_base: sat, p_set: set, p_rec_up: R.up, p_rec_del: R.del, p_rec_n: R.n, p_jr_up: J.up, p_jr_del: J.del, p_jr_n: J.n,
+    p_send_jam: !!jamCols, p_jam: jamCols?.jam ?? null, p_jam_v: jamCols?.jam_v ?? null };
+  if (JSON.stringify(args).length > JSON.stringify(pub).length * 0.6) return undefined; // 많이 바뀌었으면 통째로가 간단
+  const { data, error } = await sb.rpc("userdata_apply", args);
+  if (error) return undefined; // 서버 함수가 없거나 권수가 안 맞음 → 통째로
+  return data?.[0] || null; // null = 다른 기기가 먼저 저장함
+}
 // 계정이 그 사이 바뀌었으면(다른 기기에서 저장) 먼저 합치고, 바뀌지 않았을 때만 올림 (최대 3번 다시 시도)
 async function pushNow() {
   if (!user || !sb) return;
@@ -192,9 +226,7 @@ async function pushNow() {
     }
     const local = readLocal();
     const secrets = (local.journal || []).filter(isSecret);
-    const { wish = [], ...rest } = local;
-    const packed = jamPack(local.records || []);
-    const pub = { ...rest, records: packed.records.map(({ srcLevel, ...r }) => r), journal: (local.journal || []).filter((j) => !isSecret(j)) };
+    const { pub, packed, wish } = pubOf(local);
     const levels = Object.fromEntries((local.records || []).filter((r) => r.srcLevel).map((r) => [r.id, String(r.srcLevel).slice(0, 12)]));
     // 잠수네 기록은 계정에 있는 것과 다를 때만 올림 (호박부부님 댁 기준 평소 저장 5MB → 몇 KB)
     // v364: 기기마다 기록 순서가 달라도(합치기 뒤 등) 같은 지문이 나오게 아이·기록 id 순서로 정렬 — 전엔 순서만 달라도 잠수네 1MB+를 매번 다시 올림
@@ -202,9 +234,12 @@ async function pushNow() {
     const cols = { data: pub, ...(sendJam ? { jam: jv ? jamPub : null, jam_v: jv || null } : {}) };
     let res;
     if (sat) {
-      const { data, error } = await sb.from("userdata").update(cols).eq("user_id", user.id).eq("updated_at", sat).select("updated_at, is_public");
-      if (error) throw error;
-      res = data?.[0];
+      res = await pushDelta(sat, pub, sendJam ? { jam: cols.jam, jam_v: cols.jam_v } : null);
+      if (res === undefined) {
+        const { data, error } = await sb.from("userdata").update(cols).eq("user_id", user.id).eq("updated_at", sat).select("updated_at, is_public");
+        if (error) throw error;
+        res = data?.[0];
+      }
       if (!res) { // 다른 기기가 먼저 저장함 → 계정 기록과 합친 뒤 다시
         const row = await fetchRow();
         if (row) { writeLocal(merge3(readLocal(), row.data || {}, readSnap())); setSynced(row); notify(); edits++; continue; }
@@ -218,6 +253,7 @@ async function pushNow() {
     const { error: e2 } = await sb.from("userprivate").upsert({ user_id: user.id, data: { journal: secrets, wish, ...(Object.keys(levels).length ? { levels } : {}) } }, { onConflict: "user_id" });
     if (e2) throw e2;
     localStorage.setItem(SAT, res.updated_at); localStorage.setItem(JAMV, jv);
+    savePushSnap(res.updated_at, pub);
     saveSnap(local);
     isPublic = res.is_public;
     if (edits === startEdits) localStorage.removeItem(DIRTY);
@@ -337,7 +373,7 @@ export async function boot() {
     const { error } = await withTimeout(c.auth.getUser(), 6000);
     if (error && (error.status === 403 || error.status === 404 || /not.?found|does not exist|user_not_found/i.test(`${error.code || ""} ${error.message || ""}`))) {
       await c.auth.signOut({ scope: "local" }).catch(() => {});
-      for (const k of [...SYNCED, SUSER, SAT, DIRTY, EMAIL, SNAP, JAMV, "kbc:activeKid"]) localStorage.removeItem(k);
+      for (const k of [...SYNCED, SUSER, SAT, DIRTY, EMAIL, SNAP, JAMV, PSNAP, "kbc:activeKid"]) localStorage.removeItem(k);
       user = null;
       return { user: null };
     }
@@ -426,7 +462,7 @@ export async function signOut() {
   if (localStorage.getItem(DIRTY)) throw new Error("unsynced");
   const c = await client();
   await c.auth.signOut();
-  for (const k of [...SYNCED, SUSER, SAT, DIRTY, EMAIL, SNAP, JAMV, PURL, "kbc:activeKid"]) localStorage.removeItem(k);
+  for (const k of [...SYNCED, SUSER, SAT, DIRTY, EMAIL, SNAP, JAMV, PURL, PSNAP, "kbc:activeKid"]) localStorage.removeItem(k);
   urlCache.clear();
 }
 export const currentEmail = () => user?.email || localStorage.getItem(EMAIL) || "";
@@ -436,7 +472,7 @@ export async function deleteMeIfEmpty() {
   await rpc("delete_me_if_empty");
   const c = await client();
   await c.auth.signOut({ scope: "local" }).catch(() => {});
-  for (const k of [...SYNCED, SUSER, SAT, DIRTY, EMAIL, SNAP, JAMV, PURL, "kbc:activeKid"]) localStorage.removeItem(k);
+  for (const k of [...SYNCED, SUSER, SAT, DIRTY, EMAIL, SNAP, JAMV, PURL, PSNAP, "kbc:activeKid"]) localStorage.removeItem(k);
   urlCache.clear();
 }
 export const unsynced = () => !!localStorage.getItem(DIRTY);
