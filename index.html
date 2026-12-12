@@ -1325,13 +1325,12 @@
   <!-- 포트폴리오 기록 하나의 댓글 -->
   <dialog id="rcDialog">
     <form method="dialog" class="sheet rc-sheet">
-      <h3 id="rcTitle">댓글</h3>
+      <div class="rc-head"><h3 id="rcTitle">댓글</h3><button class="x-btn" value="close" aria-label="닫기">✕</button></div>
       <ul class="comments rc-list" id="rcList"></ul>
       <div class="comment-new" id="rcNew">
         <textarea id="rcIn" rows="2" maxlength="300" placeholder="댓글을 적어 주세요"></textarea>
         <button type="button" class="btn dark" id="rcSend">등록</button>
       </div>
-      <div class="row"><button class="btn ghost" value="close">닫기</button></div>
     </form>
   </dialog>
 
