@@ -1201,7 +1201,10 @@ let chosenShelf = "ko";
 const paintShelf = () => {
   [...$("shelfPick").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.shelf === chosenShelf)));
   $("arRow").hidden = chosenShelf === "ko" || !!rec?.arLock; // AR 지수는 영어책·집중듣기만 · 이미 있는 책은 감춤
-  $("focusRow").hidden = chosenShelf !== "focus"; // 책 기록에서 시간은 집중듣기만 (한글책·영어책 읽은 시간은 포트폴리오에서)
+  // v375: 한글책·영어책도 「읽은 시간」(적고 싶을 때만) + 시간 단추 — 포트폴리오 그날 그 책 시간으로 저장 (집중듣기는 그대로 꼭 적기)
+  const fo = chosenShelf === "focus";
+  $("focusRow").hidden = false;
+  $("timeLabel").textContent = fo ? "집중듣기 시간" : "읽은 시간"; $("timeOpt").hidden = fo; $("timeIco").innerHTML = ico(fo ? "ear" : "clock");
   if ($("rState")) paintState();
   $("rDone").nextElementSibling.textContent = chosenShelf === "focus" ? "다 들음" : "완독";
 };
@@ -1493,7 +1496,7 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
       if (line && rec === mine) { $("rIntro").textContent = line; $("rIntro").hidden = false; }
     });
   }
-  $("rDesc").textContent = desc; $("rDesc").classList.remove("open");
+  $("rDesc").textContent = descTrim(desc); $("rDesc").classList.remove("open");
   $("rDescHead").hidden = !desc;
 
   // 책장 미리 고르기: 집중듣기 칸에서 왔으면 집중듣기, 아니면 제목 글자(한글/영어)가 먼저, 제목이 없을 때만 포트폴리오 칸 → ISBN 앞자리
@@ -1549,6 +1552,13 @@ $("rDesc").addEventListener("click", () => $("rDesc").classList.toggle("open"));
 const SER_NO_KEY = "kbc-ser-no";
 const SER_SKIP = /세이펜|CD|DVD|MP3|오디오|양장|포함|부록|구성|세트|합본|개정|특별|한정|보급|원서|번역|\bPb\b|paperback|hardcover|board\s*book|book\s*&|=|판$/i;
 // 단서 순서: 제목 끝 괄호 → 책 소개 글(『…』제N권, …N권인) → 제목 모양(이름 N: 부제 · 이름 N · 이름: 부제)
+// v375: 책 소개가 문장 중간에서 끊겨 오면(카카오 소개는 중간에서 잘림) 마지막으로 끝난 문장까지만 · 너무 많이 줄면 "…"
+function descTrim(t) {
+  const s = String(t || "").trim();
+  if (!s || /[.!?。…~♡♥)\]"'”’」』]$/.test(s)) return s;
+  let end = -1; for (const m of s.matchAll(/[.!?。][)\]"'”’」』]*(?=\s|$)/g)) end = m.index + m[0].length;
+  return end > s.length * 0.4 ? s.slice(0, end) : s + "…";
+}
 function guessSeries(title, desc = "") {
   title = String(title || "").trim();
   const m = title.match(/^(.*\S)\s*\(([^()]{2,40})\)\s*$/);
@@ -1728,7 +1738,7 @@ function saveRecord() {
     if (again && readsThisYear(twin) >= MAX_READS_PER_YEAR) { toast(`같은 책은 한 해에 ${MAX_READS_PER_YEAR}번까지 기록할 수 있어요`); return; }
     const d = rDay, hh = $("rHour").value, mm = $("rMin").value, tv = $("rTo").value, dn = $("rDone").checked;
     openRecord({ existing: twin, reread: again });
-    rDay = d; paintDate(); if (fo) { $("rHour").value = hh; $("rMin").value = mm; }
+    rDay = d; paintDate(); $("rHour").value = hh; $("rMin").value = mm;
     if (again) { $("rTo").value = tv; $("rDone").checked = dn; } // 다음 회차는 1쪽부터라 적은 쪽수를 그대로 둠
     toast(`이미 ${fo ? "들은" : "읽은"} 책이라 ${again ? `${roundOf(twin) + 1}번째 ${fo ? "듣기" : "읽기"}로` : "그 기록에 이어서"} 적어요. 쪽수를 확인하고 저장해 주세요`, 4500);
     return;
@@ -1781,6 +1791,9 @@ function saveRecord() {
     r.finishes = [...(r.finishes || []).filter((f) => f.round !== roundOf(r)), { round: roundOf(r), day: rDay, at: r.doneAt }];
   }
   rmCover(r); // v328
+  // v375: 한글책·영어책에 적은 읽은 시간 → 포트폴리오 그날 기록(그 책 시간, 책 화면 「읽은 시간」과 같은 모양)
+  const readMin = !isFo(r) ? ((parseInt($("rHour").value, 10) || 0) * 60 + (parseInt($("rMin").value, 10) || 0)) : 0;
+  if (readMin > 0) { journal.push({ id: crypto.randomUUID?.() || String(Date.now() + 1), day: rDay, cat: shelfOf(r), book: r.id, what: r.title, minutes: readMin, text: "" }); saveJournal(); }
   saveRecords();
   $("monthFilter").value = "all";
   render();
@@ -2082,7 +2095,7 @@ function bpPaintHead() {
   $("bpArRepF")?.remove();
   if (en && xi) { arCredPaint("bp", xi, arMetaCache.get(xi)); arCredit("bp", xi); } else $("bpArCred").hidden = true;
   const desc = b.description || r?.description || "";
-  $("bpDescBox").hidden = !desc; $("bpDesc").textContent = desc; $("bpDesc").classList.remove("open");
+  $("bpDescBox").hidden = !desc; $("bpDesc").textContent = descTrim(desc); $("bpDesc").classList.remove("open");
   if (!desc && en && bpNow.isbn) { const want = bpNow.isbn; enDesc(want, title).then((d) => { if (d && bpNow?.isbn === want && !$("bpDesc").textContent) { $("bpDesc").textContent = d; $("bpDescBox").hidden = false; } }); }
   // v243: 우리 집 기록 (진도 막대 · 형제 숫자)
   const mineH = [ex && !ex.done ? `<div class="s-mine prog">${progHtml(ex)}</div>` : fo && !fo.done ? `<div class="s-mine prog">${progHtml(fo)}</div>` : "", bpNow.isbn && !PEEK ? sibHtml(bpNow.isbn, title) : ""].filter(Boolean);
