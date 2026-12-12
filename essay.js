@@ -1,5 +1,6 @@
 // v371: 독후감 책장 — 아이별로 책마다 독후감·선생님 코멘트·사진·파일을 모아 둬요 (나만 보기)
 // 글방 연결: 선생님이 만든 글방 코드로 아이를 연결하면, '글방 책' 표시한 책의 제목만 선생님이 볼 수 있어요
+import { ico } from "./icons.js";
 import { sbClient, myId, uploadPhoto, thumbUrls, photoUrls, deletePhotos, uploadFile, fileUrl, deleteFiles, FILE_TYPES, fileExt } from "./sync.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -51,10 +52,12 @@ function build() {
 .es-pc h5{margin:0 0 8px;font-size:14px;font-weight:800;color:var(--forest-d)}.es-pc p{margin:0;white-space:pre-wrap;line-height:1.85;font-size:16px}
 .es-pc.t{background:#E1EEDF;box-shadow:none}.es-pc.t h5{color:#2A5A36}.es-pc.t p{font-size:15px;line-height:1.7}
 .es-ph{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}.es-ph img{width:78px;height:78px;object-fit:cover;border-radius:10px;cursor:pointer;background:var(--soft)}
+.es-btn .ico,.es-file .ico{width:17px;height:17px;flex:none;margin-right:5px;vertical-align:-3px}.es-btn.sm{display:inline-flex;align-items:center}
 .es-file{display:inline-flex;gap:6px;align-items:center;border:0;border-radius:10px;padding:7px 10px;background:var(--soft);font:inherit;font-size:13.5px;margin:8px 6px 0 0;cursor:pointer;color:var(--ink)}
 .es-f{margin:0 0 14px}.es-f>label,.es-f>b{display:block;font-weight:800;font-size:13.5px;color:var(--forest-d);margin-bottom:6px}
 .es-in{width:100%;font:inherit;font-size:16px;border:0;border-radius:12px;padding:10px 12px;background:var(--card);color:var(--ink);box-shadow:var(--inset)}
 textarea.es-in{min-height:140px;line-height:1.7;resize:vertical}textarea.es-in.sh{min-height:70px}
+input[type=month].es-in{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:44px;text-align:left}input[type=month].es-in::-webkit-date-and-time-value{text-align:left}#esEdit .page-in{overflow-x:hidden;max-width:780px}@media(min-width:620px){textarea.es-in{min-height:320px}textarea.es-in.sh{min-height:70px}}
 .es-pick{display:flex;gap:10px;align-items:center;border-radius:14px;padding:8px;background:var(--card);box-shadow:var(--raise-s)}.es-pick .es-cv{width:42px}
 .es-res{display:grid;gap:6px;margin-top:8px;max-height:46vh;overflow:auto}.es-res button{display:flex;gap:10px;align-items:center;text-align:left;border:0;border-radius:12px;padding:6px;background:var(--card);font:inherit;color:var(--ink);cursor:pointer}.es-res .es-cv{width:36px}
 .es-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -141,7 +144,7 @@ async function toggleEss(btn) {
   const pcs = (b.pieces || []).filter((p) => String(p.x || "").trim());
   box.innerHTML = pcs.map((p) => `<section class="es-pc${p.k === "teacher" ? " t" : ""}"><h5>${esc(p.l || KIND[p.k] || "")}</h5><p>${esc(p.x)}</p></section>`).join("")
     + ((b.photos || []).length ? `<div class="es-ph"></div>` : "")
-    + ((b.files || []).length ? `<div>${b.files.map((f, i) => `<button type="button" class="es-file" data-fi="${i}">📎 ${esc(f.name)}</button>`).join("")}</div>` : "");
+    + ((b.files || []).length ? `<div>${b.files.map((f, i) => `<button type="button" class="es-file" data-fi="${i}">${ico("paperclip")}${esc(f.name)}</button>`).join("")}</div>` : "");
   box.querySelectorAll("[data-fi]").forEach((bt) => bt.addEventListener("click", async () => {
     const f = b.files[+bt.dataset.fi]; try { location.href = await fileUrl(f.path, f.name); } catch { alert("파일을 못 받았어요."); }
   }));
@@ -233,8 +236,8 @@ function renderEdit() {
    <div class="es-row"><button type="button" class="es-btn sm" data-padd="kid">＋ ${ot ? "글" : "독후감"} · 고쳐 쓴 글</button><button type="button" class="es-btn sm" data-padd="teacher">＋ 선생님 코멘트</button></div></div>
   <div class="es-f"><b>사진 · 파일</b>
    <div class="es-ph" id="esEPh"></div>
-   <div>${draft.files.map((f, i) => `<span class="es-file">📎 ${esc(f.name)} <button type="button" class="es-btn sm red" data-fd="${i}">✕</button></span>`).join("")}${draft._newFiles.map((f) => `<span class="es-file">📎 ${esc(f.name)} (새로)</span>`).join("")}</div>
-   <div class="es-row"><label class="es-btn sm">📷 사진 더하기<input type="file" id="esPhIn" accept="image/*" multiple hidden></label><label class="es-btn sm">📎 파일 더하기<input type="file" id="esFiIn" accept="${Object.keys(FILE_TYPES).map((x) => "." + x).join(",")}" multiple hidden></label></div>
+   <div>${draft.files.map((f, i) => `<span class="es-file">${ico("paperclip")}${esc(f.name)} <button type="button" class="es-btn sm red" data-fd="${i}">✕</button></span>`).join("")}${draft._newFiles.map((f) => `<span class="es-file">${ico("paperclip")}${esc(f.name)} (새로)</span>`).join("")}</div>
+   <div class="es-row"><label class="es-btn sm">${ico("camera")}사진 더하기<input type="file" id="esPhIn" accept="image/*" multiple hidden></label><label class="es-btn sm">${ico("paperclip")}파일 더하기<input type="file" id="esFiIn" accept="${Object.keys(FILE_TYPES).map((x) => "." + x).join(",")}" multiple hidden></label></div>
    <p class="es-note">사진과 파일도 나만 볼 수 있어요.</p></div>
   <div class="es-row" style="margin:18px 0 30px">${draft.id ? `<button type="button" class="es-btn red" id="esDel">${ot ? "글 지우기" : "책장에서 빼기"}</button>` : ""}<span style="flex:1"></span><button type="button" class="es-btn" data-x="esEdit">취소</button><button type="button" class="es-btn dk" id="esSave">저장</button></div>`;
   wireEdit(recs);

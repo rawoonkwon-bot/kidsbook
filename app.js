@@ -6787,12 +6787,12 @@ function mbPaint() {
 }
 // v371: 독후감 책장 (홈 띠·책 기록 단추 → 새 화면) · 글방 연결 (설정)
 const esCtx = () => ({ kids: () => kids, activeKid: () => activeKid, setKid: (id) => { if (id && id !== activeKid) setKid(id); }, records: () => records });
-$("esStrip").addEventListener("click", async () => { try { (await import("./essay.js?v371")).openShelf(esCtx()); } catch { alert("독후감 책장을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
+$("esStrip").addEventListener("click", async () => { try { (await import("./essay.js?v373")).openShelf(esCtx()); } catch { alert("독후감 책장을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
 $("rEs").addEventListener("click", async () => {
   const x = rec?.existing; if (!x) return;
-  try { (await import("./essay.js?v371")).openShelf(esCtx(), { kid: x.kid || activeKid, title: x.title, authors: x.authors || "", publisher: x.publisher || "", cover: x.cover || "", isbn: x.isbn || "" }); } catch { alert("독후감 책장을 못 열었어요. 인터넷 연결을 확인해 주세요."); }
+  try { (await import("./essay.js?v373")).openShelf(esCtx(), { kid: x.kid || activeKid, title: x.title, authors: x.authors || "", publisher: x.publisher || "", cover: x.cover || "", isbn: x.isbn || "" }); } catch { alert("독후감 책장을 못 열었어요. 인터넷 연결을 확인해 주세요."); }
 });
-$("setGb").addEventListener("click", async () => { try { (await import("./essay.js?v371")).openGlbang(esCtx()); } catch { alert("글방 연결을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
+$("setGb").addEventListener("click", async () => { try { (await import("./essay.js?v373")).openGlbang(esCtx()); } catch { alert("글방 연결을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
 $("portMb").addEventListener("click", () => {
   if (!kids.length) { toast("먼저 아이를 등록해 주세요"); return; }
   if (!kids.some((k) => k.id === mb.kid)) mb.kid = activeKid || kids[0].id;
