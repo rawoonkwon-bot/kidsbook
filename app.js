@@ -8280,7 +8280,9 @@ async function paintAdmCorner() {
       const ps = posts[k], sum = (f) => ps.reduce((a, p) => a + (p[f] || 0), 0);
       // v345: 연재 글마다 조회 · 댓글 · 하트
       const pl = ps.length ? `<p class="aw-h">연재 글 ${ps.length}개 · 조회 ${sum("views")} · 댓글 ${sum("nComments")} · ♥ ${sum("nLikes")}</p><ol class="aw-l cn-pl" reversed>${ps.map((p) => `<li>${esc(p.title)} <small>조회 ${p.views || 0} · 댓글 ${p.nComments} · ♥ ${p.nLikes}</small></li>`).join("")}</ol>` : `<p class="muted">아직 연재 글이 없어요</p>`;
-      const who = x.who.length ? `<p class="aw-h">들어온 회원</p><ol class="aw-l">${x.who.map((w) => `<li>${esc(w.nick)} <small>${w.n}번 · ${ago(w.last)}</small></li>`).join("")}</ol>` : `<p class="muted">아직 들어온 회원이 없어요</p>`;
+      // v391: 들어온 회원 — 최근에 들어온 사람부터, 2칸(컴퓨터 3칸)으로, 24명씩 더 보기
+      const ws = [...x.who].sort((a, b) => String(b.last || "").localeCompare(String(a.last || ""))), WN = 24;
+      const who = ws.length ? `<p class="aw-h">들어온 회원 <small>${ws.length}명 · 최근 순</small></p><ul class="aw-who">${ws.map((w, i) => `<li${i >= WN ? " hidden" : ""}>${esc(w.nick)} <small>${w.n}번 · ${ago(w.last)}</small></li>`).join("")}</ul>${ws.length > WN ? `<button type="button" class="aw-more" onclick="const h=[...this.previousElementSibling.querySelectorAll('li[hidden]')];h.slice(0,${WN}).forEach((l)=>{l.hidden=false});const r=h.length-${WN};if(r>0)this.textContent='더 보기 (나머지 '+r+'명)';else this.remove()">더 보기 (나머지 ${ws.length - WN}명)</button>` : ""}` : `<p class="muted">아직 들어온 회원이 없어요</p>`;
       return `<details class="cn-st"><summary><b>${t}</b> <small>글 ${ps.length}개 · 댓글 ${sum("nComments")} · ♥ ${sum("nLikes")} · 들어온 ${x.n}번 · 회원 ${x.u}명${x.guest ? ` · 손님 ${x.guest}번` : ""}</small></summary>${pl}${who}</details>`;
     }).join("") + `<p class="muted mn-note">사랑방 줄 · 게시판 안내 줄을 눌러 코너에 들어온 횟수 · 관리자와 그 코너 코너장은 빼고 셈</p>`;
   } catch { box.innerHTML = `<p class="muted">불러오지 못했어요</p>`; }
