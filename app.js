@@ -2870,7 +2870,9 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
     }
     if (c.tot) { // 한글책·영어책·흘려듣기: 제목 줄에서 그날 전체 시간을 바로 적기 (기록이 없는 날도 칸은 보여요)
       const m = journalOn(day, c.key).find((j) => j.total)?.minutes || 0;
-      const tot = PEEK ? (m ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(m)}</span>` : "")
+      // v389: 책마다 적은 시간이 있고 하루 전체 시간은 안 적은 날 → 빈칸 대신 책 시간 합계만 글자로 (또 적으라는 것처럼 보이지 않게)
+      const bm = m ? 0 : journalOn(day, c.key).reduce((a, j) => a + (!j.total && j.book && j.minutes > 0 ? j.minutes : 0), 0);
+      const tot = PEEK || bm ? ((m || bm) ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(m || bm)}</span>` : "")
         : `<span class="dg-tot" data-tot="${c.key}" data-day="${day}">${ico("clock")}<input type="number" class="tot-h" inputmode="numeric" min="0" max="23" placeholder="0" value="${m >= 60 ? Math.floor(m / 60) : ""}" aria-label="${esc(c.name)} 시간(시간)"><i>시간</i><input type="number" class="tot-m" inputmode="numeric" min="0" max="59" placeholder="0" value="${m % 60 || ""}" aria-label="${esc(c.name)} 시간(분)"><i>분</i></span>`;
       if (n || m || (sheet && tot)) html += `<section class="day-group"><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot}${n ? `<small>${n}</small>` : ""}</h4>${rows}</section>`;
       continue;
