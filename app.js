@@ -2847,7 +2847,7 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
         n++;
         // 한글책·영어책: 그날 따로 적은 읽은 시간은 책 줄에 같이 (집중듣기처럼 한 줄로)
         const tj = c.book ? journalOn(day, c.key).filter((j) => j.book === r.id && j.minutes) : [];
-        const chips = tj.map((j) => `<button type="button" class="t-chip" data-edit="${j.id}" aria-label="읽은 시간 고치기">${ico("clock")} ${fmtMin(j.minutes)}</button>`).join("");
+        const chips = tj.map((j) => `<button type="button" class="t-chip" data-edit="${j.id}" aria-label="읽은 시간 고치기">${fmtMin(j.minutes)}</button>`).join("");
         rows += `<div class="day-item link" data-view="${r.id}">
           ${r.cover ? `<img ${cvAttr(r.cover, r.isbn)} alt="">` : isImp(r) ? "" : `<span class="noc"></span>`}
           <div class="grow"><b>${esc(r.title)}</b><small>${sessionsText(ss)}${chips}</small>${rmDayHtml(ss)}</div></div>`; // v290: 잠수네에서 옮긴 기록은 표지 네모 없이 글자만
