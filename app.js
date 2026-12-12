@@ -345,16 +345,110 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 // 표지가 없거나 못 불러오면 제목 글자로 대신 보여 줌
 // Open Library 표지가 안 열리면(사이트 멈춤 등) 같은 ISBN의 Google Books 표지로 한 번 더 (v244)
 const gbCover = (src, isbn) => { if (!/covers\.openlibrary\.org/.test(src || "")) return ""; const i = /^\d{10,13}$/.test(isbn || "") ? isbn : (String(src).match(/isbn\/(\d{10,13})/) || [])[1]; return i ? `https://books.google.com/books/content?vid=ISBN${i}&printsec=frontcover&img=1&zoom=1` : ""; };
+// v376: 우리 표지 보관함 (책 번호별 200px webp 사본)
+const COVER_OWN = "https://eijfdogmyoxvjwmnryct.supabase.co/storage/v1/object/public/covers/";
+// v377: 책 표지는 우리 보관함 사본을 먼저 (있는 책 번호 목록을 하루 한 번 받아 둠) — 안 열리면 원래 주소로(data-orig)
+const OWN_KEY = "kbc:ownCv:v1";
+let OWN = null;
+const ownSet = () => OWN || (OWN = (() => { try { const v = JSON.parse(localStorage.getItem(OWN_KEY) || "null"); return new Set(v?.l || []); } catch { return new Set(); } })());
+const ownAdd = (isbn) => { ownSet().add(isbn); try { localStorage.setItem(OWN_KEY, JSON.stringify({ d: JSON.parse(localStorage.getItem(OWN_KEY) || "{}").d || "", l: [...OWN] })); } catch { /* 기억만 못 함 */ } };
+const cvAttr = (src, isbn) => {
+  const i = /^\d{13}$/.test(isbn || "") ? isbn : "";
+  if (i && src && !String(src).startsWith(COVER_OWN) && ownSet().has(i)) return `src="${COVER_OWN}isbn/${i}.webp" data-isbn="${i}" data-own="1" data-orig="${esc(src)}"`;
+  return `src="${esc(src || "")}"${i ? ` data-isbn="${i}"` : ""}`;
+};
+const ownIsbn = (im) => { const i = im.dataset.isbn || (String(im.currentSrc || im.src).match(/covers\.openlibrary\.org\/b\/isbn\/(\d{13})/) || [])[1] || ""; return /^\d{13}$/.test(i) && !String(im.src).startsWith(COVER_OWN) ? i : ""; };
 // v249: 어느 화면이든 표지가 안 열리면 — Open Library 표지는 Google Books 표지로 한 번 더, 그래도 안 되면 깨진 그림(?) 대신 빈 칸
 document.addEventListener("error", (e) => {
   const im = e.target;
-  if (!(im instanceof HTMLImageElement) || im.hasAttribute("data-fb")) return; // imgOr가 따로 처리하는 그림은 건너뛰어요
+  if (!(im instanceof HTMLImageElement)) return;
+  if (im.dataset.orig && String(im.src).startsWith(COVER_OWN)) { e.stopPropagation(); const o = im.dataset.orig; im.removeAttribute("data-orig"); im.src = o; return; } // v377: 사본이 안 열리면 원래 주소로
+  const own = ownIsbn(im); // v376: 원래 표지가 안 열리면 우리 보관함 사본부터 (그림에 붙은 onerror보다 먼저)
+  if (own && !im.dataset.own) { e.stopPropagation(); im.dataset.own = "1"; im.src = COVER_OWN + "isbn/" + own + ".webp"; return; }
+  if (im.dataset.olblank && !im.dataset.olb) { e.stopPropagation(); olbKakao(im, im.dataset.isbn); return; } // 빈 OL 표지 · 사본도 없으면 카카오에서
+  if (im.hasAttribute("data-fb")) return; // imgOr가 따로 처리하는 그림은 건너뛰어요
   if (!im.dataset.cvTry) { const fb = gbCover(im.src, im.dataset.isbn || ""); im.dataset.cvTry = "1"; if (fb) { im.src = fb; return; } }
   if (im.dataset.cvTry === "2") return;
   im.dataset.cvTry = "2"; im.classList.add("cv-broken"); im.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"; // 투명 그림 → 뒤의 옅은 바탕만 보여요
 }, true);
+// v376: Open Library "ISBN으로 찾기" 표지는 표지가 없으면 오류 대신 1×1 빈 그림을 줘서 빈 칸으로 남았어요
+// → 1×1로 열리면 같은 ISBN으로 카카오 표지를 찾아 바꿔 보여 줘요 (회원 기록은 그대로, 찾은 표지는 이 기기에 기억)
+const OLB_KEY = "kbc:olb:v1";
+let OLB = null;
+const olbMap = () => OLB || (OLB = (() => { try { return JSON.parse(localStorage.getItem(OLB_KEY) || "{}"); } catch { return {}; } })());
+const olbWait = new Map();
+// v376: 새로 저장한 책 표지를 우리 보관함(covers/isbn/번호.webp)에 사본으로 — 우리 서버(/api/cover)가 받아 주고 폰이 200px로 줄여 올림
+const CK_KEY = "kbc:ck:v1";
+const ckDone = () => { try { return JSON.parse(localStorage.getItem(CK_KEY) || "[]"); } catch { return []; } };
+const coverKeep = (isbn, src) => setTimeout(() => coverKeepNow(isbn, src), 4000);
+async function coverKeepNow(isbn, src) {
+  if (!/^\d{13}$/.test(isbn || "") || !/^https:\/\//.test(src || "") || String(src).startsWith(COVER_OWN)) return;
+  const done = ckDone();
+  if (done.includes(isbn)) return;
+  const mark = () => { const d = ckDone(); d.push(isbn); try { localStorage.setItem(CK_KEY, JSON.stringify(d.slice(-3000))); } catch { /* 기억만 못 함 */ } };
+  {
+    try {
+      if ((await fetch(COVER_OWN + "isbn/" + isbn + ".webp", { method: "HEAD", cache: "no-store" })).ok) { mark(); ownAdd(isbn); return; } // 이미 있음
+      const r = await fetch("/api/cover?u=" + encodeURIComponent(src));
+      if (!r.ok) return;
+      const url = URL.createObjectURL(await r.blob());
+      const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+      URL.revokeObjectURL(url);
+      if (im.naturalWidth < 20) return; // 표지 없음
+      const w = Math.min(200, im.naturalWidth), h = Math.round(im.naturalHeight * w / im.naturalWidth), cv = document.createElement("canvas");
+      cv.width = w; cv.height = h; const g = cv.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(im, 0, 0, w, h);
+      let b = await new Promise((ok) => cv.toBlob(ok, "image/webp", 0.8));
+      if (b && b.type !== "image/webp") b = await new Promise((ok) => cv.toBlob(ok, "image/jpeg", 0.82)); // 아이폰은 webp로 못 만들어서 jpg (이름은 그대로 .webp)
+      if (b && b.size < 150000 && await sync.coverPut(`isbn/${isbn}.webp`, b)) { mark(); ownAdd(isbn); }
+    } catch { /* 다음에 이 책을 다시 저장할 때 또 해 봐요 */ }
+  }
+}
+// v376: 하루 한 번, 앱을 열고 조금 지나면 — 내 기록의 책 중 우리 책 목록·표지 보관함에 빠진 것을 채움 (한 번에 표지 20권까지)
+const BK_DAY = "kbc:bkday:v1";
+async function ownDaily() { // v377: 보관함 표지 목록을 하루 한 번 새로
+  try { if (JSON.parse(localStorage.getItem(OWN_KEY) || "{}").d === localDay()) return; } catch { /* 새로 받음 */ }
+  const l = await sync.coverOwnList().catch(() => null);
+  if (!l) return;
+  OWN = new Set(l); try { localStorage.setItem(OWN_KEY, JSON.stringify({ d: localDay(), l })); } catch { /* 기억만 못 함 */ }
+}
+async function bookKeepDaily() {
+  if (AUTH.user && !AUTH.offline) await ownDaily();
+  if (PEEK || !sync.canUpload() || localStorage.getItem(BK_DAY) === localDay()) return;
+  try { localStorage.setItem(BK_DAY, localDay()); } catch { return; }
+  const seen = new Set(), list = [];
+  for (const r of allRecords) if (/^\d{13}$/.test(r.isbn || "") && r.title && !seen.has(r.isbn)) { seen.add(r.isbn); list.push(r); }
+  if (!list.length) return;
+  await sync.shareBooks(list.map((r) => ({ isbn: r.isbn, title: r.title, authors: r.authors, publisher: r.publisher, cover: r.cover, pages: r.totalPages }))).catch(() => {});
+  const done = new Set(ckDone());
+  let n = 0;
+  for (const r of list) { if (n >= 20) break; if (done.has(r.isbn) || !/^https:\/\//.test(r.cover || "")) continue; n++; await coverKeepNow(r.isbn, r.cover); }
+}
+setTimeout(() => { (window.requestIdleCallback || setTimeout)(() => bookKeepDaily()); }, 8000);
+function olbKakao(im, isbn) { // 같은 ISBN으로 카카오 표지 찾기 (이 기기에 기억)
+  im.dataset.olb = "1";
+  const paint = (url) => { if (url && im.isConnected) { im.removeAttribute("data-fb"); im.onerror = null; im.src = url; } };
+  const m = olbMap();
+  if (isbn in m) { paint(m[isbn]); return; }
+  let p = olbWait.get(isbn);
+  if (!p) {
+    p = fetch(`/api/book?fast=1&isbn=${isbn}`).then((r) => (r.status === 404 ? {} : r.ok ? r.json() : Promise.reject(r.status)))
+      .then((b) => { const url = /^https:\/\//.test(b?.cover || "") ? b.cover : ""; olbMap()[isbn] = url; try { localStorage.setItem(OLB_KEY, JSON.stringify(OLB)); } catch { /* 기억만 못 함 */ } return url; })
+      .catch(() => "").finally(() => olbWait.delete(isbn));
+    olbWait.set(isbn, p);
+  }
+  p.then(paint);
+}
+document.addEventListener("load", (e) => {
+  const im = e.target;
+  if (!(im instanceof HTMLImageElement) || im.naturalWidth > 2 || im.dataset.olb) return;
+  const isbn = (String(im.currentSrc || im.src).match(/covers\.openlibrary\.org\/b\/isbn\/(\d{10,13})/) || [])[1];
+  if (!isbn) return;
+  im.removeAttribute("data-fb"); im.onerror = null; im.dataset.isbn = isbn; im.dataset.olblank = "1";
+  if (/^\d{13}$/.test(isbn) && !im.dataset.own) { im.dataset.own = "1"; im.src = COVER_OWN + "isbn/" + isbn + ".webp"; return; } // 사본이 없으면 error에서 카카오로
+  olbKakao(im, isbn);
+}, true);
 const imgOr = (src, fallback, cls = "", isbn = "", au = "") => src
-  ? `<img class="${cls}" src="${esc(src)}" alt="${esc(fallback)}" loading="lazy"${gbCover(src, isbn) ? ` data-fb="${esc(gbCover(src, isbn))}"` : ""} onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.removeAttribute('data-fb')}else this.replaceWith(Object.assign(document.createElement('div'),{className:this.className,textContent:this.alt}))">`
+  ? `<img class="${cls}" ${cvAttr(src, isbn)} alt="${esc(fallback)}" loading="lazy"${gbCover(src, isbn) ? ` data-fb="${esc(gbCover(src, isbn))}"` : ""} onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.removeAttribute('data-fb')}else this.replaceWith(Object.assign(document.createElement('div'),{className:this.className,textContent:this.alt}))">`
   : `<div class="${cls}"${isKoTitle(fallback) ? ` data-cvq="${esc(fallback)}" data-cva="${esc(String(Array.isArray(au) ? au[0] || "" : au || "").split(/[,·]/)[0].trim())}"` : ""}>${esc(fallback)}</div>`;
 // v253: 표지 없는 한글책 (잠수네에서 옮긴 기록 등) — 화면에 보이면 제목으로 카카오 책 검색해서 표지만 보여 줘요.
 // 회원 기록은 바꾸지 않고, 찾은 표지는 이 기기에 기억해요 (못 찾은 책도 기억해서 다시 묻지 않음)
@@ -684,7 +778,7 @@ async function paintSeries(el, series, isbn, title) {
   const cur = (b) => (isbn && b.isbn === isbn) || (!b.isbn && norm(b.title) === norm(title));
   el._list = list;
   el.innerHTML = `<h4>${BK_B} 같은 시리즈 <small>· ${esc(serName(series))}${list.length ? ` · ${list.length}권` : ""}</small></h4>` + (list.length > 1 || (list.length === 1 && !cur(list[0]))
-    ? `<div class="ser-row">${list.map((b, i) => `<button type="button" class="ser-it${cur(b) ? " me" : ""}" data-si="${i}"${b.isbn ? "" : " disabled"} title="${esc(b.title)}"><span class="ser-cv">${b.cover ? `<img src="${esc(b.cover)}" data-isbn="${esc(b.isbn || "")}" alt="" loading="lazy" onerror="this.remove()">` : ""}${b.no != null ? `<i class="ser-no">${b.no}</i>` : ""}${mine(b) ? `<i class="ser-ck">✓</i>` : ""}</span><span class="ser-t">${esc(b.title)}</span></button>`).join("")}</div><small class="muted ser-help">✓ ${PEEK ? "이 집 아이가" : "우리 아이가"} 읽은 책 · 노란 테두리 = 지금 보는 책</small>`
+    ? `<div class="ser-row">${list.map((b, i) => `<button type="button" class="ser-it${cur(b) ? " me" : ""}" data-si="${i}"${b.isbn ? "" : " disabled"} title="${esc(b.title)}"><span class="ser-cv">${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="" loading="lazy" onerror="this.remove()">` : ""}${b.no != null ? `<i class="ser-no">${b.no}</i>` : ""}${mine(b) ? `<i class="ser-ck">✓</i>` : ""}</span><span class="ser-t">${esc(b.title)}</span></button>`).join("")}</div><small class="muted ser-help">✓ ${PEEK ? "이 집 아이가" : "우리 아이가"} 읽은 책 · 노란 테두리 = 지금 보는 책</small>`
     : `<small class="muted">같은 시리즈 책을 회원들이 기록하면 여기에 모여요. 시리즈 이름은 "✏️ 제목·시리즈 고치기"로 적을 수 있어요.</small>`);
 }
 // 책 정보 화면: 시리즈 정보가 없으면 제목·소개 글을 보고 "시리즈인가요?" 물어보기
@@ -1642,7 +1736,7 @@ $("rFind").addEventListener("click", async () => {
     findResults = r.ok ? (await r.json()).results || [] : [];
     $("rFindList").innerHTML = findResults.length
       ? `<small>같은 책을 고르면 표지와 쪽수를 채워요</small>` + findResults.map((b, i) => `<button type="button" class="find-item" data-i="${i}">
-          ${b.cover ? `<img src="${esc(b.cover)}" data-isbn="${esc(b.isbn || "")}" alt="">` : `<span class="noimg"></span>`}
+          ${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="">` : `<span class="noimg"></span>`}
           <span><b>${esc(b.title)}</b><small>${esc([(b.authors || []).join(", "), b.publisher].filter(Boolean).join(" · "))}${b.pages ? ` · ${b.pages}쪽` : ""}</small></span></button>`).join("") /* v315: 출판사도 보여 줘서 판을 고르기 쉽게 */
       : `<small>비슷한 책을 찾지 못했어요. 제목과 쪽수를 직접 적어 주세요.</small>`;
   } catch { $("rFindList").innerHTML = `<small>찾지 못했어요. 인터넷 연결을 확인해 주세요.</small>`; }
@@ -1781,8 +1875,11 @@ function saveRecord() {
       date: new Date().toISOString(),
     };
     records.unshift(r);
-    // 바코드로 못 찾은 책은 함께 쓰는 책 목록에 올려 두기 → 다음부터 누구나 바로 찾음
-    if (rec.self && rec.isbn && !PEEK) sync.shareBook({ isbn: rec.isbn, title, authors: r.authors, publisher: r.publisher, cover: r.cover, pages: total }).catch(() => {});
+    // 새로 저장한 책은 모두 함께 쓰는 책 목록(books)에 올려 두기 (v376: 바코드로 찾은 책도) → 다음부터 누구나 바로 찾음
+    if (r.isbn && !PEEK) {
+      sync.shareBook({ isbn: r.isbn, title: r.title, authors: r.authors, publisher: r.publisher, cover: r.cover, pages: total }).catch(() => {});
+      coverKeep(r.isbn, r.cover); // v376: 표지 그림도 우리 보관함에
+    }
   }
   const gained = backfill ? Math.max(0, to - from + 1) : to - prev;
   const finished = !!(r.totalPages && to >= r.totalPages);
@@ -1921,7 +2018,7 @@ function openStamp(newId, sh) {
     const x = on[i], gold = (i + 1) % 10 === 0 ? " gold" : "";
     if (!x) return `<div class="stamp${gold}" aria-label="빈 칸"></div>`;
     const r = x.r, isNew = r.id === newId && x.round === (r.finishes || []).at(-1)?.round;
-    return `<button type="button" class="stamp on${gold}${isNew ? " new" : ""}" data-i="${i}" title="${esc(r.title)}${x.round > 1 ? ` (${x.round}번째)` : ""}">${r.cover ? `<img src="${esc(r.cover)}" data-isbn="${esc(r.isbn || "")}" alt="">` : `<span>${esc([...r.title][0] || "")}</span>`}</button>`;
+    return `<button type="button" class="stamp on${gold}${isNew ? " new" : ""}" data-i="${i}" title="${esc(r.title)}${x.round > 1 ? ` (${x.round}번째)` : ""}">${r.cover ? `<img ${cvAttr(r.cover, r.isbn)} alt="">` : `<span>${esc([...r.title][0] || "")}</span>`}</button>`;
   }).join("");
   const full = on.length === STAMPS_PER_BOARD;
   $("stampDone").hidden = !full;
@@ -2740,7 +2837,7 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
         const tj = c.book ? journalOn(day, c.key).filter((j) => j.book === r.id && j.minutes) : [];
         const chips = tj.map((j) => `<button type="button" class="t-chip" data-edit="${j.id}" aria-label="읽은 시간 고치기">${ico("clock")} ${fmtMin(j.minutes)}</button>`).join("");
         rows += `<div class="day-item link" data-view="${r.id}">
-          ${r.cover ? `<img src="${esc(r.cover)}" data-isbn="${esc(r.isbn || "")}" alt="">` : isImp(r) ? "" : `<span class="noc"></span>`}
+          ${r.cover ? `<img ${cvAttr(r.cover, r.isbn)} alt="">` : isImp(r) ? "" : `<span class="noc"></span>`}
           <div class="grow"><b>${esc(r.title)}</b><small>${sessionsText(ss)}${chips}</small>${rmDayHtml(ss)}</div></div>`; // v290: 잠수네에서 옮긴 기록은 표지 네모 없이 글자만
       }
     }
@@ -2801,7 +2898,7 @@ function fillDay(day) {
       </div>`;
     html += ongoing.length ? `<small>읽고 있는 ${c.name} (누르면 이 날 읽은 쪽수를 기록해요)</small>` +
       ongoing.map((r, i) => `${i === ONG_SHOW ? `<button type="button" class="ong-more" data-moreopen>더 보기 (${ongoing.length - ONG_SHOW}권)</button><div class="ong-rest" hidden>` : ""}<div class="day-item link" data-more="${r.id}">
-        ${r.cover ? `<img src="${esc(r.cover)}" data-isbn="${esc(r.isbn || "")}" alt="">` : `<span>${c.svg}</span>`}
+        ${r.cover ? `<img ${cvAttr(r.cover, r.isbn)} alt="">` : `<span>${c.svg}</span>`}
         <div class="grow"><b>${esc(r.title)}</b><small>${progressText(r) || "아직 쪽수 기록 없음"}</small></div><span class="ong-acts">${ico("plus")}<button type="button" class="x" data-stop="${r.id}" aria-label="${esc(r.title)} 그만 읽기">✕</button></span></div>`).join("") + (ongoing.length > ONG_SHOW ? "</div>" : "")
       : `<small>읽고 있는 ${c.name} 책이 없어요. 책 스캔으로 새 책을 기록해 보세요.</small>`;
   } else {
@@ -3461,7 +3558,7 @@ async function tSearch() {
     tFoundList = list;
     const media = tMode === "media";
     $("tFound").innerHTML = list.length ? `<small>찾은 ${media ? "영상" : "책"} · 눌러서 골라요</small>` + list.map((b, i) => `<button type="button" class="find-item${media ? " poster" : ""}" data-f="${i}">
-        ${b.cover ? `<img src="${esc(b.cover)}" data-isbn="${esc(b.isbn || "")}" alt="" loading="lazy">` : `<span class="noimg"></span>`}
+        ${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="" loading="lazy">` : `<span class="noimg"></span>`}
         <span><b>${esc(b.title)}</b><small>${esc(media ? [b.kind, b.year, b.original !== b.title && b.original].filter(Boolean).join(" · ") : [(b.authors || []).join(", "), b.publisher, b.pages && `${b.pages}쪽`].filter(Boolean).join(" · "))}</small></span></button>`).join("")
       : `<small>찾지 못했어요. 아래 버튼으로 ${tMode === "book" ? "제목만 적어 기록할" : "이름을 그대로 적을"} 수 있어요.</small>`;
   } catch { if (my === tSeq) $("tFound").innerHTML = `<small>찾지 못했어요. 인터넷 연결을 확인해 주세요.</small>`; }
@@ -3471,7 +3568,7 @@ $("tIn").addEventListener("input", () => {
   const q = normTitle($("tIn").value);
   const hits = tMode !== "book" || q.length < 2 ? [] : records.filter((r) => normTitle(r.title).includes(q)).slice(0, 5);
   $("tMine").innerHTML = hits.length ? `<small>내 책장에 있는 책이면 눌러 주세요</small>` + hits.map((r) => `<button type="button" class="find-item" data-id="${r.id}">
-      ${r.cover ? `<img src="${esc(r.cover)}" data-isbn="${esc(r.isbn || "")}" alt="">` : `<span class="noimg"></span>`}
+      ${r.cover ? `<img ${cvAttr(r.cover, r.isbn)} alt="">` : `<span class="noimg"></span>`}
       <span><b>${esc(r.title)}</b><small>${esc(progressText(r) || "")}</small></span></button>`).join("") : "";
   clearTimeout(tTimer); tTimer = setTimeout(tSearch, 500); // 치는 대로 찾기
 });
@@ -3931,7 +4028,7 @@ async function renderBrowse() {
     follows = new Map(nb.map((m) => [m.user_id, m])); followsLoaded = true;
     nb.forEach((m) => momCache.set(m.user_id, { ...momCache.get(m.user_id), ...m }));
     paintFollows();
-    nb.slice(0, 6).forEach((m) => prefetchPeek(m.user_id));
+    // v377: 이웃 6집을 미리 다 받아 두던 것 없앰 (한 집 수십~수백 KB) — 누르는 순간(pointerdown)에 받기 시작해요
   } catch {
     browseLoaded = false;
     $("nbList").innerHTML = `<li class="muted">불러오지 못했어요. 인터넷 연결을 확인해 주세요.</li>`;
@@ -4117,7 +4214,7 @@ function diaryHtml(d) {
       ${Object.keys(days).sort().reverse().map((day) => `<div class="day"><h4>${plainDay(day)}</h4><ul>${days[day].join("")}</ul></div>`).join("") || "<p>기록이 없어요</p>"}
       <h3>${BK_C} 읽은 책</h3>
       ${recs.length ? `<table><thead><tr><th>책</th><th>책장 · 분야</th><th>읽은 쪽</th><th>별점</th><th>내 생각</th></tr></thead><tbody>
-      ${recs.map((r) => `<tr><td>${r.cover ? `<img src="${esc(r.cover)}" data-isbn="${esc(r.isbn || "")}" alt="">` : ""}<b>${esc(r.title)}</b><br><small>${esc(r.authors || "")}</small></td>
+      ${recs.map((r) => `<tr><td>${r.cover ? `<img ${cvAttr(r.cover, r.isbn)} alt="">` : ""}<b>${esc(r.title)}</b><br><small>${esc(r.authors || "")}</small></td>
         <td>${shelfLabel[shelfOf(r)] || ""}${r.category ? `<br><small>${esc(r.category)}</small>` : ""}</td>
         <td>${readTo(r)}${r.totalPages ? ` / ${r.totalPages}` : ""}쪽${r.done ? " ✅" : ""}${minsOf(r) ? `<br>${isFo(r) ? "🎧" : "⏱"} ${fmtMin(minsOf(r))}` : ""}</td>
         <td>${r.score ? "★".repeat(r.score) : ""}</td><td class="memo">${esc(r.note || "")}</td></tr>`).join("")}</tbody></table>` : "<p>아직 읽은 책이 없어요</p>"}
@@ -5300,7 +5397,7 @@ const TOPIC = { book: ["책", "book"], movie: ["영화", "movie"], show: ["공�
 const tType = (t) => (TOPIC[t?.type] ? t.type : "book");
 function topicCover(t, cls) {
   if (t.url) return `<img class="${cls}" src="${esc(t.url)}" alt="">`;
-  if (t.cover) return `<img class="${cls}" src="${esc(t.cover)}" data-isbn="${esc(t.isbn || "")}" alt="" loading="lazy">`;
+  if (t.cover) return `<img class="${cls}" ${cvAttr(t.cover, t.isbn)} alt="" loading="lazy">`;
   if (t.photo) return `<img class="${cls}" data-tp="${esc(t.photo)}" alt="">`;
   return `<span class="${cls} tp-ph t-${tType(t)}">${ico(TOPIC[tType(t)][1])}</span>`;
 }
@@ -5354,7 +5451,7 @@ function myBooks() {
 }
 function paintTdList() {
   $("tdList").innerHTML = tdItems.length ? tdItems.map((b, i) => `<button type="button" class="find-item" data-i="${i}">
-      ${b.cover ? `<img src="${esc(b.cover)}" data-isbn="${esc(b.isbn || "")}" alt="" loading="lazy">` : `<span class="noimg"></span>`}
+      ${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="" loading="lazy">` : `<span class="noimg"></span>`}
       <span><b>${esc(b.title)}</b><small>${esc(b.by)}</small></span></button>`).join("")
     : `<small class="muted">${$("tdQ").value.trim() ? "내 책장에 없는 책이에요. 찾기를 눌러 보세요." : "아직 책장에 책이 없어요. 제목을 적고 찾기를 눌러요."}</small>`;
 }
@@ -5480,7 +5577,7 @@ let momList = [];
 async function paintMoms() {
   try { momList = (await sync.homeMoms(60)).map((b) => ({ ...b, cover: olNoDefault(b.cover) })); } catch { momList = []; }
   $("momWrap").hidden = !momList.length;
-  $("momRow").innerHTML = momList.map((b, i) => `<li><button type="button" data-k="${i}" title="${esc(b.title)}"><span class="h5-cv">${b.cover ? `<img src="${esc(b.cover)}" data-isbn="${esc(b.isbn || "")}" alt="" loading="lazy">` : `<em>${esc(b.title)}</em>`}</span><b>${esc(b.title)}</b>${b.n > 1 ? `<small>엄마 ${b.n}명</small>` : ""}</button></li>`).join("");
+  $("momRow").innerHTML = momList.map((b, i) => `<li><button type="button" data-k="${i}" title="${esc(b.title)}"><span class="h5-cv">${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="" loading="lazy">` : `<em>${esc(b.title)}</em>`}</span><b>${esc(b.title)}</b>${b.n > 1 ? `<small>엄마 ${b.n}명</small>` : ""}</button></li>`).join("");
 }
 $("momRow").addEventListener("click", (e) => {
   const k = e.target.closest("[data-k]"); if (!k) return;
@@ -5503,7 +5600,7 @@ async function paintH5() {
   if (l !== h5Lang) return;
   if (list == null) { if (!h5Top.length) $("h5Wrap").hidden = true; return; }
   h5Top = list; $("h5Wrap").hidden = false;
-  $("h5Row").innerHTML = h5Top.length ? h5Top.map((b, i) => `<li><button type="button" data-k="${i}" title="${esc(b.title)}"><span class="h5-cv">${b.cover ? `<img src="${esc(b.cover)}" data-isbn="${esc(b.isbn || "")}" alt="" loading="lazy">` : `<em>${esc(b.title)}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(b.title)}</b><small>${b.n}명이 ★5</small></button></li>`).join("")
+  $("h5Row").innerHTML = h5Top.length ? h5Top.map((b, i) => `<li><button type="button" data-k="${i}" title="${esc(b.title)}"><span class="h5-cv">${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="" loading="lazy">` : `<em>${esc(b.title)}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(b.title)}</b><small>${b.n}명이 ★5</small></button></li>`).join("")
     : `<li class="h5-none">아직 ${l === "ko" ? "한글책" : "영어책"} 별 다섯 개가 없어요</li>`;
 }
 $("h5Tabs").addEventListener("click", (e) => {
@@ -5516,7 +5613,7 @@ function paintHr() {
   $("hrWrap").hidden = !show.length;
   $("hrMore").hidden = hrAll.length <= 3;
   $("hrMore").innerHTML = hrOpen ? `접기 <span aria-hidden="true">↑</span>` : `한줄평 더 보기 <span aria-hidden="true">→</span>`;
-  $("hrList").innerHTML = show.map((n, i) => `<li><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${n.cover ? `<img class="hr-cv" src="${esc(n.cover)}" data-isbn="${esc(n.isbn || "")}" alt="" loading="lazy">` : `<span class="hr-cv"></span>`}</button>
+  $("hrList").innerHTML = show.map((n, i) => `<li><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${n.cover ? `<img class="hr-cv" ${cvAttr(n.cover, n.isbn)} alt="" loading="lazy">` : `<span class="hr-cv"></span>`}</button>
     <div class="hr-tx"><button type="button" class="hr-q" data-k="${i}">“${esc(String(n.note || "").replace(/\s+/g, " "))}”</button>
     <small><span class="hr-bt">${esc(n.title)}</span>${Number(n.score) > 0 ? starsHtml(Number(n.score)) : ""}</small>
     <small><button type="button" class="hr-who" data-u="${esc(n.uid)}" data-kid="${esc(n.kid || "")}">${avatar(n.nick, n.face, "av xs")}${esc(n.nick || "")}</button>${n.grade ? ` · <span class="hr-gr">${esc(n.grade)}</span>` : ""} · ${hrAgo(n.at)}${nhBtn(n)}</small></div></li>`).join("");
@@ -5547,7 +5644,7 @@ async function renderWeekNotes() {
   const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
   $("wnWk").textContent = `${mon.getMonth() + 1}/${mon.getDate()} ~ ${sun.getMonth() + 1}/${sun.getDate()}`;
   $("wnWrap").hidden = !wnAll.length;
-  $("wnList").innerHTML = wnAll.map((n, i) => `<li class="wn-it"><i class="wn-rk">${i + 1}</i><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${n.cover ? `<img class="wn-cv" src="${esc(n.cover)}" data-isbn="${esc(n.isbn || "")}" alt="" loading="lazy">` : `<span class="wn-cv"></span>`}</button>
+  $("wnList").innerHTML = wnAll.map((n, i) => `<li class="wn-it"><i class="wn-rk">${i + 1}</i><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${n.cover ? `<img class="wn-cv" ${cvAttr(n.cover, n.isbn)} alt="" loading="lazy">` : `<span class="wn-cv"></span>`}</button>
     <div class="wn-tx"><button type="button" class="wn-q" data-k="${i}">“${esc(String(n.note || "").replace(/\s+/g, " "))}”</button>
     <small class="wn-m"><button type="button" class="hr-who" data-u="${esc(n.uid)}" data-kid="${esc(n.kid || "")}">${esc(n.nick || "")}</button> · ${esc(n.title)}</small></div>${nhBtn(n)}</li>`).join("");
 }
@@ -6056,7 +6153,7 @@ function pfPane(st, kl, kid) {
   }
   const pdm = st.pday ? pfDayMins(groups(st.pday)) : { all: 0, by: [] };
   const dayHtml = st.pday ? groups(st.pday).map(({ c, rows, tot }) => `<section class="day-group"><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(tot)}</span>` : ""}${rows.length ? `<small>${rows.length}</small>` : ""}</h4>${rows.map((x) => {
-      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img src="${esc(x.r.cover)}" data-isbn="${esc(x.r.isbn || "")}" alt="">` : isImp(x.r) ? "" : `<span class="noc"></span>`}<div class="grow"><b>${esc(x.r.title)}</b><small>${sessionsText(x.ss)}${byBookMins(x)}</small></div></div>`;
+      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img ${cvAttr(x.r.cover, x.r.isbn)} alt="">` : isImp(x.r) ? "" : `<span class="noc"></span>`}<div class="grow"><b>${esc(x.r.title)}</b><small>${sessionsText(x.ss)}${byBookMins(x)}</small></div></div>`;
       const j = x.j, mins = j.minutes ? fmtMin(j.minutes) : "", note = c.kind === "note" && !j.what;
       const main = j.what || mins || c.name, sub = j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
       return `<div class="day-item">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(j.text || "")}</small>` : `<b>${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}`}${j.photos?.length ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}${docsHtml(j.files)}</div></div>`;
@@ -8730,7 +8827,7 @@ function paintYtRecent() {
   const list = ytRecent();
   $("tMine").hidden = false;
   $("tMine").innerHTML = list.length ? `<small>최근 본 유튜브 · 눌러서 바로 골라요</small>` + list.map((it, i) => `<button type="button" class="find-item yt" data-yt="${i}">
-      ${it.cover ? `<img src="${esc(it.cover)}" data-isbn="${esc(it.isbn || "")}" alt="" loading="lazy">` : `<span class="noimg"></span>`}
+      ${it.cover ? `<img ${cvAttr(it.cover, it.isbn)} alt="" loading="lazy">` : `<span class="noimg"></span>`}
       <span><b>${esc(it.what)}</b><small>유튜브${it.channel ? ` · ${esc(it.channel)}` : ""}</small></span></button>`).join("") : "";
 }
 async function ytLookup(q, my) {
@@ -8743,7 +8840,7 @@ async function ytLookup(q, my) {
     const what = d.kind === "channel" ? d.channel : d.channel ? `${d.channel} · ${d.title}` : d.title;
     tFoundList = [{ yt: true, what, title: d.title, channel: d.channel, cover: d.cover || "" }];
     $("tFound").innerHTML = `<small>유튜브 · 눌러서 골라요</small><button type="button" class="find-item yt" data-f="0">
-        ${d.cover ? `<img src="${esc(d.cover)}" data-isbn="${esc(d.isbn || "")}" alt="" loading="lazy">` : `<span class="noimg"></span>`}
+        ${d.cover ? `<img ${cvAttr(d.cover, d.isbn)} alt="" loading="lazy">` : `<span class="noimg"></span>`}
         <span><b>${esc(d.kind === "channel" ? d.channel : d.title)}</b><small>유튜브${d.kind === "channel" ? " 채널" : d.channel ? ` · ${esc(d.channel)}` : ""}</small></span></button>`;
   } catch { if (my === tSeq) $("tFound").innerHTML = `<small>찾지 못했어요. 인터넷 연결을 확인해 주세요.</small>`; }
 }
