@@ -4498,6 +4498,7 @@ $("bulkDel").addEventListener("click", () => {
 
 // ---------- 잠수네 엑셀 가져오기 ----------
 let sujuPlan = null;
+const SUJU_MAX = 10000; // v370: 잠수네 기록 상한 (한 계정 모든 아이 합쳐서)
 async function sujuRefresh() {
   sujuPlan = null; $("sujuSave").disabled = true;
   const file = $("sujuFile").files[0], kidId = $("sujuKid").value;
@@ -4532,6 +4533,13 @@ async function sujuRefresh() {
     }
   }
   const plan = buildSujuNetRecords(rows, kidId, allRecords.filter((r) => r.kid === kidId));
+  // v370: 잠수네 기록은 한 계정에 1만 권까지 — 넘으면 새로 가져올 것 중 아주 옛날 기록부터 빼요 (이미 있는 기록·최근 책은 그대로)
+  const jamHave = allRecords.filter(isImp).length, jamRoom = Math.max(0, SUJU_MAX - jamHave);
+  plan.cut = 0;
+  if (plan.toAdd.length > jamRoom) {
+    plan.cut = plan.toAdd.length - jamRoom;
+    plan.toAdd = sortByLastDay(plan.toAdd).slice(0, jamRoom);
+  }
   sujuPlan = plan;
   const kidName = kids.find((k) => k.id === kidId)?.nick || "자녀";
   const ex = plan.toAdd.slice(0, 3).map((r) => `· ${r.title}`).join("\n");
@@ -4541,6 +4549,7 @@ async function sujuRefresh() {
       `<br><small>${esc(ex)}${plan.toAdd.length > 3 ? "\n· …" : ""}</small>`.replace(/\n/g, "<br>")
     : plan.fills.length ? `<b>새로 가져올 책은 없어요.</b>` : `가져올 새 기록이 없어요. (건너뛸 ${plan.skipped.length}권)`;
   if (plan.fills.length) $("sujuPreview").innerHTML += `<br>이미 있는 책 ${plan.fills.length}권에 잠수네 단계를 채워 넣어요 (나만 보여요)`;
+  if (plan.cut) $("sujuPreview").innerHTML += `<br><small>잠수네 기록은 한 계정에 ${SUJU_MAX.toLocaleString()}권까지라, 가장 옛날 기록 ${plan.cut.toLocaleString()}권은 빼고 가져와요${jamHave ? ` (지금 ${jamHave.toLocaleString()}권 있어요)` : ""}</small>`;
   if (pdfInfo && plan.toAdd.length) {
     const st = plan.toAdd.filter((r) => r.score).length, hm = plan.toAdd.filter((r) => r.home).length;
     $("sujuPreview").innerHTML += `<br><small>별점 ${st}권 · 우리 집 책장 ${hm}권${plan.toAdd.length - st ? ` · 별점 없이 ${plan.toAdd.length - st}권` : ""}</small>`;
@@ -4841,7 +4850,7 @@ async function renderBoard(force = false) {
   }
 }
 const bThumb = (p, cls, none = false) => p.photos?.[0] ? `<span class="${cls}" data-ph="${esc(p.photos[0])}"></span>` : p.topic?.title ? `<span class="${cls}">${topicCover(p.topic, "pop-img")}</span>` : none ? `<span class="${cls} none">${esc(p.title)}</span>` : "";
-const bPin = (p) => (p.pinned ? `<span class="pin">공지</span>` : "");
+const bPin = (p) => (p.pinned ? `<span class="pin">공지</span>` : "") + nwSchTag(p); // v370: 내 예약 글이면 「⏰ 예약」
 function paintBoard() {
   document.querySelectorAll("#bvBar [data-v]").forEach((b) => { const on = b.dataset.v === bView; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
   $("bRows").hidden = bView !== "list"; $("bRows").value = String(bRows);
@@ -5106,7 +5115,9 @@ function openWrite(p = null) {
   if (wTopic?.url) URL.revokeObjectURL(wTopic.url);
   topicTo = "peTopic"; wTopic = p?.topic?.title ? { ...p.topic } : null;
   paintWTopic();
+  $("peDraft").textContent = "임시저장"; $("peDraft").hidden = !!p; // v370: 새 글만
   $("postEdit").showModal();
+  if (!p) pdOffer();
   requestAnimationFrame(() => pRich.fit()); setTimeout(() => pRich.fit(), 300);
 }
 $("bWrite").addEventListener("click", () => openWrite());
@@ -5121,9 +5132,44 @@ $("bQx").addEventListener("click", () => bFindOpen(false));
 $("bQ").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("bQ").blur(); } });
 $("peBoard").addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (b) [...$("peBoard").children].forEach((x) => x.setAttribute("aria-checked", String(x === b))); });
 $("peClose").addEventListener("click", () => {
-  if (($("peTitle").value.trim() || pRich.get().body) && !writing && !confirm("쓰던 글을 버릴까요?")) return;
+  if (!writing && pdSave()) toast("쓰던 글은 임시저장했어요. 다음에 글쓰기를 열면 이어 쓸 수 있어요", 3000); // v370: 버리지 않고 임시저장
   $("postEdit").close();
 });
+// v370: 게시판 임시저장 — 새 글만, 이 휴대폰에 (사진·파일은 빼고). 2초 멈추면 저절로, 「임시저장」 단추로 바로
+const PD_KEY = () => "kbc-pdraft-" + (sync.myId() || "");
+function pdCollect() {
+  if (writing) return null;
+  const r = pRich.get(), title = $("peTitle").value.trim();
+  const body = r.body.split("\n").filter((l) => l !== MARK).join("\n");
+  if (!title && !plainText(body).trim() && !(r.books || []).length) return null;
+  const board = [...$("peBoard").children].find((x) => x.getAttribute("aria-checked") === "true")?.dataset.b || "free";
+  return { t: title, b: body, bk: r.books || [], board, cn: $("peCornerRow").hidden ? "" : $("peCorner").value, ph: r.items.length, fl: wFiles.length, at: Date.now() };
+}
+function pdSave(manual = false) {
+  const d = pdCollect();
+  if (!d) { if (manual) toast("아직 저장할 내용이 없어요"); return false; }
+  try { localStorage.setItem(PD_KEY(), JSON.stringify(d)); } catch { if (manual) toast("임시저장하지 못했어요"); return false; }
+  $("peDraft").textContent = `임시저장 ${hm(d.at)}`;
+  if (manual) toast(d.ph || d.fl ? "임시저장했어요 (사진·파일은 빼고 저장돼요)" : "임시저장했어요");
+  return true;
+}
+const pdGet = () => { try { return JSON.parse(localStorage.getItem(PD_KEY()) || "null"); } catch { return null; } };
+const pdDrop = () => { try { localStorage.removeItem(PD_KEY()); } catch { /* 괜찮음 */ } };
+{ let t; const later = () => { clearTimeout(t); t = setTimeout(() => { if ($("postEdit").open) pdSave(); }, 2000); };
+  $("peRich").addEventListener("input", later); $("peTitle").addEventListener("input", later); }
+for (const ev of ["mousedown", "pointerdown"]) $("peDraft").addEventListener(ev, (e) => e.preventDefault());
+$("peDraft").addEventListener("click", () => { if (writing) { toast("고치는 글은 '고치기'를 눌러 저장해 주세요"); return; } pdSave(true); });
+function pdOffer() { // 새 글을 열 때 쓰던 글이 있으면 이어 쓸지 물어봄
+  const d = pdGet(); if (!d) return;
+  const day = new Date(d.at), today = new Date();
+  const when = day.toDateString() === today.toDateString() ? `오늘 ${hm(d.at)}` : `${day.getMonth() + 1}월 ${day.getDate()}일 ${hm(d.at)}`;
+  if (!confirm(`${when}에 임시저장한 글이 있어요.\n「${d.t || "(제목 없음)"}」\n\n이어 쓸까요? (취소를 누르면 지우고 새로 써요)${d.ph || d.fl ? "\n사진·파일은 다시 넣어 주세요." : ""}`)) { pdDrop(); return; }
+  $("peTitle").value = d.t || "";
+  pRich.set(d.b || "", [], [], (d.bk || []).map((b) => ({ ...b })));
+  [...$("peBoard").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.b === (d.board || "free"))));
+  if (d.cn && !$("peCornerRow").hidden && [...$("peCorner").options].some((o) => o.value === d.cn)) { $("peCorner").value = d.cn; peNewsPaint(); peSchPaint(); }
+  paintWPhotos(); $("peDraft").textContent = `임시저장 ${hm(d.at)}`;
+}
 for (const ev of ["mousedown", "pointerdown"]) $("pePhotoAdd").addEventListener(ev, (e) => e.preventDefault()); // 글 쓰던 자리를 놓치지 않게
 $("pePhotoAdd").addEventListener("click", () => $("pePhotoFile").click());
 for (const ev of ["mousedown", "pointerdown"]) { $("peBookAdd").addEventListener(ev, (e) => e.preventDefault()); $("peFmt").addEventListener(ev, (e) => e.preventDefault()); }
@@ -5224,6 +5270,7 @@ $("peSave").addEventListener("click", async () => {
     wTopic = null;
     if (removed.length) sync.deletePhotos(removed);
     fresh.forEach((x) => URL.revokeObjectURL(x.url)); pRich.clear();
+    if (!writing) pdDrop(); // v370: 올렸으면 임시저장 지움
     $("postEdit").close();
     toast(writing ? "글을 고쳤어요" : "글을 올렸어요");
     if ($("cornerPage").open) openCorner(cnNow);
@@ -5662,6 +5709,23 @@ $("snFeed").addEventListener("click", (e) => {
 });
 // 짧은 글 쓰기
 let sePics = [], sePub = true;
+// v370: 바나나그램 임시저장 — 이 휴대폰 안(IndexedDB)에 글·사진·공개 범위를 둠. 닫거나 2초 멈추면 저절로, 올리면 지움
+const SD_KEY = () => "sn-" + (sync.myId() || "");
+let sdbP = null;
+const sdb = () => (sdbP ||= new Promise((ok, no) => { const r = indexedDB.open("kbc-drafts", 1); r.onupgradeneeded = () => r.result.createObjectStore("d"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }));
+const sdDo = (mode, fn) => sdb().then((db) => new Promise((ok, no) => { const tx = db.transaction("d", mode), q = fn(tx.objectStore("d")); tx.oncomplete = () => ok(q?.result); tx.onerror = () => no(tx.error); }));
+const sdGet = () => sdDo("readonly", (st) => st.get(SD_KEY())).catch(() => null);
+const sdDrop = () => sdDo("readwrite", (st) => st.delete(SD_KEY())).catch(() => {});
+let seLoaded = false; // 임시저장을 불러오는 중엔 저장하지 않음
+function seSave(manual = false) {
+  if (!seLoaded || !$("shortEdit").open) return;
+  const t = $("seText").value;
+  if (!t.trim() && !sePics.length) { sdDrop(); if (manual) toast("아직 저장할 내용이 없어요"); return; }
+  sdDo("readwrite", (st) => st.put({ t, pub: sePub, files: sePics.map((p) => p.file), at: Date.now() }, SD_KEY()))
+    .then(() => { if (manual) toast("임시저장했어요. 다음에 열면 이어 쓸 수 있어요"); })
+    .catch(() => { if (manual) toast("임시저장하지 못했어요"); });
+}
+let seT; const seLater = () => { clearTimeout(seT); seT = setTimeout(() => seSave(), 2000); };
 function paintSePics() {
   $("sePics").innerHTML = sePics.map((p, i) => `<span class="se-pic"><img src="${p.url}" alt=""><button type="button" data-rm="${i}" aria-label="사진 빼기">✕</button></span>`).join("")
     + (sePics.length < SHORT_PICS ? `<button type="button" class="se-add" id="seAddPic" aria-label="사진 고르기">${ico("camera")}<small>${sePics.length}/${SHORT_PICS}</small></button>` : "");
@@ -5673,13 +5737,26 @@ function openShortEdit() {
   for (const p of sePics) URL.revokeObjectURL(p.url);
   sePics = []; sePub = true; $("seText").value = ""; $("seCnt").textContent = `0/${SHORT_MAX}`;
   [...$("sePub").children].forEach((b) => b.setAttribute("aria-checked", String(b.dataset.v === "1")));
-  paintSePics(); $("seSend").disabled = false; $("shortEdit").showModal();
+  paintSePics(); $("seSend").disabled = false; seLoaded = false; $("shortEdit").showModal();
+  sdGet().then((d) => {
+    if (d && $("shortEdit").open && (String(d.t || "").trim() || d.files?.length)) {
+      const day = new Date(d.at), today = new Date(), hhmm = day.toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" });
+      const when = day.toDateString() === today.toDateString() ? `오늘 ${hhmm}` : `${day.getMonth() + 1}월 ${day.getDate()}일 ${hhmm}`;
+      if (confirm(`${when}에 임시저장한 바나나그램이 있어요.\n이어 쓸까요? (취소를 누르면 지우고 새로 써요)`)) {
+        $("seText").value = String(d.t || "").slice(0, SHORT_MAX); $("seCnt").textContent = `${$("seText").value.length}/${SHORT_MAX}`;
+        sePub = d.pub !== false; [...$("sePub").children].forEach((b) => b.setAttribute("aria-checked", String(b.dataset.v === (sePub ? "1" : "0"))));
+        sePics = (d.files || []).slice(0, SHORT_PICS).map((f) => ({ file: f, url: URL.createObjectURL(f) })); paintSePics();
+      } else sdDrop();
+    }
+  }).finally(() => { seLoaded = true; });
 }
+$("shortEdit").addEventListener("close", () => { clearTimeout(seT); seSave(); });
 $("snAdd").addEventListener("click", openShortEdit);
 $("snpAdd").addEventListener("click", openShortEdit);
-$("seClose").addEventListener("click", () => $("shortEdit").close());
+$("seClose").addEventListener("click", () => { clearTimeout(seT); seSave(); if ($("seText").value.trim() || sePics.length) toast("쓰던 글은 임시저장했어요"); seLoaded = false; $("shortEdit").close(); });
+$("seDraft").addEventListener("click", () => { clearTimeout(seT); seSave(true); });
 $("sePics").addEventListener("click", (e) => {
-  const rm = e.target.closest("[data-rm]"); if (rm) { const [p] = sePics.splice(Number(rm.dataset.rm), 1); URL.revokeObjectURL(p.url); paintSePics(); return; }
+  const rm = e.target.closest("[data-rm]"); if (rm) { const [p] = sePics.splice(Number(rm.dataset.rm), 1); URL.revokeObjectURL(p.url); paintSePics(); seLater(); return; }
   if (e.target.closest("#seAddPic")) $("seFile").click();
 });
 $("seFile").addEventListener("change", () => {
@@ -5687,10 +5764,10 @@ $("seFile").addEventListener("change", () => {
   const room = SHORT_PICS - sePics.length;
   if (files.length > room) toast(`사진은 ${SHORT_PICS}장까지 올릴 수 있어요`);
   for (const f of files.slice(0, room)) sePics.push({ file: f, url: URL.createObjectURL(f) });
-  $("seFile").value = ""; paintSePics();
+  $("seFile").value = ""; paintSePics(); seLater();
 });
-$("seText").addEventListener("input", () => { $("seCnt").textContent = `${$("seText").value.length}/${SHORT_MAX}`; });
-$("sePub").addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (!b) return; sePub = b.dataset.v === "1"; [...$("sePub").children].forEach((x) => x.setAttribute("aria-checked", String(x === b))); });
+$("seText").addEventListener("input", () => { $("seCnt").textContent = `${$("seText").value.length}/${SHORT_MAX}`; seLater(); });
+$("sePub").addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (!b) return; sePub = b.dataset.v === "1"; [...$("sePub").children].forEach((x) => x.setAttribute("aria-checked", String(x === b))); seLater(); });
 $("seForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const body = $("seText").value.trim().slice(0, SHORT_MAX);
@@ -5704,6 +5781,7 @@ $("seForm").addEventListener("submit", async (e) => {
     if (!daily) { daily = { id: `bgram-${Date.now().toString(36)}`, name: "바나나그램" }; try { await sync.setBlogCats([...jinCats(), daily]); } catch { daily = null; } }
     const title = (body.split("\n")[0] || "사진").slice(0, 40);
     await sync.saveBlog({ title, body, photos: paths, topic: { short: true }, tags: [], cat: daily?.id || null, is_public: sePub });
+    clearTimeout(seT); seLoaded = false; await sdDrop(); // v370: 올렸으면 임시저장 지움 (닫을 때 다시 저장하지 않게)
     $("shortEdit").close(); myBlog = null;
     toast(sePub ? "바나나그램에 올렸어요" : "나만 보기로 블로그 바나나그램에 저장했어요");
     renderShort(true); if ($("snPage").open) loadSnFeed();
@@ -8315,8 +8393,8 @@ $("cnNews").addEventListener("click", async (e) => {
   }
 });
 let wSchOk = false;
-function peSchPaint() { // v360: 코너 글이면 「⏰ 예약 올리기」
-  $("peSchRow").hidden = !(wSchOk && !$("peCornerRow").hidden && $("peCorner").value);
+function peSchPaint() { // v360: 코너 글이면 「⏰ 예약 올리기」 · v370: 게시판 글도
+  $("peSchRow").hidden = !wSchOk;
   $("peSchAt").hidden = !$("peSch").checked;
   $("peSave").textContent = writing ? (!$("peSchRow").hidden && $("peSch").checked ? "예약 고치기" : wSchOk ? "지금 올리기" : "고치기") : (!$("peSchRow").hidden && $("peSch").checked ? "예약 올리기" : "올리기");
 }
