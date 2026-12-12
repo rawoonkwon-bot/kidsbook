@@ -380,21 +380,26 @@ const olbWait = new Map();
 // v376: 새로 저장한 책 표지를 우리 보관함(covers/isbn/번호.webp)에 사본으로 — 우리 서버(/api/cover)가 받아 주고 폰이 200px로 줄여 올림
 const CK_KEY = "kbc:ck:v1";
 const ckDone = () => { try { return JSON.parse(localStorage.getItem(CK_KEY) || "[]"); } catch { return []; } };
+// v385: 표지를 못 찾은 책 번호 → 날짜 (30일 지나면 다시 찾아봐요)
+const CKNO_KEY = "kbc:ckno:v1";
+const ckNoMap = () => { try { return JSON.parse(localStorage.getItem(CKNO_KEY) || "{}"); } catch { return {}; } };
+const ckNoSkip = (isbn) => { const t = ckNoMap()[isbn]; return !!t && Date.now() - t < 30 * 864e5; };
+const ckNo = (isbn) => { const m = ckNoMap(); m[isbn] = Date.now(); const k = Object.keys(m); if (k.length > 2000) for (const x of k.slice(0, k.length - 2000)) delete m[x]; try { localStorage.setItem(CKNO_KEY, JSON.stringify(m)); } catch { /* 기억만 못 함 */ } };
 const coverKeep = (isbn, src) => setTimeout(() => coverKeepNow(isbn, src), 4000);
 async function coverKeepNow(isbn, src) {
   if (!/^\d{13}$/.test(isbn || "") || !/^https:\/\//.test(src || "") || String(src).startsWith(COVER_OWN)) return;
   const done = ckDone();
-  if (done.includes(isbn)) return;
+  if (done.includes(isbn) || ckNoSkip(isbn)) return;
   const mark = () => { const d = ckDone(); d.push(isbn); try { localStorage.setItem(CK_KEY, JSON.stringify(d.slice(-3000))); } catch { /* 기억만 못 함 */ } };
   {
     try {
       if ((await fetch(COVER_OWN + "isbn/" + isbn + ".webp", { method: "HEAD", cache: "no-store" })).ok) { mark(); ownAdd(isbn); return; } // 이미 있음
       const r = await fetch("/api/cover?u=" + encodeURIComponent(src));
-      if (!r.ok) return;
+      if (!r.ok) { ckNo(isbn); return; } // v385: 표지가 어디에도 없으면 30일 동안 다시 찾지 않음
       const url = URL.createObjectURL(await r.blob());
       const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
       URL.revokeObjectURL(url);
-      if (im.naturalWidth < 20) return; // 표지 없음
+      if (im.naturalWidth < 20) { ckNo(isbn); return; } // 표지 없음
       const w = Math.min(200, im.naturalWidth), h = Math.round(im.naturalHeight * w / im.naturalWidth), cv = document.createElement("canvas");
       cv.width = w; cv.height = h; const g = cv.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(im, 0, 0, w, h);
       let b = await new Promise((ok) => cv.toBlob(ok, "image/webp", 0.8));
@@ -421,12 +426,19 @@ async function bookKeepDaily() {
   await sync.shareBooks(list.map((r) => ({ isbn: r.isbn, title: r.title, authors: r.authors, publisher: r.publisher, cover: r.cover, pages: r.totalPages }))).catch(() => {});
   const done = new Set(ckDone());
   let n = 0;
-  for (const r of list) { if (n >= 20) break; if (done.has(r.isbn) || !/^https:\/\//.test(r.cover || "")) continue; n++; await coverKeepNow(r.isbn, r.cover); }
+  for (const r of list) { if (n >= 20) break; if (done.has(r.isbn) || ckNoSkip(r.isbn) || !/^https:\/\//.test(r.cover || "")) continue; n++; await coverKeepNow(r.isbn, r.cover); }
 }
 setTimeout(() => { (window.requestIdleCallback || setTimeout)(() => bookKeepDaily()); }, 8000);
 function olbKakao(im, isbn) { // 같은 ISBN으로 카카오 표지 찾기 (이 기기에 기억)
   im.dataset.olb = "1";
-  const paint = (url) => { if (url && im.isConnected) { im.removeAttribute("data-fb"); im.onerror = null; im.src = url; } };
+  const paint = (url) => {
+    if (!im.isConnected) return;
+    im.removeAttribute("data-fb"); im.onerror = null;
+    if (url) { im.src = url; return; }
+    // v385: 어디에도 표지가 없는 책 — 빈 네모 대신 책 제목 글자 (imgOr와 같은 모양), 제목이 없으면 옅은 바탕
+    if (im.alt) im.replaceWith(Object.assign(document.createElement("div"), { className: im.className, textContent: im.alt }));
+    else { im.classList.add("cv-broken"); im.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"; }
+  };
   const m = olbMap();
   if (isbn in m) { paint(m[isbn]); return; }
   let p = olbWait.get(isbn);
