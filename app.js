@@ -8095,7 +8095,7 @@ let admMenuDays = 7;
 const MENU_GROUPS = [
   ["아래 메뉴", [["m_home", "홈"], ["m_port", "포트폴리오"], ["m_blog", "블로그"], ["m_board", "게시판"], ["m_stats", "소식"]]],
   ["자주 쓰는 버튼", [["m_scan", "책 스캔"], ["m_short", "바나나그램 쓰기"], ["m_snmore", "바나나그램 더 보기"], ["m_wblog", "블로그 새 글"], ["m_wpost", "게시판 새 글"], ["m_book", "책 페이지 열기"], ["m_mom", "이웃 집 구경"], ["m_bell", "알림 종"], ["m_bn", "바나나 서랍"]]],
-  ["바나나책방 서랍", [["open", "서랍 열기"], ["tb", "교과서 수록도서"], ["snu", "서울대 추천도서"], ["ct", "고전 시간여행"], ["us", "미국 학교 추천"], ["os", "원서 주제별 목록"], ["ws", "연산 학습지 뽑기"]]],
+  ["바나나책방 서랍", [["open", "서랍 열기"], ["nsl", "논술학원 선정도서"], ["tb", "교과서 수록도서"], ["snu", "서울대 추천도서"], ["ct", "고전 시간여행"], ["us", "미국 학교 추천"], ["os", "원서 주제별 목록"], ["ws", "연산 학습지 뽑기"]]],
   ["바나나 사랑방", [["sar_news", "신문 읽어주는 엄마"], ["sar_gb", "글방쪽지"]]],
 ];
 const MENU_KO = Object.fromEntries(MENU_GROUPS.flatMap(([, xs]) => xs));
@@ -8933,8 +8933,139 @@ const lpDots = () => { const s = lpSeen(); $("listsPage").querySelectorAll(".lp-
 lpDots();
 $("listsPage").addEventListener("click", (e) => { const b = e.target.closest(".lp-row[data-ver]"); if (!b) return; const s = lpSeen(); s[b.id] = b.dataset.ver; try { localStorage.setItem(LP_SEEN, JSON.stringify(s)); } catch {} lpDots(); }, true);
 $("listsOpen").addEventListener("click", () => { $("listsPage").showModal(); $("listsPage").scrollTop = 0; sync.pickLogAdd("open"); try { localStorage.setItem(LISTS_KEY, listsSig()); } catch {} listsDot(); });
+// ---------- v379: 논술학원 선정도서 (서랍 → 학원 탭 · 학년 칩 · 월/호별 목록, 작은 표지) ----------
+// 데이터는 nsl.js (열 때 한 번 불러옴). 맨 앞 탭은 2곳 이상 학원이 고른 책
+let NSL = null, NSL_COVER = {}, nslAc = "공통", nslG = {}, nslY = {};
+const NSL_TABS = ["공통", "기파랑", "논술화랑", "C&A", "천개의고원", "MSC", "한우리", "플라톤", "김종길국어논술"];
+const nslTabName = (a) => (a === "공통" ? "여러 학원 공통" : a === "김종길국어논술" ? "김종길" : a);
+const NSL_KP = { 선랑: "초3~5", 화랑: "초4~6", 원화: "초5~6", 국선: "초5~중1", "풍월주/기파랑": "초6~중1" }; // 기파랑 반: 원본 표의 권장 학년
+const NSL_KP_ORDER = ["선랑", "화랑", "원화", "국선", "풍월주/기파랑"];
+const nslKp = (g) => NSL_KP_ORDER.find((k) => g.startsWith(k)) || "";
+const nslGName = (g) => { const k = nslKp(g); return k ? (k === "풍월주/기파랑" ? "기파랑" : k) : g; };
+// 학년 칩 순서: 예비 초4 → 초1~초6(상위반은 바로 뒤) → 기파랑 반 순서
+const nslGKey = (g) => { const k = nslKp(g); if (k) return 100 + NSL_KP_ORDER.indexOf(k); const n = Number((g.match(/초\s?(\d)/) || [])[1] || 9); return n * 10 + (/예비/.test(g) ? 0 : /\(/.test(g) ? 2 : 1); };
+// 학년 숫자(공통 탭 묶음용): 기파랑 반은 권장 학년 가운데로
+const nslGNum = (g) => { const k = nslKp(g); if (k) return { 선랑: 4, 화랑: 5, 원화: 6, 국선: 6, "풍월주/기파랑": 6 }[k]; return Number((g.match(/초\s?(\d)/) || [])[1] || 0); };
+const nslYKey = (y) => (y === "" ? 0 : -Number(String(y).match(/\d{4}/)?.[0] || 0) - (/2학기/.test(y) ? 0.5 : 0));
+let nslCommon = null; // [{ t, a, p, isbn, n, acs:[], g }]
+function nslBuild() {
+  if (nslCommon) return;
+  const m = new Map();
+  for (const [ac, , g, , t, a, p, isbn] of NSL) {
+    const k = nT(t); if (!k) continue;
+    let x = m.get(k); if (!x) m.set(k, (x = { t, a, p, isbn, acs: new Set(), gs: {} }));
+    x.acs.add(ac); if (!x.a && a) x.a = a; if (!x.p && p) x.p = p; if (!x.isbn && isbn) x.isbn = isbn;
+    const n = nslGNum(g); if (n) x.gs[n] = (x.gs[n] || 0) + 1;
+  }
+  nslCommon = [...m.values()].filter((x) => x.acs.size >= 2).map((x) => {
+    const g = Number(Object.entries(x.gs).sort((p, q) => q[1] - p[1] || p[0] - q[0])[0]?.[0] || 0);
+    return { t: x.t, a: x.a, p: x.p, isbn: x.isbn, n: x.acs.size, acs: NSL_TABS.filter((a) => x.acs.has(a)).map(nslTabName), g };
+  }).sort((p, q) => q.n - p.n || p.t.localeCompare(q.t, "ko"));
+}
+const nslCnt = () => { const c = new Map(); for (const x of nslCommon || []) c.set(nT(x.t), x.n); return c; };
+function nslRow(i, t, a, p, isbn, o = {}) {
+  const r = recMatch(isbn ? [isbn] : [], nT(t), String(a || "").replace(/\s/g, "").split(/[,·]/)[0].replace(/외.*$|엮음.*$/, ""), true);
+  const c = r?.cover || NSL_COVER[t + "|" + p] || "";
+  const sub = o.sub ?? [a, p].filter(Boolean).join(" · ");
+  const pills = (o.short ? `<i class="nsl-p s">단편</i>` : "") + (!o.short && o.n >= 2 ? `<i class="nsl-p n">학원 ${o.n}곳</i>` : "") + (r ? `<i class="nsl-p r">✓ 읽음</i>` : "");
+  return `<li data-n="${i}" title="${esc(t)}">${o.w ? `<span class="nsl-w">${esc(o.w)}</span>` : ""}${c ? `<img class="sp-cv" src="${esc(c)}" alt="" loading="lazy">` : `<div class="sp-cv${o.short ? " nsl-short" : ""}">${o.short ? "" : esc(t)}</div>`}<span class="sp-t"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${o.memo ? `<small class="nsl-memo">${esc(o.memo)}</small>` : ""}</span>${pills ? `<span class="nsl-ps">${pills}</span>` : ""}</li>`;
+}
+let nslShown = []; // 지금 화면의 줄 → [제목, 지은이, 출판사, ISBN]
+function renderNsl() {
+  $("nslTabs").innerHTML = NSL_TABS.map((a) => `<button type="button" role="tab" data-a="${esc(a)}" aria-selected="${a === nslAc}">${esc(nslTabName(a))}</button>`).join("");
+  if (!NSL) { $("nslGrades").innerHTML = $("nslYears").innerHTML = ""; return; }
+  nslBuild();
+  const cnt = nslCnt(); nslShown = [];
+  const chip = (k, v, on, label) => `<button type="button" data-${k}="${esc(v)}" aria-pressed="${on}">${label}</button>`;
+  let h = "";
+  if (nslAc === "공통") {
+    const G = [["저", "초1~3"], ["4", "초4"], ["5", "초5"], ["6", "초6"]];
+    const g = nslG["공통"] || (() => { const k = gradeOf(kids.find((x) => x.id === activeKid) || {}); const n = Number((k.match(/^초(\d)$/) || [])[1] || 0); return n >= 4 ? String(n) : n ? "저" : /^(중|고|졸업)/.test(k) ? "6" : "5"; })();
+    nslG["공통"] = g;
+    $("nslGrades").innerHTML = G.map(([v, l]) => chip("g", v, v === g, l)).join("");
+    $("nslYears").innerHTML = "";
+    const l = nslCommon.filter((x) => (g === "저" ? x.g > 0 && x.g <= 3 : String(x.g) === g));
+    h += `<h3 class="nsl-h">2곳 이상 학원이 고른 책 <small>${l.length}권</small></h3><ul class="sp-list rec-list">`;
+    h += l.map((x) => { nslShown.push([x.t, x.a, x.p, x.isbn]); return nslRow(nslShown.length - 1, x.t, x.a, x.p, x.isbn, { n: x.n, sub: x.acs.join(" · ") }); }).join("") + "</ul>";
+  } else {
+    const rows = NSL.filter((x) => x[0] === nslAc);
+    const gs = [...new Set(rows.map((x) => x[2]))].sort((p, q) => nslGKey(p) - nslGKey(q));
+    if (!gs.includes(nslG[nslAc])) {
+      const k = gradeOf(kids.find((x) => x.id === activeKid) || {}), n = Number((k.match(/^초(\d)$/) || [])[1] || 0);
+      nslG[nslAc] = gs.find((g) => nslGNum(g) === n && !/\(|예비/.test(g)) || gs.find((g) => nslGNum(g) === n) || gs[0];
+    }
+    const g = nslG[nslAc];
+    $("nslGrades").innerHTML = gs.map((v) => chip("g", v, v === g, esc(nslGName(v)) + (nslKp(v) ? ` <small>${NSL_KP[nslKp(v)]}</small>` : ""))).join("");
+    const rg = rows.filter((x) => x[2] === g);
+    const ys = [...new Set(rg.map((x) => x[1]))].sort((p, q) => nslYKey(p) - nslYKey(q));
+    if (!ys.includes(nslY[nslAc + g])) nslY[nslAc + g] = ys[0];
+    const y = nslY[nslAc + g];
+    $("nslYears").innerHTML = ys.length > 1 ? ys.map((v) => chip("y", v, v === y, esc(v || "연도 모름"))).join("") : "";
+    const l = rg.filter((x) => x[1] === y);
+    const lead = [y && ys.length === 1 ? y : "", nslKp(g) ? (g.match(/\(([^,)]*수준)/) || [])[1] || "" : ""].filter(Boolean).join(" · ");
+    if (lead) h += `<p class="nsl-lead">${esc(lead)}</p>`;
+    const weekly = nslAc === "MSC" || nslAc === "김종길국어논술"; // 차시가 줄마다 다른 목록은 묶지 않고 줄 앞에 차시
+    const groups = [];
+    for (const x of l) { const k = weekly ? "" : x[3]; const last = groups[groups.length - 1]; if (last && last[0] === k) last[1].push(x); else groups.push([k, [x]]); }
+    for (const [k, xs] of groups) {
+      if (k) h += `<h3 class="nsl-h">${esc(k)} <small>${xs.length}권</small></h3>`;
+      h += `<ul class="sp-list rec-list">` + xs.map(([, , , w, t, a, p, isbn, memo]) => {
+        nslShown.push([t, a, p, isbn]);
+        const short = memo === "단편";
+        return nslRow(nslShown.length - 1, t, a, p, isbn, { n: cnt.get(nT(t)), short, w: weekly ? w : "", memo: short ? "" : memo, sub: short ? "교재에 실린 단편" : undefined });
+      }).join("") + "</ul>";
+    }
+  }
+  $("nslBody").innerHTML = h;
+}
+$("nslOpen").addEventListener("click", async () => {
+  $("nslPage").showModal(); $("nslPage").scrollTop = 0; renderNsl();
+  if (!NSL) {
+    try { NSL = (await import("./nsl.js")).NSL; } catch { $("nslBody").innerHTML = `<p class="muted">목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>`; return; }
+    renderNsl();
+    try { NSL_COVER = (await import("./nslcovers.js")).NSL_COVER || {}; renderNsl(); } catch { /* 표지 목록은 나중에 채움 */ }
+  }
+});
+$("nslClose").addEventListener("click", () => $("nslPage").close());
+$("nslTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (!b) return; nslAc = b.dataset.a; renderNsl(); b.scrollIntoView({ block: "nearest", inline: "center" }); $("nslPage").scrollTop = 0; });
+$("nslGrades").addEventListener("click", (e) => { const b = e.target.closest("[data-g]"); if (!b) return; nslG[nslAc] = b.dataset.g; renderNsl(); });
+$("nslYears").addEventListener("click", (e) => { const b = e.target.closest("[data-y]"); if (!b) return; nslY[nslAc + nslG[nslAc]] = b.dataset.y; renderNsl(); });
+// 틀린 곳 알려 주기 → 질문 게시판 글쓰기 (제목 미리 넣기)
+$("nslAsk").addEventListener("click", () => {
+  const ob = board; board = "qna";
+  try { openWrite(); } finally { board = ob; }
+  if ($("postEdit").open && !$("peTitle").value.trim()) $("peTitle").value = "[논술학원 선정도서] 고칠 곳";
+});
+// 줄을 누르면 책 소개 (교과서 목록과 같은 방식: 바코드가 없으면 제목·지은이로 찾아봄)
+$("nslBody").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-n]"); if (!b) return;
+  const [t, a, p, is] = nslShown[Number(b.dataset.n)] || []; if (!t) return;
+  const a0 = String(a || "").replace(/\s/g, "").split(/[,·]/)[0].replace(/외.*$|엮음.*$/, "");
+  const r = recMatch(is ? [is] : [], nT(t), a0, true);
+  let isbn = r?.isbn || is;
+  if (!isbn) {
+    b.classList.add("loading");
+    try {
+      const res = await fetch(`/api/search?q=${encodeURIComponent(t)}`);
+      const list = res.ok ? (await res.json()).results || [] : [];
+      const ok = (x) => x.isbn && nT(x.title).startsWith(nT(t));
+      const hit = list.find((x) => ok(x) && a0 && (x.authors || []).join("").replace(/\s/g, "").includes(a0))
+        || list.find((x) => ok(x) && p && String(x.publisher || "").replace(/\s/g, "").includes(p.replace(/\s/g, "")))
+        || (!a0 && !p ? list.find(ok) : null);
+      isbn = hit?.isbn;
+    } catch {}
+    b.classList.remove("loading");
+  }
+  const cover = r?.cover || NSL_COVER[t + "|" + p] || "";
+  if (isbn) { openSheet(isbn, null, { info: true, title: t, author: a, cover }); return; }
+  sheet = { isbn: "", book: null, existing: null, fo: null }; sheetMode(true);
+  $("sCat").textContent = "논술학원 선정도서"; paintMid("sMid", t, a); $("sTitle").textContent = t; $("sAuthor").textContent = [a, p].filter(Boolean).join(" · ");
+  $("sPages").textContent = ""; $("sDesc").textContent = "책 소개를 찾지 못했어요"; $("sMine").hidden = true;
+  setImg($("sCover"), cover); $("scanSheet").showModal();
+  paintRates("", t);
+});
 // v287: 책 고르기 안에서 어떤 목록을 눌렀는지 (관리 화면 통계용)
-const PICK_IDS = { tbOpen: "tb", snuOpen: "snu", ctCard: "ct", usOpen: "us", osOpen: "os", wsOpen: "ws" };
+const PICK_IDS = { nslOpen: "nsl", tbOpen: "tb", snuOpen: "snu", ctCard: "ct", usOpen: "us", osOpen: "os", wsOpen: "ws" };
 $("listsPage").addEventListener("click", (e) => { const b = e.target.closest("[id]"); const k = b && PICK_IDS[b.id]; if (k) sync.pickLogAdd(k); }, true);
 $("listsClose").addEventListener("click", () => $("listsPage").close());
 // 책 페이지: 책 소개 아래 🕰 시대 배경 (v262) — 고전 시간여행 책이면 그 책만의 시대 설명 + 쌍둥이 책(한글↔영어),
