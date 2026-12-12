@@ -3981,3 +3981,6 @@ dialog.av-pop::backdrop { background: rgba(30, 36, 32, .45); }
   #nslBody .sp-list .sp-cv { width: 38px; height: 52px; font-size: 8px; }
   .nsl-tabs { flex-wrap: wrap; overflow: visible; }
 }
+.nw-sh { position: relative; }
+.nw-x { position: absolute; top: 12px; right: 14px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #F4F0E8; color: #6A6070; font-size: 17px; cursor: pointer; }
+.nw-sh h3 { padding-right: 44px; }
