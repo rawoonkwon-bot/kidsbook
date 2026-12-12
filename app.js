@@ -497,6 +497,7 @@ function render() {
   // 스탬프판 바로 가기 줄 (홈 내 책장 위 · 소식 통계 위)
   for (const id of ["stampStripH", "stampStripS"]) {
     const el = $(id); if (!el) continue; el.hidden = false;
+    if (id === "stampStripH") $("esStrip").hidden = !!PEEK || !sync.myId(); // v371 독후감 책장 띠
     el.querySelector(".ss-t").innerHTML = `<i class="ss-medal">🏅</i> 스탬프판`;
     for (const n of el.querySelectorAll(".ss-n")) { const c = fruitState(stampList(n.dataset.sh).length, STAMPS_PER_BOARD).cur; n.innerHTML = `${fruitSvg(c.kind.k, c.stage, c.lap, "ss-fr")}<span>${n.dataset.sh === "en" ? "영어책" : "한글책"} <b>${onBoardOf(n.dataset.sh)}</b>/${STAMPS_PER_BOARD}</span>`; }
   }
@@ -1538,6 +1539,7 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
   syncDone();
   $("rTiming").textContent = rec.isbn ? `ISBN ${rec.isbn}` : "";
   paintRecSeries();
+  $("rEs").hidden = !existing || !!PEEK || !sync.myId(); // v371 독후감 책장으로
   if (!$("recordPage").open) $("recordPage").showModal(); // 같은 책 기록으로 바로 옮길 때는 열린 채로
   $("recordPage").scrollTop = 0;
   if (self) setTimeout(() => $("rTitle").focus(), 50);
@@ -6783,6 +6785,14 @@ function mbPaint() {
     : `<small class="muted">이 기간에는 기록이 없어요.</small>`;
   $("mbGo").disabled = !mb.groups.some((g) => mb.on.has(g.key));
 }
+// v371: 독후감 책장 (홈 띠·책 기록 단추 → 새 화면) · 글방 연결 (설정)
+const esCtx = () => ({ kids: () => kids, activeKid: () => activeKid, setKid: (id) => { if (id && id !== activeKid) setKid(id); }, records: () => records });
+$("esStrip").addEventListener("click", async () => { try { (await import("./essay.js?v371")).openShelf(esCtx()); } catch { alert("독후감 책장을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
+$("rEs").addEventListener("click", async () => {
+  const x = rec?.existing; if (!x) return;
+  try { (await import("./essay.js?v371")).openShelf(esCtx(), { kid: x.kid || activeKid, title: x.title, authors: x.authors || "", publisher: x.publisher || "", cover: x.cover || "", isbn: x.isbn || "" }); } catch { alert("독후감 책장을 못 열었어요. 인터넷 연결을 확인해 주세요."); }
+});
+$("setGb").addEventListener("click", async () => { try { (await import("./essay.js?v371")).openGlbang(esCtx()); } catch { alert("글방 연결을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
 $("portMb").addEventListener("click", () => {
   if (!kids.length) { toast("먼저 아이를 등록해 주세요"); return; }
   if (!kids.some((k) => k.id === mb.kid)) mb.kid = activeKid || kids[0].id;

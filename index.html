@@ -113,6 +113,7 @@
       <div class="reading" id="reading" hidden></div>
 
       <button type="button" class="stamp-strip" id="stampStripH" hidden><span class="ss-t">🏅 스탬프판</span><span class="ss-n" data-sh="ko"></span><span class="ss-n" data-sh="en"></span><span class="ss-go" aria-hidden="true">›</span></button>
+      <button type="button" class="stamp-strip es-strip" id="esStrip" hidden><span class="ss-t">✍️ 독후감 책장</span><span class="ss-go" aria-hidden="true">›</span></button>
       <div class="shelf-head">
         <h3 class="sec-title"><svg class="bk-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="4.5" height="16" rx="1.2" fill="#2F5D3A"/><rect x="8.5" y="3" width="4.5" height="18" rx="1.2" fill="#C89B3C"/><rect x="14.2" y="6" width="4.5" height="15.5" rx="1.2" fill="#B7C9A8" transform="rotate(-14 16.4 21)"/><rect x="4" y="8" width="2.5" height="1.4" rx=".7" fill="#fff" opacity=".7"/><rect x="9.5" y="6" width="2.5" height="1.4" rx=".7" fill="#fff" opacity=".7"/><path d="M2 21.5h20" stroke="#2F5D3A" stroke-width="1.6" stroke-linecap="round"/></svg> 내 책장</h3>
         <span class="shelf-tools"><button type="button" class="bulk-open" id="bulkOpen">골라서 지우기</button><select id="monthFilter" aria-label="월별 보기"></select></span>
@@ -381,6 +382,7 @@
           <div class="r-edit-btns"><button type="button" class="btn ghost" id="rEdCancel">취소</button><button type="button" class="btn dark" id="rEdSave">저장</button></div>
         </div>
         <div class="find-list" id="rFindList" hidden></div>
+        <button type="button" class="btn mini" id="rEs" hidden>✍️ 독후감</button>
         <h4 class="r-sub" id="rDescHead">책소개</h4>
         <p class="r-desc" id="rDesc"></p>
       </div>
@@ -1024,6 +1026,7 @@
       <button type="button" class="set-row" id="setCats"><span class="si" data-ico="folder"></span><span class="st"><b>포트폴리오 카테고리 편집</b><small>칸 추가 · 이름 · 순서 바꾸기</small></span><span>›</span></button>
       <details class="set-box set-fold"><summary class="set-row"><span class="si" data-ico="upload"></span><span class="st"><b>잠수네 자료 올리기</b><small>책벌레 기록(엑셀·PDF) · 진행글(PDF)</small></span><span class="sf-go">›</span></summary>
         <button type="button" class="set-row" id="setSuju"><span class="si" data-ico="upload"></span><span class="st"><b>잠수네 책벌레 가져오기 (엑셀·PDF)</b><small>잠수네 엑셀(.xlsx·.xls)이나 PDF 파일의 책 기록을 아이 기록으로 옮겨요</small></span><span>›</span></button>
+        <button type="button" class="set-row" id="setGb"><span class="si" data-ico="book"></span><span class="st"><b>글방 연결</b><small>글방 선생님 코드로 아이 연결 · 선생님은 내 글방 보기</small></span><span>›</span></button>
         <button type="button" class="set-row" id="setJin"><span class="si" data-ico="upload"></span><span class="st"><b>잠수네 진행글 가져오기</b><small>영어교실·수학교실 진행글 PDF를 내 블로그 글로 옮겨요</small></span><span>›</span></button>
       </details>
       <details class="set-box set-fold"><summary class="set-row"><span class="si" data-ico="download"></span><span class="st"><b>내 기록 내려받기 · 올리기</b><small>엑셀 · 한 달치 PDF · 모두 내려받기 · 파일로 복원</small></span><span class="sf-go">›</span></summary>

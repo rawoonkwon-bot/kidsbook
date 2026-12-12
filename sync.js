@@ -677,6 +677,7 @@ export async function shareBook(b) {
 const BUCKET = "photos";
 const urlCache = new Map(); // 경로 → [주소, 끝나는 때(ms)]
 export const canUpload = () => !!user;
+export const sbClient = () => client(); // v371: 독후감 책장(essay.js)에서 씀
 // 작은 미리보기 사진: 같은 자리에 "_t.webp" (목록·작은 칸은 이걸 받고, 누르면 원본)
 export const thumbOf = (p) => String(p || "").replace(/\.[a-z0-9]+$/i, "") + "_t.webp";
 const withThumbs = (list) => [...list, ...list.map(thumbOf)];
