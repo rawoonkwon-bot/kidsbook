@@ -3935,9 +3935,8 @@ dialog.av-pop::backdrop { background: rgba(30, 36, 32, .45); }
 .pv-sch { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: #FFF6DA; color: #6A5A30; font-size: 13px; font-weight: 700; }
 .nw-lb .nw-cnt { float: right; font-weight: 600; color: #9A9A8A; font-size: 11.5px; }
 .nw-st q { white-space: pre-line; }
-/* v371 스탬프판·독후감 책장 띠: 색 빼고 크림 카드로 맞춤 */
-.stamp-strip { background: var(--card); border: 0; box-shadow: var(--raise-s); }
-.stamp-strip .ss-go { color: var(--muted); }
-.stamp-strip .ss-t em { color: inherit; }
+/* v372 스탬프판 띠는 원래 노란색, 독후감 책장 띠만 크림 카드 */
+.stamp-strip.es-strip { background: var(--card); border: 0; box-shadow: var(--raise-s); }
+.stamp-strip.es-strip .ss-go { color: var(--muted); }
 #esStrip { margin: 8px 0 4px; }
 #rEs { margin: 10px 0 0; }

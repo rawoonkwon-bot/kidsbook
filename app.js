@@ -497,7 +497,7 @@ function render() {
   // 스탬프판 바로 가기 줄 (홈 내 책장 위 · 소식 통계 위)
   for (const id of ["stampStripH", "stampStripS"]) {
     const el = $(id); if (!el) continue; el.hidden = false;
-    if (id === "stampStripH") $("esStrip").hidden = !!PEEK || !sync.myId(); // v371 독후감 책장 띠
+    if (id === "stampStripH") $("esStrip").hidden = !!PEEK; // v372: 로그인 확인 전에 그려져도 보이게 (로그인 안 했으면 책장 안에서 안내)
     el.querySelector(".ss-t").innerHTML = `<i class="ss-medal">🏅</i> 스탬프판`;
     for (const n of el.querySelectorAll(".ss-n")) { const c = fruitState(stampList(n.dataset.sh).length, STAMPS_PER_BOARD).cur; n.innerHTML = `${fruitSvg(c.kind.k, c.stage, c.lap, "ss-fr")}<span>${n.dataset.sh === "en" ? "영어책" : "한글책"} <b>${onBoardOf(n.dataset.sh)}</b>/${STAMPS_PER_BOARD}</span>`; }
   }
@@ -1539,7 +1539,7 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
   syncDone();
   $("rTiming").textContent = rec.isbn ? `ISBN ${rec.isbn}` : "";
   paintRecSeries();
-  $("rEs").hidden = !existing || !!PEEK || !sync.myId(); // v371 독후감 책장으로
+  $("rEs").hidden = !existing || !!PEEK; // v372 독후감 책장으로
   if (!$("recordPage").open) $("recordPage").showModal(); // 같은 책 기록으로 바로 옮길 때는 열린 채로
   $("recordPage").scrollTop = 0;
   if (self) setTimeout(() => $("rTitle").focus(), 50);
