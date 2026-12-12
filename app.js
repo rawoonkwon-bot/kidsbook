@@ -8430,7 +8430,7 @@ function nwMerge(rs) {
     for (const k of r.kids || []) if (!m.kids.some((x) => x.label === k.label)) m.kids.push(k);
     for (const w of r.with_who || []) if (!m.with_who.includes(w)) m.with_who.push(w);
     for (const x of r.secs || []) if (!m.secs.includes(x)) m.secs.push(x);
-    m.nLikes = (m.nLikes || 0) + (r.nLikes || 0); m.liked = m.liked || r.liked; m.pub = m.pub || r.pub;
+    m.nLikes = (m.nLikes || 0) + (r.nLikes || 0); m.liked = m.liked || r.liked; if (r.pub && !m.pub) m.id = r.id; m.pub = m.pub || r.pub; // v388: 공감은 공개 기록에 붙여요 (관리자 화면에서 나만 보기 기록과 합쳐질 때)
   }
   for (const m of out) m.kids.sort((a, b) => NW_ORD.indexOf((a.label || "").split(" ").pop()) - NW_ORD.indexOf((b.label || "").split(" ").pop()));
   return out;
