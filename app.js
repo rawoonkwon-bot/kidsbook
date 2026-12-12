@@ -9018,12 +9018,32 @@ function renderNsl() {
   }
   $("nslBody").innerHTML = h;
 }
+// v380: 목록·표지는 우리 DB(nsl_books)에서 → 기기에 저장해 두고 다음부터 바로 보여 주기
+const NSL_KEY = "kbc:nslRows";
+let nslFresh = false;
+function nslUse(rows) {
+  NSL = rows.map((r) => [r.academy, r.yr, r.grade, r.wk, r.title, r.author, r.pub, r.isbn, r.memo]);
+  NSL_COVER = {}; for (const r of rows) if (r.cover) NSL_COVER[r.title + "|" + r.pub] = r.cover;
+}
+async function nslFetch() {
+  const c = await sync.sbClient(), cols = "id,academy,yr,grade,wk,title,author,pub,isbn,memo,cover";
+  const [a, b] = await Promise.all([0, 1000].map((s) => c.from("nsl_books").select(cols).order("id").range(s, s + 999)));
+  if (a.error || b.error || !a.data?.length) throw new Error("nsl");
+  return [...a.data, ...(b.data || [])];
+}
 $("nslOpen").addEventListener("click", async () => {
-  $("nslPage").showModal(); $("nslPage").scrollTop = 0; renderNsl();
-  if (!NSL) {
-    try { NSL = (await import("./nsl.js")).NSL; } catch { $("nslBody").innerHTML = `<p class="muted">목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>`; return; }
-    renderNsl();
-    try { NSL_COVER = (await import("./nslcovers.js")).NSL_COVER || {}; renderNsl(); } catch { /* 표지 목록은 나중에 채움 */ }
+  $("nslPage").showModal(); $("nslPage").scrollTop = 0;
+  let saved = "";
+  if (!NSL) { try { saved = localStorage.getItem(NSL_KEY) || ""; if (saved) nslUse(JSON.parse(saved)); } catch { saved = ""; } }
+  renderNsl();
+  if (nslFresh) return;
+  try {
+    const rows = await nslFetch(); nslFresh = true;
+    const j = JSON.stringify(rows);
+    if (j !== saved) { nslUse(rows); try { localStorage.setItem(NSL_KEY, j); } catch { /* 저장 공간 부족이면 다음에 다시 받음 */ } renderNsl(); }
+  } catch {
+    if (NSL) return;
+    try { NSL = (await import("./nsl.js")).NSL; renderNsl(); } catch { $("nslBody").innerHTML = `<p class="muted">목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>`; }
   }
 });
 $("nslClose").addEventListener("click", () => $("nslPage").close());
