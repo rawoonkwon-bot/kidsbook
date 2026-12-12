@@ -8362,7 +8362,7 @@ function nwTabs() {
   const readDot = !!today && nw.tab !== "read" && ((today.topic.news.day === localDay() && !nwSeen("iss").includes(today.id))
     || (nwSeen("iss").includes(today.id) && (nw.cnt[today.id] || 0) > nwHomesSeen(today.id)));
   return `<div class="nw-tabs" role="tablist">${[["col", "엄마 칼럼", colDot], ["read", "같이 읽기", readDot], ["stamp", "우리 집 도장", false]]
-    .map(([k, t, d]) => `<button type="button" role="tab" data-nwtab="${k}" class="${nw.tab === k ? "on" : ""}${d ? " dot" : ""}" aria-selected="${nw.tab === k}">${t}</button>`).join("")}</div>`;
+    .map(([k, t, d]) => `<button type="button" role="tab" data-nwtab="${k}" class="${nw.tab === k ? "on" : ""}${d ? " dot" : ""}" aria-selected="${nw.tab === k}"><span>${t}</span></button>`).join("")}</div>`;
 }
 function nwPaint() {
   const box = $("cnNews");
