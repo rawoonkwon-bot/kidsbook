@@ -3999,3 +3999,17 @@ dialog.av-pop::backdrop { background: rgba(30, 36, 32, .45); }
 .cn-st .aw-h small { color: var(--muted); font-weight: 500; font-size: 12px; margin-left: 4px; }
 .cn-st .aw-more { margin: 6px 0 4px 1.4em; border: 0; background: var(--soft); color: var(--forest); border-radius: 999px; padding: 5px 14px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 @media (min-width: 700px) { .cn-st .aw-who { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* v392: 코너 글 목록 — 박스 한 칸에 제목 두 줄 · 글쓴이 · 날짜 · 댓글 수 */
+#cnList.post-list.pv-list { background: none; box-shadow: none; padding: 0; }
+#cnList li + li { border-top: 0; }
+.cn-row { display: flex; gap: 10px; align-items: flex-start; width: 100%; margin: 0 0 8px; padding: 13px 14px; border: 0; border-radius: 16px; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.04); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.cn-row .cn-no { flex: none; margin: 1px 0 0; }
+#cnNews .cn-row .cn-no { background: var(--nw); }
+.cn-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.cn-t { font-size: 15px; font-weight: 700; line-height: 1.4; color: #222; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cn-m { font-size: 12.5px; color: var(--muted); }
+.cn-m b { color: #185FA5; font-weight: 700; }
+.cn-new { font-style: normal; display: inline-block; margin-left: 5px; padding: 0 6px; border-radius: 99px; background: #E5484D; color: #fff; font-size: 10.5px; font-weight: 800; vertical-align: 2px; }
+/* v392: 홈 사랑방 — 코너 이름은 한 줄, 오른쪽 표시가 줄어들어요 */
+.sar-row .sar-t { flex: none; white-space: nowrap; }
+.sar-row .sar-soon { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; }

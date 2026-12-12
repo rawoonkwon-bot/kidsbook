@@ -8249,6 +8249,13 @@ document.addEventListener("click", (e) => {
 let cnNow = "";
 const nwSchTag = (p) => { const t = Date.parse(p.created_at); if (!(t > Date.now())) return ""; const d = new Date(t); // v360: 예약 글 (글쓴이·관리자만 보여요)
   return `<span class="sch-tag">⏰ ${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")} 예약</span>`; };
+// v392: 코너 글 목록 한 칸 — 번호 · 제목(두 줄까지) · 글쓴이 · 날짜 · 💬 댓글 수 (글방쪽지 · 엄마 칼럼 · 새 코너 공통)
+const cnFresh = (p) => { const t = Date.parse(p.created_at); return t <= Date.now() && Date.now() - t < CN_DOT_KEEP; };
+function cnRow(p, no, attr, isNew, who) {
+  const t = Date.parse(p.created_at), d = new Date(t);
+  return `<button type="button" class="cn-row" ${attr}><span class="cn-no">${no}</span><span class="cn-tx"><span class="cn-t">${nwSchTag(p)}${esc(p.title)}${isNew ? `<i class="cn-new">NEW</i>` : ""}</span>`
+    + `<span class="cn-m">${esc(who || p.nick)} · ${t > Date.now() ? "예약" : `${d.getMonth() + 1}/${d.getDate()}`}${p.nComments ? ` · <b>💬 ${p.nComments}</b>` : ""}</span></span></button>`;
+}
 async function openCorner(cn) {
   const head = sync.amAdmin() || sync.myCorners().includes(cn);
   let list = [];
@@ -8260,7 +8267,7 @@ async function openCorner(cn) {
   $("cnIntro").textContent = old ? "" : info?.intro || ""; $("cnIntro").hidden = !$("cnIntro").textContent;
   $("cnNews").hidden = cn !== "news"; $("cnList").hidden = cn === "news"; $("cornerPage").classList.toggle("is-news", cn === "news"); // v352: 신문 코너는 세 탭
   if (cn === "news") nwOpen(list);
-  $("cnList").innerHTML = list.length ? list.map((p, i) => `<li><button type="button" class="pl-row" data-id="${p.id}"><span class="plr-t"><span class="cn-no">${list.length - i}</span>${nwSchTag(p)}${esc(p.title)}${p.nComments ? ` <em>(${p.nComments})</em>` : ""}</span><span class="plr-w">${esc(p.nick)}</span><span class="plr-d">${Date.parse(p.created_at) > Date.now() ? "예약" : ago(p.created_at)}</span></button></li>`).join("")
+  $("cnList").innerHTML = list.length ? list.map((p, i) => `<li>${cnRow(p, list.length - i, `data-id="${p.id}"`, cnFresh(p))}</li>`).join("")
     : `<li class="muted">아직 코너 글이 없어요.${head ? " 첫 글을 올려 보세요!" : ""}</li>`;
   $("cnWrite").hidden = !head;
   $("cnGuide").textContent = cn === "gb" ? "글방쪽지 · 고전 탐험대 안내 보기 ›" : "신문 코너 의견 글 보기 ›"; $("cnGuide").hidden = !old;
@@ -8376,16 +8383,11 @@ function nwPaint() {
   box.innerHTML = sch + nwTabs() + body;
   if (nw.tab === "read") nwLoadReads();
 }
-function nwColTab() {
+function nwColTab() { // v392: 엄마 칼럼도 글방쪽지처럼 목록 하나 (최신이 맨 위)
   const cols = nwCols();
   if (!cols.length) return `<div class="nw-empty">아직 칼럼이 없어요. 곧 만나요!</div>`;
-  const [c, ...past] = cols, seen = nwSeen("col");
-  const head = `<div class="nw-card nw-col"><div class="nw-date">최신 · ${cols.length}편 · ${new Date(c.created_at).getMonth() + 1}월 ${new Date(c.created_at).getDate()}일</div>
-    <h3>${esc(c.title)}</h3><div class="nw-by">${esc(c.nick)} · 코너장</div>${c.topic?.line ? `<p class="nw-line">“${esc(c.topic.line)}”</p>` : ""}
-    <button type="button" class="nw-btn on" data-nwpost="${c.id}">칼럼 읽기</button></div>`;
-  const list = past.length ? `<h4 class="nw-hh">지난 칼럼</h4><div class="nw-list">${past.map((p, i) => `<button type="button" class="nw-li" data-nwpost="${p.id}"><span class="nw-no">${cols.length - 1 - i}편</span><span class="t">${esc(p.title)}</span><span class="c">${seen.includes(p.id) ? "✓" : ""}</span></button>`).join("")}</div>`
-    : `<h4 class="nw-hh">지난 칼럼</h4><div class="nw-list"><div class="nw-li muted"><span class="nw-no">2편</span><span class="t">곧 만나요</span></div></div>`;
-  return head + list;
+  const seen = nwSeen("col");
+  return `<div class="cn-rows">${cols.map((c, i) => cnRow(c, cols.length - i, `data-nwpost="${c.id}"`, cnFresh(c) && !seen.includes(c.id), `${c.nick} · 코너장`)).join("")}</div>`;
 }
 function nwRead() {
   const ed = nw.ed, iss = nwIssues(ed);
