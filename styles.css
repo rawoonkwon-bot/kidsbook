@@ -203,6 +203,8 @@ dialog.page { overscroll-behavior: contain; }
 .page-in { max-width: 600px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 14px) 20px calc(env(safe-area-inset-bottom) + 30px); display: flex; flex-direction: column; gap: 14px; }
 .page-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .page-top.end { justify-content: flex-end; }
+.pe-acts { display: flex; align-items: center; gap: 6px; } /* v370: 게시판 글쓰기 임시저장 · 올리기 */
+.pe-draft { border: 0; background: none; color: var(--muted); font: inherit; font-size: 15px; font-weight: 700; padding: 8px 10px; cursor: pointer; white-space: nowrap; }
 .sheet { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
 .sheet h3 { margin: 0; }
 .sheet.center { text-align: center; }
