@@ -301,6 +301,18 @@ window.addEventListener("online", () => flush());
 
 // ---------- 계정과 휴대폰 기록 맞추기 ----------
 async function reconcile() {
+  // v377: 이 기기가 계정과 맞춰 둔 때(SAT)와 계정의 마지막 저장 때가 같으면 기록 전체를 다시 받지 않아요 (앱 열 때마다 받던 것 → 바뀐 때만)
+  const sat0 = localStorage.getItem(SAT);
+  const whole = localStorage.getItem(KEYS.records) !== null && !(localStorage.getItem(JAMV) && localStorage.getItem(KEYS.jam) === null); // 이 기기 기록 칸이 사라졌으면 예전처럼 받음
+  if (sat0 && whole && localStorage.getItem(SUSER) === user.id) {
+    const { data: head, error } = await sb.from("userdata").select("updated_at, is_public").eq("user_id", user.id).maybeSingle();
+    if (!error && head && head.updated_at === sat0) {
+      isPublic = head.is_public;
+      if (localStorage.getItem(DIRTY)) await pushNow();
+      else if (!readSnap()) saveSnap(readLocal());
+      return;
+    }
+  }
   const row = await fetchRow();
   const local = readLocal();
   const su = localStorage.getItem(SUSER);
@@ -673,6 +685,22 @@ export async function shareBook(b) {
     pages: b.pages > 0 && b.pages < 5000 ? b.pages : null }, { onConflict: "isbn", ignoreDuplicates: true });
 }
 
+// v377: 표지 보관함에 있는 책 번호 전부 (isbn/번호.webp) — 하루 한 번 (서버 cover_isbns)
+export async function coverOwnList() {
+  const { data, error } = await (await client()).rpc("cover_isbns");
+  if (error) throw error;
+  return (data || []).filter((x) => /^\d{13}$/.test(x));
+}
+// v376: 여러 권을 한 번에 (이미 있는 책은 그대로)
+export async function shareBooks(list) {
+  if (!user) return;
+  const rows = list.filter((b) => /^\d{13}$/.test(b.isbn || "") && b.title).map((b) => ({ isbn: b.isbn, title: String(b.title).slice(0, 200),
+    authors: (Array.isArray(b.authors) ? b.authors.join(", ") : b.authors || "").slice(0, 200), publisher: (b.publisher || "").slice(0, 100),
+    cover: /^https:\/\//.test(b.cover || "") ? b.cover.slice(0, 500) : "", pages: b.pages > 0 && b.pages < 5000 ? b.pages : null }));
+  const c = await client();
+  for (let i = 0; i < rows.length; i += 200) await c.from("books").upsert(rows.slice(i, i + 200), { onConflict: "isbn", ignoreDuplicates: true });
+}
+
 // ---------- 일기 사진 (비공개 보관함, 공개한 회원 것만 다른 사람도 볼 수 있음) ----------
 const BUCKET = "photos";
 const urlCache = new Map(); // 경로 → [주소, 끝나는 때(ms)]
@@ -823,9 +851,15 @@ export async function listPosts(board) {
 }
 // 게시판마다 남이 올린 가장 최근 글의 시각 (새 글 표시용)
 export async function boardNews() {
-  const c = await client();
-  const { data, error } = await c.from("posts").select("board, created_at, user_id").is("topic->>corner", null).order("created_at", { ascending: false }).limit(40);
-  if (error) throw error;
+  // v377: 홈 한 번에(home_bundle)를 1분 안에 받았으면 거기 같이 온 것을 씀 — 아니면 예전처럼 따로 (무거운 홈 묶음을 이것 때문에 다시 받지 않음)
+  if (hbP) await hbP.catch(() => {}); // 홈 묶음을 받는 중이면 기다렸다가 씀
+  let data = hbFresh("bnews");
+  if (!Array.isArray(data)) {
+    const c = await client();
+    const r = await c.from("posts").select("board, created_at, user_id").is("topic->>corner", null).order("created_at", { ascending: false }).limit(40);
+    if (r.error) throw r.error;
+    data = r.data;
+  }
   const out = {};
   for (const p of data || []) if (p.user_id !== user?.id && !out[p.board]) out[p.board] = p.created_at;
   return out;
@@ -966,6 +1000,9 @@ export async function setPopup(id, popup) {
   if (error) throw error;
 }
 export async function latestPopup() {
+  if (hbP) await hbP.catch(() => {});
+  const hp = hbFresh("popup"); // v377: 홈 묶음에 같이 와요 (1분 안에 받은 것)
+  if (hp !== undefined) return hp || null;
   const c = await client();
   const { data, error } = await c.from("posts").select("id, title, body, created_at").eq("popup", true).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw error;
@@ -1022,6 +1059,7 @@ function hbLocal() {
   try { const v = JSON.parse(localStorage.getItem(hbKey()) || "null"); if (v?.d) { hbD = v.d; hbAt = 0; hbStale = true; } } catch { /* 없어요 */ }
   return hbD;
 }
+const hbFresh = (k) => (hbD && hbUid === user?.id && !hbStale && Date.now() - hbAt < 60000 && k in hbD ? hbD[k] : undefined);
 export function homeBundle(maxAge = 60000) {
   if (!user) return Promise.resolve(null);
   hbLocal();
@@ -1523,7 +1561,7 @@ export const isBanErr = (e) => /banned/.test(e?.message || "");
 export async function coverPut(key, blob) {
   if (!user || !/^(isbn|id)\/[0-9X]{1,13}\.webp$/.test(key)) return false;
   const c = await client();
-  const { error } = await c.storage.from("covers").upload(key, blob, { contentType: "image/webp", cacheControl: "31536000", upsert: false });
+  const { error } = await c.storage.from("covers").upload(key, blob, { contentType: /^image\/(webp|jpeg)$/.test(blob.type) ? blob.type : "image/webp", cacheControl: "31536000", upsert: false }); // v376: 아이폰은 jpg
   return !error || /exist|duplicate/i.test(error.message || "");
 }
 
@@ -1554,6 +1592,12 @@ export async function recReacts(owner, ids) {
   const out = new Map(ids.map((id) => [id, { n: 0, mine: false, c: 0 }]));
   if (!ids.length) return out;
   const c = await client();
+  // v377: 하트 수와 댓글 수를 요청 하나로 (서버 rec_reacts) — 없으면 예전처럼 둘로
+  const one = await c.rpc("rec_reacts", { p_owner: owner, p_ids: ids });
+  if (!one.error) {
+    for (const x of one.data || []) { const o = out.get(x.rec_id); if (o) { o.n = x.n; o.mine = !!x.mine; o.c = x.c; } }
+    return out;
+  }
   const [ls, { data: cs }] = await Promise.all([
     c.rpc("rec_like_counts", { p_owner: owner, p_ids: ids }).then((r) => (r.error ? c.from("rec_likes").select("rec_id, user_id").eq("owner", owner).in("rec_id", ids) : r)),
     c.from("rec_comments").select("rec_id").eq("owner", owner).in("rec_id", ids),
