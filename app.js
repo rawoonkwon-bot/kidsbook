@@ -8288,7 +8288,7 @@ function nwRead() {
   const card = `<div class="nw-card"><div class="nw-top"><span class="nw-date${latest ? "" : " old"}">${nwDayTxt(N.day, ed)}${latest ? "" : " · 지난 신문"}</span><b>${NW_ED[ed]} 제${N.no || iss.length - at}호</b></div>
     <div class="nw-chips">${(N.items || []).map((it) => `<span><i style="background:${NW_SEC[it.k] || "#8A8A7A"}"></i>${esc(it.t)}</span>`).join("")}</div>
     <div class="nw-btns">${f ? `<button type="button" class="nw-btn" data-nwpdf="${esc(f.path)}" data-nwlb="${esc(`${NW_ED[ed]} 제${N.no || iss.length - at}호`)}">PDF 보기</button>` : `<button type="button" class="nw-btn" data-nwpost="${p.id}">신문 글 보기</button>`}
-    <button type="button" class="nw-btn on" data-nwgo="${p.id}"${stamped ? " disabled" : ""}>${stamped ? "우리 집 다 읽었어요 ✓" : latest ? "우리도 같이 읽었어요" : "늦게라도 같이 읽었어요"}</button></div></div>
+    <button type="button" class="nw-btn on" data-nwgo="${p.id}">${stamped ? "이야기 더 남기기" : latest ? "우리도 같이 읽었어요" : "늦게라도 같이 읽었어요"}</button></div></div>
     ${latest ? "" : `<p class="nw-past">지난 호도 읽으면 <b>읽은 날</b> 도장으로 찍혀요 · 신문 모으기 칸도 채워져요</p>`}`;
   const secs = [...new Set((N.items || []).map((x) => x.k).filter(Boolean))];
   const reads = nw.reads[p.id];
@@ -8361,10 +8361,18 @@ function nwSheetOpen(postId) {
   nwGoPost = p; const N = p.topic.news;
   $("nwShSub").textContent = `${NW_ED[N.ed || "kid"]} 제${N.no || ""}호 · ${nwDayTxt(N.day, N.ed)} — 한 꼭지만 읽어도 좋아요`;
   $("nwShSecs").innerHTML = (N.items || []).map((it, i) => `<button type="button" data-k="${esc(it.k)}" data-i="${i}" class="${i === 0 ? "on" : ""}">${esc(it.k ? `${it.k} · ` : "")}${esc((it.t || "").slice(0, 14))}${(it.t || "").length > 14 ? "…" : ""}</button>`).join("");
-  $("nwShWho").innerHTML = kk.map((k) => { const done = nwStamp(p.id, k.id); return `<button type="button" data-kid="${k.id}" class="${!done ? "on" : "done"}"${done ? " disabled" : ""}>${esc(NW_ORD[kk.indexOf(k)])}${done ? " ✓" : ""}</button>`; }).join("")
+  // v377: 이미 도장 찍은 아이도 고를 수 있어요 — 같은 호에 이야기는 더 남기고, 도장은 호마다 한 번만
+  const allDone = kk.every((k) => nwStamp(p.id, k.id));
+  $("nwShWho").innerHTML = kk.map((k) => { const done = nwStamp(p.id, k.id); return `<button type="button" data-kid="${k.id}" class="${!done || allDone ? "on" : ""}${done ? " done" : ""}">${esc(NW_ORD[kk.indexOf(k)])}${done ? `<span class="nw-stp" title="이 호 도장 있음">도장</span>` : ""}</button>`; }).join("")
     + ["엄마", "아빠"].map((w) => `<button type="button" data-w="${w}">${w}</button>`).join("");
   $("nwShLine").value = ""; $("nwShCnt").textContent = "0 / 500자"; $("nwShPriv").checked = false; $("nwShMin").value = "10";
-  nwHint(); $("nwSheet").showModal();
+  nwHint(); nwGoLabel(); $("nwSheet").showModal();
+}
+function nwGoLabel() { // v377: 새로 도장 받을 아이가 없으면 「이야기 올리기」
+  const p = nwGoPost; if (!p) return;
+  const fresh = [...$("nwShWho").querySelectorAll("button.on[data-kid]")].some((b) => !nwStamp(p.id, b.dataset.kid));
+  $("nwShGo").textContent = fresh ? "올리고 도장 찍기" : "이야기 올리기";
+  $("nwSheet").querySelector(".nw-note").textContent = fresh ? "이야기를 남기면 도장이 진하게 찍혀요 · 안 써도 도장은 찍혀요" : "「도장」 붙은 아이는 이 호 도장을 이미 받았어요 · 이야기만 더 남겨요";
 }
 function nwHint() { // v353: 고른 기사마다 식탁 질문을 한 줄씩
   const its = [...$("nwShSecs").querySelectorAll("button.on")].map((b) => nwGoPost?.topic.news.items?.[+b.dataset.i]).filter((it) => it?.q);
@@ -8373,12 +8381,14 @@ function nwHint() { // v353: 고른 기사마다 식탁 질문을 한 줄씩
 }
 $("nwShSecs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; b.classList.toggle("on"); if (!$("nwShSecs").querySelector(".on")) b.classList.add("on"); nwHint(); });
 $("nwShLine").addEventListener("input", () => { $("nwShCnt").textContent = `${$("nwShLine").value.length} / 500자`; }); // v364: 식탁 이야기 500자
-$("nwShWho").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) b.classList.toggle("on"); });
+$("nwShWho").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) { b.classList.toggle("on"); nwGoLabel(); } });
 $("nwShGo").addEventListener("click", async () => {
   const p = nwGoPost; if (!p) return;
   const N = p.topic.news, kk = nwKids();
-  const kidIds = [...$("nwShWho").querySelectorAll("button.on[data-kid]")].map((b) => b.dataset.kid).filter((id) => !nwStamp(p.id, id));
-  if (!kidIds.length) { toast("도장 받을 아이를 골라 주세요", 2500); return; }
+  const kidIds = [...$("nwShWho").querySelectorAll("button.on[data-kid]")].map((b) => b.dataset.kid);
+  if (!kidIds.length) { toast("같이 읽은 아이를 골라 주세요", 2500); return; }
+  const fresh = kidIds.filter((id) => !nwStamp(p.id, id)); // 새로 도장 받을 아이
+  if (!fresh.length && !$("nwShLine").value.trim()) { toast("이미 도장을 받은 아이예요. 식탁 이야기를 적어 주세요", 3000); return; }
   const secs = [...$("nwShSecs").querySelectorAll("button.on")].map((b) => b.dataset.k).filter(Boolean);
   const with_who = [...$("nwShWho").querySelectorAll("button.on[data-w]")].map((b) => b.dataset.w);
   const line = $("nwShLine").value.trim().slice(0, 500), minutes = +$("nwShMin").value || null, pub = !$("nwShPriv").checked;
@@ -8390,6 +8400,8 @@ $("nwShGo").addEventListener("click", async () => {
   nwEnsureCat();
   const day = localDay(), what = `${NW_ED[N.ed || "kid"]} 제${N.no || ""}호${secs.length ? ` · ${secs.join(", ")}` : ""}`;
   for (const k of ks) {
+    const old = nwStamp(p.id, k.id);
+    if (old) { if (line && !old.text) old.text = line; continue; } // 이미 도장 — 이야기 없던 도장이면 진하게
     const others = ks.filter((x) => x.id !== k.id).map((x) => NW_ORD[kk.indexOf(x)]);
     const w = [...others, ...with_who];
     allJournal.push({ id: uid(), day, cat: "news", kid: k.id, news: p.id, ed: N.ed || "kid", sec: secs[0] || "", what, with: w.length ? `${w.join("·")}와` : "혼자", minutes, text: line });
@@ -8398,8 +8410,10 @@ $("nwShGo").addEventListener("click", async () => {
   $("nwShGo").disabled = false; $("nwSheet").close();
   nw.cnt[p.id] = (nw.cnt[p.id] || 0) + (nw.reads[p.id]?.some((r) => r.mine) ? 0 : 1);
   await nwLoadReads(true); nwPaint();
-  const n = allJournal.filter((j) => j.cat === "news" && j.kid === ks[0].id && String(j.day).startsWith(day.slice(0, 7))).length;
-  toast(`🟣 ${ks.map((k) => NW_ORD[kk.indexOf(k)]).join("·")} 도장 쾅! 이번 달 ${n}장째`, 3000);
+  const fk = ks.filter((k) => fresh.includes(k.id));
+  if (!fk.length) { toast("🟣 식탁 이야기를 남겼어요", 2500); return; }
+  const n = allJournal.filter((j) => j.cat === "news" && j.kid === fk[0].id && String(j.day).startsWith(day.slice(0, 7))).length;
+  toast(`🟣 ${fk.map((k) => NW_ORD[kk.indexOf(k)]).join("·")} 도장 쾅! 이번 달 ${n}장째`, 3000);
 });
 async function nwPdf(path) {
   const w = window.open("", "_blank");

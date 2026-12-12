@@ -3855,7 +3855,7 @@ dialog.av-pop::backdrop { background: rgba(30, 36, 32, .45); }
 .nw-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .nw-pills button { border: 1px solid #E2DACB; background: #fff; color: #55605A; font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 99px; cursor: pointer; }
 .nw-pills button.on { background: #4A2A5C; border-color: #4A2A5C; color: #fff; }
-.nw-pills button.done { opacity: .5; }
+.nw-pills button.done:not(.on) { opacity: .6; }
 .nw-sh textarea { border: 1.5px solid #7A3E73; border-radius: 14px; padding: 12px 14px; font: inherit; font-size: 15px; resize: vertical; }
 .nw-hint { margin: 8px 0 0; background: #F4ECF2; border-radius: 12px; padding: 9px 12px; font-size: 12.5px; color: #4A2A5C; line-height: 1.5; }
 .nw-row { display: flex; align-items: center; gap: 6px; margin-top: 14px; font-size: 13px; color: #55605A; }
@@ -3940,3 +3940,5 @@ dialog.av-pop::backdrop { background: rgba(30, 36, 32, .45); }
 .stamp-strip.es-strip .ss-go { color: var(--muted); }
 #esStrip { margin: 8px 0 4px; }
 #rEs { margin: 10px 0 0; }
+.nw-pills .nw-stp { display: inline-flex; align-items: center; justify-content: center; margin-left: 6px; width: 30px; height: 30px; margin-top: -6px; margin-bottom: -6px; border-radius: 50%; border: 2px solid #C0392B; color: #C0392B; font-size: 10px; font-weight: 900; letter-spacing: -0.5px; transform: rotate(-12deg); background: #fff; vertical-align: middle; }
+.nw-pills button.on .nw-stp { background: #fff; }
