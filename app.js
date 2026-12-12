@@ -7317,7 +7317,7 @@ const alNew = (a) => !AL_QUIET.has(a.src) && Date.parse(a.created_at) > alSeen &
 function alGroup(list) {
   const out = [], hearts = new Map();
   for (const a of list) {
-    if (!AL_QUIET.has(a.src)) { out.push(a); continue; }
+    if (!AL_QUIET.has(a.src) && a.src !== "nwread") { out.push(a); continue; } // v374: 같이 읽기 알림도 호마다 한 줄로
     const k = a.src + "|" + a.ref, g = hearts.get(k);
     if (g) { if (!g.nicks.includes(a.nick)) g.nicks.push(a.nick); }
     else { const h = { ...a, nicks: [a.nick] }; hearts.set(k, h); out.push(h); }
@@ -7358,6 +7358,7 @@ async function checkAlerts() {
 const alDayTxt = (ref) => { const [, kid, d] = String(ref).split(":"); const kn = kids.find((k) => k.id === kid)?.nick; return d ? `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일${kn ? " " + kn : ""}` : "내"; };
 function alText(a) {
   if (AL_QUIET.has(a.src)) return `<span><b>${esc(a.nicks?.[0] || a.nick || "(알 수 없음)")}</b> 님${a.nicks?.length > 1 ? ` 외 ${a.nicks.length - 1}명` : ""}이 ${a.src === "lpost" ? "내 게시판 글" : a.src === "lblog" ? "내 블로그 글" : a.src === "lday" ? `${alDayTxt(a.ref)} 포트폴리오 기록` : "내 한줄평"}에 ♥를 눌렀어요</span>`;
+  if (a.src === "nwread") return `<span><b>${esc(a.nicks?.[0] || a.nick || "(알 수 없음)")}</b> 님${a.nicks?.length > 1 ? ` 외 ${a.nicks.length - 1}집` : ""}이 같은 신문을 같이 읽었어요</span>`; // v374
   if (a.src === "join") return `<span>새 회원 <b>${esc(a.nick || "(별명 없음)")}</b> 님이 들어왔어요</span>`;
   if (a.src === "nick") return `<span><b>${esc(a.nick || "(별명 없음)")}</b> 님이 별명을 변경했어요</span>`; // v346: 관리자만
   return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 ${a.src === "follow" ? "나를 이웃으로 추가했어요" : a.src === "arty" ? "내가 찾아 적은 AR에 🙏를" : a.src === "guest" ? (a.reply ? "방명록에 답글을" : "내 방명록에 글을") : a.src === "cheer" ? "책 기록에 응원을" : a.src === "rcmt" ? (a.reply ? "같이 댓글 단 기록에 댓글을" : "내 기록에 댓글을") : a.reply ? "내 댓글에 답글을" : `내 ${a.src === "blog" ? "블로그 글" : "글"}에 댓글을`} ${a.src === "follow" ? "" : a.src === "cheer" || a.src === "arty" ? "보냈어요" : "남겼어요"}</span>`;
@@ -7366,7 +7367,7 @@ function paintAlerts() {
   const nNew = alerts.filter(alNew).length;
   $("alAll").hidden = !nNew;
   $("alList").innerHTML = alerts.map((a) => `<li><button type="button" class="al-row${alNew(a) ? " new" : " read"}" data-src="${a.src}" data-ref="${esc(a.ref)}" data-k="${esc(alKey(a))}">
-      <span class="al-ic${AL_QUIET.has(a.src) ? " heart" : a.src === "join" || a.src === "nick" ? " join" : ""}">${ico({ blog: "notebook", guest: "book", cheer: "thumb-up", rcmt: "message-circle", follow: "heart", arty: "thumb-up", lpost: "heart", lblog: "heart", lrec: "heart", lday: "heart", join: "user-plus", nick: "pencil" }[a.src] || "message-circle")}</span>
+      <span class="al-ic${AL_QUIET.has(a.src) ? " heart" : a.src === "join" || a.src === "nick" ? " join" : ""}">${ico({ blog: "notebook", guest: "book", cheer: "thumb-up", rcmt: "message-circle", follow: "heart", arty: "thumb-up", lpost: "heart", lblog: "heart", lrec: "heart", lday: "heart", join: "user-plus", nick: "pencil", nwread: "news" }[a.src] || "message-circle")}</span>
       <span class="al-tx">${alText(a)}
         <small>${a.title ? `「${esc(a.title)}」 · ` : ""}${ago(a.created_at)}</small>${a.body ? `<em>${esc(a.body.length > 60 ? a.body.slice(0, 60) + "…" : a.body)}</em>` : ""}</span></button>${a.src === "follow" ? `<button type="button" class="al-fb${follows.has(a.ref) ? " on" : ""}" data-fb="${esc(a.ref)}" data-n="${esc(a.nick || "")}"${follows.has(a.ref) ? " disabled" : ""}>${follows.has(a.ref) ? "♥ 서로 이웃" : "＋ 서로 이웃 추가"}</button>` : ""}</li>`).join("")
     || `<li class="muted">최근 30일 동안 새 소식이 없어요</li>`;
@@ -7432,6 +7433,13 @@ $("alList").addEventListener("click", async (e) => {
   else if (src === "lrec") { go("home"); openView(ref.replace(/^note:/, "")); }
   else if (src === "lday") { const [, kid, d] = ref.split(":"); if (kid && kid !== "-" && kid !== activeKid && kids.some((k) => k.id === kid)) setKid(kid); selDay = d; calYM = d.slice(0, 7); go("port"); renderCalendar(); }
   else if (src === "join" || src === "nick") openMom(ref);
+  else if (src === "nwread") { // v374: 그 호의 같이 읽기(식탁 이야기)로
+    openCorner("news").then((ok) => {
+      if (ok === false) return;
+      const p = nw.posts.find((x) => x.id === ref), ed = p?.topic?.news?.ed || "kid", i = nwIssues(ed).findIndex((x) => x.id === ref);
+      nw.ed = ed; if (i >= 0) nw.at[ed] = i; nw.tab = "read"; nwPaint();
+    }).catch(() => {});
+  }
   else if (src === "guest") { // 내 방명록이면 내 것, 남의 방명록(내 글에 달린 답글)이면 그 집 것
     if (ref === sync.myId()) { go("blog"); renderMyBlog().then(() => myBlog && openGuest(myBlog)); }
     else loadBlog(ref).then((st) => openGuest(st)).catch(() => toast("불러오지 못했어요"));
