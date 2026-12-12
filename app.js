@@ -8965,7 +8965,7 @@ function nslBuild() {
 const nslCnt = () => { const c = new Map(); for (const x of nslCommon || []) c.set(nT(x.t), x.n); return c; };
 function nslRow(i, t, a, p, isbn, o = {}) {
   const r = recMatch(isbn ? [isbn] : [], nT(t), String(a || "").replace(/\s/g, "").split(/[,·]/)[0].replace(/외.*$|엮음.*$/, ""), true);
-  const c = r?.cover || NSL_COVER[t + "|" + p] || "";
+  const c = r?.cover || NSL_COVER[t + "|" + p] || NSL_COVER["~" + nT(t)] || ""; // v382: 같은 책 다른 표기도 표지 같이 쓰기
   const sub = o.sub ?? [a, p].filter(Boolean).join(" · ");
   const pills = (o.short ? `<i class="nsl-p s">단편</i>` : "") + (!o.short && o.n >= 2 ? `<i class="nsl-p n">학원 ${o.n}곳</i>` : "") + (r ? `<i class="nsl-p r">✓ 읽음</i>` : "");
   return `<li data-n="${i}" title="${esc(t)}">${o.w ? `<span class="nsl-w">${esc(o.w)}</span>` : ""}${c ? `<img class="sp-cv" src="${esc(c)}" alt="" loading="lazy">` : `<div class="sp-cv${o.short ? " nsl-short" : ""}">${o.short ? "" : esc(t)}</div>`}<span class="sp-t"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${o.memo ? `<small class="nsl-memo">${esc(o.memo)}</small>` : ""}</span>${pills ? `<span class="nsl-ps">${pills}</span>` : ""}</li>`;
@@ -9023,7 +9023,8 @@ const NSL_KEY = "kbc:nslRows";
 let nslFresh = false;
 function nslUse(rows) {
   NSL = rows.map((r) => [r.academy, r.yr, r.grade, r.wk, r.title, r.author, r.pub, r.isbn, r.memo]);
-  NSL_COVER = {}; for (const r of rows) if (r.cover) NSL_COVER[r.title + "|" + r.pub] = r.cover;
+  NSL_COVER = {}; nslCommon = null;
+  for (const r of rows) if (r.cover) { NSL_COVER[r.title + "|" + r.pub] = r.cover; NSL_COVER["~" + nT(r.title)] ||= r.cover; }
 }
 async function nslFetch() {
   const c = await sync.sbClient(), cols = "id,academy,yr,grade,wk,title,author,pub,isbn,memo,cover";
