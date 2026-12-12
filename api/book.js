@@ -41,6 +41,14 @@ const CAT_RULES = [
   ["종교", /종교|성경|불교|기독교|religio|bible/i],
   ["철학", /철학|심리|윤리|philosoph|psycholog/i],
 ];
+// v375: 책 소개 — 태그·엔티티 정리 뒤 가장 긴 것
+function cleanDesc(t) {
+  return String(t || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/[ \t]+\n/g, "\n").trim();
+}
+function longDesc(list) {
+  return list.map((x) => cleanDesc(x?.description)).sort((a, b) => b.length - a.length)[0] || "";
+}
 function aladinCat(name) {
   const parts = String(name || "").split(">").slice(1).filter((x) => !/^(어린이|유아|청소년|초등|중고등|외국도서|국내도서|어린이 영어|ELT|기타)/.test(x.trim()));
   const text = parts.join(" | ");
@@ -101,7 +109,7 @@ export default async function handler(req, res) {
   // 기본 정보는 카카오 → 알라딘 → 국립중앙도서관 순, 쪽수는 국립중앙도서관 또는 알라딘
   const base = kb || ab || nb;
   const book = { ...base, pages: nb?.pages || ab?.pages || base.pages || null, category: nb?.category || ab?.category || base.category || "",
-    description: base.description || ab?.description || nb?.description || "" };
+    description: longDesc([kb, ab, nb]) }; // v375: 카카오 소개는 중간에서 잘려 와서 세 곳 중 가장 긴 소개로
   delete book.seriesNo;
   // 시리즈: 국립중앙도서관 → 알라딘. 이름에서 "세트", "1~5" 같은 말은 빼고, 권 번호는 도서관 번호 또는 제목의 숫자
   const serRaw = nb?.series || ab?.series || "";
