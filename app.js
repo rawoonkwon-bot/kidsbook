@@ -4942,7 +4942,7 @@ const cnLong = (c) => (c === "gb" ? "📮 글방쪽지" : c === "news" ? "📰 �
 const cnColor = (c) => (/^#[0-9a-f]{6}$/i.test(sync.cornerInfo(c)?.color || "") ? sync.cornerInfo(c).color : "#7A5A2F");
 const CN_OP = { news: "01ed4f19-726d-42d3-8da8-e77c4e2aecfd", gb: "058f5676-2f24-4eb4-9f31-c3686d3688d8" }; // 코너 의견 글
 const cnIc = (c) => (c === "gb" ? "✏️" : c === "news" ? "📰" : esc(sync.cornerInfo(c)?.icon || "📌"));
-const cBadge = (uid) => sync.cornerOf(uid).map((c) => `<i class="cn-badge" style="font-style:normal;font-size:11px;font-weight:700;color:#fff;background:${cnColor(c)};border-radius:6px;padding:0 5px;margin-left:4px;white-space:nowrap;vertical-align:1px" title="${esc(cnLong(c))} 코너장">${cnIc(c)} 코너장</i>`).join(""); // v396: 이름이 가리지 않게 코너 기호만
+const cBadge = (uid) => sync.cornerOf(uid).map((c) => `<i class="cn-badge" style="font-style:normal;font-size:11px;font-weight:700;color:#fff;background:${cnColor(c)};border-radius:6px;padding:0 5px;margin-left:4px;white-space:nowrap;vertical-align:1px" title="${esc(cnLong(c))} 코너장" aria-label="${esc(cnLong(c))} 코너장">${cnIc(c)}</i>`).join(""); // v397: 별명이 안 잘리게 기호만
 const cnMine = (p) => { const c = p?.topic?.corner || p?.topic?.corner_op; return !!c && sync.myCorners().includes(c); };
 let wCornerPre = "";
 let board = "free", boardLoaded = "", postNow = null;
