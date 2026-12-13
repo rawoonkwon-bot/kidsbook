@@ -878,7 +878,7 @@ export const cornersShown = () => cnInfo.filter((x) => !x.hidden);
 export const cornerInfo = (k) => cnInfo.find((x) => x.key === k) || null;
 export async function loadCorners() {
   const c = await client();
-  const { data, error } = await c.from("corners").select("key, name, icon, color, note, intro, link, link_label, sort, hidden").order("sort").order("created_at");
+  const { data, error } = await c.from("corners").select("key, name, icon, color, note, intro, link, link_label, link_note, sort, hidden").order("sort").order("created_at");
   if (error || !data?.length) return cnInfo;
   const sig = JSON.stringify(data), changed = sig !== JSON.stringify(cnInfo);
   cnInfo = data; try { localStorage.setItem("kbc:cn", sig); } catch {}
@@ -886,6 +886,7 @@ export async function loadCorners() {
   return cnInfo;
 }
 export const adminCornerSave = (o) => rpc("admin_corner_save", { p: o });
+export const cornerHeadSave = (o) => rpc("corner_head_save", { p: o }); // v395: 코너장이 자기 코너 안내·링크 고치기
 // v358: 신문 PDF · 게시판/블로그 첨부 파일을 누른 횟수 (누를 때만 한 줄, 같은 파일 30초 안에 또 누르면 한 번)
 export const fileDlAdd = (kind, path, label = "") => { if (user && path) rpc("file_dl_add", { p_kind: kind, p_path: path, p_label: String(label || "").slice(0, 100) }).catch(() => {}); };
 export const adminFileDlStats = (days = 30) => rpc("admin_file_dl_stats", { p_days: days });
