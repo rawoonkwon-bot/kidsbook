@@ -878,7 +878,7 @@ export const cornersShown = () => cnInfo.filter((x) => !x.hidden);
 export const cornerInfo = (k) => cnInfo.find((x) => x.key === k) || null;
 export async function loadCorners() {
   const c = await client();
-  const { data, error } = await c.from("corners").select("key, name, icon, color, note, intro, link, link_label, link_note, sort, hidden").order("sort").order("created_at");
+  const { data, error } = await c.from("corners").select("key, name, icon, color, note, intro, link, link_label, link_note, sort, hidden, mode").order("sort").order("created_at");
   if (error || !data?.length) return cnInfo;
   const sig = JSON.stringify(data), changed = sig !== JSON.stringify(cnInfo);
   cnInfo = data; try { localStorage.setItem("kbc:cn", sig); } catch {}
@@ -887,6 +887,18 @@ export async function loadCorners() {
 }
 export const adminCornerSave = (o) => rpc("admin_corner_save", { p: o });
 export const cornerHeadSave = (o) => rpc("corner_head_save", { p: o }); // v395: 코너장이 자기 코너 안내·링크 고치기
+// v398: 코너 신청서 (회원 → 대장님) · 날짜별 인증 코너
+export async function cornerAppAdd(o) { const c = await client(); const { error } = await c.from("corner_apps").insert(o); if (error) throw error; }
+export async function myCornerApps() { if (!user) return []; const c = await client(); const { data, error } = await c.from("corner_apps").select("id, name, start_day, mode, status, memo, corner, created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10); if (error) throw error; return data || []; }
+export async function cornerAppCancel(id) { const c = await client(); const { error } = await c.from("corner_apps").delete().eq("id", id); if (error) throw error; }
+export const adminCornerApps = () => rpc("admin_corner_apps");
+export const adminCornerAppDecide = (id, status, memo = "") => rpc("admin_corner_app_decide", { p_id: id, p_status: status, p_memo: memo });
+export const cornerBoard = (k) => rpc("corner_board", { p_corner: k });
+export async function cornerDaysAdd(rows) { const c = await client(); const { error } = await c.from("corner_days").insert(rows); if (error) throw error; }
+export async function cornerDayDel(id) { const c = await client(); const { error } = await c.from("corner_days").delete().eq("id", id); if (error) throw error; }
+export async function cornerCheckSave(o) { const c = await client(); const { error } = await c.from("corner_checks").upsert({ ...o, user_id: user.id }, { onConflict: "day_id,user_id" }); if (error) throw error; }
+export async function cornerCheckDel(id) { const c = await client(); const { error } = await c.from("corner_checks").delete().eq("id", id); if (error) throw error; }
+export async function cornerCheckLike(id, on) { const c = await client(); const r = on ? await c.from("corner_check_likes").insert({ check_id: id }) : await c.from("corner_check_likes").delete().eq("check_id", id).eq("user_id", user.id); if (r.error && r.error.code !== "23505") throw r.error; }
 // v358: 신문 PDF · 게시판/블로그 첨부 파일을 누른 횟수 (누를 때만 한 줄, 같은 파일 30초 안에 또 누르면 한 번)
 export const fileDlAdd = (kind, path, label = "") => { if (user && path) rpc("file_dl_add", { p_kind: kind, p_path: path, p_label: String(label || "").slice(0, 100) }).catch(() => {}); };
 export const adminFileDlStats = (days = 30) => rpc("admin_file_dl_stats", { p_days: days });
