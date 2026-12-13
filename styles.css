@@ -4068,3 +4068,6 @@ dialog.av-pop::backdrop { background: rgba(30, 36, 32, .45); }
 .nw-bdg { display: flex; gap: 8px; margin: 10px 0 2px; }
 .nw-bdg span { flex: 1; text-align: center; background: #F6F2EA; border: 1px solid #E5DED2; border-radius: 14px; padding: 9px 6px; font-size: 12.5px; font-weight: 800; color: #9A9384; }
 .nw-bdg span.got { background: #FFF6DA; border-color: #F0DFA6; color: #8A6200; }
+/* v395: 코너 신청 링크 아래 안내 글 */
+.cn-lnote { white-space: pre-line; margin: 10px 2px 4px; padding: 12px 14px; background: #fff; border-radius: 14px; font-size: 14.5px; line-height: 1.7; color: var(--ink); }
+#cornerPage .cn-edit { margin-left: auto; font-size: 14px; }
