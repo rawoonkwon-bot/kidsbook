@@ -8372,7 +8372,7 @@ function nwTabs() {
   // v360: 새 신문은 같이 읽기 탭을 한 번 열면 꺼지고, 그 뒤 다른 집 이야기가 늘면 다시 떠요 (도장과는 상관없음)
   const readDot = !!today && nw.tab !== "read" && ((today.topic.news.day === localDay() && !nwSeen("iss").includes(today.id))
     || (nwSeen("iss").includes(today.id) && (nw.cnt[today.id] || 0) > nwHomesSeen(today.id)));
-  return `<div class="nw-tabs" role="tablist">${[["col", "엄마 칼럼", colDot], ["read", "같이 읽기", readDot], ["stamp", "우리 집 도장", false]]
+  return `<div class="nw-tabs" role="tablist">${[["col", "읽을거리", colDot], ["read", "같이 읽기", readDot], ["stamp", "우리 집 도장", false]]
     .map(([k, t, d]) => `<button type="button" role="tab" data-nwtab="${k}" class="${nw.tab === k ? "on" : ""}${d ? " dot" : ""}" aria-selected="${nw.tab === k}"><span>${t}</span></button>`).join("")}</div>`;
 }
 function nwPaint() {
@@ -8382,12 +8382,37 @@ function nwPaint() {
   const sch = (nw.sch || []).length ? `<div class="nw-sch"><b>⏰ 예약한 글 ${nw.sch.length}개</b> <small>나와 관리자만 보여요</small>${nw.sch.slice().reverse().map((p) => `<button type="button" class="nw-li" data-nwpost="${p.id}">${nwSchTag(p)}<span class="t">${esc(p.title)}</span></button>`).join("")}</div>` : "";
   box.innerHTML = sch + nwTabs() + body;
   if (nw.tab === "read") nwLoadReads();
+  fillSnImgs(box); // v393: 칼럼 첫 사진 · 신문 썸네일
 }
-function nwColTab() { // v392: 엄마 칼럼도 글방쪽지처럼 목록 하나 (최신이 맨 위)
-  const cols = nwCols();
-  if (!cols.length) return `<div class="nw-empty">아직 칼럼이 없어요. 곧 만나요!</div>`;
-  const seen = nwSeen("col");
-  return `<div class="cn-rows">${cols.map((c, i) => cnRow(c, cols.length - i, `data-nwpost="${c.id}"`, cnFresh(c) && !seen.includes(c.id), `${c.nick} · 코너장`)).join("")}</div>`;
+// v393: 썸네일 — 신문은 호수·날짜 판(사진을 붙인 호는 그 사진), 칼럼은 첫 사진
+const nwTile = (p, cls = "") => { const N = p.topic.news, ed = N.ed || "kid", d = new Date((N.day || "") + "T00:00:00");
+  const sub = ed === "teen" ? nwDayTxt(N.day, ed) : isNaN(d) ? "" : `${d.getMonth() + 1}/${d.getDate()} ${"일월화수목금토"[d.getDay()]}`;
+  return `<span class="nf-tile ${ed}${cls}">${p.photos?.[0] ? `<img data-sp="${esc(p.photos[0])}" alt="">` : ""}<b>제${N.no || ""}호</b><em>${sub}</em></span>`; };
+const nwPrev = (s) => String(s || "").replace(/￼/g, " ").replace(/\s+/g, " ").trim().slice(0, 100);
+const nwMD = (p) => { const d = new Date(p.created_at); return `${d.getMonth() + 1}/${d.getDate()}`; };
+function nwColTab() { // v393: 읽을거리 — 코너장 최신 칼럼 고정 + 칼럼·신문 한 목록
+  const cols = nwCols(), f = nw.cf || "", seenC = nwSeen("col"), seenI = nwSeen("iss");
+  const iss = nw.posts.filter((p) => p.topic?.news);
+  const pin = !f || f === "col" ? cols[0] : null;
+  const rest = (f === "col" ? cols.slice(1) : f ? iss.filter((p) => (p.topic.news.ed || "kid") === f) : [...cols.slice(1), ...iss])
+    .slice().sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at));
+  const chips = `<div class="nw-flt">${[["", "전체"], ["col", "엄마 칼럼"], ["kid", "어린이판"], ["teen", "중고등판"]].map(([k, t]) => `<button type="button" data-nwcf="${k}" class="${f === k ? "on" : ""}">${t}</button>`).join("")}</div>`;
+  const colCard = (c, isPin) => { const ph = c.photos?.[0];
+    return `<button type="button" class="nf${isPin ? " pin" : ""}" data-nwpost="${c.id}">${ph ? `<span class="nf-th"><img data-sp="${esc(ph)}" alt=""></span>` : ""}<span class="nf-tx"><span class="nf-tg">${isPin ? `<i class="pn">고정</i>` : ""}<i class="col">엄마 칼럼 ${cols.length - cols.indexOf(c)}편</i>${cnFresh(c) && !seenC.includes(c.id) ? `<i class="nw">NEW</i>` : ""}</span>`
+      + `<b>${esc(c.title)}</b><span class="nf-p">${esc(nwPrev(c.body))}</span><span class="nf-m">${esc(c.nick)} · 코너장 · ${nwMD(c)}${c.nComments ? ` · <em>댓글 ${c.nComments}</em>` : ""}</span></span></button>`; };
+  const issCard = (p) => { const N = p.topic.news, ed = N.ed || "kid";
+    return `<button type="button" class="nf" data-nwopen="${ed}:${nwIssues(ed).indexOf(p)}"><span class="nf-th">${nwTile(p)}</span><span class="nf-tx"><span class="nf-tg"><i class="${ed}">${NW_ED[ed]} 제${N.no || ""}호</i>${cnFresh(p) && !seenI.includes(p.id) ? `<i class="nw">NEW</i>` : ""}</span>`
+      + `<b>${nwDayTxt(N.day, ed)}</b><span class="nf-p">${esc((N.items || []).map((x) => x.t).join(" · "))}</span><span class="nf-m">${(N.items || []).length}꼭지${(p.topic.files || []).some((x) => /\.pdf$/i.test(x.name || x.path)) ? " · PDF" : ""}${nw.cnt[p.id] ? ` · <em class="h">${nw.cnt[p.id]}집 같이 읽음</em>` : ""}</span></span></button>`; };
+  const list = (pin ? colCard(pin, true) : "") + rest.map((p) => (p.topic?.news ? issCard(p) : colCard(p, false))).join("");
+  return chips + (list ? `<div class="nf-list">${list}</div>` : `<div class="nw-empty">아직 글이 없어요. 곧 만나요!</div>`);
+}
+function nwPick() { // v393: 「다른 호 ›」 — 달별 썸네일 바둑판
+  const ed = nw.pke || nw.ed, iss = nwIssues(ed), kk = nwKids(), cur = nw.ed === ed ? Math.min(nw.at[ed] || 0, iss.length - 1) : -1;
+  const g = []; iss.forEach((p, i) => { const k = String(p.topic.news.day || "").slice(0, 7); const last = g[g.length - 1]; if (last && last[0] === k) last[1].push([p, i]); else g.push([k, [[p, i]]]); });
+  return `<div class="nw-pk"><button type="button" class="nw-pkbg" data-nwpkx="1" aria-label="닫기"></button><div class="nw-pks"><div class="nw-pkh"><b>다른 호 보기</b><button type="button" class="nw-pkx" data-nwpkx="1" aria-label="닫기">✕</button></div>
+    <div class="nw-pan">${["kid", "teen"].map((e) => `<button type="button" data-nwpke="${e}" class="${e === ed ? "on" : ""}">${NW_ED[e]}<small>${e === "kid" ? "매일" : "주 1회"}</small></button>`).join("")}</div>
+    <div class="nw-pkb">${iss.length ? g.map(([ym, arr]) => `<h5>${ym.slice(0, 4)}년 ${+ym.slice(5)}월</h5><div class="nw-pkg">${arr.map(([p, i]) => `<button type="button" data-nwpkat="${ed}:${i}" class="${i === cur ? "on" : ""}">${nwTile(p)}${kk.some((k) => nwStamp(p.id, k.id)) ? `<i class="nw-pkst">도장</i>` : ""}<small>${i === cur ? "지금 보는 호" : nw.cnt[p.id] ? `${nw.cnt[p.id]}집 같이 읽음` : "&nbsp;"}</small></button>`).join("")}</div>`).join("")
+      : `<p class="muted">아직 올라온 ${NW_ED[ed]}이 없어요.</p>`}</div></div></div>`;
 }
 function nwRead() {
   const ed = nw.ed, iss = nwIssues(ed);
@@ -8396,7 +8421,7 @@ function nwRead() {
     : `<div class="nw-empty">아직 올라온 어린이판이 없어요.</div>`);
   const at = Math.min(nw.at[ed] || 0, iss.length - 1), p = iss[at], N = p.topic.news;
   const latest = at === 0, isToday = ed === "kid" ? N.day === localDay() : latest;
-  const pills = `<div class="nw-iss">${iss.slice(0, 30).map((x, i) => `<button type="button" data-nwat="${i}" class="${i === at ? "on" : ""}">${i === 0 ? (ed === "kid" ? (x.topic.news.day === localDay() ? "오늘 · " : "최신 · ") : "이번 주 · ") : ""}제${x.topic.news.no || iss.length - i}호</button>`).join("")}</div>`;
+  const pills = `<div class="nw-cur">${nwTile(p, " sm")}<span class="t"><small>지금 보는 호${latest ? (ed === "kid" ? (isToday ? " · 오늘" : " · 최신") : " · 이번 주") : ""}</small><b>${NW_ED[ed]} 제${N.no || iss.length - at}호</b></span><button type="button" data-nwpick="1">다른 호 ›</button></div>`; // v393
   const f = (p.topic.files || []).find((x) => /\.pdf$/i.test(x.name || x.path));
   const stamped = nwKids().length && nwKids().every((k) => nwStamp(p.id, k.id));
   const homes = nw.cnt[p.id] || 0;
@@ -8413,7 +8438,7 @@ function nwRead() {
   const stories = !reads ? `<p class="muted nw-load">이야기 불러오는 중…</p>` : shown.length ? shown.map((r) => nwStory(r, N)).join("")
     : `<div class="nw-empty nw-dash">아직 이야기가 없어요.<br><b>첫 번째로 식탁 이야기를 남겨 주세요</b> 🟣<br><small>한 꼭지만 읽어도 좋아요</small></div>`;
   const ttl = isToday ? (ed === "kid" ? "오늘 식탁 이야기" : "이번 주 식탁 이야기") : `제${N.no || iss.length - at}호 식탁 이야기`;
-  return pan + pills + card + `<h4 class="nw-hh">${ttl}<small>${homes}집</small></h4>` + flt + stories;
+  return pan + pills + card + `<h4 class="nw-hh">${ttl}<small>${homes}집</small></h4>` + flt + stories + (nw.pick ? nwPick() : "");
 }
 function nwStory(r, N) {
   const ks = r.secs || [], k = ks[0], it = (N.items || []).find((x) => x.k === k); // v353: 고른 꼭지 모두 표시
@@ -8455,15 +8480,18 @@ function nwStampTab() {
   const ym = localDay().slice(0, 7), mon = +ym.slice(5);
   const all = allJournal.filter((j) => j.cat === "news" && j.kid === kid.id).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
   const month = all.filter((j) => String(j.day).startsWith(ym));
+  const ROT = [-12, 8, -6, 10, -9, 5, -3, 12]; // v393: 동그란 도장 — 진하게(이야기 씀) · 연하게(읽기만) · 파랑(중고등판), 작은 점 = 분야
   const tiles = Array.from({ length: NW_GOAL }, (_, i) => { const j = month[i]; if (!j) return `<i><em>${i + 1}</em></i>`;
-    return `<i class="on${j.text ? "" : " lt"}" style="--c:${NW_SEC[j.sec] || "#7A3E73"}">${j.ed === "teen" ? `<span class="j">중</span>` : ""}<em>${i + 1}</em></i>`; }).join("");
+    const no = nw.posts.find((x) => x.id === j.news)?.topic?.news?.no;
+    return `<i class="on${j.text ? "" : " lt"}${j.ed === "teen" ? " tn" : ""}" style="--c:${NW_SEC[j.sec] || "#7A3E73"};--r:${ROT[i % ROT.length]}deg"><b>${j.ed === "teen" ? "중" : ""}${no ? `${no}호` : "신문"}</b><small>${+String(j.day).slice(5, 7)}/${+String(j.day).slice(8)}</small><u></u></i>`; }).join("");
   const days = new Set(month.map((j) => j.day)).size, mins = month.reduce((a, j) => a + (+j.minutes || 0), 0), lines = month.filter((j) => j.text).length;
   const rec = all.slice(-10).reverse();
   return `<div class="nw-kids">${kk.map((k) => `<button type="button" data-nwkid="${k.id}" class="${k.id === kid.id ? "on" : ""}">${esc(NW_ORD[kk.indexOf(k)] || k.nick)}${gradeOf(k) ? ` · ${gradeOf(k)}` : ""}</button>`).join("")}</div>
     <div class="nw-card"><div class="nw-bh"><b>${esc(NW_ORD[kk.indexOf(kid)] || kid.nick)}가 ${mon}월에 모은 신문</b><span>${Math.min(month.length, NW_GOAL)} / ${NW_GOAL}장</span></div>
     <div class="nw-tiles">${tiles}</div>
-    <div class="nw-lg"><span>윗줄 색 = 분야</span><span><i></i>이야기 씀</span><span><i class="lt"></i>안 씀</span><span><b>중</b> 중고등판</span></div>
+    <div class="nw-lg"><span><i class="sd"></i>진한 도장 = 이야기 씀</span><span><i class="sl"></i>연한 도장 = 읽기만</span><span><i class="sb"></i>중고등판</span><span>작은 점 = 분야</span></div>
     <div class="nw-stats"><div><b>${days}일</b><small>읽은 날</small></div><div><b>${mins}분</b><small>읽은 시간</small></div><div><b>${lines}개</b><small>남긴 이야기</small></div></div></div>
+    <div class="nw-bdg">${[["꼬마 기자", 10], ["신문 박사", 20]].map(([t, g]) => `<span class="${month.length >= g ? "got" : ""}">${t} · ${month.length >= g ? "받았어요!" : `${g}개`}</span>`).join("")}</div>
     <h4 class="nw-hh">${esc(NW_ORD[kk.indexOf(kid)] || kid.nick)} 기록</h4>
     <div class="nw-list">${rec.length ? rec.map((j) => `<div class="nw-li rec"><span class="d">${+j.day.slice(5, 7)}/${+j.day.slice(8)}</span><span class="t">${esc(j.what || "신문")}<small>${esc(j.with || "")}${j.text ? ` · <b>“${esc(j.text)}”</b>` : " · 이야기 없음"}</small></span><span class="c">${j.minutes ? `${j.minutes}분` : ""}</span></div>`).join("")
       : `<div class="nw-li muted"><span class="t">아직 도장이 없어요. 「같이 읽기」에서 첫 도장을 찍어 보세요</span></div>`}</div>`;
@@ -8538,9 +8566,15 @@ async function nwPdf(path) {
 $("cnNews").addEventListener("click", async (e) => {
   const t = e.target.closest("button"); if (!t || t.disabled) return;
   const d = t.dataset;
-  if (d.nwtab) { nw.tab = d.nwtab; nwPaint(); return; }
+  if (d.nwtab) { nw.tab = d.nwtab; nw.pick = false; nwPaint(); return; }
   if (d.nwed) { nw.ed = d.nwed; nw.f = ""; nwPaint(); return; }
   if (d.nwat) { nw.at[nw.ed] = +d.nwat; nw.f = ""; nwPaint(); return; }
+  if (d.nwcf !== undefined) { nw.cf = d.nwcf; nwPaint(); return; } // v393: 읽을거리 고르기
+  if (d.nwopen) { const [ed, i] = d.nwopen.split(":"); const op = nwIssues(ed)[+i]; if (op) nwMark("iss", op.id); nw.tab = "read"; nw.ed = ed; nw.at[ed] = +i; nw.f = ""; nwPaint(); $("cnNews").scrollIntoView({ block: "start" }); return; }
+  if (d.nwpick) { nw.pick = true; nw.pke = nw.ed; nwPaint(); return; }
+  if (d.nwpke) { nw.pke = d.nwpke; nwPaint(); return; }
+  if (d.nwpkx) { nw.pick = false; nwPaint(); return; }
+  if (d.nwpkat) { const [ed, i] = d.nwpkat.split(":"); nw.pick = false; nw.ed = ed; nw.at[ed] = +i; nw.f = ""; nwPaint(); return; }
   if (d.nwf !== undefined) { nw.f = d.nwf; nwPaint(); return; }
   if (d.nwkid) { nw.kid = d.nwkid; nwPaint(); return; }
   if (d.nwpost) { nwMark("col", d.nwpost); openPost(d.nwpost); return; }
