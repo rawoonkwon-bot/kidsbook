@@ -4071,3 +4071,59 @@ dialog.av-pop::backdrop { background: rgba(30, 36, 32, .45); }
 /* v395: 코너 신청 링크 아래 안내 글 */
 .cn-lnote { white-space: pre-line; margin: 10px 2px 4px; padding: 12px 14px; background: #fff; border-radius: 14px; font-size: 14.5px; line-height: 1.7; color: var(--ink); }
 #cornerPage .cn-edit { margin-left: auto; font-size: 14px; }
+/* v398: 코너 고치기 — 아이콘·색 고르기 */
+.cne-pick { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 4px; }
+.cne-pick button { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-size: 20px; cursor: pointer; padding: 0; }
+.cne-pick button.on { outline: 2px solid var(--forest); outline-offset: 1px; }
+.cne-sw button { width: 32px; height: 32px; border-radius: 50%; border: 2px solid #fff; }
+.cne-sw button.on { outline: 3px solid var(--ink); }
+/* v398: 코너 신청서 */
+.sar-apply { display: block; width: 100%; margin-top: 8px; padding: 9px 0 2px; border: 0; border-top: 1px dashed #E7D9A8; background: none; color: #8A6200; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.cne-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lb-like { font-size: 13px; color: var(--muted); margin: 4px 0 -4px; }
+.ca-modes { display: flex; flex-wrap: wrap; gap: 6px; }
+.ca-modes button { border: 0; border-radius: 999px; padding: 7px 12px; background: var(--soft); font: inherit; font-size: 13px; cursor: pointer; }
+.ca-modes button.on { background: var(--forest); color: #F3EFE6; font-weight: 700; }
+.ca-mine { background: var(--card); border-radius: 12px; padding: 10px 12px; font-size: 13px; display: grid; gap: 6px; }
+.ca-mi { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ca-mi > span { flex: 1; min-width: 0; }
+.ca-st { font-style: normal; font-size: 12px; font-weight: 700; color: var(--muted); }
+.ca-st.open { color: var(--forest); } .ca-st.no { color: #C2392B; } .ca-st.hold { color: #8A6200; }
+.ca-memo { width: 100%; color: var(--muted); }
+.ca-card { background: var(--card); border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; font-size: 14px; }
+.ca-card.wait { outline: 2px solid #E9D48A; }
+.ca-top { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.ca-md { font-style: normal; font-size: 11px; font-weight: 700; color: #fff; border-radius: 6px; padding: 1px 7px; background: #6F9F97; }
+.ca-md.link { background: #3E6FA8; } .ca-md.special { background: #B5653A; }
+.ca-intro { margin: 6px 0 0; font-weight: 600; } .ca-ex { margin: 4px 0 0; white-space: pre-line; color: var(--ink); }
+.ca-btns { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; }
+/* v398: 날짜별 인증 코너 */
+.cnb { margin: 12px 0 6px; }
+.cnb-sum { font-size: 13px; color: var(--muted); margin: 0 2px 8px; } .cnb-sum b { color: var(--forest); font-size: 15px; }
+.cnb-day { background: var(--card); border-radius: 14px; margin-bottom: 7px; overflow: hidden; }
+.cnb-day.today { outline: 2px solid #C89B3C; }
+.cnb-day.fut { opacity: .6; }
+.cnb-hd { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; background: none; font: inherit; font-size: 15px; text-align: left; cursor: pointer; color: var(--ink); }
+.cnb-t { flex: 1; min-width: 0; } .cnb-hd small { color: var(--muted); font-size: 12px; }
+.cnb-st { width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--soft); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #8A6200; }
+.cnb-st.done { background: var(--forest); color: #fff; font-size: 14px; }
+.cnb-body { padding: 0 12px 12px; display: grid; gap: 8px; }
+.cnb-in { width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px; font: inherit; font-size: 14px; background: #fff; resize: vertical; }
+.cnb-act { display: flex; align-items: center; gap: 8px; }
+.cnb-ph { font-size: 13px; color: var(--forest); font-weight: 700; cursor: pointer; } .cnb-phn { flex: 1; font-size: 12px; color: var(--muted); }
+.cnb-ck { background: var(--bg); border-radius: 12px; padding: 8px 11px; font-size: 14px; }
+.cnb-ck p { margin: 3px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.cnb-who { display: flex; align-items: center; gap: 6px; } .cnb-who small { color: var(--muted); font-size: 12px; flex: 1; }
+.cnb-like, .cnb-x { border: 0; background: none; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; padding: 2px 4px; }
+.cnb-like.on { color: #E0475B; }
+.cnb-img { display: block; max-width: 100%; max-height: 260px; border-radius: 10px; margin-top: 6px; background: var(--soft); }
+.cnb-deld { justify-self: start; font-size: 13px; color: #C2392B; }
+.cnb-add { background: var(--card); border-radius: 14px; padding: 10px 12px; margin-top: 4px; font-size: 14px; }
+.cnb-add summary { font-weight: 700; color: var(--forest); cursor: pointer; }
+.cnb-add textarea { width: 100%; margin: 6px 0; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; font: inherit; font-size: 14px; background: #fff; }
+/* v398: 예전 계정 합치기 상자를 별명 화면 맨 위에 크게 · 홈 카카오 연결 안내 */
+.n-merge.top { margin: 0 0 14px; border: 2px solid #E9C46A; background: #FFF7DD; }
+.n-merge.top b { font-size: 15px; }
+.kk-tip { background: #FFF7DD; border: 1.5px solid #E9C46A; border-radius: 16px; padding: 12px 14px; margin: 0 0 14px; font-size: 14px; line-height: 1.55; display: grid; gap: 6px; }
+.kk-tip > b { font-size: 15px; }
+.kk-btns { display: flex; justify-content: flex-end; gap: 6px; }
