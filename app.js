@@ -8441,7 +8441,8 @@ $("cnBoard").addEventListener("click", async (e) => {
 // v389: 글방쪽지 세 탭 — 고전 빙고 · 같이 하기는 gbx.js 가 그려요
 let cnHead = false;
 const gbDate = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
-const gbMod = () => import("./gbx.js?v389");
+const gbMod = () => import("./gbx.js?v401");
+const gbRpc = (n, a) => sync.sbClient().then((c) => c.rpc(n, a)); // v401: sbClient()는 Promise
 const gbCtx = () => ({ kids: () => kids, activeKid: () => activeKid, setKid: (id) => { if (id && id !== activeKid) setKid(id); }, records: () => records, gradeOf, openRecord });
 function gbTab(t) {
   for (const b of $("cnGbTabs").querySelectorAll("[data-gbtab]")) b.classList.toggle("on", b.dataset.gbtab === t);
@@ -8465,7 +8466,7 @@ function gbwShow(p) { // 선생님 글 아래: 회원은 '이 글 읽고 아이 
   gbwPost = p;
   if (p.user_id && p.user_id === sync.myId()) {
     box.innerHTML = `<p class="gbw-note" style="margin-top:0">아이들 글을 불러오는 중…</p>`;
-    sync.sbClient().rpc("gb_writes_for", { p_post: p.id }).then(({ data, error }) => {
+    gbRpc("gb_writes_for", { p_post: p.id }).then(({ data, error }) => {
       if (error) throw error;
       const L = data || [];
       box.innerHTML = `<b style="color:var(--forest)">✏️ 아이들이 보낸 글 ${L.length}편</b><p class="gbw-note" style="margin-top:4px">'다른 이들도 보기'로 남긴 글이에요</p>${L.map((w) => `<div class="gbw-tw"><div class="gbw-m"><b>${esc(w.kid_name || "아이")}</b>· ${esc(w.nick || "")} · ${gbDate(w.created_at)}</div><p>${esc(w.body)}</p></div>`).join("")}`;
@@ -8474,7 +8475,7 @@ function gbwShow(p) { // 선생님 글 아래: 회원은 '이 글 읽고 아이 
   }
   const done = gbwKids().filter((k) => gbwMine().some((j) => j.kid === k.id && j.gbPost === p.id));
   box.innerHTML = (gbwKids().length ? `<button type="button" class="btn lime gbw-go" id="gbwOpen">✏️ 이 글 읽고 아이 글 쓰기</button><p class="gbw-note">${done.length ? `${done.map((k) => esc(k.nick || "아이")).join(", ")} 글을 남겼어요 ✓ · ` : ""}엄마 생각은 아래 댓글로 남겨 주세요</p>` : "") + `<div id="gbwPv"></div>`;
-  sync.sbClient().rpc("gb_writes_for", { p_post: p.id }).then(({ data, error }) => { // 다른 이들도 보기로 남긴 아이 글
+  gbRpc("gb_writes_for", { p_post: p.id }).then(({ data, error }) => { // 다른 이들도 보기로 남긴 아이 글
     if (error || gbwPost !== p || !$("gbwPv")) return;
     const L = data || []; if (!L.length) return;
     $("gbwPv").innerHTML = `<b class="gbw-pvh">✏️ 아이들 글 ${L.length}편</b>${L.map((w) => `<div class="gbw-tw"><div class="gbw-m"><b>${esc(w.kid_name || "아이")}</b>· ${w.mine ? "우리 집" : esc(w.nick || "")} · ${gbDate(w.created_at)}</div><p>${esc(w.body)}</p></div>`).join("")}`;
@@ -8498,7 +8499,7 @@ async function gbwTeacher() {
   const box = $("cnGbW"), me = sync.myId(), posts = gbwPosts.filter((p) => p.user_id === me && !(Date.parse(p.created_at) > Date.now()));
   box.innerHTML = `<p class="muted" style="padding:20px 0">아이들 글을 불러오는 중…</p>`;
   let got;
-  try { got = await Promise.all(posts.map((p) => sync.sbClient().rpc("gb_writes_for", { p_post: p.id }).then(({ data, error }) => { if (error) throw error; return data || []; }))); }
+  try { got = await Promise.all(posts.map((p) => gbRpc("gb_writes_for", { p_post: p.id }).then(({ data, error }) => { if (error) throw error; return data || []; }))); }
   catch { box.innerHTML = `<p class="muted" style="padding:20px 0">불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>`; return; }
   let seen = 0; try { seen = +localStorage.getItem("gbwTSeen") || 0; } catch {}
   const isNew = (w) => Date.parse(w.created_at) > seen, all = got.flat(), nNew = all.filter(isNew).length;
@@ -8533,7 +8534,7 @@ ${ks.length > 1 ? `<div class="gbw-who"><span>누가 써요?</span><div class="g
   gbwList(); gbwFriends();
 }
 function gbwFriends() { // 아이 글 탭 맨 아래 '친구들 글' — 다른 집이 '다른 이들도 보기'로 남긴 글
-  sync.sbClient().rpc("gb_writes_recent").then(({ data, error }) => {
+  gbRpc("gb_writes_recent").then(({ data, error }) => {
     const box = $("gbwFr"); if (error || !box) return;
     const L = (data || []).filter((w) => !w.mine); if (!L.length) { box.innerHTML = ""; return; }
     box.innerHTML = `<h3 class="gbw-h">친구들 글</h3>${L.map((w) => `<div class="gbw-it"><div class="gbw-m"><b>${esc(w.kid_name || "아이")}</b>· ${esc(w.nick || "")} · ${gbDate(w.created_at)}</div><div class="gbw-t">「${esc(w.post_title || "")}」을 읽고</div><p>${esc(w.body)}</p>${String(w.body).length > 90 ? `<span class="gbw-more">펼치기</span>` : ""}</div>`).join("")}`;
@@ -8561,11 +8562,11 @@ $("cnGbW").addEventListener("click", async (e) => {
   if (!body) { toast("글을 적어 주세요", 2500); return; }
   b.disabled = true;
   if (gbwPub) {
-    const { error } = await sync.sbClient().from("gb_writes").insert({ user_id: sync.myId(), post_id: p.id, kid: k.id, kid_name: String(k.nick || "아이").slice(0, 20), body });
+    const { error } = await (await sync.sbClient()).from("gb_writes").insert({ user_id: sync.myId(), post_id: p.id, kid: k.id, kid_name: String(k.nick || "아이").slice(0, 20), body });
     if (error) { b.disabled = false; toast("보내지 못했어요. 인터넷 연결을 확인해 주세요", 3000); return; }
   }
   { const d = localDay(); // 홈 독후감 책장 '다른 글' 탭에도 (책장은 늘 우리 집만 봐요)
-    const { error } = await sync.sbClient().from("essay_books").insert({ user_id: sync.myId(), kind: "other", kid: k.id, title: `「${p.title}」을 읽고`.slice(0, 200), ym: d.slice(0, 7), grp: "글방쪽지", cat: "글방쪽지", pieces: [{ k: "kid", l: "글", x: body }] });
+    const { error } = await (await sync.sbClient()).from("essay_books").insert({ user_id: sync.myId(), kind: "other", kid: k.id, title: `「${p.title}」을 읽고`.slice(0, 200), ym: d.slice(0, 7), grp: "글방쪽지", cat: "글방쪽지", pieces: [{ k: "kid", l: "글", x: body }] });
     if (error) toast("독후감 책장에는 못 넣었어요 · 포트폴리오에는 남아요", 3000); else import("./essay.js?v373").then((m) => m.esStale?.()).catch(() => {}); }
   gbwEnsureCat();
   allJournal.push({ id: uid(), day: localDay(), cat: "gb", kid: k.id, gbPost: p.id, gbTitle: p.title, gbBody: body, gbPub: gbwPub, text: `「${p.title}」 글방쪽지를 읽고\n\n${body}` });

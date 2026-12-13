@@ -17,7 +17,7 @@ const BOOK = {}; for (const c of Object.keys(COURSES)) { BOOK[c] = new Map(pool(
 const ago = (t) => { const s = (Date.now() - Date.parse(t)) / 1000; if (s < 60) return "방금"; if (s < 3600) return `${Math.floor(s / 60)}분 전`; if (s < 86400) return `${Math.floor(s / 3600)}시간 전`; if (s < 172800) return "어제"; const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
 
 let ctx = null, root = null, mine = [], loaded = false, fr = null, frAt = 0, frOpen = false, prevLines = -1, prevKey = "", busy = false;
-const db = () => sbClient();
+let cl = null; const db = () => cl; // v401: sbClient()는 Promise — 들어올 때 한 번 받아 둬요
 
 function css() {
   if (document.getElementById("gbxCss")) return;
@@ -331,6 +331,7 @@ async function onVis(e) {
 // ---------- 밖에서 부르는 것 ----------
 export async function gbPane(el, c) {
   ctx = c; css();
+  try { cl = cl || await sbClient(); } catch {}
   if (root !== el) { root = el; el.classList.add("gbx"); el.addEventListener("click", onRoot); el.addEventListener("change", onVis); }
   if (!myId()) { el.innerHTML = `<p class="gbx-msg">로그인하면 고전 빙고에 함께할 수 있어요.</p>`; return; }
   el.innerHTML = `<p class="gbx-msg">불러오는 중…</p>`;
@@ -342,12 +343,14 @@ export async function gbPane(el, c) {
 // 고전 빙고 탭 빨간 점: 다른 집 새 소식이 마지막으로 본 뒤에 생겼으면
 export async function gbDot(c) {
   ctx = ctx || c;
+  try { cl = cl || await sbClient(); } catch { return false; }
   try { const f = await loadFriends(); const top = (f.feed || []).find((e) => !e.mine); return !!top && Date.parse(top.created_at) > Date.parse(LS.get("gbxSeen", "1970-01-01")); } catch { return false; }
 }
 // 기록 화면을 닫고 돌아오면 판을 다시 그려서 책장 완독을 도장으로
 export async function gbRefresh() { if (root?.isConnected && root.querySelector(".gbx-board")) await paintBingo(); }
 export function gbReset() { mine = []; loaded = false; fr = null; course = ""; prevKey = ""; }
 export async function gbAdminStats() {
+  cl = cl || await sbClient();
   const { data, error } = await db().rpc("admin_gb_stats"); if (error) throw error;
   const s = data || {};
   return `<details class="cn-st"><summary><b>고전 빙고</b> <small>아이 ${s.kids || 0}명 · 집 ${s.fams || 0} · 판 ${s.boards || 0} · 도장 ${s.stamps || 0} · 빙고 ${s.lines || 0}줄 · 완주 ${s.done || 0}</small></summary><p class="aw-h">코스별 판: 초저 ${s.by?.low || 0} · 초고 ${s.by?.high || 0} · 중등 ${s.by?.mid || 0} · 공개 판 ${s.pub || 0} · 최근 7일 도장 ${s.week || 0}</p></details>`;
