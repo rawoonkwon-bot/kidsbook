@@ -8684,14 +8684,15 @@ function nwTabs() {
   const today = nwIssues("kid")[0];
   // v357: 오늘 신문을 아직 다 안 읽었거나(아이별 도장), 마지막으로 본 뒤 다른 집 이야기가 늘었으면 빨간 점
   // v360: 새 신문은 같이 읽기 탭을 한 번 열면 꺼지고, 그 뒤 다른 집 이야기가 늘면 다시 떠요 (도장과는 상관없음)
-  const readDot = !!today && nw.tab !== "read" && ((today.topic.news.day === localDay() && !nwSeen("iss").includes(today.id))
-    || (nwSeen("iss").includes(today.id) && (nw.cnt[today.id] || 0) > nwHomesSeen(today.id)));
+  // v405: 탭 빨간 점은 'rdt'(같이 읽기 탭을 연 호)로 — 읽을거리 NEW('iss', 카드를 누른 호)와 따로
+  const readDot = !!today && nw.tab !== "read" && ((today.topic.news.day === localDay() && !nwSeen("rdt").includes(today.id))
+    || (nwSeen("rdt").includes(today.id) && (nw.cnt[today.id] || 0) > nwHomesSeen(today.id)));
   return `<div class="nw-tabs" role="tablist">${[["col", "읽을거리", colDot], ["read", "같이 읽기", readDot], ["stamp", "우리 집 도장", false]]
     .map(([k, t, d]) => `<button type="button" role="tab" data-nwtab="${k}" class="${nw.tab === k ? "on" : ""}${d ? " dot" : ""}" aria-selected="${nw.tab === k}"><span>${t}</span></button>`).join("")}</div>`;
 }
 function nwPaint() {
   const box = $("cnNews");
-  if (nw.tab === "read") { const t = nwIssues("kid")[0]; if (t) { nwMark("iss", t.id); if (nw.cnt[t.id] != null) nwHomesMark(t.id, nw.cnt[t.id]); } }
+  if (nw.tab === "read") { const t = nwIssues("kid")[0]; if (t) { nwMark("rdt", t.id); if (nw.cnt[t.id] != null) nwHomesMark(t.id, nw.cnt[t.id]); } } // v405: 같이 읽기 탭을 열어도 읽을거리 NEW는 그대로
   const body = nw.tab === "read" ? nwRead() : nw.tab === "stamp" ? nwStampTab() : nwColTab();
   const sch = (nw.sch || []).length ? `<div class="nw-sch"><b>⏰ 예약한 글 ${nw.sch.length}개</b> <small>나와 관리자만 보여요</small>${nw.sch.slice().reverse().map((p) => `<button type="button" class="nw-li" data-nwpost="${p.id}">${nwSchTag(p)}<span class="t">${esc(p.title)}</span></button>`).join("")}</div>` : "";
   box.innerHTML = sch + nwTabs() + body;
