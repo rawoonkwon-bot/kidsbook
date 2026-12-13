@@ -63,11 +63,13 @@
       </div>
 
       <!-- 바나나 사랑방 (엄마 선생님 코너 · 함께 미션) -->
+      <div class="kk-tip" id="kkTip" hidden><b>💬 카카오로도 들어오고 싶다면</b><span>이메일로 가입하셨네요. 카카오로 들어오려면 먼저 이 계정에 <b>연결</b>해 주세요. 연결 없이 카카오를 누르면 빈 새 계정이 생겨요.</span><div class="kk-btns"><button type="button" class="btn ghost" id="kkTipNo">괜찮아요</button><button type="button" class="btn dark" id="kkTipGo">카카오 연결하기</button></div></div>
       <div class="sar" id="sarWrap">
         <div class="sar-h"><b>바나나 사랑방</b><small>엄마 선생님 코너 · 함께 미션</small></div>
         <div class="sar-rows">
           <button type="button" class="sar-row" data-sar="mission" hidden><span class="sar-ic" aria-hidden="true">🤝</span><span class="sar-t">함께하기 미션</span><span class="sar-soon">곧 열려요</span></button>
         </div>
+        <button type="button" class="sar-apply" id="sarApply" hidden>✋ 코너 열고 싶어요</button>
       </div>
 
       <button type="button" class="lp-row lists-home" id="listsOpen"><span class="lp-tx"><b>바나나책방 서랍 <span class="new-pill" id="listsDot" hidden aria-label="새 목록">N</span></b><small>추천 목록 · 다음에 읽을 책 · 연산 학습지 뽑기</small></span><span class="lh-bs" aria-hidden="true"><span class="lh-b"><svg viewBox="0 0 30 30" width="24" height="24" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#2F7A45"/><text x="15" y="19.7" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="sans-serif">교</text></svg></span><span class="lh-b"><svg viewBox="0 0 30 20" width="26" height="17" aria-hidden="true"><rect width="30" height="20" rx="5" fill="#1F3A6E"/><text x="15" y="14.2" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff" font-family="sans-serif" letter-spacing=".3">SNU</text></svg></span><span class="lh-b"><svg viewBox="0 0 20 20" width="24" height="24" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#2F3D7A"/><path d="M10 4.3l1.75 3.6 3.95.55-2.87 2.75.7 3.9L10 13.25 6.47 15.1l.7-3.9L4.3 8.45l3.95-.55z" fill="#fff"/></svg></span><span class="lh-b"><svg viewBox="0 0 30 30" width="24" height="24" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#C9962A"/><text x="15" y="19.7" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="sans-serif">고</text></svg></span></span><span class="lp-go" aria-hidden="true">›</span></button>
@@ -1297,6 +1299,7 @@
   <dialog id="nickDialog">
     <form method="dialog" class="sheet">
       <h3 id="nTitle">엄마 별명을 정해 주세요</h3>
+      <button type="button" class="n-merge top" id="nMerge" hidden><span class="ic" aria-hidden="true">🔗</span><span><b>예전에 이메일로 가입하셨나요?</b><small>카카오와 다른 메일로 가입했다면 새 계정이 생겨요.<br>예전 계정과 합치면 기록이 그대로 있어요.</small></span><span class="go">합치기 ›</span></button>
       <p class="k-help">게시판에 글을 쓰면 이 별명이 작성자로 보여요. 한글·영어·숫자 2~12자, 띄어쓰기 없이 (예: zooisfun)</p>
       <input id="nIn" class="sub-input" maxlength="12" autocomplete="off" autocapitalize="off" placeholder="별명" />
       <p class="err" id="nErr"></p>
@@ -1318,7 +1321,6 @@
         <button class="btn ghost" value="cancel" id="nCancel" formnovalidate>취소</button>
         <button type="button" class="btn dark" id="nSave">저장</button>
       </div>
-      <button type="button" class="n-merge" id="nMerge" hidden><span class="ic" aria-hidden="true">🔗</span><span><b>예전에 이메일로 가입하셨나요?</b><small>카카오와 다른 메일로 가입했다면 새 계정이 생겨요.<br>예전 계정과 합치면 기록이 그대로 있어요.</small></span><span class="go">합치기 ›</span></button>
     </form>
   </dialog>
 
@@ -1656,6 +1658,8 @@
       <div class="adm-ws adm-menu" id="admDl"></div>
       </details>
       <div class="adm-arq adm-ws" id="admWs" hidden></div>
+      <h3 class="adm-h">코너 신청 <small id="admCaSum">회원이 열고 싶은 코너</small></h3>
+      <div class="adm-ws" id="admCnApps"><p class="muted">불러오는 중…</p></div>
       <h3 class="adm-h">코너 관리 <small>사랑방 코너 만들기 · 고치기</small></h3>
       <div class="adm-ws adm-cnm" id="admCnMng"></div>
       <h3 class="adm-h">코너 통계 <small>최근 30일 · 코너에 들어온 회원</small></h3>
@@ -1687,11 +1691,28 @@
       <p class="cn-intro" id="cnIntro" hidden></p>
       <a class="btn lime cn-apply" id="cnLink" target="_blank" rel="noopener noreferrer" hidden></a>
       <div class="cn-lnote" id="cnLinkNote" hidden></div>
+      <div class="cnb" id="cnBoard" hidden></div>
       <div id="cnNews" hidden></div>
       <ul class="post-list pv-list" id="cnList"></ul>
       <button type="button" class="btn lime cn-write" id="cnWrite" hidden>✏️ 새 코너 글 쓰기</button>
       <button type="button" class="btn ghost" id="cnGuide"></button>
     </div>
+  </dialog>
+  <dialog id="caDialog" class="nw-sheet cne-sheet">
+    <form method="dialog" class="nw-sh cne">
+      <div class="nw-grab"></div>
+      <h3>✋ 코너 열고 싶어요</h3>
+      <p class="cne-help">대장님께 보내는 신청서예요. 코너는 시작하기 15일 전부터 1주일 전까지 신청할 수 있어요.</p>
+      <div id="caMine"></div>
+      <label>코너 이름<input id="caName" maxlength="30" placeholder="예: 사피엔스 같이 읽기" /></label>
+      <label>한 줄 소개 (회원들에게 보여요)<input id="caIntro" maxlength="100" placeholder="예: 하루 한 장씩, 엄마들과 같이 읽어요" /></label>
+      <label>대장님께 설명 (어떤 코너인지 · 회원에겐 안 보여요)<textarea id="caExplain" rows="4" maxlength="1000" placeholder="누구와, 무엇을, 어떻게 하고 싶은지 적어 주세요"></textarea></label>
+      <div class="cne-2"><label>시작 날짜<input id="caStart" type="date" /></label><label>끝 날짜<input id="caEnd" type="date" /></label></div>
+      <div class="lb-like">진행 방식</div>
+      <div class="ca-modes" id="caModes"><button type="button" data-m="link">신청 링크로</button><button type="button" data-m="checkin" class="on">날짜별 인증</button><button type="button" data-m="special">특별한 코너 (대장님과 상의)</button></div>
+      <label>대상<input id="caTarget" maxlength="50" placeholder="예: 엄마들 · 초4~6" /></label>
+      <div class="cne-btns"><button type="button" class="btn ghost" id="caCancel">취소</button><button type="button" class="btn dark" id="caSend">신청하기</button></div>
+    </form>
   </dialog>
   <dialog id="cnEdit" class="nw-sheet cne-sheet">
     <form method="dialog" class="nw-sh cne">
@@ -1699,6 +1720,9 @@
       <h3 id="cneTitle">새 코너 만들기</h3>
       <label class="cne-adm">코너 이름<input id="cneName" maxlength="30" placeholder="예: 테트리스 몰입데이" /></label>
       <div class="cne-3 cne-adm"><label>아이콘<input id="cneIcon" maxlength="8" placeholder="🧩" /></label><label>색<input id="cneColor" type="color" value="#7A5A2F" /></label><label>순서<input id="cneSort" type="number" inputmode="numeric" /></label></div>
+      <div class="cne-pick cne-adm" id="cneIcons" aria-label="아이콘 고르기"></div>
+      <div class="cne-pick cne-sw cne-adm" id="cneSw" aria-label="색 고르기"></div>
+      <label class="cne-adm">진행 방식<select id="cneMode"><option value="link">신청 링크 · 글</option><option value="checkin">날짜별 인증</option><option value="special">특별한 코너</option></select></label>
       <label>줄 오른쪽 작은 글씨<input id="cneNote" maxlength="30" placeholder="예: 신청 받는 중" /></label>
       <label>코너 안내 (코너에 들어가면 맨 위에)<textarea id="cneIntro" rows="2" maxlength="300" placeholder="예: 한 달에 한 번, 아이들과 테트리스처럼 몰입해서 공부하는 날이에요"></textarea></label>
       <label>신청 링크 (https:// 로 시작)<input id="cneLink" type="url" inputmode="url" placeholder="https://..." /></label>
