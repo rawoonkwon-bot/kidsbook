@@ -8273,6 +8273,8 @@ async function openCorner(cn) {
   $("cnGuide").textContent = cn === "gb" ? "글방쪽지 · 고전 탐험대 안내 보기 ›" : "신문 코너 의견 글 보기 ›"; $("cnGuide").hidden = !old;
   const lk = !old && /^https:\/\/\S+$/.test(info?.link || "") ? info.link : ""; // v356: 새 코너 신청 링크 (안내 바로 아래, 새 창)
   $("cnLink").hidden = !lk; if (lk) { $("cnLink").href = lk; $("cnLink").textContent = `📝 ${info.link_label || "신청하기"} ›`; }
+  $("cnEditBtn").hidden = !head || old; // v395: 코너장·관리자는 코너 화면에서 안내·링크 고치기
+  $("cnLinkNote").textContent = !old ? info?.link_note || "" : ""; $("cnLinkNote").hidden = !$("cnLinkNote").textContent; // v395: 링크 아래 안내 글
   if (!$("cornerPage").open) $("cornerPage").showModal();
   return true;
 }
@@ -8303,12 +8305,14 @@ function paintAdmCnMng() {
   box.innerHTML = sync.cornersAll().map((x) => `<button type="button" class="cnm-row" data-cne="${esc(x.key)}"><span class="cnm-ic" style="background:${cnColor(x.key)}">${esc(x.icon || "📌")}</span><span class="cnm-t"><b>${esc(x.name)}${x.hidden ? " <em>숨김</em>" : ""}</b><small>순서 ${x.sort} · 코너장 ${esc(hd(x.key).join(", ") || "없음")}${x.link ? " · 신청 링크 있음" : ""}</small></span><span class="cnm-go">고치기 ›</span></button>`).join("")
     + `<button type="button" class="btn ghost cnm-add" data-cne="">＋ 새 코너 만들기</button>`;
 }
-function openCnEdit(k) {
-  cneKey = k; const x = k ? sync.cornerInfo(k) : null;
-  $("cneTitle").textContent = x ? "코너 고치기" : "새 코너 만들기";
+let cneHead = false; // v395: 코너장은 자기 코너 안내·링크만 고쳐요 (이름·순서·숨기기는 관리자)
+function openCnEdit(k, head = false) {
+  cneKey = k; cneHead = head && !sync.amAdmin(); const x = k ? sync.cornerInfo(k) : null;
+  document.querySelectorAll("#cnEdit .cne-adm").forEach((el) => { el.hidden = cneHead; });
+  $("cneTitle").textContent = cneHead ? "코너 안내 고치기" : x ? "코너 고치기" : "새 코너 만들기";
   $("cneName").value = x?.name || ""; $("cneIcon").value = x?.icon || ""; $("cneColor").value = x?.color || "#7A5A2F";
   $("cneSort").value = x ? x.sort : Math.max(0, ...sync.cornersAll().map((y) => y.sort || 0)) + 1;
-  $("cneNote").value = x?.note || ""; $("cneIntro").value = x?.intro || ""; $("cneLink").value = x?.link || ""; $("cneLinkLabel").value = x?.link_label || "";
+  $("cneNote").value = x?.note || ""; $("cneIntro").value = x?.intro || ""; $("cneLink").value = x?.link || ""; $("cneLinkLabel").value = x?.link_label || ""; $("cneLinkNote").value = x?.link_note || "";
   $("cneHidden").checked = !!x?.hidden; $("cneOld").hidden = !(k === "gb" || k === "news");
   $("cnEdit").showModal();
 }
@@ -8316,15 +8320,21 @@ $("admCnMng").addEventListener("click", (e) => { const b = e.target.closest("[da
 $("cneCancel").addEventListener("click", () => $("cnEdit").close());
 $("cneSave").addEventListener("click", async () => {
   const name = $("cneName").value.trim(), link = $("cneLink").value.trim();
-  if (!name) { toast("코너 이름을 적어 주세요"); $("cneName").focus(); return; }
+  if (!name && !cneHead) { toast("코너 이름을 적어 주세요"); $("cneName").focus(); return; }
   if (link && !/^https:\/\/\S+$/.test(link)) { toast("링크는 https:// 로 시작하는 주소만 돼요"); $("cneLink").focus(); return; }
   const o = { key: cneKey, name, icon: $("cneIcon").value.trim(), color: $("cneColor").value, sort: parseInt($("cneSort").value, 10) || 10,
-    note: $("cneNote").value.trim(), intro: $("cneIntro").value.trim(), link, link_label: $("cneLinkLabel").value.trim(), hidden: $("cneHidden").checked };
+    note: $("cneNote").value.trim(), intro: $("cneIntro").value.trim(), link, link_label: $("cneLinkLabel").value.trim(), link_note: $("cneLinkNote").value.trim(), hidden: $("cneHidden").checked };
   $("cneSave").disabled = true;
-  try { await sync.adminCornerSave(o); await sync.loadCorners(); $("cnEdit").close(); toast(cneKey ? "코너를 고쳤어요" : "새 코너를 만들었어요"); paintAdmCnMng(); paintSarRows(); sarDots(true); }
+  try {
+    if (cneHead) await sync.cornerHeadSave({ key: cneKey, note: o.note, intro: o.intro, link: o.link, link_label: o.link_label, link_note: o.link_note });
+    else await sync.adminCornerSave(o);
+    await sync.loadCorners(); $("cnEdit").close(); toast(cneKey ? "코너를 고쳤어요" : "새 코너를 만들었어요"); paintAdmCnMng(); paintSarRows(); sarDots(true);
+    if ($("cornerPage").open && cnNow === cneKey) openCorner(cnNow);
+  }
   catch { toast("저장하지 못했어요"); } finally { $("cneSave").disabled = false; }
 });
 $("cnClose").addEventListener("click", () => $("cornerPage").close());
+$("cnEditBtn").addEventListener("click", () => openCnEdit(cnNow, true));
 $("cnList").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) openPost(b.dataset.id); });
 $("cnWrite").addEventListener("click", () => { wCornerPre = cnNow; openWrite(); });
 $("cnGuide").addEventListener("click", () => { if (cnNow === "gb") location.href = "/gb.html"; else openPost(CN_OP.news); });
@@ -9437,7 +9447,8 @@ function paintSarRows() {
   const ms = box.querySelector('[data-sar="mission"]');
   box.querySelectorAll(".sar-row:not([data-sar=\"mission\"])").forEach((r) => r.remove());
   for (const x of sarList()) {
-    box.insertBefore(Object.assign(document.createElement("div"), { innerHTML: `<button type="button" class="sar-row${x.hidden ? " is-prep" : ""}" data-sar="${esc(x.key)}"><span class="sar-ic" aria-hidden="true">${x.key === "gb" ? GB_LOGO : esc(x.icon || "📌")}</span><span class="sar-t">${esc(x.name)}</span><span class="sar-soon">${x.hidden ? "준비 중 · 회원에겐 안 보여요" : esc(x.note || "")}</span></button>` }).firstChild, ms);
+    const rec = !x.hidden && x.key !== "gb" && x.key !== "news" && /^https:\/\//.test(x.link || "") && x.note; // v395: 신청 받는 새 코너는 다른 코너 새 글처럼 분홍 줄 + NEW
+    box.insertBefore(Object.assign(document.createElement("div"), { innerHTML: `<button type="button" class="sar-row${x.hidden ? " is-prep" : rec ? " is-new" : ""}" data-sar="${esc(x.key)}"><span class="sar-ic" aria-hidden="true">${x.key === "gb" ? GB_LOGO : esc(x.icon || "📌")}</span><span class="sar-t">${esc(x.name)}</span><span class="sar-soon">${x.hidden ? "준비 중 · 회원에겐 안 보여요" : rec ? `NEW · ${esc(x.note)}` : esc(x.note || "")}</span></button>` }).firstChild, ms);
   }
 }
 paintSarRows();
