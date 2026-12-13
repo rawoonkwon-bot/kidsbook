@@ -5100,6 +5100,7 @@ function paintPost() {
   fillPhotoRows($("pBody"));
   $("pFiles").innerHTML = (p.topic?.files || []).map((f, i) => `<li><button type="button" class="file-dl" data-i="${i}">${ico("download")}<b>${esc(f.name)}</b><small>${fmtSize(f.size)}</small></button></li>`).join("");
   $("pRx").hidden = false;
+  gbwShow(p); // v389: 글방쪽지 글 — 아이 글 써 보기
   paintRx($("pLike"), $("pCmtGo"), p.nLikes, p.liked, p.comments.length, mine);
   if ($("pWho").dataset.id !== p.id || !mine) { $("pWho").hidden = true; $("pWho").dataset.id = p.id; }
   paintScrap($("pScrap"), $("pSWho"), "post", p);
@@ -8288,10 +8289,17 @@ async function openCorner(cn) {
   $("cnIntro").textContent = old ? "" : info?.intro || ""; $("cnIntro").hidden = !$("cnIntro").textContent;
   $("cnNews").hidden = cn !== "news"; $("cnList").hidden = cn === "news"; $("cornerPage").classList.toggle("is-news", cn === "news"); // v352: 신문 코너는 세 탭
   if (cn === "news") nwOpen(list);
-  $("cnList").innerHTML = list.length ? list.map((p, i) => `<li>${cnRow(p, list.length - i, `data-id="${p.id}"`, cnFresh(p))}</li>`).join("")
+  $("cornerPage").classList.toggle("is-gb", cn === "gb"); $("cnGbTabs").hidden = cn !== "gb"; $("cnGb").hidden = true; $("cnGbW").hidden = true;
+  if (cn === "gb") gbwPosts = list;
+  if (cn === "gb") requestAnimationFrame(() => { const ths = [...$("cnList").querySelectorAll("[data-ph]")]; if (ths.length) sync.thumbUrls(ths.map((x) => x.dataset.ph)).then((u) => ths.forEach((x, k) => { if (u[k]) x.innerHTML = `<img src="${esc(u[k])}" alt="" loading="lazy">`; })).catch(() => {}); }); // v389: 글방쪽지 · 고전 빙고(아래에 같이 하기) · 아이 글 세 탭 (열면 늘 글방쪽지)
+  if (cn === "gb") gbTab("note");
+  $("cnList").innerHTML = cn === "gb" && list.length ? list.map((p, i) => { const fut = Date.parse(p.created_at) > Date.now(), nw = !fut && Date.now() - Date.parse(p.created_at) < CN_DOT_KEEP; // v389: 글방쪽지는 카드 — 첫 사진(없으면 강변글방 로고) · 글 첫 두 줄
+      return `<li><button type="button" class="pl-row gb-card" data-id="${p.id}">${p.photos?.[0] ? `<span class="gbc-th" data-ph="${esc(p.photos[0])}"></span>` : `<span class="gbc-th logo">${GB_LOGO}</span>`}<span class="gbc-tx"><span class="gbc-tag"><i>글방쪽지 ${list.length - i}편</i>${nw ? `<b>NEW</b>` : ""}${fut ? `<b class="sch">예약</b>` : ""}</span><span class="gbc-t">${nwSchTag(p)}${esc(p.title)}</span><span class="gbc-p">${esc(snBodyTx(p).slice(0, 140))}</span><span class="gbc-m">${esc(p.nick)} · ${gbDate(p.created_at)} · 💬 ${p.nComments || 0}</span></span></button></li>`; }).join("")
+    : list.length ? list.map((p, i) => `<li>${cnRow(p, list.length - i, `data-id="${p.id}"`, cnFresh(p))}</li>`).join("")
     : `<li class="muted">아직 코너 글이 없어요.${head ? " 첫 글을 올려 보세요!" : ""}</li>`;
   $("cnWrite").hidden = !head;
-  $("cnGuide").textContent = cn === "gb" ? "글방쪽지 · 고전 탐험대 안내 보기 ›" : "신문 코너 의견 글 보기 ›"; $("cnGuide").hidden = !old;
+  $("cnGuide").textContent = "신문 코너 의견 글 보기 ›"; $("cnGuide").hidden = cn !== "news"; // v389: 글방쪽지 안내 보기는 뺐어요
+  cnHead = head;
   const lk = !old && /^https:\/\/\S+$/.test(info?.link || "") ? info.link : ""; // v356: 새 코너 신청 링크 (안내 바로 아래, 새 창)
   $("cnLink").hidden = !lk; if (lk) { $("cnLink").href = lk; $("cnLink").textContent = `📝 ${info.link_label || "신청하기"} ›`; }
   $("cnEditBtn").hidden = !head || old; // v395: 코너장·관리자는 코너 화면에서 안내·링크 고치기
@@ -8430,6 +8438,143 @@ $("cnBoard").addEventListener("click", async (e) => {
     try { await sync.cornerDaysAdd(rows.map((r) => ({ ...r, corner: cnb.k }))); toast(`일정 ${rows.length}개를 넣었어요`); await cnbLoad(cnb.k, cnb.head); } catch { toast("넣지 못했어요"); }
   }
 });
+// v389: 글방쪽지 세 탭 — 고전 빙고 · 같이 하기는 gbx.js 가 그려요
+let cnHead = false;
+const gbDate = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
+const gbMod = () => import("./gbx.js?v389");
+const gbCtx = () => ({ kids: () => kids, activeKid: () => activeKid, setKid: (id) => { if (id && id !== activeKid) setKid(id); }, records: () => records, gradeOf, openRecord });
+function gbTab(t) {
+  for (const b of $("cnGbTabs").querySelectorAll("[data-gbtab]")) b.classList.toggle("on", b.dataset.gbtab === t);
+  $("cnList").hidden = t !== "note"; $("cnWrite").hidden = t !== "note" || !cnHead; $("cnGb").hidden = t !== "bingo"; $("cnGbW").hidden = t !== "write";
+  if (t === "write") { $("cornerPage").scrollTop = 0; gbwPaint(); return; }
+  if (t === "bingo") $("cnGbTabs").querySelector('[data-gbtab="bingo"]').classList.remove("dot");
+  if (t === "bingo") { $("cornerPage").scrollTop = 0; gbMod().then((m) => m.gbPane($("cnGb"), gbCtx())).catch(() => { $("cnGb").innerHTML = `<p class="muted" style="padding:20px 0">불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>`; }); }
+  else if (sync.myId()) gbMod().then((m) => m.gbDot(gbCtx())).then((d) => { $("cnGbTabs").querySelector('[data-gbtab="bingo"]').classList.toggle("dot", !!d); }).catch(() => {});
+}
+$("cnGbTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-gbtab]"); if (b) gbTab(b.dataset.gbtab); });
+$("recordPage").addEventListener("close", () => { if ($("cornerPage").open && !$("cnGb").hidden) gbMod().then((m) => m.gbRefresh()).catch(() => {}); });
+// v389: 글방쪽지 '아이 글' 탭 — 선생님 글을 읽고 아이가 쓴 글을 아이 포트폴리오 '글방' 칸(메모처럼)에 남겨요
+// 볼 사람: 나만 보기(포트폴리오에만) · 다른 이들도 보기(gb_writes에도 — 로그인한 회원 누구나 읽어요). 엄마 글은 그냥 댓글
+let gbwPost = null, gbwPosts = [], gbwSel = "", gbwKid = "", gbwPub = false, gbwFlt = "all";
+const gbwKids = () => kids.filter((k) => !k.adult);
+const gbwMine = () => allJournal.filter((j) => j.cat === "gb" && j.gbPost && gbwKids().some((k) => k.id === j.kid));
+function gbwShow(p) { // 선생님 글 아래: 회원은 '이 글 읽고 아이 글 쓰기' · 그 글을 쓴 선생님은 아이들 글 읽기
+  const box = $("pGbW");
+  const on = p.topic?.corner === "gb" && !!sync.myId() && !PEEK;
+  box.hidden = !on; if (!on) return;
+  gbwPost = p;
+  if (p.user_id && p.user_id === sync.myId()) {
+    box.innerHTML = `<p class="gbw-note" style="margin-top:0">아이들 글을 불러오는 중…</p>`;
+    sync.sbClient().rpc("gb_writes_for", { p_post: p.id }).then(({ data, error }) => {
+      if (error) throw error;
+      const L = data || [];
+      box.innerHTML = `<b style="color:var(--forest)">✏️ 아이들이 보낸 글 ${L.length}편</b><p class="gbw-note" style="margin-top:4px">'다른 이들도 보기'로 남긴 글이에요</p>${L.map((w) => `<div class="gbw-tw"><div class="gbw-m"><b>${esc(w.kid_name || "아이")}</b>· ${esc(w.nick || "")} · ${gbDate(w.created_at)}</div><p>${esc(w.body)}</p></div>`).join("")}`;
+    }).catch(() => { box.innerHTML = `<p class="gbw-note" style="margin-top:0">아이들 글을 불러오지 못했어요</p>`; });
+    return;
+  }
+  const done = gbwKids().filter((k) => gbwMine().some((j) => j.kid === k.id && j.gbPost === p.id));
+  box.innerHTML = (gbwKids().length ? `<button type="button" class="btn lime gbw-go" id="gbwOpen">✏️ 이 글 읽고 아이 글 쓰기</button><p class="gbw-note">${done.length ? `${done.map((k) => esc(k.nick || "아이")).join(", ")} 글을 남겼어요 ✓ · ` : ""}엄마 생각은 아래 댓글로 남겨 주세요</p>` : "") + `<div id="gbwPv"></div>`;
+  sync.sbClient().rpc("gb_writes_for", { p_post: p.id }).then(({ data, error }) => { // 다른 이들도 보기로 남긴 아이 글
+    if (error || gbwPost !== p || !$("gbwPv")) return;
+    const L = data || []; if (!L.length) return;
+    $("gbwPv").innerHTML = `<b class="gbw-pvh">✏️ 아이들 글 ${L.length}편</b>${L.map((w) => `<div class="gbw-tw"><div class="gbw-m"><b>${esc(w.kid_name || "아이")}</b>· ${w.mine ? "우리 집" : esc(w.nick || "")} · ${gbDate(w.created_at)}</div><p>${esc(w.body)}</p></div>`).join("")}`;
+  }).catch(() => {});
+}
+$("pGbW").addEventListener("click", async (e) => {
+  if (!e.target.closest("#gbwOpen") || !gbwPost) return;
+  const id = gbwPost.id; $("postView").close();
+  if (!$("cornerPage").open) { if (!(await openCorner("gb"))) return; }
+  gbwSel = id; gbTab("write");
+});
+function gbwEnsureCat() { // 처음 쓸 때 포트폴리오에 '글방' 칸을 만들어 둬요 (신문 칸처럼, 메모 앞)
+  if (catList.some((c) => c.key === "gb")) return;
+  const at = catList.findIndex((c) => c.kind === "note");
+  catList.splice(at < 0 ? catList.length : at, 0, { key: "gb", icon: "pencil", name: "글방", kind: "note" });
+  saveCats(); refreshCats();
+}
+// 선생님(글방쪽지 글을 쓴 계정)이 아이 글 탭을 열면: 받은 아이 글을 선생님 글마다 묶어서 (읽기만 · 새 글 = 마지막으로 본 뒤)
+const gbwTOpen = {};
+async function gbwTeacher() {
+  const box = $("cnGbW"), me = sync.myId(), posts = gbwPosts.filter((p) => p.user_id === me && !(Date.parse(p.created_at) > Date.now()));
+  box.innerHTML = `<p class="muted" style="padding:20px 0">아이들 글을 불러오는 중…</p>`;
+  let got;
+  try { got = await Promise.all(posts.map((p) => sync.sbClient().rpc("gb_writes_for", { p_post: p.id }).then(({ data, error }) => { if (error) throw error; return data || []; }))); }
+  catch { box.innerHTML = `<p class="muted" style="padding:20px 0">불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>`; return; }
+  let seen = 0; try { seen = +localStorage.getItem("gbwTSeen") || 0; } catch {}
+  const isNew = (w) => Date.parse(w.created_at) > seen, all = got.flat(), nNew = all.filter(isNew).length;
+  if (posts.length && !Object.keys(gbwTOpen).length) gbwTOpen[posts[0].id] = true;
+  box.innerHTML = `<div class="gbw-card"><b style="font-size:17px;color:var(--forest)">✏️ 아이들이 보낸 글 ${all.length}편</b><p class="gbw-note" style="margin-top:4px">회원들이 '다른 이들도 보기'로 남긴 글이에요${nNew ? ` · 새 글 ${nNew}편` : ""}</p></div>`
+    + posts.map((p, i) => { const L = got[i], n = L.filter(isNew).length, on = !!gbwTOpen[p.id];
+      return `<div class="gbw-tp"><button type="button" class="gbw-tph" data-tp="${p.id}"><span class="gb-no">${posts.length - i}</span><span class="gbw-tpt"><b>${esc(p.title)}</b><small>${gbDate(p.created_at)} · ${on ? "접기 ▲" : "펼치기 ▼"}</small></span><i class="${n ? "new" : ""}">${n ? `새 글 ${n} · ` : ""}${L.length}편</i></button>${on ? (L.length ? L.map((w) => `<div class="gbw-tw"><div class="gbw-m"><b>${esc(w.kid_name || "아이")}</b>· ${esc(w.nick || "")} · ${gbDate(w.created_at)}${isNew(w) ? ` <span class="gbw-tag pub">새 글</span>` : ""}</div><p>${esc(w.body)}</p></div>`).join("") : `<p class="gbw-note" style="text-align:center">아직 받은 글이 없어요</p>`) : ""}</div>`; }).join("")
+    + `<p class="gbw-mom" style="margin-top:14px">선생님은 읽기만 해요 · 답장이나 코멘트는 없어요</p>`;
+  try { localStorage.setItem("gbwTSeen", String(Date.now())); } catch {}
+}
+function gbwPaint() {
+  const box = $("cnGbW"), ks = gbwKids();
+  if (!sync.myId()) { box.innerHTML = `<p class="muted" style="padding:20px 0">로그인하면 아이 글을 남길 수 있어요.</p>`; return; }
+  if (!ks.length && gbwPosts.some((p) => p.user_id === sync.myId())) { gbwTeacher(); return; }
+  if (!ks.length) { box.innerHTML = `<p class="muted" style="padding:20px 0">아이를 먼저 추가하면 아이 글을 남길 수 있어요.</p>`; return; }
+  const posts = gbwPosts.filter((p) => !(Date.parse(p.created_at) > Date.now()));
+  if (!posts.length) { box.innerHTML = `<p class="muted" style="padding:20px 0">선생님 글이 올라오면 그 글을 읽고 아이 글을 쓸 수 있어요.</p>`; return; }
+  if (!posts.some((p) => p.id === gbwSel)) gbwSel = posts[0].id;
+  if (!ks.some((k) => k.id === gbwKid)) gbwKid = (ks.find((k) => k.id === activeKid) || ks[0]).id;
+  const keep = $("gbwText")?.value || "";
+  const sel = posts.find((p) => p.id === gbwSel) || posts[0];
+  box.innerHTML = `<div class="gbw-src"><span class="gbw-src-th">${GB_LOGO}</span><span class="gbw-src-tx"><small>이 글을 읽고 써요</small><b id="gbwPostT">${esc(sel.title)}</b></span>${posts.length > 1 ? `<span class="gbw-src-chg">바꾸기</span>` : ""}<select id="gbwPost" class="gbw-src-sel" aria-label="읽은 선생님 글 고르기"${posts.length > 1 ? "" : " disabled"}>${posts.map((p) => `<option value="${p.id}"${p.id === sel.id ? " selected" : ""}>${esc(p.title)} (${gbDate(p.created_at)})</option>`).join("")}</select></div>
+<div class="gbw-card">
+${ks.length > 1 ? `<div class="gbw-who"><span>누가 써요?</span><div class="gbw-pills" id="gbwKids">${ks.map((k) => `<button type="button" data-kid="${esc(k.id)}" class="${k.id === gbwKid ? "on" : ""}">${esc(k.nick || "아이")}</button>`).join("")}</div></div>` : ""}
+<textarea id="gbwText" maxlength="2000" placeholder="선생님 글을 읽고 떠오른 생각을 써 보세요">${esc(keep)}</textarea>
+<div class="gbw-cnt"><small id="gbwCnt">${keep.length} / 2000자</small></div>
+<div class="gbw-seg" id="gbwPub"><button type="button" data-pub="0" class="${gbwPub ? "" : "on"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/></svg>나만 보기</button><button type="button" data-pub="1" class="${gbwPub ? "on" : ""}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14l11 -11"/><path d="M21 3l-6.5 18a.55 .55 0 0 1 -1 0l-3.5 -7l-7 -3.5a.55 .55 0 0 1 0 -1l18 -6.5"/></svg>다른 이들도 보기</button></div>
+<p class="gbw-hint">${gbwPub ? "포트폴리오에 남고, 선생님 글 아래에서 다른 회원들도 함께 읽어요" : "포트폴리오 '글방' 칸에만 남아요"}</p>
+<button type="button" class="gbw-save" id="gbwGo">${gbwPub ? "남기고 함께 보기" : "남기기"}</button></div>
+<p class="gbw-mom">엄마 생각은 선생님 글 아래 댓글로 남겨 주세요</p>
+<h3 class="gbw-h" id="gbwMineH">우리 아이 글</h3><div id="gbwList"></div><div id="gbwFr"></div>`;
+  gbwList(); gbwFriends();
+}
+function gbwFriends() { // 아이 글 탭 맨 아래 '친구들 글' — 다른 집이 '다른 이들도 보기'로 남긴 글
+  sync.sbClient().rpc("gb_writes_recent").then(({ data, error }) => {
+    const box = $("gbwFr"); if (error || !box) return;
+    const L = (data || []).filter((w) => !w.mine); if (!L.length) { box.innerHTML = ""; return; }
+    box.innerHTML = `<h3 class="gbw-h">친구들 글</h3>${L.map((w) => `<div class="gbw-it"><div class="gbw-m"><b>${esc(w.kid_name || "아이")}</b>· ${esc(w.nick || "")} · ${gbDate(w.created_at)}</div><div class="gbw-t">「${esc(w.post_title || "")}」을 읽고</div><p>${esc(w.body)}</p>${String(w.body).length > 90 ? `<span class="gbw-more">펼치기</span>` : ""}</div>`).join("")}`;
+  }).catch(() => {});
+}
+function gbwList() {
+  const ks = gbwKids(), all = gbwMine(), has = ks.filter((k) => all.some((j) => j.kid === k.id));
+  if (gbwFlt !== "all" && !has.some((k) => k.id === gbwFlt)) gbwFlt = "all";
+  const L = all.filter((j) => gbwFlt === "all" || j.kid === gbwFlt).sort((a, b) => String(b.day).localeCompare(String(a.day)));
+  $("gbwList").innerHTML = (has.length > 1 ? `<div class="gbw-pills flt" id="gbwFlt"><button type="button" data-f="all" class="${gbwFlt === "all" ? "on" : ""}">모두</button>${has.map((k) => `<button type="button" data-f="${esc(k.id)}" class="${gbwFlt === k.id ? "on" : ""}">${esc(k.nick || "아이")}</button>`).join("")}</div>` : "")
+    + (L.length ? L.map((j) => `<div class="gbw-it"><div class="gbw-m"><b>${esc(ks.find((k) => k.id === j.kid)?.nick || "아이")}</b>· ${esc(String(j.day).slice(5).replace("-", "/"))}<span class="gbw-tag${j.gbPub ? " pub" : ""}">${j.gbPub ? "함께 보기" : "나만 보기"}</span></div><div class="gbw-t">「${esc(j.gbTitle || "")}」을 읽고</div><p>${esc(j.gbBody ?? j.text ?? "")}</p>${String(j.gbBody ?? j.text ?? "").length > 90 ? `<span class="gbw-more">펼치기</span>` : ""}</div>`).join("")
+      : `<div class="gbw-none">아직 쓴 글이 없어요. 위에서 첫 글을 남겨 보세요!</div>`);
+}
+$("cnGbW").addEventListener("click", async (e) => {
+  const it = e.target.closest(".gbw-it"); if (it) { it.classList.toggle("open"); const m = it.querySelector(".gbw-more"); if (m) m.textContent = it.classList.contains("open") ? "접기" : "펼치기"; return; }
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.tp) { gbwTOpen[b.dataset.tp] = !gbwTOpen[b.dataset.tp]; gbwTeacher(); return; }
+  if (b.dataset.kid) { gbwKid = b.dataset.kid; for (const x of $("gbwKids").querySelectorAll("button")) x.classList.toggle("on", x === b); return; }
+  if (b.dataset.pub) { gbwPub = b.dataset.pub === "1"; gbwPaint(); return; }
+  if (b.dataset.f) { gbwFlt = b.dataset.f; gbwList(); return; }
+  if (b.id !== "gbwGo") return;
+  const p = gbwPosts.find((x) => x.id === $("gbwPost").value), k = gbwKids().find((x) => x.id === gbwKid);
+  const body = $("gbwText").value.trim();
+  if (!p || !k) { toast("누가 썼는지 골라 주세요", 2500); return; }
+  if (!body) { toast("글을 적어 주세요", 2500); return; }
+  b.disabled = true;
+  if (gbwPub) {
+    const { error } = await sync.sbClient().from("gb_writes").insert({ user_id: sync.myId(), post_id: p.id, kid: k.id, kid_name: String(k.nick || "아이").slice(0, 20), body });
+    if (error) { b.disabled = false; toast("보내지 못했어요. 인터넷 연결을 확인해 주세요", 3000); return; }
+  }
+  { const d = localDay(); // 홈 독후감 책장 '다른 글' 탭에도 (책장은 늘 우리 집만 봐요)
+    const { error } = await sync.sbClient().from("essay_books").insert({ user_id: sync.myId(), kind: "other", kid: k.id, title: `「${p.title}」을 읽고`.slice(0, 200), ym: d.slice(0, 7), grp: "글방쪽지", cat: "글방쪽지", pieces: [{ k: "kid", l: "글", x: body }] });
+    if (error) toast("독후감 책장에는 못 넣었어요 · 포트폴리오에는 남아요", 3000); else import("./essay.js?v373").then((m) => m.esStale?.()).catch(() => {}); }
+  gbwEnsureCat();
+  allJournal.push({ id: uid(), day: localDay(), cat: "gb", kid: k.id, gbPost: p.id, gbTitle: p.title, gbBody: body, gbPub: gbwPub, text: `「${p.title}」 글방쪽지를 읽고\n\n${body}` });
+  store.setItem(JOURNAL_KEY, JSON.stringify(allJournal)); viewJournal(); render();
+  toast(gbwPub ? `✏️ ${k.nick || "아이"} 글을 남기고 함께 보게 했어요` : `✏️ ${k.nick || "아이"} 글을 포트폴리오 '글방' 칸에 남겼어요`, 3000);
+  $("gbwText").value = ""; gbwFlt = "all"; gbwPaint(); $("gbwMineH").scrollIntoView({ block: "start", behavior: "smooth" });
+});
+$("cnGbW").addEventListener("change", (e) => { if (e.target.id === "gbwPost") { gbwSel = e.target.value; const p = gbwPosts.find((x) => x.id === gbwSel); if (p) $("gbwPostT").textContent = p.title; } });
+$("cnGbW").addEventListener("input", (e) => { if (e.target.id === "gbwText") $("gbwCnt").textContent = `${e.target.value.length} / 2000자`; });
 // v345: 코너 통계는 관리자 화면에 — 두 코너 최근 30일 (관리자 · 그 코너 코너장은 빼고 셈)
 async function paintAdmCorner() {
   const box = $("admCorner");
@@ -8446,6 +8591,7 @@ async function paintAdmCorner() {
       const who = ws.length ? `<p class="aw-h">들어온 회원 <small>${ws.length}명 · 최근 순</small></p><ul class="aw-who">${ws.map((w, i) => `<li${i >= WN ? " hidden" : ""}>${esc(w.nick)} <small>${w.n}번 · ${ago(w.last)}</small></li>`).join("")}</ul>${ws.length > WN ? `<button type="button" class="aw-more" onclick="const h=[...this.previousElementSibling.querySelectorAll('li[hidden]')];h.slice(0,${WN}).forEach((l)=>{l.hidden=false});const r=h.length-${WN};if(r>0)this.textContent='더 보기 (나머지 '+r+'명)';else this.remove()">더 보기 (나머지 ${ws.length - WN}명)</button>` : ""}` : `<p class="muted">아직 들어온 회원이 없어요</p>`;
       return `<details class="cn-st"><summary><b>${t}</b> <small>글 ${ps.length}개 · 댓글 ${sum("nComments")} · ♥ ${sum("nLikes")} · 들어온 ${x.n}번 · 회원 ${x.u}명${x.guest ? ` · 손님 ${x.guest}번` : ""}</small></summary>${pl}${who}</details>`;
     }).join("") + `<p class="muted mn-note">사랑방 줄 · 게시판 안내 줄을 눌러 코너에 들어온 횟수 · 관리자와 그 코너 코너장은 빼고 셈</p>`;
+    gbMod().then((m) => m.gbAdminStats()).then((h) => box.insertAdjacentHTML("afterbegin", h)).catch(() => {}); // v389: 고전 빙고 통계
   } catch { box.innerHTML = `<p class="muted">불러오지 못했어요</p>`; }
   paintAdmCnMng(); paintAdmCnApps();
 }

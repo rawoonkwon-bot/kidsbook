@@ -190,6 +190,7 @@ function renderList() {
 }
 
 // focus: 책 기록에서 "독후감" 단추로 들어오면 그 책을 바로 펼치거나 새로 써요
+export const esStale = () => { loadedFor = ""; }; // v389: 글방쪽지 아이 글이 책장 '다른 글'에 들어가면 다시 불러오게
 export async function openShelf(c, focus = null) {
   ctx = c; build();
   kidSel = focus?.kid || c.activeKid?.() || kidSel;
