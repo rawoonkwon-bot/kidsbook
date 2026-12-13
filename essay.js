@@ -70,6 +70,23 @@ input[type=month].es-in{-webkit-appearance:none;appearance:none;display:block;mi
 .es-st{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
 .es-hit{padding:8px 0;border-bottom:1px solid var(--line)}.es-hit b{font-size:14.5px}.es-hit small{display:block;color:var(--muted);font-size:12.5px}
 .es-wr{border-bottom:1px solid var(--line);padding:6px 0}.es-wr summary{cursor:pointer;font-size:14.5px}.es-wr summary small{color:var(--muted);margin-left:6px}.es-wr p{white-space:pre-wrap;line-height:1.8;font-size:14.5px;margin:8px 0 4px}
+.es-oc{position:relative;display:flex;gap:14px;margin:0 0 12px;padding:14px;border-radius:22px;background:#fff;box-shadow:0 2px 10px rgba(60,50,30,.06);cursor:pointer}
+.es-oth{flex:none;width:86px;height:110px;border-radius:12px;background:#FFFDF7;border:1px solid #E2DCCF;overflow:hidden;position:relative}
+.es-oth::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:var(--c);z-index:1}
+.es-oth p{margin:12px 8px 0;max-height:78px;font-family:"Nanum Myeongjo","Noto Serif KR",serif;font-size:7.5px;line-height:1.55;color:#5B5346;white-space:pre-line;overflow:hidden;height:86px;background:repeating-linear-gradient(transparent 0 10.6px,#EFE8D8 10.6px 11.6px)}
+.es-oth em{position:absolute;right:6px;bottom:5px;font-style:normal;font-size:9px;font-weight:800;color:var(--c)}
+.es-oth img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.es-otx{flex:1;min-width:0}
+.es-otg{display:flex;gap:5px;flex-wrap:wrap}.es-otg span{font-size:12px;font-weight:800;border-radius:99px;padding:2px 9px;background:var(--cb);color:var(--c)}.es-otg .aw{background:#FFF1CF;color:#8A5A00}.es-otg .gb{background:#E5EEDF;color:#2F5D3A}
+.es-oc h4{display:flex;gap:7px;align-items:flex-start;margin:6px 0 0;font-size:16.5px;line-height:1.35;word-break:keep-all}
+.es-oc h4 .es-no{position:static;flex:none;width:22px;height:22px;font-size:11.5px;margin-top:1px}
+.es-opv{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:4px 0 0;font-size:14px;line-height:1.5;color:#5E665F}
+.es-om{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;font-size:13px;color:#7A817B}
+.es-oed{flex:none;white-space:nowrap;border:0;background:none;padding:4px 0;font:inherit;font-size:12.5px;color:#7A817B;text-decoration:underline;cursor:pointer}
+.es-sh{position:fixed;inset:0;z-index:20;background:rgba(20,24,20,.45);display:flex;align-items:flex-end;justify-content:center}.es-sh[hidden]{display:none}
+.es-shb{background:#fff;border-radius:20px 20px 0 0;width:min(620px,100vw);max-height:85dvh;overflow:auto}
+.es-shh{position:sticky;top:0;display:flex;align-items:center;gap:8px;padding:14px 16px;background:#fff;border-bottom:1px solid #E2DCCF}.es-shh b{flex:1;font-size:17px}.es-shh button{border:0;background:#EEE9DD;width:34px;height:34px;border-radius:50%;font-size:16px;cursor:pointer}
+.es-shc{padding:8px 18px 28px}.es-shc .es-pc p{font-family:"Nanum Myeongjo","Noto Serif KR",serif;font-size:16px;line-height:1.9}
 @media(min-width:620px){.es-bk{grid-template-columns:84px minmax(0,1fr)}.es-cv{width:84px}.es-ess{grid-column:2/-1}.es-stats b{font-size:26px}}`;
   document.head.appendChild(css);
   const top = (id, title, extra = "") => `<div class="page-top"><button type="button" class="x-btn" data-x="${id}" aria-label="닫기">✕</button>${extra}</div><h2 class="page-title">${title}</h2>`;
@@ -82,6 +99,7 @@ input[type=month].es-in{-webkit-appearance:none;appearance:none;display:block;mi
  <div class="es-chips" id="esChips"></div>
  <input type="search" class="rec-q" id="esQ" placeholder="제목·지은이로 찾기" aria-label="제목·지은이로 찾기" autocomplete="off">
  <div id="esList"></div>
+ <div id="esSh" class="es-sh" hidden><div class="es-shb"><div class="es-shh"><b id="esShT"></b><button type="button" id="esShX" aria-label="닫기">✕</button></div><div class="es-shc" id="esShC"></div></div></div>
  <button type="button" class="es-fab" id="esAdd">＋ 독후감 쓰기</button>
 </div></dialog>
 <dialog id="esEdit" class="page"><div class="page-in">${top("esEdit", "독후감 쓰기")}<div id="esEditBody"></div></div></dialog>
@@ -92,10 +110,11 @@ input[type=month].es-in{-webkit-appearance:none;appearance:none;display:block;mi
   $("esChips").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (!b) return; flt = b.dataset.f; renderList(); });
   $("esQ").addEventListener("input", (e) => { q = e.target.value.trim().toLowerCase(); renderList(); });
   $("esList").addEventListener("click", (e) => {
-    const op = e.target.closest("[data-op]"); if (op) { toggleEss(op); return; }
-    const ed = e.target.closest("[data-ed]"); if (ed) openEdit(books.find((b) => b.id === ed.dataset.ed) || null);
+    const ed = e.target.closest("[data-ed]"); if (ed) { openEdit(books.find((b) => b.id === ed.dataset.ed) || null); return; }
+    const op = e.target.closest("[data-op]"); if (op) toggleEss(op);
   });
   $("esAdd").addEventListener("click", () => openEdit(null));
+  $("esSh").addEventListener("click", (e) => { if (e.target.id === "esSh" || e.target.closest("#esShX")) $("esSh").hidden = true; });
   $("esGbBtn").addEventListener("click", openGb);
 }
 
@@ -118,7 +137,21 @@ const yrOf = (b) => String(b.ym || "").slice(0, 4);
 const ymText = (b) => (String(b.ym || "").slice(0, 7) ? ymLabel(String(b.ym).slice(0, 7)) + (b.approx ? " 쯤" : "") : "");
 
 // ---------- 책장 목록 ----------
+// v403: 다른 글은 카드 — 왼쪽 원고지 그림(사진 있으면 첫 사진) · 종류·상·글방 꼬리표 · 제목 · 첫 두 줄 · 쓴 달 · 누르면 글 전문
+const OCOL = { "시": ["#4F7A44", "#E5EEDF"], "동시": ["#4F7A44", "#E5EEDF"], "산문": ["#9A6B2F", "#F6ECDB"], "수필": ["#9A6B2F", "#F6ECDB"], "소설": ["#6B4E8C", "#EEE6F5"], "동화": ["#6B4E8C", "#EEE6F5"], "에세이": ["#2F6A8A", "#E1EEF5"] };
+const genreOf = (l) => (String(l || "").match(/(?:^|[\s(·])(동시|시|산문|수필|소설|동화|에세이|일기|편지|희곡)(?=$|[\s)·,\d])/) || [])[1] || "";
+const awardOf = (l) => (String(l || "").match(/([가-힣]*상)(?=\s*\)|\s*$|\s*·)/) || [])[1] || "";
+function otherCard(b, n) {
+  const pcs = (b.pieces || []).filter((p) => String(p.x || "").trim()), lab = pcs[0]?.l || "", g = genreOf(lab), aw = awardOf(lab), c = OCOL[g] || ["#7A6A55", "#EEE9DD"];
+  const x = String(pcs[0]?.x || ""), sub = lab.split(" · ")[0].trim(), extra = sub && sub !== g ? (sub.length > 16 ? sub.slice(0, 16) + "…" : sub) : "";
+  const meta = [ymText(b), extra].filter(Boolean).join(" · ");
+  return `<article class="es-oc" data-op="${esc(b.id)}" style="--c:${c[0]};--cb:${c[1]}"><div class="es-oth"${b.photos?.[0] ? ` data-oph="${esc(b.photos[0])}"` : ""}><p>${esc(x.slice(0, 220))}</p>${g ? `<em>${esc(g)}</em>` : ""}</div>
+  <div class="es-otx"><div class="es-otg">${g ? `<span>${esc(g)}</span>` : ""}${aw ? `<span class="aw">🏅 ${esc(aw)}</span>` : ""}${b.glbang ? `<span class="gb">글방</span>` : ""}</div>
+  <h4><span class="es-no">${n}</span>${esc(b.title)}</h4>${x ? `<p class="es-opv">${esc(x.replace(/\s*\n+\s*/g, " "))}</p>` : ""}
+  <div class="es-om"><span>${esc(meta || "날짜 모름")}</span><button type="button" class="es-oed" data-ed="${esc(b.id)}">${pcs.length ? "고치기" : "쓰기"}</button></div></div></article>`;
+}
 function cardHtml(b, n) {
+  if (kindOf(b) === "other") return otherCard(b, n);
   const pcs = (b.pieces || []).filter((p) => String(p.x || "").trim());
   const ne = kidPieces(b, "kid"), np = (b.photos || []).length + (b.files || []).length;
   const other = kindOf(b) === "other";
@@ -137,9 +170,16 @@ function cardHtml(b, n) {
 }
 async function toggleEss(btn) {
   const b = books.find((x) => x.id === btn.dataset.op); if (!b) return;
+  if (kindOf(b) === "other") { // 다른 글은 아래에서 올라오는 창으로 전문
+    $("esShT").textContent = b.title; const box = $("esShC"); box.innerHTML = ""; delete box.dataset.done; $("esSh").hidden = false; $("esSh").scrollTop = 0;
+    await fillEss(b, box, true); return;
+  }
   const box = $(`ess_${b.id}`); const open = btn.getAttribute("aria-expanded") !== "true";
   btn.setAttribute("aria-expanded", open); box.hidden = !open; btn.textContent = open ? "접기" : btn.dataset.l;
   if (!open || box.dataset.done) return;
+  await fillEss(b, box);
+}
+async function fillEss(b, box, sheet) {
   box.dataset.done = "1";
   const pcs = (b.pieces || []).filter((p) => String(p.x || "").trim());
   box.innerHTML = pcs.map((p) => `<section class="es-pc${p.k === "teacher" ? " t" : ""}"><h5>${esc(p.l || KIND[p.k] || "")}</h5><p>${esc(p.x)}</p></section>`).join("")
@@ -187,6 +227,8 @@ function renderList() {
     out += cardHtml(b, num.get(b.id));
   }
   $("esList").innerHTML = out;
+  const oph = [...$("esList").querySelectorAll("[data-oph]")];
+  if (oph.length) thumbUrls(oph.map((x) => x.dataset.oph)).then((u) => oph.forEach((x, i) => { if (u[i]) x.innerHTML = `<img src="${esc(u[i])}" alt="" loading="lazy">`; })).catch(() => {});
 }
 
 // focus: 책 기록에서 "독후감" 단추로 들어오면 그 책을 바로 펼치거나 새로 써요
