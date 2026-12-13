@@ -3931,6 +3931,21 @@ function paintKakaoLink(on = null) {
   $("setKakaoTxt").textContent = on ? "연결됐어요 · '카카오로 시작하기'로 이 계정에 들어와요" : "한 번 연결해 두면 '카카오로 시작하기'로 이 계정에 들어와요";
   $("setKakaoGo").textContent = on ? "✓" : "연결 ›";
 }
+// v398: 이메일로만 가입한 회원에게 홈에서 한 번 — 카카오 연결해 두기 (연결 없이 카카오를 누르면 빈 새 계정이 생겨서)
+const KK_TIP = "kbc:kkTip";
+function kakaoTip() {
+  if (!AUTH.user || PEEK || AUTH.offline || !sync.myNick()) return;
+  try { if (localStorage.getItem(KK_TIP)) return; } catch { return; }
+  const pv = sync.myProviders(); if (!pv.includes("email") || pv.includes("kakao")) return;
+  sync.linked("kakao").then((on) => { if (on) { try { localStorage.setItem(KK_TIP, "1"); } catch {} return; } $("kkTip").hidden = false; }).catch(() => {});
+}
+setTimeout(kakaoTip, 6000);
+$("kkTipNo").addEventListener("click", () => { $("kkTip").hidden = true; try { localStorage.setItem(KK_TIP, "1"); } catch {} });
+$("kkTipGo").addEventListener("click", async () => {
+  if (!confirm("카카오로 잠깐 갔다가 돌아와요.\n지금 로그인한 계정에 카카오 계정을 연결할까요?")) return;
+  try { localStorage.setItem(KK_TIP, "1"); } catch {}
+  try { await sync.linkWith("kakao"); } catch { toast("연결하지 못했어요. 설정에서 다시 해 주세요", 3000); }
+});
 // v268: 카카오로만 가입한 계정에 이메일 로그인도 켜기
 let mailCur = "";
 function paintMailLogin() {
@@ -8275,10 +8290,141 @@ async function openCorner(cn) {
   const lk = !old && /^https:\/\/\S+$/.test(info?.link || "") ? info.link : ""; // v356: 새 코너 신청 링크 (안내 바로 아래, 새 창)
   $("cnLink").hidden = !lk; if (lk) { $("cnLink").href = lk; $("cnLink").textContent = `📝 ${info.link_label || "신청하기"} ›`; }
   $("cnEditBtn").hidden = !head || old; // v395: 코너장·관리자는 코너 화면에서 안내·링크 고치기
+  const ck = !old && info?.mode === "checkin"; $("cnBoard").hidden = !ck; // v398: 날짜별 인증 코너
+  if (ck) { if (!list.length) $("cnList").innerHTML = ""; cnbLoad(cn, head); }
   $("cnLinkNote").textContent = !old ? info?.link_note || "" : ""; $("cnLinkNote").hidden = !$("cnLinkNote").textContent; // v395: 링크 아래 안내 글
   if (!$("cornerPage").open) $("cornerPage").showModal();
   return true;
 }
+// ===== v398: 코너 고치기 — 아이콘 눌러 고르기 · 우리 색 8가지 =====
+const CNE_ICONS = ["📌", "🧩", "📚", "✏️", "📰", "🎯", "🏆", "🧠", "🔬", "🎨", "🎵", "🌱", "🍌", "🗓️", "💬", "⭐"];
+const CNE_COLORS = [["#2F5D3A", "숲 초록"], ["#6F9F97", "세이지 청록"], ["#C89B3C", "바나나 금색"], ["#7A5A2F", "흙 갈색"], ["#B5653A", "벽돌 주황"], ["#B83F7A", "자두 분홍"], ["#7E5BB5", "라벤더 보라"], ["#3E6FA8", "바다 파랑"]];
+function cnePaintPick() {
+  const ic = $("cneIcon").value.trim(), co = ($("cneColor").value || "").toLowerCase();
+  $("cneIcons").innerHTML = CNE_ICONS.map((e) => `<button type="button" data-ic="${e}" class="${e === ic ? "on" : ""}">${e}</button>`).join("");
+  $("cneSw").innerHTML = CNE_COLORS.map(([c, n]) => `<button type="button" data-co="${c}" class="${c.toLowerCase() === co ? "on" : ""}" style="background:${c}" aria-label="${n}" title="${n}"></button>`).join("");
+}
+$("cneIcons").addEventListener("click", (e) => { const b = e.target.closest("[data-ic]"); if (b) { $("cneIcon").value = b.dataset.ic; cnePaintPick(); } });
+$("cneSw").addEventListener("click", (e) => { const b = e.target.closest("[data-co]"); if (b) { $("cneColor").value = b.dataset.co; cnePaintPick(); } });
+$("cneIcon").addEventListener("input", cnePaintPick); $("cneColor").addEventListener("input", cnePaintPick);
+
+// ===== v398: 코너 신청서 (회원 → 대장님) =====
+const caAdd = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return localDay(x); };
+const CA_MODE = { link: "신청 링크로", checkin: "날짜별 인증", special: "특별한 코너" };
+const CA_ST = { wait: "기다리는 중", open: "열렸어요 🎉", hold: "보류", no: "이번엔 어려워요" };
+let caMode = "checkin";
+async function openCa() {
+  const t = localDay(); $("caStart").min = caAdd(t, 7); $("caStart").max = caAdd(t, 15); if (!$("caStart").value) $("caStart").value = caAdd(t, 10);
+  $("caEnd").min = $("caStart").value;
+  $("caMine").innerHTML = "";
+  $("caDialog").showModal();
+  try {
+    const mine = await sync.myCornerApps();
+    $("caMine").innerHTML = mine.length ? `<div class="ca-mine"><b>내 신청</b>${mine.map((a) => `<div class="ca-mi"><span>${esc(a.name)} <small>${a.start_day.slice(5).replace("-", "/")} · ${CA_MODE[a.mode] || ""}</small></span><em class="ca-st ${a.status}">${CA_ST[a.status] || a.status}</em>${a.memo ? `<small class="ca-memo">대장님: ${esc(a.memo)}</small>` : ""}${a.status === "wait" ? `<button type="button" class="link-btn" data-cadel="${a.id}">신청 취소</button>` : ""}</div>`).join("")}</div>` : "";
+  } catch { /* 목록만 못 봄 */ }
+}
+$("sarApply").addEventListener("click", openCa);
+$("caCancel").addEventListener("click", () => $("caDialog").close());
+$("caStart").addEventListener("change", () => { $("caEnd").min = $("caStart").value; if ($("caEnd").value && $("caEnd").value < $("caStart").value) $("caEnd").value = ""; });
+$("caModes").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (!b) return; caMode = b.dataset.m; $("caModes").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); });
+$("caMine").addEventListener("click", async (e) => { const b = e.target.closest("[data-cadel]"); if (!b || !confirm("이 신청을 취소할까요?")) return; try { await sync.cornerAppCancel(b.dataset.cadel); toast("신청을 취소했어요"); openCa(); } catch { toast("취소하지 못했어요"); } });
+$("caSend").addEventListener("click", async () => {
+  const name = $("caName").value.trim(), st = $("caStart").value, en = $("caEnd").value, t = localDay();
+  if (!name) { toast("코너 이름을 적어 주세요"); $("caName").focus(); return; }
+  if (!$("caExplain").value.trim()) { toast("대장님께 어떤 코너인지 설명해 주세요"); $("caExplain").focus(); return; }
+  if (!st || st < caAdd(t, 7) || st > caAdd(t, 15)) { toast("시작 날짜는 오늘부터 7~15일 뒤로 골라 주세요"); $("caStart").focus(); return; }
+  if (en && en < st) { toast("끝 날짜가 시작보다 빨라요"); return; }
+  $("caSend").disabled = true;
+  try {
+    await sync.cornerAppAdd({ name, intro: $("caIntro").value.trim(), explain: $("caExplain").value.trim(), start_day: st, end_day: en || null, mode: caMode, target: $("caTarget").value.trim() });
+    ["caName", "caIntro", "caExplain", "caTarget", "caEnd"].forEach((id) => { $(id).value = ""; });
+    $("caDialog").close(); toast("신청했어요! 대장님이 보고 알려 드릴게요");
+  } catch { toast("신청하지 못했어요 (기다리는 신청은 3개까지예요)"); } finally { $("caSend").disabled = false; }
+});
+async function paintAdmCnApps() {
+  const box = $("admCnApps"); if (!box) return;
+  let list = []; try { list = await sync.adminCornerApps() || []; } catch { box.innerHTML = `<p class="muted">불러오지 못했어요</p>`; return; }
+  const w = list.filter((a) => a.status === "wait").length; $("admCaSum").textContent = w ? `기다리는 신청 ${w}개` : "회원이 열고 싶은 코너";
+  box.innerHTML = list.length ? list.map((a) => `<div class="ca-card${a.status === "wait" ? " wait" : ""}"><div class="ca-top"><b>${esc(a.name)}</b><em class="ca-md ${a.mode}">${CA_MODE[a.mode] || a.mode}</em></div>
+    <small class="muted">${esc(a.nick || "?")} · ${a.start_day.slice(5).replace("-", "/")}${a.end_day ? `~${a.end_day.slice(5).replace("-", "/")}` : ""}${a.target ? ` · ${esc(a.target)}` : ""} · ${ago(a.created_at)}</small>
+    ${a.intro ? `<p class="ca-intro">${esc(a.intro)}</p>` : ""}<p class="ca-ex">${esc(a.explain)}</p>
+    ${a.mode === "special" && a.status === "wait" ? `<small class="muted">특별한 코너는 열면 숨긴 채 만들어져요 — 코너 관리에서 양식을 맞추고 숨기기를 풀어 주세요</small>` : ""}
+    ${a.status === "wait" ? `<div class="ca-btns"><button type="button" class="btn ghost" data-cad="no" data-id="${a.id}">거절</button><button type="button" class="btn ghost" data-cad="hold" data-id="${a.id}">보류</button><button type="button" class="btn dark" data-cad="open" data-id="${a.id}">열기</button></div>`
+      : `<small class="ca-st ${a.status}">${CA_ST[a.status]}${a.memo ? ` · ${esc(a.memo)}` : ""}</small>`}</div>`).join("") : `<p class="muted">아직 신청이 없어요</p>`;
+}
+$("admCnApps").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-cad]"); if (!b) return;
+  const st = b.dataset.cad, ko = { open: "열까요?", hold: "보류할까요?", no: "거절할까요?" }[st];
+  const memo = prompt(`이 코너를 ${ko}\n신청한 회원에게 보일 한 줄 메모 (비워도 돼요)`, ""); if (memo === null) return;
+  try { await sync.adminCornerAppDecide(b.dataset.id, st, memo.trim()); toast(st === "open" ? "코너를 열었어요 — 신청한 회원이 코너장이 됐어요" : "알려 드렸어요"); await sync.loadCorners(); paintAdmCnApps(); paintAdmCnMng(); paintSarRows(); }
+  catch { toast("처리하지 못했어요"); }
+});
+
+// ===== v398: 날짜별 인증 코너 — 일정표 + 인증(500자 · 사진 1장) =====
+let cnb = { k: "", head: false, days: [], checks: [], open: "" };
+const cnbMd = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
+async function cnbLoad(k, head) {
+  cnb.k = k; cnb.head = head;
+  if (!cnb.days.length || cnb.kLoaded !== k) $("cnBoard").innerHTML = `<p class="muted">일정 불러오는 중…</p>`;
+  try { const b = await sync.cornerBoard(k); cnb.days = b?.days || []; cnb.checks = b?.checks || []; cnb.kLoaded = k; } catch { $("cnBoard").innerHTML = `<p class="muted">일정을 불러오지 못했어요</p>`; return; }
+  const t = localDay(); if (!cnb.open || !cnb.days.some((d) => d.id === cnb.open)) cnb.open = (cnb.days.find((d) => d.day === t) || [...cnb.days].reverse().find((d) => d.day <= t) || {}).id || "";
+  cnbPaint();
+}
+function cnbPaint() {
+  const t = localDay(), me = AUTH.user?.id, mine = new Set(cnb.checks.filter((c) => c.user_id === me).map((c) => c.day_id));
+  const passed = cnb.days.filter((d) => d.day <= t).length;
+  let h = `<div class="cnb-sum">내 인증 <b>${mine.size}</b> / ${cnb.days.length}${passed ? ` · 지금까지 ${passed}칸` : ""}</div>`;
+  if (!cnb.days.length) h += `<p class="muted">${cnb.head ? "아직 일정이 없어요. 아래에서 일정을 넣어 주세요." : "코너장님이 곧 일정을 올려 주실 거예요."}</p>`;
+  h += cnb.days.map((d) => {
+    const done = mine.has(d.id), today = d.day === t, fut = d.day > t, op = cnb.open === d.id;
+    const cs = cnb.checks.filter((c) => c.day_id === d.id), my = cs.find((c) => c.user_id === me);
+    let row = `<div class="cnb-day${today ? " today" : ""}${fut ? " fut" : ""}${op ? " open" : ""}" data-day="${d.id}"><button type="button" class="cnb-hd" data-tog="${d.id}"><span class="cnb-st${done ? " done" : ""}">${done ? "✓" : today ? "오늘" : ""}</span><span class="cnb-t">${cnbMd(d.day)} · ${esc(d.title)}</span><small>${fut ? "아직" : `${d.n}명`}</small></button>`;
+    if (op && !fut) {
+      row += `<div class="cnb-body">${my ? "" : `<textarea class="cnb-in" maxlength="500" rows="3" placeholder="오늘 소감 (500자까지 · 안 써도 돼요)"></textarea><div class="cnb-act"><label class="cnb-ph">📷 사진<input type="file" accept="image/*" hidden class="cnb-file"></label><span class="cnb-phn"></span><button type="button" class="btn dark cnb-go" data-go="${d.id}">${d.day < t ? "늦게 인증하기" : "인증하기"}</button></div>`}
+        ${cs.map((c) => `<div class="cnb-ck"><div class="cnb-who"><b>${esc(c.nick || "?")}</b> <small>${ago(c.at)}</small><button type="button" class="cnb-like${c.liked ? " on" : ""}" data-like="${c.id}">${c.liked ? "♥" : "♡"} ${c.likes || ""}</button>${c.user_id === me || cnb.head ? `<button type="button" class="cnb-x" data-delck="${c.id}" aria-label="인증 지우기">✕</button>` : ""}</div>${c.body ? `<p>${esc(c.body)}</p>` : ""}${c.photo ? `<img class="cnb-img" data-ph="${esc(c.photo)}" alt="" loading="lazy">` : ""}</div>`).join("") || `<p class="muted">첫 번째로 인증해 보세요!</p>`}
+        ${cnb.head ? `<button type="button" class="link-btn cnb-deld" data-delday="${d.id}">이 일정 지우기</button>` : ""}</div>`;
+    } else if (op && cnb.head) row += `<div class="cnb-body"><button type="button" class="link-btn cnb-deld" data-delday="${d.id}">이 일정 지우기</button></div>`;
+    return row + `</div>`;
+  }).join("");
+  if (cnb.head) h += `<details class="cnb-add"><summary>＋ 일정 넣기 (코너장)</summary><p class="muted">한 줄에 하나씩: 날짜 · 할 일 — 예) 12/22 1장</p><textarea id="cnbAddTx" rows="4" placeholder="12/22 1장&#10;12/23 2장"></textarea><button type="button" class="btn dark" id="cnbAddGo">넣기</button></details>`;
+  $("cnBoard").innerHTML = h;
+  const imgs = [...$("cnBoard").querySelectorAll("img[data-ph]")];
+  if (imgs.length) sync.thumbUrls(imgs.map((i) => i.dataset.ph)).then((u) => imgs.forEach((im, i) => { if (u[i]) im.src = u[i]; })).catch(() => {});
+}
+function cnbParse(tx) {
+  const y0 = +localDay().slice(0, 4), m0 = +localDay().slice(5, 7), out = [];
+  for (const line of tx.split("\n")) {
+    const m = line.trim().match(/^(?:(\d{4})[.\-\/]\s*)?(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})\s*일?\s*[·\-:,\/|]?\s*(.+)$/); if (!m) continue;
+    const mo = +m[2], da = +m[3]; let y = m[1] ? +m[1] : y0; if (!m[1] && mo < m0 - 6) y++; // 12월에 1월 일정이면 내년
+    if (mo < 1 || mo > 12 || da < 1 || da > 31) continue;
+    out.push({ day: `${y}-${String(mo).padStart(2, "0")}-${String(da).padStart(2, "0")}`, title: m[4].trim().slice(0, 60) });
+  }
+  return out;
+}
+$("cnBoard").addEventListener("change", (e) => { const f = e.target.closest(".cnb-file"); if (f) { const n = f.closest(".cnb-act")?.querySelector(".cnb-phn"); if (n) n.textContent = f.files?.[0] ? "사진 1장" : ""; } });
+$("cnBoard").addEventListener("click", async (e) => {
+  const tg = e.target.closest("[data-tog]"); if (tg) { cnb.open = cnb.open === tg.dataset.tog ? "" : tg.dataset.tog; cnbPaint(); return; }
+  const go = e.target.closest("[data-go]");
+  if (go) {
+    const box = go.closest(".cnb-body"), body = box.querySelector(".cnb-in")?.value.trim() || "", file = box.querySelector(".cnb-file")?.files?.[0];
+    go.disabled = true;
+    try {
+      let photo = ""; if (file) photo = await upPhoto(file, "board");
+      await sync.cornerCheckSave({ day_id: go.dataset.go, corner: cnb.k, body: body.slice(0, 500), photo });
+      toast("인증했어요! 🎉"); await cnbLoad(cnb.k, cnb.head);
+    } catch { toast("인증하지 못했어요"); go.disabled = false; }
+    return;
+  }
+  const lk = e.target.closest("[data-like]");
+  if (lk) { const c = cnb.checks.find((x) => x.id === lk.dataset.like); if (!c) return; const on = !c.liked; c.liked = on; c.likes = (c.likes || 0) + (on ? 1 : -1); cnbPaint(); try { await sync.cornerCheckLike(c.id, on); } catch { c.liked = !on; c.likes += on ? -1 : 1; cnbPaint(); } return; }
+  const dc = e.target.closest("[data-delck]"); if (dc) { if (!confirm("이 인증을 지울까요?")) return; try { await sync.cornerCheckDel(dc.dataset.delck); await cnbLoad(cnb.k, cnb.head); } catch { toast("지우지 못했어요"); } return; }
+  const dd = e.target.closest("[data-delday]"); if (dd) { if (!confirm("이 일정을 지울까요? 이 날 인증도 같이 지워져요")) return; try { await sync.cornerDayDel(dd.dataset.delday); await cnbLoad(cnb.k, cnb.head); } catch { toast("지우지 못했어요"); } return; }
+  if (e.target.closest("#cnbAddGo")) {
+    const rows = cnbParse($("cnbAddTx").value);
+    if (!rows.length) { toast("12/22 1장 처럼 한 줄에 하나씩 적어 주세요"); return; }
+    try { await sync.cornerDaysAdd(rows.map((r) => ({ ...r, corner: cnb.k }))); toast(`일정 ${rows.length}개를 넣었어요`); await cnbLoad(cnb.k, cnb.head); } catch { toast("넣지 못했어요"); }
+  }
+});
 // v345: 코너 통계는 관리자 화면에 — 두 코너 최근 30일 (관리자 · 그 코너 코너장은 빼고 셈)
 async function paintAdmCorner() {
   const box = $("admCorner");
@@ -8296,7 +8442,7 @@ async function paintAdmCorner() {
       return `<details class="cn-st"><summary><b>${t}</b> <small>글 ${ps.length}개 · 댓글 ${sum("nComments")} · ♥ ${sum("nLikes")} · 들어온 ${x.n}번 · 회원 ${x.u}명${x.guest ? ` · 손님 ${x.guest}번` : ""}</small></summary>${pl}${who}</details>`;
     }).join("") + `<p class="muted mn-note">사랑방 줄 · 게시판 안내 줄을 눌러 코너에 들어온 횟수 · 관리자와 그 코너 코너장은 빼고 셈</p>`;
   } catch { box.innerHTML = `<p class="muted">불러오지 못했어요</p>`; }
-  paintAdmCnMng();
+  paintAdmCnMng(); paintAdmCnApps();
 }
 // v356: 관리자 — 사랑방 코너 만들기 · 고치기 (코너장은 회원 화면에서 임명)
 let cneKey = "";
@@ -8315,6 +8461,7 @@ function openCnEdit(k, head = false) {
   $("cneSort").value = x ? x.sort : Math.max(0, ...sync.cornersAll().map((y) => y.sort || 0)) + 1;
   $("cneNote").value = x?.note || ""; $("cneIntro").value = x?.intro || ""; $("cneLink").value = x?.link || ""; $("cneLinkLabel").value = x?.link_label || ""; $("cneLinkNote").value = x?.link_note || "";
   $("cneHidden").checked = !!x?.hidden; $("cneOld").hidden = !(k === "gb" || k === "news");
+  $("cneMode").value = x?.mode || "link"; cnePaintPick();
   $("cnEdit").showModal();
 }
 $("admCnMng").addEventListener("click", (e) => { const b = e.target.closest("[data-cne]"); if (b) openCnEdit(b.dataset.cne); });
@@ -8324,7 +8471,7 @@ $("cneSave").addEventListener("click", async () => {
   if (!name && !cneHead) { toast("코너 이름을 적어 주세요"); $("cneName").focus(); return; }
   if (link && !/^https:\/\/\S+$/.test(link)) { toast("링크는 https:// 로 시작하는 주소만 돼요"); $("cneLink").focus(); return; }
   const o = { key: cneKey, name, icon: $("cneIcon").value.trim(), color: $("cneColor").value, sort: parseInt($("cneSort").value, 10) || 10,
-    note: $("cneNote").value.trim(), intro: $("cneIntro").value.trim(), link, link_label: $("cneLinkLabel").value.trim(), link_note: $("cneLinkNote").value.trim(), hidden: $("cneHidden").checked };
+    note: $("cneNote").value.trim(), intro: $("cneIntro").value.trim(), link, link_label: $("cneLinkLabel").value.trim(), link_note: $("cneLinkNote").value.trim(), hidden: $("cneHidden").checked, mode: $("cneMode").value };
   $("cneSave").disabled = true;
   try {
     if (cneHead) await sync.cornerHeadSave({ key: cneKey, note: o.note, intro: o.intro, link: o.link, link_label: o.link_label, link_note: o.link_note });
@@ -9445,6 +9592,7 @@ const GB_LOGO = `<span class="gb-logo" role="img" aria-label="강변글방"></sp
 const sarList = () => sync.cornersAll().filter((x) => !x.hidden || sync.amAdmin() || sync.myCorners().includes(x.key));
 function paintSarRows() {
   const box = document.querySelector("#sarWrap .sar-rows"); if (!box) return;
+  const ap = $("sarApply"); if (ap) ap.hidden = !AUTH.user || PEEK || AUTH.offline; // v398: 코너 신청서
   const ms = box.querySelector('[data-sar="mission"]');
   box.querySelectorAll(".sar-row:not([data-sar=\"mission\"])").forEach((r) => r.remove());
   for (const x of sarList()) {
