@@ -8652,6 +8652,7 @@ const nwKids = () => kids.filter((k) => !k.adult);
 const nwTeen = (k) => { if (!k) return false; const i = gradeIdx(k); return i >= GRADES.indexOf("중1") && i < GRADES.indexOf("졸업"); };
 const nwLabel = (k) => { const i = nwKids().findIndex((x) => x.id === k.id); return [gradeOf(k), NW_ORD[i] || ""].filter(Boolean).join(" "); };
 const nwIssues = (ed) => nw.posts.filter((p) => p.topic?.news && (p.topic.news.ed || "kid") === ed);
+const nwNewest = (ed) => nwIssues(ed).filter((p) => Date.parse(p.created_at) <= Date.now()).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0]; // v403: 신문 NEW는 판마다 최신 호 하나만
 const nwCols = () => nw.posts.filter((p) => !p.topic?.news);
 const nwStamp = (postId, kid) => allJournal.find((j) => j.cat === "news" && j.news === postId && j.kid === kid);
 const nwDayTxt = (iso, ed) => { const d = new Date((iso || "") + "T00:00:00"); if (isNaN(d)) return ""; const m = d.getMonth() + 1, dd = d.getDate();
@@ -8714,7 +8715,7 @@ function nwColTab() { // v393: 읽을거리 — 코너장 최신 칼럼 고정 +
     return `<button type="button" class="nf${isPin ? " pin" : ""}" data-nwpost="${c.id}">${ph ? `<span class="nf-th"><img data-sp="${esc(ph)}" alt=""></span>` : ""}<span class="nf-tx"><span class="nf-tg">${isPin ? `<i class="pn">고정</i>` : ""}<i class="col">엄마 칼럼 ${cols.length - cols.indexOf(c)}편</i>${cnFresh(c) && !seenC.includes(c.id) ? `<i class="nw">NEW</i>` : ""}</span>`
       + `<b>${esc(c.title)}</b><span class="nf-p">${esc(nwPrev(c.body))}</span><span class="nf-m">${esc(c.nick)} · 코너장 · ${nwMD(c)}${c.nComments ? ` · <em>댓글 ${c.nComments}</em>` : ""}</span></span></button>`; };
   const issCard = (p) => { const N = p.topic.news, ed = N.ed || "kid";
-    return `<button type="button" class="nf" data-nwopen="${ed}:${nwIssues(ed).indexOf(p)}"><span class="nf-th">${nwTile(p)}</span><span class="nf-tx"><span class="nf-tg"><i class="${ed}">${NW_ED[ed]} 제${N.no || ""}호</i>${cnFresh(p) && !seenI.includes(p.id) ? `<i class="nw">NEW</i>` : ""}</span>`
+    return `<button type="button" class="nf" data-nwopen="${ed}:${nwIssues(ed).indexOf(p)}"><span class="nf-th">${nwTile(p)}</span><span class="nf-tx"><span class="nf-tg"><i class="${ed}">${NW_ED[ed]} 제${N.no || ""}호</i>${cnFresh(p) && !seenI.includes(p.id) && nwNewest(ed) === p ? `<i class="nw">NEW</i>` : ""}</span>`
       + `<b>${nwDayTxt(N.day, ed)}</b><span class="nf-p">${esc((N.items || []).map((x) => x.t).join(" · "))}</span><span class="nf-m">${(N.items || []).length}꼭지${(p.topic.files || []).some((x) => /\.pdf$/i.test(x.name || x.path)) ? " · PDF" : ""}${nw.cnt[p.id] ? ` · <em class="h">${nw.cnt[p.id]}집 같이 읽음</em>` : ""}</span></span></button>`; };
   const list = (pin ? colCard(pin, true) : "") + rest.map((p) => (p.topic?.news ? issCard(p) : colCard(p, false))).join("");
   return chips + (list ? `<div class="nf-list">${list}</div>` : `<div class="nw-empty">아직 글이 없어요. 곧 만나요!</div>`);
