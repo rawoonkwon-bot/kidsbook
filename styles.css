@@ -2969,6 +2969,7 @@ body.cat-dragging { user-select: none; -webkit-user-select: none; }
 .cat-off > small { display: block; margin: 2px 0 8px; font-size: 12px; color: var(--muted); }
 .cat-off #cOff { min-height: 44px; }
 .cat-off #cOff li .ic-btn, .cat-off #cOff li .nm-in { opacity: .55; }
+.cat-list .c-rm { flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #F6E3E0; color: #C2392B; font-size: 15px; cursor: pointer; } /* v399 */
 /* v245: 새 카테고리 기록 방식 버튼 — 동그라미 기호와 글자 한 줄로 */
 #cNewKind button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 #cNewKind .ico { vertical-align: 0; margin: 0; flex: none; }
