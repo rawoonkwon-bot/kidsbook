@@ -2159,7 +2159,10 @@ function openCert(board) {
 }
 $("certClose").addEventListener("click", () => $("certPage").close());
 // 아이폰은 인쇄 창이 뜨기 전에 다음 줄로 넘어가요. 그래서 인쇄용 표시는 창을 닫을 때 지워요 (화면에는 영향 없음)
+// v399: 폰은 기기·앱마다 인쇄 창이 되기도 안 되기도 해서 → 컴퓨터에서 인쇄하도록 안내
+const IS_PHONE = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 $("certPrint").addEventListener("click", () => {
+  if (IS_PHONE) { alert("졸업장 인쇄는 컴퓨터에서 바나나북코드에 들어가 하시면 깔끔해요.\n폰에서는 화면을 캡처해서 저장할 수 있어요."); return; }
   document.body.classList.add("printing");
   window.print(); // 누른 순간 바로 불러야 아이폰이 "자동 프린트 차단"을 띄우지 않아요
 });
@@ -3820,6 +3823,7 @@ const catRow = (c, i) => `<li data-i="${i}" class="${c.key === "secret" ? "secre
     <button type="button" class="ic-btn${pickFor === i ? " on" : ""}" data-ic aria-label="${esc(c.name)} 아이콘 바꾸기">${ico(c.icon, "", catColor(c))}</button>
     <input class="nm-in" value="${esc(c.name)}" maxlength="8" aria-label="카테고리 이름" />
     ${c.key === "secret" ? `<span class="c-only">🔒 나만 봐요</span>` : ""}
+    ${c.hidden && !LOCKED(c) ? `<button type="button" class="c-rm" data-rm aria-label="${esc(c.name)} 지우기" title="지우기">✕</button>` : ""}
     <span class="dh" aria-label="${esc(c.name)} 끌어서 옮기기" role="button" tabindex="-1">≡</span>
   </li>`;
 function paintCats() {
@@ -3882,7 +3886,7 @@ const catClick = (e) => {
   if (b.hasAttribute("data-ic")) { pickFor = i; paintCats(); paintPick(); return; }
   if (b.dataset.mv) { const j = i + Number(b.dataset.mv); [catDraft[i], catDraft[j]] = [catDraft[j], catDraft[i]]; if (pickFor === i) pickFor = j; else if (pickFor === j) pickFor = i; }
   else if (b.hasAttribute("data-hide")) catDraft[i].hidden = !catDraft[i].hidden;
-  else if (b.hasAttribute("data-rm")) { catDraft.splice(i, 1); pickFor = "new"; }
+  else if (b.hasAttribute("data-rm")) { const nm = catDraft[i].name; catDraft.splice(i, 1); pickFor = "new"; toast(`‘${nm}’을(를) 뺐어요. 저장을 누르면 지워져요`); } // v399: 안 쓰는 칸에서 지우기
   paintCats(); paintPick();
 };
 $("cList").addEventListener("click", catClick); $("cOff").addEventListener("click", catClick);
@@ -3890,7 +3894,8 @@ $("cAdd").addEventListener("click", () => {
   syncCats();
   const name = $("cNewName").value.trim();
   if (!name) { toast("새 카테고리 이름을 적어 주세요"); $("cNewName").focus(); return; }
-  if (catDraft.some((c) => c.name === name)) { toast("같은 이름이 있어요"); return; }
+  const same = catDraft.find((c) => c.name.trim() === name);
+  if (same) { toast(same.hidden && !LOCKED(same) ? "안 쓰는 칸에 같은 이름이 있어요. ✕로 지우고 다시 만들어 주세요" : "같은 이름이 있어요", 3500); return; }
   catDraft.push({ key: "c_" + uid().replace(/-/g, "").slice(0, 10), icon: newIcon, name, kind: newKind, scope: "me" });
   newIcon = "star"; pickFor = "new"; $("cNewName").value = "";
   paintCats(); paintPick();
