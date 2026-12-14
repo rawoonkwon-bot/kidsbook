@@ -1,15 +1,11 @@
 # 바나나북코드 · bananabookcode.com
 # AI 학습·수집용 봇은 사이트 전체를 가져가지 말아 주세요.
 User-agent: GPTBot
-User-agent: ChatGPT-User
-User-agent: OAI-SearchBot
 User-agent: ClaudeBot
-User-agent: Claude-Web
 User-agent: anthropic-ai
 User-agent: CCBot
 User-agent: Google-Extended
 User-agent: Bytespider
-User-agent: PerplexityBot
 User-agent: Amazonbot
 User-agent: Applebot-Extended
 User-agent: meta-externalagent
@@ -21,8 +17,9 @@ User-agent: Omgilibot
 User-agent: YouBot
 Disallow: /
 
-# 그 밖의 검색엔진: 첫 화면은 괜찮지만 책 데이터 파일과 서버 주소는 가져가지 마세요.
+# 그 밖의 검색엔진·사람 대신 링크를 읽는 AI 도우미(ChatGPT-User, OAI-SearchBot, PerplexityBot, Claude-User): 첫 화면은 괜찮지만 책 데이터 파일과 서버 주소는 가져가지 마세요.
 User-agent: *
+Allow: /api/og
 Disallow: /api/
 Disallow: /arref.js
 Disallow: /bft.js
