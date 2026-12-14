@@ -964,6 +964,14 @@ function lexInline(e, cur = () => lexCur, repaint = () => paintBpInfo(true)) {
   return false;
 }
 // 처음 적은 회원 · 관리자만 고쳐요. 회원이 적은 값이 없으면 미국 학교 추천 목록의 값을 참고로 보여 줘요
+// v415: 렉사일 → 대략 AR (흔히 쓰는 AR·렉사일 대응표를 이어 붙여 셈). BR은 AR 0점대로
+const LEX_AR = [[0, 0.8], [25, 1.1], [100, 1.4], [200, 1.7], [300, 2.0], [350, 2.3], [400, 2.6], [450, 2.9], [500, 3.3], [550, 3.6], [600, 4.0], [650, 4.4], [700, 4.8], [750, 5.3], [800, 5.7], [850, 6.2], [900, 6.6], [950, 7.1], [1000, 7.6], [1050, 8.1], [1100, 8.6], [1150, 9.1], [1200, 9.6], [1300, 10.6]];
+function lexToAr(L) {
+  if (L == null || !Number.isFinite(L)) return null;
+  if (L < 0) return 0.5;
+  for (let i = 1; i < LEX_AR.length; i++) { const [x1, y1] = LEX_AR[i], [x0, y0] = LEX_AR[i - 1]; if (L <= x1) return Math.round((y0 + ((L - x0) / (x1 - x0)) * (y1 - y0)) * 10) / 10; }
+  return 10.6;
+}
 const lexTxt = (n) => (n == null ? "" : n < 0 ? `BR${-n}L` : `${n}L`);
 const lexNum = (v) => { const t = String(v || "").trim().toUpperCase().replace(/\s+/g, "").replace(/L$/, ""); const m = /^(BR)?(\d{1,4})$/.exec(t); if (!m) return null; const n = Number(m[2]) * (m[1] ? -1 : 1); return n >= -1000 && n <= 2200 ? n : null; };
 let lexCur = null; // { isbn, title, lex, can, ref }
@@ -7069,12 +7077,16 @@ const esCtx = () => ({ kids: () => kids, activeKid: () => activeKid, setKid: (id
 $("rpStrip").addEventListener("click", async () => {
   const kn = kids.find((k) => k.id === activeKid)?.nick || "";
   $("rpTitle").textContent = `📊 ${kn ? kn + " " : ""}독서 리포트`;
-  let srvAr = new Map();
+  let srvAr = new Map(), srvLex = new Map();
   try { // 기록·앱 자료로 모르는 영어책만 회원들이 채운 AR에서 한 번에 찾아요
     const need = records.filter((r) => shelfOf(r) !== "ko" && r.isbn && !arNum(r.ar) && !arNum(arRef(r.title, r.authors))).map((r) => r.isbn);
     if (need.length && AUTH.user && !AUTH.offline) srvAr = await sync.bookArMany(need);
+    const need2 = need.filter((i) => !arNum(srvAr.get(i))); // v415: AR이 끝내 없으면 렉사일
+    if (need2.length && AUTH.user && !AUTH.offline) srvLex = await sync.bookLexMany(need2);
   } catch { /* 못 찾아도 리포트는 보여요 */ }
-  try { const { reportHtml } = await import("./report.js"); $("rpBody").innerHTML = reportHtml(records, shelfOf, kn, localDay(), (r) => arNum(r.ar) || arNum(arRef(r.title, r.authors)) || arNum(srvAr.get(r.isbn))); }
+  const usLex = (r) => { try { const i = usHit(r.isbn, r.title, r.authors); const m = i >= 0 && /^(?:HL|AD|GN)?(-?\d+)$/.exec(US_LEX[i] || ""); return m ? Number(m[1]) : null; } catch { return null; } };
+  const arOf = (r) => arNum(r.ar) || arNum(arRef(r.title, r.authors)) || arNum(srvAr.get(r.isbn)) || lexToAr(srvLex.get(r.isbn) ?? usLex(r));
+  try { const { reportHtml } = await import("./report.js"); $("rpBody").innerHTML = reportHtml(records, shelfOf, kn, localDay(), arOf); }
   catch { toast("리포트를 열지 못했어요. 인터넷 연결을 확인해 주세요"); return; }
   $("rpDialog").showModal();
 });
