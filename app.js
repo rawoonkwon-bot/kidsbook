@@ -5701,7 +5701,7 @@ async function renderNbRow(force = false) {
   if (!force && Date.now() - nbAt < 120000) return;
   nbAt = Date.now();
   try {
-    const { list } = await sync.listMoms(0);
+    const { list } = await sync.listMoms(0, 40); // v409: 30집까지 보이게 (아이 없는 집을 빼도 모자라지 않게 40)
     nbShow = list.filter((m) => m.kids?.length);
     paintNb();
   } catch { nbAt = 0; $("hnWrap").hidden = true; }
@@ -5712,7 +5712,7 @@ function paintNb() {
   if (!nbShow) return;
   const seen = nnSeen(), news = nnList.map((x) => ({ user_id: x.user_id, nick: x.nick, face: x.face, nn: x }));
   const ids = new Set(news.map((x) => x.user_id));
-  const show = [...news, ...nbShow.filter((m) => !ids.has(m.user_id))].slice(0, 15);
+  const show = [...news, ...nbShow.filter((m) => !ids.has(m.user_id))].slice(0, 30); // v409: 15 → 30
   $("hnWrap").hidden = !show.length;
   $("hnRow").innerHTML = show.map((m) => `<button type="button" class="nb-face${follows.has(m.user_id) ? " nb" : ""}" data-u="${esc(m.user_id)}"${m.nn ? ` data-t="${nnTab(m.nn)}"` : ""} title="${esc(m.nick)}">
       <span class="nb-wrap">${avatar(m.nick, m.face, "av nb-av")}${m.nn && nnNew(m.nn, seen) ? `<i class="nb-dot" aria-label="새 글"></i>` : ""}</span><small>${esc(m.nick)}</small></button>`).join("");
