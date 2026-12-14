@@ -8124,7 +8124,8 @@ async function openRc(owner, recId, title = "") {
   $("rcTitle").innerHTML = `${BUBBLE_()}<span>${esc(title || "댓글")}</span>`;
   $("rcList").innerHTML = `<li class="muted">불러오는 중…</li>`;
   $("rcNew").hidden = !sync.myId(); $("rcIn").value = "";
-  if (!$("rcDialog").open) $("rcDialog").showModal();
+  if ($("rcDialog").open) $("rcDialog").close(); // v406: 다른 창(회원 기록 등) 뒤에 깔려 있으면 닫았다가 맨 앞에 다시
+  $("rcDialog").showModal();
   await paintRc();
 }
 async function paintRc() {
