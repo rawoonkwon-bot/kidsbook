@@ -1785,12 +1785,13 @@
     <form method="dialog" class="nw-sh cne">
       <div class="nw-grab"></div>
       <h3>✋ 코너 열고 싶어요</h3>
-      <p class="cne-help">관리자에게 보내는 신청서예요. 코너는 시작하기 2주 전부터 1주 전까지 신청할 수 있고, 기간은 최대 한 달이에요.</p>
+      <p class="cne-help">관리자에게 보내는 신청서예요. 코너는 시작하기 2주 전부터 이틀 전까지 신청할 수 있고, 기간은 최대 한 달 · 인원은 10~20명이에요.</p>
       <div id="caMine"></div>
       <label>코너 이름<input id="caName" maxlength="30" placeholder="예: 사피엔스 같이 읽기" /></label>
       <label>한 줄 소개 (회원들에게 보여요)<input id="caIntro" maxlength="100" placeholder="예: 하루 한 장씩, 엄마들과 같이 읽어요" /></label>
       <label>관리자에게 설명 (어떤 코너인지 · 다른 회원에겐 안 보여요)<textarea id="caExplain" rows="4" maxlength="1000" placeholder="누구와, 무엇을, 어떻게 하고 싶은지 적어 주세요"></textarea></label>
       <div class="cne-2"><label>시작 날짜<input id="caStart" type="date" /></label><label>끝 날짜 (최대 한 달)<input id="caEnd" type="date" /></label></div>
+      <label>인원 (10~20명)<input id="caCap" type="number" inputmode="numeric" min="10" max="20" step="1" value="15" /></label>
       <div class="lb-like">진행 방식</div>
       <div class="ca-modes" id="caModes"><button type="button" data-m="link">신청 링크로</button><button type="button" data-m="checkin" class="on">날짜별 인증</button><button type="button" data-m="special">특별한 코너 (관리자와 상의)</button></div>
       <p class="ca-mdesc" id="caMDesc">기존 잠수네 팀방 방식이에요. 날짜마다 글을 올려 인증해요.</p>
