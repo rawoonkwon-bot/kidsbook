@@ -1551,6 +1551,7 @@ export const adminArRequests = () => rpc("admin_ar_requests");
 export const adminIsbnTodo = () => rpc("admin_isbn_todo"); // v317: ISBN을 아직 안 찾아본 책 수
 export const adminArResolve = (id, apply) => rpc("admin_ar_resolve", { p_id: id, p_apply: !!apply });
 // 연산 프린트 사용 기록 (v278): 만든 · 인쇄 · QR 정답 횟수만, 문제 내용은 안 남겨요
+export const memberCount = () => rpc("member_count"); // v411
 export const wsLogAdd = (kind, step, n = 1) => rpc("ws_log_add", { p_kind: kind, p_step: step || "", p_n: n }).catch(() => {});
 export const adminWsStats = (days = 7) => rpc("admin_ws_stats", { p_days: days });
 // v287: 책 고르기 화면을 연 횟수 · 그 안에서 누른 목록 (관리자만 숫자를 봐요)
