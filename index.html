@@ -116,6 +116,13 @@
 
       <button type="button" class="stamp-strip" id="stampStripH" hidden><span class="ss-t">🏅 스탬프판</span><span class="ss-n" data-sh="ko"></span><span class="ss-n" data-sh="en"></span><span class="ss-go" aria-hidden="true">›</span></button>
       <div class="strip-duo"><button type="button" class="stamp-strip rp-strip" id="rpStrip" hidden><span class="ss-t">📊 독서 리포트</span><span class="ss-go" aria-hidden="true">›</span></button><button type="button" class="stamp-strip es-strip" id="esStrip" hidden><span class="ss-t">✍️ 바나나문집</span><span class="ss-go" aria-hidden="true">›</span></button></div>
+      <div class="fb-card" id="fbCard" hidden>
+        <h3 class="fb-t" id="fbT">책장이 아직 비어 있어요</h3>
+        <p class="fb-s">바코드만 찍으면 첫 칸이 채워져요</p>
+        <div class="fb-shelf" aria-hidden="true"><span class="fb-slot fb-plus">+</span><span class="fb-slot s2"></span><span class="fb-slot s3"></span><span class="fb-slot s4"></span><span class="fb-bub">첫 책 기다려요!</span><span class="fb-ban" id="fbBan"></span><i class="fb-floor"></i></div>
+        <button type="button" class="fb-go" id="fbGo">첫 책 찍기</button>
+        <button type="button" class="fb-alt" id="fbAlt">바코드가 없으면 제목으로 찾기</button>
+      </div>
       <div class="shelf-head">
         <h3 class="sec-title"><svg class="bk-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="4.5" height="16" rx="1.2" fill="#2F5D3A"/><rect x="8.5" y="3" width="4.5" height="18" rx="1.2" fill="#C89B3C"/><rect x="14.2" y="6" width="4.5" height="15.5" rx="1.2" fill="#B7C9A8" transform="rotate(-14 16.4 21)"/><rect x="4" y="8" width="2.5" height="1.4" rx=".7" fill="#fff" opacity=".7"/><rect x="9.5" y="6" width="2.5" height="1.4" rx=".7" fill="#fff" opacity=".7"/><path d="M2 21.5h20" stroke="#2F5D3A" stroke-width="1.6" stroke-linecap="round"/></svg> 내 책장</h3>
         <span class="shelf-tools"><button type="button" class="bulk-open" id="bulkOpen">골라서 지우기</button><select id="monthFilter" aria-label="월별 보기"></select></span>
@@ -1226,10 +1233,10 @@
       <h3>포트폴리오 불러오기</h3>
       <div id="foKidRow"><p class="k-help fo-lab">아이</p><div class="fo-chips" id="foKids"></div></div>
       <p class="k-help fo-lab">기간</p>
-      <div class="fo-chips" id="foRange"><button type="button" data-r="week">이번 주</button><button type="button" data-r="month">이번 달</button><button type="button" data-r="prev">지난달</button><button type="button" data-r="custom">직접 고르기</button></div>
+      <div class="fo-chips" id="foRange"><button type="button" data-r="today" hidden>오늘</button><button type="button" data-r="yest" hidden>어제</button><button type="button" data-r="week">이번 주</button><button type="button" data-r="month">이번 달</button><button type="button" data-r="prev">지난달</button><button type="button" data-r="custom">직접 고르기</button></div>
       <div class="fo-dates" id="foCustom" hidden><input type="date" id="foFrom" aria-label="시작 날짜" /><span>~</span><input type="date" id="foTo" aria-label="끝 날짜" /></div>
       <p class="k-help fo-lab" id="foRangeTxt"></p>
-      <p class="k-help fo-lab">불러올 것 <small>(넣을 것을 눌러 주세요)</small></p>
+      <p class="k-help fo-lab" id="foCatsLab">불러올 것 <small>(넣을 것을 눌러 주세요)</small></p>
       <div class="fo-chips" id="foCats"></div>
       <p class="k-help fo-lab">책은 작은 표지와 목록으로, 메모는 글과 사진으로 들어가요. 비공개 메모는 불러오지 않아요.</p>
       <div class="row">
@@ -1460,6 +1467,7 @@
         <button type="button" role="radio" data-b="qna">질문</button>
       </div>
       <input id="peTitle" class="title-input" maxlength="100" placeholder="제목" />
+      <button type="button" class="pe-tfo" id="peTeamFo" hidden>📚 포트폴리오 붙이기 <small>아이와 기간만 고르면 그날 기록이 모두 붙어요</small></button>
       <div class="rt-box">
         <div class="rt-bar"><button type="button" class="rt-ic" id="pePhotoAdd" aria-label="사진 넣기" title="사진 넣기"><span data-ico="camera"></span></button><button type="button" class="rt-ic" id="peBookAdd" aria-label="책 넣기" title="책 넣기"><span data-ico="book"></span></button><button type="button" class="rt-ic" id="peFileAdd" aria-label="파일 붙이기" title="파일 붙이기"><span data-ico="paperclip"></span></button><small id="pePhotoCount">0/10</small>
           <div class="rt-fmt" id="peFmt"><span class="rt-sz" role="group" aria-label="글씨 크기"><button type="button" data-s="1" aria-label="작은 글씨">가</button><button type="button" data-s="2" aria-label="보통 글씨">가</button><button type="button" data-s="3" aria-label="큰 글씨">가</button></span><span class="rt-cl" role="group" aria-label="글씨 색"><button type="button" data-c="0" class="fc-0" aria-label="기본 색"></button><button type="button" data-c="1" class="fc-1" aria-label="주황"></button><button type="button" data-c="2" class="fc-2" aria-label="초록"></button><button type="button" data-c="3" class="fc-3" aria-label="파랑"></button><button type="button" data-c="4" class="fc-4" aria-label="금색"></button></span><span class="rt-ud"><button type="button" data-u="1" aria-label="밑줄 긋기 · 빼기" title="밑줄">가</button></span></div></div>
@@ -1784,6 +1792,7 @@
       <a class="btn lime cn-apply" id="cnLink" target="_blank" rel="noopener noreferrer" hidden></a>
       <div class="cn-lnote" id="cnLinkNote" hidden></div>
       <div class="tm" id="cnTeam" hidden></div>
+      <div class="tb" id="cnTeamBoard" hidden></div>
       <div class="cnb" id="cnBoard" hidden></div>
       <div id="cnNews" hidden></div>
       <div class="nw-tabs gb-tabs" id="cnGbTabs" role="tablist" hidden><button type="button" data-gbtab="note" class="on"><span><svg class="gb-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 20l7 -7"/><path d="M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7"/><path d="M8 8h8"/><path d="M8 12h4"/></svg>글방쪽지</span></button><button type="button" data-gbtab="bingo"><span><svg class="gb-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M9.33 4v16" stroke-width="1.2"/><path d="M14.67 4v16" stroke-width="1.2"/><path d="M4 9.33h16" stroke-width="1.2"/><path d="M4 14.67h16" stroke-width="1.2"/><path d="M6.5 6.5l11 11" stroke-width="2.4"/></svg>고전 빙고</span></button><button type="button" data-gbtab="write"><span><svg class="gb-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10.5 -10.5a2.83 2.83 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></svg>아이 글</span></button></div>
@@ -1800,7 +1809,7 @@
       <h3>👥 팀방 신청</h3>
       <p class="cne-help">관리자에게 보내는 신청서예요. 언제든 신청할 수 있어요. 시작 날짜는 내일부터 2주 뒤까지 고르고, 기간은 최대 한 달 · 인원은 10~30명이에요.</p>
       <div id="caMine"></div>
-      <label>코너 이름<input id="caName" maxlength="30" placeholder="예: 사피엔스 같이 읽기" /></label>
+      <label>팀방 이름<input id="caName" maxlength="30" placeholder="예: [6학년] 모여랏!" /></label>
       <label>한 줄 소개 (회원들에게 보여요)<input id="caIntro" maxlength="100" placeholder="예: 하루 한 장씩, 엄마들과 같이 읽어요" /></label>
       <label>관리자에게 설명 (어떤 코너인지 · 다른 회원에겐 안 보여요)<textarea id="caExplain" rows="4" maxlength="1000" placeholder="누구와, 무엇을, 어떻게 하고 싶은지 적어 주세요"></textarea></label>
       <div class="cne-2"><label>시작 날짜<input id="caStart" type="date" /></label><label>끝 날짜 (최대 한 달)<input id="caEnd" type="date" /></label></div>
