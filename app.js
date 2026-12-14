@@ -8499,7 +8499,7 @@ let caMode = "checkin";
 const CA_MAX_DAYS = 31; // v416: 코너 기간 최대 한 달
 const CA_MDESC = { link: "몰입데이처럼 짧은 이벤트예요. 신청 링크로 사람을 모아요.", checkin: "기존 잠수네 팀방 방식이에요. 날짜마다 글을 올려 인증해요.", special: "한 권 깊이 읽기처럼 다양한 아이디어예요. 방법은 관리자와 상의해요." };
 async function openCa() {
-  const t = localDay(); $("caStart").min = caAdd(t, 7); $("caStart").max = caAdd(t, 14); if (!$("caStart").value || $("caStart").value < caAdd(t, 7) || $("caStart").value > caAdd(t, 14)) $("caStart").value = caAdd(t, 10);
+  const t = localDay(); $("caStart").min = caAdd(t, 2); $("caStart").max = caAdd(t, 14); if (!$("caStart").value || $("caStart").value < caAdd(t, 2) || $("caStart").value > caAdd(t, 14)) $("caStart").value = caAdd(t, 10);
   caEndRange();
   $("caMine").innerHTML = "";
   $("caDialog").showModal();
@@ -8519,13 +8519,15 @@ $("caSend").addEventListener("click", async () => {
   const name = $("caName").value.trim(), st = $("caStart").value, en = $("caEnd").value, t = localDay();
   if (!name) { toast("코너 이름을 적어 주세요"); $("caName").focus(); return; }
   if (!$("caExplain").value.trim()) { toast("관리자에게 어떤 코너인지 설명해 주세요"); $("caExplain").focus(); return; }
-  if (!st || st < caAdd(t, 7) || st > caAdd(t, 14)) { toast("시작 날짜는 2주 뒤부터 1주 뒤 사이로 골라 주세요"); $("caStart").focus(); return; }
+  if (!st || st < caAdd(t, 2) || st > caAdd(t, 14)) { toast("시작 날짜는 이틀 뒤부터 2주 뒤 사이로 골라 주세요"); $("caStart").focus(); return; }
   if (!en) { toast("끝 날짜를 골라 주세요 (최대 한 달)"); $("caEnd").focus(); return; }
   if (en < st) { toast("끝 날짜가 시작보다 빨라요"); return; }
   if (en > caAdd(st, CA_MAX_DAYS - 1)) { toast("코너 기간은 최대 한 달이에요"); $("caEnd").focus(); return; }
+  const cap = Number($("caCap").value); // v417: 인원 10~20명
+  if (!Number.isInteger(cap) || cap < 10 || cap > 20) { toast("인원은 10명부터 20명까지 정할 수 있어요"); $("caCap").focus(); return; }
   $("caSend").disabled = true;
   try {
-    await sync.cornerAppAdd({ name, intro: $("caIntro").value.trim(), explain: $("caExplain").value.trim(), start_day: st, end_day: en, mode: caMode, target: $("caTarget").value.trim() });
+    await sync.cornerAppAdd({ name, intro: $("caIntro").value.trim(), explain: $("caExplain").value.trim(), start_day: st, end_day: en, cap, mode: caMode, target: $("caTarget").value.trim() });
     ["caName", "caIntro", "caExplain", "caTarget", "caEnd"].forEach((id) => { $(id).value = ""; });
     $("caDialog").close(); toast("신청했어요! 관리자가 보고 알려 드릴게요");
   } catch { toast("신청하지 못했어요 (기다리는 신청은 3개까지예요)"); } finally { $("caSend").disabled = false; }
@@ -8535,7 +8537,7 @@ async function paintAdmCnApps() {
   let list = []; try { list = await sync.adminCornerApps() || []; } catch { box.innerHTML = `<p class="muted">불러오지 못했어요</p>`; return; }
   const w = list.filter((a) => a.status === "wait").length; $("admCaSum").textContent = w ? `기다리는 신청 ${w}개` : "회원이 열고 싶은 코너";
   box.innerHTML = list.length ? list.map((a) => `<div class="ca-card${a.status === "wait" ? " wait" : ""}"><div class="ca-top"><b>${esc(a.name)}</b><em class="ca-md ${a.mode}">${CA_MODE[a.mode] || a.mode}</em></div>
-    <small class="muted">${esc(a.nick || "?")} · ${a.start_day.slice(5).replace("-", "/")}${a.end_day ? `~${a.end_day.slice(5).replace("-", "/")}` : ""}${a.target ? ` · ${esc(a.target)}` : ""} · ${ago(a.created_at)}</small>
+    <small class="muted">${esc(a.nick || "?")} · ${a.start_day.slice(5).replace("-", "/")}${a.end_day ? `~${a.end_day.slice(5).replace("-", "/")}` : ""}${a.cap ? ` · ${a.cap}명` : ""}${a.target ? ` · ${esc(a.target)}` : ""} · ${ago(a.created_at)}</small>
     ${a.intro ? `<p class="ca-intro">${esc(a.intro)}</p>` : ""}<p class="ca-ex">${esc(a.explain)}</p>
     ${a.mode === "special" && a.status === "wait" ? `<small class="muted">특별한 코너는 열면 숨긴 채 만들어져요 — 코너 관리에서 양식을 맞추고 숨기기를 풀어 주세요</small>` : ""}
     ${a.status === "wait" ? `<div class="ca-btns"><button type="button" class="btn ghost" data-cad="no" data-id="${a.id}">거절</button><button type="button" class="btn ghost" data-cad="hold" data-id="${a.id}">보류</button><button type="button" class="btn dark" data-cad="open" data-id="${a.id}">열기</button></div>`
