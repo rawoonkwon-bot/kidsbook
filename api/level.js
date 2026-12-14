@@ -44,13 +44,18 @@ export default async function handler(req, res) {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: MODEL, max_tokens: 200, system: SYS, messages: [{ role: "user", content: `<책정보>\n${info}\n</책정보>` }] }),
+      body: JSON.stringify({ model: MODEL, max_tokens: 400, system: SYS, messages: [{ role: "user", content: `<책정보>\n${info}\n</책정보>` }] }),
     });
     if (!r.ok) return res.status(502).json({ error: "ai", status: r.status });
     const out = ((await r.json()).content || []).filter((x) => x.type === "text").map((x) => x.text).join("");
     let j = null;
     try { j = JSON.parse((out.match(/\{[\s\S]*\}/) || [])[0] || ""); } catch { j = null; }
-    if (!j || !BANDS.includes(j.band)) return res.status(502).json({ error: "parse" });
+    // JSON이 조금 어긋나도 구간·종류·근거를 글에서 찾아봄 ("초중~초고"면 앞의 것)
+    const pick = (name) => ((out.match(new RegExp(`"${name}"\\s*:\\s*"([^"]*)`)) || [])[1] || "");
+    const bandText = String(j?.band || pick("band") || out);
+    const band = BANDS.map((x) => [x, bandText.indexOf(x)]).filter((x) => x[1] >= 0).sort((a, c) => a[1] - c[1])[0]?.[0];
+    if (!band) return res.status(502).json({ error: "parse" });
+    j = { band, kind: j?.kind || pick("kind"), why: j?.why || pick("why") };
     const lv = { band: j.band, kind: clip(j.kind, 20), why: clip(j.why, 120) };
     await fetch(`${url}/rest/v1/rpc/save_book_ai_lv`, {
       method: "POST", headers: H,
