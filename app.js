@@ -603,6 +603,7 @@ function render() {
   // 스탬프판 바로 가기 줄 (홈 내 책장 위 · 소식 통계 위)
   for (const id of ["stampStripH", "stampStripS"]) {
     const el = $(id); if (!el) continue; el.hidden = false;
+    if (id === "stampStripH") $("rpStrip").hidden = !!PEEK || !records.length; // v414: 독서 리포트
     if (id === "stampStripH") $("esStrip").hidden = !!PEEK; // v372: 로그인 확인 전에 그려져도 보이게 (로그인 안 했으면 책장 안에서 안내)
     el.querySelector(".ss-t").innerHTML = `<i class="ss-medal">🏅</i> 스탬프판`;
     for (const n of el.querySelectorAll(".ss-n")) { const c = fruitState(stampList(n.dataset.sh).length, STAMPS_PER_BOARD).cur; n.innerHTML = `${fruitSvg(c.kind.k, c.stage, c.lap, "ss-fr")}<span>${n.dataset.sh === "en" ? "영어책" : "한글책"} <b>${onBoardOf(n.dataset.sh)}</b>/${STAMPS_PER_BOARD}</span>`; }
@@ -2393,7 +2394,8 @@ function fillView(r) {
   $("vSeries").textContent = r.series ? `시리즈 · ${r.series}` : "";
   $("vEditBtn").hidden = !!PEEK; $("vEditBox").hidden = true;
   paintMid("vMid", r.title, r.authors, r.isbn, r.publisher);
-  { const jl = r.srcLevel || jamLevel(r.title); $("vLevel").innerHTML = !PEEK && jl ? `잠수네 단계 ${esc(jl)} <span class="only-me">(나만 보여요)</span>` : ""; } // 내 책장에서만 (계정의 비공개 칸에 보관)
+  { const jl = r.srcLevel || jamLevel(r.title); // v414: 내 책장에서는 단계를 직접 고를 수 있어요
+    $("vLevel").innerHTML = PEEK ? "" : `<label class="jk-pick">잠수네 단계 <select id="vJk"><option value="">없음</option>${JK_OPTS.map((x) => `<option${x === jl ? " selected" : ""}>${x}</option>`).join("")}${jl && !JK_OPTS.includes(jl) ? `<option selected>${esc(jl)}</option>` : ""}</select></label> <span class="only-me">(나만 보여요)</span>`; } // 내 책장에서만 (계정의 비공개 칸에 보관)
   $("vMeta").textContent = [SHELVES[shelfOf(r)], r.totalPages && `${r.totalPages}쪽`, (minsOf(r) + bookMins(r)) && `${fmtMin(minsOf(r) + bookMins(r))} ${isFo(r) ? "들음" : "읽음"}`, !isFo(r) && `${pointsOf(r)}점`].filter(Boolean).join(" · ");
   $("vProgress").innerHTML = progressText(r)
     ? `<b>${esc(progressText(r))}</b>${r.totalPages ? `<div class="bar"><i style="width:${pct(r)}%"></i></div>` : ""}` : "";
@@ -2495,6 +2497,14 @@ $("vShelf").addEventListener("click", (e) => {
   if (twin) { toast(`이미 ${SHELVES[to]}에 같은 책 기록이 있어요`); return; }
   viewing.shelf = to; saveRecords(); render(); fillView(viewing);
   toast(`${SHELVES[to]} 책장으로 옮겼어요`);
+});
+// v414: 잠수네 단계 직접 붙이기 (나만 보는 칸 srcLevel — 공개 기록·다른 집에는 안 나가요)
+const JK_OPTS = [...Array.from({ length: 9 }, (_, i) => `J${i + 1}`), ...Array.from({ length: 9 }, (_, i) => `JK${i + 1}`)];
+$("vLevel").addEventListener("change", (e) => {
+  if (e.target.id !== "vJk" || !viewing || PEEK) return;
+  const v = e.target.value;
+  if (v) viewing.srcLevel = v; else delete viewing.srcLevel;
+  saveRecords(); toast(v ? `잠수네 단계 ${v}로 적었어요 (나만 보여요)` : "잠수네 단계를 지웠어요");
 });
 $("vCat").addEventListener("change", () => { if (!viewing) return; viewing.category = $("vCat").value; saveRecords(); render(); toast("분야를 바꿨어요"); });
 $("vTotalSave").addEventListener("click", () => {
@@ -2725,14 +2735,15 @@ const ytFmt = (m, tight) => { m = Math.round(m); if (!m) return "–"; const h =
 function renderYearTable() {
   const box = $("yearTable"); if (!box?.open) return;
   const today = localDay(), now = new Date(), wide = YT_WIDE.matches, Y = ytYear;
-  const picks = wide ? ["상반기", "하반기", "1년"] : ["1~3월", "4~6월", "7~9월", "10~12월", "1년"];
-  if (ytPick == null || ytPick >= picks.length) ytPick = Y === now.getFullYear() ? (wide ? (now.getMonth() < 6 ? 0 : 1) : Math.floor(now.getMonth() / 3)) : picks.length - 1;
+  // v414: 컴퓨터는 1~12월을 한 표로 (분기별도 고를 수 있어요). 휴대폰은 석 달씩 + 1년(분기)
+  const picks = wide ? ["1~12월", "분기별"] : ["1~3월", "4~6월", "7~9월", "10~12월", "1년"];
+  if (ytPick == null || ytPick >= picks.length) ytPick = wide ? 0 : Y === now.getFullYear() ? Math.floor(now.getMonth() / 3) : picks.length - 1;
   $("ytYear").textContent = `${Y}년`;
   $("ytNext").disabled = Y >= now.getFullYear();
   $("ytQ").innerHTML = picks.map((t, i) => `<button type="button" role="radio" data-q="${i}" aria-checked="${i === ytPick}">${t}</button>`).join("");
   const year = ytPick === picks.length - 1;
   const cols = year ? [0, 1, 2, 3].map((q) => ({ t: `${q + 1}분기`, ms: [q * 3, q * 3 + 1, q * 3 + 2] }))
-    : Array.from({ length: wide ? 6 : 3 }, (_, i) => { const m = ytPick * (wide ? 6 : 3) + i; return { t: `${m + 1}월`, ms: [m] }; });
+    : Array.from({ length: wide ? 12 : 3 }, (_, i) => { const m = wide ? i : ytPick * 3 + i; return { t: `${m + 1}월`, ms: [m] }; });
   // 날마다 카테고리별 시간: 스캔한 책 기록(책장) + 포트폴리오에 적은 시간
   const md = {};
   const add = (day, k, v) => { if (v && day?.startsWith(`${Y}-`)) { const o = (md[day] ||= {}); o[k] = (o[k] || 0) + v; } };
@@ -2745,14 +2756,15 @@ function renderYearTable() {
     for (const m of c.ms) { const last = new Date(Y, m + 1, 0).getDate(); for (let d = 1; d <= last; d++) { const day = localDay(new Date(Y, m, d)); if (day <= today) c.days.push(day); } }
     for (const day of c.days) { if (catsOn(day).length || md[day]) c.rec++; for (const k in md[day] || {}) c.sum[k] = (c.sum[k] || 0) + md[day][k]; }
   }
-  const tight = !wide && cols.length >= 4;
+  const tight = (!wide && cols.length >= 4) || cols.length >= 12;
   const td = (c, v) => (c.days.length ? `<td>${v}</td>` : `<td class="fut"></td>`);
   let rows = `<tr><td>기록일수</td>${cols.map((c) => td(c, `${c.rec}일`)).join("")}</tr>`;
   rows += cats.map((cat) => `<tr><td>${esc(cat.name)}</td>${cols.map((c) => td(c, ytFmt((c.sum[cat.key] || 0) / (c.days.length || 1), tight))).join("")}</tr>`).join("");
   rows += `<tr><td>총시간</td>${cols.map((c) => td(c, ytFmt(cats.reduce((a, cat) => a + (c.sum[cat.key] || 0), 0) / (c.days.length || 1), tight))).join("")}</tr>`;
   $("ytHead").innerHTML = `<th>구분</th>${cols.map((c) => `<th>${c.t}</th>`).join("")}`;
   $("ytBody").innerHTML = cats.length ? rows : `<tr><td class="yrt-empty" colspan="${cols.length + 1}">시간을 적는 카테고리가 없어요</td></tr>`;
-  box.querySelector("table").classList.toggle("y4", tight);
+  box.querySelector("table").classList.toggle("y4", tight && !wide);
+  box.querySelector("table").classList.toggle("y12", cols.length >= 12); // v414
 }
 $("yearTable").addEventListener("toggle", renderYearTable);
 $("ytQ").addEventListener("click", (e) => { const b = e.target.closest("button[data-q]"); if (b) { ytPick = Number(b.dataset.q); renderYearTable(); } });
@@ -3366,10 +3378,31 @@ $("kingsBand").addEventListener("click", (e) => { const b = e.target.closest("bu
 
 // v411: 집중듣기 쪽수 — 들은 쪽(몇 쪽~몇 쪽)을 적었으면 그것, 안 적고 끝까지 들은 책은 전체 쪽수 × 들은 번 (읽은 쪽수·포인트에는 안 넣어요)
 const foPages = () => tickGet("fop", () => records.filter(isFo).reduce((a, r) => { const p = pagesOf(r); return a + (p || (r.totalPages ? r.totalPages * Math.max(timesRead(r), r.done ? 1 : 0) : 0)); }, 0));
+// v414: 잠수네 단계별 — 단계 × 연도 (그해 끝까지 읽은 권수 · 그해 읽은 쪽수). 내 기록으로만, 다른 집 구경 중엔 안 보여요
+function paintJk() {
+  const box = $("jkBox"); if (!box) return;
+  const lvOf = (r) => r.srcLevel || jamLevel(r.title);
+  const recs = PEEK ? [] : records.filter(lvOf);
+  box.hidden = !recs.length; if (!recs.length) return;
+  const cell = new Map(), years = new Set(), lvs = new Set(), tot = new Map();
+  const at = (k) => { let v = cell.get(k); if (!v) cell.set(k, (v = { n: 0, p: 0 })); return v; };
+  for (const r of recs) {
+    const lv = lvOf(r).toUpperCase(); lvs.add(lv);
+    const ys = new Set((r.finishes || []).filter((f) => f.day).map((f) => f.day.slice(0, 4)));
+    for (const y of ys) { years.add(y); at(lv + "|" + y).n++; }
+    for (const s of r.sessions || []) { if (!s.day) continue; const y = s.day.slice(0, 4), p = sessionPages(s); if (!p) continue; years.add(y); at(lv + "|" + y).p += p; }
+    const t = tot.get(lv) || { n: 0, p: 0 }; t.n += ys.size ? 1 : 0; t.p += pagesOf(r); tot.set(lv, t);
+  }
+  const ys = [...years].sort().slice(-4), ord = (x) => (x.startsWith("JK") ? 100 : 0) + parseInt(x.replace(/\D/g, ""), 10) || 0;
+  const L = [...lvs].sort((a, b) => ord(a) - ord(b));
+  const td = (v) => (v && (v.n || v.p) ? `<b>${v.n ? v.n.toLocaleString() + "권" : "–"}</b><small>${v.p ? v.p.toLocaleString() + "쪽" : ""}</small>` : `<span class="jk-0">–</span>`);
+  $("jkTable").innerHTML = `<div class="jk-scroll"><table class="jk-t"><thead><tr><th>단계</th>${ys.map((y) => `<th>${y}</th>`).join("")}<th>모두</th></tr></thead><tbody>${L.map((lv) => `<tr><th>${esc(lv)}</th>${ys.map((y) => `<td>${td(cell.get(lv + "|" + y))}</td>`).join("")}<td class="jk-sum">${td(tot.get(lv))}</td></tr>`).join("")}</tbody></table></div>
+    <p class="jk-help">권수는 그해 끝까지 읽은 책, 쪽수는 그해 읽은 쪽이에요. 책 기록을 열어 "잠수네 단계"를 고르면 여기 더해져요.</p>`;
+}
 function renderStats() {
   const kidNow = kids.find((k) => k.id === activeKid);
   $("statsTitle").textContent = kidNow ? `${kidNow.nick} 독서 통계` : "독서 통계";
-  paintKings(); paintArHelp();
+  paintKings(); paintArHelp(); paintJk();
   // 통계 볼 아이 고르기 (아이가 둘 이상일 때)
   $("statKids").hidden = kids.length < 2;
   $("statKids").innerHTML = kids.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("");
@@ -3988,7 +4021,7 @@ $("mailForm").addEventListener("submit", async (e) => {
 // v255: 친구에게 알리기 — 휴대폰 공유 창(카톡·문자 등)을 열고, 안 되는 곳(컴퓨터 등)은 주소 복사
 $("setShare").addEventListener("click", async () => {
   const url = location.origin + "/";
-  const data = { title: "바나나북코드", text: "책 바코드만 찍으면 아이 독서기록 완성! 바나나북코드", url };
+  const data = { title: "바나나북코드", text: "함께 읽고 함께 키워요 — 바코드로 쉽게 남기는 아이 독서기록, 바나나북코드", url };
   if (navigator.share) {
     try { await navigator.share(data); return; } catch (e) { if (e?.name === "AbortError") return; }
   }
@@ -4648,6 +4681,12 @@ $("bulkDel").addEventListener("click", () => {
 
 // ---------- 잠수네 엑셀 가져오기 ----------
 let sujuPlan = null;
+// v414: 엑셀 줄 수와 가져오는 권수가 다른 까닭을 나눠서 보여 줘요
+function sujuWhy(p) {
+  const n = (w) => p.skipped.filter((x) => x.why === w).length, have = n("이미 있는 기록"), noDay = n("읽은 날짜 없음");
+  const parts = [have && `이미 가져온 기록 ${have.toLocaleString()}줄은 건너뛰어요`, noDay && `읽은 날짜가 없는 ${noDay.toLocaleString()}줄은 빼요`, p.merged && `같은 날 같은 책 ${p.merged.toLocaleString()}줄은 읽은 횟수로 더해요`].filter(Boolean);
+  return parts.length ? `<br><small>${parts.join(" · ")}</small>` : "";
+}
 const SUJU_MAX = 10000; // v370: 잠수네 기록 상한 (한 계정 모든 아이 합쳐서)
 async function sujuRefresh() {
   sujuPlan = null; $("sujuSave").disabled = true;
@@ -4695,9 +4734,9 @@ async function sujuRefresh() {
   const ex = plan.toAdd.slice(0, 3).map((r) => `· ${r.title}`).join("\n");
   $("sujuPreview").innerHTML = plan.toAdd.length
     ? `<b>${esc(kidName)}의 기록으로 ${plan.toAdd.length}권을 가져올까요?</b>` +
-      (plan.skipped.length ? `<br>이미 있어서 건너뛸 ${plan.skipped.length}권` : "") +
+      sujuWhy(plan) +
       `<br><small>${esc(ex)}${plan.toAdd.length > 3 ? "\n· …" : ""}</small>`.replace(/\n/g, "<br>")
-    : plan.fills.length ? `<b>새로 가져올 책은 없어요.</b>` : `가져올 새 기록이 없어요. (건너뛸 ${plan.skipped.length}권)`;
+    : (plan.fills.length ? `<b>새로 가져올 책은 없어요.</b>` : `가져올 새 기록이 없어요.`) + sujuWhy(plan);
   if (plan.fills.length) $("sujuPreview").innerHTML += `<br>이미 있는 책 ${plan.fills.length}권에 잠수네 단계를 채워 넣어요 (나만 보여요)`;
   if (plan.cut) $("sujuPreview").innerHTML += `<br><small>잠수네 기록은 한 계정에 ${SUJU_MAX.toLocaleString()}권까지라, 가장 옛날 기록 ${plan.cut.toLocaleString()}권은 빼고 가져와요${jamHave ? ` (지금 ${jamHave.toLocaleString()}권 있어요)` : ""}</small>`;
   if (pdfInfo && plan.toAdd.length) {
@@ -4797,6 +4836,51 @@ $("sujuSave").addEventListener("click", () => {
   sujuPlan = null;
   $("sujuDialog").close("saved");
   toast(p.toAdd.length ? `${BK_C} ${p.toAdd.length}권을 가져왔어요!` : `잠수네 단계 ${p.fills.length}권을 채웠어요`, 3200, true);
+});
+
+// ---------- v414: 다른 앱·개인 엑셀 기록 가져오기 ----------
+let anyPlan = null;
+const ANY_NAME = { title: "책제목", authors: "지은이", day: "날짜", shelf: "책장", score: "별점", note: "메모", pages: "쪽수", isbn: "ISBN", reads: "횟수", series: "시리즈", publisher: "출판사" };
+async function anyRefresh() {
+  anyPlan = null; $("anySave").disabled = true;
+  const file = $("anyFile").files[0], kidId = $("anyKid").value;
+  $("anyFileName").textContent = file ? file.name : "";
+  if (!file || !kidId) { $("anyPreview").textContent = ""; return; }
+  $("anyPreview").textContent = "파일을 읽는 중이에요…";
+  let rows;
+  try { const M = await import("./anyimp.js"); rows = await M.readAnyRows(file); if ($("anyFile").files[0] !== file) return;
+    anyPlan = M.buildAnyRecords(rows, kidId, allRecords.filter((r) => r.kid === kidId), localDay()); }
+  catch (e) { $("anyPreview").textContent = String(e?.message) === "old-xls" ? "옛날 엑셀(.xls) 형식은 읽지 못해요. 엑셀에서 '다른 이름으로 저장 → Excel 통합 문서(.xlsx)'로 바꿔 올려 주세요." : "파일을 읽지 못했어요. 엑셀(.xlsx)이나 CSV 파일인지 확인해 주세요."; return; }
+  const p = anyPlan;
+  if (p.error === "no-title") { $("anyPreview").innerHTML = `책 제목 칸을 찾지 못했어요.<br><small>첫 줄에 '책제목'(또는 제목·도서명) 칸이 있어야 해요. 빈 양식을 받아 참고해 주세요.</small>`; return; }
+  const got = Object.keys(p.map).map((k) => ANY_NAME[k]).filter(Boolean).join(" · ");
+  const kidName = kids.find((k) => k.id === kidId)?.nick || "자녀";
+  const sh = { ko: 0, en: 0, focus: 0 }; for (const r of p.toAdd) sh[shelfOf(r)]++;
+  $("anyPreview").innerHTML = p.toAdd.length
+    ? `<b>${esc(kidName)}의 기록으로 ${p.toAdd.length.toLocaleString()}권을 가져올까요?</b><br><small>한글책 ${sh.ko} · 영어책 ${sh.en}${sh.focus ? ` · 집중듣기 ${sh.focus}` : ""}${p.skipped.length ? ` · 이미 있어서 건너뜀 ${p.skipped.length}` : ""}</small>`
+      + `<br><small>읽은 칸: ${esc(got)}</small>${p.noDay ? `<br><small>날짜가 없는 ${p.noDay}권은 오늘 날짜로 들어가요</small>` : ""}`
+      + `<br><small>${p.toAdd.slice(0, 3).map((r) => `· ${esc(r.title)}`).join("<br>")}${p.toAdd.length > 3 ? "<br>· …" : ""}</small>`
+    : `가져올 새 기록이 없어요.${p.skipped.length ? ` (이미 있는 ${p.skipped.length}권)` : ""}`;
+  $("anySave").disabled = !p.toAdd.length;
+}
+$("setAny").addEventListener("click", () => {
+  if (!kids.length) { toast("먼저 자녀를 추가해 주세요"); return; }
+  $("settingsDialog").close("away");
+  $("anyFile").value = ""; anyPlan = null;
+  $("anyKid").innerHTML = kids.map((k) => `<option value="${k.id}">${esc(k.nick)}</option>`).join("");
+  $("anyKid").value = activeKid && kids.some((k) => k.id === activeKid) ? activeKid : kids[0].id;
+  $("anyPreview").textContent = ""; $("anyFileName").textContent = ""; $("anySave").disabled = true;
+  $("anyDialog").showModal();
+});
+$("anyFile").addEventListener("change", anyRefresh);
+$("anyKid").addEventListener("change", anyRefresh);
+$("anyTpl").addEventListener("click", async () => { const M = await import("./anyimp.js"); await saveFile(new Blob([M.templateCsv()], { type: "text/csv;charset=utf-8" }), "바나나북코드-책기록-양식.csv"); });
+$("anySave").addEventListener("click", () => {
+  const p = anyPlan; if (!p?.toAdd.length) return;
+  allRecords = [...p.toAdd, ...allRecords];
+  recSave(); viewRecords(); render();
+  anyPlan = null; $("anyDialog").close("saved");
+  toast(`${BK_C} ${p.toAdd.length.toLocaleString()}권을 가져왔어요!`, 3200, true);
 });
 
 // 다른 기기(휴대폰·컴퓨터)에서 저장한 기록이 들어오면 화면을 다시 그림
@@ -5653,6 +5737,32 @@ async function paintH5() {
   $("h5Row").innerHTML = h5Top.length ? h5Top.map((b, i) => `<li><button type="button" data-k="${i}" title="${esc(b.title)}"><span class="h5-cv">${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="" loading="lazy">` : `<em>${esc(b.title)}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(b.title)}</b><small>${b.n}명이 ★5</small></button></li>`).join("")
     : `<li class="h5-none">아직 ${l === "ko" ? "한글책" : "영어책"} 별 다섯 개가 없어요</li>`;
 }
+// v414: 순위 더 보기 — 50위까지, 한글/영어 · 두 달/1년 (한 번 받은 건 이 화면 동안 기억)
+const h5dCache = {}; let h5dDays = 60, h5dLang = "ko", h5dBand = "all";
+// 지금 고른 아이 학년으로 처음 띠를 골라 줘요 (학년을 모르면 전체)
+const bandOf = (g) => (/^(\d세|초[12])$/.test(g) ? "lo" : /^초[34]$/.test(g) ? "mid" : /^초[56]$/.test(g) ? "hi" : /^(중|고|졸업)/.test(g) ? "ms" : "all");
+async function paintH5d() {
+  for (const [id, k, v] of [["h5dLang", "l", h5dLang], ["h5dDays", "d", String(h5dDays)], ["h5dBand", "b", h5dBand]]) [...$(id).children].forEach((b) => b.classList.toggle("on", b.dataset[k] === v));
+  const key = h5dLang + h5dDays + h5dBand, box = $("h5dList");
+  if (!h5dCache[key]) {
+    box.innerHTML = `<li class="h5d-none">불러오는 중…</li>`;
+    try { h5dCache[key] = (await sync.homeTopBand(h5dLang === "ko", h5dDays, h5dBand)).map((b) => ({ ...b, cover: olNoDefault(b.cover) })); }
+    catch { box.innerHTML = `<li class="h5d-none">불러오지 못했어요. 인터넷 연결을 확인해 주세요</li>`; return; }
+    if (key !== h5dLang + h5dDays + h5dBand) return;
+  }
+  const list = h5dCache[key];
+  box.innerHTML = list.length ? list.map((b, i) => `<li><button type="button" data-k="${i}"><span class="h5d-rk${i < 3 ? " top" : ""}">${i + 1}</span>${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="" loading="lazy">` : `<span class="h5d-nc"></span>`}<span class="h5d-tx"><b>${esc(b.title)}</b><small>${esc(auStr(b.authors))}</small></span><em>${b.n}집 ★5</em></button></li>`).join("")
+    : `<li class="h5d-none">아직 이 학년 별 다섯 개 책이 없어요. 기록이 쌓이면 채워져요</li>`;
+}
+$("h5More").addEventListener("click", () => { h5dLang = h5Lang; h5dBand = bandOf(gradeOf(kidNow() || {})); $("h5Dialog").showModal(); paintH5d(); });
+$("h5dBand").addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (!b || b.dataset.b === h5dBand) return; h5dBand = b.dataset.b; paintH5d(); });
+$("h5Close").addEventListener("click", () => $("h5Dialog").close());
+$("h5dLang").addEventListener("click", (e) => { const b = e.target.closest("[data-l]"); if (!b || b.dataset.l === h5dLang) return; h5dLang = b.dataset.l; paintH5d(); });
+$("h5dDays").addEventListener("click", (e) => { const b = e.target.closest("[data-d]"); if (!b || +b.dataset.d === h5dDays) return; h5dDays = +b.dataset.d; paintH5d(); });
+$("h5dList").addEventListener("click", (e) => {
+  const k = e.target.closest("[data-k]"); if (!k) return;
+  const b = h5dCache[h5dLang + h5dDays + h5dBand]?.[Number(k.dataset.k)]; if (b) openBookInfo(b.isbn, b.title, auStr(b.authors), b.cover);
+});
 $("h5Tabs").addEventListener("click", (e) => {
   const b = e.target.closest("[data-l]"); if (!b || b.dataset.l === h5Lang) return;
   h5Lang = b.dataset.l; try { localStorage.setItem(H5_KEY, h5Lang); } catch { /* 기억 못 해도 괜찮아요 */ }
@@ -6955,6 +7065,25 @@ function mbPaint() {
 }
 // v371: 독후감 책장 (홈 띠·책 기록 단추 → 새 화면) · 글방 연결 (설정)
 const esCtx = () => ({ kids: () => kids, activeKid: () => activeKid, setKid: (id) => { if (id && id !== activeKid) setKid(id); }, records: () => records });
+// v414: 독서 리포트 — 지금 고른 아이 기록으로 폰 안에서 셈
+$("rpStrip").addEventListener("click", async () => {
+  const kn = kids.find((k) => k.id === activeKid)?.nick || "";
+  $("rpTitle").textContent = `📊 ${kn ? kn + " " : ""}독서 리포트`;
+  let srvAr = new Map();
+  try { // 기록·앱 자료로 모르는 영어책만 회원들이 채운 AR에서 한 번에 찾아요
+    const need = records.filter((r) => shelfOf(r) !== "ko" && r.isbn && !arNum(r.ar) && !arNum(arRef(r.title, r.authors))).map((r) => r.isbn);
+    if (need.length && AUTH.user && !AUTH.offline) srvAr = await sync.bookArMany(need);
+  } catch { /* 못 찾아도 리포트는 보여요 */ }
+  try { const { reportHtml } = await import("./report.js"); $("rpBody").innerHTML = reportHtml(records, shelfOf, kn, localDay(), (r) => arNum(r.ar) || arNum(arRef(r.title, r.authors)) || arNum(srvAr.get(r.isbn))); }
+  catch { toast("리포트를 열지 못했어요. 인터넷 연결을 확인해 주세요"); return; }
+  $("rpDialog").showModal();
+});
+$("rpBody").addEventListener("click", (e) => {
+  if (e.target.closest("[data-rpunk]")) { const l = $("rpUnk"); if (l) { l.hidden = !l.hidden; if (!l.hidden) l.scrollIntoView({ block: "nearest", behavior: "smooth" }); } return; }
+  const b = e.target.closest("[data-rpid]"); if (!b) return;
+  $("rpDialog").close(); openView(b.dataset.rpid);
+});
+$("rpClose").addEventListener("click", () => $("rpDialog").close());
 $("esStrip").addEventListener("click", async () => { try { (await import("./essay.js?v406")).openShelf(esCtx()); } catch { alert("바나나문집을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
 $("rEs").addEventListener("click", async () => {
   const x = rec?.existing; if (!x) return;
@@ -7530,6 +7659,7 @@ function alText(a) {
   if (a.src === "ccmt") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 같이 참여한 글에 댓글을 남겼어요</span>`; // v402: 코너 글 참여자
   if (a.src === "gbw") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님네 아이 글이 올라왔어요${a.body ? ` (${esc(a.body)})` : ""}</span>`; // v402: 글방쪽지 아이 글
   if (a.src === "cnew") return `<span>${a.body ? `<b>${esc(a.body)}</b>에 ` : "참여한 코너에 "}새 글이 올라왔어요</span>`; // v402: body = 코너 이름
+  if (a.src === "fb") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 고칠 곳을 알려줬어요</span>`; // v414: 관리자만
   if (a.src === "join") return `<span>새 회원 <b>${esc(a.nick || "(별명 없음)")}</b> 님이 들어왔어요</span>`;
   if (a.src === "nick") return `<span><b>${esc(a.nick || "(별명 없음)")}</b> 님이 별명을 변경했어요</span>`; // v346: 관리자만
   return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 ${a.src === "follow" ? "나를 이웃으로 추가했어요" : a.src === "arty" ? "내가 찾아 적은 AR에 🙏를" : a.src === "guest" ? (a.reply ? "방명록에 답글을" : "내 방명록에 글을") : a.src === "cheer" ? "책 기록에 응원을" : a.src === "rcmt" ? (a.reply ? "같이 댓글 단 기록에 댓글을" : "내 기록에 댓글을") : a.reply ? "내 댓글에 답글을" : `내 ${a.src === "blog" ? "블로그 글" : "글"}에 댓글을`} ${a.src === "follow" ? "" : a.src === "cheer" || a.src === "arty" ? "보냈어요" : "남겼어요"}</span>`;
@@ -7604,6 +7734,7 @@ $("alList").addEventListener("click", async (e) => {
   else if (src === "lrec") { go("home"); openView(ref.replace(/^note:/, "")); }
   else if (src === "lday") { const [, kid, d] = ref.split(":"); if (kid && kid !== "-" && kid !== activeKid && kids.some((k) => k.id === kid)) setKid(kid); selDay = d; calYM = d.slice(0, 7); go("port"); renderCalendar(); }
   else if (src === "join" || src === "nick") openMom(ref);
+  else if (src === "fb") { openAdmin(); setTimeout(() => $("admFbH")?.scrollIntoView({ block: "start" }), 600); } // v414
   else if (src === "nwread") { // v374: 그 호의 같이 읽기(식탁 이야기)로
     openCorner("news").then((ok) => {
       if (ok === false) return;
@@ -7979,9 +8110,10 @@ function paintRx(likeBtn, cmtBtn, n, liked, c, own = false) {
   if (cmtBtn) { cmtBtn.innerHTML = `${BUBBLE_()}${c ? `<span>${c}</span>` : ""}`; cmtBtn.setAttribute("aria-label", `댓글${c ? ` ${c}` : ""}`); }
 }
 // 하트를 누른 회원 말풍선 (주인에게만): 별명을 누르면 그 집으로
-const WHO_SHOW = 5;
+// v414: 휴대폰은 10명까지 보이고 「외 N명」, 컴퓨터(넓은 화면)는 처음부터 다
+const whoShowN = () => (matchMedia("(min-width: 900px)").matches ? Infinity : 10);
 function whoHtml(list, all) {
-  const show = all ? list : list.slice(0, WHO_SHOW);
+  const show = all ? list : list.slice(0, whoShowN());
   return show.map((m) => `<button type="button" class="who-n" data-u="${esc(m.user_id)}">${esc(m.nick)}</button>`).join(`<i> · </i>`)
     + (list.length > show.length ? `<button type="button" class="who-more">외 ${list.length - show.length}명</button>` : "");
 }
@@ -8620,7 +8752,7 @@ async function paintAdmCorner() {
     }).join("") + `<p class="muted mn-note">사랑방 줄 · 게시판 안내 줄을 눌러 코너에 들어온 횟수 · 관리자와 그 코너 코너장은 빼고 셈</p>`;
     gbMod().then((m) => m.gbAdminStats()).then((h) => box.insertAdjacentHTML("afterbegin", h)).catch(() => {}); // v389: 고전 빙고 통계
   } catch { box.innerHTML = `<p class="muted">불러오지 못했어요</p>`; }
-  paintAdmCnMng(); paintAdmCnApps();
+  paintAdmCnMng(); paintAdmCnApps(); paintAdmFb();
 }
 // v356: 관리자 — 사랑방 코너 만들기 · 고치기 (코너장은 회원 화면에서 임명)
 let cneKey = "";
@@ -9546,10 +9678,31 @@ $("nslTabs").addEventListener("click", (e) => { const b = e.target.closest("[dat
 $("nslGrades").addEventListener("click", (e) => { const b = e.target.closest("[data-g]"); if (!b) return; nslG[nslAc] = b.dataset.g; renderNsl(); });
 $("nslYears").addEventListener("click", (e) => { const b = e.target.closest("[data-y]"); if (!b) return; nslY[nslAc + nslG[nslAc]] = b.dataset.y; renderNsl(); });
 // 틀린 곳 알려 주기 → 질문 게시판 글쓰기 (제목 미리 넣기)
-$("nslAsk").addEventListener("click", () => {
-  const ob = board; board = "qna";
-  try { openWrite(); } finally { board = ob; }
-  if ($("postEdit").open && !$("peTitle").value.trim()) $("peTitle").value = "[논술학원 선정도서] 고칠 곳";
+$("nslAsk").addEventListener("click", () => openFb("논술학원 선정도서")); // v414: 게시판 글쓰기 대신 관리자에게 바로
+// v414: '알려주세요' — 적어 보내면 관리자 알림 종에 떠요
+let fbTopic = "";
+function openFb(topic) {
+  if (!AUTH.user || AUTH.offline) { toast("로그인하고 인터넷에 연결돼 있을 때 보낼 수 있어요"); return; }
+  fbTopic = topic || ""; $("fbTitle").textContent = topic ? `${topic} · 고쳐주세요` : "고쳐주세요"; $("fbBody").value = "";
+  $("fbDialog").showModal(); setTimeout(() => $("fbBody").focus(), 50);
+}
+$("fbSend").addEventListener("click", async () => {
+  const body = $("fbBody").value.trim(); if (!body) { toast("고칠 곳을 적어 주세요"); $("fbBody").focus(); return; }
+  $("fbSend").disabled = true;
+  try { await sync.feedbackAdd(fbTopic, body); $("fbDialog").close(); toast("보냈어요. 고마워요! 🧡", 2800); }
+  catch { toast("보내지 못했어요. 인터넷 연결을 확인해 주세요"); }
+  $("fbSend").disabled = false;
+});
+async function paintAdmFb() {
+  const box = $("admFb"); if (!box) return;
+  let list = []; try { list = await sync.adminFeedback(); } catch { box.innerHTML = `<p class="muted">불러오지 못했어요</p>`; return; }
+  const open = list.filter((f) => !f.done).length; $("admFbSum").textContent = open ? `확인 안 한 것 ${open}개` : "다 확인했어요";
+  box.innerHTML = list.length ? list.map((f) => `<div class="ca-card${f.done ? "" : " wait"}"><div class="ca-top"><b>${esc(f.profiles?.nick || "?")}</b><small class="muted">${esc(f.topic || "")} · ${ago(f.created_at)}</small></div><p class="ca-ex">${esc(f.body)}</p><div class="ca-btns"><button type="button" class="btn ghost" data-fbu="${esc(f.user_id)}">회원 보기</button><button type="button" class="btn ${f.done ? "ghost" : "dark"}" data-fbd="${f.id}" data-on="${f.done ? "0" : "1"}">${f.done ? "다시 열기" : "확인했어요"}</button></div></div>`).join("") : `<p class="muted">아직 알려준 것이 없어요</p>`;
+}
+$("admFb").addEventListener("click", async (e) => {
+  const u = e.target.closest("[data-fbu]"); if (u) { openAdmUser(u.dataset.fbu); return; }
+  const d = e.target.closest("[data-fbd]"); if (!d) return;
+  try { await sync.feedbackDone(d.dataset.fbd, d.dataset.on === "1"); paintAdmFb(); } catch { toast("바꾸지 못했어요"); }
 });
 // 줄을 누르면 책 소개 (교과서 목록과 같은 방식: 바코드가 없으면 제목·지은이로 찾아봄)
 $("nslBody").addEventListener("click", async (e) => {
