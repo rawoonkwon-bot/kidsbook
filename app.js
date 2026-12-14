@@ -2690,6 +2690,7 @@ async function loadCalCheer(y, m) {
 function renderCalendar() {
   const [y, m] = calYM.split("-").map(Number);
   $("calTitle").textContent = `${y}년 ${m}월`;
+  $("calGrid").closest(".port-cal")?.classList.toggle("cal-mom", !!kidNow()?.adult); // v411: 엄마(어른) 달력은 다른 색 (아이 것과 헷갈리지 않게)
   { const mm = actMins(`${calYM}-01`, `${calYM}-31`);
     $("calTot").hidden = !mm.all;
     $("calTot").innerHTML = mm.all ? `${ico("clock")} 이번 달 활동 <b>총 ${fmtMin(mm.all)}</b><small>${mm.days}일 · 하루 평균 ${fmtMin(Math.round(mm.all / mm.days))}</small>` : ""; }
@@ -3363,6 +3364,8 @@ async function paintArHelp() {
 $("kingsList").addEventListener("click", (e) => { const b = e.target.closest(".who[data-u]"); if (b) openMom(b.dataset.u, { tab: "sh", kid: b.dataset.k }); });
 $("kingsBand").addEventListener("click", (e) => { const b = e.target.closest("button[data-b]"); if (!b) return; kingsBand = Number(b.dataset.b); paintKings(); });
 
+// v411: 집중듣기 쪽수 — 들은 쪽(몇 쪽~몇 쪽)을 적었으면 그것, 안 적고 끝까지 들은 책은 전체 쪽수 × 들은 번 (읽은 쪽수·포인트에는 안 넣어요)
+const foPages = () => tickGet("fop", () => records.filter(isFo).reduce((a, r) => { const p = pagesOf(r); return a + (p || (r.totalPages ? r.totalPages * Math.max(timesRead(r), r.done ? 1 : 0) : 0)); }, 0));
 function renderStats() {
   const kidNow = kids.find((k) => k.id === activeKid);
   $("statsTitle").textContent = kidNow ? `${kidNow.nick} 독서 통계` : "독서 통계";
@@ -3375,14 +3378,14 @@ function renderStats() {
   // 기록이 0인 칸은 보이지 않게
   $("statTiles").innerHTML = [
     ["읽은 책", readRecs().length, "권"], ["기록한 날", recDays, "일"],
-    ["읽은 쪽수", pages ? pages.toLocaleString() : 0, "쪽"], ["독서 포인트", totalPoints().toLocaleString(), "점"],
-  ].filter(([, v]) => v && v !== "0").map(([k, v, u, sub]) => `<div class="tile"><small>${k}</small><b>${v}<em>${u}</em></b>${sub ? `<small class="tile-sub">${sub}</small>` : ""}</div>`).join("");
+    ["읽은 쪽수", pages ? pages.toLocaleString() : (foPages() ? 0 : ""), "쪽", foPages() ? `집중듣기 ${foPages().toLocaleString()}쪽` : ""], ["독서 포인트", totalPoints().toLocaleString(), "점"],
+  ].filter(([, v, , sub]) => (v && v !== "0") || sub).map(([k, v, u, sub]) => `<div class="tile"><small>${k}</small><b>${v}<em>${u}</em></b>${sub ? `<small class="tile-sub">${sub}</small>` : ""}</div>`).join("");
 
   // 한글책 / 영어책 / 집중듣기
   const groups = Object.keys(SHELVES).map((k) => {
     const list = records.filter((r) => shelfOf(r) === k);
     const jm = journal.filter((j) => j.cat === k && j.minutes).reduce((a, j) => a + j.minutes, 0); // 포트폴리오에 따로 적은 시간 (그래프와 같은 기준)
-    return { k, n: list.length, p: list.reduce((a, r) => a + pagesOf(r), 0), m: list.reduce((a, r) => a + minsOf(r), 0) + jm, color: `var(--${k === "focus" ? "fo" : k})` };
+    return { k, n: list.length, p: k === "focus" ? foPages() : list.reduce((a, r) => a + pagesOf(r), 0), m: list.reduce((a, r) => a + minsOf(r), 0) + jm, color: `var(--${k === "focus" ? "fo" : k})` };
   });
   const sum = groups.reduce((a, g) => a + g.n, 0);
   $("statSplit").innerHTML = sum ? `
@@ -3390,7 +3393,7 @@ function renderStats() {
       ${groups.filter((g) => g.n).map((g) => `<i style="width:${(g.n / sum) * 100}%;background:${g.color}" title="${shelfName(g.k)} ${g.n}권"></i>`).join("")}
     </div>
     <div class="split-legend">
-      ${groups.filter((g) => g.n || g.m).map((g) => `<span><i style="background:${g.color}"></i>${shelfName(g.k)} <b>${g.n}권</b> <em>${g.k === "focus" ? fmtMin(g.m) : g.p.toLocaleString() + "쪽" + (g.m ? ` · ${fmtMin(g.m)}` : "")}</em></span>`).join("")}
+      ${groups.filter((g) => g.n || g.m).map((g) => `<span><i style="background:${g.color}"></i>${shelfName(g.k)} <b>${g.n}권</b> <em>${[g.p && g.p.toLocaleString() + "쪽", g.m && fmtMin(g.m)].filter(Boolean).join(" · ")}</em></span>`).join("")}
     </div>` : `<p class="empty">아직 기록이 없어요</p>`;
 
   // 분야별
@@ -4242,8 +4245,9 @@ function diaryHtml(d) {
     }
     const rr = recs.filter((r) => shelfOf(r) !== "focus"), foMin = recs.reduce((a, r) => a + (shelfOf(r) === "focus" ? minsOf(r) : 0), 0) + jr.filter((j) => j.cat === "focus").reduce((a, j) => a + (j.minutes || 0), 0);
     const pages = rr.reduce((a, r) => a + pagesOf(r), 0), pts = rr.reduce((a, r) => a + pointsOf(r), 0);
+    const foPg = recs.filter(isFo).reduce((a, r) => { const p = pagesOf(r); return a + (p || (r.totalPages ? r.totalPages * Math.max(timesRead(r), r.done ? 1 : 0) : 0)); }, 0); // v411: 통계 화면과 같은 규칙
     return `<section><h2>🍌 ${esc(k.nick)}${gradeOf(k) ? " " + gradeOf(k) : ""}</h2>
-      <p class="sum">책 ${rr.length}권 · 끝까지 읽은 횟수 ${rr.reduce((a, r) => a + (r.finishes || []).length, 0)}번 · ${pages.toLocaleString()}쪽 · 독서 포인트 ${pts.toLocaleString()}점${foMin ? ` · 집중듣기 ${fmtMin(foMin)}` : ""}</p>
+      <p class="sum">책 ${rr.length}권 · 끝까지 읽은 횟수 ${rr.reduce((a, r) => a + (r.finishes || []).length, 0)}번 · ${pages.toLocaleString()}쪽 · 독서 포인트 ${pts.toLocaleString()}점${foMin || foPg ? ` · 집중듣기 ${[foPg && foPg.toLocaleString() + "쪽", foMin && fmtMin(foMin)].filter(Boolean).join(" · ")}` : ""}</p>
       <h3>📅 날짜별 기록</h3>
       ${Object.keys(days).sort().reverse().map((day) => `<div class="day"><h4>${plainDay(day)}</h4><ul>${days[day].join("")}</ul></div>`).join("") || "<p>기록이 없어요</p>"}
       <h3>${BK_C} 읽은 책</h3>
@@ -5555,7 +5559,16 @@ $("tdClose").addEventListener("click", () => { $("topicDialog").close(); if (tdF
 // ---------- 홈: 인기글 ----------
 let popAt = 0;
 const ntTab = { pop: "new", hb: "new" }, ntCache = { pop: {}, hb: {} }; // v298
+// v411: 첫 문구 옆 '함께 N집' — 한 번 받으면 6시간 동안 폰에 기억 (하루 많아야 4번 물어봄)
+function paintHeroN() {
+  const el = $("heroN"); if (!el) return;
+  let c = null; try { c = JSON.parse(localStorage.getItem("kbc-mc") || "null"); } catch {}
+  if (c?.n) { el.textContent = `함께 ${Number(c.n).toLocaleString()}집`; el.hidden = !!PEEK; }
+  if (PEEK || !AUTH.user || AUTH.offline || (c && Date.now() - c.at < 6 * 3600e3)) return;
+  sync.memberCount().then((n) => { if (!(n > 0)) return; try { localStorage.setItem("kbc-mc", JSON.stringify({ n, at: Date.now() })); } catch {} el.textContent = `함께 ${n.toLocaleString()}집`; el.hidden = !!PEEK; }).catch(() => {});
+}
 async function renderPopular(force = false) {
+  paintHeroN();
   if (PEEK || !AUTH.user || AUTH.offline) { for (const id of ["popWrap", "hbWrap", "hrWrap", "h5Wrap"]) $(id).hidden = true; return; }
   if (!force && Date.now() - popAt < 120000) return;
   popAt = Date.now();
