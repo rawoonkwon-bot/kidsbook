@@ -3270,10 +3270,20 @@ function scaled(bmp, max) {
 }
 const prepMemo = new WeakMap();
 // keep: 이미 알맞게 만든 그림(잠수네 PDF 그림·책 모음)은 원본을 그대로 두고 미리보기만 만듦
+// v440: createImageBitmap이 못 여는 사진은 <img>로 한 번 더 열어 봄 (일부 휴대폰·카카오톡 안 브라우저)
+function imgDecode(file) {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { URL.revokeObjectURL(u); if (!im.naturalWidth) return rej(new Error("decode")); im.close = () => {}; res(im); };
+    im.onerror = () => { URL.revokeObjectURL(u); rej(new Error("decode")); };
+    im.src = u;
+  });
+}
+const PHOTO_FAIL = (n) => `사진 ${n}장은 올리지 못했어요. 아이폰 사진이면 화면을 캡처해서 그 캡처를 올려 주세요`;
 function prepPhoto(file, keep = false) {
   if (prepMemo.has(file)) return prepMemo.get(file);
   const job = (async () => {
-    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file));
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file)).catch(() => imgDecode(file));
     try {
       const full = keep ? file : await encode(scaled(bmp, 900), 0.76);
       const thumb = await encode(scaled(bmp, 400), 0.72).catch(() => null);
@@ -3284,9 +3294,14 @@ function prepPhoto(file, keep = false) {
   return job;
 }
 async function upPhoto(file, folder, keep = false) {
-  const { full, thumb } = await prepPhoto(file, keep);
+  let full, thumb = null;
+  try { ({ full, thumb } = await prepPhoto(file, keep)); }
+  catch (e) { // v440: 줄이지 못해도 JPG·WebP이고 5MB 아래면 원본 그대로
+    if (/^image\/(jpeg|jpg|webp)$/i.test(file.type) && file.size <= MAX_PHOTO_BYTES) full = file; else throw e;
+  }
   if (full.size > MAX_PHOTO_BYTES) throw new Error("big"); // 줄인 뒤에도 5MB 넘으면 뺌
-  return sync.uploadPhoto(full, folder, thumb);
+  try { return await sync.uploadPhoto(full, folder, thumb); }
+  catch (e) { if (/login|ban/i.test(String(e?.message))) throw e; await new Promise((r) => setTimeout(r, 900)); return sync.uploadPhoto(full, folder, thumb); } // v440: 잠깐 끊긴 거면 한 번 더
 }
 // 여러 개를 n개씩 함께 (결과는 넣은 순서대로)
 async function pool(list, n, fn) {
@@ -3359,7 +3374,7 @@ $("entryDialog").addEventListener("close", async () => {
       const up = await uploadRich({ body: text, items: all }, cat === "secret" ? "private" : "");
       entry.text = up.body;
       if (up.paths.length) entry.photos = up.paths; else delete entry.photos;
-      if (up.failed) toast(`사진 ${up.failed}장은 올리지 못했어요`, 3500);
+      if (up.failed) toast(PHOTO_FAIL(up.failed), 5000);
     }
     picked.forEach((p) => URL.revokeObjectURL(p.url));
   }
@@ -5584,7 +5599,7 @@ $("peSave").addEventListener("click", async () => {
     const fresh = rich.items.filter((x) => x.file);
     const up = await uploadRich(rich, "board");
     const body = up.body, paths = up.paths;
-    if (up.failed) toast(`사진 ${up.failed}장은 올리지 못했어요`, 3000);
+    if (up.failed) toast(PHOTO_FAIL(up.failed), 5000);
     const removed = (writing?.photos || []).filter((x) => !kept.includes(x));
     let topic = null;
     if (wTopic) {
@@ -6183,6 +6198,7 @@ $("seForm").addEventListener("submit", async (e) => {
   try {
     const paths = (await pool(sePics, 3, async (p) => { try { return await upPhoto(p.file, "blog"); } catch { return null; } })).filter(Boolean); // 3장씩 함께, 못 올린 사진만 빼고
     if (sePics.length && !paths.length) throw new Error("photo");
+    const seFail = sePics.length - paths.length; // v440: 못 올린 사진이 있으면 알려 줌
     await ensureJinCats().catch(() => {});
     let daily = jinCats().find((c) => !c.kid && c.name === "바나나그램"); // 바나나그램 카테고리 (없으면 만듦)
     if (!daily) { daily = { id: `bgram-${Date.now().toString(36)}`, name: "바나나그램" }; try { await sync.setBlogCats([...jinCats(), daily]); } catch { daily = null; } }
@@ -6190,9 +6206,9 @@ $("seForm").addEventListener("submit", async (e) => {
     await sync.saveBlog({ title, body, photos: paths, topic: { short: true }, tags: [], cat: daily?.id || null, is_public: sePub });
     clearTimeout(seT); seLoaded = false; await sdDrop(); // v370: 올렸으면 임시저장 지움 (닫을 때 다시 저장하지 않게)
     $("shortEdit").close(); myBlog = null;
-    toast(sePub ? "바나나그램에 올렸어요" : "나만 보기로 블로그 바나나그램에 저장했어요");
+    toast(seFail ? PHOTO_FAIL(seFail) : sePub ? "바나나그램에 올렸어요" : "나만 보기로 블로그 바나나그램에 저장했어요", seFail ? 5000 : undefined);
     renderShort(true); if ($("snPage").open) loadSnFeed();
-  } catch (err) { toast(/ban/i.test(String(err?.message)) ? BAN_MSG : "올리지 못했어요. 인터넷 연결을 확인해 주세요"); }
+  } catch (err) { toast(/ban/i.test(String(err?.message)) ? BAN_MSG : String(err?.message) === "photo" ? PHOTO_FAIL(sePics.length) : "올리지 못했어요. 인터넷 연결을 확인해 주세요", 5000); }
   $("seSend").disabled = false; $("seSend").textContent = "올리기";
 });
 $("postView").addEventListener("close", () => {
@@ -7144,6 +7160,7 @@ $("beSave").addEventListener("click", async () => {
     const fresh = rich.items.filter((x) => x.file);
     const up = await uploadRich(rich, "blog");
     const body = up.body, paths = up.paths;
+    if (up.failed) setTimeout(() => toast(PHOTO_FAIL(up.failed), 5000), 1800); // v440: 블로그·바나나그램 고치기에서도 알려 줌
     const removed = (bEditing?.photos || []).filter((x) => !kept.includes(x));
     let topic = null;
     if (wTopic) {
