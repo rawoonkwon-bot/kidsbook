@@ -4341,3 +4341,6 @@ dialog.av-pop::backdrop { background: rgba(30, 36, 32, .45); }
 .strip-duo .stamp-strip .ss-go { color: var(--muted); }
 .strip-duo #esStrip, .strip-duo #rpStrip { margin: 0; }
 .ca-mdesc { margin: 6px 2px 2px; font-size: 12.5px; color: var(--muted); line-height: 1.45; } /* v416 진행 방식 설명 */
+/* v419: 팀방 신청을 사랑방 제목 줄 오른쪽에 */
+.sar-h .sar-apply { display: inline-flex; align-items: center; gap: 4px; width: auto; margin: 0; padding: 5px 12px; border: 1px solid #E7D9A8; border-radius: 999px; background: #FFFDF5; font-size: 13px; color: #8A6200; }
+.sar-h .sar-apply[hidden] { display: none; }
