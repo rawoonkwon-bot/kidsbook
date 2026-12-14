@@ -7689,17 +7689,26 @@ $("wsCntBox").addEventListener("click", (e) => { const b = e.target.closest("[da
 $("wsCntIn").addEventListener("input", () => { if (wsSel && $("wsCntIn").value) wsSel.count = wsClamp($("wsCntIn").value); });
 $("wsCntIn").addEventListener("change", () => { if (wsSel) { wsSel.count = wsClamp($("wsCntIn").value); $("wsCntIn").value = wsSel.count; } });
 $("wsWithAns").addEventListener("change", () => { if (wsSel) wsSel.ans = $("wsWithAns").checked; });
-$("wsGo").addEventListener("click", () => {
+// v431: 연산 학습지는 로그인한 사람만 · 뽑을 때 바나나 1개 이상 있는지 보고, 인쇄할 때 -1 (다시 뽑기도 -1 · 번호로 열기는 무료)
+async function wsCan() {
+  if (!AUTH.user || PEEK) { toast("로그인하면 연산 학습지를 뽑을 수 있어요", 3000); return false; }
+  if (sync.amAdmin()) return true;
+  let t = 0; try { t = await sync.myBananaTotal(); } catch { toast("인터넷 연결을 확인해 주세요"); return false; }
+  if (t < 1) { bnNeed(1, t, "연산 학습지를 뽑으려면"); return false; }
+  return true;
+}
+$("wsGo").addEventListener("click", async () => {
   if (!wsSel) return;
+  if (!(await wsCan())) return;
   $("wsOpt").close();
   wsLast = { ...wsSel };
   wsShow(Array.from({ length: wsSel.count }, () => WSM.makeCode(wsSel.id, wsSel.mode === "v")), wsSel.ans);
 });
-async function wsShow(codes, withAns) {
+async function wsShow(codes, withAns, free = false) {
   const M = WSM;
   const sheets = codes.map((c) => M.makeSheet(c)).filter(Boolean);
   if (!sheets.length) { toast("문제지 번호를 다시 확인해 주세요"); return; }
-  wsCur = { id: M.parseCode(sheets[0].code)?.id || "", n: sheets.length };
+  wsCur = { id: M.parseCode(sheets[0].code)?.id || "", n: sheets.length, free, paid: false, tok: crypto.randomUUID?.() || String(Date.now()) + Math.random(), label: $("wsOptTitle")?.textContent || "" };
   if (AUTH.user && !PEEK) sync.wsLogAdd("make", wsCur.id, wsCur.n);
   const qrs = await Promise.all(sheets.map((sh) => M.qrSvg(`${location.origin}/ws.html?c=${sh.code}`)));
   const pages = sheets.map((sh, i) => M.sheetHtml(sh, qrs[i]));
@@ -7714,14 +7723,20 @@ function wsScale() {
 }
 addEventListener("resize", () => { if ($("wsPrev").open) wsScale(); });
 $("wsPrevClose").addEventListener("click", () => $("wsPrev").close());
-$("wsRe").addEventListener("click", () => {
+$("wsRe").addEventListener("click", async () => {
   if (!wsLast) { toast("단계를 골라 새로 뽑아 주세요"); return; }
+  if (!(await wsCan())) return;
   wsShow(Array.from({ length: wsLast.count }, () => WSM.makeCode(wsLast.id, wsLast.mode === "v")), wsLast.ans);
 });
 $("wsPrint").addEventListener("click", () => {
   document.body.classList.add("printing-ws");
   if (AUTH.user && !PEEK && wsCur) sync.wsLogAdd("print", wsCur.id, wsCur.n);
   window.print(); // 누른 순간 바로 불러야 아이폰이 "자동 프린트 차단"을 띄우지 않아요
+  const c = wsCur; // v431: 인쇄할 때 바나나 -1 (뽑은 묶음마다 한 번 · 번호로 연 문제지는 무료)
+  if (c && !c.free && !c.paid && AUTH.user && !PEEK) {
+    c.paid = true;
+    sync.wsCharge(c.tok, `${c.label}${c.n > 1 ? ` ${c.n}장` : ""}`).then((r) => { if (r?.paid) { toast(`<span class="bn-toast">${BN_SVG}−1 · 연산 학습지</span>`, 2600, true); bnLoad(); } }).catch(() => { c.paid = false; });
+  }
 });
 $("wsPrev").addEventListener("close", () => document.body.classList.remove("printing-ws"));
 $("wsCodeForm").addEventListener("submit", (e) => {
@@ -7730,7 +7745,7 @@ $("wsCodeForm").addEventListener("submit", (e) => {
   if (!WSM.parseCode(code)) { toast("문제지 번호를 다시 확인해 주세요 (예: E31A2-K4PX)"); return; }
   const c = WSM.parseCode(code);
   wsLast = { id: c.id, mode: c.vertical ? "v" : "h", count: 1, ans: true };
-  wsShow([code], true);
+  wsShow([code], true, true); // v431: 번호로 다시 연 문제지는 무료
 });
 
 // ---------- 🔔 새 댓글 알림 (홈 위 종에 안 읽은 개수, 누르면 목록) ----------
@@ -9333,10 +9348,15 @@ $("nwShGo").addEventListener("click", async () => {
   const n = allJournal.filter((j) => j.cat === "news" && j.kid === fk[0].id && String(j.day).startsWith(day.slice(0, 7))).length;
   toast(`🟣 ${fk.map((k) => NW_ORD[kk.indexOf(k)]).join("·")} 도장 쾅! 이번 달 ${n}장째`, 3000);
 });
-async function nwPdf(path) {
+async function nwPdf(path, label) {
   const w = window.open("", "_blank");
+  let pay = null; // v431: 한 호에 한 번만 바나나 2개 (다시 보면 무료)
+  try { pay = await sync.newsPdfOpen(path, label); } catch { w?.close(); toast("PDF를 열지 못했어요. 인터넷 연결을 확인해 주세요", 3000); return false; }
+  if (pay && pay.ok === false) { w?.close(); bnNeed(pay.need || 2, pay.total, "신문 PDF를 보려면"); return false; }
   try { const u = await sync.fileViewUrl(path); if (w) w.location.href = u; else location.href = u; }
-  catch { w?.close(); toast("PDF를 열지 못했어요. 인터넷 연결을 확인해 주세요", 3000); }
+  catch { w?.close(); toast("PDF를 열지 못했어요. 인터넷 연결을 확인해 주세요", 3000); return false; }
+  if (pay?.paid) { toast(`<span class="bn-toast">${BN_SVG}−2 · 신문 PDF</span> <small>이 호는 다시 봐도 무료예요</small>`, 3200, true); bnLoad(); }
+  return true;
 }
 $("cnNews").addEventListener("click", async (e) => {
   const t = e.target.closest("button"); if (!t || t.disabled) return;
@@ -9353,7 +9373,7 @@ $("cnNews").addEventListener("click", async (e) => {
   if (d.nwf !== undefined) { nw.f = d.nwf; nwPaint(); return; }
   if (d.nwkid) { nw.kid = d.nwkid; nwPaint(); return; }
   if (d.nwpost) { nwMark("col", d.nwpost); openPost(d.nwpost); return; }
-  if (d.nwpdf) { nwPdf(d.nwpdf); sync.fileDlAdd("news", d.nwpdf, d.nwlb); return; } // v358: 신문 PDF 본 횟수
+  if (d.nwpdf) { nwPdf(d.nwpdf, d.nwlb).then((ok) => { if (ok) sync.fileDlAdd("news", d.nwpdf, d.nwlb); }); return; } // v358: 신문 PDF 본 횟수 · v431: 바나나 2개
   if (d.nwgo) { nwSheetOpen(d.nwgo); return; }
   if (d.nwlike) {
     const iss = nwIssues(nw.ed), p = iss[Math.min(nw.at[nw.ed] || 0, iss.length - 1)], r = nw.reads[p?.id]?.find((x) => x.id === d.nwlike); if (!r) return;
@@ -10203,11 +10223,22 @@ async function bnLoad(announce = false) {
     }
   } catch {}
 }
+// v431: 바나나 모으는 법 · 쓰는 곳
+const BN_HOW = `<div class="bn-rule"><b>모으는 법</b><br>책장 첫 책 +10 <small>(아이마다)</small> · 게시판 글 +5 · 블로그 글 +3 <small>(200자 이상, 질문 게시판은 빼고)</small><br>바나나그램 +1 · 한줄평 +1 <small>(20자 이상)</small> · 포트폴리오 기록한 날 +1 · AR·렉사일 처음 넣기 +1<br>팀방 참가 +10 · 팀방 끝까지 마치면 +10 · 팀장: 팀방 열면 +50, 끝까지 마치면 +100</div>
+    <div class="bn-rule use"><b>쓰는 곳</b><br>신문 PDF 보기 −2 <small>(한 호에 한 번, 다시 보면 무료)</small> · 연산 학습지 인쇄 −1 <small>(한 번 뽑을 때마다)</small></div>`;
+// v431: 바나나가 모자랄 때 — 모으는 법 안내
+function bnNeed(need, have, what) {
+  let d = $("bnNeedDlg");
+  if (!d) { d = document.createElement("dialog"); d.id = "bnNeedDlg"; d.className = "bn-sheet"; document.body.append(d);
+    d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-x]")) d.close(); }); }
+  d.innerHTML = `<div class="bn-in"><div class="bn-hd">${BN_SVG}<div class="grow"><b>바나나가 ${need}개 필요해요</b><small>${esc(what || "")} 바나나 ${need}개가 들어요 · 지금 ${Number(have ?? BN.total ?? 0).toLocaleString()}개</small></div><button type="button" class="bn-x" data-x aria-label="닫기">✕</button></div>${BN_HOW}<button type="button" class="fb-go" data-x>알겠어요</button></div>`;
+  d.showModal();
+}
 function bnSheetPaint() {
   const d = $("bnSheet"); if (!d) return;
-  d.innerHTML = `<div class="bn-in"><div class="bn-hd">${BN_SVG}<div class="grow"><b>내 바나나 ${Number(BN.total || 0).toLocaleString()}개</b><small>나중에 자료를 받을 때 쓸 수 있어요</small></div><button type="button" class="bn-x" data-x aria-label="닫기">✕</button></div>
-    <p class="bn-rule">게시판 글 +5 · 블로그 글 +3 <small>(200자 이상, 질문 게시판은 빼고)</small><br>바나나그램 +1 · 한줄평 +1 <small>(20자 이상)</small><br>포트폴리오 기록한 날 +1 · AR·렉사일 처음 넣기 +1</p>
-    <ul class="bn-list">${(BN.items || []).slice(0, 5).map((i) => `<li><small>${bnWhen(i.at)}</small><span>${esc(i.label)}</span><b>+${i.n}</b></li>`).join("") || `<li class="muted">아직 받은 바나나가 없어요</li>`}${(BN.items || []).length > 5 ? `<li class="bn-more" style="justify-content:center;color:#9A9384;border-bottom:0">⋯</li>` : ""}</ul></div>`;
+  d.innerHTML = `<div class="bn-in"><div class="bn-hd">${BN_SVG}<div class="grow"><b>내 바나나 ${Number(BN.total || 0).toLocaleString()}개</b><small>신문 PDF 보기 · 연산 학습지 인쇄에 써요</small></div><button type="button" class="bn-x" data-x aria-label="닫기">✕</button></div>
+    ${BN_HOW}
+    <ul class="bn-list">${(BN.items || []).slice(0, 5).map((i) => `<li><small>${bnWhen(i.at)}</small><span>${esc(i.label)}</span><b${i.n < 0 ? ' class="minus"' : ""}>${i.n < 0 ? "−" + -i.n : "+" + i.n}</b></li>`).join("") || `<li class="muted">아직 받은 바나나가 없어요</li>`}${(BN.items || []).length > 5 ? `<li class="bn-more" style="justify-content:center;color:#9A9384;border-bottom:0">⋯</li>` : ""}</ul></div>`;
 }
 function bnOpen() {
   let d = $("bnSheet");
@@ -10224,6 +10255,27 @@ function bnOpen() {
   try { const v = localStorage.getItem("kbc:bn:" + (sync.myId() || "")); if (v != null && BN.total == null) { BN.total = Number(v) || 0; bnPaint(); } } catch {} // 지난번 숫자 먼저
   setTimeout(() => bnLoad(), 8000); setTimeout(sarDots, 3000);
 })();
+// v431: 팀방을 끝까지 마치면 한 번 폭죽 축하 — "○월 ○일부터 ○월 ○일까지 ○일 동안 수고했어요"
+async function tdCheck() {
+  if (!AUTH.user || PEEK || AUTH.offline) return;
+  let list = []; try { list = await sync.myTeamDone(); } catch { return; }
+  const key = (t) => `kbc:tdone:${sync.myId()}:${t.corner}`;
+  const t = list.find((x) => { try { return !localStorage.getItem(key(x)); } catch { return false; } }); if (!t) return;
+  try { localStorage.setItem(key(t), "1"); } catch {}
+  const s = new Date(t.start + "T00:00:00"), e = new Date(t.end + "T00:00:00"), n = Math.round((e - s) / 864e5) + 1;
+  const md = (d) => `${d.getMonth() + 1}월 ${d.getDate()}일`;
+  let d = $("tdDlg");
+  if (!d) { d = document.createElement("dialog"); d.id = "tdDlg"; d.className = "fc-dlg td-dlg"; document.body.append(d);
+    d.addEventListener("click", (ev) => { if (ev.target === d || ev.target.closest("[data-x]")) d.close(); }); }
+  const conf = Array.from({ length: 28 }, (_, i) => `<i style="left:${(i * 37) % 100}%;background:${["#F2A541", "#7FB77E", "#E86A5B", "#5B8DE8", "#FFD23F"][i % 5]};animation-delay:${(i % 7) * 0.18}s;animation-duration:${2.2 + (i % 5) * 0.35}s"></i>`).join("");
+  d.innerHTML = `<div class="td-conf" aria-hidden="true">${conf}</div><div class="fc"><div class="fc-art"><span class="fc-ban">${fruitSvg("banana", 4, 0, "fb-svg")}</span></div>
+    <h2 class="kw-t">${esc(t.name)} 완주! 🎉</h2>
+    <p class="kw-s">${md(s)}부터 ${md(e)}까지 ${n}일 동안<br>${t.head ? "팀을 이끌어 주셔서 정말 고마워요!" : "끝까지 함께해서 정말 수고했어요!"}</p>
+    <div class="fc-chips"><span class="fc-chip ban">🍌 +10${t.head ? " · 팀장 +100" : ""}</span><span class="fc-chip">🏁 ${n}일 완주</span></div>
+    <button type="button" class="fb-go" data-x>고마워요!</button></div>`;
+  d.showModal(); bnLoad(true);
+}
+setTimeout(tdCheck, 6000);
 let bnHidAt = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") { bnHidAt = Date.now(); return; }
