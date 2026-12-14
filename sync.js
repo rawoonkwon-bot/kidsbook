@@ -841,6 +841,16 @@ const cnt = (x) => (Array.isArray(x) ? x[0]?.count || 0 : 0);
 // 하트 개수는 서버가 세어 준 숫자(like_count)만 받아요. 누가 눌렀는지는 글 주인만 읽을 수 있어요 (예전 방식은 예비)
 async function withLikes(run) { let r = await run("like_count"); if (r.error) r = await run("likes(count)"); return r; }
 const nLike = (p) => (typeof p.like_count === "number" ? p.like_count : cnt(p.likes));
+// v406: 홈에서 따로 받던 게시판 4가지(새 글 5 · 게시판 새 글 표시 · 사랑방 코너 최신 · 팝업)를 요청 하나로 (1분 안에는 다시 안 받음)
+let bmD = null, bmAt = 0, bmP = null;
+function boardMini() {
+  if (bmD && Date.now() - bmAt < 60000) return Promise.resolve(bmD);
+  if (bmP) return bmP;
+  bmP = client().then((c) => c.rpc("board_mini")).then(({ data, error }) => { if (error || !data) throw error || new Error("board_mini"); bmD = data; bmAt = Date.now(); return data; })
+    .finally(() => { bmP = null; });
+  return bmP;
+}
+const bmTry = () => boardMini().catch(() => null); // 서버 함수가 없거나 실패하면 예전처럼 따로 받아요
 export async function listPosts(board) {
   const c = await client();
   const { data, error } = await withLikes((lc) => c.from("posts")
@@ -855,10 +865,14 @@ export async function boardNews() {
   if (hbP) await hbP.catch(() => {}); // 홈 묶음을 받는 중이면 기다렸다가 씀
   let data = hbFresh("bnews");
   if (!Array.isArray(data)) {
-    const c = await client();
-    const r = await c.from("posts").select("board, created_at, user_id").is("topic->>corner", null).order("created_at", { ascending: false }).limit(40);
-    if (r.error) throw r.error;
-    data = r.data;
+    const bm = await bmTry(); // v406
+    if (Array.isArray(bm?.bnews)) data = bm.bnews;
+    else {
+      const c = await client();
+      const r = await c.from("posts").select("board, created_at, user_id").is("topic->>corner", null).order("created_at", { ascending: false }).limit(40);
+      if (r.error) throw r.error;
+      data = r.data;
+    }
   }
   const out = {};
   for (const p of data || []) if (p.user_id !== user?.id && !out[p.board]) out[p.board] = p.created_at;
@@ -915,8 +929,9 @@ export async function loadCornerHeads() {
 }
 // v351: 사랑방 빨간 점용 — 두 코너의 가장 새 글 제목·시각만 (요청 하나, 가볍게)
 export async function cornerLatest() {
-  const c = await client();
-  const { data, error } = await c.from("posts").select("id, title, created_at, cn:topic->>corner, nw:topic->news").in("topic->>corner", cnInfo.map((x) => x.key)).lte("created_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(40); // v360: 예약 글은 공개 뒤에
+  const bm = await bmTry(), keys = cnInfo.map((x) => x.key), now = Date.now(); // v406: 요청 하나 묶음에서
+  let data = Array.isArray(bm?.corner) ? bm.corner.filter((p) => keys.includes(p.cn) && Date.parse(p.created_at) <= now) : null, error = null;
+  if (!data) ({ data, error } = await (await client()).from("posts").select("id, title, created_at, cn:topic->>corner, nw:topic->news").in("topic->>corner", cnInfo.map((x) => x.key)).lte("created_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(40)); // v360: 예약 글은 공개 뒤에
   if (error) throw error;
   const out = {};
   for (const p of data || []) {
@@ -984,17 +999,17 @@ export async function savePost({ id, board, title, body, photos, topic = null, p
   const c = await client();
   const pa = publish === undefined ? {} : { publish_at: publish }; // v360: 코너 글 예약 올리기 (null = 지금 올리기)
   if (id) {
-    const { error } = await c.from("posts").update({ board, title, body, photos, topic, ...pa }).eq("id", id);
+    const { error } = await c.from("posts").update({ board, title, body, photos, topic, ...pa }).eq("id", id); bmD = null; // v406
     if (error) throw error;
     return id;
   }
-  const { data, error } = await c.from("posts").insert({ board, title, body, photos, topic, ...pa }).select("id").single();
+  const { data, error } = await c.from("posts").insert({ board, title, body, photos, topic, ...pa }).select("id").single(); bmD = null; // v406
   if (error) throw error;
   return data.id;
 }
 export async function deletePost(post) {
   const c = await client();
-  const { error } = await c.from("posts").delete().eq("id", post.id);
+  const { error } = await c.from("posts").delete().eq("id", post.id); bmD = null; // v406
   if (error) throw error;
   const files = [...(post.photos || []), ...(post.topic?.photo ? [post.topic.photo] : [])];
   if (files.length) { try { await c.storage.from(BUCKET).remove(withThumbs(files)); } catch { /* 무시 */ } }
@@ -1003,19 +1018,20 @@ export async function deletePost(post) {
 }
 export async function setPinned(id, pinned) {
   const c = await client();
-  const { error } = await c.from("posts").update({ pinned }).eq("id", id);
+  const { error } = await c.from("posts").update({ pinned }).eq("id", id); bmD = null; // v406
   if (error) throw error;
 }
 // 앱을 켤 때 띄울 소식 (관리자가 '팝업으로 알리기'를 켠 글 중 가장 최근 것)
 export async function setPopup(id, popup) {
   const c = await client();
-  const { error } = await c.from("posts").update(popup ? { popup, pinned: true } : { popup }).eq("id", id);
+  const { error } = await c.from("posts").update(popup ? { popup, pinned: true } : { popup }).eq("id", id); bmD = null; // v406
   if (error) throw error;
 }
 export async function latestPopup() {
   if (hbP) await hbP.catch(() => {});
   const hp = hbFresh("popup"); // v377: 홈 묶음에 같이 와요 (1분 안에 받은 것)
   if (hp !== undefined) return hp || null;
+  const bm = await bmTry(); if (bm && "popup" in bm) return bm.popup || null; // v406
   const c = await client();
   const { data, error } = await c.from("posts").select("id, title, body, created_at").eq("popup", true).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw error;
@@ -1141,6 +1157,8 @@ export async function listPopular(n = 6) {
 }
 // v298: 홈 게시판·블로그 「새글」 탭 — 최신순 n개 (블로그는 공개 글만, 바나나그램 빼고)
 export async function listNewPosts(n = 5) {
+  const bm = n <= 5 ? await bmTry() : null; // v406: 홈 새 글 5개는 묶음에서
+  if (Array.isArray(bm?.new5)) return bm.new5.slice(0, n).map((p) => ({ ...p, nick: p.nick || "(알 수 없음)", face: p.face || null, nComments: p.n_comments || 0, nLikes: p.like_count || 0 }));
   const c = await client();
   const { data, error } = await withLikes((lc) => c.from("posts")
     .select(`id, board, title, created_at, user_id, profiles(nick, face), comments(count), ${lc}`)
