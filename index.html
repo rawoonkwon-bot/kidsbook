@@ -469,6 +469,26 @@
   </dialog>
 
   <!-- 3) 다 읽었을 때: 마무리 고르기 -->
+  <!-- v429: 아이 등록 직후 한 번 · 첫 기록 축하 -->
+  <dialog id="kidWelcome" class="bottom">
+    <div class="sheet kw">
+      <div class="kw-ill" aria-hidden="true"><span class="kw-bub">같이 찍어요!</span><span class="kw-bk">BOOK</span><span class="kw-bc"></span><span class="kw-ban" id="kwBan"></span></div>
+      <h2 class="kw-t" id="kwT">등록 완료! 🎉</h2>
+      <p class="kw-s" id="kwS"></p>
+      <button type="button" class="fb-go" id="kwGo">지금 한 권 찍기</button>
+      <button type="button" class="fb-alt kw-later" id="kwLater">나중에 할게요</button>
+    </div>
+  </dialog>
+  <dialog id="firstCheer" class="fc-dlg">
+    <div class="fc">
+      <div class="fc-art" aria-hidden="true"><i style="left:22%;top:6%;background:#F2A541;transform:rotate(20deg)"></i><i style="left:30%;top:46%;background:#7FB77E;transform:rotate(-30deg)"></i><i style="right:22%;top:10%;background:#E86A5B;transform:rotate(40deg)"></i><i style="right:30%;top:52%;background:#5B8DE8;transform:rotate(-15deg)"></i><span class="fc-ban" id="fcBan"></span></div>
+      <h2 class="kw-t" id="fcT">책장 첫 칸!</h2>
+      <p class="kw-s">첫 책이 책장에 들어갔어요.<br />끝까지 읽으면 스탬프판에 도장도 찍혀요.</p>
+      <div class="fc-chips"><span class="fc-chip ban">🍌 +10</span><span class="fc-chip">📚 책장 1권</span></div>
+      <button type="button" class="fb-go" id="fcMore">하나 더 찍기</button>
+      <button type="button" class="fb-alt" id="fcLook">이웃집 책장 구경하기 ›</button>
+    </div>
+  </dialog>
   <dialog id="finishSheet" class="bottom">
     <form method="dialog" class="sheet center">
       <div class="grab" aria-hidden="true"></div>
