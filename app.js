@@ -5202,6 +5202,7 @@ function paintWPhotos() {
 // 첨부 파일: 문서만, 한 개 10MB · 글 하나에 3개까지
 const MAX_FILES = 3, MAX_FILE_BYTES = 10 * 1024 * 1024;
 let wFiles = [];
+const gbTxt = (n) => (n >= 1073741824 ? `${Math.round(n / 1073741824)}GB` : `${Math.round(n / 1048576)}MB`); // v410: 서버 한도 (Pro: 사진 100GB · 기록 8GB)
 const fmtSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round((n || 0) / 1024))}KB`);
 function paintWFiles() {
   $("peFiles").innerHTML = wFiles.map((f, i) => `<li>${ico("upload")}<b>${esc(f.name)}</b><small>${fmtSize(f.size)}</small><button type="button" class="file-x" data-i="${i}" aria-label="빼기">✕</button></li>`).join("");
@@ -5716,7 +5717,16 @@ function paintNb() {
   $("hnWrap").hidden = !show.length;
   $("hnRow").innerHTML = show.map((m) => `<button type="button" class="nb-face${follows.has(m.user_id) ? " nb" : ""}" data-u="${esc(m.user_id)}"${m.nn ? ` data-t="${nnTab(m.nn)}"` : ""} title="${esc(m.nick)}">
       <span class="nb-wrap">${avatar(m.nick, m.face, "av nb-av")}${m.nn && nnNew(m.nn, seen) ? `<i class="nb-dot" aria-label="새 글"></i>` : ""}</span><small>${esc(m.nick)}</small></button>`).join("");
+  requestAnimationFrame(hnArr);
 }
+// v410: 컴퓨터는 마우스로 옆으로 밀 수 없어서 ‹ › 화살표 (휴대폰은 손가락으로 밀어요)
+function hnArr() {
+  const r = $("hnRow"), wide = matchMedia("(min-width: 900px) and (hover: hover)").matches, max = r.scrollWidth - r.clientWidth - 2;
+  $("hnPrev").hidden = !wide || r.scrollLeft <= 2; $("hnNext").hidden = !wide || r.scrollLeft >= max;
+}
+$("hnRow").addEventListener("scroll", () => requestAnimationFrame(hnArr), { passive: true });
+addEventListener("resize", () => requestAnimationFrame(hnArr));
+for (const [id, d] of [["hnPrev", -1], ["hnNext", 1]]) $(id).addEventListener("click", () => { const r = $("hnRow"); r.scrollBy({ left: d * Math.max(200, r.clientWidth * 0.8), behavior: "smooth" }); });
 $("hnRow").addEventListener("click", (e) => {
   const b = e.target.closest("[data-u]"); if (!b) return;
   if (b.dataset.t) { nnMarkSeen(b.dataset.u); openMom(b.dataset.u, { tab: b.dataset.t }); }
@@ -7288,7 +7298,7 @@ async function checkUsage() {
   if (!u) return;
   const f = usePct(u.files, u.files_max), d = usePct(u.db, u.db_max), top = Math.max(f, d);
   if (top < 70) return;
-  const what = f >= d ? `사진 공간을 ${f}% 썼어요 (${fmtSize(u.files)} / 1GB)` : `기록 공간을 ${d}% 썼어요 (${fmtSize(u.db)} / 500MB)`;
+  const what = f >= d ? `사진 공간을 ${f}% 썼어요 (${fmtSize(u.files)} / ${gbTxt(u.files_max)})` : `기록 공간을 ${d}% 썼어요 (${fmtSize(u.db)} / ${gbTxt(u.db_max)})`;
   const band = $("usageBand");
   band.classList.toggle("hot", top >= 90);
   $("usageText").textContent = `⚠️ 서버 ${what}${top >= 90 ? " · 곧 가득 차요" : ""}`;
@@ -8208,7 +8218,7 @@ async function openAdmin() {
     paintAdmCorner();
     paintAdmWs();
     // 관리 도구: 저장 공간
-    try { const u = await sync.adminUsage(); if (u) $("admStore").innerHTML = [[`${usePct(u.files, u.files_max)}%`, `사진 공간 (${fmtSize(u.files)} / 1GB)`], [`${usePct(u.db, u.db_max)}%`, `기록 공간 (${fmtSize(u.db)} / 500MB)`]].map(([n, t]) => `<div><b>${n}</b><small>${t}</small></div>`).join(""); } catch { /* 숫자 없이 */ }
+    try { const u = await sync.adminUsage(); if (u) $("admStore").innerHTML = [[`${usePct(u.files, u.files_max)}%`, `사진 공간 (${fmtSize(u.files)} / ${gbTxt(u.files_max)})`], [`${usePct(u.db, u.db_max)}%`, `기록 공간 (${fmtSize(u.db)} / ${gbTxt(u.db_max)})`]].map(([n, t]) => `<div><b>${n}</b><small>${t}</small></div>`).join(""); } catch { /* 숫자 없이 */ }
     // 할 일: 아직 ISBN을 안 찾아본 책 (잠수네 기록이 새로 올라오면 늘어나요)
     try { const t = await sync.adminIsbnTodo(); $("admIsbn").hidden = !t?.untried; if (t?.untried) $("admIsbn").innerHTML = `📚 ISBN 안 찾아본 책 <b>${t.untried}권</b>${(t.members || []).length ? ` <small>${t.members.slice(0, 3).map((m) => `${esc(m.nick)} ${m.n}`).join(" · ")}</small>` : ""}`; } catch { $("admIsbn").hidden = true; }
   } catch { $("admList").innerHTML = `<li class="muted">불러오지 못했어요. 관리자만 볼 수 있어요.</li>`; }
@@ -8970,7 +8980,7 @@ function paintAdmAct() {
   $("admAct").innerHTML = `<div class="act-h"><b>최근 7일 활동한 회원</b><small>${new Date().getMonth() + 1}월 ${new Date().getDate()}일까지</small></div><div class="act-tiles">${tiles.map(([v, t]) => `<div><b>${v}</b><small>${t}</small></div>`).join("")}</div>`;
   $("admFilt").innerHTML = ACT_F.map(([k, t]) => `<button type="button" data-f="${k}" class="${k === admFilt ? "on" : ""}">${t}</button>`).join("");
 }
-$("admFilt").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (!b) return; admFilt = b.dataset.f; paintAdmAct(); paintAdmList(); });
+$("admFilt").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (!b) return; admFilt = b.dataset.f; admPage = 0; paintAdmAct(); paintAdmList(); });
 const actChips = (a) => {
   const c = ACT_K.filter(([k]) => a?.[k]).map(([k, ic, t, u]) => `<i class="${k === "ar" ? "ar" : ""}">${ic} ${t} ${a[k]}${u || ""}</i>`).join("");
   return `<span class="act-c">${c || `<i class="zero">7일 동안 활동 없음</i>`}</span>`;
@@ -8986,7 +8996,12 @@ function paintAdmList() {
   if (admFilt) list = list.filter((m) => admFilt === "none" ? !actSum(m.act) : admFilt === "write" ? a(m).blogs || a(m).posts : a(m)[admFilt]);
   const tm = (t) => (t ? Date.parse(t) : 0);
   list = [...list].sort(admSort === "joined" ? (a, b) => tm(b.joined) - tm(a.joined) : admSort === "books" ? (a, b) => b.books - a.books
+    : admSort === "busy" ? (x, y) => actSum(y.act) - actSum(x.act) || tm(y.act?.last_at) - tm(x.act?.last_at) // v410: 7일 동안 한 일(책·포트폴리오·글·댓글·AR)이 많은 순
     : admSort === "act" ? (x, y) => tm(y.act?.last_at) - tm(x.act?.last_at) || tm(y.last_record) - tm(x.last_record) : (a, b) => tm(b.last_record) - tm(a.last_record));
+  // v410: 한 번에 20명씩 페이지로
+  const pages = Math.max(1, Math.ceil(list.length / ADM_PG)); if (admPage >= pages) admPage = pages - 1;
+  const all = list.length; list = list.slice(admPage * ADM_PG, admPage * ADM_PG + ADM_PG);
+  $("admPager").innerHTML = pages > 1 ? `<button type="button" data-pg="${admPage - 1}"${admPage ? "" : " disabled"} aria-label="앞 페이지">‹</button>${Array.from({ length: pages }, (_, i) => `<button type="button" data-pg="${i}" class="${i === admPage ? "on" : ""}">${i + 1}</button>`).join("")}<button type="button" data-pg="${admPage + 1}"${admPage < pages - 1 ? "" : " disabled"} aria-label="뒤 페이지">›</button><small>${all}명</small>` : "";
   $("admList").innerHTML = list.map((m) => {
     const tags = [m.user_id === sync.myId() ? `<i class="tag adm">관리자</i>` : "", now - Date.parse(m.joined) < 7 * DAY ? `<i class="tag new">새 회원</i>` : "",
       now - (tm(m.last_record) || tm(m.joined)) > 14 * DAY ? `<i class="tag idle">2주 넘게 쉼</i>` : "", m.banned ? `<i class="tag ban">글쓰기 막힘</i>` : ""].join("");
@@ -8995,10 +9010,12 @@ function paintAdmList() {
       <span class="ar">${m.books}권<em>${agoText(m.act?.last_at || m.last_record)}</em></span></button></li>`;
   }).join("") || `<li class="muted">찾는 회원이 없어요</li>`;
 }
-$("admQ").addEventListener("input", paintAdmList);
+const ADM_PG = 20; let admPage = 0;
+$("admQ").addEventListener("input", () => { admPage = 0; paintAdmList(); });
+$("admPager").addEventListener("click", (e) => { const b = e.target.closest("[data-pg]"); if (!b || b.disabled) return; admPage = +b.dataset.pg; paintAdmList(); $("admSort").scrollIntoView({ block: "start", behavior: "smooth" }); });
 $("admSort").addEventListener("click", (e) => {
   const b = e.target.closest("[data-s]"); if (!b) return;
-  admSort = b.dataset.s; [...$("admSort").children].forEach((x) => x.setAttribute("aria-pressed", String(x === b))); paintAdmList();
+  admSort = b.dataset.s; admPage = 0; [...$("admSort").children].forEach((x) => x.setAttribute("aria-pressed", String(x === b))); paintAdmList();
 });
 $("admClose").addEventListener("click", () => $("adminPage").close());
 $("admList").addEventListener("click", (e) => { const b = e.target.closest("[data-u]"); if (b) openAdmUser(b.dataset.u); });
