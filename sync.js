@@ -1332,6 +1332,33 @@ export async function saveBlog({ id, title, body, photos, topic = null, tags = [
   return data.id;
 }
 // v325: 내 바나나 — 서버가 기록에서 직접 세요 (합계 + 최근 받은 내역)
+// v431: 신문 PDF — 한 호에 한 번만 바나나 2개 ({ ok, paid, total } · 모자라면 ok:false)
+export async function newsPdfOpen(path, label) {
+  const c = await client();
+  const { data, error } = await c.rpc("news_pdf_open", { p_path: path, p_label: label || "" });
+  if (error) throw error;
+  return data;
+}
+// v431: 연산 학습지 — 지금 바나나 수(캐시 없이) · 인쇄할 때 -1 (뽑은 묶음마다 한 번)
+export async function myBananaTotal() {
+  const c = await client();
+  const { data, error } = await c.rpc("my_banana_total");
+  if (error) throw error;
+  return Number(data) || 0;
+}
+export async function wsCharge(tok, label) {
+  const c = await client();
+  const { data, error } = await c.rpc("ws_charge", { p_tok: tok, p_label: label || "" });
+  if (error) throw error;
+  return data;
+}
+// v431: 끝까지 마친 팀방 (끝난 지 14일 안) — 축하 창
+export async function myTeamDone() {
+  const c = await client();
+  const { data, error } = await c.rpc("my_team_done");
+  if (error) throw error;
+  return data || [];
+}
 export async function myBananas(limit = 30) {
   const c = await client();
   const { data, error } = await c.rpc("my_bananas", { p_limit: limit });
