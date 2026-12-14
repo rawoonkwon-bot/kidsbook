@@ -1907,6 +1907,7 @@ function saveRecord() {
     if (ar) r.ar = ar; else if (chosenShelf !== "ko") delete r.ar;
     records = [r, ...records.filter((x) => x.id !== r.id)]; // 최근 읽은 책이 앞으로
   } else {
+    firstBook = !PEEK && records.length === 0; // v429: 이 아이 책장 첫 칸
     const b = rec.book || {};
     r = {
       id: crypto.randomUUID?.() || String(Date.now()),
@@ -1947,15 +1948,18 @@ function saveRecord() {
   $("monthFilter").value = "all";
   render();
   rec = null;
+  const firstBk = firstBook; firstBook = false;
   if (isFo(r)) { // 집중듣기: 포인트·스탬프·독후활동 없이 기록만
     flow = null;
     $("recordPage").close("saved");
+    if (firstBk) { fcOpen(); return; } // v429
     toast(finished ? `👂 끝까지 들었어요! (${fmtMin(minutes)})` : `👂 ${to}쪽까지 들었어요 · ${fmtMin(minutes)}${ov}`, ov ? 3500 : undefined);
     return;
   }
   flow = { r, pages: gained };
   $("recordPage").close("saved");
-  if (finished) $("finishSheet").showModal();
+  if (firstBk) fcOpen(finished ? () => $("finishSheet").showModal() : null); // v429: 첫 기록은 축하부터
+  else if (finished) $("finishSheet").showModal();
   else burst(gained, () => toast(`📖 ${to}쪽까지 읽었어요!${minutes ? ` · ${fmtMin(minutes)}` : ""}${ov}`, ov ? 3500 : undefined));
 }
 $("rSave").type = "button";
@@ -1975,6 +1979,7 @@ $("recordPage").addEventListener("close", () => { rec = null; });
 
 // ---------- 3) 다 읽었을 때 마무리 ----------
 let flow = null; // { r, pages }
+let firstBook = false; // v429: 방금 저장한 게 이 아이 책장 첫 책인지
 $("finishSheet").addEventListener("close", () => {
   const f = flow; if (!f) return;
   if ($("finishSheet").returnValue === "activity") openActivity(f.r, { pages: f.pages, fromFlow: true });
@@ -3843,8 +3848,30 @@ $("kSave").addEventListener("click", () => {
   if (!kids.some((k) => k.id === activeKid)) activeKid = kids[0].id;
   $("kidsDialog").close("saved");
   setKid(activeKid);
-  toast(kidsFirst ? `${kids.map((k) => k.nick).join(", ")} 등록 완료! 🎉` : "자녀 정보를 저장했어요");
+  if (kidsFirst && !PEEK && !allRecords.length) kwOpen(); // v429: 처음 등록하면 첫 책 찍기 한 장
+  else toast(kidsFirst ? `${kids.map((k) => k.nick).join(", ")} 등록 완료! 🎉` : "자녀 정보를 저장했어요");
 });
+// ===== v429: 첫 책 — 아이 등록 직후 한 장 · 첫 기록 축하 (과수원 바나나) =====
+const fbNick = () => { const k = kids.find((x) => x.id === activeKid) || kids.find((x) => !x.adult) || kids[0]; return k?.nick || ""; };
+function kwOpen() {
+  const n = fbNick(), names = kids.filter((k) => !k.adult).map((k) => k.nick).join(", ") || n;
+  $("kwT").textContent = `${names} 등록 완료! 🎉`;
+  $("kwS").innerHTML = `지금 ${esc(n)}${n ? "가" : ""} 읽고 있는 책 한 권만 찍어 보세요.<br>그게 ${esc(n)} 책장의 첫 칸이 돼요.`;
+  if (!$("kwBan").firstChild) $("kwBan").innerHTML = fruitSvg("banana", 4, 0, "fb-svg");
+  $("kidWelcome").showModal();
+}
+$("kwGo").addEventListener("click", () => { $("kidWelcome").close(); returnDay = null; preferShelf = null; openScanner(); });
+$("kwLater").addEventListener("click", () => $("kidWelcome").close()); // 홈 첫 책 카드로 남아요
+let fcThen = null;
+function fcOpen(then) {
+  fcThen = then || null;
+  $("fcT").textContent = `${fbNick() ? fbNick() + " " : ""}책장 첫 칸!`;
+  if (!$("fcBan").firstChild) $("fcBan").innerHTML = fruitSvg("banana", 4, 0, "fb-svg");
+  $("firstCheer").showModal();
+}
+$("firstCheer").addEventListener("close", () => { const f = fcThen; fcThen = null; if (f) setTimeout(f, 50); });
+$("fcMore").addEventListener("click", () => { fcThen = null; $("firstCheer").close(); returnDay = null; preferShelf = null; openScanner(); });
+$("fcLook").addEventListener("click", () => { fcThen = null; $("firstCheer").close(); go("stats"); setTimeout(() => $("browseWrap")?.scrollIntoView({ block: "start", behavior: "smooth" }), 150); });
 
 // ---------- 카테고리 편집 ----------
 // 새 카테고리 아이콘: 책·영어·듣기는 이미 있으니 자주 쓰는 것만
@@ -7882,7 +7909,7 @@ $("alList").addEventListener("click", async (e) => {
 });
 // v350: 알림은 5분마다 (전엔 3분) · 다른 앱에 1분 넘게 있다 돌아오면 바로 한 번
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - alAt > 3 * 60 * 1000) checkAlerts(); }); // v428: 1분 → 3분
-setInterval(() => { if (document.visibilityState === "visible" && Date.now() - alAt > 9 * 60 * 1000) checkAlerts(); }, 10 * 60 * 1000); // v428: 5분 → 10분
+setInterval(() => { if (document.visibilityState === "visible" && Date.now() - alAt > 4 * 60 * 1000) checkAlerts(); }, 5 * 60 * 1000); // v429: 다시 5분 (새 것만 받아서 가벼워요)
 checkAlerts();
 
 // 기록 화면에서 아이 바꾸기: 그 아이 책장 기준으로 다시 열어요 (이미 읽던 책이면 이어서)
