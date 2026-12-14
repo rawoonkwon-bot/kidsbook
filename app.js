@@ -5559,12 +5559,12 @@ $("tdClose").addEventListener("click", () => { $("topicDialog").close(); if (tdF
 // ---------- 홈: 인기글 ----------
 let popAt = 0;
 const ntTab = { pop: "new", hb: "new" }, ntCache = { pop: {}, hb: {} }; // v298
-// v411: 첫 문구 옆 '함께 N집' — 한 번 받으면 6시간 동안 폰에 기억 (하루 많아야 4번 물어봄)
+// v411: 첫 문구 옆 '함께 N집' — 한 번 받으면 30분 동안 폰에 기억 (v412)
 function paintHeroN() {
   const el = $("heroN"); if (!el) return;
   let c = null; try { c = JSON.parse(localStorage.getItem("kbc-mc") || "null"); } catch {}
   if (c?.n) { el.textContent = `함께 ${Number(c.n).toLocaleString()}집`; el.hidden = !!PEEK; }
-  if (PEEK || !AUTH.user || AUTH.offline || (c && Date.now() - c.at < 6 * 3600e3)) return;
+  if (PEEK || !AUTH.user || AUTH.offline || (c && Date.now() - c.at < 30 * 60e3)) return; // v412: 6시간 → 30분
   sync.memberCount().then((n) => { if (!(n > 0)) return; try { localStorage.setItem("kbc-mc", JSON.stringify({ n, at: Date.now() })); } catch {} el.textContent = `함께 ${n.toLocaleString()}집`; el.hidden = !!PEEK; }).catch(() => {});
 }
 async function renderPopular(force = false) {
