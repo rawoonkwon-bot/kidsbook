@@ -77,6 +77,7 @@ dialog.gbx-sheet::backdrop{background:rgba(20,24,20,.45)}
 .gbx-pl .bk{display:flex;flex-wrap:wrap;gap:6px}.gbx-pl .bk button{border:1px solid #E2DCCF;background:#fff;border-radius:10px;padding:6px 10px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--ink)}.gbx-pl .bk button[disabled]{opacity:.38;cursor:default}
 .gbx-act{display:grid;gap:8px;padding:14px 16px 22px}.gbx-act p{margin:0;font-size:14px;color:#4B544D}.gbx-act button{min-height:48px;border-radius:12px;border:0;font:inherit;font-weight:700;cursor:pointer}
 .gbx-act .p{background:#2F5D3A;color:#fff}.gbx-act .g{background:#EEE9DD;color:var(--ink)}.gbx-act .r{background:#fff;color:#B33;border:1px solid #E2DCCF}
+@media (min-width:700px){.gbx-board{max-width:420px;margin:0 auto}.gbx-fr{grid-template-columns:repeat(4,1fr)}.gbx-cs .bnn{width:64px;height:64px}}
 @media (prefers-reduced-motion:reduce){.gbx-st.drop,.gbx-bingo.go{animation:none}}`;
   document.head.appendChild(st);
 }

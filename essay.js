@@ -92,9 +92,9 @@ input[type=month].es-in{-webkit-appearance:none;appearance:none;display:block;mi
   const top = (id, title, extra = "") => `<div class="page-top"><button type="button" class="x-btn" data-x="${id}" aria-label="닫기">✕</button>${extra}</div><h2 class="page-title">${title}</h2>`;
   document.body.insertAdjacentHTML("beforeend", `
 <dialog id="esPage" class="page"><div class="page-in">
- ${top("esPage", "독후감 책장", `<span class="es-top-btns"><button type="button" class="es-chip" id="esGbBtn">글방</button></span>`)}
+ ${top("esPage", "바나나문집", `<span class="es-top-btns"><button type="button" class="es-chip" id="esGbBtn">글방</button></span>`)}
  <div class="es-kids" id="esKids"></div>
- <div class="es-tabs" id="esTabs"><button type="button" data-t="book" class="on">책</button><button type="button" data-t="other">다른 글</button></div>
+ <div class="es-tabs" id="esTabs"><button type="button" data-t="book" class="on">독후감</button><button type="button" data-t="other">창작 글</button></div>
  <section class="es-hero"><div class="es-mos" id="esMos" aria-hidden="true"></div><div class="es-stats" id="esSum"></div></section>
  <div class="es-chips" id="esChips"></div>
  <input type="search" class="rec-q" id="esQ" placeholder="제목·지은이로 찾기" aria-label="제목·지은이로 찾기" autocomplete="off">
@@ -198,7 +198,7 @@ function renderList() {
   const kids = (ctx.kids() || []).filter((k) => !k.adult);
   if (!kids.some((k) => k.id === kidSel)) kidSel = kids[0]?.id || null;
   const nick = kids.find((k) => k.id === kidSel)?.nick || "";
-  $("esPage").querySelector(".page-title").textContent = nick ? `${nick}의 독후감 책장` : "독후감 책장";
+  $("esPage").querySelector(".page-title").textContent = nick ? `${nick}의 바나나문집` : "바나나문집";
   $("esKids").innerHTML = kids.length > 1 ? kids.map((k) => `<button type="button" class="kid${k.id === kidSel ? " on" : ""}" data-k="${esc(k.id)}">${esc(k.nick)}</button>`).join("") : "";
   $("esTabs").querySelectorAll("[data-t]").forEach((b) => b.classList.toggle("on", b.dataset.t === tab));
   $("esAdd").textContent = tab === "other" ? "＋ 글 쓰기" : "＋ 독후감 쓰기";
@@ -215,7 +215,7 @@ function renderList() {
   if (!chips.some((c) => c[0] === flt)) flt = "all";
   $("esChips").hidden = !chips.length;
   $("esChips").innerHTML = chips.map(([k, l, n]) => `<button type="button" class="es-chip" data-f="${esc(k)}" aria-pressed="${k === flt}">${esc(l)}<small>${n}</small></button>`).join("");
-  if (!myId()) { $("esList").innerHTML = `<p class="es-empty">로그인하면 독후감 책장을 쓸 수 있어요.</p>`; return; }
+  if (!myId()) { $("esList").innerHTML = `<p class="es-empty">로그인하면 바나나문집을 쓸 수 있어요.</p>`; return; }
   if (!kidSel) { $("esList").innerHTML = `<p class="es-empty">설정에서 아이를 먼저 더해 주세요.</p>`; return; }
   const num = new Map(mine.map((b, i) => [b.id, i + 1]));
   const list = mine.filter((b) => (flt === "all" || (flt === "essay" ? kidPieces(b, "kid") : b.grp === flt)) && (!q || `${b.title} ${b.authors || ""}`.toLowerCase().includes(q)));
@@ -399,7 +399,7 @@ async function renderGb() {
   let h = `<div class="es-gb"><h4>우리 아이 글방 연결</h4>
    ${L.length ? L.map((l) => `<div class="es-st"><span><b>${esc(l.kid_name)}</b> → ${esc(l.room_name)}</span><button type="button" class="es-btn sm red" data-unl="${esc(l.room_id)}|${esc(l.kid)}">연결 끊기</button></div>`).join("") : `<p class="es-note">아직 연결한 글방이 없어요.</p>`}
    <div class="es-row" style="margin-top:10px"><select class="es-in" id="gbKid" style="flex:1">${kids.map((k) => `<option value="${esc(k.id)}"${k.id === kidSel ? " selected" : ""}>${esc(k.nick)}</option>`).join("")}</select><input class="es-in" id="gbCode" placeholder="GB-1234" style="flex:1" autocapitalize="characters"><button type="button" class="es-btn dk sm" id="gbJoin">연결</button></div>
-   <p class="es-note">글방 선생님께 받은 코드를 넣어요. 연결하면 <b>글방 책</b>으로 표시한 책은 <b>제목만</b>, <b>다른 글</b>에서 "글방 선생님께 보이기"를 켠 글은 <b>내용까지</b> 선생님이 볼 수 있어요.</p></div>`;
+   <p class="es-note">글방 선생님께 받은 코드를 넣어요. 연결하면 <b>글방 책</b>으로 표시한 책은 <b>제목만</b>, <b>창작 글</b>에서 "글방 선생님께 보이기"를 켠 글은 <b>내용까지</b> 선생님이 볼 수 있어요.</p></div>`;
   h += gbRooms.length ? gbRooms.map((r) => `<div class="es-gb"><h4>내 글방 · ${esc(r.name)}</h4><p class="es-note">학부모에게 알려 줄 코드</p><div class="es-code">${esc(r.code)}</div><div id="gbSt_${esc(r.id)}" style="margin-top:10px"></div>
     <input class="es-in" data-gbq="${esc(r.id)}" placeholder="책 제목으로 찾기 — 이 책 읽은 학생" style="margin-top:10px"><div id="gbHit_${esc(r.id)}"></div><div id="gbWr_${esc(r.id)}" style="margin-top:14px"></div></div>`).join("")
     : `<div class="es-gb"><h4>글방 선생님이세요?</h4><p class="es-note">글방을 만들면 학부모에게 줄 코드가 생겨요. 연결된 학생들의 글방 책 목록을 볼 수 있어요.</p><div class="es-row"><input class="es-in" id="gbName" placeholder="글방 이름" style="flex:1"><button type="button" class="es-btn sm" id="gbMake">글방 만들기</button></div></div>`;

@@ -6933,12 +6933,12 @@ function mbPaint() {
 }
 // v371: 독후감 책장 (홈 띠·책 기록 단추 → 새 화면) · 글방 연결 (설정)
 const esCtx = () => ({ kids: () => kids, activeKid: () => activeKid, setKid: (id) => { if (id && id !== activeKid) setKid(id); }, records: () => records });
-$("esStrip").addEventListener("click", async () => { try { (await import("./essay.js?v403")).openShelf(esCtx()); } catch { alert("독후감 책장을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
+$("esStrip").addEventListener("click", async () => { try { (await import("./essay.js?v406")).openShelf(esCtx()); } catch { alert("바나나문집을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
 $("rEs").addEventListener("click", async () => {
   const x = rec?.existing; if (!x) return;
-  try { (await import("./essay.js?v403")).openShelf(esCtx(), { kid: x.kid || activeKid, title: x.title, authors: x.authors || "", publisher: x.publisher || "", cover: x.cover || "", isbn: x.isbn || "" }); } catch { alert("독후감 책장을 못 열었어요. 인터넷 연결을 확인해 주세요."); }
+  try { (await import("./essay.js?v406")).openShelf(esCtx(), { kid: x.kid || activeKid, title: x.title, authors: x.authors || "", publisher: x.publisher || "", cover: x.cover || "", isbn: x.isbn || "" }); } catch { alert("바나나문집을 못 열었어요. 인터넷 연결을 확인해 주세요."); }
 });
-$("setGb").addEventListener("click", async () => { try { (await import("./essay.js?v403")).openGlbang(esCtx()); } catch { alert("글방 연결을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
+$("setGb").addEventListener("click", async () => { try { (await import("./essay.js?v406")).openGlbang(esCtx()); } catch { alert("글방 연결을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
 $("portMb").addEventListener("click", () => {
   if (!kids.length) { toast("먼저 아이를 등록해 주세요"); return; }
   if (!kids.some((k) => k.id === mb.kid)) mb.kid = activeKid || kids[0].id;
@@ -8445,7 +8445,7 @@ $("cnBoard").addEventListener("click", async (e) => {
 // v389: 글방쪽지 세 탭 — 고전 빙고 · 같이 하기는 gbx.js 가 그려요
 let cnHead = false;
 const gbDate = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
-const gbMod = () => import("./gbx.js?v401");
+const gbMod = () => import("./gbx.js?v407");
 const gbRpc = (n, a) => sync.sbClient().then((c) => c.rpc(n, a)); // v401: sbClient()는 Promise
 const gbCtx = () => ({ kids: () => kids, activeKid: () => activeKid, setKid: (id) => { if (id && id !== activeKid) setKid(id); }, records: () => records, gradeOf, openRecord });
 function gbTab(t) {
@@ -8473,7 +8473,7 @@ function gbwShow(p) { // 선생님 글 아래: 회원은 '이 글 읽고 아이 
     gbRpc("gb_writes_for", { p_post: p.id }).then(({ data, error }) => {
       if (error) throw error;
       const L = data || [];
-      box.innerHTML = `<b style="color:var(--forest)">✏️ 아이들이 보낸 글 ${L.length}편</b><p class="gbw-note" style="margin-top:4px">'다른 이들도 보기'로 남긴 글이에요</p>${L.map((w) => `<div class="gbw-tw"><div class="gbw-m"><b>${esc(w.kid_name || "아이")}</b>· ${esc(w.nick || "")} · ${gbDate(w.created_at)}</div><p>${esc(w.body)}</p></div>`).join("")}`;
+      box.innerHTML = `<b style="color:var(--forest)">✏️ 아이들이 보낸 글 ${L.length}편</b><p class="gbw-note" style="margin-top:4px">'다른 이들도 보기'로 남긴 글이에요</p>${L.map((w) => `<div class="gbw-tw"><div class="gbw-m"><b>${esc(w.kid_name || "아이")}</b>${w.grade ? `<span class="gbw-gr">${esc(w.grade)}</span>` : ""}· ${esc(w.nick || "")} · ${gbDate(w.created_at)}</div><p>${esc(w.body)}</p></div>`).join("")}`;
     }).catch(() => { box.innerHTML = `<p class="gbw-note" style="margin-top:0">아이들 글을 불러오지 못했어요</p>`; });
     return;
   }
@@ -8482,7 +8482,7 @@ function gbwShow(p) { // 선생님 글 아래: 회원은 '이 글 읽고 아이 
   gbRpc("gb_writes_for", { p_post: p.id }).then(({ data, error }) => { // 다른 이들도 보기로 남긴 아이 글
     if (error || gbwPost !== p || !$("gbwPv")) return;
     const L = data || []; if (!L.length) return;
-    $("gbwPv").innerHTML = `<b class="gbw-pvh">✏️ 아이들 글 ${L.length}편</b>${L.map((w) => `<div class="gbw-tw"><div class="gbw-m"><b>${esc(w.kid_name || "아이")}</b>· ${w.mine ? "우리 집" : esc(w.nick || "")} · ${gbDate(w.created_at)}</div><p>${esc(w.body)}</p></div>`).join("")}`;
+    $("gbwPv").innerHTML = `<b class="gbw-pvh">✏️ 아이들 글 ${L.length}편</b>${L.map((w) => `<div class="gbw-tw"><div class="gbw-m"><b>${esc(w.kid_name || "아이")}</b>${w.grade ? `<span class="gbw-gr">${esc(w.grade)}</span>` : ""}· ${w.mine ? "우리 집" : esc(w.nick || "")} · ${gbDate(w.created_at)}</div><p>${esc(w.body)}</p></div>`).join("")}`;
   }).catch(() => {});
 }
 $("pGbW").addEventListener("click", async (e) => {
@@ -8510,7 +8510,7 @@ async function gbwTeacher() {
   if (posts.length && !Object.keys(gbwTOpen).length) gbwTOpen[posts[0].id] = true;
   box.innerHTML = `<div class="gbw-card"><b style="font-size:17px;color:var(--forest)">✏️ 아이들이 보낸 글 ${all.length}편</b><p class="gbw-note" style="margin-top:4px">회원들이 '다른 이들도 보기'로 남긴 글이에요${nNew ? ` · 새 글 ${nNew}편` : ""}</p></div>`
     + posts.map((p, i) => { const L = got[i], n = L.filter(isNew).length, on = !!gbwTOpen[p.id];
-      return `<div class="gbw-tp"><button type="button" class="gbw-tph" data-tp="${p.id}"><span class="gb-no">${posts.length - i}</span><span class="gbw-tpt"><b>${esc(p.title)}</b><small>${gbDate(p.created_at)} · ${on ? "접기 ▲" : "펼치기 ▼"}</small></span><i class="${n ? "new" : ""}">${n ? `새 글 ${n} · ` : ""}${L.length}편</i></button>${on ? (L.length ? L.map((w) => `<div class="gbw-tw"><div class="gbw-m"><b>${esc(w.kid_name || "아이")}</b>· ${esc(w.nick || "")} · ${gbDate(w.created_at)}${isNew(w) ? ` <span class="gbw-tag pub">새 글</span>` : ""}</div><p>${esc(w.body)}</p></div>`).join("") : `<p class="gbw-note" style="text-align:center">아직 받은 글이 없어요</p>`) : ""}</div>`; }).join("")
+      return `<div class="gbw-tp"><button type="button" class="gbw-tph" data-tp="${p.id}"><span class="gb-no">${posts.length - i}</span><span class="gbw-tpt"><b>${esc(p.title)}</b><small>${gbDate(p.created_at)} · ${on ? "접기 ▲" : "펼치기 ▼"}</small></span><i class="${n ? "new" : ""}">${n ? `새 글 ${n} · ` : ""}${L.length}편</i></button>${on ? (L.length ? L.map((w) => `<div class="gbw-tw"><div class="gbw-m"><b>${esc(w.kid_name || "아이")}</b>${w.grade ? `<span class="gbw-gr">${esc(w.grade)}</span>` : ""}· ${esc(w.nick || "")} · ${gbDate(w.created_at)}${isNew(w) ? ` <span class="gbw-tag pub">새 글</span>` : ""}</div><p>${esc(w.body)}</p></div>`).join("") : `<p class="gbw-note" style="text-align:center">아직 받은 글이 없어요</p>`) : ""}</div>`; }).join("")
     + `<p class="gbw-mom" style="margin-top:14px">선생님은 읽기만 해요 · 답장이나 코멘트는 없어요</p>`;
   try { localStorage.setItem("gbwTSeen", String(Date.now())); } catch {}
 }
@@ -8541,7 +8541,7 @@ function gbwFriends() { // 아이 글 탭 맨 아래 '친구들 글' — 다른 
   gbRpc("gb_writes_recent").then(({ data, error }) => {
     const box = $("gbwFr"); if (error || !box) return;
     const L = (data || []).filter((w) => !w.mine); if (!L.length) { box.innerHTML = ""; return; }
-    box.innerHTML = `<h3 class="gbw-h">친구들 글</h3>${L.map((w) => `<div class="gbw-it"><div class="gbw-m"><b>${esc(w.kid_name || "아이")}</b>· ${esc(w.nick || "")} · ${gbDate(w.created_at)}</div><div class="gbw-t">「${esc(w.post_title || "")}」을 읽고</div><p>${esc(w.body)}</p>${String(w.body).length > 90 ? `<span class="gbw-more">펼치기</span>` : ""}</div>`).join("")}`;
+    box.innerHTML = `<h3 class="gbw-h">친구들 글</h3>${L.map((w) => `<div class="gbw-it"><div class="gbw-m"><b>${esc(w.kid_name || "아이")}</b>${w.grade ? `<span class="gbw-gr">${esc(w.grade)}</span>` : ""}· ${esc(w.nick || "")} · ${gbDate(w.created_at)}</div><div class="gbw-t">「${esc(w.post_title || "")}」을 읽고</div><p>${esc(w.body)}</p>${String(w.body).length > 90 ? `<span class="gbw-more">펼치기</span>` : ""}</div>`).join("")}`;
   }).catch(() => {});
 }
 function gbwList() {
@@ -8549,7 +8549,7 @@ function gbwList() {
   if (gbwFlt !== "all" && !has.some((k) => k.id === gbwFlt)) gbwFlt = "all";
   const L = all.filter((j) => gbwFlt === "all" || j.kid === gbwFlt).sort((a, b) => String(b.day).localeCompare(String(a.day)));
   $("gbwList").innerHTML = (has.length > 1 ? `<div class="gbw-pills flt" id="gbwFlt"><button type="button" data-f="all" class="${gbwFlt === "all" ? "on" : ""}">모두</button>${has.map((k) => `<button type="button" data-f="${esc(k.id)}" class="${gbwFlt === k.id ? "on" : ""}">${esc(k.nick || "아이")}</button>`).join("")}</div>` : "")
-    + (L.length ? L.map((j) => `<div class="gbw-it"><div class="gbw-m"><b>${esc(ks.find((k) => k.id === j.kid)?.nick || "아이")}</b>· ${esc(String(j.day).slice(5).replace("-", "/"))}<span class="gbw-tag${j.gbPub ? " pub" : ""}">${j.gbPub ? "함께 보기" : "나만 보기"}</span></div><div class="gbw-t">「${esc(j.gbTitle || "")}」을 읽고</div><p>${esc(j.gbBody ?? j.text ?? "")}</p>${String(j.gbBody ?? j.text ?? "").length > 90 ? `<span class="gbw-more">펼치기</span>` : ""}</div>`).join("")
+    + (L.length ? L.map((j) => `<div class="gbw-it"><div class="gbw-m"><b>${esc(ks.find((k) => k.id === j.kid)?.nick || "아이")}</b>${gradeOf(ks.find((k) => k.id === j.kid) || {}) ? `<span class="gbw-gr">${esc(gradeOf(ks.find((k) => k.id === j.kid)))}</span>` : ""}· ${esc(String(j.day).slice(5).replace("-", "/"))}<span class="gbw-tag${j.gbPub ? " pub" : ""}">${j.gbPub ? "함께 보기" : "나만 보기"}</span></div><div class="gbw-t">「${esc(j.gbTitle || "")}」을 읽고</div><p>${esc(j.gbBody ?? j.text ?? "")}</p>${String(j.gbBody ?? j.text ?? "").length > 90 ? `<span class="gbw-more">펼치기</span>` : ""}</div>`).join("")
       : `<div class="gbw-none">아직 쓴 글이 없어요. 위에서 첫 글을 남겨 보세요!</div>`);
 }
 $("cnGbW").addEventListener("click", async (e) => {
@@ -8566,12 +8566,12 @@ $("cnGbW").addEventListener("click", async (e) => {
   if (!body) { toast("글을 적어 주세요", 2500); return; }
   b.disabled = true;
   if (gbwPub) {
-    const { error } = await (await sync.sbClient()).from("gb_writes").insert({ user_id: sync.myId(), post_id: p.id, kid: k.id, kid_name: String(k.nick || "아이").slice(0, 20), body });
+    const { error } = await (await sync.sbClient()).from("gb_writes").insert({ user_id: sync.myId(), post_id: p.id, kid: k.id, kid_name: String(k.nick || "아이").slice(0, 20), grade: gradeOf(k) || "", body });
     if (error) { b.disabled = false; toast("보내지 못했어요. 인터넷 연결을 확인해 주세요", 3000); return; }
   }
   { const d = localDay(); // 홈 독후감 책장 '다른 글' 탭에도 (책장은 늘 우리 집만 봐요)
     const { error } = await (await sync.sbClient()).from("essay_books").insert({ user_id: sync.myId(), kind: "other", kid: k.id, title: `「${p.title}」을 읽고`.slice(0, 200), ym: d.slice(0, 7), grp: "글방쪽지", cat: "글방쪽지", pieces: [{ k: "kid", l: "글", x: body }] });
-    if (error) toast("독후감 책장에는 못 넣었어요 · 포트폴리오에는 남아요", 3000); else import("./essay.js?v403").then((m) => m.esStale?.()).catch(() => {}); }
+    if (error) toast("바나나문집에는 못 넣었어요 · 포트폴리오에는 남아요", 3000); else import("./essay.js?v406").then((m) => m.esStale?.()).catch(() => {}); }
   gbwEnsureCat();
   allJournal.push({ id: uid(), day: localDay(), cat: "gb", kid: k.id, gbPost: p.id, gbTitle: p.title, gbBody: body, gbPub: gbwPub, text: `「${p.title}」 글방쪽지를 읽고\n\n${body}` });
   store.setItem(JOURNAL_KEY, JSON.stringify(allJournal)); viewJournal(); render();
