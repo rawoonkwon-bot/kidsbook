@@ -1106,6 +1106,7 @@ body.peek #wsOpen { display: none; }
 .reply-to button { border: 0; background: none; color: var(--muted); font-weight: 700; cursor: pointer; }
 .al-h { margin: 4px 0 2px; }
 .al-sub { font-size: 13px; margin: 0 0 14px; }
+.al-more { list-style: none; text-align: center; padding: 10px 0 4px; } /* v428: 읽은 알림 보기 */
 .al-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .al-list li.muted { text-align: center; padding: 30px 0; }
 .al-row { width: 100%; display: flex; gap: 10px; align-items: flex-start; text-align: left; border: 0; border-radius: 14px; padding: 12px; background: var(--card); box-shadow: var(--raise-s); color: var(--ink); cursor: pointer; font: inherit; font-size: 14px; }
