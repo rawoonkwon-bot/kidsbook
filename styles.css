@@ -4454,3 +4454,24 @@ dialog.av-pop::backdrop { background: rgba(30, 36, 32, .45); }
 .fb-go { display: block; width: 100%; margin-top: 16px; padding: 15px; border: 0; border-radius: 999px; background: #22362B; color: #fff; font-size: 17px; font-weight: 800; cursor: pointer; }
 .fb-alt { display: block; margin: 10px auto 0; background: none; border: 0; color: var(--muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 @media (max-width: 360px) { .fb-bub { right: 64px; font-size: 12px; } .fb-slot.s4 { display: none; } }
+
+/* v429: 아이 등록 직후 한 장 · 첫 기록 축하 */
+.kw { padding: 22px 22px 26px; }
+.kw-ill { position: relative; height: 150px; border-radius: 18px; background: #F1ECE0; overflow: hidden; }
+.kw-bk { position: absolute; left: 22%; bottom: 22px; width: 58px; height: 80px; border-radius: 5px 8px 8px 5px; background: #EEF3EA; border: 1.5px solid #A9BFA0; display: grid; place-items: center; color: #2F5D3A; font-size: 11px; font-weight: 800; }
+.kw-bc { position: absolute; left: calc(22% + 76px); bottom: 36px; width: 54px; height: 40px; border-radius: 3px; background: repeating-linear-gradient(90deg, #22362B 0 2px, transparent 2px 4px, #22362B 4px 5px, transparent 5px 8px); }
+.kw-ban { position: absolute; right: 12%; bottom: 10px; width: 100px; height: 100px; }
+.kw-ban .fb-svg, .fc-ban .fb-svg { width: 100%; height: 100%; display: block; }
+.kw-bub { position: absolute; right: calc(12% + 74px); top: 14px; background: #fff; border-radius: 12px; padding: 6px 11px; font-size: 13px; font-weight: 700; color: #1f2a24; }
+.kw-t { margin: 18px 0 6px; font-size: 21px; font-weight: 800; color: #1f2a24; }
+.kw-s { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.55; }
+.kw-later { margin-top: 12px; text-decoration: none; }
+dialog.fc-dlg { width: min(92vw, 420px); border: 0; border-radius: 26px; padding: 0; background: #fff; }
+.fc { padding: 24px 22px 22px; text-align: center; }
+.fc-art { position: relative; height: 130px; }
+.fc-art i { position: absolute; width: 8px; height: 14px; border-radius: 2px; }
+.fc-ban { display: block; width: 124px; height: 124px; margin: 0 auto; }
+.fc .kw-t { margin-top: 8px; }
+.fc-chips { display: flex; gap: 8px; justify-content: center; margin-top: 14px; }
+.fc-chip { background: #EEF3EA; color: #2F5D3A; font-weight: 800; font-size: 14px; border-radius: 999px; padding: 7px 13px; }
+.fc-chip.ban { background: #FFF6D6; color: #8A6200; }
