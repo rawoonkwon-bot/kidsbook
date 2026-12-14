@@ -4475,3 +4475,16 @@ dialog.fc-dlg { width: min(92vw, 420px); border: 0; border-radius: 26px; padding
 .fc-chips { display: flex; gap: 8px; justify-content: center; margin-top: 14px; }
 .fc-chip { background: #EEF3EA; color: #2F5D3A; font-weight: 800; font-size: 14px; border-radius: 999px; padding: 7px 13px; }
 .fc-chip.ban { background: #FFF6D6; color: #8A6200; }
+
+/* v431: 바나나 쓰기 */
+.bn-list li b { color: #2F7A3E; } .bn-list li b.minus { color: #D0453A; } /* 내역: 받은 것 초록 · 쓴 것 빨강 */
+.bn-rule.use { background: #FCEBE1; color: #6B3B1E; margin-top: 0; } /* 쓰는 곳은 살구색 칸 */
+.bn-rule.use b { color: #B5652B; }
+#bnNeedDlg .fb-go { margin-top: 14px; }
+/* v431: 팀방 완주 축하 — 폭죽 */
+dialog.td-dlg { overflow: hidden; }
+.td-conf { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.td-conf i { position: absolute; top: -20px; width: 8px; height: 14px; border-radius: 2px; opacity: .9; animation: tdFall 2.6s ease-in infinite; }
+@keyframes tdFall { 0% { transform: translateY(0) rotate(0); } 100% { transform: translateY(560px) rotate(540deg); opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .td-conf i { animation: none; top: 10px; } }
+.td-dlg .fc { position: relative; z-index: 1; }
