@@ -5145,12 +5145,16 @@ $("setNick").addEventListener("click", () => { $("settingsDialog").close("away")
 const BOARDS = { free: "자유", books: "책 추천", qna: "질문" };
 // v323: 바나나 사랑방 코너장 배지 · 코너 글
 // v356: 코너 이름·색은 서버 corners 표에서 (gb·news는 예전 짧은 이름 그대로)
-const cnKo = (c) => (c === "gb" ? "✏️ 글방쪽지" : c === "news" ? "📰 신문" : (({ icon, name }) => `${icon} ${name}`)(sync.cornerInfo(c) || { icon: "📌", name: c }));
+// v434: 팀방 기호 = 하트 (corners.icon "heart" → 선 하트 그림, 글자 자리엔 ♡). 팀방 팀장은 다른 게시판 이름 뒤 기호 안 붙임
+const HEART_SVG = `<svg class="ic-heart" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/></svg>`;
+const icHtml = (ic) => (ic === "heart" ? HEART_SVG : esc(ic || "📌"));
+const icTxt = (ic) => (ic === "heart" ? "♡" : ic || "📌");
+const cnKo = (c) => (c === "gb" ? "✏️ 글방쪽지" : c === "news" ? "📰 신문" : (({ icon, name }) => `${icTxt(icon)} ${name}`)(sync.cornerInfo(c) || { icon: "📌", name: c }));
 const cnLong = (c) => (c === "gb" ? "📮 글방쪽지" : c === "news" ? "📰 신문 읽어주는 엄마" : cnKo(c));
 const cnColor = (c) => (/^#[0-9a-f]{6}$/i.test(sync.cornerInfo(c)?.color || "") ? sync.cornerInfo(c).color : "#7A5A2F");
 const CN_OP = { news: "01ed4f19-726d-42d3-8da8-e77c4e2aecfd", gb: "058f5676-2f24-4eb4-9f31-c3686d3688d8" }; // 코너 의견 글
-const cnIc = (c) => (c === "gb" ? "✏️" : c === "news" ? "📰" : esc(sync.cornerInfo(c)?.icon || "📌"));
-const cBadge = (uid) => sync.cornerOf(uid).map((c) => `<i class="cn-badge" style="font-style:normal;font-size:11px;font-weight:700;color:#fff;background:${cnColor(c)};border-radius:6px;padding:0 5px;margin-left:4px;white-space:nowrap;vertical-align:1px" title="${esc(cnLong(c))} 코너장" aria-label="${esc(cnLong(c))} 코너장">${cnIc(c)}</i>`).join(""); // v397: 별명이 안 잘리게 기호만
+const cnIc = (c) => (c === "gb" ? "✏️" : c === "news" ? "📰" : icHtml(sync.cornerInfo(c)?.icon));
+const cBadge = (uid) => sync.cornerOf(uid).filter((c) => sync.cornerInfo(c)?.icon !== "heart").map((c) => `<i class="cn-badge" style="font-style:normal;font-size:11px;font-weight:700;color:#fff;background:${cnColor(c)};border-radius:6px;padding:0 5px;margin-left:4px;white-space:nowrap;vertical-align:1px" title="${esc(cnLong(c))} 코너장" aria-label="${esc(cnLong(c))} 코너장">${cnIc(c)}</i>`).join(""); // v397: 별명이 안 잘리게 기호만
 const cnMine = (p) => { const c = p?.topic?.corner || p?.topic?.corner_op; return !!c && sync.myCorners().includes(c); };
 let wCornerPre = "";
 let board = "free", boardLoaded = "", postNow = null;
@@ -8615,7 +8619,7 @@ async function openCorner(cn) {
   const old = cn === "gb" || cn === "news", info = sync.cornerInfo(cn); // v356: 새 코너는 글이 없어도 열려요 (안내 · 신청 링크)
   if (!list.length && !head && old) return false;
   cnNow = cn;
-  $("cnTitle").innerHTML = cn === "gb" ? `${GB_LOGO}글방쪽지` : cn === "news" ? "📰 신문 읽어주는 엄마" : `${esc(info?.icon || "📌")} ${esc(info?.name || "")}`; // v325: 강변글방 로고
+  $("cnTitle").innerHTML = cn === "gb" ? `${GB_LOGO}글방쪽지` : cn === "news" ? "📰 신문 읽어주는 엄마" : `${icHtml(info?.icon)} ${esc(info?.name || "")}`; // v325: 강변글방 로고
   $("cnIntro").textContent = old ? "" : info?.intro || ""; $("cnIntro").hidden = !$("cnIntro").textContent;
   $("cnNews").hidden = cn !== "news"; $("cnList").hidden = cn === "news"; $("cornerPage").classList.toggle("is-news", cn === "news"); // v352: 신문 코너는 세 탭
   if (cn === "news") nwOpen(list);
@@ -9080,7 +9084,7 @@ let cneKey = "";
 function paintAdmCnMng() {
   const box = $("admCnMng"); if (!box) return;
   const hd = (k) => admMembers.filter((m) => sync.cornerOf(m.user_id).includes(k)).map((m) => m.nick || "?");
-  box.innerHTML = sync.cornersAll().map((x) => `<button type="button" class="cnm-row" data-cne="${esc(x.key)}"><span class="cnm-ic" style="background:${cnColor(x.key)}">${esc(x.icon || "📌")}</span><span class="cnm-t"><b>${esc(x.name)}${x.hidden ? " <em>숨김</em>" : ""}</b><small>순서 ${x.sort} · 코너장 ${esc(hd(x.key).join(", ") || "없음")}${x.link ? " · 신청 링크 있음" : ""}</small></span><span class="cnm-go">고치기 ›</span></button>`).join("")
+  box.innerHTML = sync.cornersAll().map((x) => `<button type="button" class="cnm-row" data-cne="${esc(x.key)}"><span class="cnm-ic" style="background:${cnColor(x.key)}">${icHtml(x.icon)}</span><span class="cnm-t"><b>${esc(x.name)}${x.hidden ? " <em>숨김</em>" : ""}</b><small>순서 ${x.sort} · 코너장 ${esc(hd(x.key).join(", ") || "없음")}${x.link ? " · 신청 링크 있음" : ""}</small></span><span class="cnm-go">고치기 ›</span></button>`).join("")
     + `<button type="button" class="btn ghost cnm-add" data-cne="">＋ 새 코너 만들기</button>`;
 }
 let cneHead = false; // v395: 코너장은 자기 코너 안내·링크만 고쳐요 (이름·순서·숨기기는 관리자)
@@ -10295,7 +10299,7 @@ function paintSarRows() {
   box.querySelectorAll(".sar-row:not([data-sar=\"mission\"])").forEach((r) => r.remove());
   for (const x of sarList()) {
     const rec = !x.hidden && x.key !== "gb" && x.key !== "news" && /^https:\/\//.test(x.link || "") && x.note; // v395: 신청 받는 새 코너는 다른 코너 새 글처럼 분홍 줄 + NEW
-    box.insertBefore(Object.assign(document.createElement("div"), { innerHTML: `<button type="button" class="sar-row${x.hidden ? " is-prep" : rec ? " is-new" : ""}" data-sar="${esc(x.key)}"><span class="sar-ic" aria-hidden="true">${x.key === "gb" ? GB_LOGO : esc(x.icon || "📌")}</span><span class="sar-t">${esc(x.name)}</span><span class="sar-soon">${x.hidden ? "준비 중 · 회원에겐 안 보여요" : rec ? `NEW · ${esc(x.note)}` : esc(x.note || "")}</span></button>` }).firstChild, ms);
+    box.insertBefore(Object.assign(document.createElement("div"), { innerHTML: `<button type="button" class="sar-row${x.hidden ? " is-prep" : rec ? " is-new" : ""}" data-sar="${esc(x.key)}"><span class="sar-ic${x.icon === "heart" ? " is-heart" : ""}" aria-hidden="true">${x.key === "gb" ? GB_LOGO : icHtml(x.icon)}</span><span class="sar-t">${esc(x.name)}</span><span class="sar-soon">${x.hidden ? "준비 중 · 회원에겐 안 보여요" : rec ? `NEW · ${esc(x.note)}` : esc(x.note || "")}</span></button>` }).firstChild, ms);
   }
 }
 paintSarRows();

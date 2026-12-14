@@ -4488,3 +4488,9 @@ dialog.td-dlg { overflow: hidden; }
 @keyframes tdFall { 0% { transform: translateY(0) rotate(0); } 100% { transform: translateY(560px) rotate(540deg); opacity: .2; } }
 @media (prefers-reduced-motion: reduce) { .td-conf i { animation: none; top: 10px; } }
 .td-dlg .fc { position: relative; z-index: 1; }
+
+/* v434: 팀방 하트 기호 */
+.ic-heart { display: inline-block; vertical-align: -0.12em; }
+.sar-ic.is-heart { color: #D4537E; font-size: 18px; background: #FDEEF3; border-color: #F4C0D1; }
+#cnTitle .ic-heart { color: #D4537E; }
+.cnm-ic .ic-heart { color: #fff; }
