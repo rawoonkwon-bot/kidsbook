@@ -4513,3 +4513,8 @@ dialog.td-dlg { overflow: hidden; }
 .sar-h .sar-apply { background: #FDEEF3; border: 1.5px solid #D4537E; color: #993556; font-weight: 700; }
 .sar-h .sar-apply .ic-heart { color: #D4537E; }
 .sar-star { display: none; }
+
+/* v438: 신문 읽어주는 엄마 아이콘 = 📰 글자 (그림 뺌) · 사랑방 제목은 덜 줄고 NEW 글이 먼저 줄게 */
+.sar-row[data-sar="news"] .sar-ic { background-image: none; font-size: 17px; color: inherit; }
+.sar-row .sar-t { flex: 0 0 auto; max-width: 68%; }
+.sar-row .sar-soon { flex: 0 1 auto; min-width: 0; }
