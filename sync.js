@@ -1201,11 +1201,11 @@ async function withProfiles(rows) {
   return rows.filter((r) => pm.has(r.user_id)).map((r) => ({ user_id: r.user_id, nick: pm.get(r.user_id).nick, face: pm.get(r.user_id).face || null,
     kids: Array.isArray(r.kids) ? r.kids : [], updated_at: r.updated_at }));
 }
-export async function listMoms(offset = 0) {
+export async function listMoms(offset = 0, lim = PAGE) { // v409: 홈 '요즘 책 읽는 집'은 더 많이
   const c = await client();
-  const { data, error } = await c.rpc("public_homes", { p_offset: offset, p_limit: PAGE }); // v349: 색인에서
+  const { data, error } = await c.rpc("public_homes", { p_offset: offset, p_limit: lim }); // v349: 색인에서
   if (error) throw error;
-  return { list: await withProfiles(data || []), more: (data || []).length === PAGE };
+  return { list: await withProfiles(data || []), more: (data || []).length === lim };
 }
 // 별명으로 찾기 (책장을 공개한 집만)
 export async function searchMoms(q) {
