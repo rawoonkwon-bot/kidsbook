@@ -1138,7 +1138,8 @@ export async function homeFeed(notes = 3, days = 60, top = 8) {
 export async function weekNotes(n = 3) {
   if (!user) return [];
   const c = await client();
-  const { data, error } = await c.rpc("week_notes", { p_n: n });
+  let { data, error } = await c.rpc("week_notes", { p_n: n, p_span: "month" }); // v408: 이번 달 (서버가 예전이면 이번 주)
+  if (error) ({ data, error } = await c.rpc("week_notes", { p_n: n }));
   if (error) throw error;
   return data || [];
 }
