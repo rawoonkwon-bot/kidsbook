@@ -4502,3 +4502,14 @@ dialog.td-dlg { overflow: hidden; }
 /* v436: 팀방 신청 단추 앞 작은 빨간 별 */
 .sar-h .sar-apply { position: relative; }
 .sar-star { position: absolute; left: -6px; top: -9px; color: #E24B4A; font-size: 15px; line-height: 1; }
+
+/* v437: 사랑방 세 칸이 상자 밖으로 안 나가게 (긴 제목·NEW 글은 …으로) */
+.sar-rows { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sar-row { min-width: 0; }
+.sar-row .sar-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sar-row .sar-soon { flex: 0 1 auto; }
+
+/* v437: 팀방 신청 단추 = 분홍 테두리 + 하트 (별 뺌) */
+.sar-h .sar-apply { background: #FDEEF3; border: 1.5px solid #D4537E; color: #993556; font-weight: 700; }
+.sar-h .sar-apply .ic-heart { color: #D4537E; }
+.sar-star { display: none; }
