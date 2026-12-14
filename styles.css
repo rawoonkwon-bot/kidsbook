@@ -4317,3 +4317,26 @@ dialog.av-pop::backdrop { background: rgba(30, 36, 32, .45); }
   .yrt table.y12 th:first-child, .yrt table.y12 td:first-child { width: 11%; }
   .yrt table.y12 th, .yrt table.y12 td { padding: 9px 4px; }
 }
+
+/* 달마다 AR 단계 표 (v415) */
+.rp-arm { background: var(--card, #fff); border-radius: 16px; padding: 10px 10px 8px; margin-bottom: 8px; overflow-x: auto; }
+.rp-arm table { width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: center; font-variant-numeric: tabular-nums; }
+.rp-arm th { font-size: 11px; font-weight: 600; color: var(--muted); padding: 2px 3px 6px; white-space: nowrap; }
+.rp-arm td { padding: 5px 3px; border-top: 1px solid var(--line, #E2DCCF); white-space: nowrap; }
+.rp-arm td:first-child { text-align: left; color: var(--muted); font-size: 12px; }
+.rp-arm td.mx { font-weight: 800; color: var(--forest, #2F5D3A); background: #E6EFE4; border-radius: 6px; }
+.rp-arm th.c0 { text-align: left; }
+.rp-arm tr.now td:first-child { color: var(--ink); font-weight: 700; }
+.rp-arm p { margin: 6px 2px 0; font-size: 11px; color: var(--muted); }
+
+/* 홈 줄 정리 (v415): 노란색 없이, 스탬프판 한 줄 + 리포트·문집 반반 */
+#stampStripH { background: var(--card); border: 0; box-shadow: var(--raise-s); }
+#stampStripH .ss-n { color: var(--muted); }
+#stampStripH .ss-n b { color: var(--ink); }
+#stampStripH .ss-go { color: var(--muted); }
+.strip-duo { display: flex; gap: 8px; margin: 8px 0 4px; }
+.strip-duo:not(:has(> :not([hidden]))) { display: none; }
+.strip-duo .stamp-strip { flex: 1 1 0; min-width: 0; margin: 0; padding: 12px; background: var(--card); border: 0; box-shadow: var(--raise-s); }
+.strip-duo .stamp-strip .ss-t { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.strip-duo .stamp-strip .ss-go { color: var(--muted); }
+.strip-duo #esStrip, .strip-duo #rpStrip { margin: 0; }
