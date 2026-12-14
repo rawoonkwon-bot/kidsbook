@@ -8499,7 +8499,7 @@ let caMode = "checkin";
 const CA_MAX_DAYS = 31; // v416: 코너 기간 최대 한 달
 const CA_MDESC = { link: "몰입데이처럼 짧은 이벤트예요. 신청 링크로 사람을 모아요.", checkin: "기존 잠수네 팀방 방식이에요. 날짜마다 글을 올려 인증해요.", special: "한 권 깊이 읽기처럼 다양한 아이디어예요. 방법은 관리자와 상의해요." };
 async function openCa() {
-  const t = localDay(); $("caStart").min = caAdd(t, 2); $("caStart").max = caAdd(t, 14); if (!$("caStart").value || $("caStart").value < caAdd(t, 2) || $("caStart").value > caAdd(t, 14)) $("caStart").value = caAdd(t, 10);
+  const t = localDay(); $("caStart").min = caAdd(t, 1); $("caStart").max = caAdd(t, 14); if (!$("caStart").value || $("caStart").value < caAdd(t, 1) || $("caStart").value > caAdd(t, 14)) $("caStart").value = caAdd(t, 10);
   caEndRange();
   $("caMine").innerHTML = "";
   $("caDialog").showModal();
@@ -8519,12 +8519,12 @@ $("caSend").addEventListener("click", async () => {
   const name = $("caName").value.trim(), st = $("caStart").value, en = $("caEnd").value, t = localDay();
   if (!name) { toast("코너 이름을 적어 주세요"); $("caName").focus(); return; }
   if (!$("caExplain").value.trim()) { toast("관리자에게 어떤 코너인지 설명해 주세요"); $("caExplain").focus(); return; }
-  if (!st || st < caAdd(t, 2) || st > caAdd(t, 14)) { toast("시작 날짜는 이틀 뒤부터 2주 뒤 사이로 골라 주세요"); $("caStart").focus(); return; }
+  if (!st || st < caAdd(t, 1) || st > caAdd(t, 14)) { toast("시작 날짜는 내일부터 2주 뒤 사이로 골라 주세요"); $("caStart").focus(); return; }
   if (!en) { toast("끝 날짜를 골라 주세요 (최대 한 달)"); $("caEnd").focus(); return; }
   if (en < st) { toast("끝 날짜가 시작보다 빨라요"); return; }
   if (en > caAdd(st, CA_MAX_DAYS - 1)) { toast("코너 기간은 최대 한 달이에요"); $("caEnd").focus(); return; }
-  const cap = Number($("caCap").value); // v417: 인원 10~20명
-  if (!Number.isInteger(cap) || cap < 10 || cap > 20) { toast("인원은 10명부터 20명까지 정할 수 있어요"); $("caCap").focus(); return; }
+  const cap = Number($("caCap").value); // v418: 인원 10~30명
+  if (!Number.isInteger(cap) || cap < 10 || cap > 30) { toast("인원은 10명부터 30명까지 정할 수 있어요"); $("caCap").focus(); return; }
   $("caSend").disabled = true;
   try {
     await sync.cornerAppAdd({ name, intro: $("caIntro").value.trim(), explain: $("caExplain").value.trim(), start_day: st, end_day: en, cap, mode: caMode, target: $("caTarget").value.trim() });
