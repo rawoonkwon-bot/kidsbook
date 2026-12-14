@@ -26,6 +26,19 @@ export default async function handler(req, res) {
   if (!/^Bearer \S+$/.test(auth)) return res.status(401).json({ error: "login" });
   let b = req.body;
   try { if (typeof b === "string") b = JSON.parse(b); } catch { b = null; }
+  // 시험용 (관리자만): AI가 기억하는 AR·렉사일을 말해 보게 함 — 저장하지 않음
+  if (b?.mode === "artest") {
+    const ad = await fetch(`${url}/rest/v1/rpc/is_admin`, { method: "POST", headers: { apikey: pk, Authorization: auth, "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
+    if (!ad?.ok || (await ad.json()) !== true) return res.status(403).json({ error: "admin" });
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: MODEL, max_tokens: 150, system: "너는 영어 어린이책 정보를 아는 사서다. 주어진 책의 AR(ATOS book level) 지수와 렉사일(Lexile) 지수를 기억하는 대로 말한다. 기억나지 않으면 null로 둔다. 확신 정도를 high/mid/low로 적는다. 다른 말 없이 JSON 한 줄만: {\"ar\":3.4,\"lexile\":560,\"sure\":\"mid\"}", messages: [{ role: "user", content: `제목: ${clip(b?.title, 200)}\n지은이: ${clip(b?.authors, 120)}` }] }),
+    });
+    if (!r.ok) return res.status(502).json({ error: "ai", status: r.status });
+    const out = ((await r.json()).content || []).filter((x) => x.type === "text").map((x) => x.text).join("");
+    try { return res.status(200).json(JSON.parse((out.match(/\{[\s\S]*\}/) || [])[0] || "")); } catch { return res.status(200).json({ raw: out.slice(0, 200) }); }
+  }
   const k = clip(b?.k, 200), title = clip(b?.title, 200), lang = b?.lang === "en" ? "en" : "ko";
   if (!/^(\d{13}|t:.{2,})$/.test(k) || title.length < 1) return res.status(400).json({ error: "book" });
   const H = { apikey: pk, Authorization: auth, "Content-Type": "application/json" };
