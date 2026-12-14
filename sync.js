@@ -912,6 +912,10 @@ export const cornerBoard = (k) => rpc("corner_board", { p_corner: k });
 export const cornerJoinInfo = (k) => rpc("corner_join_info", { p_corner: k });
 export const cornerJoin = (k, kid, nick, grade) => rpc("corner_join", { p_corner: k, p_kid_id: kid, p_kid_nick: nick, p_grade: grade });
 export const cornerLeave = (k, kid) => rpc("corner_leave", { p_corner: k, p_kid_id: kid });
+// v423: 팀방 보드 — 대문글 순서 · 예약결석 · 참가자(탈락) / 팀장 순서 바꾸기 / 예약결석 걸기·풀기
+export const teamBoard = (k) => rpc("team_board", { p_corner: k });
+export const teamOrder = (k, users) => rpc("team_order", { p_corner: k, p_users: users });
+export const teamAbsent = (k, day, on, user = null) => rpc("team_absent", { p_corner: k, p_day: day, p_on: on, p_user: user });
 export async function cornerDaysAdd(rows) { const c = await client(); const { error } = await c.from("corner_days").insert(rows); if (error) throw error; }
 export async function cornerDayDel(id) { const c = await client(); const { error } = await c.from("corner_days").delete().eq("id", id); if (error) throw error; }
 export async function cornerCheckSave(o) { const c = await client(); const { error } = await c.from("corner_checks").upsert({ ...o, user_id: user.id }, { onConflict: "day_id,user_id" }); if (error) throw error; }
