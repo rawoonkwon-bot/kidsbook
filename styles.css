@@ -2113,6 +2113,11 @@ body.peek .ed-pill.own { display: none !important; }
 .hn-sm .nb-face .nb-av { width: 38px; height: 38px; font-size: 16px; box-shadow: 0 0 0 1.5px var(--bg, #F3EFE6), 0 0 0 3px #E3DCCB; }
 .hn-sm .nb-face.nb .nb-av { box-shadow: 0 0 0 1.5px var(--bg, #F3EFE6), 0 0 0 3px var(--forest, #2F5D3A); }
 .hn-sm .nb-face small { max-width: 46px; font-size: 10.5px; }
+/* v410: 요즘 책 읽는 집 — 컴퓨터는 ‹ › 화살표로 옆으로 */
+.hn-box { position: relative; }
+.hn-arr { position: absolute; top: 4px; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--card, #fff); color: var(--forest, #2F5D3A); font-size: 22px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(36, 64, 43, .18); display: flex; align-items: center; justify-content: center; }
+.hn-arr.l { left: -6px; } .hn-arr.r { right: -6px; }
+.hn-arr[hidden] { display: none; }
 .sn-head { gap: 8px; }
 .sn-head .grow { flex: 1; }
 .sn-plus { width: 28px; height: 28px; border-radius: 50%; border: 0; padding: 0; background: var(--forest, #2F5D3A); color: #fff; display: inline-grid; place-items: center; cursor: pointer; flex: none; }
@@ -4225,3 +4230,10 @@ dialog.av-pop::backdrop { background: rgba(30, 36, 32, .45); }
 #gbwPv:empty { display: none; }
 /* 아이 글 학년 칸 */
 .gbw-gr { font-size: 11.5px; font-weight: 800; color: #5E665F; background: #EEE9DD; border-radius: 6px; padding: 1px 6px; margin: 0 2px; }
+
+/* v410: 회원 관리 목록 페이지 넘기기 */
+.adm-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin: 12px 0 24px; }
+.adm-pager button { min-width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line, #E3DCCB); background: var(--card, #fff); font: inherit; font-size: 14px; cursor: pointer; color: var(--ink, #1E2420); }
+.adm-pager button.on { background: var(--forest, #2F5D3A); color: #F3EFE6; border-color: var(--forest, #2F5D3A); font-weight: 700; }
+.adm-pager button:disabled { opacity: .35; cursor: default; }
+.adm-pager small { margin-left: 6px; color: var(--muted); font-size: 13px; }
