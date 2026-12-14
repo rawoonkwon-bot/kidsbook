@@ -5147,8 +5147,9 @@ const BOARDS = { free: "자유", books: "책 추천", qna: "질문" };
 // v356: 코너 이름·색은 서버 corners 표에서 (gb·news는 예전 짧은 이름 그대로)
 // v434: 팀방 기호 = 하트 (corners.icon "heart" → 선 하트 그림, 글자 자리엔 ♡). 팀방 팀장은 다른 게시판 이름 뒤 기호 안 붙임
 const HEART_SVG = `<svg class="ic-heart" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/></svg>`;
-const icHtml = (ic) => (ic === "heart" ? HEART_SVG : esc(ic || "📌"));
-const icTxt = (ic) => (ic === "heart" ? "♡" : ic || "📌");
+const TETRIS_SVG = `<svg class="ic-tetris" viewBox="0 0 48 48" width="1.15em" height="1.15em" stroke="#5A4300" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path fill="#7FC8E8" d="M17.5 13.2l12.6-.4.3 12.4-12.7.3z"/><path fill="#F4A9C0" d="M5.3 26.4l12.4-.5.2 12.3-12.3.4z"/><path fill="#FAC775" d="M17.9 25.9l12.5.2-.3 12.5-12.3-.3z"/><path fill="#97C459" d="M30.4 26.1l12.3-.4.4 12.6-12.6.2z"/></svg>`; // v436: 테트리스 몰데
+const icHtml = (ic) => (ic === "heart" ? HEART_SVG : ic === "tetris" ? TETRIS_SVG : esc(ic || "📌"));
+const icTxt = (ic) => (ic === "heart" ? "♡" : ic === "tetris" ? "🧱" : ic || "📌");
 const cnKo = (c) => (c === "gb" ? "✏️ 글방쪽지" : c === "news" ? "📰 신문" : (({ icon, name }) => `${icTxt(icon)} ${name}`)(sync.cornerInfo(c) || { icon: "📌", name: c }));
 const cnLong = (c) => (c === "gb" ? "📮 글방쪽지" : c === "news" ? "📰 신문 읽어주는 엄마" : cnKo(c));
 const cnColor = (c) => (/^#[0-9a-f]{6}$/i.test(sync.cornerInfo(c)?.color || "") ? sync.cornerInfo(c).color : "#7A5A2F");

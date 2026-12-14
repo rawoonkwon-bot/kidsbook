@@ -4491,10 +4491,14 @@ dialog.td-dlg { overflow: hidden; }
 
 /* v434: 팀방 하트 기호 */
 .ic-heart { display: inline-block; vertical-align: -0.12em; }
-.sar-ic.is-heart { color: #D4537E; font-size: 18px; background: #FDEEF3; border-color: #F4C0D1; }
+.sar-ic.is-heart { color: #D4537E; font-size: 18px; } /* v436: 바탕은 다른 줄처럼 */
 #cnTitle .ic-heart { color: #D4537E; }
 .cnm-ic .ic-heart { color: #fff; }
 /* v434: 팀방 참가 아이 줄 — 이름 · 학년을 한 줄로 */
 .tm-kid { padding: 7px 12px; min-height: 40px; }
 .tm-kid span { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .tm-kid em { padding: 5px 11px; }
+
+/* v436: 팀방 신청 단추 앞 작은 빨간 별 */
+.sar-h .sar-apply { position: relative; }
+.sar-star { position: absolute; left: -6px; top: -9px; color: #E24B4A; font-size: 15px; line-height: 1; }
