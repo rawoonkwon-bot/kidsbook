@@ -4241,7 +4241,79 @@ dialog.av-pop::backdrop { background: rgba(30, 36, 32, .45); }
 /* v411: 첫 문구 옆 함께 N집 */
 .hero-n { font-size: 10.5px; font-weight: 600; color: #8A8F86; margin-left: 6px; letter-spacing: -.3px; white-space: nowrap; }
 .hero-n[hidden] { display: none; }
+/* v414: 독서 리포트 */
+.rp { display: grid; gap: 14px; padding-bottom: 24px; }
+.rp-tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (min-width: 700px) { .rp-tiles { grid-template-columns: repeat(4, 1fr); } }
+.rp-tiles div { background: var(--card, #fff); border-radius: 16px; padding: 14px; display: grid; gap: 4px; }
+.rp-tiles small { font-size: 12.5px; color: var(--muted); } .rp-tiles b { font-size: 24px; color: var(--forest, #2F5D3A); }
+.rp-h { margin: 8px 0 0; font-size: 15px; color: var(--ink, #1E2420); } .rp-h small { font-weight: 400; color: var(--muted); font-size: 12px; }
+.rp-bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; align-items: end; height: 170px; background: var(--card, #fff); border-radius: 16px; padding: 12px 10px 8px; }
+.rp-bar { display: flex; flex-direction: column; align-items: center; height: 100%; gap: 3px; }
+.rp-bar b { font-size: 11px; color: var(--muted); min-height: 14px; }
+.rp-stack { flex: 1; width: 70%; display: flex; flex-direction: column-reverse; justify-content: flex-start; border-radius: 6px 6px 2px 2px; overflow: hidden; background: #F3EFE6; }
+.rp-stack i { display: block; width: 100%; }
+.rp-bar small { font-size: 11px; color: var(--muted); } .rp-bar.now small { color: var(--forest, #2F5D3A); font-weight: 700; }
+.rp-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--muted); } .rp-leg.col { flex-direction: column; }
+.rp-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.rp-share { display: flex; height: 18px; border-radius: 9px; overflow: hidden; } .rp-share i { display: block; }
+.rp-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rp-ol { margin: 6px 0 0; padding: 10px 12px 10px 30px; background: var(--card, #fff); border-radius: 14px; font-size: 13.5px; display: grid; gap: 4px; }
+.rp-ol li span { display: inline-block; max-width: calc(100% - 44px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; } .rp-ol li b { float: right; line-height: inherit; color: var(--forest, #2F5D3A); font-size: 12.5px; }
+.rp-ol li { line-height: 1.6; }
+.rp-stars { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; } .rp-stars span { background: #FBEFC8; border-radius: 999px; padding: 4px 10px; font-size: 12.5px; }
+.rp-none { font-size: 13px; color: var(--muted); margin: 6px 0 0; } .rp-foot { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+.rp-now { display: flex; align-items: center; gap: 10px; background: var(--card, #fff); border-radius: 16px; padding: 12px 14px; }
+.rp-now span { flex: 1; display: grid; font-size: 14px; } .rp-now small { font-size: 12px; color: var(--muted); }
+.rp-now b { font-size: 22px; color: var(--forest, #2F5D3A); } .rp-now em { font-style: normal; font-size: 12px; color: var(--muted); }
+.rp-lvs { display: grid; gap: 7px; background: var(--card, #fff); border-radius: 16px; padding: 12px 14px; }
+.rp-lv { display: grid; grid-template-columns: 74px 1fr 52px; align-items: center; gap: 8px; font-size: 13px; }
+.rp-lv i { height: 14px; background: #F3EFE6; border-radius: 7px; overflow: hidden; } .rp-lv em { display: block; height: 100%; border-radius: 7px; }
+.rp-lv b { text-align: right; font-size: 12.5px; color: var(--forest, #2F5D3A); }
+.rp-st li b { color: var(--muted); font-weight: 400; }
+.rp-more summary { cursor: pointer; font-size: 13px; color: var(--forest, #2F5D3A); padding: 6px 2px; } .rp-more .rp-ol { max-height: 320px; overflow: auto; }
+
+
+/* v414: 별 다섯 개 인기책 순위 더 보기 */
+.h5-more { display: block; margin: 2px 0 0 auto; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 700; color: var(--forest, #2F5D3A); padding: 6px 2px; cursor: pointer; }
+.h5d-bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+.h5d-help { font-size: 12.5px; color: var(--muted); margin: 0 0 10px; }
+.h5d-list { list-style: none; margin: 0; padding: 0 0 24px; display: grid; gap: 6px; }
+.h5d-list button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: var(--card, #fff); border-radius: 14px; padding: 8px 12px 8px 8px; font: inherit; text-align: left; cursor: pointer; }
+.h5d-rk { flex: 0 0 26px; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; min-height: 26px; box-sizing: border-box; padding: 0; text-align: center; margin-left: 2px; font-style: normal; font-weight: 800; font-size: 15px; color: #8A8F86; }
+.h5d-rk.top { color: #fff; background: #E8962E; border-radius: 50%; font-size: 13px; }
+.h5d-list img, .h5d-nc { flex: none; width: 40px; height: 56px; object-fit: cover; border-radius: 6px; background: #EEE8DC; }
+.h5d-tx { flex: 1; min-width: 0; display: grid; }
+.h5d-tx b { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h5d-tx small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h5d-list em { flex: none; font-style: normal; font-size: 12.5px; font-weight: 700; color: #C08A1E; }
+.h5d-none { color: var(--muted); font-size: 14px; padding: 20px 4px; }
+.h5d-band { display: flex; margin: 8px 0 6px; } .h5d-band button { flex: 1; padding: 6px 4px; }
+.rp-unk { border: 0; background: none; font: inherit; font-size: 13px; padding: 0; cursor: pointer; text-align: left; width: 100%; }
+.rp-unk span, .rp-unk b { color: #8A8F86; } .rp-unk em { background: #CFCABE; }
+.rp-unkl .rp-ol button { display: flex; width: 100%; border: 0; background: none; font: inherit; padding: 0; text-align: left; cursor: pointer; justify-content: space-between; gap: 8px; }
+.rp-unkl .rp-ol button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* v411: 엄마(어른) 달력은 다른 색 */
 .port-cal.cal-mom { --cal: #F6D9CC; }
 .port-cal.cal-mom .cal-grid button.today { box-shadow: inset 0 0 0 2px #C0574A; color: #C0574A; }
 .port-cal.cal-mom .cal-legend b, .port-cal.cal-mom .cal-grid .ig .more { color: #C0574A; }
+
+/* v414: 잠수네 단계별 표 · 단계 고르기 */
+.jk-pick select { font: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 8px; padding: 2px 6px; background: var(--card, #fff); margin-left: 4px; }
+.jk-scroll { overflow-x: auto; }
+.jk-t { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; background: var(--card, #fff); border-radius: 14px; overflow: hidden; }
+.jk-t th, .jk-t td { padding: 8px 6px; text-align: center; border-bottom: 1px solid #EFEAE0; white-space: nowrap; }
+.jk-t thead th { font-size: 12px; color: var(--muted); font-weight: 600; background: #F7F3EA; }
+.jk-t tbody th { color: var(--forest, #2F5D3A); font-weight: 800; }
+.jk-t td b { display: block; font-size: 13.5px; } .jk-t td small { font-size: 11px; color: var(--muted); }
+.jk-t .jk-sum { background: #FBF7EC; } .jk-0 { color: #CFCABE; }
+.jk-t tr:last-child th, .jk-t tr:last-child td { border-bottom: 0; }
+.jk-help { font-size: 12px; color: var(--muted); margin: 8px 2px 0; }
+
+/* v414: 컴퓨터 1년 기록표 1~12월 한 표 */
+@media (min-width: 900px) {
+  .yrt table.y12 { font-size: 13px; }
+  .yrt table.y12 th:first-child, .yrt table.y12 td:first-child { width: 11%; }
+  .yrt table.y12 th, .yrt table.y12 td { padding: 9px 4px; }
+}
