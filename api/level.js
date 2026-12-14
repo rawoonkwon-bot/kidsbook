@@ -33,10 +33,11 @@ export default async function handler(req, res) {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: MODEL, max_tokens: 150, system: "너는 영어 어린이책 정보를 아는 사서다. 주어진 책의 AR(ATOS book level) 지수와 렉사일(Lexile) 지수를 기억하는 대로 말한다. 기억나지 않으면 null로 둔다. 확신 정도를 high/mid/low로 적는다. 다른 말 없이 JSON 한 줄만: {\"ar\":3.4,\"lexile\":560,\"sure\":\"mid\"}", messages: [{ role: "user", content: `제목: ${clip(b?.title, 200)}\n지은이: ${clip(b?.authors, 120)}` }] }),
+      body: JSON.stringify({ model: MODEL, max_tokens: 1000, system: "너는 영어 어린이책 정보를 아는 사서다. 주어진 책의 AR(ATOS book level) 지수와 렉사일(Lexile) 지수를 기억하는 대로 말한다. 기억나지 않으면 null로 둔다. 확신 정도를 high/mid/low로 적는다. 다른 말 없이 JSON 한 줄만: {\"ar\":3.4,\"lexile\":560,\"sure\":\"mid\"}", messages: [{ role: "user", content: `제목: ${clip(b?.title, 200)}\n지은이: ${clip(b?.authors, 120)}` }] }),
     });
     if (!r.ok) return res.status(502).json({ error: "ai", status: r.status });
-    const out = ((await r.json()).content || []).filter((x) => x.type === "text").map((x) => x.text).join("");
+    const jj = await r.json(); const out = (jj.content || []).filter((x) => x.type === "text").map((x) => x.text).join("");
+    if (!out) return res.status(200).json({ raw: "", stop: jj.stop_reason, types: (jj.content || []).map((x) => x.type) });
     try { return res.status(200).json(JSON.parse((out.match(/\{[\s\S]*\}/) || [])[0] || "")); } catch { return res.status(200).json({ raw: out.slice(0, 200) }); }
   }
   const k = clip(b?.k, 200), title = clip(b?.title, 200), lang = b?.lang === "en" ? "en" : "ko";
