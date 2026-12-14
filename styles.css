@@ -4518,3 +4518,9 @@ dialog.td-dlg { overflow: hidden; }
 .sar-row[data-sar="news"] .sar-ic { background-image: none; font-size: 17px; color: inherit; }
 .sar-row .sar-t { flex: 0 0 auto; max-width: 68%; }
 .sar-row .sar-soon { flex: 0 1 auto; min-width: 0; }
+
+/* v439: 홈 스탬프판 줄은 다시 노란색 (v415에서 흰색이 돼 잘 안 보임) */
+#stampStripH { background: #FFE48A; border: 1px solid #DDBB4E; box-shadow: none; }
+#stampStripH .ss-n { color: #6B5A1E; }
+#stampStripH .ss-n b { color: #8A6A00; }
+#stampStripH .ss-go { color: #8A6A00; }
