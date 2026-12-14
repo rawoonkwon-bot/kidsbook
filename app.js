@@ -7738,15 +7738,23 @@ function saveAlRead() {
   localStorage.setItem(readKey(), JSON.stringify(arr)); sync.markAlertRead(arr);
 }
 let alAt = 0; // v350: 마지막으로 알림을 확인한 때
-async function checkAlerts() {
+// v428: 평소에는 마지막으로 받은 뒤 생긴 것만 받아 붙여요 (30일치 전체는 처음 · 종을 눌렀을 때만) — 서버 부담 줄이기
+let alRaw = null, alFetchAt = 0, alUid = "";
+async function checkAlerts(full = false) {
   $("bellBtn").hidden = !sync.myId();
   if (!sync.myId()) return;
   alAt = Date.now();
   try {
+    const inc = !full && alRaw && alUid === sync.myId() && Date.now() - alFetchAt < 6 * 3600e3, t0 = Date.now();
     // v350: 알림 · 본 때 · 읽음 · 이웃 — 요청 4개를 하나로
-    const { list, seen: srv, read: srvRead, followers: fl } = await sync.alertsBundle(Date.now() - 30 * 864e5);
+    const { list, seen: srv, read: srvRead, followers: fl } = await sync.alertsBundle(inc ? alFetchAt - 120e3 : Date.now() - 30 * 864e5);
+    const k = (x) => `${x.src}|${x.ref}|${x.created_at}|${x.nick || ""}`;
+    if (inc) { const had = new Set(alRaw.map(k)), lim = Date.now() - 30 * 864e5;
+      alRaw = [...list.filter((x) => !had.has(k(x))), ...alRaw].filter((x) => Date.parse(x.created_at) > lim).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 80); }
+    else alRaw = list;
+    alFetchAt = t0; alUid = sync.myId();
     followers = new Set(fl);
-    alerts = alGroup(list.filter((x) => x.src !== "arty")); // v244: AR 🙏 알림은 안 보여요
+    alerts = alGroup(alRaw.filter((x) => x.src !== "arty")); // v244: AR 🙏 알림은 안 보여요
     // 다른 기기(휴대폰·컴퓨터)에서 이미 봤으면 여기서도 본 것으로
     alSeen = Math.max(Number(localStorage.getItem(seenKey()) || 0), srv);
     localStorage.setItem(seenKey(), String(alSeen));
@@ -7776,20 +7784,26 @@ function alText(a) {
   if (a.src === "nick") return `<span><b>${esc(a.nick || "(별명 없음)")}</b> 님이 별명을 변경했어요</span>`; // v346: 관리자만
   return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 ${a.src === "follow" ? "나를 이웃으로 추가했어요" : a.src === "arty" ? "내가 찾아 적은 AR에 🙏를" : a.src === "guest" ? (a.reply ? "방명록에 답글을" : "내 방명록에 글을") : a.src === "cheer" ? "책 기록에 응원을" : a.src === "rcmt" ? (a.reply ? "같이 댓글 단 기록에 댓글을" : "내 기록에 댓글을") : a.reply ? "내 댓글에 답글을" : `내 ${a.src === "blog" ? "블로그 글" : "글"}에 댓글을`} ${a.src === "follow" ? "" : a.src === "cheer" || a.src === "arty" ? "보냈어요" : "남겼어요"}</span>`;
 }
+// v428: 읽은 알림(눌러 봤거나 '모두 읽음', 하트는 한 번 본 것)은 접어 두고 '읽은 알림 N개 보기'로
+let alShowRead = false;
+const alDone = (a) => alRead.has(alKey(a)) || (AL_QUIET.has(a.src) && Date.parse(a.created_at) <= alSeen);
 function paintAlerts() {
   const nNew = alerts.filter(alNew).length;
   $("alAll").hidden = !nNew;
-  $("alList").innerHTML = alerts.map((a) => `<li><button type="button" class="al-row${alNew(a) ? " new" : " read"}" data-src="${a.src}" data-ref="${esc(a.ref)}" data-k="${esc(alKey(a))}">
+  const nDone = alerts.filter(alDone).length, shown = alShowRead ? alerts : alerts.filter((a) => !alDone(a));
+  $("alList").innerHTML = shown.map((a) => `<li><button type="button" class="al-row${alNew(a) ? " new" : " read"}" data-src="${a.src}" data-ref="${esc(a.ref)}" data-k="${esc(alKey(a))}">
       <span class="al-ic${AL_QUIET.has(a.src) ? " heart" : a.src === "join" || a.src === "nick" ? " join" : ""}">${ico({ blog: "notebook", guest: "book", cheer: "thumb-up", rcmt: "message-circle", follow: "heart", arty: "thumb-up", lpost: "heart", lblog: "heart", lrec: "heart", lday: "heart", join: "user-plus", nick: "pencil", nwread: "news", cnew: "news", gbw: "pencil" }[a.src] || "message-circle")}</span>
       <span class="al-tx">${alText(a)}
         <small>${a.title ? `「${esc(a.title)}」 · ` : ""}${ago(a.created_at)}</small>${a.body && a.src !== "cnew" && a.src !== "gbw" ? `<em>${esc(a.body.length > 60 ? a.body.slice(0, 60) + "…" : a.body)}</em>` : ""}</span></button>${a.src === "follow" ? `<button type="button" class="al-fb${follows.has(a.ref) ? " on" : ""}" data-fb="${esc(a.ref)}" data-n="${esc(a.nick || "")}"${follows.has(a.ref) ? " disabled" : ""}>${follows.has(a.ref) ? "♥ 서로 이웃" : "＋ 서로 이웃 추가"}</button>` : ""}</li>`).join("")
-    || `<li class="muted">최근 30일 동안 새 소식이 없어요</li>`;
+    || `<li class="muted">${nDone ? "새로 온 알림은 다 읽었어요" : "최근 30일 동안 새 소식이 없어요"}</li>`;
+  if (nDone) $("alList").insertAdjacentHTML("beforeend", `<li class="al-more"><button type="button" class="link-btn" id="alReadTog">${alShowRead ? "읽은 알림 접기" : `읽은 알림 ${nDone}개 보기`}</button></li>`);
 }
+$("alList").addEventListener("click", (e) => { if (e.target.closest("#alReadTog")) { alShowRead = !alShowRead; paintAlerts(); } }); // v408
 $("bellBtn").addEventListener("click", async () => {
   mineAl = null; [...$("alTabs").children].forEach((x) => x.classList.toggle("on", x.dataset.t === "al")); $("alPane").hidden = false; $("mineAlPane").hidden = true;
   $("alList").innerHTML = `<li class="muted">불러오는 중…</li>`; $("alAll").hidden = true;
-  $("alertPage").showModal();
-  await checkAlerts();
+  $("alertPage").showModal(); alShowRead = false;
+  await checkAlerts(true); // v428: 종을 누르면 30일치 전체로 (지운 댓글 등도 정리)
   if (!followsLoaded && alerts.some((a) => a.src === "follow")) { try { follows = new Map((await sync.myFollows()).map((m) => [m.user_id, m])); followsLoaded = true; } catch { /* 버튼만 안 맞음 */ } }
   paintAlerts();
 });
@@ -7867,8 +7881,8 @@ $("alList").addEventListener("click", async (e) => {
   else openPost(ref);
 });
 // v350: 알림은 5분마다 (전엔 3분) · 다른 앱에 1분 넘게 있다 돌아오면 바로 한 번
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - alAt > 60 * 1000) checkAlerts(); });
-setInterval(() => { if (document.visibilityState === "visible" && Date.now() - alAt > 4 * 60 * 1000) checkAlerts(); }, 5 * 60 * 1000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - alAt > 3 * 60 * 1000) checkAlerts(); }); // v428: 1분 → 3분
+setInterval(() => { if (document.visibilityState === "visible" && Date.now() - alAt > 9 * 60 * 1000) checkAlerts(); }, 10 * 60 * 1000); // v428: 5분 → 10분
 checkAlerts();
 
 // 기록 화면에서 아이 바꾸기: 그 아이 책장 기준으로 다시 열어요 (이미 읽던 책이면 이어서)
