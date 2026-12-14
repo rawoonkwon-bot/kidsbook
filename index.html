@@ -4,15 +4,15 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#F3EFE6" />
-  <title>바나나북코드 · 찍으면 끝! 독서기록</title>
+  <title>바나나북코드 · 함께 읽고 함께 키워요</title>
   <!-- v255: 카톡·문자로 주소를 보낼 때 나오는 미리보기 카드 -->
-  <meta name="description" content="책 바코드만 찍으면 아이 독서기록 완성! 이웃 집 책장도 구경하는 바나나북코드" />
+  <meta name="description" content="바코드로 쉽게 남기는 아이 독서기록, 엄마들과 함께 읽고 나누는 책 동네 바나나북코드" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="바나나북코드" />
-  <meta property="og:title" content="바나나북코드 · 찍으면 끝! 독서기록" />
-  <meta property="og:description" content="책 바코드만 찍으면 아이 독서기록 완성! 이웃 집 책장도 구경해요" />
-  <meta property="og:url" content="https://kidsbook-theta.vercel.app/" />
-  <meta property="og:image" content="https://kidsbook-theta.vercel.app/og.png" />
+  <meta property="og:title" content="바나나북코드 · 함께 읽고 함께 키워요" />
+  <meta property="og:description" content="바코드로 쉽게 남기는 아이 독서기록, 엄마들과 함께 읽고 나누는 책 동네" />
+  <meta property="og:url" content="https://www.bananabookcode.com/" />
+  <meta property="og:image" content="https://www.bananabookcode.com/api/og?v=411" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -95,6 +95,7 @@
       <div id="h5Wrap" hidden>
         <div class="pop-head"><h3 class="sec-title">요즘 별 다섯 개 인기책 <small class="h5-sub">최근 두 달</small></h3><span class="h5-tabs" id="h5Tabs" role="tablist"><button type="button" data-l="ko" role="tab">한글책</button><button type="button" data-l="en" role="tab">영어책</button></span></div>
         <ul class="h5-row" id="h5Row"></ul>
+        <button type="button" class="h5-more" id="h5More">순위 더 보기 <span aria-hidden="true">›</span></button>
       </div>
       <div id="momWrap" hidden>
         <div class="pop-head"><h3 class="sec-title">엄마책장 <small class="h5-sub">엄마들이 읽은 책</small></h3></div>
@@ -116,6 +117,7 @@
 
       <button type="button" class="stamp-strip" id="stampStripH" hidden><span class="ss-t">🏅 스탬프판</span><span class="ss-n" data-sh="ko"></span><span class="ss-n" data-sh="en"></span><span class="ss-go" aria-hidden="true">›</span></button>
       <button type="button" class="stamp-strip es-strip" id="esStrip" hidden><span class="ss-t">✍️ 바나나문집</span><span class="ss-go" aria-hidden="true">›</span></button>
+      <button type="button" class="stamp-strip rp-strip" id="rpStrip" hidden><span class="ss-t">📊 독서 리포트</span><span class="ss-go" aria-hidden="true">›</span></button>
       <div class="shelf-head">
         <h3 class="sec-title"><svg class="bk-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="4.5" height="16" rx="1.2" fill="#2F5D3A"/><rect x="8.5" y="3" width="4.5" height="18" rx="1.2" fill="#C89B3C"/><rect x="14.2" y="6" width="4.5" height="15.5" rx="1.2" fill="#B7C9A8" transform="rotate(-14 16.4 21)"/><rect x="4" y="8" width="2.5" height="1.4" rx=".7" fill="#fff" opacity=".7"/><rect x="9.5" y="6" width="2.5" height="1.4" rx=".7" fill="#fff" opacity=".7"/><path d="M2 21.5h20" stroke="#2F5D3A" stroke-width="1.6" stroke-linecap="round"/></svg> 내 책장</h3>
         <span class="shelf-tools"><button type="button" class="bulk-open" id="bulkOpen">골라서 지우기</button><select id="monthFilter" aria-label="월별 보기"></select></span>
@@ -242,6 +244,11 @@
       <div class="st-box">
       <h3 class="sec-title big">한글책 · 영어책 · 집중듣기</h3>
       <div class="split" id="statSplit"></div>
+      </div>
+      <!-- v414: 잠수네 단계별 (나만 보여요) -->
+      <div class="st-box" id="jkBox" hidden>
+      <h3 class="sec-title big">잠수네 단계별 <small class="only-me">나만 보여요</small></h3>
+      <div id="jkTable"></div>
       </div>
       <div class="st-box">
       <h3 class="sec-title big">다양성 🌈 <small>분야별 읽은 책</small></h3>
@@ -580,7 +587,7 @@
     <div class="page-in">
       <div class="page-top"><button type="button" class="x-btn" id="nslClose" aria-label="닫기">✕</button></div>
       <h2 class="page-title">논술학원 선정도서</h2>
-      <button type="button" class="nsl-ask" id="nslAsk">틀린 곳이 있으면 <b>알려 주세요</b>🧡</button>
+      <button type="button" class="nsl-ask" id="nslAsk">틀린 곳이 있으면 <b>알려주세요</b>🧡</button>
       <div class="nsl-tabs" id="nslTabs" role="tablist" aria-label="학원"></div>
       <div class="nsl-chips" id="nslGrades" aria-label="학년·반"></div>
       <div class="nsl-chips nsl-yrs" id="nslYears" aria-label="연도"></div>
@@ -1048,6 +1055,7 @@
         <button type="button" class="set-row" id="setJin"><span class="si" data-ico="upload"></span><span class="st"><b>잠수네 진행글 가져오기</b><small>영어교실·수학교실 진행글 PDF를 내 블로그 글로 옮겨요</small></span><span>›</span></button>
       </details>
       <details class="set-box set-fold"><summary class="set-row"><span class="si" data-ico="download"></span><span class="st"><b>내 기록 내려받기 · 올리기</b><small>엑셀 · 한 달치 PDF · 모두 내려받기 · 파일로 복원</small></span><span class="sf-go">›</span></summary>
+        <button type="button" class="set-row" id="setAny"><span class="si" data-ico="upload"></span><span class="st"><b>다른 앱·엑셀 기록 가져오기</b><small>개인 엑셀(.xlsx)·CSV의 책 기록을 아이 기록으로 옮겨요</small></span><span>›</span></button>
         <button type="button" class="set-row" id="setXlsx"><span class="si" data-ico="download"></span><span class="st"><b>책 기록 엑셀로 받기</b><small>아이마다 시트 한 장 · 엑셀(.xlsx) 파일로 저장해요</small></span><span>›</span></button>
         <button type="button" class="set-row" id="setPdf"><span class="si" data-ico="download"></span><span class="st"><b>한 달치 PDF로 받기</b><small>포트폴리오 · 블로그를 달마다 PDF로 · 사진은 작게 한 줄에 3장</small></span><span>›</span></button>
         <button type="button" class="set-row" id="setExport"><span class="si" data-ico="download"></span><span class="st"><b>내 기록 모두 내려받기</b><small id="lastExport">모든 자녀의 기록을 파일 하나(ZIP)로 저장해요</small></span><span>›</span></button>
@@ -1111,6 +1119,74 @@
       <div class="row">
         <button class="btn ghost" value="cancel">취소</button>
         <button type="button" class="btn dark" id="sujuSave" disabled>저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- v414: 별 다섯 개 인기책 순위 (더 보기) -->
+  <dialog id="h5Dialog" class="page">
+    <div class="page-in">
+      <div class="page-top"><button type="button" class="x-btn" id="h5Close" aria-label="닫기">✕</button></div>
+      <h2 class="page-title">⭐ 별 다섯 개 인기책</h2>
+      <div class="h5d-bar">
+        <span class="h5-tabs" id="h5dLang"><button type="button" data-l="ko">한글책</button><button type="button" data-l="en">영어책</button></span>
+        <span class="h5-tabs" id="h5dDays"><button type="button" data-d="60">최근 두 달</button><button type="button" data-d="365">최근 1년</button></span>
+      </div>
+      <div class="h5-tabs h5d-band" id="h5dBand"><button type="button" data-b="all">전체</button><button type="button" data-b="lo">초저</button><button type="button" data-b="mid">초중</button><button type="button" data-b="hi">초고</button><button type="button" data-b="ms">중등 이상</button></div>
+      <p class="h5d-help">공개 책장 아이들이 별 다섯 개를 준 책이에요. 많은 집이 준 순서예요. 초저는 유아~초2, 초중은 초3~4, 초고는 초5~6이에요.</p>
+      <ol class="h5d-list" id="h5dList"></ol>
+    </div>
+  </dialog>
+
+  <!-- v414: 독서 리포트 -->
+  <dialog id="rpDialog" class="page">
+    <div class="page-in">
+      <div class="page-top"><button type="button" class="x-btn" id="rpClose" aria-label="닫기">✕</button></div>
+      <h2 class="page-title" id="rpTitle">📊 독서 리포트</h2>
+      <div id="rpBody"></div>
+    </div>
+  </dialog>
+
+  <!-- v414: 회원 → 관리자 '알려주세요' (관리자 알림 종에 떠요) -->
+  <dialog id="fbDialog">
+    <form method="dialog" class="sheet">
+      <h3 id="fbTitle">고쳐주세요</h3>
+      <p class="k-help" style="text-align:left;margin:0 0 8px">어디가 틀렸는지 적어 보내 주시면 관리자에게 바로 전해져요.</p>
+      <textarea id="fbBody" rows="5" maxlength="1000" placeholder="예) 초등 3학년 2025년 목록에 ○○ 책이 빠졌어요" style="width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:15px"></textarea>
+      <div class="row">
+        <button class="btn ghost" value="cancel">취소</button>
+        <button type="button" class="btn dark" id="fbSend">보내기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- v414: 다른 앱·개인 엑셀 기록 가져오기 -->
+  <dialog id="anyDialog">
+    <form method="dialog" class="sheet">
+      <h3>다른 앱·엑셀 기록 가져오기</h3>
+      <ol class="k-help" style="margin:0 0 8px;padding-left:22px;text-align:left;line-height:1.6">
+        <li>책 기록이 담긴 엑셀(.xlsx)이나 CSV 파일 고르기</li>
+        <li>어느 아이 기록인지 고르기</li>
+        <li>"○권을 가져올까요?"를 확인하고 저장</li>
+      </ol>
+      <details class="k-help" style="margin:0 0 8px;text-align:left">
+        <summary style="color:var(--forest);font-weight:700;cursor:pointer">어떤 파일이면 되나요?</summary>
+        <ul style="margin:6px 0 0;padding-left:22px;line-height:1.6">
+          <li>첫 줄에 칸 이름이 있으면 돼요. <b>책제목</b>(또는 제목·도서명) 칸만 있어도 가져와요.</li>
+          <li>지은이 · 다 읽은 날 · 책장(한글책/영어책/집중듣기) · 별점 · 메모 · 쪽수 · ISBN 칸이 있으면 같이 들어와요.</li>
+          <li>날짜가 없는 책은 오늘 날짜로 들어가요. 같은 책·같은 날짜는 건너뛰어서 다시 올려도 겹치지 않아요.</li>
+          <li>잠수네 책벌레 파일은 '잠수네 자료 올리기'에서 올려 주세요.</li>
+        </ul>
+      </details>
+      <button type="button" class="link-btn" id="anyTpl" style="margin:0 0 8px">📄 빈 양식 받기 (엑셀에서 열려요)</button>
+      <label class="suju-pick" for="anyFile"><span data-ico="upload"></span>엑셀·CSV 파일 고르기</label>
+      <input type="file" id="anyFile" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
+      <p class="k-help" id="anyFileName"></p>
+      <label class="k-help">아이<select id="anyKid"></select></label>
+      <p class="k-help" id="anyPreview"></p>
+      <div class="row">
+        <button class="btn ghost" value="cancel">취소</button>
+        <button type="button" class="btn dark" id="anySave" disabled>저장</button>
       </div>
     </form>
   </dialog>
@@ -1646,6 +1722,8 @@
       <p class="muted adm-sub">관리자에게만 보이는 화면이에요</p>
       <h3 class="adm-h">서버 사용량 <small>Pro 요금제</small></h3>
       <div class="adm-tiles adm-store" id="admStore"></div>
+      <h3 class="adm-h" id="admFbH">회원이 알려준 것 <small id="admFbSum"></small></h3>
+      <div class="adm-ws" id="admFb"><p class="muted">불러오는 중…</p></div>
       <div class="adm-todo">
         <button type="button" class="adm-rep" id="admRep" hidden></button>
         <div class="adm-arq" id="admArReq" hidden></div>
