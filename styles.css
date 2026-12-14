@@ -4369,3 +4369,25 @@ dialog.av-pop::backdrop { background: rgba(30, 36, 32, .45); }
 .tm-ms { margin-top: 12px; font-size: 13.5px; } .tm-ms summary { cursor: pointer; font-weight: 700; color: var(--forest, #2F5D3A); }
 .tm-ms ol { margin: 8px 0 0; padding-left: 22px; line-height: 1.8; columns: 2; } .tm-ms li small { color: var(--muted); } .tm-ms li.me b { color: var(--forest, #2F5D3A); }
 @media (max-width: 520px) { .tm-ms ol { columns: 1; } }
+
+/* v424: 스탬프판 크기 고르기 */
+.stamp-card .stamp-top { grid-template-columns: 1fr auto auto; }
+.stamp-size { border: 1.5px solid var(--forest); background: #fff; color: var(--forest); border-radius: 99px; padding: 5px 11px; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.st-full { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 99px; background: #FFF1C9; color: #6B4E00; font-size: 12px; font-weight: 800; }
+.sz-sheet { border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 440px; border-radius: 24px 24px 0 0; background: #fff; color: var(--ink); }
+.sz-sheet::backdrop { background: rgba(20, 22, 30, .45); }
+@media (min-width: 700px) { .sz-sheet { margin: auto; border-radius: 24px; } }
+.sz-in { padding: 20px 16px 24px; }
+.sz-in h3 { margin: 0 0 2px; font-size: 20px; }
+.sz-sub { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+.sz-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.sz-opts button { border: 2px solid var(--line); background: #fff; border-radius: 14px; padding: 10px 4px; font: inherit; font-weight: 800; font-size: 17px; min-height: 56px; display: flex; flex-direction: column; align-items: center; line-height: 1.2; cursor: pointer; color: var(--ink); }
+.sz-opts button small { font-size: 11px; font-weight: 600; color: var(--muted); }
+.sz-opts button.on { border-color: var(--forest); background: #F2F7EE; color: var(--forest); }
+.sz-own { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.sz-own label { font-size: 14px; font-weight: 700; }
+.sz-own input { flex: 1; min-width: 0; font: inherit; font-size: 16px; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px; background: var(--soft); color: var(--ink); }
+.sz-warn { margin-top: 12px; font-size: 13px; background: #FFF6E5; color: #7A4E00; border-radius: 12px; padding: 10px 12px; line-height: 1.6; }
+.sz-acts { display: flex; gap: 8px; margin-top: 14px; }
+.sz-acts button { flex: 1; border: 0; border-radius: 14px; padding: 14px; font: inherit; font-weight: 800; font-size: 16px; cursor: pointer; }
+.sz-ok { background: var(--forest); color: #fff; } .sz-no { background: var(--soft); color: var(--ink); }

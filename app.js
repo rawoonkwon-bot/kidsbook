@@ -238,6 +238,27 @@ const saveKids = () => {
   if (activeKid) store.setItem(ACTIVE_KEY, activeKid); else store.removeItem(ACTIVE_KEY);
 };
 const mineNow = (x) => !activeKid || !x.kid || x.kid === activeKid;
+// v424: 스탬프판 칸 수 — 아이마다·한글책/영어책마다 (기본 50). kid.stampPlan.ko = [[이 스탬프 번호부터, 칸 수], ...]
+//  바꾸면 지금 채우는 판부터 새 칸 수, 이미 다 채운 판·졸업장·과수원은 그대로
+const stampPlanOf = (k, sh) => { const p = k?.stampPlan?.[sh === "en" ? "en" : "ko"]; return Array.isArray(p) && p.length ? p : [[0, STAMPS_PER_BOARD]]; };
+function stampBoards(n, plan) {
+  const sizeAt = (st) => { let z = STAMPS_PER_BOARD; for (const [f, v] of plan) if (f <= st && v >= 10 && v <= 1000) z = Math.round(v); return z; };
+  const done = []; let st = 0;
+  for (;;) { const z = sizeAt(st); if (st + z > n) return { done, cur: { start: st, size: z, on: n - st } }; done.push({ start: st, size: z }); st += z; }
+}
+// 화면에 보이는 판: 방금 다 채운 판은 다음 스탬프 전까지 꽉 찬 채로 보여요
+function stampNow(n, plan) {
+  const b = stampBoards(n, plan), l = b.done.at(-1);
+  return { ...b, view: b.cur.on === 0 && l ? { ...l, on: l.size, idx: b.done.length - 1 } : { ...b.cur, idx: b.done.length } };
+}
+// 과일 친구: 칸 수를 5단계로 나눠 자라요 (50칸 → 11·21·31·41)
+function fruitOf(n, plan) {
+  const b = stampNow(n, plan), v = b.view, per = v.size, th = [1, 2, 3, 4].map((i) => Math.round((per * i) / 5) + 1);
+  let stage = 0; while (stage < 4 && v.on >= th[stage]) stage++;
+  const fr = (i) => ({ idx: i, kind: FRUITS[i % FRUITS.length], lap: Math.floor(i / FRUITS.length) });
+  return { b, th, cur: { ...fr(v.idx), stage, on: v.on, per, toNext: stage < 4 ? th[stage] - v.on : per - v.on }, grown: b.done.map((d, i) => ({ ...fr(i), end: d.start + d.size, size: d.size })) };
+}
+const kidOfNow = () => kids.find((k) => k.id === activeKid) || null;
 
 const tickMemo = new Map(); // v288: 한 번 그리는 동안만 쓰는 계산 기억 (아래 tickGet)
 // v292: 내 기록은 sync.js 가 읽고 씀(잠수네 기록은 폰에 가볍게 줄여 둠 — jam.js). 구경할 때는 메모리(memStore)
@@ -596,17 +617,17 @@ function render() {
   const inMonth = (r, m) => r.sessions.some((s) => s.day.startsWith(m));
   // 숫자 링
   const monthN = readRecs().filter((r) => inMonth(r, month)).length;
-  const onBoardOf = (sh) => { const n = stampList(sh).length; return n === 0 ? 0 : ((n - 1) % STAMPS_PER_BOARD) + 1; };
+  const frOf = (sh) => fruitOf(stampList(sh).length, stampPlanOf(kidOfNow(), sh)).cur;
   const pts = totalPoints();
   $("ringMonth").innerHTML = ringSvg(0) + `<b>${monthN}<small>권</small></b>`;
-  for (const [sh, id] of [["ko", "ringStampKo"], ["en", "ringStampEn"]]) { const o = onBoardOf(sh); $(id).innerHTML = ringSvg(o / STAMPS_PER_BOARD) + `<b>${o}<small>/${STAMPS_PER_BOARD}</small></b>`; }
+  for (const [sh, id] of [["ko", "ringStampKo"], ["en", "ringStampEn"]]) { const c = frOf(sh); $(id).innerHTML = ringSvg(c.on / c.per) + `<b>${c.on}<small>/${c.per}</small></b>`; }
   // 스탬프판 바로 가기 줄 (홈 내 책장 위 · 소식 통계 위)
   for (const id of ["stampStripH", "stampStripS"]) {
     const el = $(id); if (!el) continue; el.hidden = false;
     if (id === "stampStripH") $("rpStrip").hidden = !!PEEK || !records.length; // v414: 독서 리포트
     if (id === "stampStripH") $("esStrip").hidden = !!PEEK; // v372: 로그인 확인 전에 그려져도 보이게 (로그인 안 했으면 책장 안에서 안내)
     el.querySelector(".ss-t").innerHTML = `<i class="ss-medal">🏅</i> 스탬프판`;
-    for (const n of el.querySelectorAll(".ss-n")) { const c = fruitState(stampList(n.dataset.sh).length, STAMPS_PER_BOARD).cur; n.innerHTML = `${fruitSvg(c.kind.k, c.stage, c.lap, "ss-fr")}<span>${n.dataset.sh === "en" ? "영어책" : "한글책"} <b>${onBoardOf(n.dataset.sh)}</b>/${STAMPS_PER_BOARD}</span>`; }
+    for (const n of el.querySelectorAll(".ss-n")) { const c = frOf(n.dataset.sh); n.innerHTML = `${fruitSvg(c.kind.k, c.stage, c.lap, "ss-fr")}<span>${n.dataset.sh === "en" ? "영어책" : "한글책"} <b>${c.on}</b>/${c.per}</span>`; }
   }
   $("ringPoint").innerHTML = ringSvg(0) + `<b style="font-size:${pts >= 10000 ? 16 : 19}px">${pts.toLocaleString()}</b>`;
 
@@ -2026,31 +2047,32 @@ function openStamp(newId, sh) {
   $("stampKids").hidden = kids.length < 2;
   // 아이마다 카드 한 장: 지금 키우는 과일 친구 + 한글책·영어책 스탬프 (누르면 그 아이 스탬프판이 아래에)
   const kidList = (kid, sh) => allRecords.filter((r) => (!r.kid || r.kid === kid) && !isFo(r) && shelfOf(r) === sh).flatMap((r) => r.finishes || []).length;
-  const onB = (n) => n === 0 ? 0 : ((n - 1) % STAMPS_PER_BOARD) + 1;
-  $("stampKids").innerHTML = kids.length < 2 ? "" : kids.map((k) => { const nk = kidList(k.id, "ko"), ne = kidList(k.id, "en"), c = fruitState(stampSh === "en" ? ne : nk, STAMPS_PER_BOARD).cur;
-    return `<button type="button" class="sk-card${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${fruitSvg(c.kind.k, c.stage, c.lap, "sk-fr")}<span class="sk-t"><b>${esc(k.nick)}</b><small>한글책 <em>${onB(nk)}</em>/${STAMPS_PER_BOARD}</small><small>영어책 <em>${onB(ne)}</em>/${STAMPS_PER_BOARD}</small></span></button>`; }).join("");
+  $("stampKids").innerHTML = kids.length < 2 ? "" : kids.map((k) => { const ck = fruitOf(kidList(k.id, "ko"), stampPlanOf(k, "ko")).cur, ce = fruitOf(kidList(k.id, "en"), stampPlanOf(k, "en")).cur, c = stampSh === "en" ? ce : ck;
+    return `<button type="button" class="sk-card${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${fruitSvg(c.kind.k, c.stage, c.lap, "sk-fr")}<span class="sk-t"><b>${esc(k.nick)}</b><small>한글책 <em>${ck.on}</em>/${ck.per}</small><small>영어책 <em>${ce.on}</em>/${ce.per}</small></span></button>`; }).join("");
   const list = stampList(stampSh);
-  const n = list.length;
-  const board = n === 0 ? 0 : Math.floor((n - 1) / STAMPS_PER_BOARD);
-  const on = (stampOn = list.slice(board * STAMPS_PER_BOARD, board * STAMPS_PER_BOARD + STAMPS_PER_BOARD));
-  $("stampCount").textContent = `${on.length} / ${STAMPS_PER_BOARD}`;
-  $("stampBar").style.width = `${(on.length / STAMPS_PER_BOARD) * 100}%`;
-  $("stampGrid").innerHTML = Array.from({ length: STAMPS_PER_BOARD }, (_, i) => {
+  const n = list.length, F = fruitOf(n, stampPlanOf(kidNow(), stampSh)), V = F.b.view, per = V.size, board = V.idx;
+  const on = (stampOn = list.slice(V.start, V.start + per));
+  $("stampCount").textContent = `${on.length} / ${per}`;
+  $("stampSize").hidden = !!PEEK || !kidNow();
+  $("stampSize").textContent = `⚙ ${per}칸`;
+  $("stampBar").style.width = `${(on.length / per) * 100}%`;
+  $("stampGrid").innerHTML = Array.from({ length: per }, (_, i) => {
     const x = on[i], gold = (i + 1) % 10 === 0 ? " gold" : "";
     if (!x) return `<div class="stamp${gold}" aria-label="빈 칸"></div>`;
     const r = x.r, isNew = r.id === newId && x.round === (r.finishes || []).at(-1)?.round;
     return `<button type="button" class="stamp on${gold}${isNew ? " new" : ""}" data-i="${i}" title="${esc(r.title)}${x.round > 1 ? ` (${x.round}번째)` : ""}">${r.cover ? `<img ${cvAttr(r.cover, r.isbn)} alt="">` : `<span>${esc([...r.title][0] || "")}</span>`}</button>`;
   }).join("");
-  const full = on.length === STAMPS_PER_BOARD;
+  const full = on.length === per;
   $("stampDone").hidden = !full;
-  $("stampDone").innerHTML = full ? `<b>🎉 ${shWord(stampSh)} ${STAMPS_PER_BOARD}권 완주!</b><button type="button" class="btn dark" data-cert="${board}">졸업장 보기</button>` : "";
+  $("stampDone").innerHTML = full ? `<b>🎉 ${shWord(stampSh)} ${per}권 완주!</b><button type="button" class="btn dark" data-cert="${board}">졸업장 보기</button>` : "";
   paintReward();
   paintFruit(n);
-  // 지금까지 모은 스탬프 전체 (판은 50개씩이라 지금 판만 보이니까)
-  const grownN = Math.floor(n / STAMPS_PER_BOARD);
-  $("stampTotal").innerHTML = n ? `지금까지 ${shWord(stampSh)} 스탬프 <b>${n.toLocaleString()}개</b>${grownN ? ` · 과수원 친구 <b>${grownN}명</b>` : ""}` : "";
-  const boards = Math.floor(n / STAMPS_PER_BOARD);
-  $("certList").innerHTML = boards ? `<b>받은 졸업장</b>` + Array.from({ length: boards }, (_, b) => `<button type="button" data-cert="${b}">${b + 1}번째 졸업장 · ${prettyDay(dayOfStamp(list[(b + 1) * STAMPS_PER_BOARD - 1]))}</button>`).join("") : "";
+  // 지금까지 모은 스탬프 전체 (지금 판만 보이니까) + 다 채운 판 수
+  const boards = F.grown.length;
+  $("stampTotal").innerHTML = n ? `지금까지 ${shWord(stampSh)} 스탬프 <b>${n.toLocaleString()}개</b>${boards ? ` · 과수원 친구 <b>${boards}명</b><br><span class="st-full">🏅 ${boards}판 완주</span>` : ""}` : "";
+  $("stampRule1").textContent = `${per}개를 다 채우면 졸업장을 받고 새 스탬프판이 시작돼요`;
+  $("stampRule2").textContent = `스탬프 ${F.th[0] - 1}개쯤마다 과일 친구가 한 단계씩 자라요. ${per}개를 채우면 다 자란 친구가 과수원으로 가요`;
+  $("certList").innerHTML = boards ? `<b>받은 졸업장</b>` + F.grown.map((g, i) => `<button type="button" data-cert="${i}">${i + 1}번째 졸업장${g.size !== STAMPS_PER_BOARD ? ` (${g.size}칸)` : ""} · ${prettyDay(dayOfStamp(list[g.end - 1]))}</button>`).join("") : "";
   if (!$("stampPage").open) $("stampPage").showModal();
   // 방금 받은 스탬프로 한 판을 다 채웠으면 졸업장을 바로 보여 줘요
   if (full && newId && on.some((x) => x.r.id === newId)) setTimeout(() => openCert(board), 1200);
@@ -2059,17 +2081,17 @@ function openStamp(newId, sh) {
 const lapName = (lap) => lap >= 4 ? `황금${lap > 4 ? ` ×${lap - 3}` : ""}` : LAPS[lap];
 const friendName = (f) => `${f.lap ? lapName(f.lap) + " " : ""}${f.kind.name}`;
 function paintFruit(n) {
-  const { cur: c, grown } = fruitState(n, STAMPS_PER_BOARD);
-  const msg = c.on >= STAMPS_PER_BOARD ? `다 자랐어요! 과수원에 들어갔어요 🎉` : c.stage === 4 ? `${c.toNext}권 더 읽으면 과수원으로!` : `${c.toNext}권 더 읽으면 ${c.stage === 3 ? "다 자라요" : STAGES[c.stage + 1]}`;
+  const { cur: c, grown, th } = fruitOf(n, stampPlanOf(kidNow(), stampSh)), per = c.per;
+  const msg = c.on >= per ? `다 자랐어요! 과수원에 들어갔어요 🎉` : c.stage === 4 ? `${c.toNext}권 더 읽으면 과수원으로!` : `${c.toNext}권 더 읽으면 ${c.stage === 3 ? "다 자라요" : STAGES[c.stage + 1]}`;
   $("fruitHero").innerHTML = `${fruitSvg(c.kind.k, c.stage, c.lap, "fh-svg")}<div class="fh-t"><small>${c.idx + 1}번째 친구 · ${STAGES[c.stage]}</small><b>${esc(friendName(c))}</b><span>${msg}</span><div class="fh-dots">${STAGES.map((_, i) => `<i${i <= c.stage ? ' class="on"' : ""}></i>`).join("")}</div></div><button type="button" class="fh-bub" id="fruitBub"><b>🌱 나는 어떻게 자랄까?</b><small>눌러서 보기</small></button>`;
   $("orchardBtn").innerHTML = `<span>🌱 내 과수원 <b>${grown.length}</b></span><small class="ob-sub">${flowerSvg("#FFB347", 40, 0, "gd-mi")} 한줄평 꽃 ${noteFlowers().length}</small>`;
   // 자라는 단계 안내 (펼치면 보여요) — 글은 줄이고 그림으로
-  const rng = (i) => `${i ? STEP[i] : 0}~${i < 4 ? STEP[i + 1] - 1 : STAMPS_PER_BOARD}개`;
-  const lapRow = [0, 1, 2, 3, 4].map((l) => `<div class="fg-st">${fruitSvg("banana", 4, l, "fg-svg")}<small>${l * 500 + 1}권~</small></div>`).join("");
-  $("fruitGuide").innerHTML = `<h5>📈 스탬프 10개마다 쑥쑥</h5><div class="fg-row">${STAGES.map((t, i) => `<div class="fg-st${i === c.stage ? " now" : ""}">${fruitSvg(c.kind.k, i, c.lap, "fg-svg")}<b>${i === 4 ? "다 자람" : t}</b><small>${rng(i)}</small></div>`).join("")}</div>
-    <p class="fg-go">50개 채우면 → 🌱 과수원으로!</p>
+  const rng = (i) => `${i ? th[i - 1] : 0}~${i < 4 ? th[i] - 1 : per}개`;
+  const lapRow = [0, 1, 2, 3, 4].map((l) => `<div class="fg-st">${fruitSvg("banana", 4, l, "fg-svg")}<small>${l * FRUITS.length + 1}번째 판~</small></div>`).join("");
+  $("fruitGuide").innerHTML = `<h5>📈 스탬프 ${th[0] - 1}개쯤마다 쑥쑥</h5><div class="fg-row">${STAGES.map((t, i) => `<div class="fg-st${i === c.stage ? " now" : ""}">${fruitSvg(c.kind.k, i, c.lap, "fg-svg")}<b>${i === 4 ? "다 자람" : t}</b><small>${rng(i)}</small></div>`).join("")}</div>
+    <p class="fg-go">${per}개 채우면 → 🌱 과수원으로!</p>
     <h5>🍎 키울 친구 차례</h5><div class="fg-row fg-ten">${FRUITS.map((f, i) => `<div class="fg-st${i === c.idx % FRUITS.length ? " now" : ""}">${fruitSvg(f.k, 4, c.lap, "fg-svg")}<small>${i + 1}</small></div>`).join("")}</div>
-    <h5>👑 500권마다 새 옷</h5><div class="fg-row">${lapRow}</div>`;
+    <h5>👑 ${FRUITS.length}판마다 새 옷</h5><div class="fg-row">${lapRow}</div>`;
 }
 // 한줄평 꽃밭: 10자 이상 한줄평 = 꽃 한 송이 (책 한 권에 한 송이, 하루 5송이까지) · 받은 하트 = 나비
 function noteFlowers() {
@@ -2108,11 +2130,11 @@ function paintGarden(nFl, hearts) {
     <p class="gd-rule">· 꽃은 10자 이상 쓴 한줄평에, 책 한 권에 한 송이만 피어요<br>· 하루에 꽃은 5송이까지</p>`;
 }
 function openOrchard() {
-  const list = stampList(stampSh), { grown } = fruitState(list.length, STAMPS_PER_BOARD);
+  const list = stampList(stampSh), { grown } = fruitOf(list.length, stampPlanOf(kidNow(), stampSh)), readN = grown.reduce((t, g) => t + g.size, 0);
   $("orchardTitle").textContent = `${shWord(stampSh)} 과수원`;
-  $("orchardSub").textContent = grown.length ? `${shWord(stampSh)} ${grown.length * STAMPS_PER_BOARD}권을 읽고 키운 친구 ${grown.length}명` : "";
-  $("orchardGrid").innerHTML = grown.length ? grown.map((f) => `<div class="or-cell">${fruitSvg(f.kind.k, 4, f.lap, "or-svg")}<b>${esc(friendName(f))}</b><small>${prettyDay(dayOfStamp(list[(f.idx + 1) * STAMPS_PER_BOARD - 1]))}</small></div>`).join("")
-    : `<p class="or-empty">${fruitSvg("banana", 0, 0, "or-svg")}<br>아직 다 자란 친구가 없어요.<br>스탬프 50개를 모으면 첫 친구가 과수원에 와요!</p>`;
+  $("orchardSub").textContent = grown.length ? `${shWord(stampSh)} ${readN.toLocaleString()}권을 읽고 키운 친구 ${grown.length}명` : "";
+  $("orchardGrid").innerHTML = grown.length ? grown.map((f) => `<div class="or-cell">${fruitSvg(f.kind.k, 4, f.lap, "or-svg")}<b>${esc(friendName(f))}</b><small>${prettyDay(dayOfStamp(list[f.end - 1]))}</small></div>`).join("")
+    : `<p class="or-empty">${fruitSvg("banana", 0, 0, "or-svg")}<br>아직 다 자란 친구가 없어요.<br>스탬프판 한 판을 다 채우면 첫 친구가 과수원에 와요!</p>`;
   const fl = noteFlowers();
   paintGarden(fl.length, gardenHearts.key.endsWith(`|${fl.length}`) ? gardenHearts.n : null);
   $("orchardPage").showModal();
@@ -2124,11 +2146,11 @@ $("fruitHero").addEventListener("click", (e) => { if (!e.target.closest("#fruitB
 $("stampKids").addEventListener("click", (e) => { const b = e.target.closest("[data-kid]"); if (!b || b.dataset.kid === activeKid) return; setKid(b.dataset.kid); openStamp(null, stampSh); });
 const kidNow = () => kids.find((k) => k.id === activeKid) || null;
 function paintReward() {
-  const k = kidNow(), rw = k?.[rewardKey(stampSh)] || "";
+  const k = kidNow(), rw = k?.[rewardKey(stampSh)] || "", per = fruitOf(stampList(stampSh).length, stampPlanOf(k, stampSh)).cur.per;
   $("rewardEdit").hidden = true;
   $("reward").innerHTML = rw
-    ? `<span class="gift">${ico("gift")}</span><span><small>${STAMPS_PER_BOARD}개 모으면</small><b>${esc(rw)}</b></span>${PEEK ? "" : `<button type="button" class="link-btn" data-rw>바꾸기</button>`}`
-    : PEEK ? "" : `<button type="button" class="reward-add" data-rw>${ico("gift")} ${STAMPS_PER_BOARD}개 모으면 받을 선물을 정해 주세요 ›</button>`;
+    ? `<span class="gift">${ico("gift")}</span><span><small>${per}개 모으면</small><b>${esc(rw)}</b></span>${PEEK ? "" : `<button type="button" class="link-btn" data-rw>바꾸기</button>`}`
+    : PEEK ? "" : `<button type="button" class="reward-add" data-rw>${ico("gift")} ${per}개 모으면 받을 선물을 정해 주세요 ›</button>`;
   $("reward").hidden = !$("reward").innerHTML;
 }
 $("reward").addEventListener("click", (e) => {
@@ -2147,11 +2169,41 @@ $("rewardIn").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.pr
 $("stampGrid").addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b && stampOn[b.dataset.i]) openView(stampOn[b.dataset.i].r.id); });
 $("stampPage").addEventListener("click", (e) => { const b = e.target.closest("[data-cert]"); if (b) openCert(Number(b.dataset.cert)); });
 $("stampTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-sh]"); if (b && b.dataset.sh !== stampSh) openStamp(null, b.dataset.sh); });
+// v424: 판 크기 고르기 (30·50·100·200·직접 10~1000)
+let szPick = 50;
+const SZ_OPTS = [[30, "가볍게"], [50, "기본"], [100, "천권읽기"], [200, "크게"]];
+function paintSize() {
+  const k = kidNow(), c = fruitOf(stampList(stampSh).length, stampPlanOf(k, stampSh)).b.view;
+  $("szTitle").textContent = `${k?.nick || ""} · ${shWord(stampSh)}판 크기`;
+  $("szOpts").innerHTML = SZ_OPTS.map(([n, t]) => `<button type="button" data-n="${n}" class="${szPick === n ? "on" : ""}">${n}<small>${t}</small></button>`).join("");
+  const on = c.on === c.size ? 0 : c.on; // 방금 다 채운 판은 그대로 두고 다음 판부터
+  $("szWarn").innerHTML = szPick === c.size && on === c.on ? `지금 ${c.size}칸이에요.`
+    : on >= szPick ? `지금 판에 스탬프가 ${on}개라 <b>${szPick}칸</b>으로 줄이면 이 판은 바로 완주(졸업장)되고, 남는 ${on - szPick}개는 다음 판으로 넘어가요.`
+    : `<b>${on ? "지금 판" : "다음 판"}부터 ${szPick}칸</b>이 돼요.${on ? ` 찍힌 스탬프 ${on}개는 그대로예요.` : ""}<br>받은 졸업장과 과수원 친구도 그대로 남아요.`;
+}
+$("stampSize").addEventListener("click", () => {
+  if (PEEK || !kidNow()) return;
+  szPick = fruitOf(stampList(stampSh).length, stampPlanOf(kidNow(), stampSh)).b.view.size;
+  $("szIn").value = ""; paintSize(); $("stampSizePage").showModal();
+});
+$("szOpts").addEventListener("click", (e) => { const b = e.target.closest("[data-n]"); if (b) { szPick = Number(b.dataset.n); $("szIn").value = ""; paintSize(); } });
+$("szIn").addEventListener("input", (e) => { const v = Math.round(Number(e.target.value)); if (v >= 10 && v <= 1000) { szPick = v; paintSize(); } });
+$("szSave").addEventListener("click", () => {
+  const k = kidNow(); if (!k || PEEK) return;
+  const plan = stampPlanOf(k, stampSh), from = stampBoards(stampList(stampSh).length, plan).cur.start;
+  const np = plan.filter(([f]) => f < from); np.push([from, szPick]);
+  for (let i = np.length - 1; i > 0; i--) if (np[i][1] === np[i - 1][1]) np.splice(i, 1); // 같은 칸 수가 이어지면 하나로
+  k.stampPlan = { ...(k.stampPlan || {}), [stampSh]: np };
+  if (np.length === 1 && np[0][1] === STAMPS_PER_BOARD) delete k.stampPlan[stampSh];
+  saveKids(); $("stampSizePage").close(); openStamp(null, stampSh); render();
+  toast(`${k.nick} ${shWord(stampSh)}판을 ${szPick}칸으로 바꿨어요`);
+});
 
 // 독서 졸업장
 function openCert(board) {
-  const list = stampList(stampSh).slice(board * STAMPS_PER_BOARD, (board + 1) * STAMPS_PER_BOARD);
-  if (list.length < STAMPS_PER_BOARD) return;
+  const all = stampList(stampSh), g = fruitOf(all.length, stampPlanOf(kidNow(), stampSh)).b.done[board];
+  if (!g) return;
+  const list = all.slice(g.start, g.start + g.size);
   const k = kidNow(), d = (x) => { const [y, m, dd] = dayOfStamp(x).split("-"); return `${y}년 ${Number(m)}월 ${Number(dd)}일`; };
   $("cert").innerHTML = `
     <img class="cert-logo" src="/logo.svg" alt="">
@@ -2159,7 +2211,7 @@ function openCert(board) {
     <h2>독서 졸업장</h2>
     <p class="cert-no">${shWord(stampSh)} ${board + 1}번째 스탬프판</p>
     <p class="cert-name"><b>${esc(k?.nick || "")}</b>${k && gradeOf(k) ? ` <small>${gradeOf(k)}</small>` : ""}</p>
-    <p class="cert-body">위 어린이는 ${d(list[0])}부터 ${d(list.at(-1))}까지<br>${shWord(stampSh)} <b>${STAMPS_PER_BOARD}권</b>을 끝까지 읽었기에<br>이 졸업장을 드립니다.</p>
+    <p class="cert-body">위 어린이는 ${d(list[0])}부터 ${d(list.at(-1))}까지<br>${shWord(stampSh)} <b>${g.size}권</b>을 끝까지 읽었기에<br>이 졸업장을 드립니다.</p>
     ${k?.[rewardKey(stampSh)] ? `<p class="cert-reward">${ico("gift")} 약속한 선물: <b>${esc(k[rewardKey(stampSh)])}</b></p>` : ""}
     <ol class="cert-books">${list.map((x) => `<li>${esc(x.r.title)}${x.round > 1 ? ` <small>(${x.round}번째)</small>` : ""}</li>`).join("")}</ol>
     <p class="cert-date">${d(list.at(-1))}</p>`;
@@ -4259,7 +4311,7 @@ const ABOUT = {
   categories: "포트폴리오 카테고리. kind: book=책장(한글책/영어책), focus=집중듣기(책+시간), time=한 것+시간, note=메모. hidden=숨김",
   records: "책 기록(책 한 권 = 1개). kid=자녀 id, shelf: ko 한글책 / en 영어책 / focus 집중듣기. sessions=읽은 날(day, YYYY-MM-DD)마다 읽은 쪽(from~to)과 집중듣기 시간(minutes, 분), round=몇 번째 읽기였는지(없으면 1). round=지금 몇 번째 읽는 중인지, finishes=끝까지 읽은 회차와 날짜 목록(읽은 횟수), totalPages=전체 쪽수, done=지금 회차를 끝까지 읽음, score=별점(1~5), note=독후활동 글, bonusRounds=독후활동 포인트(+50)를 받은 회차, category=분야",
   journal: "포트폴리오 하루 기록. kid=자녀 id, day=날짜, cat=카테고리 key, what=한 것, minutes=시간(분), text=메모(일기), photos=사진 보관함 경로 목록(사진 파일은 이 백업에 들어 있지 않고 계정 보관함에 있어요), files=메모에 붙인 문서 파일 목록(name 이름, size 크기, path 보관함 경로)",
-  "포인트 규칙": "읽은 쪽수 1쪽 = 1점, 독후활동을 쓰면 +50점. 스탬프는 끝까지 읽은 책 1권에 1개, 8개가 한 판",
+  "포인트 규칙": "읽은 쪽수 1쪽 = 1점, 독후활동을 쓰면 +50점. 스탬프는 끝까지 읽은 책 1권에 1개, 한 판은 기본 50개(아이마다 kids[].stampPlan으로 칸 수를 바꿀 수 있음)",
 };
 const plainDay = (day) => {
   const [y, m, d] = day.split("-").map(Number);
@@ -6201,8 +6253,8 @@ function nbShelfPane(st, kl, kid) {
   // v255: 그 집 아이 스탬프 (한글책·영어책 지금 판 + 다 자란 과수원 친구 수)
   const stc = (sh) => {
     const n = kidRecs(st, kl, kid).filter((r) => !isFo(r) && shelfOf(r) === sh).flatMap((r) => r.finishes || []).length;
-    const c = fruitState(n, STAMPS_PER_BOARD).cur, g = Math.floor(n / STAMPS_PER_BOARD);
-    return `<button type="button" class="nb-stp" data-act="kidorch" data-k="${esc(kid)}" data-sh="${sh}" aria-label="${shWord(sh)} 과수원 보기">${fruitSvg(c.kind, c.stage, c.lap, "nb-fr")}<span><small>${shWord(sh)} 스탬프</small><b>${c.on}<i>/${STAMPS_PER_BOARD}</i></b>${g ? `<small>과수원 친구 ${g}명</small>` : ""}</span></button>`;
+    const F = fruitOf(n, stampPlanOf(kl.find((x) => x.id === kid), sh)), c = F.cur, g = F.grown.length;
+    return `<button type="button" class="nb-stp" data-act="kidorch" data-k="${esc(kid)}" data-sh="${sh}" aria-label="${shWord(sh)} 과수원 보기">${fruitSvg(c.kind.k, c.stage, c.lap, "nb-fr")}<span><small>${shWord(sh)} 스탬프</small><b>${c.on}<i>/${c.per}</i></b>${g ? `<small>과수원 친구 ${g}명</small>` : ""}</span></button>`;
   };
   return `<div class="nb-mood"><b>${mood}</b>${last ? `<small>최근 · ${esc(last.title)}</small>` : ""}</div>`
     + `<div class="nb-stamps">${stc("ko")}${stc("en")}</div>`

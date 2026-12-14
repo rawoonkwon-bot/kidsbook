@@ -522,7 +522,7 @@
         <button type="button" class="orchard-btn" id="orchardBtn">🌱 내 과수원</button>
       </div>
       <div class="stamp-card">
-        <div class="stamp-top"><b>독서 스탬프</b><span id="stampCount"></span></div>
+        <div class="stamp-top"><b>독서 스탬프</b><span id="stampCount"></span><button type="button" class="stamp-size" id="stampSize" hidden>⚙ 50칸</button></div>
         <div class="stamp-bar"><i id="stampBar"></i></div>
         <div class="stamp-done" id="stampDone" hidden></div>
         <div class="stamp-grid" id="stampGrid"></div>
@@ -537,14 +537,27 @@
         <ul>
           <li>책 한 권을 끝까지 읽으면 스탬프를 하나씩 받아요</li>
           <li>한글책과 영어책은 스탬프판이 따로 있어요</li>
-          <li>50개를 다 채우면 졸업장을 받고 새 스탬프판이 시작돼요</li>
+          <li>판 크기는 아이마다, 한글책·영어책마다 고를 수 있어요 (처음엔 50칸)</li>
+          <li id="stampRule1">50개를 다 채우면 졸업장을 받고 새 스탬프판이 시작돼요</li>
           <li>10개마다 금색 칸이 있어요. 중간 목표로 삼아 보세요</li>
-          <li>스탬프 10개마다 과일 친구가 한 단계씩 자라요. 50개를 채우면 다 자란 친구가 과수원으로 가요</li>
+          <li id="stampRule2">스탬프 10개마다 과일 친구가 한 단계씩 자라요. 50개를 채우면 다 자란 친구가 과수원으로 가요</li>
         </ul>
         <div class="cert-list" id="certList"></div>
         <ul hidden>
         </ul>
       </div>
+    </form>
+  </dialog>
+
+  <!-- v424: 스탬프판 크기 고르기 -->
+  <dialog id="stampSizePage" class="sz-sheet">
+    <form method="dialog" class="sz-in">
+      <h3 id="szTitle"></h3>
+      <p class="sz-sub">천권읽기 하는 집은 100칸이나 200칸도 좋아요</p>
+      <div class="sz-opts" id="szOpts"></div>
+      <div class="sz-own"><label for="szIn">직접</label><input id="szIn" type="number" inputmode="numeric" min="10" max="1000" placeholder="10~1000칸" /></div>
+      <div class="sz-warn" id="szWarn"></div>
+      <div class="sz-acts"><button class="sz-no" value="close">닫기</button><button type="button" class="sz-ok" id="szSave">이렇게 할게요</button></div>
     </form>
   </dialog>
 
