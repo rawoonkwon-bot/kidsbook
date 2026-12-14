@@ -7079,7 +7079,7 @@ $("rpStrip").addEventListener("click", async () => {
   $("rpTitle").textContent = `📊 ${kn ? kn + " " : ""}독서 리포트`;
   let srvAr = new Map(), srvLex = new Map();
   try { // 기록·앱 자료로 모르는 영어책만 회원들이 채운 AR에서 한 번에 찾아요
-    const need = records.filter((r) => shelfOf(r) !== "ko" && r.isbn && !arNum(r.ar) && !arNum(arRef(r.title, r.authors))).map((r) => r.isbn);
+    const need = records.filter((r) => shelfOf(r) === "en" && r.isbn && !arNum(r.ar) && !arNum(arRef(r.title, r.authors))).map((r) => r.isbn);
     if (need.length && AUTH.user && !AUTH.offline) srvAr = await sync.bookArMany(need);
     const need2 = need.filter((i) => !arNum(srvAr.get(i))); // v415: AR이 끝내 없으면 렉사일
     if (need2.length && AUTH.user && !AUTH.offline) srvLex = await sync.bookLexMany(need2);
@@ -8496,32 +8496,38 @@ const caAdd = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); ret
 const CA_MODE = { link: "신청 링크로", checkin: "날짜별 인증", special: "특별한 코너" };
 const CA_ST = { wait: "기다리는 중", open: "열렸어요 🎉", hold: "보류", no: "이번엔 어려워요" };
 let caMode = "checkin";
+const CA_MAX_DAYS = 31; // v416: 코너 기간 최대 한 달
+const CA_MDESC = { link: "몰입데이처럼 짧은 이벤트예요. 신청 링크로 사람을 모아요.", checkin: "기존 잠수네 팀방 방식이에요. 날짜마다 글을 올려 인증해요.", special: "한 권 깊이 읽기처럼 다양한 아이디어예요. 방법은 관리자와 상의해요." };
 async function openCa() {
-  const t = localDay(); $("caStart").min = caAdd(t, 7); $("caStart").max = caAdd(t, 15); if (!$("caStart").value) $("caStart").value = caAdd(t, 10);
-  $("caEnd").min = $("caStart").value;
+  const t = localDay(); $("caStart").min = caAdd(t, 7); $("caStart").max = caAdd(t, 14); if (!$("caStart").value || $("caStart").value < caAdd(t, 7) || $("caStart").value > caAdd(t, 14)) $("caStart").value = caAdd(t, 10);
+  caEndRange();
   $("caMine").innerHTML = "";
   $("caDialog").showModal();
   try {
     const mine = await sync.myCornerApps();
-    $("caMine").innerHTML = mine.length ? `<div class="ca-mine"><b>내 신청</b>${mine.map((a) => `<div class="ca-mi"><span>${esc(a.name)} <small>${a.start_day.slice(5).replace("-", "/")} · ${CA_MODE[a.mode] || ""}</small></span><em class="ca-st ${a.status}">${CA_ST[a.status] || a.status}</em>${a.memo ? `<small class="ca-memo">대장님: ${esc(a.memo)}</small>` : ""}${a.status === "wait" ? `<button type="button" class="link-btn" data-cadel="${a.id}">신청 취소</button>` : ""}</div>`).join("")}</div>` : "";
+    $("caMine").innerHTML = mine.length ? `<div class="ca-mine"><b>내 신청</b>${mine.map((a) => `<div class="ca-mi"><span>${esc(a.name)} <small>${a.start_day.slice(5).replace("-", "/")} · ${CA_MODE[a.mode] || ""}</small></span><em class="ca-st ${a.status}">${CA_ST[a.status] || a.status}</em>${a.memo ? `<small class="ca-memo">관리자: ${esc(a.memo)}</small>` : ""}${a.status === "wait" ? `<button type="button" class="link-btn" data-cadel="${a.id}">신청 취소</button>` : ""}</div>`).join("")}</div>` : "";
   } catch { /* 목록만 못 봄 */ }
 }
 $("sarApply").addEventListener("click", openCa);
 $("caCancel").addEventListener("click", () => $("caDialog").close());
-$("caStart").addEventListener("change", () => { $("caEnd").min = $("caStart").value; if ($("caEnd").value && $("caEnd").value < $("caStart").value) $("caEnd").value = ""; });
-$("caModes").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (!b) return; caMode = b.dataset.m; $("caModes").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); });
+// v416: 코너 기간은 최대 한 달 (시작 날짜 + 30일까지)
+function caEndRange() { const st = $("caStart").value; $("caEnd").min = st; $("caEnd").max = st ? caAdd(st, CA_MAX_DAYS - 1) : ""; const en = $("caEnd").value; if (en && (en < st || en > $("caEnd").max)) $("caEnd").value = ""; }
+$("caStart").addEventListener("change", caEndRange);
+$("caModes").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (!b) return; caMode = b.dataset.m; $("caModes").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); $("caMDesc").textContent = CA_MDESC[caMode] || ""; });
 $("caMine").addEventListener("click", async (e) => { const b = e.target.closest("[data-cadel]"); if (!b || !confirm("이 신청을 취소할까요?")) return; try { await sync.cornerAppCancel(b.dataset.cadel); toast("신청을 취소했어요"); openCa(); } catch { toast("취소하지 못했어요"); } });
 $("caSend").addEventListener("click", async () => {
   const name = $("caName").value.trim(), st = $("caStart").value, en = $("caEnd").value, t = localDay();
   if (!name) { toast("코너 이름을 적어 주세요"); $("caName").focus(); return; }
-  if (!$("caExplain").value.trim()) { toast("대장님께 어떤 코너인지 설명해 주세요"); $("caExplain").focus(); return; }
-  if (!st || st < caAdd(t, 7) || st > caAdd(t, 15)) { toast("시작 날짜는 오늘부터 7~15일 뒤로 골라 주세요"); $("caStart").focus(); return; }
-  if (en && en < st) { toast("끝 날짜가 시작보다 빨라요"); return; }
+  if (!$("caExplain").value.trim()) { toast("관리자에게 어떤 코너인지 설명해 주세요"); $("caExplain").focus(); return; }
+  if (!st || st < caAdd(t, 7) || st > caAdd(t, 14)) { toast("시작 날짜는 2주 뒤부터 1주 뒤 사이로 골라 주세요"); $("caStart").focus(); return; }
+  if (!en) { toast("끝 날짜를 골라 주세요 (최대 한 달)"); $("caEnd").focus(); return; }
+  if (en < st) { toast("끝 날짜가 시작보다 빨라요"); return; }
+  if (en > caAdd(st, CA_MAX_DAYS - 1)) { toast("코너 기간은 최대 한 달이에요"); $("caEnd").focus(); return; }
   $("caSend").disabled = true;
   try {
-    await sync.cornerAppAdd({ name, intro: $("caIntro").value.trim(), explain: $("caExplain").value.trim(), start_day: st, end_day: en || null, mode: caMode, target: $("caTarget").value.trim() });
+    await sync.cornerAppAdd({ name, intro: $("caIntro").value.trim(), explain: $("caExplain").value.trim(), start_day: st, end_day: en, mode: caMode, target: $("caTarget").value.trim() });
     ["caName", "caIntro", "caExplain", "caTarget", "caEnd"].forEach((id) => { $(id).value = ""; });
-    $("caDialog").close(); toast("신청했어요! 대장님이 보고 알려 드릴게요");
+    $("caDialog").close(); toast("신청했어요! 관리자가 보고 알려 드릴게요");
   } catch { toast("신청하지 못했어요 (기다리는 신청은 3개까지예요)"); } finally { $("caSend").disabled = false; }
 });
 async function paintAdmCnApps() {
