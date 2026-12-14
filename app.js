@@ -5676,9 +5676,8 @@ async function renderWeekNotes() {
   if (Date.now() - wnAt < 120000) return;
   wnAt = Date.now();
   try { wnAll = await sync.weekNotes(3); } catch { wnAt = 0; wnAll = []; }
-  const now = new Date(), mon = new Date(now); mon.setDate(now.getDate() - ((now.getDay() + 6) % 7));
-  const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
-  $("wnWk").textContent = `${mon.getMonth() + 1}/${mon.getDate()} ~ ${sun.getMonth() + 1}/${sun.getDate()}`;
+  const now = new Date(), last = new Date(now.getFullYear(), now.getMonth() + 1, 0); // v408: 이번 달 1일 ~ 말일
+  $("wnWk").textContent = `${now.getMonth() + 1}/1 ~ ${now.getMonth() + 1}/${last.getDate()}`;
   $("wnWrap").hidden = !wnAll.length;
   $("wnList").innerHTML = wnAll.map((n, i) => `<li class="wn-it"><i class="wn-rk">${i + 1}</i><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${n.cover ? `<img class="wn-cv" ${cvAttr(n.cover, n.isbn)} alt="" loading="lazy">` : `<span class="wn-cv"></span>`}</button>
     <div class="wn-tx"><button type="button" class="wn-q" data-k="${i}">“${esc(String(n.note || "").replace(/\s+/g, " "))}”</button>
