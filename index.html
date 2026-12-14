@@ -69,7 +69,7 @@
         <div class="sar-rows">
           <button type="button" class="sar-row" data-sar="mission" hidden><span class="sar-ic" aria-hidden="true">🤝</span><span class="sar-t">함께하기 미션</span><span class="sar-soon">곧 열려요</span></button>
         </div>
-        <button type="button" class="sar-apply" id="sarApply" hidden>✋ 코너 열고 싶어요</button>
+        <button type="button" class="sar-apply" id="sarApply" hidden>👥 팀방 신청</button>
       </div>
 
       <button type="button" class="lp-row lists-home" id="listsOpen"><span class="lp-tx"><b>바나나책방 서랍 <span class="new-pill" id="listsDot" hidden aria-label="새 목록">N</span></b><small>추천 목록 · 다음에 읽을 책 · 연산 학습지 뽑기</small></span><span class="lh-bs" aria-hidden="true"><span class="lh-b"><svg viewBox="0 0 30 30" width="24" height="24" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#2F7A45"/><text x="15" y="19.7" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="sans-serif">교</text></svg></span><span class="lh-b"><svg viewBox="0 0 30 20" width="26" height="17" aria-hidden="true"><rect width="30" height="20" rx="5" fill="#1F3A6E"/><text x="15" y="14.2" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff" font-family="sans-serif" letter-spacing=".3">SNU</text></svg></span><span class="lh-b"><svg viewBox="0 0 20 20" width="24" height="24" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#2F3D7A"/><path d="M10 4.3l1.75 3.6 3.95.55-2.87 2.75.7 3.9L10 13.25 6.47 15.1l.7-3.9L4.3 8.45l3.95-.55z" fill="#fff"/></svg></span><span class="lh-b"><svg viewBox="0 0 30 30" width="24" height="24" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#C9962A"/><text x="15" y="19.7" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="sans-serif">고</text></svg></span></span><span class="lp-go" aria-hidden="true">›</span></button>
@@ -1784,14 +1784,14 @@
   <dialog id="caDialog" class="nw-sheet cne-sheet">
     <form method="dialog" class="nw-sh cne">
       <div class="nw-grab"></div>
-      <h3>✋ 코너 열고 싶어요</h3>
-      <p class="cne-help">관리자에게 보내는 신청서예요. 코너는 시작하기 2주 전부터 이틀 전까지 신청할 수 있고, 기간은 최대 한 달 · 인원은 10~20명이에요.</p>
+      <h3>👥 팀방 신청</h3>
+      <p class="cne-help">관리자에게 보내는 신청서예요. 언제든 신청할 수 있어요. 시작 날짜는 내일부터 2주 뒤까지 고르고, 기간은 최대 한 달 · 인원은 10~30명이에요.</p>
       <div id="caMine"></div>
       <label>코너 이름<input id="caName" maxlength="30" placeholder="예: 사피엔스 같이 읽기" /></label>
       <label>한 줄 소개 (회원들에게 보여요)<input id="caIntro" maxlength="100" placeholder="예: 하루 한 장씩, 엄마들과 같이 읽어요" /></label>
       <label>관리자에게 설명 (어떤 코너인지 · 다른 회원에겐 안 보여요)<textarea id="caExplain" rows="4" maxlength="1000" placeholder="누구와, 무엇을, 어떻게 하고 싶은지 적어 주세요"></textarea></label>
       <div class="cne-2"><label>시작 날짜<input id="caStart" type="date" /></label><label>끝 날짜 (최대 한 달)<input id="caEnd" type="date" /></label></div>
-      <label>인원 (10~20명)<input id="caCap" type="number" inputmode="numeric" min="10" max="20" step="1" value="15" /></label>
+      <label>인원 (10~30명)<input id="caCap" type="number" inputmode="numeric" min="10" max="30" step="1" value="15" /></label>
       <div class="lb-like">진행 방식</div>
       <div class="ca-modes" id="caModes"><button type="button" data-m="link">신청 링크로</button><button type="button" data-m="checkin" class="on">날짜별 인증</button><button type="button" data-m="special">특별한 코너 (관리자와 상의)</button></div>
       <p class="ca-mdesc" id="caMDesc">기존 잠수네 팀방 방식이에요. 날짜마다 글을 올려 인증해요.</p>
