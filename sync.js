@@ -1568,6 +1568,16 @@ export async function bookArMany(isbns) {
   }
   return out;
 }
+// v415: 리포트 — 렉사일만 있는 책 (AR이 없을 때 대략 AR로 바꿔 세요)
+export async function bookLexMany(isbns) {
+  const c = await client(), out = new Map(), list = [...new Set(isbns.filter((x) => /^\d{10,13}$/.test(x || "")))];
+  for (let i = 0; i < list.length; i += 300) {
+    const { data, error } = await c.rpc("book_lex_many", { p_isbns: list.slice(i, i + 300) });
+    if (error) throw error;
+    for (const d of data || []) if (d.lex != null) out.set(d.isbn, Number(d.lex));
+  }
+  return out;
+}
 export const memberCount = () => rpc("member_count"); // v411
 export const wsLogAdd = (kind, step, n = 1) => rpc("ws_log_add", { p_kind: kind, p_step: step || "", p_n: n }).catch(() => {});
 export const adminWsStats = (days = 7) => rpc("admin_ws_stats", { p_days: days });
