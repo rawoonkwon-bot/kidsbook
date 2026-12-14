@@ -1551,6 +1551,23 @@ export const adminArRequests = () => rpc("admin_ar_requests");
 export const adminIsbnTodo = () => rpc("admin_isbn_todo"); // v317: ISBN을 아직 안 찾아본 책 수
 export const adminArResolve = (id, apply) => rpc("admin_ar_resolve", { p_id: id, p_apply: !!apply });
 // 연산 프린트 사용 기록 (v278): 만든 · 인쇄 · QR 정답 횟수만, 문제 내용은 안 남겨요
+// v414: 별 다섯 개 인기책 순위 — 학년 띠별 (all/lo/mid/hi/ms)
+export async function homeTopBand(ko, days = 60, band = "all") {
+  const c = await client();
+  const { data, error } = await c.rpc("home_top_band", { p_days: days, p_ko: ko, p_top: 50, p_band: band });
+  if (error) throw error;
+  return data || [];
+}
+// v414: 리포트 — 회원들이 채운 AR을 ISBN 여러 개로 한 번에 (최대 300개씩)
+export async function bookArMany(isbns) {
+  const c = await client(), out = new Map(), list = [...new Set(isbns.filter((x) => /^\d{10,13}$/.test(x || "")))];
+  for (let i = 0; i < list.length; i += 300) {
+    const { data, error } = await c.from("book_ar").select("isbn, ar").in("isbn", list.slice(i, i + 300));
+    if (error) throw error;
+    for (const d of data || []) out.set(d.isbn, Number(d.ar));
+  }
+  return out;
+}
 export const memberCount = () => rpc("member_count"); // v411
 export const wsLogAdd = (kind, step, n = 1) => rpc("ws_log_add", { p_kind: kind, p_step: step || "", p_n: n }).catch(() => {});
 export const adminWsStats = (days = 7) => rpc("admin_ws_stats", { p_days: days });
@@ -1683,6 +1700,15 @@ export async function recComments(owner, recId) {
   if (error) throw error;
   return (data || []).map((x) => ({ ...x, nick: x.profiles?.nick || "(알 수 없음)", face: x.profiles?.face || null }));
 }
+// v414: 회원 → 관리자 '알려주세요'
+export async function feedbackAdd(topic, body) { const c = await client(); const { error } = await c.from("feedback").insert({ topic: String(topic || "").slice(0, 60), body: String(body).slice(0, 1000) }); if (error) throw error; }
+export async function adminFeedback() {
+  const c = await client(); const { data, error } = await c.from("feedback").select("id, user_id, topic, body, created_at, done").order("created_at", { ascending: false }).limit(30); if (error) throw error;
+  const ids = [...new Set((data || []).map((f) => f.user_id))], nk = new Map();
+  if (ids.length) { const { data: ps } = await c.from("profiles").select("user_id, nick").in("user_id", ids); for (const p of ps || []) nk.set(p.user_id, p.nick); }
+  return (data || []).map((f) => ({ ...f, profiles: { nick: nk.get(f.user_id) || "" } }));
+}
+export async function feedbackDone(id, done) { const c = await client(); const { error } = await c.from("feedback").update({ done }).eq("id", id); if (error) throw error; }
 export async function addRecComment(owner, recId, title, body) {
   const c = await client();
   const { error } = await c.from("rec_comments").insert({ owner, rec_id: recId, title: (title || "").slice(0, 200), body: body.slice(0, 300), user_id: user.id });
