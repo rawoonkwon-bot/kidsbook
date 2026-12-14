@@ -4119,6 +4119,7 @@ $("mailForm").addEventListener("submit", async (e) => {
 });
 // v255: 친구에게 알리기 — 휴대폰 공유 창(카톡·문자 등)을 열고, 안 되는 곳(컴퓨터 등)은 주소 복사
 $("setShare").addEventListener("click", async () => {
+  sync.pickLogAdd("share"); // v433: 친구에게 알리기 누른 수 세기
   const url = location.origin + "/";
   const data = { title: "바나나북코드", text: "함께 읽고 함께 키워요 — 바코드로 쉽게 남기는 아이 독서기록, 바나나북코드", url };
   if (navigator.share) {

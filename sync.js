@@ -1627,7 +1627,7 @@ export const adminWsStats = (days = 7) => rpc("admin_ws_stats", { p_days: days }
 //        코너(sar_)는 코너 통계·이동 때문에 지금처럼 바로 보내요
 const pickQ = []; let pickT = 0;
 export function pickLogAdd(item) {
-  if (String(item).startsWith("sar_")) return rpc("pick_log_add", { p_item: item }).catch(() => {});
+  if (String(item).startsWith("sar_") || item === "share") return rpc("pick_log_add", { p_item: item }).catch(() => {}); // v433: share는 바로 (공유 창으로 앱을 떠나도 남게)
   const now = Date.now();
   if (pickQ.some((q) => q.item === item && now - q.at < 10000)) return Promise.resolve(); // 10초 안 같은 것은 한 번만
   pickQ.push({ item, at: now });
