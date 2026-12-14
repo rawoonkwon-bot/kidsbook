@@ -64,7 +64,11 @@ export async function readSujuNetRows(buf) {
 
 // 엑셀 날짜(숫자) 또는 "2026-04-02" → "YYYY-MM-DD"
 function toDay(s) {
+  s = String(s || "").trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  // v414: 2026.4.2 · 2026/04/02 · 2026-4-2 · 2026. 4. 2. 같은 꼴도
+  const m = s.match(/^(\d{4})\s*[.\/-]\s*(\d{1,2})\s*[.\/-]\s*(\d{1,2})\.?(?:\s.*)?$/);
+  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
   if (/^\d+(\.\d+)?$/.test(s)) return new Date(Date.UTC(1899, 11, 30) + Number(s) * 86400000).toISOString().slice(0, 10);
   return "";
 }
@@ -83,6 +87,7 @@ export function buildSujuNetRecords(rows, kidId, existing) {
     for (const s of r.sessions || []) seen.set(`${r.title}|${s.day}`, r);
   }
   const toAdd = [], skipped = [], fills = []; // fills: 이미 있는 책에 빠진 단계만 채워 넣기 { id, jk }
+  const inFile = new Map(); let merged = 0; // v414: 같은 엑셀 안 같은 책·같은 날 줄은 건너뛰지 않고 읽은 횟수로 더해요 (반복횟수 모두 표기 엑셀)
   for (const row of rows) {
     const { title, jk } = splitStage(row["책제목"]);
     const day = toDay(row["읽은날짜"]);
@@ -90,6 +95,12 @@ export function buildSujuNetRecords(rows, kidId, existing) {
     const reads = Math.max(1, parseInt(row["횟수"], 10) || 1);
     if (!title) continue;
     if (!day) { skipped.push({ title, why: "읽은 날짜 없음" }); continue; }
+    const fr = inFile.get(`${title}|${day}`);
+    if (fr) {
+      const at = Date.parse(`${day}T12:00:00+09:00`) || 0;
+      for (let k = 0; k < reads; k++) { const n = fr.finishes.length + 1; fr.sessions.push({ from: 1, to: fr.totalPages || null, day, round: n }); fr.finishes.push({ round: n, day, at }); }
+      fr.round = fr.finishes.length; merged++; continue;
+    }
     if (seen.has(`${title}|${day}`)) {
       const had = seen.get(`${title}|${day}`);
       if (had && jk && !had.srcLevel && !fills.some((f) => f.id === had.id)) fills.push({ id: had.id, jk });
@@ -128,7 +139,7 @@ export function buildSujuNetRecords(rows, kidId, existing) {
       date: `${day}T12:00:00+09:00`,
     };
     if (jk) rec.srcLevel = jk; // 숨은 칸: 화면·백업·계정 업로드에서 뺌
-    toAdd.push(rec);
+    toAdd.push(rec); inFile.set(`${title}|${day}`, rec);
   }
-  return { toAdd, skipped, fills };
+  return { toAdd, skipped, fills, merged };
 }
