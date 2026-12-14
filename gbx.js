@@ -14,6 +14,14 @@ const coverUrl = (c) => { if (!c) return ""; const [id, ts] = c.split(":"); retu
 const STAMP = (drop) => `<svg class="gbx-st${drop ? " drop" : ""}" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#B83F7A"><circle cx="50" cy="50" r="44" stroke-width="5"/><circle cx="50" cy="50" r="36" stroke-width="2"/></g><g fill="#B83F7A" font-family="sans-serif" font-weight="900" text-anchor="middle"><text x="50" y="47" font-size="16">고전</text><text x="50" y="67" font-size="16">빙고</text></g></svg>`;
 const pool = (c) => COURSES[c].legs.flatMap(([nm, col, bs]) => bs.map((b) => ({ ...b, col, nm })));
 const BOOK = {}; for (const c of Object.keys(COURSES)) { BOOK[c] = new Map(pool(c).map((b) => [b.t, b])); }
+// v423: 다른 코스 책도 한 판에 섞어요 — 이 판 코스에 없으면 다른 코스에서 찾아요
+const NEAR = { low: ["low", "high", "mid"], high: ["high", "mid", "low"], mid: ["mid", "high", "low"] };
+const courseOf = (t, from) => NEAR[from || "low"].find((c) => BOOK[c].has(t)) || "";
+const bookOf = (c, t) => { const oc = courseOf(t, c); return oc ? BOOK[oc].get(t) : null; };
+// 칸 값: "제목" 또는 다른 코스 판본이면 "제목|mid" — 고른 탭이 판본이에요
+const tOf = (v) => String(v || "").split("|")[0];
+const edOf = (b, v) => { const e = String(v || "").split("|")[1]; return COURSES[e] && BOOK[e].has(tOf(v)) ? e : courseOf(tOf(v), b.course); };
+const bkOf = (b, v) => { const e = edOf(b, v); return (e && BOOK[e].get(tOf(v))) || null; };
 const ago = (t) => { const s = (Date.now() - Date.parse(t)) / 1000; if (s < 60) return "방금"; if (s < 3600) return `${Math.floor(s / 60)}분 전`; if (s < 86400) return `${Math.floor(s / 3600)}시간 전`; if (s < 172800) return "어제"; const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
 
 let ctx = null, root = null, mine = [], loaded = false, fr = null, frAt = 0, frOpen = false, prevLines = -1, prevKey = "", busy = false;
@@ -49,6 +57,16 @@ function css() {
 .gbx-bingo.go{animation:gbxBg 1.4s cubic-bezier(.2,1.6,.4,1) forwards}
 @keyframes gbxBg{0%{transform:translate(-50%,-50%) scale(0) rotate(-8deg);opacity:1}30%{transform:translate(-50%,-50%) scale(1.15) rotate(-6deg)}75%{opacity:1}100%{transform:translate(-50%,-70%) scale(1);opacity:0}}
 .gbx-chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 2px 0}.gbx-chip{font-size:12px;font-weight:700;background:#F7E4EE;color:var(--gp);border-radius:20px;padding:3px 10px}.gbx-chip.off{background:#EEE9DD;color:var(--gm);font-weight:400}.gbx-chip.now{background:var(--gs);color:var(--gf)}
+button.gbx-chip{border:0;font-family:inherit;cursor:pointer}button.gbx-chip.on{outline:2px solid currentColor}
+.gbx-chip.old{border:1px dashed #C9B89A;background:#FBF8F1;color:#6B5320}
+.gbx-bar .bbn .bnn{width:22px;height:32px;display:block}.gbx-bar b{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.gbx-oldt{font-style:normal;font-size:11px;font-weight:700;background:#F3EFE6;color:#8A6A2F;border-radius:6px;padding:2px 6px}
+.gbx-vbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#FFF7E6;border:1px solid #F0D28E;border-radius:14px;padding:10px 12px;margin:12px 0 4px}.gbx-vbar b{flex:1;color:#8A5A00;font-size:14px}.gbx-vbar button{border:0;background:#2F5D3A;color:#fff;border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.gbx-board.past .gbx-cell{cursor:default}
+.gbx-cell .oc{position:absolute;left:4px;top:4px;z-index:4;font-style:normal;font-size:10px;font-weight:800;background:rgba(255,255,255,.92);color:#2F5D3A;border-radius:6px;padding:1px 5px}
+.gbx-pcs{display:flex;gap:6px;padding:10px 14px 0}.gbx-pcs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid #E2DCCF;background:#fff;border-radius:16px;padding:8px 4px;font:inherit;font-size:13px;font-weight:700;color:#55605A;cursor:pointer;line-height:1.2}.gbx-pcs button small{display:block;font-size:11px;font-weight:600;opacity:.75}.gbx-pcs .bnn{box-sizing:border-box;width:46px;height:46px;padding:5px 8px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(60,50,30,.08);border:2px solid transparent}.gbx-pcs button.on{background:var(--gs);border-color:var(--gf);color:var(--gf)}.gbx-pcs button.on .bnn{border-color:var(--gf)}
+.gbx-pcn{margin:8px 16px 0;font-size:12.5px;color:#2F5D3A;background:#EEF3E8;border-radius:10px;padding:6px 10px}
+.gbx-act .recn{background:#EEF3E8;border-radius:12px;padding:10px 12px;line-height:1.5}
 .gbx-fin{margin:12px 2px 0;background:#FFF7E6;border:1px solid #F0D28E;border-radius:14px;padding:12px;display:grid;gap:6px}.gbx-fin b{color:#8A5A00}.gbx-fin span{font-size:14px;color:#5B5340}
 .gbx-btn{min-height:44px;border-radius:12px;border:0;background:var(--gf);color:#fff;font:inherit;font-weight:700;cursor:pointer;padding:0 16px}
 .gbx-mini{min-height:34px;padding:0 10px;border-radius:10px;border:1px solid var(--gl);background:#fff;font:inherit;font-size:13px;font-weight:700;color:var(--ink);cursor:pointer}.gbx-mini.warn{color:#B33}
@@ -112,14 +130,14 @@ async function loadFriends(force) {
 // ---------- 아이 · 코스 · 판 ----------
 const kidList = () => ctx.kids().filter((k) => !k.adult);
 const curKid = () => { const ks = kidList(); return ks.find((k) => k.id === ctx.activeKid()) || null; };
+// v423: 코스 동그라미 없이 아이마다 판 하나 — 학년 코스가 우리 판, 다른 코스에 만든 판은 '전에 만든 판'
+const gradeCourse = (k) => { const g = ctx.gradeOf(k) || ""; return /^중|^고|졸업/.test(g) ? "mid" : /^초[4-6]/.test(g) ? "high" : "low"; };
 function defCourse(k) {
-  const g = ctx.gradeOf(k) || "";
-  const saved = LS.get("gbxCourse", {})[k.id];
-  if (saved && COURSES[saved]) return saved;
-  const last = mine.filter((b) => b.kid === k.id).sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0];
-  if (last) return last.course;
-  return /^중|^고|졸업/.test(g) ? "mid" : /^초[4-6]/.test(g) ? "high" : "low";
+  const gc = gradeCourse(k), bs = mine.filter((b) => b.kid === k.id);
+  if (!bs.length || bs.some((b) => b.course === gc)) return gc;
+  return bs.sort((a, b) => Date.parse(b.updated_at || 0) - Date.parse(a.updated_at || 0))[0].course;
 }
+let view = 0; // 0 = 지금 판, 숫자 = 다시 보는 완주 판 round
 let course = "";
 const boardsOf = (k, c) => mine.filter((b) => b.kid === k.id && b.course === c).sort((a, b) => a.round - b.round);
 function current(k, c) {
@@ -128,11 +146,11 @@ function current(k, c) {
   const cells = Array(9).fill(null); if (COURSES[c].free) cells[4] = "__free";
   return { id: null, kid: k.id, kid_name: k.nick || "", grade: ctx.gradeOf(k) || "", course: c, round: 1, cells, marks: [], stamped: [], lines: 0, done: false, public: LS.get("gbxPub", {})[k.id] !== false };
 }
-const usedBefore = (k, c, round) => new Set(boardsOf(k, c).filter((b) => b.round < round).flatMap((b) => b.cells.filter((t) => t && t !== "__free")));
+const usedBefore = (k, c, round) => new Set(boardsOf(k, c).filter((b) => b.round < round).flatMap((b) => b.cells.filter((t) => t && t !== "__free").map(tOf)));
 
 // 책장 완독 기록과 맞추기: 이 코스 판의 바코드가 같거나, 제목이 같으면 (앞부분 같음 · 시리즈 제목 안에 들어 있음)
-function recFor(c, t, doneOnly) {
-  const b = BOOK[c].get(t) || { t }, n = norm(t), rs = ctx.records();
+function recFor(c, v, doneOnly) {
+  const t = tOf(v), e = String(v || "").split("|")[1], b = (COURSES[e] && BOOK[e].get(t)) || bookOf(c, t) || { t }, n = norm(t), rs = ctx.records();
   let hit = null;
   for (const r of rs) {
     if (doneOnly && !r.done) continue;
@@ -143,7 +161,7 @@ function recFor(c, t, doneOnly) {
 }
 function stampOf(b) {
   const out = [];
-  b.cells.forEach((t, i) => { if (t === "__free" || (t && (b.marks.includes(t) || recFor(b.course, t, true)))) out.push(i); });
+  b.cells.forEach((t, i) => { if (t === "__free" || (t && !b.marks.includes("!" + t) && (b.marks.includes(t) || recFor(b.course, t, true)))) out.push(i); });
   return out;
 }
 const linesOf = (st) => LN.filter((l) => l.every((i) => st.includes(i))).length;
@@ -159,7 +177,7 @@ async function settle(b, anim) {
   if (!b.cells.some((t) => t && t !== "__free") && !b.id) return b;
   delete b._dirty;
   const saved = await saveBoard(b);
-  for (const i of st) if (!old.has(i) && b.cells[i] !== "__free") addEv(saved.id, "stamp", b.cells[i], 0);
+  for (const i of st) if (!old.has(i) && b.cells[i] !== "__free") addEv(saved.id, "stamp", tOf(b.cells[i]), 0);
   if (ln > oldLines) addEv(saved.id, "bingo", "", ln);
   if (full && !oldDone) addEv(saved.id, "done", "", b.round);
   if (anim != null || ln > oldLines || (full && !oldDone)) bingoFx(ln > oldLines || (full && !oldDone) ? (full && !oldDone ? "완주!" : ln > 1 ? `빙고 ${ln}줄!` : "빙고!") : "");
@@ -177,8 +195,8 @@ function cellHtml(b, t, i, on, drop) {
   const cl = on.has(i) ? " line" : "";
   if (t === "__free") return `<button type="button" class="gbx-cell free${cl}" data-i="${i}"><b>⭐<br>자유 고전</b><small style="font-size:10px">아무 고전 한 권</small></button>`;
   if (!t) return `<button type="button" class="gbx-cell empty" data-i="${i}"><span>＋</span><small>책 고르기</small></button>`;
-  const bk = BOOK[b.course].get(t) || { t, col: "#7E8780" }, r = b.stamped.includes(i);
-  return `<button type="button" class="gbx-cell full${r ? " read" : ""}${cl}" data-i="${i}" style="--c:${bk.col}" aria-label="${esc(t)}${r ? " · 도장" : ""}"><b>${esc(t)}</b>${bk.c ? `<img src="${esc(coverUrl(bk.c))}" alt="" loading="lazy" onerror="this.remove()">` : ""}${r ? STAMP(drop === i) : ""}</button>`;
+  const tt = tOf(t), ed = edOf(b, t), bk = bkOf(b, t) || { t: tt, col: "#7E8780" }, r = b.stamped.includes(i), oc = ed && ed !== b.course ? ed : "";
+  return `<button type="button" class="gbx-cell full${r ? " read" : ""}${cl}" data-i="${i}" style="--c:${bk.col}" aria-label="${esc(tt)}${r ? " · 도장" : ""}"><b>${esc(tt)}</b>${oc ? `<i class="oc">${CN[oc]}</i>` : ""}${bk.c ? `<img src="${esc(coverUrl(bk.c))}" alt="" loading="lazy" onerror="this.remove()">` : ""}${r ? STAMP(drop === i) : ""}</button>`;
 }
 async function paintBingo(drop) {
   const ks = kidList();
@@ -186,26 +204,29 @@ async function paintBingo(drop) {
   let k = curKid();
   if (!k) { ctx.setKid(ks[0].id); k = curKid() || ks[0]; }
   const key = k.id;
-  if (!course || prevKey !== key) { course = defCourse(k); prevLines = -1; }
+  if (!course || prevKey !== key) { course = defCourse(k); prevLines = -1; view = 0; }
   prevKey = key;
-  const b = current(k, course);
-  if (b.id) { try { await settle(b); } catch {} }
+  const cur = current(k, course), vb = view ? boardsOf(k, course).find((x) => x.round === view && x.done) : null;
+  if (!vb) view = 0;
+  const b = vb || cur;
+  if (b.id && !vb) { try { await settle(b); } catch {} }
+  const main = defCourse(k), others = Object.keys(COURSES).filter((c) => c !== course && (c === main || boardsOf(k, c).some((x) => x.cells.some((t) => t && t !== "__free"))));
   const on = new Set(LN.filter((l) => l.every((i) => b.stamped.includes(i))).flatMap((l) => l));
   const lines = LN.map((l, j) => l.every((i) => b.stamped.includes(i)) ? LK[j] : "").filter(Boolean);
   const filled = b.cells.filter((t) => t && t !== "__free").length, read = b.stamped.filter((i) => b.cells[i] !== "__free").length;
-  const past = boardsOf(k, course).filter((x) => x.done && x.round < b.round).length + (b.done ? 1 : 0);
+  const doneRounds = boardsOf(k, course).filter((x) => x.done).map((x) => x.round);
   const guide = !LS.get("gbxGuide", false);
   root.innerHTML = `
 ${ks.length > 1 ? `<div class="gbx-kids">${ks.map((x) => `<button type="button" data-k="${esc(x.id)}" class="${x.id === k.id ? "on" : ""}">${esc(x.nick || "아이")}${ctx.gradeOf(x) ? ` · ${esc(ctx.gradeOf(x))}` : ""}</button>`).join("")}</div>` : ""}
-<div class="gbx-cs">${Object.entries(COURSES).map(([c, v]) => `<button type="button" data-c="${c}" aria-pressed="${c === course}">${BN[c]}<b>${v.name}</b><small>${esc(v.sub).replace(" · ", "<br>")}</small></button>`).join("")}</div>
 ${guide ? `<div class="gbx-guide"><button type="button" class="ok" data-a="gok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5l10 -10"/></svg>알겠어요</button><b>처음이라면</b><ol><li>칸을 눌러 읽고 싶은 책을 골라요</li><li>다 읽으면 도장 꽝! 책장에도 완독으로 남아요</li><li>한 줄이 모이면 빙고, 9칸을 채우면 다음 판</li></ol></div>` : ""}
-<div class="gbx-bar"><b>${b.round}번째 판 · 3×3</b><span>고른 책 ${filled} · 읽은 책 ${read}</span></div>
-${filled ? "" : `<p class="gbx-hint">칸을 눌러 읽고 싶은 책을 골라요</p>`}
-<div class="gbx-board">${b.cells.map((t, i) => cellHtml(b, t, i, on, drop)).join("")}</div>
+${vb ? `<div class="gbx-vbar"><b>🏅 ${b.round}판 완주 · 지난 판은 보기만 돼요</b><button type="button" data-pv="0">지금 판으로 돌아가기 ›</button></div>` : ""}
+<div class="gbx-bar"><b><span class="bbn">${BN[course]}</span>${b.round}번째 판 · ${vb ? "완주 🏅" : "3×3"}${course !== main ? ` <i class="gbx-oldt">전에 만든 ${CN[course]} 판</i>` : ""}</b><span>고른 책 ${filled} · 읽은 책 ${read}</span></div>
+${filled || vb ? "" : `<p class="gbx-hint">칸을 눌러 읽고 싶은 책을 골라요</p>`}
+<div class="gbx-board${vb ? " past" : ""}">${b.cells.map((t, i) => cellHtml(b, t, i, on, drop)).join("")}</div>
 <div class="gbx-chips">${lines.length ? lines.map((l) => `<span class="gbx-chip">🎉 ${l}</span>`).join("") : `<span class="gbx-chip off">아직 빙고 줄이 없어요</span>`}</div>
-${b.done ? `<div class="gbx-fin"><b>🏅 한 판 완주!</b><span>9칸을 다 채웠어요. 안 읽은 책으로 다음 판을 만들어 볼까요?</span><button type="button" class="gbx-btn" data-a="next">다음 판 만들기 ›</button></div>` : ""}
-<div class="gbx-chips">${[...Array(past)].map((_, i) => `<span class="gbx-chip">🏅 ${i + 1}판 완주</span>`).join("")}${b.done ? "" : `<span class="gbx-chip now">✏️ ${b.round}판 하는 중</span>`}</div>
-${b.done ? "" : `<div class="gbx-bar" style="margin-top:12px"><button type="button" class="gbx-mini" data-a="auto">🎲 빈칸 자동으로 채우기</button><button type="button" class="gbx-mini" data-a="clear">판 비우기</button></div>`}
+${b.done && !vb ? `<div class="gbx-fin"><b>🏅 한 판 완주!</b><span>9칸을 다 채웠어요. 안 읽은 책으로 다음 판을 만들어 볼까요?</span><button type="button" class="gbx-btn" data-a="next">다음 판 만들기 ›</button></div>` : ""}
+<div class="gbx-chips">${doneRounds.map((r) => `<button type="button" class="gbx-chip${view === r ? " on" : ""}" data-pv="${r}">🏅 ${r}판 완주 · 보기</button>`).join("")}${cur.done ? "" : `<button type="button" class="gbx-chip now${vb ? "" : " on"}" data-pv="0">✏️ ${cur.round}판 하는 중</button>`}${others.map((c) => `<button type="button" class="gbx-chip old" data-oc="${c}">${c === main ? "↩︎ 우리 판으로" : `📂 전에 만든 ${CN[c]} 판`}</button>`).join("")}</div>
+${b.done || vb ? "" : `<div class="gbx-bar" style="margin-top:12px"><button type="button" class="gbx-mini" data-a="auto">🎲 빈칸 자동으로 채우기</button><button type="button" class="gbx-mini" data-a="clear">판 비우기</button></div>`}
 <h3 class="gbx-sec">같이 하기</h3><div class="gbx-frwrap">${fr ? "" : `<p class="gbx-msg">친구들 판을 불러오는 중…</p>`}</div>`;
   if (fr) paintFriends();
   prevLines = b.lines;
@@ -227,18 +248,22 @@ function openSheet(title, body) {
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
 }
-function pickList(b) {
-  const used = new Set(b.cells), done = usedBefore(curKid(), b.course, b.round);
-  openSheet("빙고판에 넣을 책 고르기", `<div class="gbx-pl">${COURSES[b.course].legs.map(([nm, col, bs]) => `<h3><i style="background:${col}"></i>${esc(nm)}</h3><div class="bk">${bs.map((x) => `<button type="button" data-t="${esc(x.t)}" ${used.has(x.t) || done.has(x.t) ? "disabled" : ""}>${done.has(x.t) ? "✓ " : ""}${esc(x.t)}</button>`).join("")}</div>`).join("")}</div>`);
+let pickC = "";
+function pickList(b, pc) {
+  const k = curKid(), gc = gradeCourse(k), c = pc || b.course; pickC = c;
+  const used = new Set(b.cells.map(tOf)), done = usedBefore(k, b.course, b.round);
+  const tabs = `<div class="gbx-pcs">${Object.keys(COURSES).map((x) => `<button type="button" data-pc="${x}" class="${x === c ? "on" : ""}">${BN[x]}<span>${CN[x]}${x === gc && ctx.gradeOf(k) ? `<small>${esc(ctx.gradeOf(k))}</small>` : ""}</span></button>`).join("")}</div>${c !== b.course ? `<p class="gbx-pcn">${CN[c]} 책도 이 판에 섞어 넣을 수 있어요</p>` : ""}`;
+  openSheet("빙고판에 넣을 책 고르기", tabs + `<div class="gbx-pl">${COURSES[c].legs.map(([nm, col, bs]) => `<h3><i style="background:${col}"></i>${esc(nm)}</h3><div class="bk">${bs.map((x) => `<button type="button" data-t="${esc(x.t)}" ${used.has(x.t) || done.has(x.t) ? "disabled" : ""}>${done.has(x.t) ? "✓ " : ""}${esc(x.t)}</button>`).join("")}</div>`).join("")}</div>`);
 }
 function cellMenu(b, i) {
   const t = b.cells[i];
   if (t === "__free") { openSheet("⭐ 자유 고전", `<div class="gbx-act"><p>이 칸은 처음부터 채워져 있어요. 목록 밖 고전 한 권을 읽고 자랑해 보세요!</p><button type="button" class="g" data-a="x">닫기</button></div>`); return; }
   if (!t) { if (b.done) return; pickList(b); return; }
-  const bk = BOOK[b.course].get(t) || { t }, r = b.stamped.includes(i), byMark = b.marks.includes(t), rec = recFor(b.course, t, true);
-  const info = `${esc(bk.p || "")}${bk.a ? ` · ${esc(bk.a)}` : ""}`;
-  openSheet(t, `<div class="gbx-act"><p>${info}</p>${r
-    ? (rec ? `<p>📚 책장에 완독으로 기록돼 있어서 도장이 찍혔어요.</p>` : "") + (byMark && !rec ? `<button type="button" class="g" data-a="unmark">도장 지우기</button>` : "") + (rec ? `<button type="button" class="g" data-a="rec">책장 기록 보기</button>` : `<button type="button" class="p" data-a="rec">📖 책장에도 기록하기</button>`)
+  const bk = bkOf(b, t) || { t: tOf(t) }, r = b.stamped.includes(i), byMark = b.marks.includes(t), rec = recFor(b.course, t, true), skip = b.marks.includes("!" + t);
+  const info = `${esc(bk.p || "")}${bk.a ? ` · ${esc(bk.a)}` : ""}${edOf(b, t) && edOf(b, t) !== b.course ? ` · ${CN[edOf(b, t)]} 목록` : ""}`, rinfo = rec ? `${esc(rec.title || tOf(t))}${rec.publisher ? ` · ${esc(rec.publisher)}` : ""}` : "";
+  openSheet(tOf(t), `<div class="gbx-act"><p>${info}</p>${r
+    ? (rec && !byMark ? `<p class="recn">📚 책장에 완독 기록이 있어서 도장이 찍혔어요<br><small>${rinfo}</small></p>` : "") + (byMark ? `<button type="button" class="g" data-a="unmark">도장 지우기</button>` : "") + (rec ? `<button type="button" class="g" data-a="rec">책장 기록 보기</button>` : `<button type="button" class="p" data-a="rec">📖 책장에도 기록하기</button>`) + (rec && !byMark && !b.done ? `<button type="button" class="g" data-a="skip">이 판에서 도장 빼기</button>` : "")
+    : skip ? `<p class="recn">📚 책장 기록(${rinfo})이 있지만 이 판에서는 도장을 뺐어요</p><button type="button" class="p" data-a="unskip">도장 다시 찍기</button><button type="button" class="g" data-a="mark">이 책 다 읽었어요 · 도장 꽝!</button>`
     : `<button type="button" class="p" data-a="rec">📖 다 읽었어요 · 기록하고 도장 받기</button><button type="button" class="g" data-a="mark">기록 없이 도장만 꽝!</button>`}
 ${b.done ? "" : `<button type="button" class="g" data-a="change">다른 책으로 바꾸기</button><button type="button" class="r" data-a="remove">칸 비우기</button>`}</div>`);
 }
@@ -248,26 +273,30 @@ async function onSheet(e) {
   const b = current(k, course), t = b.cells[sheetI];
   if (x.dataset.a === "x") { sheet.close(); return; }
   const run = async (fn, drop) => { busy = true; try { fn(); b._dirty = true; await settle(b, drop); } catch { alert("저장하지 못했어요. 인터넷 연결을 확인해 주세요."); } busy = false; sheet.close(); await paintBingo(drop); };
-  if (x.dataset.t) { await run(() => { b.cells[sheetI] = x.dataset.t; }); return; }
-  const a = x.dataset.a;
-  if (a === "mark") await run(() => { if (!b.marks.includes(t)) b.marks.push(t); }, sheetI);
+  if (x.dataset.pc) { pickList(b, x.dataset.pc); return; }
+  if (x.dataset.t) { const v = pickC && pickC !== b.course ? `${x.dataset.t}|${pickC}` : x.dataset.t; await run(() => { b.cells[sheetI] = v; }); return; }
+  const a = x.dataset.a, drop = (m) => m !== t && m !== "!" + t;
+  if (a === "mark") await run(() => { b.marks = b.marks.filter(drop); b.marks.push(t); }, sheetI);
   else if (a === "unmark") await run(() => { b.marks = b.marks.filter((m) => m !== t); });
-  else if (a === "change") { b.marks = b.marks.filter((m) => m !== t); pickList(b); }
-  else if (a === "remove") await run(() => { b.marks = b.marks.filter((m) => m !== t); b.cells[sheetI] = null; });
+  else if (a === "skip") { await run(() => { b.marks = b.marks.filter(drop); b.marks.push("!" + t); }); ctx.toast?.("이 판에서만 도장을 뺐어요 · 책장 기록은 그대로예요"); }
+  else if (a === "unskip") await run(() => { b.marks = b.marks.filter(drop); }, sheetI);
+  else if (a === "change") { b.marks = b.marks.filter(drop); pickList(b); }
+  else if (a === "remove") await run(() => { b.marks = b.marks.filter(drop); b.cells[sheetI] = null; });
   else if (a === "rec") {
     sheet.close();
-    const bk = BOOK[b.course].get(t) || { t }, ex = recFor(b.course, t, false);
+    const bk = bkOf(b, t) || { t: tOf(t) }, ex = recFor(b.course, t, false);
     if (!b.id) { try { b._dirty = true; await settle(b); } catch {} }
     if (ex) ctx.openRecord({ existing: ex });
-    else ctx.openRecord({ isbn: bk.i || null, book: { title: t, authors: bk.a ? [bk.a] : [], publisher: bk.p || "", cover: coverUrl(bk.c) } });
+    else ctx.openRecord({ isbn: bk.i || null, book: { title: tOf(t), authors: bk.a ? [bk.a] : [], publisher: bk.p || "", cover: coverUrl(bk.c) } });
   }
 }
 let clr = 0;
 async function onRoot(e) {
   const x = e.target.closest("button"); if (!x || busy) return;
   if (x.dataset.k) { ctx.setKid(x.dataset.k); course = ""; await paintBingo(); return; }
-  if (x.dataset.c) { course = x.dataset.c; const k = curKid(); if (k) { const m = LS.get("gbxCourse", {}); m[k.id] = course; LS.set("gbxCourse", m); } await paintBingo(); return; }
-  if (x.dataset.i != null && x.classList.contains("gbx-cell")) { const k = curKid(); sheetI = +x.dataset.i; cellMenu(current(k, course), sheetI); return; }
+  if (x.dataset.oc) { course = x.dataset.oc; view = 0; prevLines = -1; await paintBingo(); return; }
+  if (x.dataset.pv != null) { view = +x.dataset.pv; await paintBingo(); return; }
+  if (x.dataset.i != null && x.classList.contains("gbx-cell")) { if (view) return; const k = curKid(); sheetI = +x.dataset.i; cellMenu(current(k, course), sheetI); return; }
   if (x.dataset.h) { await heart(x); return; }
   const a = x.dataset.a, k = curKid();
   if (a === "gok") { LS.set("gbxGuide", true); x.closest(".gbx-guide").remove(); return; }
@@ -276,7 +305,7 @@ async function onRoot(e) {
   if (!k) return;
   const b = current(k, course);
   if (a === "auto") {
-    const used = new Set([...b.cells, ...usedBefore(k, course, b.round)]), left = pool(course).map((y) => y.t).filter((t) => !used.has(t));
+    const used = new Set([...b.cells.map(tOf), ...usedBefore(k, course, b.round)]), left = pool(course).map((y) => y.t).filter((t) => !used.has(t));
     if (!b.cells.some((t) => !t)) return;
     busy = true; for (let i = 0; i < 9; i++) if (!b.cells[i] && left.length) b.cells[i] = left.splice(Math.floor(Math.random() * left.length), 1)[0];
     b._dirty = true; try { await settle(b); } catch { alert("저장하지 못했어요. 인터넷 연결을 확인해 주세요."); } busy = false; await paintBingo(); return;
@@ -314,7 +343,7 @@ function paintFriends() {
 ${feed.length ? `<ul class="gbx-feed">${feed.slice(0, 5).map((e) => `<li>${feedLine(e)}<small>${ago(e.created_at)}</small></li>`).join("")}</ul>` : ""}
 ${all.length ? `<div class="gbx-fr">${L.map((f) => {
     const st = new Set(f.stamped || []);
-    return `<div class="gbx-fc"><div class="who"><span>${BN[f.course] || ""}</span>${esc(f.nick || "친구")} · ${esc(f.kid_name || "")}<small>${CN[f.course] || ""}${f.grade ? ` · ${esc(f.grade)}` : ""} · ${f.round}번째 판</small></div><div class="gbx-mg">${(f.cells || []).concat(Array(9).fill(null)).slice(0, 9).map((t, j) => t === "__free" ? `<i class="f"></i>` : st.has(j) ? `<i class="r" style="--c:${(BOOK[f.course]?.get(t) || {}).col || "#7E8780"}"></i>` : t ? `<i class="p" title="${esc(t)}"></i>` : `<i></i>`).join("")}</div><div class="meta">도장 ${[...st].filter((j) => f.cells[j] !== "__free").length} · 빙고 <b>${f.lines}줄</b>${f.finished ? ` · 🏅${f.finished}` : ""}</div><button type="button" class="gbx-heart${f.liked ? " on" : ""}" data-h="${f.id}">${f.liked ? "♥" : "♡"} 응원 ${f.hearts}</button></div>`;
+    return `<div class="gbx-fc"><div class="who"><span>${BN[f.course] || ""}</span>${esc(f.nick || "친구")} · ${esc(f.kid_name || "")}<small>${CN[f.course] || ""}${f.grade ? ` · ${esc(f.grade)}` : ""} · ${f.round}번째 판</small></div><div class="gbx-mg">${(f.cells || []).concat(Array(9).fill(null)).slice(0, 9).map((t, j) => t === "__free" ? `<i class="f"></i>` : st.has(j) ? `<i class="r" style="--c:${(BOOK[f.course]?.get(tOf(t)) || bookOf(f.course, tOf(t)) || {}).col || "#7E8780"}"></i>` : t ? `<i class="p" title="${esc(tOf(t))}"></i>` : `<i></i>`).join("")}</div><div class="meta">도장 ${[...st].filter((j) => f.cells[j] !== "__free").length} · 빙고 <b>${f.lines}줄</b>${f.finished ? ` · 🏅${f.finished}` : ""}</div><button type="button" class="gbx-heart${f.liked ? " on" : ""}" data-h="${f.id}">${f.liked ? "♥" : "♡"} 응원 ${f.hearts}</button></div>`;
   }).join("")}</div>${all.length > 4 ? `<button type="button" class="gbx-more" data-a="more">${frOpen ? "접기 ▲" : `친구들 더 보기 (${all.length - 4}명) ▼`}</button>` : ""}` : `<p class="gbx-msg">친구들 판이 곧 여기에 보여요.</p>`}</div>${vis}`;
 }
 async function onVis(e) {

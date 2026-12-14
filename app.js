@@ -5458,6 +5458,8 @@ for (const ev of ["mousedown", "pointerdown"]) $("peDraft").addEventListener(ev,
 $("peDraft").addEventListener("click", () => { if (writing) { toast("고치는 글은 '고치기'를 눌러 저장해 주세요"); return; } pdSave(true); });
 function pdOffer() { // 새 글을 열 때 쓰던 글이 있으면 이어 쓸지 물어봄
   const d = pdGet(); if (!d) return;
+  // v425: v379~v413 「고칠 곳 알려주세요」가 미리 채운 제목만 남은 임시저장은 묻지 않고 지움
+  if (/^\[논술학원 선정도서\] 고칠 곳$/.test(d.t || "") && !plainText(d.b || "").trim() && !(d.bk || []).length) { pdDrop(); return; }
   const day = new Date(d.at), today = new Date();
   const when = day.toDateString() === today.toDateString() ? `오늘 ${hm(d.at)}` : `${day.getMonth() + 1}월 ${day.getDate()}일 ${hm(d.at)}`;
   if (!confirm(`${when}에 임시저장한 글이 있어요.\n「${d.t || "(제목 없음)"}」\n\n이어 쓸까요? (취소를 누르면 지우고 새로 써요)${d.ph || d.fl ? "\n사진·파일은 다시 넣어 주세요." : ""}`)) { pdDrop(); return; }
@@ -8728,9 +8730,9 @@ $("cnBoard").addEventListener("click", async (e) => {
 // v389: 글방쪽지 세 탭 — 고전 빙고 · 같이 하기는 gbx.js 가 그려요
 let cnHead = false;
 const gbDate = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
-const gbMod = () => import("./gbx.js?v407");
+const gbMod = () => import("./gbx.js?v425");
 const gbRpc = (n, a) => sync.sbClient().then((c) => c.rpc(n, a)); // v401: sbClient()는 Promise
-const gbCtx = () => ({ kids: () => kids, activeKid: () => activeKid, setKid: (id) => { if (id && id !== activeKid) setKid(id); }, records: () => records, gradeOf, openRecord });
+const gbCtx = () => ({ kids: () => kids, activeKid: () => activeKid, setKid: (id) => { if (id && id !== activeKid) setKid(id); }, records: () => records, gradeOf, openRecord, toast });
 function gbTab(t) {
   for (const b of $("cnGbTabs").querySelectorAll("[data-gbtab]")) b.classList.toggle("on", b.dataset.gbtab === t);
   $("cnList").hidden = t !== "note"; $("cnWrite").hidden = t !== "note" || !cnHead; $("cnGb").hidden = t !== "bingo"; $("cnGbW").hidden = t !== "write";
