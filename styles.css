@@ -4344,3 +4344,10 @@ dialog.av-pop::backdrop { background: rgba(30, 36, 32, .45); }
 /* v419: 팀방 신청을 사랑방 제목 줄 오른쪽에 */
 .sar-h .sar-apply { display: inline-flex; align-items: center; gap: 4px; width: auto; margin: 0; padding: 5px 12px; border: 1px solid #E7D9A8; border-radius: 999px; background: #FFFDF5; font-size: 13px; color: #8A6200; }
 .sar-h .sar-apply[hidden] { display: none; }
+/* v420: 팀방 신청 — 참가할 학년 칸 */
+.ca-gl { border: 0; background: none; font: inherit; font-size: 12px; font-weight: 700; color: var(--forest, #2F5D3A); margin-left: 8px; padding: 0; cursor: pointer; }
+.ca-grades { display: grid; gap: 6px; margin-top: 10px; }
+.ca-gr { display: grid; grid-template-columns: 34px repeat(6, minmax(0, 1fr)); gap: 5px; align-items: center; }
+.ca-gr small { font-size: 11px; color: var(--muted); }
+.ca-gr button { border: 0; border-radius: 9px; padding: 7px 0; background: #ECE7DC; font: inherit; font-size: 13px; color: #444; cursor: pointer; }
+.ca-gr button.on { background: var(--forest, #2F5D3A); color: #fff; font-weight: 700; }
