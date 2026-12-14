@@ -8497,10 +8497,21 @@ const CA_MODE = { link: "신청 링크로", checkin: "날짜별 인증", special
 const CA_ST = { wait: "기다리는 중", open: "열렸어요 🎉", hold: "보류", no: "이번엔 어려워요" };
 let caMode = "checkin";
 const CA_MAX_DAYS = 31; // v416: 코너 기간 최대 한 달
+// v420: 참가할 학년 — 팀장이 마음대로 켜고 끄기 (고른 학년 아이만 참가)
+const CA_GR = [["유아", ["5세", "6세", "7세"]], ["초등", ["초1", "초2", "초3", "초4", "초5", "초6"]], ["중등", ["중1", "중2", "중3"]], ["고등", ["고1", "고2", "고3"]]];
+const CA_GALL = CA_GR.flatMap((r) => r[1]);
+const caOn = new Set();
+function caPaintGr() {
+  $("caGrades").innerHTML = CA_GR.map(([n, gs]) => `<div class="ca-gr"><small>${n}</small>${gs.map((g) => `<button type="button" data-g="${g}" class="${caOn.has(g) ? "on" : ""}">${g}</button>`).join("")}</div>`).join("");
+  const sel = CA_GALL.filter((g) => caOn.has(g));
+  $("caWho").textContent = !sel.length ? "참가할 학년을 하나 이상 눌러 주세요" : sel.length === CA_GALL.length ? "전체 학년 — 누구나 참가할 수 있어요" : `${sel.join(" · ")} 아이만 참가할 수 있어요`;
+}
+const caTarget = () => { const sel = CA_GALL.filter((g) => caOn.has(g)); return sel.length === CA_GALL.length ? "전체" : sel.join("·"); };
 const CA_MDESC = { link: "몰입데이처럼 짧은 이벤트예요. 신청 링크로 사람을 모아요.", checkin: "기존 잠수네 팀방 방식이에요. 날짜마다 글을 올려 인증해요.", special: "한 권 깊이 읽기처럼 다양한 아이디어예요. 방법은 관리자와 상의해요." };
 async function openCa() {
   const t = localDay(); $("caStart").min = caAdd(t, 1); $("caStart").max = caAdd(t, 14); if (!$("caStart").value || $("caStart").value < caAdd(t, 1) || $("caStart").value > caAdd(t, 14)) $("caStart").value = caAdd(t, 10);
   caEndRange();
+  caPaintGr();
   $("caMine").innerHTML = "";
   $("caDialog").showModal();
   try {
@@ -8513,6 +8524,8 @@ $("caCancel").addEventListener("click", () => $("caDialog").close());
 // v416: 코너 기간은 최대 한 달 (시작 날짜 + 30일까지)
 function caEndRange() { const st = $("caStart").value; $("caEnd").min = st; $("caEnd").max = st ? caAdd(st, CA_MAX_DAYS - 1) : ""; const en = $("caEnd").value; if (en && (en < st || en > $("caEnd").max)) $("caEnd").value = ""; }
 $("caStart").addEventListener("change", caEndRange);
+$("caGrades").addEventListener("click", (e) => { const b = e.target.closest("[data-g]"); if (!b) return; const g = b.dataset.g; caOn.has(g) ? caOn.delete(g) : caOn.add(g); caPaintGr(); });
+document.querySelectorAll("#caDialog .ca-gl").forEach((b) => b.addEventListener("click", () => { if (b.dataset.ga === "all") CA_GALL.forEach((g) => caOn.add(g)); else caOn.clear(); caPaintGr(); }));
 $("caModes").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (!b) return; caMode = b.dataset.m; $("caModes").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); $("caMDesc").textContent = CA_MDESC[caMode] || ""; });
 $("caMine").addEventListener("click", async (e) => { const b = e.target.closest("[data-cadel]"); if (!b || !confirm("이 신청을 취소할까요?")) return; try { await sync.cornerAppCancel(b.dataset.cadel); toast("신청을 취소했어요"); openCa(); } catch { toast("취소하지 못했어요"); } });
 $("caSend").addEventListener("click", async () => {
@@ -8524,11 +8537,12 @@ $("caSend").addEventListener("click", async () => {
   if (en < st) { toast("끝 날짜가 시작보다 빨라요"); return; }
   if (en > caAdd(st, CA_MAX_DAYS - 1)) { toast("코너 기간은 최대 한 달이에요"); $("caEnd").focus(); return; }
   const cap = Number($("caCap").value); // v418: 인원 10~30명
+  if (!caOn.size) { toast("참가할 학년을 하나 이상 눌러 주세요"); return; }
   if (!Number.isInteger(cap) || cap < 10 || cap > 30) { toast("인원은 10명부터 30명까지 정할 수 있어요"); $("caCap").focus(); return; }
   $("caSend").disabled = true;
   try {
-    await sync.cornerAppAdd({ name, intro: $("caIntro").value.trim(), explain: $("caExplain").value.trim(), start_day: st, end_day: en, cap, mode: caMode, target: $("caTarget").value.trim() });
-    ["caName", "caIntro", "caExplain", "caTarget", "caEnd"].forEach((id) => { $(id).value = ""; });
+    await sync.cornerAppAdd({ name, intro: $("caIntro").value.trim(), explain: $("caExplain").value.trim(), start_day: st, end_day: en, cap, mode: caMode, target: caTarget() });
+    ["caName", "caIntro", "caExplain", "caEnd"].forEach((id) => { $(id).value = ""; }); caOn.clear();
     $("caDialog").close(); toast("신청했어요! 관리자가 보고 알려 드릴게요");
   } catch { toast("신청하지 못했어요 (기다리는 신청은 3개까지예요)"); } finally { $("caSend").disabled = false; }
 });
