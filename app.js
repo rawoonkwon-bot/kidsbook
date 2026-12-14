@@ -4786,7 +4786,7 @@ function sujuWhy(p) {
   const parts = [have && `이미 가져온 기록 ${have.toLocaleString()}줄은 건너뛰어요`, noDay && `읽은 날짜가 없는 ${noDay.toLocaleString()}줄은 빼요`, p.merged && `같은 날 같은 책 ${p.merged.toLocaleString()}줄은 읽은 횟수로 더해요`].filter(Boolean);
   return parts.length ? `<br><small>${parts.join(" · ")}</small>` : "";
 }
-const SUJU_MAX = 10000; // v370: 잠수네 기록 상한 (한 계정 모든 아이 합쳐서)
+const SUJU_MAX = 20000; // v370: 잠수네 기록 상한 (한 계정 모든 아이 합쳐서), v431: 1만 → 2만
 async function sujuRefresh() {
   sujuPlan = null; $("sujuSave").disabled = true;
   const file = $("sujuFile").files[0], kidId = $("sujuKid").value;
@@ -4821,7 +4821,7 @@ async function sujuRefresh() {
     }
   }
   const plan = buildSujuNetRecords(rows, kidId, allRecords.filter((r) => r.kid === kidId));
-  // v370: 잠수네 기록은 한 계정에 1만 권까지 — 넘으면 새로 가져올 것 중 아주 옛날 기록부터 빼요 (이미 있는 기록·최근 책은 그대로)
+  // v370: 잠수네 기록은 한 계정에 2만 권까지(v431) — 넘으면 새로 가져올 것 중 아주 옛날 기록부터 빼요 (이미 있는 기록·최근 책은 그대로)
   const jamHave = allRecords.filter(isImp).length, jamRoom = Math.max(0, SUJU_MAX - jamHave);
   plan.cut = 0;
   if (plan.toAdd.length > jamRoom) {
