@@ -8478,9 +8478,50 @@ async function openCorner(cn) {
   const ck = !old && info?.mode === "checkin"; $("cnBoard").hidden = !ck; // v398: 날짜별 인증 코너
   if (ck) { if (!list.length) $("cnList").innerHTML = ""; cnbLoad(cn, head); }
   $("cnLinkNote").textContent = !old ? info?.link_note || "" : ""; $("cnLinkNote").hidden = !$("cnLinkNote").textContent; // v395: 링크 아래 안내 글
+  $("cnTeam").hidden = true; if (!old) tmLoad(cn).then((t) => { if (t) $("cnBoard").hidden = true; }); // v422: 팀방이면 모집·참가 신청
   if (!$("cornerPage").open) $("cornerPage").showModal();
   return true;
 }
+// ===== v422: 팀방 — 모집·참가 신청 (선착순 · 고른 학년만 · 인원까지 · 시작 날까지) =====
+const tm = { k: "", info: null };
+const tmMd = (d) => (d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : "");
+async function tmLoad(cn) {
+  tm.k = cn; let info = null;
+  try { info = await sync.cornerJoinInfo(cn); } catch { return false; }
+  if (cnNow !== cn || !info?.team) return false;
+  tm.info = info; tmPaint(); $("cnTeam").hidden = false; return true;
+}
+function tmPaint() {
+  const i = tm.info, t = localDay(), open = !!i.start && t <= i.start, full = !!i.cap && i.n >= i.cap;
+  const tg = !i.target || i.target === "전체" ? null : i.target.split("·");
+  const mine = new Set((i.members || []).filter((m) => m.mine).map((m) => m.kid_id));
+  const can = (k) => (tg ? tg.includes(gradeOf(k)) : true);
+  const ks = kids.filter((k) => !k.adult || !tg);
+  let h = `<div class="tm-sum"><span class="tm-st ${!open ? "go" : full ? "full" : "on"}">${!open ? "진행 중" : full ? "마감" : "모집 중"}</span><span><b>${i.n}</b> / ${i.cap || "-"}명</span><span>${tg ? esc(tg.join("·")) : "전체 학년"}</span><span>${tmMd(i.start)} ~ ${tmMd(i.end)}</span></div>`;
+  if (i.cap) h += `<div class="tm-bar"><i style="width:${Math.min(100, (i.n / i.cap) * 100)}%"></i></div>`;
+  if (open && AUTH.user && !PEEK) {
+    h += `<p class="tm-h">${full ? "자리가 다 찼어요" : "어느 아이로 참가할까요? <small>선착순이에요</small>"}</p><div class="tm-kids">${ks.map((k) => { const m = mine.has(k.id), ok = can(k);
+      return `<button type="button" class="tm-kid${m ? " in" : ""}" data-tk="${esc(k.id)}"${!m && (!ok || full) ? " disabled" : ""}><span><b>${esc(k.nick)}</b><small>${esc(gradeOf(k) || "학년 없음")}${!m && !ok ? " · 학년이 안 맞아요" : ""}</small></span><em>${m ? "참가 중 · 취소" : full ? "마감" : ok ? "참가 신청" : ""}</em></button>`; }).join("") || `<small class="muted">아이를 먼저 등록해 주세요</small>`}</div>`;
+  } else if (!open) h += `<p class="tm-h">모집이 끝났어요${mine.size ? " · 참가 중이에요" : ""}</p>`;
+  const ms = i.members || [];
+  h += `<details class="tm-ms"${ms.length && ms.length <= 12 ? " open" : ""}><summary>참가자 ${ms.length}명</summary>${ms.length ? `<ol>${ms.map((m) => `<li${m.mine ? ' class="me"' : ""}><b>${esc(m.nick || "?")}</b> <small>${esc(m.kid || "")} · ${esc(m.grade || "")}</small></li>`).join("")}</ol>` : `<p class="muted">아직 아무도 없어요. 첫 참가자가 되어 보세요!</p>`}</details>`;
+  $("cnTeam").innerHTML = h;
+}
+$("cnTeam").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-tk]"); if (!b || b.disabled) return;
+  const k = kids.find((x) => x.id === b.dataset.tk); if (!k) return;
+  const inn = (tm.info.members || []).some((m) => m.mine && m.kid_id === k.id);
+  if (inn && !confirm(`${k.nick} 참가를 취소할까요? 자리가 다시 나요.`)) return;
+  b.disabled = true;
+  try {
+    if (inn) { await sync.cornerLeave(tm.k, k.id); toast("참가를 취소했어요"); }
+    else { const n = await sync.cornerJoin(tm.k, k.id, k.nick, gradeOf(k)); toast(`🎉 ${n}번째로 들어왔어요!`); }
+  } catch (err) {
+    const m = String(err?.message || err);
+    toast(m.includes("full") ? "아쉽게도 자리가 다 찼어요" : m.includes("grade") ? "이 팀방 학년이 아니에요" : m.includes("closed") || m.includes("started") ? "모집이 끝났어요" : "처리하지 못했어요. 다시 해 주세요");
+  }
+  await tmLoad(tm.k);
+});
 // ===== v398: 코너 고치기 — 아이콘 눌러 고르기 · 우리 색 8가지 =====
 const CNE_ICONS = ["📌", "🧩", "📚", "✏️", "📰", "🎯", "🏆", "🧠", "🔬", "🎨", "🎵", "🌱", "🍌", "🗓️", "💬", "⭐"];
 const CNE_COLORS = [["#2F5D3A", "숲 초록"], ["#6F9F97", "세이지 청록"], ["#C89B3C", "바나나 금색"], ["#7A5A2F", "흙 갈색"], ["#B5653A", "벽돌 주황"], ["#B83F7A", "자두 분홍"], ["#7E5BB5", "라벤더 보라"], ["#3E6FA8", "바다 파랑"]];
