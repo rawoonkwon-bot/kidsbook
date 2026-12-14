@@ -1829,5 +1829,36 @@
       <button type="button" class="btn sn-next" id="snNext" hidden>더 보기</button>
     </div>
   </dialog>
+  <!-- v413: 카카오톡 안에서 열면 바깥 브라우저(사파리·크롬)로 여는 띠 -->
+  <script>
+  (function () {
+    var ua = navigator.userAgent || "";
+    if (!/KAKAOTALK/i.test(ua)) return;
+    try { var x = +localStorage.getItem("kbc:kkOutX") || 0; if (Date.now() - x < 7 * 864e5) return; } catch (e) {}
+    var ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    function show() {
+      if (document.getElementById("kkOut")) return;
+      var d = document.createElement("div");
+      d.id = "kkOut";
+      d.style.cssText = "position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:2147483000;background:#2F4A3A;color:#fff;border-radius:14px;padding:11px 12px 11px 14px;box-shadow:0 6px 20px rgba(0,0,0,.22);font-size:14px;line-height:1.45;display:flex;gap:8px;align-items:center";
+      d.innerHTML = '<div style="flex:1;min-width:0">' + (ios ? "사파리" : "크롬") + '에서 열면 바코드 카메라가 더 잘 돼요' +
+        '<div style="font-size:12px;opacity:.8">로그인은 한 번 더 해 주세요</div>' +
+        '<div id="kkOutHelp" style="display:none;font-size:12.5px;margin-top:4px;color:#FFE58A">' +
+        (ios ? "안 넘어가면: 오른쪽 아래 공유 단추 → Safari로 열기" : "안 넘어가면: 오른쪽 위 ⋮ → 다른 브라우저로 열기") + '</div></div>' +
+        '<button type="button" id="kkOutGo" style="flex:none;border:0;border-radius:10px;background:#FFE58A;color:#2F4A3A;font-weight:700;font-size:14px;padding:8px 12px">열기</button>' +
+        '<button type="button" id="kkOutX" aria-label="닫기" style="flex:none;border:0;background:none;color:#fff;opacity:.7;font-size:18px;padding:4px 2px">✕</button>';
+      document.body.appendChild(d);
+      document.getElementById("kkOutGo").onclick = function () {
+        location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.href);
+        setTimeout(function () { var h = document.getElementById("kkOutHelp"); if (h) h.style.display = "block"; }, 1500);
+      };
+      document.getElementById("kkOutX").onclick = function () {
+        try { localStorage.setItem("kbc:kkOutX", String(Date.now())); } catch (e) {}
+        d.remove();
+      };
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", show); else show();
+  })();
+  </script>
 </body>
 </html>
