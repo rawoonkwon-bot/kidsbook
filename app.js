@@ -1657,6 +1657,7 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
   paintMid("rMid", title, authors, rec.isbn, publisher);
   $("rTitle").value = title; $("rAuthor").value = authors;
   $("rFind").hidden = !self; $("rFindList").hidden = true; $("rFindList").innerHTML = "";
+  $("rMine").hidden = true; $("rMine").innerHTML = ""; // v453
   $("rMeta").textContent = [publisher && `(출판사) ${publisher}`, !self && authors && `(작가) ${authors}`, category && `(분야) ${category}`, total && `${total} pages`]
     .filter(Boolean).join("\n") || (rec.isbn ? `ISBN ${rec.isbn}` : "");
   // 한 줄 소개: 화면은 먼저 열고, 추천 도서 목록에 있으면 나중에 채움 (스캔이 느려지지 않게)
@@ -1801,6 +1802,54 @@ $("rEdSave").addEventListener("click", () => {
   if (applyRecSeries($("rEdTitle").value, name ? `${name}${no ? ` ${no}` : ""}` : "")) $("rEdBox").hidden = true;
 });
 for (const id of ["rEdTitle", "rEdSer", "rEdNo"]) $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("rEdSave").click(); } });
+// v453: 직접 적기 — 제목을 적으면 우리 집 기록(모든 아이)에서 같은 책을 찾아 한 번에 채우기 (바코드 없이 적은 책도 다시 안 적게)
+let mineHits = [], mineT = 0;
+const mineKid = (r) => r.kid || kids[0]?.id || "";
+const mineNorm = (x) => jamOff(x).toLowerCase().replace(/[^0-9a-z가-힣]/g, "");
+function paintMine() {
+  if (!rec?.self || PEEK) { $("rMine").hidden = true; return; }
+  const q = mineNorm($("rTitle").value);
+  if (q.length < 2) { $("rMine").hidden = true; return; }
+  const seen = new Map();
+  for (const r of allRecords) {
+    const n = mineNorm(r.title); if (!n || !n.includes(q)) continue;
+    const k = n + "|" + (mineKid(r) === activeKid ? "me" : "o");
+    const o = seen.get(k); if (!o || (!o.cover && r.cover) || (!o.totalPages && r.totalPages)) seen.set(k, r);
+  }
+  mineHits = [...seen.values()].sort((a, b) => (mineNorm(a.title) === q ? 0 : 1) - (mineNorm(b.title) === q ? 0 : 1) || (mineKid(a) === activeKid) - (mineKid(b) === activeKid)).slice(0, 5);
+  if (!mineHits.length) { $("rMine").hidden = true; return; }
+  $("rMine").innerHTML = `<small>우리 집에서 읽은 책이에요 · 누르면 한 번에 채워요</small>` + mineHits.map((r, i) => {
+    const who = kids.find((k) => k.id === mineKid(r))?.nick || "";
+    const me = mineKid(r) === activeKid;
+    return `<button type="button" class="find-item" data-m="${i}">${r.cover ? `<img ${cvAttr(r.cover, r.isbn)} alt="">` : `<span class="noimg"></span>`}
+      <span><b>${esc(r.title)}</b><small>${esc([who && (me ? `${who} · 이미 책장에 있어요` : who), r.authors, r.totalPages && `${r.totalPages}쪽`].filter(Boolean).join(" · "))}</small></span></button>`;
+  }).join("");
+  $("rMine").hidden = false;
+}
+$("rTitle").addEventListener("input", () => { clearTimeout(mineT); mineT = setTimeout(paintMine, 250); });
+$("rMine").addEventListener("click", (e) => {
+  const t = e.target.closest("[data-m]"); if (!t || !rec) return;
+  const r = mineHits[Number(t.dataset.m)]; if (!r) return;
+  if (mineKid(r) === activeKid) {
+    $("rMine").hidden = true;
+    const ex = allRecords.find((x) => mineKid(x) === activeKid && mineNorm(x.title) === mineNorm(r.title) && !isFo(x) === (chosenShelf !== "focus"));
+    if (ex) { if (ex.done) { toast("이 아이가 이미 다 읽은 책이에요 · 책장에서 「다시 읽기」를 눌러 주세요", 3500); return; } openRecord({ existing: ex }); return; }
+    toast("이 아이 책장에 이미 있는 책이에요", 3000); return;
+  }
+  $("rTitle").value = r.title || "";
+  $("rAuthor").value = r.authors || "";
+  if (r.totalPages) $("rTotal").value = r.totalPages;
+  rec.book = { ...(rec.book || {}), cover: r.cover || "", publisher: r.publisher || "", authors: r.authors ? [r.authors] : [], category: r.category || "" };
+  setImg($("rCover"), r.cover);
+  const nIsbn = rec.scanIsbn || (/^97[89]\d{10}$/.test(r.isbn || "") ? r.isbn : null);
+  rec.isbn = nIsbn; $("rTiming").textContent = nIsbn ? `ISBN ${nIsbn}` : "";
+  rec.arLock = false; $("arRow").hidden = false; $("rAr").value = r.ar || ""; rec.arAuto = null;
+  if (!shelfManual && chosenShelf !== "focus") { const s = shelfOf(r); if (s === "ko" || s === "en") { chosenShelf = s; paintShelf(); } }
+  if (!r.ar) refreshRecAr();
+  $("rMine").hidden = true; $("rFindList").hidden = true;
+  syncDone();
+  toast(r.totalPages ? `제목·표지·쪽수(${r.totalPages}쪽)를 채웠어요` : "제목과 표지를 채웠어요");
+});
 // 셀프등록: 제목으로 비슷한 책을 찾아 표지·쪽수 채우기
 let findResults = [];
 $("rFind").addEventListener("click", async () => {

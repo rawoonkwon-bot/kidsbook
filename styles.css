@@ -620,6 +620,7 @@ body.peek #dayCats, body.peek .day-sub, body.peek .day-actions, body.peek .day-i
 .find-btn { margin-top: 8px; width: 100%; }
 .find-list { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 4px; }
 .find-list small { color: var(--muted); font-size: 12px; }
+.mine-list { background: var(--soft); border-radius: 12px; padding: 8px; } /* v453 우리 집에서 읽은 책 */
 .find-item { display: flex; gap: 10px; align-items: center; text-align: left; border: 0; background: var(--bg); border-radius: 12px; padding: 6px 8px; cursor: pointer; box-shadow: var(--raise-s); }
 .find-item img, .find-item .noimg { width: 36px; height: 48px; object-fit: cover; border-radius: 4px; background: var(--sage-l); flex: none; }
 .find-item b { display: block; font-size: 14px; line-height: 1.3; }
