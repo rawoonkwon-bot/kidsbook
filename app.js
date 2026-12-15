@@ -7285,7 +7285,15 @@ function mbPaint() {
 // v371: 독후감 책장 (홈 띠·책 기록 단추 → 새 화면) · 글방 연결 (설정)
 const esCtx = () => ({ kids: () => kids, activeKid: () => activeKid, setKid: (id) => { if (id && id !== activeKid) setKid(id); }, records: () => records });
 // v414: 독서 리포트 — 지금 고른 아이 기록으로 폰 안에서 셈
-$("rpStrip").addEventListener("click", async () => {
+$("rpStrip").addEventListener("click", () => rpOpen());
+// v448: 리포트 안에서 아이 고르기 (홈에서 고른 아이도 같이 바뀜)
+$("rpKids").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-kid]"); if (!b || b.dataset.kid === activeKid) return;
+  setKid(b.dataset.kid); rpOpen();
+});
+async function rpOpen() {
+  $("rpKids").hidden = kids.length < 2;
+  $("rpKids").innerHTML = kids.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("");
   const kn = kids.find((k) => k.id === activeKid)?.nick || "";
   $("rpTitle").textContent = `📊 ${kn ? kn + " " : ""}독서 리포트`;
   let srvAr = new Map(), srvLex = new Map();
@@ -7299,8 +7307,8 @@ $("rpStrip").addEventListener("click", async () => {
   const arOf = (r) => arNum(r.ar) || arNum(arRef(r.title, r.authors)) || arNum(srvAr.get(r.isbn)) || lexToAr(srvLex.get(r.isbn) ?? usLex(r));
   try { const { reportHtml } = await import("./report.js"); $("rpBody").innerHTML = reportHtml(records, shelfOf, kn, localDay(), arOf); }
   catch { toast("리포트를 열지 못했어요. 인터넷 연결을 확인해 주세요"); return; }
-  $("rpDialog").showModal();
-});
+  if (!$("rpDialog").open) $("rpDialog").showModal();
+}
 $("rpBody").addEventListener("click", (e) => {
   if (e.target.closest("[data-rpunk]")) { const l = $("rpUnk"); if (l) { l.hidden = !l.hidden; if (!l.hidden) l.scrollIntoView({ block: "nearest", behavior: "smooth" }); } return; }
   const b = e.target.closest("[data-rpid]"); if (!b) return;
