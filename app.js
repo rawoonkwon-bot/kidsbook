@@ -7951,13 +7951,15 @@ const alDone = (a) => alRead.has(alKey(a)) || (AL_QUIET.has(a.src) && Date.parse
 function paintAlerts() {
   const nNew = alerts.filter(alNew).length;
   $("alAll").hidden = !nNew;
-  const nDone = alerts.filter(alDone).length, shown = alShowRead ? alerts : alerts.filter((a) => !alDone(a));
+  // v450: 최근 7일 알림은 읽어도 그대로(흐리게) 두고, 그보다 오래된 읽은 알림만 접어요
+  const wk = Date.now() - 7 * 864e5, alFold = (a) => alDone(a) && Date.parse(a.created_at) < wk;
+  const nDone = alerts.filter(alFold).length, shown = alShowRead ? alerts : alerts.filter((a) => !alFold(a));
   $("alList").innerHTML = shown.map((a) => `<li><button type="button" class="al-row${alNew(a) ? " new" : " read"}" data-src="${a.src}" data-ref="${esc(a.ref)}" data-k="${esc(alKey(a))}">
       <span class="al-ic${AL_QUIET.has(a.src) ? " heart" : a.src === "join" || a.src === "nick" ? " join" : ""}">${ico({ blog: "notebook", guest: "book", cheer: "thumb-up", rcmt: "message-circle", follow: "heart", arty: "thumb-up", lpost: "heart", lblog: "heart", lrec: "heart", lday: "heart", join: "user-plus", nick: "pencil", nwread: "news", cnew: "news", gbw: "pencil" }[a.src] || "message-circle")}</span>
       <span class="al-tx">${alText(a)}
         <small>${a.title ? `「${esc(a.title)}」 · ` : ""}${ago(a.created_at)}</small>${a.body && a.src !== "cnew" && a.src !== "gbw" ? `<em>${esc(a.body.length > 60 ? a.body.slice(0, 60) + "…" : a.body)}</em>` : ""}</span></button>${a.src === "follow" ? `<button type="button" class="al-fb${follows.has(a.ref) ? " on" : ""}" data-fb="${esc(a.ref)}" data-n="${esc(a.nick || "")}"${follows.has(a.ref) ? " disabled" : ""}>${follows.has(a.ref) ? "♥ 서로 이웃" : "＋ 서로 이웃 추가"}</button>` : ""}</li>`).join("")
-    || `<li class="muted">${nDone ? "새로 온 알림은 다 읽었어요" : "최근 30일 동안 새 소식이 없어요"}</li>`;
-  if (nDone) $("alList").insertAdjacentHTML("beforeend", `<li class="al-more"><button type="button" class="link-btn" id="alReadTog">${alShowRead ? "읽은 알림 접기" : `읽은 알림 ${nDone}개 보기`}</button></li>`);
+    || `<li class="muted">${nDone ? "최근 7일 동안 새 소식이 없어요" : "최근 30일 동안 새 소식이 없어요"}</li>`;
+  if (nDone) $("alList").insertAdjacentHTML("beforeend", `<li class="al-more"><button type="button" class="link-btn" id="alReadTog">${alShowRead ? "지난 알림 접기" : `지난 알림 ${nDone}개 보기`}</button></li>`);
 }
 $("alList").addEventListener("click", (e) => { if (e.target.closest("#alReadTog")) { alShowRead = !alShowRead; paintAlerts(); } }); // v408
 $("bellBtn").addEventListener("click", async () => {
