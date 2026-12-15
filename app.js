@@ -2008,7 +2008,7 @@ let firstBook = false; // v429: 방금 저장한 게 이 아이 책장 첫 책�
 $("finishSheet").addEventListener("close", () => {
   const f = flow; if (!f) return;
   if ($("finishSheet").returnValue === "activity") openActivity(f.r, { pages: f.pages, fromFlow: true });
-  else { flow = null; burst(f.pages, () => openStamp(f.r.id)); } // '스탬프 바로 받기' (창을 그냥 닫아도 스탬프는 받음)
+  else { flow = null; burst(f.pages, () => stampAfter(f.r.id)); } // '스탬프 바로 받기' (창을 그냥 닫아도 스탬프는 받음)
 });
 
 // ---------- 4) 독후 활동 ----------
@@ -2062,7 +2062,7 @@ function finishActivity(kind) {
   saveRecords(); render();
   act = null; flow = null;
   $("activityPage").close("finished");
-  if (a.fromFlow) burst(a.pages + extra, () => openStamp(r.id));
+  if (a.fromFlow) burst(a.pages + extra, () => stampAfter(r.id));
   else if (extra) burst(extra, () => toast("✏️ 독후활동을 저장했어요"));
   else toast(stars ? `★ ${stars}점을 저장했어요` : "저장했어요");
 }
@@ -2079,6 +2079,16 @@ const dayOfStamp = (x) => (x.r.finishes || []).find((f) => f.round === x.round)?
 let stampOn = [], stampSh = "ko";
 const shWord = (sh) => sh === "en" ? "영어책" : "한글책";
 const rewardKey = (sh) => sh === "en" ? "rewardEn" : "reward";
+// v449: 다 읽고 나면 — 첫 스탬프·과일 친구가 자랄 때·판을 다 채울 때만 스탬프판, 평소엔 작은 알림
+function stampAfter(newId) {
+  const r = records.find((x) => x.id === newId);
+  if (!r || isFo(r)) return openStamp(newId);
+  const sh = shelfOf(r) === "en" ? "en" : "ko", n = stampList(sh).length, plan = stampPlanOf(kidNow(), sh);
+  const F = fruitOf(n, plan), P = fruitOf(Math.max(0, n - 1), plan);
+  if (n <= 1 || F.cur.stage !== P.cur.stage || F.grown.length !== P.grown.length || F.cur.idx !== P.cur.idx || F.cur.on >= F.cur.per) return openStamp(newId);
+  toast(`<span>🎉 ${shWord(sh)} 스탬프 ${F.cur.on}/${F.cur.per}</span> <button type="button" class="tst-go" data-stampgo="${sh}">스탬프판 보기</button>`, 4000, true);
+}
+document.addEventListener("click", (e) => { const b = e.target.closest?.("[data-stampgo]"); if (!b) return; $("toast").hidden = true; openStamp(null, b.dataset.stampgo); });
 function openStamp(newId, sh) {
   if (newId) { const r = records.find((x) => x.id === newId); if (r) sh = shelfOf(r); }
   stampSh = sh === "en" ? "en" : "ko";
@@ -2896,7 +2906,8 @@ function saveTotal(box, quiet) {
   const cat = box.dataset.tot, day = box.dataset.day;
   const minutes = (parseInt(box.querySelector(".tot-h").value, 10) || 0) * 60 + (parseInt(box.querySelector(".tot-m").value, 10) || 0);
   const old = journal.find((j) => j.day === day && j.cat === cat && j.total);
-  const changed = (old?.minutes || 0) !== minutes;
+  const base = +box.dataset.base || 0; // v449: 책 시간 합계를 미리 채워 둔 칸 — 그대로이거나 비우면 따로 저장하지 않음
+  const changed = (old?.minutes || 0) !== minutes && !(!old && (minutes === base || !minutes));
   if (changed) {
     if (!minutes) journal = journal.filter((j) => j !== old);
     else if (old) old.minutes = minutes;
@@ -2988,8 +2999,10 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
       const m = journalOn(day, c.key).find((j) => j.total)?.minutes || 0;
       // v389: 책마다 적은 시간이 있고 하루 전체 시간은 안 적은 날 → 빈칸 대신 책 시간 합계만 글자로 (또 적으라는 것처럼 보이지 않게)
       const bm = m ? 0 : journalOn(day, c.key).reduce((a, j) => a + (!j.total && j.book && j.minutes > 0 ? j.minutes : 0), 0);
-      const tot = PEEK || bm ? ((m || bm) ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(m || bm)}</span>` : "")
-        : `<span class="dg-tot" data-tot="${c.key}" data-day="${day}">${ico("clock")}<input type="number" class="tot-h" inputmode="numeric" min="0" max="23" placeholder="0" value="${m >= 60 ? Math.floor(m / 60) : ""}" aria-label="${esc(c.name)} 시간(시간)"><i>시간</i><input type="number" class="tot-m" inputmode="numeric" min="0" max="59" placeholder="0" value="${m % 60 || ""}" aria-label="${esc(c.name)} 시간(분)"><i>분</i></span>`;
+      // v449: 책 시간 합계가 있는 날도 칸에 미리 채워 두고 바로 고칠 수 있게 (그대로 두면 저장 안 함 · 책 시간 고치면 따라 바뀜)
+      const tm = m || bm;
+      const tot = PEEK ? (tm ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(tm)}</span>` : "")
+        : `<span class="dg-tot" data-tot="${c.key}" data-day="${day}" data-base="${m ? 0 : bm}">${ico("clock")}<input type="number" class="tot-h" inputmode="numeric" min="0" max="23" placeholder="0" value="${tm >= 60 ? Math.floor(tm / 60) : ""}" aria-label="${esc(c.name)} 시간(시간)"><i>시간</i><input type="number" class="tot-m" inputmode="numeric" min="0" max="59" placeholder="0" value="${tm % 60 || ""}" aria-label="${esc(c.name)} 시간(분)"><i>분</i></span>`;
       if (n || m || (sheet && tot)) html += `<section class="day-group"><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot}${n ? `<small>${n}</small>` : ""}</h4>${rows}</section>`;
       continue;
     }
