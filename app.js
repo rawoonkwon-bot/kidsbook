@@ -5091,7 +5091,8 @@ function coverFill() {
         if (im.naturalWidth < 20) return null; // 표지 없음(1px 그림)
         const w = Math.min(200, im.naturalWidth), h = Math.round(im.naturalHeight * w / im.naturalWidth), cv = document.createElement("canvas");
         cv.width = w; cv.height = h; const g = cv.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(im, 0, 0, w, h);
-        return new Promise((r) => cv.toBlob(r, "image/webp", 0.8));
+        return new Promise((r) => cv.toBlob(r, "image/webp", 0.8))
+          .then((b) => (b && b.type !== "image/webp" ? new Promise((r) => cv.toBlob(r, "image/jpeg", 0.82)) : b)); // v447: 아이폰은 webp를 못 만들어서 jpg (이름은 그대로 .webp)
       })
       .then((b) => (b && b.size < 150000 ? sync.coverPut(key, b) : null))
       .catch(() => {}).finally(() => { coverBusy--; coverFill(); });

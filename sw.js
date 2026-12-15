@@ -1,5 +1,5 @@
 // 앱 파일과 바코드 엔진을 기기에 저장해 두 번째 방문부터 즉시 실행
-const CACHE = "kbc-v446";
+const CACHE = "kbc-v447";
 // 바코드 엔진(JS+WASM)은 버전 고정 주소라 업데이트해도 지우지 않는 별도 보관함에 둠
 const LIB_CACHE = "kbc-lib-v1";
 // v350: 프로필 사진 보관함 (업데이트해도 지우지 않음)
@@ -7,13 +7,27 @@ const IMG_CACHE = "kbc-img-v1";
 // v364: 책 표지 보관함 (미국 학교 추천 표지 · Open Library 표지를 옮겨 둔 것, 업데이트해도 지우지 않음, 최대 2000장)
 const COVER_CACHE = "kbc-cover-v1";
 const COVERS = "https://eijfdogmyoxvjwmnryct.supabase.co/storage/v1/object/public/covers/";
-const coverMiss = new Set();
+const coverMiss = new Set(), coverSent = new Set();
+// v447: 보관함에 없다고 나온 표지는 하루 동안 다시 묻지 않음 (서비스워커가 다시 켜져도 기억)
+const MISS_CACHE = "kbc-covmiss-v1", MISS_DAY = 864e5;
+const missUrl = (key) => "https://kbc.miss/" + key;
+async function missHas(key) {
+  if (coverMiss.has(key)) return true;
+  try { const r = await (await caches.open(MISS_CACHE)).match(missUrl(key)); if (r && Date.now() - Number(await r.text()) < MISS_DAY) { coverMiss.add(key); return true; } } catch {}
+  return false;
+}
+async function missPut(key) {
+  try {
+    const c = await caches.open(MISS_CACHE); await c.put(missUrl(key), new Response(String(Date.now())));
+    if (Math.random() < 0.05) { const ks = await c.keys(); if (ks.length > 3000) await Promise.all(ks.slice(0, ks.length - 3000).map((k) => c.delete(k))); }
+  } catch {}
+}
 const putCover = (c, key, res) => { c.put(key, res); c.keys().then((ks) => { if (ks.length > 2000) c.delete(ks[0]); }); };
 const ASSETS = ["/", "/index.html", "/styles.css", "/app.js", "/scanner.js", "/lookup.js", "/isbn.js", "/sync.js", "/jam.js", "/bigstore.js", "/sujunet.js", "/anyimp.js", "/report.js", "/xlsx.js", "/mid.js", "/enrec.js", "/arref.js", "/bft.js", "/lv.js", "/twins.js", "/icons.js", "/essay.js", "/gbx.js", "/faces.js", "/fruits.js", "/math.js", "/rich.js", "/textbook.js", "/ws.css", "/ws.html",
   "/icon.svg", "/logo.svg", "/faces.svg", "/manifest.webmanifest"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== LIB_CACHE && k !== IMG_CACHE && k !== COVER_CACHE && k !== "kbc-data-v1").map((k) => caches.delete(k)))));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== LIB_CACHE && k !== IMG_CACHE && k !== COVER_CACHE && k !== MISS_CACHE && k !== "kbc-data-v1").map((k) => caches.delete(k)))));
   self.clients.claim();
 });
 self.addEventListener("fetch", (e) => {
@@ -29,10 +43,10 @@ self.addEventListener("fetch", (e) => {
   const ol = url.hostname === "covers.openlibrary.org" && url.pathname.match(/^\/b\/(isbn|id)\/([0-9Xx]{1,13})-[SML]\.jpg$/);
   if (ol) {
     const key = `${ol[1]}/${ol[2].toUpperCase()}.webp`, src = COVERS + key;
-    e.respondWith(caches.open(COVER_CACHE).then((c) => c.match(src).then((r) => r || (coverMiss.has(key) ? Promise.reject() :
-      fetch(src, { mode: "cors", credentials: "omit" }).then((res) => { if (!res.ok) throw 0; putCover(c, src, res.clone()); return res; }))))
+    e.respondWith(caches.open(COVER_CACHE).then((c) => c.match(src).then((r) => r || missHas(key).then((miss) => miss ? Promise.reject() :
+      fetch(src, { mode: "cors", credentials: "omit" }).then((res) => { if (!res.ok) { missPut(key); throw 0; } putCover(c, src, res.clone()); return res; }))))
       .catch(() => {
-        if (!coverMiss.has(key)) { coverMiss.add(key); self.clients.get(e.clientId).then((cl) => cl?.postMessage({ type: "cover-miss", key, src: url.href })).catch(() => {}); }
+        if (!coverSent.has(key)) { coverSent.add(key); coverMiss.add(key); self.clients.get(e.clientId).then((cl) => cl?.postMessage({ type: "cover-miss", key, src: url.href })).catch(() => {}); }
         return fetch(e.request);
       }));
     return;
