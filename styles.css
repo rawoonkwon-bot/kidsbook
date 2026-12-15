@@ -4679,3 +4679,25 @@ dialog.td-dlg { overflow: hidden; }
 .hrp-in { max-width: 640px; margin: 0 auto; }
 .hrp-note { font-size: 13px; margin: 2px 2px 10px; }
 .hrp-end { text-align: center; font-size: 13px; padding: 14px 0 30px; }
+
+/* v461: QR 프린트 (ORT 스티커 · A4 한 장 5×10=50칸) */
+.qr-sts { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; }
+.qr-sts button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700; color: inherit; cursor: pointer; }
+.qr-sts button[aria-checked="true"] { background: #FFD84D; border-color: #E8BE2A; color: #5a3e1b; }
+#qrSheets { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 8px; }
+.qr-page { width: 210mm; height: 296.5mm; background: #fff; color: #222; box-sizing: border-box; padding: 8mm 7mm; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(10, 1fr); transform: scale(var(--s, .45)); transform-origin: 0 0; }
+.qr-cell { border: .3mm dashed #c9c9c9; margin: -.15mm; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1.2mm; overflow: hidden; text-align: center; }
+.qr-cell svg { width: 16mm; height: 16mm; display: block; }
+.qr-cell b { font-size: 7pt; line-height: 1.1; margin-top: .8mm; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-family: sans-serif; }
+.qr-cell small { font-size: 6pt; color: #666; font-family: sans-serif; }
+body.peek #qrOpen { display: none; }
+@media print {
+  body.printing-qr > *:not(#qrPage) { display: none !important; }
+  body.printing-qr #qrPage { position: static; display: block; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; background: #fff; overflow: visible; }
+  body.printing-qr #qrPage .page-in { display: block; padding: 0; max-width: none; }
+  body.printing-qr #qrPage .no-print { display: none !important; }
+  body.printing-qr #qrSheets { display: block; margin: 0; }
+  body.printing-qr .ws-sc { width: auto; height: auto; box-shadow: none; overflow: visible; }
+  body.printing-qr .qr-page { transform: none; break-after: page; }
+  body.printing-qr .ws-sc:last-child .qr-page { break-after: auto; }
+}

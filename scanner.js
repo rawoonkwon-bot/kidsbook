@@ -6,7 +6,9 @@
 //  - 프레임이 밀려 쌓임 → 한 번에 하나만 해석, 끝나면 최신 프레임으로
 import { toIsbn13 } from "./isbn.js";
 
-const FORMATS = ["ean_13"];
+const FORMATS = ["ean_13", "qr_code"]; // v461: 바코드 없는 책에 붙인 바나나북코드 QR도 읽어요
+// 우리 QR: https://www.bananabookcode.com/?qr=O2-06 처럼 생겼어요
+export const QR_RE = /[?&]qr=(O[0-9P]{1,2}-\d{2})\b/;
 const MAX_CROP_W = 1280;
 const BARCODE_LIB = "https://cdn.jsdelivr.net/npm/barcode-detector@3.2.4/ponyfill/+esm";
 let detectorPromise = null;
@@ -27,7 +29,7 @@ export function warmUpDetector() {
       if ("BarcodeDetector" in window) {
         const supported = await window.BarcodeDetector.getSupportedFormats();
         if (supported.includes("ean_13")) {
-          return { detector: new window.BarcodeDetector({ formats: FORMATS }), engine: "네이티브", native: true };
+          return { detector: new window.BarcodeDetector({ formats: FORMATS.filter((f) => supported.includes(f)) }), engine: "네이티브", native: true };
         }
       }
     } catch { /* 네이티브 미지원 → WASM */ }
@@ -177,6 +179,12 @@ export class Scanner {
       const results = await this.detector.detect(src);
       this.frames++;
       for (const r of results) {
+        const qm = QR_RE.exec(r.rawValue || "");
+        if (qm) {
+          this.running = false;
+          this.onDetect({ qr: qm[1], raw: r.rawValue, ms: performance.now() - this.startedAt, frames: this.frames, engine: this.engine });
+          return;
+        }
         const isbn = toIsbn13(r.rawValue);
         if (isbn) {
           this.running = false;

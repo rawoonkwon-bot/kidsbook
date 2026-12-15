@@ -608,9 +608,10 @@
       <h2 class="page-title">바나나책방 서랍</h2>
       <p class="muted lists-sub">다음에 읽을 책을 여기서 골라 보세요</p>
       <!-- v379: 공부 도구(연산)를 맨 위로 — 추천 목록이 늘어도 밑으로 밀리지 않게 -->
-      <h3 class="lp-h">공부 도구</h3>
+      <h3 class="lp-h">바나나프린트</h3>
       <div class="lp-list">
         <button type="button" class="lp-row" id="wsOpen" data-ver="367"><span class="lp-bd" aria-hidden="true"><svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#D9825B"/><text x="15" y="18.2" text-anchor="middle" font-size="9" font-weight="800" fill="#fff" font-family="sans-serif">123</text></svg></span><span class="lp-tx"><b>연산 학습지 뽑기 <span class="new-pill lp-dot" hidden aria-label="새로 바뀜">N</span></b><small>초1~고등 문제지 인쇄 · QR로 정답 확인</small></span><span class="lp-go" aria-hidden="true">›</span></button>
+        <button type="button" class="lp-row" id="qrOpen" data-ver="1"><span class="lp-bd" aria-hidden="true"><svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#3E6B8A"/><g fill="#fff"><path d="M8 8h6v6H8zM16 8h6v6h-6zM8 16h6v6H8z" fill="none" stroke="#fff" stroke-width="1.6"/><rect x="10.2" y="10.2" width="1.6" height="1.6"/><rect x="18.2" y="10.2" width="1.6" height="1.6"/><rect x="10.2" y="18.2" width="1.6" height="1.6"/><rect x="16.5" y="16.5" width="2" height="2"/><rect x="19.8" y="19.8" width="2" height="2"/><rect x="19.8" y="16.5" width="2" height="2"/></g></svg></span><span class="lp-tx"><b>QR 프린트 <span class="new-pill lp-dot" hidden aria-label="새로 바뀜">N</span></b><small>바코드가 없는 책 QR로 찍어요</small></span><span class="lp-go" aria-hidden="true">›</span></button>
       </div>
       <!-- 나중에: 회원들이 많이 읽은 책 (레벨별 베스트 · 주제별 베스트) -->
       <h3 class="lp-h">추천 목록</h3>
@@ -729,6 +730,18 @@
       <button type="button" class="btn dark" id="wsGo">문제지 만들기</button>
     </div>
   </dialog>
+  <!-- v461: QR 프린트 (ORT 스티커) -->
+  <dialog id="qrPage" class="page">
+    <div class="page-in ws-prev-in">
+      <div class="page-top no-print"><button type="button" class="x-btn" id="qrClose" aria-label="닫기">✕</button><span class="ws-pbtns"><button type="button" class="pill-btn ws-print" id="qrPrint">인쇄 · PDF</button></span></div>
+      <h2 class="page-title no-print">QR 프린트</h2>
+      <p class="ws-tip no-print">바코드가 없는 옥스퍼드 리딩 트리(ORT) 책에 붙여요. 책 찍기로 QR을 비추면 제목을 적지 않아도 그 책이 바로 나와요. 휴대폰 카메라로 찍어도 돼요.</p>
+      <div class="qr-sts no-print" id="qrStages" role="radiogroup" aria-label="단계"></div>
+      <p class="ws-tip no-print" id="qrInfo"></p>
+      <div id="qrSheets"></div>
+    </div>
+  </dialog>
+
   <dialog id="wsPrev" class="page">
     <div class="page-in ws-prev-in">
       <div class="page-top no-print"><button type="button" class="x-btn" id="wsPrevClose" aria-label="닫기">✕</button><span class="ws-pbtns"><button type="button" class="pill-btn" id="wsRe">🔄 다른 문제</button><button type="button" class="pill-btn ws-print" id="wsPrint">인쇄 · PDF</button></span></div>

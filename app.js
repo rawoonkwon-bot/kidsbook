@@ -3285,7 +3285,7 @@ function openEntry(cat, entry = null, total = false) {
   $("eWhatWrap").hidden = !c.what; $("eWhatLabel").textContent = c.what || ""; $("eWhat").placeholder = c.whatPh || ""; $("eWhat").value = "";
   $("eAmountWrap").hidden = !c.amount; $("eAmountLabel").textContent = (c.amount || "").replace("몇 분", "얼마나"); $("eUnit").textContent = c.unit || ""; $("eAmount").value = ""; $("eHour").value = "";
   if (entryTotal) { $("eWhatWrap").hidden = true; $("eAmountWrap").hidden = false; $("eAmountLabel").textContent = `오늘 ${c.name}을 모두 얼마나 ${c.book ? "읽었나요" : "들었나요"}?`; }
-  $("eTextWrap").hidden = false; $("eTextLabel").textContent = c.text || "한 줄 메모 (선택)"; $("eText").placeholder = c.textPh || ""; $("eText").value = "";
+  $("eTextWrap").hidden = false; $("eTextLabel").textContent = c.text || "오늘의 메모 (선택)"; $("eText").placeholder = c.textPh || ""; $("eText").value = "";
   $("eText").rows = c.kind === "note" ? 9 : c.text ? 5 : 2;
   eRich.photos().forEach((p) => p.file && URL.revokeObjectURL(p.url));
   const isNote = c.kind === "note";
@@ -3729,7 +3729,7 @@ const scanner = new Scanner({
   onDetect: (info) => {
     beep();
     $("roi").classList.add("hit");
-    setTimeout(() => { closeScanner(); regMode ? openReg(info.isbn) : openSheet(info.isbn, info); }, 120);
+    setTimeout(() => { closeScanner(); if (info.qr) { regMode = false; openQrBook(info.qr); return; } regMode ? openReg(info.isbn) : openSheet(info.isbn, info); }, 120);
   },
 });
 async function openScanner() {
@@ -3739,7 +3739,7 @@ async function openScanner() {
   $("engine").textContent = "카메라 준비 중…";
   try {
     await scanner.start();
-    $("engine").textContent = `인식 엔진: ${scanner.engine} · EAN-13 전용`;
+    $("engine").textContent = `인식 엔진: ${scanner.engine} · 책 바코드 · 바나나 QR`;
     $("torchBtn").hidden = !scanner.caps?.torch;
     if (scanner.caps?.zoom) {
       const z = scanner.caps.zoom;
@@ -7887,6 +7887,54 @@ async function openWs() {
   $("wsPage").showModal();
 }
 $("wsOpen").addEventListener("click", openWs);
+// ---------- v461: QR 프린트 — 바코드 없는 책(ORT)에 붙일 QR 스티커 ----------
+// QR 안에는 https://www.bananabookcode.com/?qr=O2-06 처럼 책 번호만 들어가요. 앱 스캐너·폰 카메라 둘 다 돼요.
+let ortList = null, qrStage = "1";
+const QR_N = 50; // A4 한 장 5×10칸
+const QR_ST = ["1", "1+", "2", "3", "4", "5", "6", "7", "8", "9", "10+", "11+", "12+"];
+const qrStLabel = (st) => (st === "10+" || st === "11+" || st === "12+" ? `${st.slice(0, 2)}단계` : `${st}단계`);
+async function ortLoad() { ortList ||= (await import("./ortqr.js")).ORT; return ortList; }
+const ortTkey = (t) => String(t || "").toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, "").replace(/[^0-9a-z가-힣]/g, ""); // 서버 rx_tkey와 같게
+async function openQrBook(code) {
+  let b;
+  try { b = (await ortLoad()).find((x) => x[0] === code); } catch { toast("인터넷을 확인해 주세요"); return; }
+  if (!b) { toast("모르는 QR이에요. 바나나북코드에서 뽑은 QR인지 확인해 주세요", 3200); return; }
+  const [, st, short, full, series, isbn, cover] = b;
+  if (!AUTH.user || PEEK) { toast(`ORT ${st} · ${short} — 로그인하면 바로 기록할 수 있어요`, 3200); return; }
+  // 이미 기록한 책이면 그 기록을 열어요 (바코드 번호 · 같은 이름(잠수네에서 가져온 기록 포함) · 단계)
+  const tk = ortTkey(full), stRe = new RegExp(`stage\\s*${st.replace("+", "\\+")}(?![0-9])`, "i");
+  const r = (isbn && records.find((x) => x.isbn === isbn)) || records.find((x) => ortTkey(x.title) === tk && (!x.series || stRe.test(x.series)));
+  if (r) { r.done ? startReread(r, true) : openRecord({ existing: r, pick: true }); return; }
+  openRecord({ isbn: isbn || null, book: { title: full, series, authors: ["Roderick Hunt"], publisher: "Oxford University Press", cover: cover || "" }, pick: true });
+}
+async function openQrPage() {
+  try { await ortLoad(); } catch { toast("QR 프린트를 불러오지 못했어요. 인터넷을 확인해 주세요."); return; }
+  $("qrStages").innerHTML = QR_ST.map((st) => `<button type="button" role="radio" data-st="${st}" aria-checked="${st === qrStage}">${qrStLabel(st)}</button>`).join("");
+  $("qrPage").showModal();
+  paintQr();
+}
+let qrSeq = 0;
+async function paintQr() {
+  const my = ++qrSeq, books = ortList.filter((b) => b[1] === qrStage);
+  [...$("qrStages").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.st === qrStage)));
+  $("qrInfo").textContent = `ORT ${qrStLabel(qrStage)} ${books.length}권 · A4 ${Math.ceil(books.length / QR_N)}장`;
+  $("qrSheets").innerHTML = `<p class="muted">QR 만드는 중…</p>`;
+  const svgs = await Promise.all(books.map((b) => WSM_QR(`https://www.bananabookcode.com/?qr=${b[0]}`)));
+  if (my !== qrSeq) return;
+  const pages = [];
+  for (let i = 0; i < books.length; i += QR_N) pages.push(books.slice(i, i + QR_N).map((b, j) => `<div class="qr-cell">${svgs[i + j]}<b>${esc(b[2])}</b><small>ORT ${esc(b[1])}</small></div>`).join(""));
+  $("qrSheets").innerHTML = pages.map((p) => `<div class="ws-sc"><div class="qr-page">${p}</div></div>`).join("");
+  $("qrSheets").style.setProperty("--s", String(Math.min(1, ($("qrSheets").clientWidth || 360) / 794)));
+}
+async function WSM_QR(text) { await wsLoad(); return WSM.qrSvg(text); }
+$("qrOpen").addEventListener("click", openQrPage);
+$("qrClose").addEventListener("click", () => $("qrPage").close());
+$("qrStages").addEventListener("click", (e) => { const b = e.target.closest("[data-st]"); if (!b || b.dataset.st === qrStage) return; qrStage = b.dataset.st; paintQr(); });
+$("qrPrint").addEventListener("click", () => { document.body.classList.add("printing-qr"); window.print(); });
+$("qrPage").addEventListener("close", () => document.body.classList.remove("printing-qr"));
+addEventListener("afterprint", () => document.body.classList.remove("printing-qr"));
+// 폰 기본 카메라로 찍어서 들어온 경우 (?qr=O2-06)
+{ const qc = PARAMS.get("qr"); if (qc) { history.replaceState(null, "", location.pathname + location.hash); setTimeout(() => openQrBook(qc), 700); } }
 $("wsClose").addEventListener("click", () => $("wsPage").close());
 $("wsGrades").addEventListener("click", (e) => {
   const l = e.target.closest("[data-lv]");
@@ -10450,7 +10498,7 @@ $("nslBody").addEventListener("click", async (e) => {
   paintRates("", t);
 });
 // v287: 책 고르기 안에서 어떤 목록을 눌렀는지 (관리 화면 통계용)
-const PICK_IDS = { nslOpen: "nsl", tbOpen: "tb", snuOpen: "snu", ctCard: "ct", usOpen: "us", osOpen: "os", wsOpen: "ws" };
+const PICK_IDS = { nslOpen: "nsl", tbOpen: "tb", snuOpen: "snu", ctCard: "ct", usOpen: "us", osOpen: "os", wsOpen: "ws", qrOpen: "qr" };
 $("listsPage").addEventListener("click", (e) => { const b = e.target.closest("[id]"); const k = b && PICK_IDS[b.id]; if (k) sync.pickLogAdd(k); }, true);
 $("listsClose").addEventListener("click", () => $("listsPage").close());
 // 책 페이지: 책 소개 아래 🕰 시대 배경 (v262) — 고전 시간여행 책이면 그 책만의 시대 설명 + 쌍둥이 책(한글↔영어),
@@ -10738,7 +10786,7 @@ document.addEventListener("click", (e) => {
 // ---------- v328: 책 기록에 한 줄 메모 · 사진 (한줄평과 따로, 그날 기록에 붙음) · 표지 사진 ----------
 var RM = { files: [], cover: null, auto: null };
 const RM_MAX = 5;
-$("focusRow").insertAdjacentHTML("afterend", `<div class="field" id="rmWrap"><span>한 줄 메모 (선택)</span>
+$("focusRow").insertAdjacentHTML("afterend", `<div class="field" id="rmWrap"><span>오늘의 메모 (선택)</span>
   <textarea id="rMemo" class="rm-ta" maxlength="300" rows="2" placeholder="오늘 읽으며 든 생각, 아이가 한 말을 짧게"></textarea>
   <div class="rm-ph" id="rmPh"></div>
   <small class="rm-hint">표지가 없는 책은 첫 사진이 표지 자리에 작게 들어가요</small>
@@ -10831,7 +10879,7 @@ const vsMemo = (s) => (s.memo || s.photos?.length ? `<div class="vs-memo">${s.me
 var VS = { r: null, s: null, items: [] };
 document.body.insertAdjacentHTML("beforeend", `<dialog id="vsEdit" class="vs-edit"><form method="dialog">
   <h3 id="vsEditT"></h3>
-  <label class="field"><span>한 줄 메모 (선택)</span><textarea id="vsMemoIn" class="rm-ta" maxlength="300" rows="3" placeholder="그날 읽으며 든 생각, 아이가 한 말을 짧게"></textarea></label>
+  <label class="field"><span>오늘의 메모 (선택)</span><textarea id="vsMemoIn" class="rm-ta" maxlength="300" rows="3" placeholder="그날 읽으며 든 생각, 아이가 한 말을 짧게"></textarea></label>
   <div class="rm-ph" id="vsPh"></div><input type="file" id="vsIn" accept="image/*" multiple hidden>
   <div class="vs-btns"><button type="button" class="btn ghost" id="vsCancel">취소</button><button type="button" class="btn dark" id="vsSave">저장</button></div>
 </form></dialog>`);
