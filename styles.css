@@ -4622,3 +4622,5 @@ dialog.td-dlg { overflow: hidden; }
 #rpKids { margin: -4px 0 10px; }
 /* v449: 스탬프 알림 단추 */
 .toast .tst-go { margin-left: 8px; padding: 4px 10px; border: 0; border-radius: 999px; background: #F5D76E; color: #1E2420; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+/* v453: 유튜브에서 찾기 단추 */
+.yt-find { display: block; width: 100%; margin: 6px 0; padding: 10px 12px; border: 1px solid #F0C9C9; border-radius: 12px; background: #FFF6F6; color: #B3261E; font: inherit; font-size: 14px; font-weight: 700; text-align: left; cursor: pointer; }

@@ -3793,6 +3793,7 @@ async function tSearch() {
         ${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="" loading="lazy">` : `<span class="noimg"></span>`}
         <span><b>${esc(b.title)}</b><small>${esc(media ? [b.kind, b.year, b.original !== b.title && b.original].filter(Boolean).join(" · ") : [(b.authors || []).join(", "), b.publisher, b.pages && `${b.pages}쪽`].filter(Boolean).join(" · "))}</small></span></button>`).join("")
       : `<small>찾지 못했어요. 아래 버튼으로 ${tMode === "book" ? "제목만 적어 기록할" : "이름을 그대로 적을"} 수 있어요.</small>`;
+    if (media && q.length >= 2) $("tFound").insertAdjacentHTML(list.length ? "beforeend" : "afterbegin", `<button type="button" class="yt-find" data-ytq="${esc(q)}">▶ 유튜브에서 「${esc(q)}」 찾기</button>`); // v453
   } catch { if (my === tSeq) $("tFound").innerHTML = `<small>찾지 못했어요. 인터넷 연결을 확인해 주세요.</small>`; }
 }
 $("tIn").addEventListener("input", () => {
@@ -3814,6 +3815,7 @@ $("tMine").addEventListener("click", (e) => {
   r.done ? startReread(r) : openRecord({ existing: r });
 });
 $("tFound").addEventListener("click", (e) => {
+  const yq = e.target.closest("[data-ytq]"); if (yq) { ytSearch(yq.dataset.ytq, ++tSeq); return; } // v453
   const t = e.target.closest("[data-f]"); if (!t) return;
   const b = tFoundList[Number(t.dataset.f)]; if (!b) return;
   if (tMode !== "book") { if (b.yt) ytRemember(b); $("titleDialog").close("pick"); tPick?.(b.yt ? { title: b.what, cover: b.cover } : b); return; }
@@ -9979,6 +9981,25 @@ async function ytLookup(q, my) {
     $("tFound").innerHTML = `<small>유튜브 · 눌러서 골라요</small><button type="button" class="find-item yt" data-f="0">
         ${d.cover ? `<img ${cvAttr(d.cover, d.isbn)} alt="" loading="lazy">` : `<span class="noimg"></span>`}
         <span><b>${esc(d.kind === "channel" ? d.channel : d.title)}</b><small>유튜브${d.kind === "channel" ? " 채널" : d.channel ? ` · ${esc(d.channel)}` : ""}</small></span></button>`;
+  } catch { if (my === tSeq) $("tFound").innerHTML = `<small>찾지 못했어요. 인터넷 연결을 확인해 주세요.</small>`; }
+}
+
+// v453: 이름으로 유튜브 찾기 — 누를 때만 (하루 검색 한도가 있어서)
+async function ytSearch(q, my) {
+  $("tFound").innerHTML = `<small>유튜브에서 찾는 중…</small>`;
+  try {
+    const r = await fetch(`/api/ytsearch?q=${encodeURIComponent(q)}`);
+    const d = r.ok ? await r.json() : { results: [] };
+    if (my !== tSeq) return;
+    const list = d.results || [];
+    if (!list.length) {
+      $("tFound").innerHTML = `<small>${d.error === "quota" ? "오늘은 유튜브 검색을 다 썼어요. 내일 다시 찾거나, 유튜브 앱에서 [공유 → 링크 복사]한 주소를 붙여 넣어 주세요." : d.error === "no key" ? "유튜브 검색을 준비하고 있어요. 지금은 유튜브 주소를 붙여 넣어 주세요." : "유튜브에서 찾지 못했어요. 유튜브 주소를 붙여 넣거나 아래 버튼으로 이름을 적어 주세요."}</small>`;
+      return;
+    }
+    tFoundList = list.map((v) => ({ yt: true, what: v.channel ? `${v.channel} · ${v.title}` : v.title, title: v.title, channel: v.channel, cover: v.cover || "" }));
+    $("tFound").innerHTML = `<small>유튜브 · 눌러서 골라요</small>` + list.map((v, i) => `<button type="button" class="find-item yt" data-f="${i}">
+        ${v.cover ? `<img src="${esc(v.cover)}" alt="" loading="lazy">` : `<span class="noimg"></span>`}
+        <span><b>${esc(v.title)}</b><small>유튜브${v.channel ? ` · ${esc(v.channel)}` : ""}</small></span></button>`).join("");
   } catch { if (my === tSeq) $("tFound").innerHTML = `<small>찾지 못했어요. 인터넷 연결을 확인해 주세요.</small>`; }
 }
 
