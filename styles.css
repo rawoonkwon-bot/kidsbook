@@ -4535,3 +4535,6 @@ dialog.td-dlg { overflow: hidden; }
 .tm-kid:disabled { opacity: 1; background: #F1EEE6; border: 1px solid #E5E1D6; color: #A5A39A; }
 .tm-kid:disabled b, .tm-kid:disabled small { color: #A5A39A; }
 .tm-kid:disabled em { background: none; color: #A5A39A; }
+
+/* v442: 팀방 보드 "대문글이 아직 없어요 · ○○님 차례" 한 줄로 */
+.tb-miss p { margin: 0; }
