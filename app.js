@@ -10181,7 +10181,7 @@ $("ctClose").addEventListener("click", () => $("ctPage").close());
 $("ctCard").addEventListener("click", () => openCt());
 // 추천 도서 목록 모음 (v242)
 // v318: 바나나 사랑방 (엄마 선생님 코너 · 함께 미션) — 아직 준비 중이라 안내 후 게시판으로
-$("sarWrap").addEventListener("click", async (e) => {
+const sarClick = async (e) => {
   const b = e.target.closest(".sar-row"); if (!b) return;
   // v322: 코너별로 누른 기록 (관리 화면 통계용) — 글방쪽지는 페이지를 떠나니 잠깐 기다렸다가 이동 · v356: 코너는 서버 목록에서
   if (b.dataset.sar !== "mission") { const p = sync.pickLogAdd("sar_" + b.dataset.sar); if (b.dataset.sar === "gb") await Promise.race([p, new Promise((r) => setTimeout(r, 700))]); }
@@ -10189,7 +10189,9 @@ $("sarWrap").addEventListener("click", async (e) => {
   if (b.dataset.sar === "news") { go("board"); openPost("01ed4f19-726d-42d3-8da8-e77c4e2aecfd"); return; } // v319: 의견 묻는 글로 바로
   if (b.dataset.sar === "gb") { location.href = "/gb.html"; return; } // v320: 글방쪽지 안내 화면
   toast("곧 열려요! 조금만 기다려 주세요 🙂", 3000);
-});
+};
+$("sarWrap").addEventListener("click", sarClick);
+$("sarTeam").addEventListener("click", sarClick); // v456
 // v349: 서랍 빨간 점 — 서랍 안 목록(단추 id) 모음이 마지막으로 열어 본 때와 다르면 켜고, 열면 그 사람에게는 꺼져요
 const LISTS_KEY = "kbc:listsSeen";
 // v368: 줄에 data-ver가 있으면 그 판까지 셈 → 판이 바뀌면 서랍 빨간 점이 다시 켜짐
@@ -10609,12 +10611,15 @@ const sarList = () => sync.cornersAll().filter((x) => !x.hidden || sync.amAdmin(
 function paintSarRows() {
   const box = document.querySelector("#sarWrap .sar-rows"); if (!box) return;
   const ap = $("sarApply"); if (ap) ap.hidden = !AUTH.user || PEEK || AUTH.offline; // v398: 코너 신청서
-  const ms = box.querySelector('[data-sar="mission"]');
-  box.querySelectorAll(".sar-row:not([data-sar=\"mission\"])").forEach((r) => r.remove());
+  // v456: 사랑방 = 신문 · 글방쪽지 / 그 밖의 코너(팀방 · 모임)는 아래 「바나나 팀방」 상자로
+  const tbx = $("sarTeamRows"), ms = null;
+  document.querySelectorAll("#sarWrap .sar-row[data-sar], #sarTeam .sar-row[data-sar]").forEach((r) => r.remove());
   for (const x of sarList()) {
     const rec = !x.hidden && x.key !== "gb" && x.key !== "news" && /^https:\/\//.test(x.link || "") && x.note; // v395: 신청 받는 새 코너는 다른 코너 새 글처럼 분홍 줄 + NEW
-    box.insertBefore(Object.assign(document.createElement("div"), { innerHTML: `<button type="button" class="sar-row${x.hidden ? " is-prep" : rec ? " is-new" : ""}" data-sar="${esc(x.key)}"><span class="sar-ic${x.icon === "heart" ? " is-heart" : ""}" aria-hidden="true">${x.key === "gb" ? GB_LOGO : icHtml(x.icon)}</span><span class="sar-t">${esc(x.name)}</span><span class="sar-soon">${x.hidden ? "준비 중 · 회원에겐 안 보여요" : rec ? `NEW · ${esc(x.note)}` : esc(x.note || "")}</span></button>` }).firstChild, ms);
+    const main = x.key === "news" || x.key === "gb";
+    (main ? box : tbx).insertBefore(Object.assign(document.createElement("div"), { innerHTML: `<button type="button" class="sar-row${x.hidden ? " is-prep" : rec ? " is-new" : ""}" data-sar="${esc(x.key)}"><span class="sar-ic${x.icon === "heart" ? " is-heart" : ""}" aria-hidden="true">${x.key === "gb" ? GB_LOGO : icHtml(x.icon)}</span><span class="sar-t">${esc(x.name)}</span><span class="sar-soon">${x.hidden ? "준비 중 · 회원에겐 안 보여요" : rec ? `NEW · ${esc(x.note)}` : esc(x.note || "")}</span></button>` }).firstChild, main ? ms : null);
   }
+  { const tw = $("sarTeam"); if (tw) tw.hidden = !tbx?.children.length && (!ap || ap.hidden); } // v456
 }
 paintSarRows();
 addEventListener("kbc:corners", () => { paintSarRows(); if (sarLat) sarDots(true); if ($("adminPage")?.open) paintAdmCnMng(); });
@@ -10632,12 +10637,13 @@ async function sarDots(cached = false) {
       row.querySelector(".sar-ic")?.classList.toggle("has-dot", t > seen || Date.now() - t < CN_DOT_KEEP); // v341: 새 글은 3일 동안 점 유지
       const fresh = Date.now() - t < CN_DOT_KEEP; row.classList.toggle("is-new", fresh); // v344: 새 글 3일 동안 줄을 분홍으로 + 새 글 제목
       const s = row.querySelector(".sar-soon"); if (s) s.textContent = fresh ? `NEW · ${l[0].title}` : `새 글 · ${new Date(t).getMonth() + 1}월 ${new Date(t).getDate()}일`;
-      const ni = cn === "news" ? lat.newsIssue : null; // v352: 오늘 어린이판이 나왔으면 「오늘의 신문 제N호」 (보라 글씨) · 우리 아이가 다 읽으면 「읽음 ✓」
+      const col = cn === "news" && l[0] && !l[0].nw && fresh && t > seen; // v456: 신문 코너에 칼럼(호가 아닌 글)이 새로 올라오면 안 열어 본 집에는 그게 먼저
+      const ni = cn === "news" && !col ? lat.newsIssue : null; // v352: 오늘 어린이판이 나왔으면 「오늘의 신문 제N호」 (보라 글씨) · 우리 아이가 다 읽으면 「읽음 ✓」
       row.classList.toggle("nw-today", !!(ni && ni.nw?.day === localDay()));
       if (ni && ni.nw?.day === localDay() && s) {
         const done = nwKids().length && nwKids().every((k) => nwStamp(ni.id, k.id));
-        s.textContent = done ? `제${ni.nw.no || ""}호 읽음 ✓` : `오늘의 신문 제${ni.nw.no || ""}호`;
-        row.classList.toggle("nw-done", !!done); row.classList.remove("is-new");
+        s.textContent = done ? `제${ni.nw.no || ""}호 읽음 ✓` : `NEW · 오늘의 신문 제${ni.nw.no || ""}호`; // v456: 안 읽었으면 다른 코너 새 글처럼 NEW
+        row.classList.toggle("nw-done", !!done); row.classList.toggle("is-new", !done); if (!done) row.classList.remove("nw-today");
         row.querySelector(".sar-ic")?.classList.toggle("has-dot", !done);
         sync.newsReadCounts([ni.id]).then((c) => { const n = c[ni.id] || 0; const tt = row.querySelector(".sar-t"); if (tt && n) tt.innerHTML = `신문 읽어주는 엄마<small>오늘 ${n}집 같이 읽었어요</small>`; }).catch(() => {});
       }
