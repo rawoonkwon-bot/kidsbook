@@ -4538,3 +4538,52 @@ dialog.td-dlg { overflow: hidden; }
 
 /* v442: 팀방 보드 "대문글이 아직 없어요 · ○○님 차례" 한 줄로 */
 .tb-miss p { margin: 0; }
+
+/* v443: 팀방 대문글 순서 미리 보기 안내 */
+.tb-early { font-size: 12px; margin: 0 0 6px; }
+
+/* v443: 관리자 화면 — 모든 칸을 같은 카드로, 작게 · 촘촘하게 */
+#adminPage .adm-sub { margin: -6px 0 8px; font-size: 12px; }
+#adminPage .adm-c { display: block; background: var(--card, #FBFAF6); border-radius: 14px; box-shadow: var(--raise-s); padding: 10px 12px; margin: 0 0 8px; }
+#adminPage .adm-c > .adm-h, #adminPage .adm-c > summary.adm-h { margin: 0; font-size: 15px; gap: 6px; }
+#adminPage .adm-c > .adm-h small { font-size: 11.5px; font-weight: 600; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#adminPage .adm-fold.adm-c > summary .af-go { flex: none; font-size: 12px; }
+#adminPage .adm-fold.adm-c[open] > summary { margin-bottom: 8px; }
+#adminPage .adm-c > .adm-h + * { margin-top: 8px; }
+#adminPage .adm-tiles { gap: 6px; margin: 8px 0 0; }
+#adminPage .adm-tiles div, #adminPage .act-tiles div { background: #fff; box-shadow: none; border-radius: 10px; padding: 6px 4px; }
+#adminPage .adm-tiles b, #adminPage .act-tiles b { font-size: 18px; line-height: 1.2; }
+#adminPage .adm-tiles small, #adminPage .act-tiles small { font-size: 11px; }
+#adminPage .adm-act { margin: 8px 0 0; }
+#adminPage .adm-act .act-h { margin: 0 0 6px; }
+#adminPage .adm-act .act-h b { font-size: 13px; }
+#adminPage .act-tiles { gap: 6px; }
+#adminPage .adm-c .adm-ws, #adminPage .adm-c .adm-menu { background: transparent; box-shadow: none; padding: 0; }
+#adminPage .adm-c .adm-isbn { background: #fff; box-shadow: none; border-radius: 10px; padding: 7px 10px; font-size: 13px; }
+#adminPage .adm-c .adm-todo > * { margin: 6px 0 0; }
+#adminPage .adm-c .adm-reg { background: #fff; box-shadow: none; padding: 9px 10px; margin: 0 0 6px; }
+#adminPage .adm-c .adm-reg .ico { width: 32px; height: 32px; padding: 7px; }
+#adminPage .adm-c .adm-reg b { font-size: 14px; }
+#adminPage .adm-bad { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 999px; background: #E24B4A; color: #fff; font-size: 11px; font-weight: 800; text-align: center; line-height: 18px; }
+#adminPage .ca-done { margin-top: 6px; }
+#adminPage .ca-done > summary { cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--forest); padding: 2px 0; }
+#adminPage .ca-done[open] > summary { margin-bottom: 6px; }
+
+/* v443: 잠수네 가져올 기간 · 가져온 기록 지우기 */
+.suju-span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; font-size: 13px; }
+.suju-span > span { color: var(--muted); font-weight: 700; margin-right: 2px; }
+.suju-span button { border: 1.5px solid #D8D3C6; background: #fff; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.suju-span button[aria-pressed="true"] { border-color: var(--forest, #2F5D3A); background: #E3EEE0; color: var(--forest, #2F5D3A); font-weight: 800; }
+#jamDelDialog { max-width: 420px; width: calc(100% - 32px); border: 0; border-radius: 18px; padding: 0; }
+.jd-in { padding: 18px 16px 14px; }
+.jd-in h3 { margin: 0 0 6px; font-size: 18px; }
+.jd-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px dashed var(--line, #E5E1D6); }
+.jd-row b { font-size: 15px; }
+.jd-row small { flex: 1; min-width: 0; color: var(--muted); font-size: 12px; }
+.jd-del { flex: none; border: 1px solid #E2A6A6; color: #A32D2D; background: #FFF5F5; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.jd-del.arm { background: #A32D2D; color: #fff; border-color: #A32D2D; }
+#adminPage .page-in { gap: 0; }
+#adminPage .page-title { margin-bottom: 4px; }
+#adminPage .adm-c > summary.adm-h { font-weight: 700; color: var(--forest-d); }
+#adminPage .adm-c p.muted { margin: 6px 0 0; font-size: 13px; }
+#adminPage .adm-c > summary.adm-h small { font-size: 11.5px; font-weight: 600; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

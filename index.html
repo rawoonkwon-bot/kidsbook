@@ -1091,6 +1091,7 @@
         <button type="button" class="set-row" id="setSuju"><span class="si" data-ico="upload"></span><span class="st"><b>잠수네 책벌레 가져오기 (엑셀·PDF)</b><small>잠수네 엑셀(.xlsx·.xls)이나 PDF 파일의 책 기록을 아이 기록으로 옮겨요</small></span><span>›</span></button>
         <button type="button" class="set-row" id="setGb"><span class="si" data-ico="book"></span><span class="st"><b>글방 연결</b><small>글방 선생님 코드로 아이 연결 · 선생님은 내 글방 보기</small></span><span>›</span></button>
         <button type="button" class="set-row" id="setJin"><span class="si" data-ico="upload"></span><span class="st"><b>잠수네 진행글 가져오기</b><small>영어교실·수학교실 진행글 PDF를 내 블로그 글로 옮겨요</small></span><span>›</span></button>
+        <button type="button" class="set-row" id="setJamDel"><span class="si" data-ico="trash"></span><span class="st"><b>가져온 잠수네 기록 지우기</b><small>아이마다 · 바코드로 찍은 기록은 그대로</small></span><span>›</span></button>
       </details>
       <details class="set-box set-fold"><summary class="set-row"><span class="si" data-ico="download"></span><span class="st"><b>내 기록 내려받기 · 올리기</b><small>엑셀 · 한 달치 PDF · 모두 내려받기 · 파일로 복원</small></span><span class="sf-go">›</span></summary>
         <button type="button" class="set-row" id="setAny"><span class="si" data-ico="upload"></span><span class="st"><b>다른 앱·엑셀 기록 가져오기</b><small>개인 엑셀(.xlsx)·CSV의 책 기록을 아이 기록으로 옮겨요</small></span><span>›</span></button>
@@ -1129,6 +1130,16 @@
   </dialog>
 
   <!-- 잠수네 엑셀 가져오기 -->
+  <!-- v443: 가져온 잠수네 기록 지우기 -->
+  <dialog id="jamDelDialog">
+    <form method="dialog" class="jd-in">
+      <h3>가져온 잠수네 기록 지우기</h3>
+      <p class="k-help">잠수네 엑셀·PDF에서 가져온 기록만 지워요. 바코드로 찍은 기록·직접 적은 기록은 그대로 남아요.</p>
+      <div id="jamDelList"></div>
+      <p class="k-help">지운 기록은 7일 동안 관리자에게 말씀하시면 되살릴 수 있어요. 잠수네 엑셀을 다시 올려도 돼요.</p>
+      <div class="row"><button class="btn ghost" value="cancel">닫기</button></div>
+    </form>
+  </dialog>
   <dialog id="sujuDialog">
     <form method="dialog" class="sheet">
       <h3>잠수네 책벌레 가져오기 (엑셀·PDF)</h3>
@@ -1153,6 +1164,7 @@
       <input type="file" id="sujuFile" accept=".xlsx,.xls,.pdf,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
       <p class="k-help" id="sujuFileName"></p>
       <label class="k-help">아이<select id="sujuKid"></select></label>
+      <div class="suju-span" id="sujuSpan" role="group" aria-label="가져올 기간"><span>가져올 기간</span><button type="button" data-span="0" aria-pressed="true">전체</button><button type="button" data-span="12" aria-pressed="false">최근 1년</button><button type="button" data-span="6" aria-pressed="false">최근 6개월</button></div>
       <p class="k-help" id="sujuPreview"></p>
       <div class="row">
         <button class="btn ghost" value="cancel">취소</button>
@@ -1759,41 +1771,47 @@
       <div class="page-top"><button type="button" class="x-btn" id="admClose" aria-label="닫기">✕</button></div>
       <h2 class="page-title">👑 회원 관리</h2>
       <p class="muted adm-sub">관리자에게만 보이는 화면이에요</p>
-      <h3 class="adm-h">서버 사용량 <small>Pro 요금제</small></h3>
-      <div class="adm-tiles adm-store" id="admStore"></div>
-      <h3 class="adm-h" id="admFbH">회원이 알려준 것 <small id="admFbSum"></small></h3>
+      <!-- v443: 관리자 화면 — 같은 모양 카드, 팀방 신청을 위로, 나머지는 접어 두기 -->
+      <section class="adm-c"><h3 class="adm-h">서버 사용량 <small>Pro 요금제</small></h3>
+      <div class="adm-tiles adm-store" id="admStore"></div></section>
+      <section class="adm-c"><h3 class="adm-h" id="admCaH">팀방 신청 <small id="admCaSum">회원이 열고 싶은 팀방</small></h3>
+      <div class="adm-ws" id="admCnApps"><p class="muted">불러오는 중…</p></div></section>
+      <section class="adm-c"><h3 class="adm-h" id="admFbH">회원이 알려준 것 <small id="admFbSum"></small></h3>
       <div class="adm-ws" id="admFb"><p class="muted">불러오는 중…</p></div>
       <div class="adm-todo">
         <button type="button" class="adm-rep" id="admRep" hidden></button>
         <div class="adm-arq" id="admArReq" hidden></div>
         <p class="adm-isbn" id="admIsbn" hidden></p>
       </div>
-      <h3 class="adm-h">이번 주 한눈에</h3>
+      </section>
+      <section class="adm-c"><h3 class="adm-h">이번 주 한눈에 <small>회원 수 · 최근 7일 활동</small></h3>
       <div class="adm-tiles" id="admTiles"></div>
-      <div class="adm-act" id="admAct" hidden></div>
-      <details class="adm-fold"><summary class="adm-h">메뉴 사용 <small id="admMenuSum">회원들이 무엇을 눌렀나</small><span class="af-go">펼치기 ›</span></summary>
+      <div class="adm-act" id="admAct" hidden></div></section>
+      <details class="adm-fold adm-c"><summary class="adm-h">메뉴 사용 <small id="admMenuSum">회원들이 무엇을 눌렀나</small><span class="af-go">펼치기 ›</span></summary>
       <div class="adm-ws adm-menu" id="admMenu"></div>
       </details>
-      <details class="adm-fold"><summary class="adm-h">자료 내려받기 <small id="admDlSum">신문 PDF · 첨부 파일</small><span class="af-go">펼치기 ›</span></summary>
+      <details class="adm-fold adm-c"><summary class="adm-h">자료 내려받기 <small id="admDlSum">신문 PDF · 첨부 파일</small><span class="af-go">펼치기 ›</span></summary>
       <div class="adm-ws adm-menu" id="admDl"></div>
       </details>
       <div class="adm-arq adm-ws" id="admWs" hidden></div>
-      <h3 class="adm-h" id="admCaH">팀방 신청 <small id="admCaSum">회원이 열고 싶은 팀방</small></h3>
-      <div class="adm-ws" id="admCnApps"><p class="muted">불러오는 중…</p></div>
-      <h3 class="adm-h">코너 관리 <small>사랑방 코너 만들기 · 고치기</small></h3>
+      <details class="adm-fold adm-c"><summary class="adm-h">코너 관리 <small>사랑방 코너 만들기 · 고치기</small><span class="af-go">펼치기 ›</span></summary>
       <div class="adm-ws adm-cnm" id="admCnMng"></div>
-      <h3 class="adm-h">코너 통계 <small>최근 30일 · 코너에 들어온 회원</small></h3>
+      </details>
+      <details class="adm-fold adm-c"><summary class="adm-h">코너 통계 <small>최근 30일 · 코너에 들어온 회원</small><span class="af-go">펼치기 ›</span></summary>
       <div class="adm-ws adm-corner" id="admCorner"></div>
-      <h3 class="adm-h">회원</h3>
+      </details>
+      <details class="adm-fold adm-c" id="admMemFold"><summary class="adm-h">회원 <small>찾기 · 골라 보기 · 회원마다 글·책장</small><span class="af-go">펼치기 ›</span></summary>
       <div class="adm-arq adm-ws adm-kids" id="admKids" hidden></div>
       <input id="admQ" class="sub-input" type="search" placeholder="별명이나 이메일로 찾기" autocomplete="off" />
       <div class="act-f" id="admFilt" role="group" aria-label="골라 보기"></div>
       <div class="adm-sort" id="admSort"><button type="button" data-s="act" aria-pressed="true">최근 활동순</button><button type="button" data-s="busy" aria-pressed="false">이번 주 활발한 순</button><button type="button" data-s="joined" aria-pressed="false">가입순</button><button type="button" data-s="books" aria-pressed="false">책 많은 순</button></div>
       <ul class="adm-list" id="admList"></ul>
       <div class="adm-pager" id="admPager"></div>
-      <h3 class="adm-h">관리 도구</h3>
+      </details>
+      <details class="adm-fold adm-c"><summary class="adm-h">관리 도구 <small>책 등록 모드 · 전체 백업</small><span class="af-go">펼치기 ›</span></summary>
       <button type="button" class="adm-reg" id="admReg"><span data-ico="barcode"></span><span><b>책 등록 모드</b><small>도서관에서 바코드를 찍어 함께 쓰는 책 목록에 넣어요 (내 책장엔 안 남아요)</small></span></button>
       <button type="button" class="adm-reg" id="admBackup"><span data-ico="download"></span><span><b>전체 백업 내려받기</b><small>모든 회원 기록을 파일 하나로 받아요 (비밀 기록 포함 · 컴퓨터에만 보관하세요)</small></span></button>
+      </details>
     </div>
   </dialog>
   <dialog id="admRepPage" class="page">

@@ -1815,3 +1815,11 @@ export async function seriesBooks(series) {
   if (error) throw error;
   return Array.isArray(data) ? data : [];
 }
+// v443: 가져온 잠수네 기록 지우기 직전 — 서버에 7일 백업 + 영어책 단계 분석 한 번 (로그인한 회원만)
+export async function jamWipePrep(kid, n) {
+  if (!user) return null;
+  const c = await client();
+  const { data, error } = await c.rpc("jam_wipe_prep", { p_kid: kid, p_n: n });
+  if (error) throw error;
+  return data;
+}

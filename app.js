@@ -3,6 +3,7 @@ import { lookupBook, lookupQuick } from "./lookup.js";
 import { toIsbn13 } from "./isbn.js";
 import { readSujuNetRows, buildSujuNetRecords } from "./sujunet.js";
 import * as sync from "./sync.js";
+import { jamItem } from "./jam.js"; // v443: 가져온 잠수네 기록 알아보기
 import { ico, toIcon, ICON_EMOJI, PICK } from "./icons.js";
 import { faceSvg, validFace, FACE_COLORS, FACE_COUNT } from "./faces.js";
 import { makeRich, makeRichCE, richHtml, plainText, folioHtml, linkHtml, MARK } from "./rich.js";
@@ -4802,6 +4803,7 @@ function sujuWhy(p) {
   const parts = [have && `이미 가져온 기록 ${have.toLocaleString()}줄은 건너뛰어요`, noDay && `읽은 날짜가 없는 ${noDay.toLocaleString()}줄은 빼요`, p.merged && `같은 날 같은 책 ${p.merged.toLocaleString()}줄은 읽은 횟수로 더해요`].filter(Boolean);
   return parts.length ? `<br><small>${parts.join(" · ")}</small>` : "";
 }
+let sujuSpan = 0; // v443: 0 = 전체, 12 = 최근 1년, 6 = 최근 6개월
 const SUJU_MAX = 20000; // v370: 잠수네 기록 상한 (한 계정 모든 아이 합쳐서), v431: 1만 → 2만
 async function sujuRefresh() {
   sujuPlan = null; $("sujuSave").disabled = true;
@@ -4837,6 +4839,13 @@ async function sujuRefresh() {
     }
   }
   const plan = buildSujuNetRecords(rows, kidId, allRecords.filter((r) => r.kid === kidId));
+  // v443: 가져올 기간 — 엑셀의 읽은 날짜로 최근 N개월 것만 (잠수네 쪽은 그대로)
+  plan.old = 0;
+  if (sujuSpan) {
+    const n0 = new Date(), cut = localDay(new Date(n0.getFullYear(), n0.getMonth() - sujuSpan, n0.getDate()));
+    const keep = plan.toAdd.filter((r) => (lastDay0(r) || "") >= cut);
+    plan.old = plan.toAdd.length - keep.length; plan.toAdd = keep; plan.cutDay = cut;
+  }
   // v370: 잠수네 기록은 한 계정에 2만 권까지(v431) — 넘으면 새로 가져올 것 중 아주 옛날 기록부터 빼요 (이미 있는 기록·최근 책은 그대로)
   const jamHave = allRecords.filter(isImp).length, jamRoom = Math.max(0, SUJU_MAX - jamHave);
   plan.cut = 0;
@@ -4852,6 +4861,7 @@ async function sujuRefresh() {
       sujuWhy(plan) +
       `<br><small>${esc(ex)}${plan.toAdd.length > 3 ? "\n· …" : ""}</small>`.replace(/\n/g, "<br>")
     : (plan.fills.length ? `<b>새로 가져올 책은 없어요.</b>` : `가져올 새 기록이 없어요.`) + sujuWhy(plan);
+  if (plan.old) $("sujuPreview").innerHTML += `<br><small>${plan.cutDay.replace(/-/g, ".")} 전에 읽은 ${plan.old.toLocaleString()}권은 빼요 (가져올 기간: ${sujuSpan === 12 ? "최근 1년" : `최근 ${sujuSpan}개월`})</small>`;
   if (plan.fills.length) $("sujuPreview").innerHTML += `<br>이미 있는 책 ${plan.fills.length}권에 잠수네 단계를 채워 넣어요 (나만 보여요)`;
   if (plan.cut) $("sujuPreview").innerHTML += `<br><small>잠수네 기록은 한 계정에 ${SUJU_MAX.toLocaleString()}권까지라, 가장 옛날 기록 ${plan.cut.toLocaleString()}권은 빼고 가져와요${jamHave ? ` (지금 ${jamHave.toLocaleString()}권 있어요)` : ""}</small>`;
   if (pdfInfo && plan.toAdd.length) {
@@ -4868,9 +4878,49 @@ $("setSuju").addEventListener("click", () => {
   $("sujuKid").value = activeKid && kids.some((k) => k.id === activeKid) ? activeKid : kids[0].id;
   $("sujuPreview").textContent = ""; $("sujuFileName").textContent = ""; $("sujuSave").disabled = true;
   sujuPlan = null;
+  sujuSpan = 0; for (const b of $("sujuSpan").querySelectorAll("[data-span]")) b.setAttribute("aria-pressed", String(b.dataset.span === "0"));
   $("sujuDialog").showModal();
 });
 $("sujuFile").addEventListener("change", sujuRefresh);
+$("sujuSpan").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-span]"); if (!b) return;
+  sujuSpan = +b.dataset.span;
+  for (const x of $("sujuSpan").querySelectorAll("[data-span]")) x.setAttribute("aria-pressed", String(x === b));
+  sujuRefresh();
+});
+// v443: 가져온 잠수네 기록 지우기 — 잠수네 서랍 모양 그대로인 기록(+ 가져온 그대로의 모양)만, 아이마다
+const isJamRec = (r) => isImp(r) && (!!jamItem(r) || (r.done === true && typeof r.doneDay === "string" && r.date === `${r.doneDay}T12:00:00+09:00` && !r.shelf && r.description === ""));
+let jamDelArm = null;
+function paintJamDel() {
+  jamDelArm = null;
+  $("jamDelList").innerHTML = kids.map((k) => {
+    const n = allRecords.filter((r) => r.kid === k.id && isJamRec(r)).length, other = allRecords.filter((r) => r.kid === k.id && !isJamRec(r)).length;
+    return `<div class="jd-row"><b>${esc(k.nick)}</b><small>잠수네 기록 ${n.toLocaleString()}권${other ? ` · 그 밖의 기록 ${other.toLocaleString()}권은 남아요` : ""}</small>${n ? `<button type="button" class="jd-del" data-jd="${esc(k.id)}" data-n="${n}">지우기</button>` : ""}</div>`;
+  }).join("") || `<p class="muted">아이를 먼저 등록해 주세요</p>`;
+}
+$("setJamDel").addEventListener("click", () => {
+  if (PEEK) return;
+  $("settingsDialog").close("away");
+  paintJamDel(); $("jamDelDialog").showModal();
+});
+$("jamDelList").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-jd]"); if (!b || b.disabled) return;
+  const kid = b.dataset.jd, n = +b.dataset.n, name = kids.find((k) => k.id === kid)?.nick || "아이";
+  if (jamDelArm !== kid) { // 한 번 더 눌러야 지워요
+    paintJamDel(); jamDelArm = kid;
+    const nb = $("jamDelList").querySelector(`[data-jd="${CSS.escape(kid)}"]`);
+    if (nb) { nb.textContent = `정말 ${n.toLocaleString()}권 지우기`; nb.classList.add("arm"); }
+    toast(`${name}의 잠수네 기록 ${n.toLocaleString()}권을 지우려면 한 번 더 눌러 주세요`, 3500);
+    return;
+  }
+  b.disabled = true; b.textContent = "지우는 중…";
+  try { if (AUTH.user && !AUTH.offline) await sync.jamWipePrep(kid, n); } // 서버 백업·분석 (실패하면 지우지 않음)
+  catch { toast("지금은 지울 수 없어요. 인터넷 연결을 확인하고 다시 해 주세요"); paintJamDel(); return; }
+  allRecords = allRecords.filter((r) => !(r.kid === kid && isJamRec(r)));
+  recSave(); viewRecords(); render();
+  paintJamDel();
+  toast(`${name}의 잠수네 기록 ${n.toLocaleString()}권을 지웠어요`, 3500);
+});
 // 잠수네 진행글 PDF → 내 블로그 글 (기기 안에서 처리, 나만 보기로 저장)
 const JIN_MAX = 40, JIN_NEW = "__jin_new";
 let jinItems = [], jinBusy = false;
@@ -8732,6 +8782,10 @@ function tbPaint() {
   const abs = new Set((B.abs || []).map((a) => `${a.u}|${a.day}`));
   const did = new Set(posts.filter((p) => p.topic.team === "prog").map((p) => `${p.user_id}|${p.topic.day}`));
   if (!days.length) { $("cnTeamBoard").innerHTML = `<p class="muted tb-empty">참가자가 생기면 대문글 순서가 저절로 짜여요.</p>`; return; }
+  // v443: 모집 중에는 순서가 계속 바뀌니 모집 마지막 날(시작 전날)부터 보여 줌 · 팀장·관리자는 늘 보임
+  const d0 = days[0].day, open0 = localDay(new Date(+d0.slice(0, 4), +d0.slice(5, 7) - 1, +d0.slice(8, 10) - 1));
+  const early = t < open0;
+  if (early && !B.head && !sync.amAdmin()) { $("cnTeamBoard").innerHTML = `<p class="muted tb-empty">대문글 순서는 모집이 끝나는 ${tmMd(open0)}에 보여요.</p>`; return; }
   // 왼쪽: 그날
   const i = days.findIndex((x) => x.day === d), g = gateOf(d), pr = progOf(d);
   const late = d < t || d === t || (d === tom && now.getHours() >= 22); // 밤 10시가 넘으면 누구든 대신
@@ -8744,7 +8798,7 @@ function tbPaint() {
   if (amIn && d <= t && !did.has(`${me}|${d}`)) L += `<button type="button" class="btn dark tb-write" data-tbw="prog">✏️ ${tmMd(d)} 진행글 쓰기</button>`;
   else if (amIn && d <= t) L += `<p class="tb-ok">✓ ${tmMd(d)} 진행글을 썼어요</p>`;
   // 오른쪽: 순서 달력
-  let R = `<details class="tb-box" open><summary>대문글 순서 <small>${B.days_mode === "daily" ? "매일" : "평일만"}</small></summary><div class="tb-cal">${days.map((x) => { const gg = gateOf(x.day);
+  let R = `${early ? `<p class="muted tb-early">팀원에게는 ${tmMd(open0)}부터 보여요 (팀장·관리자만 지금 보여요)</p>` : ""}<details class="tb-box" open><summary>대문글 순서 <small>${B.days_mode === "daily" ? "매일" : "평일만"}</small></summary><div class="tb-cal">${days.map((x) => { const gg = gateOf(x.day);
     return `<button type="button" class="tb-cd${x.day === d ? " sel" : ""}${x.day === t ? " today" : ""}${x.u === me ? " me" : ""}" data-tbday="${x.day}"><span>${tmMd(x.day)} ${tbDow(x.day)}</span><b>${esc(x.nick || "?")}</b>${gg ? "<i>✓</i>" : ""}</button>`; }).join("")}</div></details>`;
   // 출석부: 지난 날 + 오늘
   const past = days.filter((x) => x.day <= t);
@@ -8858,13 +8912,17 @@ $("caSend").addEventListener("click", async () => {
 async function paintAdmCnApps() {
   const box = $("admCnApps"); if (!box) return;
   let list = []; try { list = await sync.adminCornerApps() || []; } catch { box.innerHTML = `<p class="muted">불러오지 못했어요</p>`; return; }
-  const w = list.filter((a) => a.status === "wait").length; $("admCaSum").textContent = w ? `기다리는 신청 ${w}개` : "회원이 열고 싶은 팀방";
-  box.innerHTML = list.length ? list.map((a) => `<div class="ca-card${a.status === "wait" ? " wait" : ""}"><div class="ca-top"><b>${esc(a.name)}</b><em class="ca-md ${a.mode}">${CA_MODE[a.mode] || a.mode}</em></div>
+  const w = list.filter((a) => a.status === "wait").length;
+  $("admCaSum").innerHTML = w ? `<span class="adm-bad">${w}</span> 승인 기다림` : "기다리는 신청 없음"; // v443: 빨간 숫자
+  const card = (a) => `<div class="ca-card${a.status === "wait" ? " wait" : ""}"><div class="ca-top"><b>${esc(a.name)}</b><em class="ca-md ${a.mode}">${CA_MODE[a.mode] || a.mode}</em></div>
     <small class="muted">${esc(a.nick || "?")} · ${a.start_day.slice(5).replace("-", "/")}${a.end_day ? `~${a.end_day.slice(5).replace("-", "/")}` : ""}${a.cap ? ` · ${a.cap}명` : ""}${a.target ? ` · ${esc(a.target)}` : ""} · ${ago(a.created_at)}</small>
     ${a.intro ? `<p class="ca-intro">${esc(a.intro)}</p>` : ""}<p class="ca-ex">${esc(a.explain)}</p>
     ${a.mode === "special" && a.status === "wait" ? `<small class="muted">특별한 코너는 열면 숨긴 채 만들어져요 — 코너 관리에서 양식을 맞추고 숨기기를 풀어 주세요</small>` : ""}
     ${a.status === "wait" ? `<div class="ca-btns"><button type="button" class="btn ghost" data-cad="no" data-id="${a.id}">거절</button><button type="button" class="btn ghost" data-cad="hold" data-id="${a.id}">보류</button><button type="button" class="btn dark" data-cad="open" data-id="${a.id}">열기</button></div>`
-      : `<small class="ca-st ${a.status}">${CA_ST[a.status]}${a.memo ? ` · ${esc(a.memo)}` : ""}</small>`}</div>`).join("") : `<p class="muted">아직 신청이 없어요</p>`;
+      : `<small class="ca-st ${a.status}">${CA_ST[a.status]}${a.memo ? ` · ${esc(a.memo)}` : ""}</small>`}</div>`;
+  const waits = list.filter((a) => a.status === "wait"), done = list.filter((a) => a.status !== "wait"); // v443: 지난 신청은 접어 둠
+  box.innerHTML = !list.length ? `<p class="muted">아직 신청이 없어요</p>`
+    : waits.map(card).join("") + (done.length ? `<details class="ca-done"><summary>지난 신청 ${done.length}개 보기</summary>${done.map(card).join("")}</details>` : "");
 }
 $("admCnApps").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-cad]"); if (!b) return;
