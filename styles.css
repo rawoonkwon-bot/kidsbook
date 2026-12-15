@@ -4636,3 +4636,18 @@ dialog.td-dlg { overflow: hidden; }
 .tb-old { font-size: 13.5px; } .tb-old summary { cursor: pointer; color: var(--muted); }
 .tb-oldr { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; }
 .tb-note-w { justify-self: start; font-weight: 700; }
+
+/* v456: 바나나 팀방 상자 — 사랑방(노랑)과 구분되게 연두 */
+.sar-team { background: #EEF6EA; border-color: #C6DDB8; }
+.sar-team .sar-h b { color: #2F5A2A; }
+.sar-team .sar-row { border-top-color: #CFE3C3; }
+.sar-team .sar-ic { border-color: #C6DDB8; }
+.sar-team .sar-soon { background: #DDEBD3; color: #4E6B45; }
+.sar-team .sar-row.is-new + .sar-row { border-top-color: #CFE3C3; }
+/* v456: 사랑방 · 팀방 줄 간격 줄이기 */
+.sar { padding: 6px 12px 2px; margin-bottom: 10px; }
+.sar-h { padding: 0 0 2px; }
+.sar-row { padding: 5px 0; }
+.sar-ic { width: 28px; height: 28px; border-radius: 9px; }
+.sar-team .sar-h .sar-apply { padding: 2px 10px; font-size: 12px; border: 1px solid #8DB87C; background: #fff; color: #2F5A2A; }
+.sar-team .sar-h .sar-apply .ic-heart { display: none; }
