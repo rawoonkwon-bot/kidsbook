@@ -4624,3 +4624,15 @@ dialog.td-dlg { overflow: hidden; }
 .toast .tst-go { margin-left: 8px; padding: 4px 10px; border: 0; border-radius: 999px; background: #F5D76E; color: #1E2420; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
 /* v453: 유튜브에서 찾기 단추 */
 .yt-find { display: block; width: 100%; margin: 6px 0; padding: 10px 12px; border: 1px solid #F0C9C9; border-radius: 12px; background: #FFF6F6; color: #B3261E; font: inherit; font-size: 14px; font-weight: 700; text-align: left; cursor: pointer; }
+
+/* v455: 팀방 공지 */
+.tb-notes { display: grid; gap: 8px; margin-bottom: 4px; }
+.tb-note { position: relative; }
+.tb-note-b { display: grid; gap: 4px; justify-items: start; width: 100%; text-align: left; border: 1.5px solid #E7C66B; border-radius: 16px; background: #FFF8E1; padding: 12px 14px; font: inherit; cursor: pointer; }
+.tb-note-b b { font-size: 15.5px; } .tb-note-b small { color: var(--muted); font-size: 12.5px; }
+.tb-note-b .tb-pv { -webkit-line-clamp: 2; }
+.tb-tag.note { background: #C89B3C; color: #fff; }
+.tb-unpin { position: absolute; right: 12px; top: 10px; font-size: 12px; }
+.tb-old { font-size: 13.5px; } .tb-old summary { cursor: pointer; color: var(--muted); }
+.tb-oldr { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; }
+.tb-note-w { justify-self: start; font-weight: 700; }
