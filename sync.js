@@ -1881,3 +1881,11 @@ export async function jamWipePrep(kid, n) {
   if (error) throw error;
   return data;
 }
+
+// v455: 한줄평 모두 보기 — 공개 한줄평 새 글 순 (before 시각보다 앞의 것 limit개)
+export async function notesPage(before = null, limit = 20) {
+  const c = await client();
+  const { data, error } = await c.rpc("notes_page", { p_before: before, p_limit: limit });
+  if (error) throw error;
+  return data || [];
+}

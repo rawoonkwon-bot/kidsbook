@@ -4651,3 +4651,31 @@ dialog.td-dlg { overflow: hidden; }
 .sar-ic { width: 28px; height: 28px; border-radius: 9px; }
 .sar-team .sar-h .sar-apply { padding: 2px 10px; font-size: 12px; border: 1px solid #8DB87C; background: #fff; color: #2F5A2A; }
 .sar-team .sar-h .sar-apply .ic-heart { display: none; }
+/* v455: 홈 바나나그램 줄 화살표(컴퓨터) · 바나나그램 바둑판 */
+.sn-rw { position: relative; }
+.sn-nav { display: none; }
+@media (min-width: 900px) and (hover: hover) {
+  .sn-nav { display: grid; place-items: center; position: absolute; top: 46px; width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(255,255,255,.95); box-shadow: 0 2px 8px rgba(0,0,0,.18); font-size: 22px; line-height: 1; color: #2F5D3A; cursor: pointer; z-index: 2; }
+  .sn-nav.l { left: -6px; } .sn-nav.r { right: -6px; }
+  .sn-at-start .sn-nav.l, .sn-at-end .sn-nav.r { display: none; }
+}
+.sn-in:has(.sn-grid) { max-width: 960px; }
+.sn-feed.sn-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 8px; }
+@media (min-width: 700px) { .sn-feed.sn-grid { grid-template-columns: repeat(4, 1fr); gap: 6px; } }
+@media (min-width: 1000px) { .sn-feed.sn-grid { grid-template-columns: repeat(5, 1fr); } }
+.sn-gc { position: relative; aspect-ratio: 1; border: 0; padding: 0; background: #E8E2D6; overflow: hidden; cursor: pointer; border-radius: 4px; }
+.sn-gc img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sn-gm { position: absolute; top: 6px; right: 6px; color: #fff; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+.sn-gm .ico { width: 18px; height: 18px; }
+.sn-gt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 10px; background: #FBF3D9; color: #4A3B12; font-size: 13px; line-height: 1.45; text-align: center; }
+.sn-gt span { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.sn-gw { position: absolute; left: 5px; bottom: 5px; }
+.sn-gw .av { width: 20px; height: 20px; margin: 0; box-shadow: 0 0 0 2px #fff; border-radius: 50%; }
+.sn-gc:hover img { filter: brightness(.92); }
+/* v455: 한줄평 모두 보기 */
+.hr-foot { display: flex; }
+.hr-foot > .sec-foot { flex: 1; min-width: 0; }
+.hr-foot > .hr-all { border-left: 1px dashed var(--line, #E2DCCF); color: var(--forest, #2F5D3A); font-weight: 700; }
+.hrp-in { max-width: 640px; margin: 0 auto; }
+.hrp-note { font-size: 13px; margin: 2px 2px 10px; }
+.hrp-end { text-align: center; font-size: 13px; padding: 14px 0 30px; }

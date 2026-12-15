@@ -54,7 +54,7 @@
       </div>
       <div id="snWrap" class="sn-join" hidden>
         <div class="pop-head sn-head"><h3 class="sec-title">바나나그램</h3><button type="button" class="sn-plus" id="snAdd" aria-label="바나나그램 쓰기" title="바나나그램 쓰기"><span data-ico="camera"></span></button><span class="grow"></span><button type="button" class="link-btn hn-more" id="snMore">더 보기 ›</button></div>
-        <div class="sn-row" id="snRow"></div>
+        <div class="sn-rw"><button type="button" class="sn-nav l" data-snav="l" aria-label="앞으로">‹</button><div class="sn-row" id="snRow"></div><button type="button" class="sn-nav r" data-snav="r" aria-label="다음으로">›</button></div>
       </div>
       <!-- v302: 이웃 소식 (내 이웃의 블로그·포트폴리오 업데이트, 나만 보임). 컴퓨터에서는 오른쪽 칸 맨 위로 옮겨요 -->
       <div id="nnWrap" hidden>
@@ -91,7 +91,7 @@
         <div class="home-col" id="homeRight">
         <div id="hrWrap" hidden>
           <div class="pop-head"><h3 class="sec-title">방금 올라온 한줄평</h3></div>
-          <div class="sec-card"><ul class="hr-list" id="hrList"></ul><button type="button" class="sec-foot" id="hrMore">한줄평 더 보기 <span aria-hidden="true">→</span></button></div>
+          <div class="sec-card"><ul class="hr-list" id="hrList"></ul><div class="hr-foot"><button type="button" class="sec-foot" id="hrMore">한줄평 더 보기 <span aria-hidden="true">→</span></button><button type="button" class="sec-foot hr-all" id="hrAllBtn" hidden>최근 한줄평 100개 보기 <span aria-hidden="true">›</span></button></div></div>
         </div>
         </div>
       </div>
@@ -1970,6 +1970,15 @@
     </form>
   </dialog>
 
+  <!-- v456: 최근 한줄평 100개 -->
+  <dialog id="hrPage" class="page">
+    <div class="page-in hrp-in">
+      <div class="page-top"><button type="button" class="x-btn" id="hrpClose" aria-label="닫기">‹</button><b>💬 최근 한줄평 100개</b><span></span></div>
+      <p class="muted hrp-note">회원들이 남긴 공개 한줄평이에요 · 새로 쓴 순</p>
+      <div class="sec-card"><ul class="hr-list" id="hrpList"></ul></div>
+      <p class="muted hrp-end" id="hrpEnd"></p>
+    </div>
+  </dialog>
   <!-- 바나나그램 전체 -->
   <dialog id="snPage" class="page">
     <div class="page-in sn-in">

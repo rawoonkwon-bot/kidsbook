@@ -3770,7 +3770,7 @@ let tMode = "book", tPick = null, tFoundList = [], tTimer = null, tSeq = 0;
 function openTitle(mode = "book", onPick = null) {
   tMode = mode; tPick = onPick;
   $("tHead").textContent = mode === "workbook" ? "문제집 검색" : mode === "media" ? "영상 검색" : "책 검색";
-  $("tIn").placeholder = mode === "workbook" ? "문제집 이름 (예: 디딤돌 초등수학)" : mode === "media" ? "영화·TV 이름 또는 유튜브 주소" : "책 제목을 입력해 주세요";
+  $("tIn").placeholder = mode === "workbook" ? "문제집 이름 (예: 디딤돌 초등수학)" : mode === "media" ? "영화·TV·유튜브 이름 또는 유튜브 주소" : "책 제목을 입력해 주세요";
   $("tNew").textContent = mode === "book" ? "제목으로 직접 기록" : "이 이름으로 적기";
   $("tTmdb").hidden = mode !== "media";
   $("tIn").value = ""; $("tMine").innerHTML = ""; $("tFound").innerHTML = ""; tFoundList = [];
@@ -6049,16 +6049,42 @@ $("h5Tabs").addEventListener("click", (e) => {
   h5Lang = b.dataset.l; try { localStorage.setItem(H5_KEY, h5Lang); } catch { /* 기억 못 해도 괜찮아요 */ }
   paintH5();
 });
+const hrLi = (n, i) => `<li><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${n.cover ? `<img class="hr-cv" ${cvAttr(n.cover, n.isbn)} alt="" loading="lazy">` : `<span class="hr-cv"></span>`}</button>
+    <div class="hr-tx"><button type="button" class="hr-q" data-k="${i}">“${esc(String(n.note || "").replace(/\s+/g, " "))}”</button>
+    <small><span class="hr-bt">${esc(n.title)}</span>${Number(n.score) > 0 ? starsHtml(Number(n.score)) : ""}</small>
+    <small><button type="button" class="hr-who" data-u="${esc(n.uid)}" data-kid="${esc(n.kid || "")}">${avatar(n.nick, n.face, "av xs")}${esc(n.nick || "")}</button>${n.grade ? ` · <span class="hr-gr">${esc(n.grade)}</span>` : ""} · ${hrAgo(n.at)}${nhBtn(n)}</small></div></li>`;
 function paintHr() {
   const show = hrAll.slice(0, hrOpen ? 10 : 3);
   $("hrWrap").hidden = !show.length;
   $("hrMore").hidden = hrAll.length <= 3;
   $("hrMore").innerHTML = hrOpen ? `접기 <span aria-hidden="true">↑</span>` : `한줄평 더 보기 <span aria-hidden="true">→</span>`;
-  $("hrList").innerHTML = show.map((n, i) => `<li><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${n.cover ? `<img class="hr-cv" ${cvAttr(n.cover, n.isbn)} alt="" loading="lazy">` : `<span class="hr-cv"></span>`}</button>
-    <div class="hr-tx"><button type="button" class="hr-q" data-k="${i}">“${esc(String(n.note || "").replace(/\s+/g, " "))}”</button>
-    <small><span class="hr-bt">${esc(n.title)}</span>${Number(n.score) > 0 ? starsHtml(Number(n.score)) : ""}</small>
-    <small><button type="button" class="hr-who" data-u="${esc(n.uid)}" data-kid="${esc(n.kid || "")}">${avatar(n.nick, n.face, "av xs")}${esc(n.nick || "")}</button>${n.grade ? ` · <span class="hr-gr">${esc(n.grade)}</span>` : ""} · ${hrAgo(n.at)}${nhBtn(n)}</small></div></li>`).join("");
+  $("hrAllBtn").hidden = !hrOpen; // v455: 펼친 뒤에는 '모두 보기' 페이지로
+  $("hrList").innerHTML = show.map(hrLi).join("");
 }
+// v455: 한줄평 모두 보기 — 새 글 순으로 20개씩, 아래로 내리면 계속
+const HRP_MAX = 100; // 대장님: 모두 말고 최근 100개까지
+let hrPg = [], hrPgEnd = false, hrPgBusy = false, hrPgIo = null;
+async function hrPgLoad(more = false) {
+  if (hrPgBusy || (more && hrPgEnd)) return;
+  hrPgBusy = true;
+  try {
+    const got = await sync.notesPage(more && hrPg.length ? hrPg[hrPg.length - 1].at : null, 20);
+    hrPg = (more ? [...hrPg, ...got] : got).slice(0, HRP_MAX); hrPgEnd = got.length < 20 || hrPg.length >= HRP_MAX;
+  } catch { if (!more) hrPg = []; hrPgEnd = true; toast("불러오지 못했어요. 인터넷 연결을 확인해 주세요"); }
+  hrPgBusy = false;
+  $("hrpList").innerHTML = hrPg.length ? hrPg.map(hrLi).join("") : `<li class="muted" style="padding:14px">아직 한줄평이 없어요</li>`;
+  $("hrpEnd").textContent = hrPgEnd ? (hrPg.length >= HRP_MAX ? `최근 한줄평 ${HRP_MAX}개까지 볼 수 있어요` : hrPg.length ? `한줄평 ${hrPg.length}개를 다 봤어요` : "") : "불러오는 중…";
+  hrPgIo?.disconnect();
+  if (!hrPgEnd && "IntersectionObserver" in window) { hrPgIo = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { hrPgIo.disconnect(); hrPgLoad(true); } }, { rootMargin: "300px" }); hrPgIo.observe($("hrpEnd")); }
+}
+$("hrAllBtn").addEventListener("click", () => { hrPg = []; hrPgEnd = false; $("hrpList").innerHTML = ""; $("hrpEnd").textContent = "불러오는 중…"; $("hrPage").showModal(); hrPgLoad(); });
+$("hrpClose").addEventListener("click", () => $("hrPage").close());
+$("hrpList").addEventListener("click", (e) => {
+  if (e.target.closest(".nh")) return;
+  const u = e.target.closest(".hr-who[data-u]"); if (u) { $("hrPage").close(); openMom(u.dataset.u, { tab: "sh", kid: u.dataset.kid }); return; }
+  const k = e.target.closest("[data-k]"); if (!k) return;
+  const n = hrPg[Number(k.dataset.k)]; if (n) openBookInfo(n.isbn, n.title, "", n.cover);
+});
 function openBookInfo(isbn, t, a, cover) {
   if (/^\d{10,13}$/.test(isbn || "")) { openBookPage(isbn, { title: t, author: a, cover }); return; }
   sheet = { isbn: "", book: null, existing: null, fo: null }; sheetMode(true);
@@ -6218,15 +6244,55 @@ async function renderShort(force = false) {
   try {
     snList = snSort(await sync.shortFeed(null, 20)).slice(0, 12);
     $("snWrap").hidden = false;
-    $("snRow").innerHTML = snList.length ? snList.map((p) => `<button type="button" class="sn-card" data-id="${esc(p.id)}" title="${esc(p.nick || "")}"><span class="sn-imw">${snThumb(p, "sn-im")}${avatar(p.nick, p.face, "av xs sn-av")}</span>
-      <span class="sn-tx">${p.photos?.length ? esc(snBodyTx(p)) || "사진" : esc(p.nick || "")}</span></button>`).join("")
+    snRowEnd = false; snRowBusy = false;
+    $("snRow").innerHTML = snList.length ? snList.map(snCardH).join("")
       : `<p class="muted sn-empty">아직 바나나그램이 없어요. 사진 한 장과 짧은 글로 첫 소식을 남겨 보세요!</p>`;
+    snArrows();
     $("snMore").hidden = !snList.length; // 글이 없으면 "더 보기" 줄은 숨김
     fillSnImgs($("snRow"));
   } catch { snAt = 0; $("snWrap").hidden = true; }
 }
 $("snRow").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) openBlogPost(b.dataset.id); });
-function paintSnFeed() {
+// v455: 홈 바나나그램 줄 — 끝까지 넘기면 다음 것을 더 불러와 계속 · 컴퓨터는 ‹ › 화살표
+let snRowEnd = false, snRowBusy = false;
+function snCardH(p) {
+  return `<button type="button" class="sn-card" data-id="${esc(p.id)}" title="${esc(p.nick || "")}"><span class="sn-imw">${snThumb(p, "sn-im")}${avatar(p.nick, p.face, "av xs sn-av")}</span>
+      <span class="sn-tx">${p.photos?.length ? esc(snBodyTx(p)) || "사진" : esc(p.nick || "")}</span></button>`;
+}
+async function snRowMore() {
+  if (snRowEnd || snRowBusy || !snList.length) return;
+  snRowBusy = true;
+  try {
+    const last = snList.reduce((m, p) => (p.created_at < m ? p.created_at : m), snList[0].created_at);
+    const got = (await sync.shortFeed(last, 12)).filter((p) => !snList.some((q) => q.id === p.id));
+    if (!got.length) { snRowEnd = true; return; }
+    snList = [...snList, ...got];
+    const tmp = document.createElement("div"); tmp.innerHTML = got.map(snCardH).join("");
+    fillSnImgs(tmp); $("snRow").append(...tmp.children);
+  } catch { /* 다음에 다시 */ } finally { snRowBusy = false; snArrows(); }
+}
+function snArrows() {
+  const r = $("snRow"), w = $("snWrap"); if (!r || !w) return;
+  w.classList.toggle("sn-at-start", r.scrollLeft < 8);
+  w.classList.toggle("sn-at-end", snRowEnd && r.scrollLeft + r.clientWidth >= r.scrollWidth - 8);
+}
+$("snRow").addEventListener("scroll", () => { const r = $("snRow"); if (r.scrollLeft + r.clientWidth > r.scrollWidth - 240) snRowMore(); snArrows(); }, { passive: true });
+$("snWrap").addEventListener("click", (e) => { const a = e.target.closest("[data-snav]"); if (!a) return; const r = $("snRow"); r.scrollBy({ left: (a.dataset.snav === "r" ? 1 : -1) * r.clientWidth * 0.85, behavior: "smooth" }); });
+function paintSnFeed() { // v455: 인스타처럼 바둑판 — 누르면 그 글이 크게 열려요
+  $("snFeed").classList.add("sn-grid");
+  $("snFeed").innerHTML = snFeedList.length ? snFeedList.map((p) => `<button type="button" class="sn-gc" data-id="${esc(p.id)}" title="${esc(p.nick || "")}">${p.photos?.length ? `<img data-sp="${esc(p.photos[0])}" alt="" loading="lazy">${p.photos.length > 1 ? `<span class="sn-gm" aria-label="사진 ${p.photos.length}장">${ico("copy")}</span>` : ""}` : `<span class="sn-gt"><span>${esc(snBodyTx(p)) || "글"}</span></span>`}<span class="sn-gw">${avatar(p.nick, p.face, "av xs")}</span></button>`).join("")
+    : `<p class="muted sn-empty">아직 바나나그램이 없어요.</p>`;
+  $("snNext").hidden = snEnd;
+  fillSnImgs($("snFeed"));
+  snGridIo();
+}
+let snGIo = null;
+function snGridIo() { // 맨 아래 '더 보기'가 보이면 저절로 더 불러와요
+  snGIo?.disconnect(); if (snEnd || !("IntersectionObserver" in window)) return;
+  snGIo = new IntersectionObserver((ents) => { if (ents.some((x) => x.isIntersecting) && !snEnd) { snGIo.disconnect(); loadSnFeed(true); } }, { rootMargin: "300px" });
+  snGIo.observe($("snNext"));
+}
+function paintSnFeedOld() {
   $("snFeed").innerHTML = snFeedList.length ? snFeedList.map((p) => `<article class="sn-post">
     <button type="button" class="sn-who big" data-u="${esc(p.user_id)}">${avatar(p.nick, p.face, "av sm")}<b>${esc(p.nick || "")}</b><small>${ago(p.created_at)}</small></button>
     ${p.photos?.length ? `<div class="sn-pics" data-id="${esc(p.id)}">${p.photos.map((x) => `<img data-sp="${esc(x)}" alt="">`).join("")}</div>${p.photos.length > 1 ? `<small class="sn-n">${p.photos.length}장 · 옆으로 넘겨 보기</small>` : ""}` : ""}
@@ -6256,8 +6322,8 @@ async function fillSnFeedImgs(root) {
 async function loadSnFeed(more = false) {
   try {
     const before = more && snFeedList.length ? snFeedList[snFeedList.length - 1].created_at : null;
-    const got = await sync.shortFeed(before, 15);
-    snFeedList = more ? [...snFeedList, ...got] : got; snEnd = got.length < 15;
+    const got = await sync.shortFeed(before, 24);
+    snFeedList = more ? [...snFeedList, ...got.filter((p) => !snFeedList.some((q) => q.id === p.id))] : got; snEnd = got.length < 24;
   } catch { if (!more) snFeedList = []; snEnd = true; toast("불러오지 못했어요. 인터넷 연결을 확인해 주세요"); }
   paintSnFeed();
 }
