@@ -8218,26 +8218,30 @@ document.addEventListener("click", (e) => {
 function renderTbCard() {} // 홈 카드는 정보용 (읽은 권수는 목록 안에서만)
 let TB_COVER = {}; // "제목|지은이" → 표지 주소 (tbcovers.js, 목록을 열 때 한 번 불러옴)
 function renderTb() {
-  const mine = tbMine();
-  $("tbTabs").innerHTML = TB_TABS.map((g) => {
-    const all = TEXTBOOK.filter((x) => x[2].includes(g)).length;
-    const got = TEXTBOOK.map((x, i) => i).filter((i) => TEXTBOOK[i][2].includes(g) && mine.has(i)).length;
-    return `<button type="button" role="tab" data-g="${g}" aria-selected="${g === tbTab}"><b>${g === "중" ? "중학교" : `${g}학년`}</b><small>${got}/${all}</small></button>`;
-  }).join("");
-  const list = TEXTBOOK.map((x, i) => ({ x, i })).filter(({ x }) => x[2].includes(tbTab));
-  // 읽은 책을 앞으로, 그다음 표지 있는 책
-  list.sort((p, q) => (mine.has(q.i) - mine.has(p.i)) || (!!TB_COVER[q.x[0] + "|" + q.x[1]] - !!TB_COVER[p.x[0] + "|" + p.x[1]]));
-  const got = list.filter(({ i }) => mine.has(i)).length;
-  $("tbCount").textContent = `${tbName(tbTab)} ${list.length}권 · 읽은 책 ${got}권`;
-  const pageL = recPage("tb", list, ({ x }) => x[0] + " " + x[1]);
-  if (recTools("tbCount", "tbList")) {
-    $("tbList").innerHTML = pageL.map(({ x: [t, a, gs], i }) => { const r = mine.get(i); return recRow(i, t, a, r?.cover || TB_COVER[t + "|" + a], !!r, [...String(gs || "")].map((g) => (g === "중" ? "중학교" : g === "고" ? "고등학교" : `초${g}`))); }).join("");
-  } else $("tbList").innerHTML = pageL.map(({ x: [t, a], i }) => {
+  // 「교과서 수록」: 수업 연계 탭과 같은 모양 — 오른쪽 위 학년 고르기 하나 · 읽은 책 / 아직 안 읽은 책 묶음
+  const mine = tbMine(), sel = $("cbSel");
+  if (sel.dataset.m !== "tb") { sel.innerHTML = TB_TABS.map((g) => `<option value="${g}">${g === "중" ? "중학교" : `초${g}`}</option>`).join(""); sel.dataset.m = "tb"; }
+  sel.value = tbTab;
+  const all = TEXTBOOK.map((x, i) => ({ x, i })).filter(({ x }) => x[2].includes(tbTab));
+  all.sort((p, q) => (mine.has(q.i) - mine.has(p.i)) || (!!TB_COVER[q.x[0] + "|" + q.x[1]] - !!TB_COVER[p.x[0] + "|" + p.x[1]]));
+  const nm = tbTab === "중" ? "중학교" : `초${tbTab}`;
+  $("tbCount").textContent = `${nm} ${all.length}권 · 읽은 책 ${all.filter(({ i }) => mine.has(i)).length}권`;
+  let l;
+  if (tbTab === "중") l = recPage("tb", all, ({ x }) => x[0] + " " + x[1]); // 중학교는 538권이라 쪽 넘기기
+  else {
+    const q = nT(recQ.tb); l = q ? all.filter(({ x }) => nT(x[0] + " " + x[1]).includes(q)) : all;
+    $("tbPg").innerHTML = "";
+    if (q) $("tbCount").textContent += ` · "${recQ.tb.trim()}" ${l.length}권 찾음`;
+  }
+  const row = ({ x: [t, a, , is], i }) => {
     const r = mine.get(i), c = r?.cover || TB_COVER[t + "|" + a];
-    return `<li data-i="${i}" title="${esc(t)} · ${esc(a)}">
-      ${c ? `<img class="cover" src="${esc(c)}" alt="${esc(t)}" loading="lazy">` : `<div class="cover tb-nocover"><b>${esc(t)}</b><small>${esc(a)}</small></div>`}
-      ${r ? `<span class="done-badge" aria-label="기록한 책">✓</span>` : ""}</li>`;
-  }).join("");
+    return `<li><button type="button" data-i="${i}">${c ? `<img class="cb-cv" src="${esc(c)}" alt="" loading="lazy">` : `<span class="cb-cv"></span>`}<span class="cb-t"><b>${esc(t)}${kbMark(r?.isbn || is.split(" ").find(Boolean) || "", t)}</b><small>${esc(a)}</small></span>${r ? `<i class="cb-rd" aria-label="읽은 책">✓</i>` : ""}</button></li>`;
+  };
+  const rd = l.filter(({ i }) => mine.has(i)), un = l.filter(({ i }) => !mine.has(i));
+  let h = "";
+  if (rd.length) h += `<h3 class="cb-subj">읽은 책 <small>${rd.length}권</small></h3><ul class="cb-list">${rd.map(row).join("")}</ul>`;
+  if (un.length) h += `<h3 class="cb-subj">아직 안 읽은 책 <small>${un.length}권</small></h3><ul class="cb-list">${un.map(row).join("")}</ul>`;
+  $("tbList").innerHTML = h || `<p class="muted">찾는 책이 없어요.</p>`;
   $("tbSrc").textContent = "출처: 교육부·한국교육학술정보원 '독서로' 교과서 수록 도서 + 서점의 학년·학기별 교과서 수록도서 분류 (2026년 11월 정리). 표지는 책 검색으로 찾은 것이라 판이 다를 수 있어요.";
 }
 $("tbOpen").addEventListener("click", async () => {
@@ -8284,14 +8288,15 @@ function tbModeSet(m) {
   tbMode = m === "cb" ? "cb" : "tb";
   const cb = tbMode === "cb";
   $("tbMode").querySelectorAll("[data-m]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.m === tbMode)));
-  for (const id of ["tbTabs", "tbQ", "tbList", "tbPg"]) $(id).hidden = cb;
+  for (const id of ["tbQ", "tbList", "tbPg"]) $(id).hidden = cb;
+  $("tbTabs").hidden = true; // 학년은 오른쪽 위 고르기 하나로
   $("tbCount").parentElement.hidden = cb;
-  $("cbBody").hidden = !cb; $("cbSel").hidden = !cb;
+  $("cbBody").hidden = !cb; $("cbSel").hidden = false;
   if (cb) renderCb(); else renderTb();
 }
 async function renderCb() {
   const sel = $("cbSel"), body = $("cbBody");
-  if (!sel.options.length) sel.innerHTML = [1, 2, 3, 4, 5, 6].flatMap((g) => [1, 2].map((s) => `<option value="${g}-${s}">초${g} · ${s}학기</option>`)).join("");
+  if (sel.dataset.m !== "cb") { sel.innerHTML = [1, 2, 3, 4, 5, 6].flatMap((g) => [1, 2].map((s) => `<option value="${g}-${s}">초${g} · ${s}학기</option>`)).join(""); sel.dataset.m = "cb"; }
   sel.value = `${cbG}-${cbS}`;
   $("tbSrc").textContent = "출처: 경기도학교도서관사서협의회 「2026학년도 교과수업연계도서」. 단원 이름을 누르면 학습목표가 보여요. 표지는 책 검색으로 찾은 것이라 판이 다를 수 있어요.";
   const g = cbG, s = cbS;
@@ -8328,7 +8333,7 @@ async function renderCb() {
   body.innerHTML = h;
 }
 $("tbMode").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (b) { tbModeSet(b.dataset.m); $("tbPage").scrollTop = 0; } });
-$("cbSel").addEventListener("change", () => { const [g, s] = $("cbSel").value.split("-").map(Number); cbG = g; cbS = s; renderCb(); $("tbPage").scrollTop = 0; });
+$("cbSel").addEventListener("change", () => { if (tbMode === "tb") { tbTab = $("cbSel").value; recPg.tb = 1; renderTb(); $("tbPage").scrollTop = 0; return; } const [g, s] = $("cbSel").value.split("-").map(Number); cbG = g; cbS = s; renderCb(); $("tbPage").scrollTop = 0; });
 $("cbBody").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-cb]"); if (!b) return;
   const r = (CB.get(cbG) || []).find((x) => x.id === Number(b.dataset.cb)); if (!r) return;
@@ -10181,7 +10186,7 @@ $("ctClose").addEventListener("click", () => $("ctPage").close());
 $("ctCard").addEventListener("click", () => openCt());
 // 추천 도서 목록 모음 (v242)
 // v318: 바나나 사랑방 (엄마 선생님 코너 · 함께 미션) — 아직 준비 중이라 안내 후 게시판으로
-const sarClick = async (e) => {
+$("sarWrap").addEventListener("click", async (e) => {
   const b = e.target.closest(".sar-row"); if (!b) return;
   // v322: 코너별로 누른 기록 (관리 화면 통계용) — 글방쪽지는 페이지를 떠나니 잠깐 기다렸다가 이동 · v356: 코너는 서버 목록에서
   if (b.dataset.sar !== "mission") { const p = sync.pickLogAdd("sar_" + b.dataset.sar); if (b.dataset.sar === "gb") await Promise.race([p, new Promise((r) => setTimeout(r, 700))]); }
@@ -10189,9 +10194,7 @@ const sarClick = async (e) => {
   if (b.dataset.sar === "news") { go("board"); openPost("01ed4f19-726d-42d3-8da8-e77c4e2aecfd"); return; } // v319: 의견 묻는 글로 바로
   if (b.dataset.sar === "gb") { location.href = "/gb.html"; return; } // v320: 글방쪽지 안내 화면
   toast("곧 열려요! 조금만 기다려 주세요 🙂", 3000);
-};
-$("sarWrap").addEventListener("click", sarClick);
-$("sarTeam").addEventListener("click", sarClick); // v456
+});
 // v349: 서랍 빨간 점 — 서랍 안 목록(단추 id) 모음이 마지막으로 열어 본 때와 다르면 켜고, 열면 그 사람에게는 꺼져요
 const LISTS_KEY = "kbc:listsSeen";
 // v368: 줄에 data-ver가 있으면 그 판까지 셈 → 판이 바뀌면 서랍 빨간 점이 다시 켜짐
@@ -10611,15 +10614,12 @@ const sarList = () => sync.cornersAll().filter((x) => !x.hidden || sync.amAdmin(
 function paintSarRows() {
   const box = document.querySelector("#sarWrap .sar-rows"); if (!box) return;
   const ap = $("sarApply"); if (ap) ap.hidden = !AUTH.user || PEEK || AUTH.offline; // v398: 코너 신청서
-  // v456: 사랑방 = 신문 · 글방쪽지 / 그 밖의 코너(팀방 · 모임)는 아래 「바나나 팀방」 상자로
-  const tbx = $("sarTeamRows"), ms = null;
-  document.querySelectorAll("#sarWrap .sar-row[data-sar], #sarTeam .sar-row[data-sar]").forEach((r) => r.remove());
+  const ms = box.querySelector('[data-sar="mission"]');
+  box.querySelectorAll(".sar-row:not([data-sar=\"mission\"])").forEach((r) => r.remove());
   for (const x of sarList()) {
     const rec = !x.hidden && x.key !== "gb" && x.key !== "news" && /^https:\/\//.test(x.link || "") && x.note; // v395: 신청 받는 새 코너는 다른 코너 새 글처럼 분홍 줄 + NEW
-    const main = x.key === "news" || x.key === "gb";
-    (main ? box : tbx).insertBefore(Object.assign(document.createElement("div"), { innerHTML: `<button type="button" class="sar-row${x.hidden ? " is-prep" : rec ? " is-new" : ""}" data-sar="${esc(x.key)}"><span class="sar-ic${x.icon === "heart" ? " is-heart" : ""}" aria-hidden="true">${x.key === "gb" ? GB_LOGO : icHtml(x.icon)}</span><span class="sar-t">${esc(x.name)}</span><span class="sar-soon">${x.hidden ? "준비 중 · 회원에겐 안 보여요" : rec ? `NEW · ${esc(x.note)}` : esc(x.note || "")}</span></button>` }).firstChild, main ? ms : null);
+    box.insertBefore(Object.assign(document.createElement("div"), { innerHTML: `<button type="button" class="sar-row${x.hidden ? " is-prep" : rec ? " is-new" : ""}" data-sar="${esc(x.key)}"><span class="sar-ic${x.icon === "heart" ? " is-heart" : ""}" aria-hidden="true">${x.key === "gb" ? GB_LOGO : icHtml(x.icon)}</span><span class="sar-t">${esc(x.name)}</span><span class="sar-soon">${x.hidden ? "준비 중 · 회원에겐 안 보여요" : rec ? `NEW · ${esc(x.note)}` : esc(x.note || "")}</span></button>` }).firstChild, ms);
   }
-  { const tw = $("sarTeam"); if (tw) tw.hidden = !tbx?.children.length && (!ap || ap.hidden); } // v456
 }
 paintSarRows();
 addEventListener("kbc:corners", () => { paintSarRows(); if (sarLat) sarDots(true); if ($("adminPage")?.open) paintAdmCnMng(); });
@@ -10637,13 +10637,12 @@ async function sarDots(cached = false) {
       row.querySelector(".sar-ic")?.classList.toggle("has-dot", t > seen || Date.now() - t < CN_DOT_KEEP); // v341: 새 글은 3일 동안 점 유지
       const fresh = Date.now() - t < CN_DOT_KEEP; row.classList.toggle("is-new", fresh); // v344: 새 글 3일 동안 줄을 분홍으로 + 새 글 제목
       const s = row.querySelector(".sar-soon"); if (s) s.textContent = fresh ? `NEW · ${l[0].title}` : `새 글 · ${new Date(t).getMonth() + 1}월 ${new Date(t).getDate()}일`;
-      const col = cn === "news" && l[0] && !l[0].nw && fresh && t > seen; // v456: 신문 코너에 칼럼(호가 아닌 글)이 새로 올라오면 안 열어 본 집에는 그게 먼저
-      const ni = cn === "news" && !col ? lat.newsIssue : null; // v352: 오늘 어린이판이 나왔으면 「오늘의 신문 제N호」 (보라 글씨) · 우리 아이가 다 읽으면 「읽음 ✓」
+      const ni = cn === "news" ? lat.newsIssue : null; // v352: 오늘 어린이판이 나왔으면 「오늘의 신문 제N호」 (보라 글씨) · 우리 아이가 다 읽으면 「읽음 ✓」
       row.classList.toggle("nw-today", !!(ni && ni.nw?.day === localDay()));
       if (ni && ni.nw?.day === localDay() && s) {
         const done = nwKids().length && nwKids().every((k) => nwStamp(ni.id, k.id));
-        s.textContent = done ? `제${ni.nw.no || ""}호 읽음 ✓` : `NEW · 오늘의 신문 제${ni.nw.no || ""}호`; // v456: 안 읽었으면 다른 코너 새 글처럼 NEW
-        row.classList.toggle("nw-done", !!done); row.classList.toggle("is-new", !done); if (!done) row.classList.remove("nw-today");
+        s.textContent = done ? `제${ni.nw.no || ""}호 읽음 ✓` : `오늘의 신문 제${ni.nw.no || ""}호`;
+        row.classList.toggle("nw-done", !!done); row.classList.remove("is-new");
         row.querySelector(".sar-ic")?.classList.toggle("has-dot", !done);
         sync.newsReadCounts([ni.id]).then((c) => { const n = c[ni.id] || 0; const tt = row.querySelector(".sar-t"); if (tt && n) tt.innerHTML = `신문 읽어주는 엄마<small>오늘 ${n}집 같이 읽었어요</small>`; }).catch(() => {});
       }
