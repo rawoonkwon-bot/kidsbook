@@ -98,3 +98,8 @@
 .ws-ansv .ws-akl { grid-template-columns: repeat(2, 1fr); gap: 8px 14px; font-size: 17px; margin-top: 12px; }
 .ws-ansv .ws-akl li::before { font-size: 13px; min-width: 22px; }
 .ws-ansv .ws-akl.wide { grid-template-columns: 1fr; }
+/* v451: 분수 안 루트가 분수 줄에 붙지 않게 (분모 루트 위 · 분자 루트 아래 조금 띄움) */
+:is(.ws-page, .ws-ansv) .f > i:last-child:has(.rtx) { padding-top: 2.2pt; }
+:is(.ws-page, .ws-ansv) .f > i:first-child:has(.rtx) { padding-bottom: 1.6pt; }
+/* v451: 두 줄 문제(줄바꿈 있는 문제)는 줄 사이를 좁게 (분수가 든 문제는 그대로) */
+.ws-q:has(br):not(:has(.f, .sys, .mx)) { line-height: 1.45; }

@@ -1446,6 +1446,151 @@ M3[1].steps.at(-1).h = () => {
   return [`h2${k}`, P(`${NW(`x + ${F(1, "x")} = ${N(k)}`)} 일 때,&ensp;${NW(`x<sup>2</sup> + ${F(1, "x<sup>2</sup>")}`)} 의 값`, N(k * k - 2))];
 };
 
+// v451: 분모가 두 항인 분모의 유리화(켤레 곱하기)는 곱셈 공식을 배운 뒤 — '제곱근과 실수 4) 분모의 유리화'의 ★에서 빼고 '다항식의 곱셈' 끝에 따로 단계로
+//        (이미 나간 M3A4-…-N 번호는 예전 문제 그대로 나오게 -N은 두고, 새 번호는 -R)
+{
+  const st = M3[0].steps.find((x) => x.t === "분모의 유리화"), conj = st.h;
+  st.noH = "R"; // 새 번호(-R)에서는 ★ 문제 없이 20문제 모두 기본
+  M3[1].steps.push(S("곱셈 공식을 이용한 분모의 유리화", conj, { n: 16, cols: 2, newOnly: true, inst: "분모를 유리화하세요." }));
+}
+// v451: 새 단계 — 중3 이차함수의 최댓값·최솟값, 공통수학1 방정식과 부등식, 공통수학2 직선의 방정식·도형의 이동·유리함수와 무리함수
+//  단원 글자(A, B, …)를 고정해 두고 새 단원은 교과서 순서 자리에 끼움 (예전 문제지 번호가 바뀌지 않게)
+for (const G of [M1, M2, M3, H1, H2, H3]) G.forEach((u, i) => { u.L ??= String.fromCharCode(65 + i); });
+{
+  const vtx = (a, p, q) => `y = ${a === 1 ? "" : a === -1 ? MI : N(a)}${powH(fac(1, -p), 2)}${q ? (q < 0 ? ` ${MI} ${-q}` : ` + ${q}`) : ""}`;
+  const Mu = M3.find((u) => u.name === "이차함수");
+  Mu.steps.push(S("이차함수의 최댓값·최솟값", () => {
+    const a = nz(-3, 3), p = ri(-5, 5), q = ri(-9, 9), b = -2 * a * p, c = a * p * p + q;
+    return [`${a}${p}${q}`, P(`y = ${quadH(a, b, c)}`, `x = ${N(p)} 일 때 ${a > 0 ? "최솟값" : "최댓값"} ${N(q)}`)];
+  }, { n: 12, cols: 2, newOnly: true, inst: "최댓값 또는 최솟값을 구하세요." }));
+}
+{
+  // ---------- 공통수학1: 방정식과 부등식 ----------
+  const U = H1.find((u) => u.name === "이차방정식"); U.name = "방정식과 부등식";
+  const rootsH = (rs) => [...new Set(rs.map((r) => (typeof r === "string" ? r : fq(typeof r === "number" ? Q(r) : r))))].join(" 또는 ");
+  U.steps.push(S("이차함수의 그래프와 직선의 위치 관계", () => {
+    const b = ri(-6, 6), c = ri(-8, 8), m = ri(-4, 4), k = ri(-8, 8), f = ri(0, 2); // x² + (b − m)x + (c − k) = 0 의 판별식
+    const D = (b - m) ** 2 - 4 * (c - k); if (Math.sign(D) !== [1, 0, -1][f]) return [null];
+    return [`${b}${c}${m}${k}`, P(`${NW(`y = ${quadH(1, b, c)}`)},&ensp;${NW(`y = ${L(m, k)}`)}`, D > 0 ? "서로 다른 두 점에서 만난다" : D === 0 ? "한 점에서 만난다 (접한다)" : "만나지 않는다")];
+  }, { n: 10, cols: 1, newOnly: true, inst: "이차함수의 그래프와 직선의 위치 관계를 말하세요." }));
+  U.steps.push(S("삼차방정식과 사차방정식", () => {
+    const f = HM ? ri(1, 2) : 0;
+    if (f === 0) { // (x − r1)(x − r2)(x − r3) = 0
+      const rs = [nz(-4, 4), ri(-4, 4), ri(-4, 4)]; if (new Set(rs).size < 2) return [null];
+      const E_ = pmul(pmul(poly([1, { x: 1 }], [-rs[0], {}]), poly([1, { x: 1 }], [-rs[1], {}])), poly([1, { x: 1 }], [-rs[2], {}])); if (big(E_, 40)) return [null];
+      return [`0${[...rs].sort()}`, P(`${ph(E_)} = 0`, `x = ${rootsH([...rs].sort((a, b) => a - b))}`)];
+    }
+    if (f === 1) { // (x − r)(x² + px + q), 허근
+      const r = nz(-3, 3), p = ri(-3, 3), q = ri(1, 6), D = p * p - 4 * q; if (D >= 0) return [null];
+      const E_ = pmul(poly([1, { x: 1 }], [-r, {}]), poly([1, { x: 2 }], [p, { x: 1 }], [q, {}])); if (big(E_, 30)) return [null];
+      return [`1${r}${p}${q}`, P(`${ph(E_)} = 0`, `x = ${N(r)} 또는 ${imRoot(p, 1, D).replace("x = ", "")}`)];
+    }
+    const s = pick([1, 4, 9]), t = pick([1, 4, 9, 16]); if (s === t) return [null]; // (x² − s)(x² − t) = 0
+    const E_ = pmul(poly([1, { x: 2 }], [-s, {}]), poly([1, { x: 2 }], [-t, {}])), rt = (v) => `±${Math.sqrt(v)}`;
+    return [`2${Math.min(s, t)}${Math.max(s, t)}`, P(`${ph(E_)} = 0`, `x = ${rt(Math.min(s, t))} 또는 x = ${rt(Math.max(s, t))}`)];
+  }, { n: 8, cols: 2, newOnly: true, inst: "방정식을 푸세요." }));
+  U.steps.at(-1).h = true;
+  U.steps.push(S("연립이차방정식", () => {
+    if (coin()) { // x + y = s, xy = p
+      const u = nz(-6, 6), v = nz(-6, 6); if (u === v) return [null];
+      return [`0${Math.min(u, v)}${Math.max(u, v)}`, P(SYS(`x + y = ${N(u + v)}`, `xy = ${N(u * v)}`), `x = ${N(u)}, y = ${N(v)} 또는 x = ${N(v)}, y = ${N(u)}`)];
+    }
+    const x1 = ri(-5, 5), k = nz(-5, 5), x2 = -k - x1; if (x1 === x2) return [null]; // y = x + k, x² + y² = t
+    const t = x1 * x1 + (x1 + k) ** 2, [a1, a2] = [x1, x2].sort((a, b) => a - b);
+    return [`1${x1}${k}`, P(SYS(`y = ${L(1, k)}`, `x<sup>2</sup> + y<sup>2</sup> = ${t}`), `x = ${N(a1)}, y = ${N(a1 + k)} 또는 x = ${N(a2)}, y = ${N(a2 + k)}`)];
+  }, { n: 8, cols: 2, newOnly: true, inst: "연립방정식을 푸세요." }));
+  U.steps.push(S("연립일차부등식", () => {
+    const mk = (s) => { const a = nz(-4, 4), b = ri(-8, 8), op = pick(ineqOps); const c = a * s + b; return { s, a, b, c, op, r: a > 0 ? op : flip[op] }; }; // ax + b (op) c ⇔ x (r) s
+    const s1 = ri(-6, 4), s2 = s1 + ri(1, 6), A = mk(s1), B = mk(s2);
+    const lo = (z) => z.r === "&gt;" || z.r === "≥", I1 = lo(A), I2 = lo(B);
+    let ans;
+    if (!I1 && I2 && coin(0.7)) return [null]; // '해가 없다'는 가끔만
+    if (I1 && !I2) ans = `${N(s1)} ${A.r === "≥" ? "≤" : "<"} x ${B.r === "≤" ? "≤" : "<"} ${N(s2)}`;
+    else if (!I1 && I2) ans = "해가 없다";
+    else if (I1 && I2) ans = `x ${B.r} ${N(s2)}`;
+    else ans = `x ${A.r} ${N(s1)}`;
+    const sw = coin();
+    const e1 = `${L(A.a, A.b)} ${A.op} ${N(A.c)}`, e2 = `${L(B.a, B.b)} ${B.op} ${N(B.c)}`;
+    return [`${A.a}${A.b}${A.op}${B.a}${B.b}${B.op}${s1}${s2}`, P(sw ? SYS(e2, e1) : SYS(e1, e2), ans)];
+  }, { n: 10, cols: 2, newOnly: true, inst: "연립부등식을 푸세요." }));
+  U.steps.push(S("이차부등식", () => {
+    const op = pick(ineqOps), s = pick([1, 1, 1, -1]);
+    if (HM && coin(0.5)) { // 판별식 0 또는 음수
+      const r = ri(-5, 5), sq = coin(); let E_, ans;
+      if (sq) { E_ = pscale(ppow(poly([1, { x: 1 }], [-r, {}]), 2), s); const pos = (s > 0) === (op === "&gt;" || op === "≥"); ans = op === "&gt;" || op === "<" ? (pos ? `x ≠ ${N(r)} 인 모든 실수` : "해가 없다") : (pos ? "모든 실수" : `x = ${N(r)}`); }
+      else { const q = ri(1, 6); E_ = pscale(poly([1, { x: 2 }], [-2 * r, { x: 1 }], [r * r + q, {}]), s); ans = (s > 0) === (op === "&gt;" || op === "≥") ? "모든 실수" : "해가 없다"; }
+      return [`h${r}${sq}${s}${op}${ph(E_)}`, P(`${ph(E_)} ${op} 0`, ans)];
+    }
+    const r1 = ri(-6, 5), r2 = r1 + ri(1, 7), E_ = pscale(pmul(poly([1, { x: 1 }], [-r1, {}]), poly([1, { x: 1 }], [-r2, {}])), s); if (big(E_, 40)) return [null];
+    const out = (s > 0) === (op === "&gt;" || op === "≥"), st = op === "≤" || op === "≥";
+    const ans = out ? `x ${st ? "≤" : "<"} ${N(r1)} 또는 x ${st ? "≥" : "&gt;"} ${N(r2)}` : `${N(r1)} ${st ? "≤" : "<"} x ${st ? "≤" : "<"} ${N(r2)}`;
+    return [`${r1}${r2}${s}${op}`, P(`${ph(E_)} ${op} 0`, ans)];
+  }, { n: 12, cols: 2, newOnly: true, inst: "이차부등식을 푸세요." }));
+  U.steps.at(-1).h = true;
+}
+{
+  // ---------- 공통수학2 ----------
+  const yEq = (m, n) => `y = ${lin([[m, "x"], [n, ""]])}`; // m, n: Q
+  const circH = (a, b, r2) => `${a ? powH(fac(1, -a), 2) : "x<sup>2</sup>"} + ${b ? powH(fac(1, -b, "y"), 2) : "y<sup>2</sup>"} = ${r2}`;
+  const lineU = { name: "직선의 방정식", L: "D", steps: [
+    S("직선의 방정식 구하기", () => {
+      if (coin()) { const m = nz(-4, 4), x0 = ri(-5, 5), y0 = ri(-6, 6); return [`0${m}${x0}${y0}`, P(`기울기가 ${N(m)} 이고 점 ${PT(x0, y0)} 을 지나는 직선`, yEq(Q(m), Q(y0 - m * x0)))]; }
+      const x1 = ri(-5, 5), y1 = ri(-6, 6), dx = nz(-4, 4), dy = ri(-6, 6), m = Q(dy, dx); if (m.d > 3) return [null];
+      const n = qs(Q(y1), qm(m, Q(x1))); return [`1${x1}${y1}${dx}${dy}`, P(`두 점 ${NW(`${PT(x1, y1)}, ${PT(x1 + dx, y1 + dy)}`)}을 지나는 직선`, yEq(m, n))];
+    }, { n: 10, cols: 1, newOnly: true, inst: "직선의 방정식을 y = mx + n 꼴로 구하세요." }),
+    S("평행하거나 수직인 직선", () => {
+      const m = nz(-3, 3) * (coin(0.7) ? 1 : 2), n = ri(-6, 6), x0 = ri(-5, 5), y0 = ri(-6, 6), par = coin();
+      const s = par ? Q(m) : Q(-1, m), k = qs(Q(y0), qm(s, Q(x0)));
+      return [`${m}${n}${x0}${y0}${par}`, P(`점 ${PT(x0, y0)} 을 지나고<br>직선 ${NW(yEq(Q(m), Q(n)))} 에 ${par ? "평행한" : "수직인"} 직선`, yEq(s, k))];
+    }, { n: 10, cols: 1, newOnly: true, inst: "직선의 방정식을 구하세요." }),
+    S("점과 직선 사이의 거리", () => {
+      const [a, b] = pick([[3, 4], [4, 3], [5, 12], [12, 5], [1, 1], [1, 2], [2, 1], [1, 3], [3, 1], [6, 8]]).map((v, i) => (i ? v * sgn() : v)), c = ri(-12, 12), x0 = ri(-5, 5), y0 = ri(-5, 5);
+      const v = Math.abs(a * x0 + b * y0 + c), s = a * a + b * b; if (!v) return [null];
+      const ex = ph(poly([a, { x: 1 }], [b, { y: 1 }], [c, {}]));
+      return [`${a}${b}${c}${x0}${y0}`, P(`점 ${PT(x0, y0)} 과 직선 ${NW(`${ex} = 0`)} 사이의 거리`, sh(sur([Q(v, s), s])))];
+    }, { n: 10, cols: 1, newOnly: true, inst: "점과 직선 사이의 거리를 구하세요." }),
+  ] };
+  const moveU = { name: "도형의 이동", L: "E", steps: [
+    S("점의 평행이동", () => {
+      const x = ri(-6, 6), y = ri(-6, 6), a = nz(-5, 5), b = nz(-5, 5);
+      return [`${x}${y}${a}${b}`, P(`점 ${PT(x, y)} 을 x축의 방향으로 ${N(a)} 만큼,<br>y축의 방향으로 ${N(b)} 만큼 평행이동한 점`, PT(x + a, y + b))];
+    }, { n: 10, cols: 1, newOnly: true, inst: "평행이동한 점의 좌표를 구하세요." }),
+    S("도형의 평행이동", () => {
+      const a = nz(-4, 4), b = nz(-4, 4), tail = `을 x축의 방향으로 ${N(a)} 만큼,<br>y축의 방향으로 ${N(b)} 만큼 평행이동한 도형의 방정식`;
+      if (coin()) { const m = nz(-3, 3), n = ri(-6, 6); return [`0${m}${n}${a}${b}`, P(`직선 ${NW(yEq(Q(m), Q(n)))} ${tail}`, yEq(Q(m), Q(n - m * a + b)))]; } // y − b = m(x − a) + n
+      const p = ri(-4, 4), q = ri(-4, 4), r2 = pick([1, 4, 9, 16, 2, 5]);
+      return [`1${p}${q}${r2}${a}${b}`, P(`원 ${NW(circH(p, q, r2))} ${tail}`, circH(p + a, q + b, r2))];
+    }, { n: 8, cols: 1, newOnly: true, inst: "평행이동한 도형의 방정식을 구하세요." }),
+    S("대칭이동", () => {
+      const w = pick(["x축", "y축", "원점", "직선 y = x"]), T = { "x축": (x, y) => [x, -y], "y축": (x, y) => [-x, y], "원점": (x, y) => [-x, -y], "직선 y = x": (x, y) => [y, x] }[w];
+      const f = ri(0, 2);
+      if (f === 0) { const x = nz(-6, 6), y = nz(-6, 6), [u, v] = T(x, y); return [`0${x}${y}${w}`, P(`점 ${PT(x, y)} 을 ${w}에 대하여 대칭이동한 점`, PT(u, v))]; }
+      if (f === 1) { // y = mx + n → 대칭
+        const m = nz(-3, 3), n = nz(-6, 6); let r;
+        if (w === "x축") r = yEq(Q(-m), Q(-n)); else if (w === "y축") r = yEq(Q(-m), Q(n)); else if (w === "원점") r = yEq(Q(m), Q(-n)); else r = yEq(Q(1, m), Q(-n, m));
+        return [`1${m}${n}${w}`, P(`직선 ${NW(yEq(Q(m), Q(n)))} 을 ${w}에 대하여 대칭이동한 직선`, r)];
+      }
+      const p = nz(-4, 4), q = ri(-4, 4), r2 = pick([1, 4, 9, 2, 5]), [u, v] = T(p, q);
+      return [`2${p}${q}${r2}${w}`, P(`원 ${NW(circH(p, q, r2))} 을 ${w}에 대하여 대칭이동한 원`, circH(u, v, r2))];
+    }, { n: 10, cols: 1, newOnly: true, inst: "대칭이동한 도형을 구하세요." }),
+  ] };
+  const ratU = { name: "유리함수와 무리함수", L: "F", steps: [
+    S("유리함수의 점근선", () => {
+      if (coin()) { const k = nz(-6, 6), p = nz(-5, 5), q = ri(-5, 5); return [`0${k}${p}${q}`, P(`y = ${F(N(k), lin([[1, "x"], [-p, ""]]))}${q ? (q < 0 ? ` ${MI} ${-q}` : ` + ${q}`) : ""}`, `x = ${N(p)},&ensp;y = ${N(q)}`)]; }
+      const c = pick([1, 1, 2]), d = ri(-6, 6), a = nz(-5, 5), b = ri(-8, 8); if (a * d === b * c) return [null]; // y = (ax + b)/(cx + d)
+      return [`1${a}${b}${c}${d}`, P(`y = ${F(L(a, b), L(c, d))}`, `x = ${fq(Q(-d, c))},&ensp;y = ${fq(Q(a, c))}`)];
+    }, { n: 12, cols: 2, newOnly: true, inst: "점근선의 방정식을 구하세요." }),
+    S("무리함수의 정의역과 치역", () => {
+      const a = pick([1, 1, 2, 3, -1, -2]), b = pick([1, 1, 2, -1, -2]), p = ri(-5, 5), d = ri(-6, 6); // y = a√(b(x − p)) + d
+      const inner = lin([[b, "x"], [-b * p, ""]]), dom = b > 0 ? `x ≥ ${N(p)}` : `x ≤ ${N(p)}`, ran = a > 0 ? `y ≥ ${N(d)}` : `y ≤ ${N(d)}`;
+      return [`${a}${b}${p}${d}`, P(`y = ${a === 1 ? "" : a === -1 ? MI : N(a)}${RT(inner)}${d ? (d < 0 ? ` ${MI} ${-d}` : ` + ${d}`) : ""}`, `정의역 {x | ${dom}},&ensp;치역 {y | ${ran}}`)];
+    }, { n: 10, cols: 1, newOnly: true, inst: "정의역과 치역을 구하세요." }),
+  ] };
+  const at = (name) => H2.findIndex((u) => u.name === name);
+  H2.splice(at("평면좌표") + 1, 0, lineU);
+  H2.splice(at("원의 방정식") + 1, 0, moveU);
+  H2.push(ratU);
+}
 // ---------- 목차 ----------
 const GR = [["E1", "초1", E1], ["E2", "초2", E2], ["E3", "초3", E3], ["E4", "초4", E4], ["E5", "초5", E5], ["E6", "초6", E6], ["M1", "중1", M1], ["M2", "중2", M2], ["M3", "중3", M3], ["H1", "공통수학1", H1], ["H2", "공통수학2", H2], ["H3", "대수", H3]];
 const STEPS = new Map();
@@ -1454,7 +1599,7 @@ const WIDE = { M1C6: 10, M1D1: 10, M1D2: 10, M1D3: 10, M1D4: 10, M2B8: 12, M2D1:
 export const CURRICULUM = GR.map(([g, label, units]) => ({
   g, label,
   units: units.map((u, ui) => {
-    const L_ = String.fromCharCode(65 + ui);
+    const L_ = u.L || String.fromCharCode(65 + ui);
     const steps = u.steps.map((st, si) => {
       const id = `${g}${u.sem || ""}${L_}${si + 1}`;
       const info = { id, g, label, sem: u.sem, unit: u.name, no: si + 1, total: u.steps.length, title: st.t, n: st.n || 20, v: !!st.v, spec: st };
@@ -1470,19 +1615,19 @@ const CIRC = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮";
 export const circ = (n) => CIRC[n - 1] || `(${n})`;
 
 // 문제지 번호: ID-씨앗(4글자)[-V]
-export const makeCode = (id, vertical) => `${id}-${newSeed()}${vertical ? "-V" : ""}${!vertical && STEPS.get(id)?.spec.wn ? "-W" : "-N"}`; // v368: -W = 풀이 칸 넓힘(wn문제). 이미 나간 -N 번호는 그대로
+export const makeCode = (id, vertical) => `${id}-${newSeed()}${vertical ? "-V" : ""}${!vertical && STEPS.get(id)?.spec.wn ? "-W" : !vertical && STEPS.get(id)?.spec.noH ? "-" + STEPS.get(id).spec.noH : "-N"}`; // v368: -W = 풀이 칸 넓힘(wn문제). 이미 나간 -N 번호는 그대로
 export function parseCode(code) {
-  const m = /^([EMH]\d{1,2}[A-H]\d{1,2})-([A-Z2-9]{4})(-V)?(-N|-W)?$/.exec(String(code || "").trim().toUpperCase());
+  const m = /^([EMH]\d{1,2}[A-H]\d{1,2})-([A-Z2-9]{4})(-V)?(-N|-W|-R)?$/.exec(String(code || "").trim().toUpperCase());
   if (!m || !STEPS.has(m[1])) return null;
   const nv = !!m[4] || m[1][0] === "H" || !!STEPS.get(m[1]).spec.newOnly;
-  return { id: m[1], seed: m[2], vertical: !!m[3] && STEPS.get(m[1]).v, nv, wide: m[4] === "-W" && !m[3] && !!STEPS.get(m[1]).spec.wn };
+  return { id: m[1], seed: m[2], vertical: !!m[3] && STEPS.get(m[1]).v, nv, wide: m[4] === "-W" && !m[3] && !!STEPS.get(m[1]).spec.wn, noh: m[4] === "-R" && !m[3] && !!STEPS.get(m[1]).spec.noH };
 }
 export function makeSheet(code) {
   const c = parseCode(code); if (!c) return null;
   const st = STEPS.get(c.id), sp = st.spec;
   R = mulberry(seedNum(c.id, c.seed)); NV = c.nv;
   const n = c.vertical ? sp.vn || sp.n || 20 : c.wide ? sp.wn : sp.n || 20;
-  const nh = NV && sp.h && !c.vertical ? sp.nh ?? Math.max(2, Math.round(n / 4)) : 0; // 뒤쪽 약 25%는 중급(★)
+  const nh = NV && sp.h && !c.vertical && !c.noh ? sp.nh ?? Math.max(2, Math.round(n / 4)) : 0; // 뒤쪽 약 25%는 중급(★)
   const out = [], seen = new Set();
   const fill = (mk, want, hard) => {
     HM = hard;
@@ -1495,7 +1640,7 @@ export function makeSheet(code) {
   fill(sp.mk, n - nh, false);
   if (nh) fill(sp.h === true ? sp.mk : sp.h, n, true);
   R = Math.random; NV = false; HM = false;
-  return { code: `${c.id}-${c.seed}${c.vertical ? "-V" : ""}${c.wide ? "-W" : c.nv && c.id[0] !== "H" && !sp.newOnly ? "-N" : ""}`, step: st, vertical: c.vertical, probs: out };
+  return { code: `${c.id}-${c.seed}${c.vertical ? "-V" : ""}${c.wide ? "-W" : c.noh ? "-R" : c.nv && c.id[0] !== "H" && !sp.newOnly ? "-N" : ""}`, step: st, vertical: c.vertical, probs: out };
 }
 
 // ---------- 그리기 ----------

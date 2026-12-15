@@ -5564,7 +5564,7 @@ function openWrite(p = null) {
   $("peDraft").textContent = "임시저장"; $("peDraft").hidden = !!p; // v370: 새 글만
   { // v423: 팀방 대문글·진행글 — 게시판·코너 고르기·예약은 숨기고 머리말을 저절로
     wTeam = p?.topic?.team ? { k: p.topic.corner, kind: p.topic.team, day: p.topic.day } : wTeamPre; wTeamPre = null;
-    $("peBoard").hidden = !!wTeam; $("peTeamFo").hidden = !wTeam || wTeam.kind !== "prog";
+    $("peBoard").hidden = !!wTeam; $("peTeamFo").hidden = !wTeam || !["prog", "gate"].includes(wTeam.kind); // v452: 대문글에도 포트폴리오
     if (wTeam) {
       $("peCornerRow").hidden = true; wSchOk = false; peSchPaint(); $("peDraft").hidden = true;
       if (!p) $("peTitle").value = `[${sync.cornerInfo(wTeam.k)?.name || "팀방"} ${tmMd(wTeam.day)} ${wTeam.kind === "gate" ? "대문글" : "진행글"}] `;
@@ -7952,7 +7952,9 @@ function paintAlerts() {
   const nNew = alerts.filter(alNew).length;
   $("alAll").hidden = !nNew;
   // v450: 최근 7일 알림은 읽어도 그대로(흐리게) 두고, 그보다 오래된 읽은 알림만 접어요
-  const wk = Date.now() - 7 * 864e5, alFold = (a) => alDone(a) && Date.parse(a.created_at) < wk;
+  // v451: 읽은 알림은 최근 것 15개까지만 펼쳐 둠 (관리자처럼 알림이 많은 집)
+  const wk = Date.now() - 7 * 864e5, keep = new Set(alerts.filter((a) => alDone(a) && Date.parse(a.created_at) >= wk).sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at)).slice(0, 15));
+  const alFold = (a) => alDone(a) && !keep.has(a);
   const nDone = alerts.filter(alFold).length, shown = alShowRead ? alerts : alerts.filter((a) => !alFold(a));
   $("alList").innerHTML = shown.map((a) => `<li><button type="button" class="al-row${alNew(a) ? " new" : " read"}" data-src="${a.src}" data-ref="${esc(a.ref)}" data-k="${esc(alKey(a))}">
       <span class="al-ic${AL_QUIET.has(a.src) ? " heart" : a.src === "join" || a.src === "nick" ? " join" : ""}">${ico({ blog: "notebook", guest: "book", cheer: "thumb-up", rcmt: "message-circle", follow: "heart", arty: "thumb-up", lpost: "heart", lblog: "heart", lrec: "heart", lday: "heart", join: "user-plus", nick: "pencil", nwread: "news", cnew: "news", gbw: "pencil" }[a.src] || "message-circle")}</span>
@@ -8942,7 +8944,7 @@ function tbPaint() {
   const late = d < t || d === t || (d === tom && now.getHours() >= 22); // 밤 10시가 넘으면 누구든 대신
   const canGate = amIn && !g && (row?.u === me || late) && d >= t;
   let L = `<div class="tb-nav"><button type="button" data-tbgo="${i - 1}"${i > 0 ? "" : " disabled"} aria-label="앞 날">‹</button><b>${tmMd(d)} (${tbDow(d)})${d === t ? " · 오늘" : ""}</b><button type="button" data-tbgo="${i + 1}"${i < days.length - 1 ? "" : " disabled"} aria-label="다음 날">›</button></div>`;
-  L += g ? `<button type="button" class="tb-gate" data-pid="${g.id}"><span class="tb-tag gate">대문글</span><b>${esc(g.title)}</b><small>${esc(g.nick)}${g.nComments ? ` · 💬 ${g.nComments}` : ""}</small><span class="tb-pv">${esc(plainText(g.body).slice(0, 140))}</span></button>`
+  L += g ? `<button type="button" class="tb-gate" data-pid="${g.id}"><span class="tb-tag gate">대문글</span><b>${esc(g.title)}</b><small>${esc(g.nick)}${g.topic.folio?.length ? " · 📚 포트폴리오" : ""}${g.nComments ? ` · 💬 ${g.nComments}` : ""}</small><span class="tb-pv">${esc(plainText(g.body).slice(0, 140))}</span></button>`
     : `<div class="tb-miss"><p>${tmMd(d)} 대문글이 아직 없어요 · <b>${esc(row?.nick || "?")}</b>님 차례${d === tom && !late ? " · 밤 10시가 넘으면 누구든 대신 열 수 있어요" : ""}</p>${canGate ? `<button type="button" class="btn dark" data-tbw="gate">${row?.u === me ? "대문글 쓰기" : "대신 대문글 쓰기"}</button>` : ""}</div>`;
   L += pr.length ? `<div class="tb-progs">${pr.map((p) => `<button type="button" class="tb-prog" data-pid="${p.id}"><span class="tb-tag in">출석</span><span class="tb-pt"><b>${esc(p.title)}</b><small>${esc(p.nick)}${kidsOf(p.user_id) ? ` · ${esc(kidsOf(p.user_id))}` : ""}${p.topic.folio?.length ? " · 📚 포트폴리오" : ""}${p.nComments ? ` · 💬 ${p.nComments}` : ""}</small></span></button>`).join("")}</div>`
     : d <= t ? `<p class="muted tb-none">아직 진행글이 없어요.</p>` : "";
