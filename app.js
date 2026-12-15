@@ -89,13 +89,15 @@ function arInline(e, p, repaint) {
 // 항목 줄 HTML: 책 정보 창과 상세보기가 같이 써요. ar = { show, has, val, nu, find, put }
 function infoRowsHtml(x, ar, extra = []) {
   const { title, authors, isbn, publisher } = x, en = !isKoTitle(title), rows = [];
-  if (en && ar.show) rows.push(["AR", (ar.has ? `<b class="bi-ar">${esc(ar.val)}</b>` : `<span class="bi-und">미정</span>${ar.find ? `<a class="bi-find" href="${esc(ar.find)}" target="_blank" rel="noopener">AR 찾기 ↗</a>` : ""}${`<a class="bi-find bi-wendy" href="${esc(wendyUrl(isbn, title))}" data-t="${esc(wendyTerm(isbn, title))}" target="_blank" rel="noopener">웬디북 ↗</a>`}${ar.put ? `<button type="button" class="bi-put" data-arno>적기</button>` : ""}`) + ar.nu]);
+  const est = en && ar.show && !ar.has ? enEst(title, ar.again) : null; // v444: 진짜 AR이 없을 때만 잠수네 단계로 추정한 범위
+  if (en && ar.show) rows.push(["AR", (ar.has ? `<b class="bi-ar">${esc(ar.val)}</b>` : `${est ? `<span class="bi-est">${esc(est)}</span><small class="bi-ref">추정</small>` : `<span class="bi-und">미정</span>`}${ar.find ? `<a class="bi-find" href="${esc(ar.find)}" target="_blank" rel="noopener">AR 찾기 ↗</a>` : ""}${`<a class="bi-find bi-wendy" href="${esc(wendyUrl(isbn, title))}" data-t="${esc(wendyTerm(isbn, title))}" target="_blank" rel="noopener">웬디북 ↗</a>`}${ar.put ? `<button type="button" class="bi-put" data-arno>적기</button>` : ""}`) + ar.nu]);
   else if (ar.nu) rows.push(["수상", ar.nu]);
   if (en && ar.show && ar.lex) { const L = ar.lex; rows.push(["렉사일", L.txt ? `<b class="bi-lex">${esc(L.txt)}</b>${L.ref ? `<small class="bi-ref">참고값</small>` : ""}${L.edit ? `<button type="button" class="bi-put" data-lexno aria-label="렉사일 고치기">✏️</button>` : ""}` : `<span class="bi-und">미정</span><a class="bi-find" data-lexfind data-t="${esc(title)}" href="https://hub.lexile.com/find-a-book" target="_blank" rel="noopener">렉사일 찾기 ↗</a>${L.edit ? `<button type="button" class="bi-put" data-lexno>적기</button>` : ""}`]); }
   const ml = midLabel(title, authors, publisher), parts = ml ? ml.split(" · ") : [];
   const lv = (parts.find((p) => /수준$/.test(p)) || "").replace(/\s*수준$/, ""), tp = parts.filter((p) => p && !/수준$/.test(p));
   const lx = en ? lvLine(title, authors) : "";
   if (!(en && ar.has) && (lv || lx)) rows.push(["수준", [lv, lx].filter(Boolean).map(esc).join(" · ")]); // 영어책은 AR이 있으면 수준 줄은 빼요
+  else if (!en && !lv) { const k = koEst(title, ar.again); if (k) rows.push(["수준", `<b class="bi-lvest">${esc(k)}</b><small class="bi-ref">추정</small>`]); } // v444: 한글책 수준 추정(잠수네 JK 단계)
   const bf = en ? bftLine(title, authors).split(" · ") : [];
   if (bf[0]) rows.push(["분야", esc(bf[0])]);
   if (bf[1]) rows.push(["연령", esc(bf[1])]);
@@ -106,6 +108,26 @@ function infoRowsHtml(x, ar, extra = []) {
   rows.push(...extra);
   if (en && (!BFT || !LV)) Promise.all([bftLoad(), lvLoad()]).then(() => ar.again?.());
   return rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+}
+// v444: 추정 단계 — 진짜 값(AR·물꼬방 등)이 없을 때만. 영어는 잠수네 [J숫자] 또는 회원 잠수네 기록에서 모은 J 단계(book_jlv) → AR 범위(jam_ar_est),
+// 한글은 잠수네 JK 단계로 만든 수준(book_kolv). 찾는 동안은 비워 두고, 찾으면 again()으로 다시 그림
+const EST = new Map(); let JAM_EST = null, jamEstAsk = false;
+function enEst(title, again) {
+  if (!JAM_EST) { if (!jamEstAsk) { jamEstAsk = true; sync.jamArEst().then((v) => { JAM_EST = v; jamEstAsk = false; if (Object.keys(v).length) again?.(); }); } return null; }
+  const m = String(title || "").match(JAM_PRE);
+  let jk = m && /^j$/i.test(m[1]) && /^\d+$/.test(m[2] || "") ? Number(m[2]) : null;
+  if (jk == null) {
+    const keys = [arNorm(title), arNormFull(title)], mk = "en:" + keys.join("|");
+    if (!EST.has(mk)) { EST.set(mk, undefined); sync.bookEst("en", keys).then((v) => { EST.set(mk, v); if (v != null) again?.(); }); return null; }
+    jk = EST.get(mk);
+  }
+  const r = jk != null ? JAM_EST[jk] : null;
+  return r ? `${r[0]}~${r[1]}쯤` : null;
+}
+function koEst(title, again) {
+  const t = String(title || ""), keys = [nT(t), nT(t.split(/\s*[:：]\s*/)[0])], mk = "ko:" + keys.join("|");
+  if (!EST.has(mk)) { EST.set(mk, undefined); sync.bookEst("ko", keys).then((v) => { EST.set(mk, v); if (v) again?.(); }); return null; }
+  return EST.get(mk) || null;
 }
 function paintSInfo(force) {
   const el = $("sInfo"), x = sInfoArgs; if (!el) return;

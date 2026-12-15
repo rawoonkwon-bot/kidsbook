@@ -541,6 +541,37 @@ export async function bookRatings(isbn, title, limit = 5) {
 // 제목은 띄어쓰기·기호를 빼고 맞춤. "(양장본)" 같은 괄호와 ":", " - " 뒤 부제는 빼고 한 번 더 찾음
 const titleKey = (t) => (t || "").replace(/[^0-9A-Za-z가-힣]/g, "");
 const introMem = new Map(); // v351: 추천 목록 한 줄 소개는 잘 안 바뀌어서 앱을 켜 둔 동안 기억 (기기 저장 공간은 기록에 양보)
+// v444: 추정 단계 표 — jam_ar_est(J 단계 → AR 범위), book_jlv(영어책 J 단계), book_kolv(한글 수준 추정). 못 읽으면 조용히 빈 값
+let jamEstP = null;
+export function jamArEst() {
+  if (!jamEstP) jamEstP = (async () => {
+    try {
+      const c = await client();
+      const { data, error } = await withTimeout(c.from("jam_ar_est").select("lv,lo,hi"), 5000);
+      if (error || !data) throw error;
+      const m = {}; for (const r of data) m[r.lv] = [Number(r.lo), Number(r.hi)];
+      return m;
+    } catch { jamEstP = null; return {}; }
+  })();
+  return jamEstP;
+}
+const estMem = new Map();
+export async function bookEst(kind, keys) { // kind "ko" → "초중" 같은 글자, "en" → J 단계 숫자
+  keys = [...new Set((keys || []).filter((k) => k && k.length >= 2))];
+  if (!keys.length) return null;
+  const mk = kind + ":" + keys.join("|");
+  if (estMem.has(mk)) return estMem.get(mk);
+  try {
+    const c = await client();
+    const q = kind === "ko" ? c.from("book_kolv").select("k,lv").in("k", keys) : c.from("book_jlv").select("k,jk").in("k", keys);
+    const { data, error } = await withTimeout(q, 4000);
+    if (error) return null;
+    let v = null;
+    for (const k of keys) { const r = (data || []).find((x) => x.k === k); if (r) { v = kind === "ko" ? r.lv : r.jk; break; } }
+    estMem.set(mk, v); if (estMem.size > 500) estMem.delete(estMem.keys().next().value);
+    return v;
+  } catch { return null; }
+}
 export async function bookIntro(title) {
   const t = (title || "").trim();
   if (!t) return null;
