@@ -4701,3 +4701,7 @@ body.peek #qrOpen { display: none; }
   body.printing-qr .qr-page { transform: none; break-after: page; }
   body.printing-qr .ws-sc:last-child .qr-page { break-after: auto; }
 }
+.qr-ser { margin-bottom: 6px; }
+.qr-ser button { padding: 8px 16px; font-size: 14px; }
+.qr-ser button small { font-weight: 500; color: var(--muted); font-size: 12px; margin-left: 4px; }
+.qr-ser button[aria-checked="true"] small { color: #5a3e1b; }

@@ -7889,7 +7889,7 @@ async function openWs() {
 $("wsOpen").addEventListener("click", openWs);
 // ---------- v461: QR 프린트 — 바코드 없는 책(ORT)에 붙일 QR 스티커 ----------
 // QR 안에는 https://www.bananabookcode.com/?qr=O2-06 처럼 책 번호만 들어가요. 앱 스캐너·폰 카메라 둘 다 돼요.
-let ortList = null, qrStage = "1";
+let ortList = null, qrStage = null, qrSer = null; // v462: 시리즈(ORT) 먼저 → 단계
 const QR_N = 50; // A4 한 장 5×10칸
 const QR_ST = ["1", "1+", "2", "3", "4", "5", "6", "7", "8", "9", "10+", "11+", "12+"];
 const qrStLabel = (st) => (st === "10+" || st === "11+" || st === "12+" ? `${st.slice(0, 2)}단계` : `${st}단계`);
@@ -7910,8 +7910,14 @@ async function openQrBook(code) {
 async function openQrPage() {
   try { await ortLoad(); } catch { toast("QR 프린트를 불러오지 못했어요. 인터넷을 확인해 주세요."); return; }
   $("qrStages").innerHTML = QR_ST.map((st) => `<button type="button" role="radio" data-st="${st}" aria-checked="${st === qrStage}">${qrStLabel(st)}</button>`).join("");
+  qrSer = null; qrStage = null; qrPaintSer();
   $("qrPage").showModal();
-  paintQr();
+}
+function qrPaintSer() {
+  [...$("qrSeries").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.ser === qrSer)));
+  $("qrStages").hidden = !qrSer;
+  [...$("qrStages").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.st === qrStage)));
+  if (!qrStage) { qrSeq++; $("qrInfo").textContent = qrSer ? "단계를 골라 주세요" : "시리즈를 골라 주세요"; $("qrSheets").innerHTML = ""; }
 }
 let qrSeq = 0;
 async function paintQr() {
@@ -7929,8 +7935,9 @@ async function paintQr() {
 async function WSM_QR(text) { await wsLoad(); return WSM.qrSvg(text); }
 $("qrOpen").addEventListener("click", openQrPage);
 $("qrClose").addEventListener("click", () => $("qrPage").close());
+$("qrSeries").addEventListener("click", (e) => { const b = e.target.closest("[data-ser]"); if (!b) return; qrSer = qrSer === b.dataset.ser ? null : b.dataset.ser; qrStage = null; qrPaintSer(); });
 $("qrStages").addEventListener("click", (e) => { const b = e.target.closest("[data-st]"); if (!b || b.dataset.st === qrStage) return; qrStage = b.dataset.st; paintQr(); });
-$("qrPrint").addEventListener("click", () => { document.body.classList.add("printing-qr"); window.print(); });
+$("qrPrint").addEventListener("click", () => { if (!qrStage) { toast("시리즈와 단계를 먼저 골라 주세요"); return; } document.body.classList.add("printing-qr"); window.print(); });
 $("qrPage").addEventListener("close", () => document.body.classList.remove("printing-qr"));
 addEventListener("afterprint", () => document.body.classList.remove("printing-qr"));
 // 폰 기본 카메라로 찍어서 들어온 경우 (?qr=O2-06)

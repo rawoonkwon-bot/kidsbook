@@ -736,7 +736,8 @@
       <div class="page-top no-print"><button type="button" class="x-btn" id="qrClose" aria-label="닫기">✕</button><span class="ws-pbtns"><button type="button" class="pill-btn ws-print" id="qrPrint">인쇄 · PDF</button></span></div>
       <h2 class="page-title no-print">QR 프린트</h2>
       <p class="ws-tip no-print">바코드가 없는 옥스퍼드 리딩 트리(ORT) 책에 붙여요. 책 찍기로 QR을 비추면 제목을 적지 않아도 그 책이 바로 나와요. 휴대폰 카메라로 찍어도 돼요.</p>
-      <div class="qr-sts no-print" id="qrStages" role="radiogroup" aria-label="단계"></div>
+      <div class="qr-sts qr-ser no-print" id="qrSeries" role="radiogroup" aria-label="시리즈"><button type="button" role="radio" data-ser="ort" aria-checked="false">ORT <small>옥스퍼드 리딩 트리</small></button></div>
+      <div class="qr-sts no-print" id="qrStages" hidden role="radiogroup" aria-label="단계"></div>
       <p class="ws-tip no-print" id="qrInfo"></p>
       <div id="qrSheets"></div>
     </div>
