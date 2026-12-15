@@ -2093,12 +2093,31 @@ function openActivity(r, ctx) {
   $("aTitle").textContent = r.title;
   stars = r.score || 0; paintStars();
   $("aText").value = r.note || ""; $("aCount").textContent = $("aText").value.length;
+  // v463: 한줄평 고치기 (이미 남긴 독후활동) — 같은 화면, 점수는 다시 안 줌
+  const ah = $("activityPage").querySelector(".act-h");
+  ah.textContent = ctx?.edit ? "한줄평 고치기" : "독후 활동 시간";
+  $("aSkip").textContent = ctx?.edit ? "취소" : "건너뛰기";
+  aDone.textContent = ctx?.edit ? "저장" : aDone.dataset.t0;
+  $("aEdTip").hidden = !ctx?.edit;
   $("activityPage").showModal();
   $("activityPage").scrollTop = 0;
 }
 function finishActivity(kind) {
   const a = act; if (!a) return;
   const text = $("aText").value.trim();
+  if (a.edit) {
+    act = null; flow = null;
+    $("activityPage").close("finished");
+    if (kind === "done") {
+      const r = a.r, had = !!r.note;
+      if (stars) r.score = stars;
+      if (text) r.note = text; else delete r.note;
+      saveRecords(); render();
+      toast(text ? "한줄평을 고쳤어요" : had ? "한줄평을 지웠어요" : "저장했어요");
+    }
+    openView(a.r.id);
+    return;
+  }
   if (kind === "done" && !text) { toast("생각을 한 줄이라도 적어 주세요 (안 적으려면 건너뛰기)"); $("aText").focus(); return; }
   const r = a.r;
   if (stars) r.score = stars;
@@ -2118,7 +2137,7 @@ function finishActivity(kind) {
 $("aSkip").type = "button";
 $("aSkip").addEventListener("click", () => finishActivity("skip"));
 const aDone = $("activityPage").querySelector('button[value="done"]');
-aDone.type = "button";
+aDone.type = "button"; aDone.dataset.t0 = aDone.textContent;
 aDone.addEventListener("click", () => finishActivity("done"));
 // Esc 등으로 그냥 닫혀도 건너뛰기처럼 처리 (흐름 중이면 스탬프는 받음)
 $("activityPage").addEventListener("cancel", (e) => { e.preventDefault(); finishActivity("skip"); });
@@ -2579,7 +2598,11 @@ function fillView(r) {
   $("vActivity").hidden = isFo(r) || !(r.done && !(r.bonusRounds || []).includes(rounds));
   $("vScore").innerHTML = r.score ? `${starsHtml(r.score)} ${r.score}점` : "주지 않았어요";
   $("vNote").textContent = r.note || ""; // v336: 책 전체 한줄평 (날마다 생각은 기록 줄 메모)
-  $("vNote").hidden = $("vNote").previousElementSibling.hidden = !r.note;
+  // v463: 한줄평 고치기 · 지운 뒤 다시 쓰기 (독후활동 점수를 이미 받은 책)
+  $("vNoteDd").hidden = $("vNoteDt").hidden = !r.note && !(r.done && !isFo(r) && $("vActivity").hidden && !PEEK);
+  if (!r.note) $("vNote").textContent = "아직 없어요";
+  $("vNoteEd").textContent = r.note ? "✏️ 고치기" : "✏️ 쓰기";
+  $("vNoteEd").hidden = !!PEEK;
   $("vRates").hidden = !sync.myId();
   $("vSeriesBox").hidden = true; // v336: 같은 시리즈는 책 페이지에서만 (기록 화면은 짧게)
   if (!$("vRates").hidden && $("vRates")._for !== r.id) { $("vRates")._for = r.id; $("vRates").innerHTML = `<small>읽은 친구들의 생각을 불러오는 중…</small>`; fillRates($("vRates"), r.isbn, r.title); }
@@ -2683,6 +2706,7 @@ $("viewDialog").addEventListener("close", () => {
   if (!r) return;
   if (v === "more") r.done ? startReread(r) : openRecord({ existing: r });
   else if (v === "activity") openActivity(r, { pages: 0, fromFlow: false });
+  else if (v === "noteEdit") openActivity(r, { pages: 0, fromFlow: false, edit: true }); // v463
   else if (v === "time") { // 오늘 읽은 시간 적기 → 포트폴리오 그날 기록으로 저장, 끝나면 이 책으로 돌아옴
     openDayKey = localDay();
     openEntry(shelfOf(r));
@@ -6233,8 +6257,19 @@ const snBodyTx = (p) => plainText(p.body).replace(/[\uFFFC\uFFFD]/g, "").replace
 const snThumb = (p, cls) => (p.photos?.length ? `<img class="${cls}" data-sp="${esc(p.photos[0])}" alt="">` : `<span class="${cls} sn-txcard"><span>${esc(snBodyTx(p)) || "글"}</span></span>`);
 async function fillSnImgs(root, big = false) { // big: 크게 보는 곳(바나나그램 펼쳐 보기)은 원본, 나머지는 미리보기
   const els = [...root.querySelectorAll("img[data-sp]")]; if (!els.length) return;
-  const urls = await (big ? sync.photoUrls : sync.thumbUrls)(els.map((e) => e.dataset.sp));
-  els.forEach((e, i) => { if (urls[i]) e.src = urls[i]; e.removeAttribute("data-sp"); });
+  const paths = els.map((e) => e.dataset.sp);
+  if (!big) { const urls = await sync.thumbUrls(paths); els.forEach((e, i) => { if (urls[i]) e.src = urls[i]; e.removeAttribute("data-sp"); }); return; }
+  // v463: 크게 볼 때 원본이 받아지는 동안 사진 위쪽만 반쯤 보이던 것 → 작은 그림을 먼저 보여 주고, 원본이 다 받아지면 바꿔요
+  els.forEach((e) => { e.classList.add("sg-wait"); e.removeAttribute("data-sp"); });
+  const [th, urls] = await Promise.all([sync.thumbUrls(paths).catch(() => []), sync.photoUrls(paths)]);
+  els.forEach((e, i) => {
+    if (th[i]) { e.src = th[i]; e.classList.remove("sg-wait"); }
+    if (!urls[i]) { e.classList.remove("sg-wait"); return; }
+    const im = new Image(); im.src = urls[i];
+    (im.decode ? im.decode() : new Promise((ok, no) => { im.onload = ok; im.onerror = no; }))
+      .then(() => { e.src = urls[i]; }).catch(() => { if (!th[i]) e.src = urls[i]; })
+      .finally(() => e.classList.remove("sg-wait"));
+  });
 }
 const SHORT_ON_HOME = true; // 홈: "요즘 책 읽는 집" 바로 아래에 붙여서 사진 줄 (한 줄에 3장 보이고 옆으로 넘김)
 async function renderShort(force = false) {
