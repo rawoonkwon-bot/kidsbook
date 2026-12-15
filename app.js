@@ -8274,7 +8274,7 @@ function usMark(i, w) {
 const usMarkName = (i) => { const s = US[i][3], n = s.some((x) => x.startsWith("뉴베리 대상")) ? "뉴베리 대상" : s.some((x) => x.startsWith("뉴베리 아너")) ? "뉴베리 아너" : ""; return [n, s.some((x) => !x.startsWith("뉴베리")) ? "미국 학교 추천" : ""].filter(Boolean).join(" · "); };
 const usKey = (t) => nT(String(t || "").replace(/^\s*(the|a|an)\s+/i, ""));
 const usLast = (a) => nT(String(a || "").replace(/\s+jr\.?$/i, "").split(/[\s,]+/).filter(Boolean).pop());
-// 교과연계도서 바나나 (잠수네 위클리에서 온 목록, 서버 kb_list) — 제목 글자에는 넣지 않고 보여 줄 때만 제목 뒤에. 인기도서·학년은 안 씀
+// 교과연계도서 B 표시 (잠수네 위클리에서 온 목록, 서버 kb_list) — 제목 글자에는 넣지 않고 보여 줄 때만 제목 뒤에. 인기도서·학년은 안 씀
 var KB_I = null, KB_K = null;
 function kbHit(isbn, title) {
   if (!KB_I) return false;
@@ -8284,7 +8284,7 @@ function kbHit(isbn, title) {
   const b = nT(t.split(/[:：]/)[0]);
   return b.length >= 6 && KB_K.has(b);
 }
-function kbMark(isbn, title) { return kbHit(isbn, title) ? `<span class="kb-mk" role="img" aria-label="교과연계도서" title="교과연계도서"><svg viewBox="0 0 24 24" stroke="#1E2420" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="#FFCC00" d="M14.2 6 C 18.2 6, 21 9.6, 20.6 13.6 C 20.1 18.4, 15.4 21.4, 9.6 21.4 C 5.6 21.4, 2.6 20, 2.8 17.8 C 3 16.2, 4.8 15.6, 6.8 15.2 C 10.6 14.4, 12.6 11.8, 12.9 8.8 C 13 7.2, 12.9 6.2, 14.2 6 Z"/><path fill="none" d="M12.6 2.8 L 16.2 2.4 M 14.4 2.6 L 14.3 6"/></svg></span>` : ""; }
+function kbMark(isbn, title) { return kbHit(isbn, title) ? `<span class="kb-mk" role="img" aria-label="교과연계도서" title="교과연계도서"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#FFCC00"/><text x="10" y="14.6" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="13.5" fill="#fff">B</text></svg></span>` : ""; }
 function kbTitle(id, isbn, title) { const el = $(id); if (!el) return; el.querySelector(".kb-mk")?.remove(); const m = kbMark(isbn, title); if (m) el.insertAdjacentHTML("beforeend", m); }
 function usLoaded(m) {
   US = m.US; US_COVER = m.US_COVER || {}; US_INTRO = m.US_INTRO || {}; US_LEX = m.US_LEX || {}; US_T.clear(); US_I.clear();
@@ -8379,7 +8379,7 @@ $("usList").addEventListener("click", (e) => {
 // 책장 표지의 작은 국기 · 스캔 칩에 쓰려고 미리 불러 둬요
 import("./us.js").then((m) => { usLoaded(m); try { render(); } catch {} }).catch(() => {});
 sync.kbList().then((o) => { if (!o?.i) return; KB_I = new Set(o.i); KB_K = new Set(o.k || []); try { render(); } catch {} }).catch(() => {}); // 교과연계도서 바나나
-document.addEventListener("click", (e) => { if (!e.target.closest?.(".kb-mk")) return; e.preventDefault(); e.stopPropagation(); toast("🍌 교과연계도서예요"); }, true);
+document.addEventListener("click", (e) => { if (!e.target.closest?.(".kb-mk")) return; e.preventDefault(); e.stopPropagation(); toast("교과연계도서예요"); }, true);
 
 // ---------- 하트 · 댓글 (인스타처럼 간결한 기호) ----------
 function HEART_() { return `<svg class="rx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3s-7.6-4.5-9.4-9.1C1.4 8 3.5 4.4 7.1 4.4c2.1 0 3.7 1.1 4.9 2.9 1.2-1.8 2.8-2.9 4.9-2.9 3.6 0 5.7 3.6 4.5 6.8-1.8 4.6-9.4 9.1-9.4 9.1z"/></svg>`; }

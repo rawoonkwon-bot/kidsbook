@@ -2883,10 +2883,10 @@ body.peek .ed-pill.own { display: none !important; }
 .sib-n.fo { background: #C89B3C; }
 .bi-und { color: var(--muted); font-weight: 700; }
 .bi-est { display: inline-block; border: 1.5px dashed #1F3A6E; color: #1F3A6E; background: #F3F6FC; border-radius: 999px; padding: 0 9px; font-size: 13px; font-weight: 700; } /* v444: 잠수네 단계로 추정한 AR 범위 */
-.kb-mk { display: inline-block; width: 1.05em; height: 1.05em; min-width: 14px; min-height: 14px; margin-left: 4px; vertical-align: -0.15em; cursor: pointer; line-height: 0; } /* 교과연계도서 바나나 */
+.kb-mk { display: inline-block; width: 1.05em; height: 1.05em; min-width: 15px; min-height: 15px; margin-left: 5px; vertical-align: -0.15em; cursor: pointer; line-height: 0; } /* 교과연계도서 B 표시 (노란 동그라미 + 하얀 B) */
 .kb-mk svg { width: 100%; height: 100%; display: block; }
-.shelf .kb-badge { position: absolute; top: 4px; right: 4px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.28); display: flex; align-items: center; justify-content: center; }
-.shelf .kb-badge .kb-mk { width: 13px; height: 13px; min-width: 0; min-height: 0; margin: 0; }
+.shelf .kb-badge { position: absolute; top: 4px; right: 4px; line-height: 0; filter: drop-shadow(0 1px 2px rgba(0,0,0,.3)); }
+.shelf .kb-badge .kb-mk { width: 18px; height: 18px; min-width: 0; min-height: 0; margin: 0; }
 .bi-lvest { font-weight: 700; } /* v444: 한글 수준 추정 */
 .bi-find, .bi-put { display: inline-block; border: 1px solid #B3C5E6; border-radius: 999px; padding: 2px 10px; background: #DFE8F7; color: #1F3A6E; font: inherit; font-size: 12.5px; font-weight: 700; text-decoration: none; cursor: pointer; }
 .bi-put { background: transparent; border-color: rgba(0, 0, 0, .15); color: var(--ink); }
