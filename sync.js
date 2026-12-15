@@ -545,7 +545,7 @@ const introMem = new Map(); // v351: 추천 목록 한 줄 소개는 잘 안 바
 let jamEstP = null;
 // 교과연계도서 바나나 목록 (kb_list: ISBN·제목 열쇠) — 3일에 한 번 서버에서, 그 사이엔 기기 보관함(kbc-data-v1). 못 받으면 지난 것 또는 null
 let kbP = null;
-const KB_URL = "/__kb_list_v1";
+const KB_URL = "/__kb_list_v2"; // v2: bi·bk(교과수업 연계도서) 더함
 export function kbList() {
   if (!kbP) kbP = (async () => {
     let old = null;
@@ -554,12 +554,21 @@ export function kbList() {
       const c = await client();
       const { data, error } = await withTimeout(c.rpc("kb_list"), 8000);
       if (error || !data?.i) throw error;
-      const o = { at: Date.now(), v: data.v, i: data.i, k: data.k || [] };
+      const o = { at: Date.now(), v: data.v, i: data.i, k: data.k || [], bi: data.bi || [], bk: data.bk || [] };
       try { const cc = await caches.open("kbc-data-v1"); await cc.put(KB_URL, new Response(JSON.stringify(o), { headers: { "content-type": "application/json" } })); } catch {}
       return o;
     } catch { return old; }
   })();
   return kbP;
+}
+// 교과수업 연계도서(class_books) 한 학년 — 책방 서랍 「교과서·교과연계」의 수업 연계 탭
+export async function classBooks(grade) {
+  try {
+    const c = await client();
+    const { data, error } = await withTimeout(c.from("class_books").select("id,sem,subj,unit,goal,title,author,pub,isbn,cover").eq("grade", grade).order("id"), 8000);
+    if (error) throw error;
+    return data || [];
+  } catch { return null; }
 }
 export function jamArEst() {
   if (!jamEstP) jamEstP = (async () => {

@@ -1814,7 +1814,7 @@ $("rFind").addEventListener("click", async () => {
     $("rFindList").innerHTML = findResults.length
       ? `<small>같은 책을 고르면 표지와 쪽수를 채워요</small>` + findResults.map((b, i) => `<button type="button" class="find-item" data-i="${i}">
           ${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="">` : `<span class="noimg"></span>`}
-          <span><b>${esc(b.title)}</b><small>${esc([(b.authors || []).join(", "), b.publisher].filter(Boolean).join(" · "))}${b.pages ? ` · ${b.pages}쪽` : ""}</small></span></button>`).join("") /* v315: 출판사도 보여 줘서 판을 고르기 쉽게 */
+          <span><b>${esc(b.title)}${kbMark(b.isbn, b.title)}</b><small>${esc([(b.authors || []).join(", "), b.publisher].filter(Boolean).join(" · "))}${b.pages ? ` · ${b.pages}쪽` : ""}</small></span></button>`).join("") /* v315: 출판사도 보여 줘서 판을 고르기 쉽게 */
       : `<small>비슷한 책을 찾지 못했어요. 제목과 쪽수를 직접 적어 주세요.</small>`;
   } catch { $("rFindList").innerHTML = `<small>찾지 못했어요. 인터넷 연결을 확인해 주세요.</small>`; }
 });
@@ -8157,7 +8157,7 @@ for (const key of ["tb", "snu", "us"]) {
 document.addEventListener("click", (e) => {
   const b = e.target.closest(".rec-vt [data-v]"); if (!b) return;
   try { localStorage.setItem(REC_VIEW_KEY, b.dataset.v); } catch { /* 이번만 */ }
-  if ($("tbPage").open) renderTb();
+  if ($("tbPage").open && tbMode === "tb") renderTb();
   if ($("snuPage").open) renderSnu();
   if ($("usPage").open) renderUs();
 });
@@ -8187,8 +8187,8 @@ function renderTb() {
   $("tbSrc").textContent = "출처: 교육부·한국교육학술정보원 '독서로' 교과서 수록 도서 + 서점의 학년·학기별 교과서 수록도서 분류 (2026년 11월 정리). 표지는 책 검색으로 찾은 것이라 판이 다를 수 있어요.";
 }
 $("tbOpen").addEventListener("click", async () => {
-  tbTab = tbKidTab();
-  renderTb(); $("tbPage").showModal(); $("tbPage").scrollTop = 0;
+  tbTab = tbKidTab(); cbG = cbKid(); cbS = cbSemNow();
+  tbModeSet(tbMode); $("tbPage").showModal(); $("tbPage").scrollTop = 0;
   if (!Object.keys(TB_COVER).length) { try { TB_COVER = (await import("./tbcovers.js")).TB_COVER; renderTb(); } catch {} }
 });
 $("tbClose").addEventListener("click", () => $("tbPage").close());
@@ -8219,6 +8219,84 @@ $("tbList").addEventListener("click", async (e) => {
   paintRates("", t);
 });
 const tbHtml = (gs) => gs.length ? `<span class="tb-gs">${gs.map((g) => { const nm = g === "중" ? "중학교" : g === "고" ? "고등학교" : `초등 ${g}학년`; return `<i class="tb-g${g === "중" ? " m" : g === "고" ? " h" : ""}" title="${nm} 교과서 수록도서" aria-label="${nm} 교과서 수록">${g}</i>`; }).join("")}</span>` : "";
+
+// ---------- 수업 연계: 2026 초등 교과수업연계도서 (경기도학교도서관사서협의회, DB class_books) — 학년씩 그때그때 불러와요 ----------
+let tbMode = "tb", cbG = 1, cbS = 1;
+const CB = new Map(); // 학년 → 줄들
+function cbKid() { const m = /^초([1-6])$/.exec(gradeOf(kids.find((k) => k.id === activeKid) || {}) || ""); return m ? Number(m[1]) : 1; }
+function cbSemNow() { const m = new Date().getMonth() + 1; return m >= 3 && m <= 8 ? 1 : 2; }
+const cbAu = (a) => String(a || "").split(/\s*\/\s*/)[0].replace(/\s*(글그림|글·그림|글|그림|엮음|지음)$/, "").trim();
+function tbModeSet(m) {
+  tbMode = m === "cb" ? "cb" : "tb";
+  const cb = tbMode === "cb";
+  $("tbMode").querySelectorAll("[data-m]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.m === tbMode)));
+  for (const id of ["tbTabs", "tbQ", "tbList", "tbPg"]) $(id).hidden = cb;
+  $("tbCount").parentElement.hidden = cb;
+  $("cbBody").hidden = !cb; $("cbSel").hidden = !cb;
+  if (cb) renderCb(); else renderTb();
+}
+async function renderCb() {
+  const sel = $("cbSel"), body = $("cbBody");
+  if (!sel.options.length) sel.innerHTML = [1, 2, 3, 4, 5, 6].flatMap((g) => [1, 2].map((s) => `<option value="${g}-${s}">초${g} · ${s}학기</option>`)).join("");
+  sel.value = `${cbG}-${cbS}`;
+  $("tbSrc").textContent = "출처: 경기도학교도서관사서협의회 「2026학년도 교과수업연계도서」. 단원 이름을 누르면 학습목표가 보여요. 표지는 책 검색으로 찾은 것이라 판이 다를 수 있어요.";
+  const g = cbG, s = cbS;
+  let rows = CB.get(g);
+  if (!rows) {
+    body.innerHTML = `<p class="muted">불러오는 중…</p>`;
+    rows = await sync.classBooks(g);
+    if (rows) CB.set(g, rows);
+    if (tbMode !== "cb" || g !== cbG || s !== cbS) return;
+  }
+  if (!rows) { body.innerHTML = `<p class="muted">목록을 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.</p>`; return; }
+  const list = rows.filter((r) => r.sem === s || r.sem === 0);
+  if (!list.length) { body.innerHTML = `<p class="muted">이 학기 목록이 없어요.</p>`; return; }
+  const subj = new Map();
+  for (const r of list) {
+    if (!subj.has(r.subj)) subj.set(r.subj, new Map());
+    const u = subj.get(r.subj), k = r.unit || "";
+    if (!u.has(k)) u.set(k, []);
+    u.get(k).push(r);
+  }
+  let h = "";
+  for (const [sj, units] of subj) {
+    const n = [...units.values()].reduce((a, x) => a + x.length, 0);
+    h += `<h3 class="cb-subj">${esc(sj)} <small>${n}권</small></h3>`;
+    for (const [u, rs] of units) {
+      const goal = rs[0].goal || "";
+      h += `<details class="cb-unit"><summary>${esc(u || "단원")}</summary>${goal ? `<p class="cb-goal">${esc(goal).replace(/\n/g, "<br>")}</p>` : ""}</details>`;
+      h += `<ul class="cb-list">${rs.map((r) => {
+        const rec = recMatch(r.isbn ? [r.isbn] : [], nT(r.title), cbAu(r.author).replace(/\s/g, "").split(/[,·]/)[0], true), c = rec?.cover || r.cover;
+        return `<li><button type="button" data-cb="${r.id}">${c ? `<img class="cb-cv" src="${esc(c)}" alt="" loading="lazy">` : `<span class="cb-cv"></span>`}<span class="cb-t"><b>${esc(r.title)}${kbMark(r.isbn, r.title)}</b><small>${esc([cbAu(r.author), r.pub].filter(Boolean).join(" · "))}</small></span>${rec ? `<i class="cb-rd" aria-label="읽은 책">✓</i>` : ""}</button></li>`;
+      }).join("")}</ul>`;
+    }
+  }
+  body.innerHTML = h;
+}
+$("tbMode").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (b) { tbModeSet(b.dataset.m); $("tbPage").scrollTop = 0; } });
+$("cbSel").addEventListener("change", () => { const [g, s] = $("cbSel").value.split("-").map(Number); cbG = g; cbS = s; renderCb(); $("tbPage").scrollTop = 0; });
+$("cbBody").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-cb]"); if (!b) return;
+  const r = (CB.get(cbG) || []).find((x) => x.id === Number(b.dataset.cb)); if (!r) return;
+  const t = r.title, a = cbAu(r.author);
+  let isbn = r.isbn;
+  if (!isbn) {
+    b.classList.add("loading");
+    try {
+      const res = await fetch(`/api/search?q=${encodeURIComponent(t)}`);
+      const list = res.ok ? (await res.json()).results || [] : [];
+      const a0 = a.replace(/\s/g, "").split(/[,·]/)[0].replace(/외.*$/, "");
+      isbn = list.find((x) => x.isbn && nT(x.title).startsWith(nT(t)) && a0 && (x.authors || []).join("").replace(/\s/g, "").includes(a0))?.isbn;
+    } catch {}
+    b.classList.remove("loading");
+  }
+  if (isbn) { openSheet(isbn, null, { info: true, title: t, author: a, cover: r.cover || "" }); return; }
+  sheet = { isbn: "", book: null, existing: null, fo: null }; sheetMode(true);
+  $("sCat").textContent = "교과수업 연계도서"; paintMid("sMid", t, a); $("sTitle").textContent = t; $("sAuthor").textContent = a;
+  $("sPages").textContent = ""; $("sDesc").textContent = "책 소개를 찾지 못했어요"; $("sMine").hidden = true;
+  setImg($("sCover"), r.cover || ""); $("scanSheet").showModal();
+  paintRates("", t);
+});
 
 // ---------- 서울대 추천도서 (홈 버튼 → 분야 탭 · 표지 책장 · 책 소개) ----------
 let SNU = null, SNU_COVER = {}, snuTab = "전체";
@@ -8298,18 +8376,29 @@ function usMark(i, w) {
 const usMarkName = (i) => { const s = US[i][3], n = s.some((x) => x.startsWith("뉴베리 대상")) ? "뉴베리 대상" : s.some((x) => x.startsWith("뉴베리 아너")) ? "뉴베리 아너" : ""; return [n, s.some((x) => !x.startsWith("뉴베리")) ? "미국 학교 추천" : ""].filter(Boolean).join(" · "); };
 const usKey = (t) => nT(String(t || "").replace(/^\s*(the|a|an)\s+/i, ""));
 const usLast = (a) => nT(String(a || "").replace(/\s+jr\.?$/i, "").split(/[\s,]+/).filter(Boolean).pop());
-// 교과연계도서 B 표시 (잠수네 위클리에서 온 목록, 서버 kb_list) — 제목 글자에는 넣지 않고 보여 줄 때만 제목 뒤에. 인기도서·학년은 안 씀
-var KB_I = null, KB_K = null;
-function kbHit(isbn, title) {
-  if (!KB_I) return false;
-  if (isbn && KB_I.has(String(isbn))) return true;
+// 표시: 노란 B = 교과서 수록도서(textbook.js) + 교과수업 연계도서(DB class_books), 작은 초록 점 = 잠수네 위클리(DB grade_books, 목록으로는 안 보여 줌)
+// 제목 글자에는 넣지 않고 보여 줄 때만 제목 뒤에 붙여요
+var KB_I = null, KB_K = null, KB_BI = null, KB_BK = null, KB_TI = null, KB_TK = null;
+function kbIn(I, K, isbn, title) {
+  if (!I) return false;
+  if (isbn && I.has(String(isbn))) return true;
   const t = String(title || ""), a = nT(t);
-  if (a && KB_K.has(a)) return true;
+  if (a && K.has(a)) return true;
   const b = nT(t.split(/[:：]/)[0]);
-  return b.length >= 6 && KB_K.has(b);
+  return b.length >= 6 && K.has(b);
 }
-function kbMark(isbn, title) { return kbHit(isbn, title) ? `<span class="kb-mk" role="img" aria-label="교과연계도서" title="교과연계도서"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#FFCC00"/><text x="10" y="14.6" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="13.5" fill="#fff">B</text></svg></span>` : ""; }
-function kbTitle(id, isbn, title) { const el = $(id); if (!el) return; el.querySelector(".kb-mk")?.remove(); const m = kbMark(isbn, title); if (m) el.insertAdjacentHTML("beforeend", m); }
+function kbTb() {
+  if (KB_TI) return;
+  KB_TI = new Set(); KB_TK = new Set();
+  for (const [t, , , is] of TEXTBOOK) { const k = nT(t); if (k) KB_TK.add(k); for (const x of String(is || "").split(" ")) if (x) KB_TI.add(x); }
+}
+function kbB(isbn, title) { kbTb(); return kbIn(KB_TI, KB_TK, isbn, title) || kbIn(KB_BI, KB_BK, isbn, title); }
+function kbHit(isbn, title) { return kbB(isbn, title) || kbIn(KB_I, KB_K, isbn, title); }
+function kbMark(isbn, title) {
+  return (kbB(isbn, title) ? `<span class="kb-mk" role="img" aria-label="교과서·교과연계 도서" title="교과서·교과연계 도서"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#FFCC00"/><text x="10" y="14.6" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="13.5" fill="#fff">B</text></svg></span>` : "")
+    + (kbIn(KB_I, KB_K, isbn, title) ? `<span class="kb-dot" aria-hidden="true"></span>` : "");
+}
+function kbTitle(id, isbn, title) { const el = $(id); if (!el) return; el.querySelectorAll(".kb-mk, .kb-dot").forEach((x) => x.remove()); const m = kbMark(isbn, title); if (m) el.insertAdjacentHTML("beforeend", m); }
 function usLoaded(m) {
   US = m.US; US_COVER = m.US_COVER || {}; US_INTRO = m.US_INTRO || {}; US_LEX = m.US_LEX || {}; US_T.clear(); US_I.clear();
   for (const k in US_COVER) if (US_COVER[k][1]) US_I.set(US_COVER[k][1], Number(k));
@@ -8402,8 +8491,8 @@ $("usList").addEventListener("click", (e) => {
 });
 // 책장 표지의 작은 국기 · 스캔 칩에 쓰려고 미리 불러 둬요
 import("./us.js").then((m) => { usLoaded(m); try { render(); } catch {} }).catch(() => {});
-sync.kbList().then((o) => { if (!o?.i) return; KB_I = new Set(o.i); KB_K = new Set(o.k || []); try { render(); } catch {} }).catch(() => {}); // 교과연계도서 바나나
-document.addEventListener("click", (e) => { if (!e.target.closest?.(".kb-mk")) return; e.preventDefault(); e.stopPropagation(); toast("교과연계도서예요"); }, true);
+sync.kbList().then((o) => { if (!o?.i) return; KB_I = new Set(o.i); KB_K = new Set(o.k || []); KB_BI = new Set(o.bi || []); KB_BK = new Set(o.bk || []); try { render(); } catch {} }).catch(() => {}); // 노란 B · 초록 점
+document.addEventListener("click", (e) => { if (!e.target.closest?.(".kb-mk")) return; e.preventDefault(); e.stopPropagation(); toast("교과서·교과연계 도서예요"); }, true);
 
 // ---------- 하트 · 댓글 (인스타처럼 간결한 기호) ----------
 function HEART_() { return `<svg class="rx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3s-7.6-4.5-9.4-9.1C1.4 8 3.5 4.4 7.1 4.4c2.1 0 3.7 1.1 4.9 2.9 1.2-1.8 2.8-2.9 4.9-2.9 3.6 0 5.7 3.6 4.5 6.8-1.8 4.6-9.4 9.1-9.4 9.1z"/></svg>`; }

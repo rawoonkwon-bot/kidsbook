@@ -2883,10 +2883,33 @@ body.peek .ed-pill.own { display: none !important; }
 .sib-n.fo { background: #C89B3C; }
 .bi-und { color: var(--muted); font-weight: 700; }
 .bi-est { display: inline-block; border: 1.5px dashed #1F3A6E; color: #1F3A6E; background: #F3F6FC; border-radius: 999px; padding: 0 9px; font-size: 13px; font-weight: 700; } /* v444: 잠수네 단계로 추정한 AR 범위 */
-.kb-mk { display: inline-block; width: 1.05em; height: 1.05em; min-width: 15px; min-height: 15px; margin-left: 5px; vertical-align: -0.15em; cursor: pointer; line-height: 0; } /* 교과연계도서 B 표시 (노란 동그라미 + 하얀 B) */
+.kb-mk { display: inline-block; width: .8em; height: .8em; min-width: 11px; min-height: 11px; margin-left: 3px; vertical-align: -.02em; cursor: pointer; line-height: 0; } /* 노란 B = 교과서·교과연계 */
 .kb-mk svg { width: 100%; height: 100%; display: block; }
-.shelf .kb-badge { position: absolute; top: 4px; right: 4px; line-height: 0; filter: drop-shadow(0 1px 2px rgba(0,0,0,.3)); }
-.shelf .kb-badge .kb-mk { width: 18px; height: 18px; min-width: 0; min-height: 0; margin: 0; }
+.kb-dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #2F7A45; margin-left: 3px; vertical-align: .28em; } /* 초록 점 = 잠수네 위클리 */
+.shelf .kb-badge { position: absolute; top: 4px; right: 4px; line-height: 0; display: flex; align-items: center; gap: 2px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.3)); }
+.shelf .kb-badge .kb-mk { width: 14px; height: 14px; min-width: 0; min-height: 0; margin: 0; }
+.shelf .kb-badge .kb-dot { width: 7px; height: 7px; margin: 0; box-shadow: 0 0 0 1.5px #fff; }
+/* 책방 서랍 「교과서·교과연계」: 교과서 수록 / 수업 연계 탭 */
+.cb-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cb-hd .page-title { margin-right: auto; }
+.cb-sel { font: inherit; font-size: 13px; font-weight: 700; color: #2F5D3A; background: #fff; border: 0; border-radius: 999px; padding: 6px 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.cb-mode { display: flex; border-bottom: 1.5px solid #E3DCCF; margin: 2px 0 8px; }
+.cb-mode button { flex: 1; background: none; border: 0; padding: 8px 0 9px; font: inherit; font-size: 14px; font-weight: 700; color: #9a917f; cursor: pointer; }
+.cb-mode button[aria-selected="true"] { color: var(--ink, #1E2420); box-shadow: inset 0 -2.5px 0 #2F5D3A; }
+.cb-subj { font-size: 15px; font-weight: 800; margin: 16px 2px 2px; }
+.cb-subj small { color: var(--muted); font-weight: 600; font-size: 12px; }
+.cb-unit summary { font-size: 12.5px; font-weight: 700; color: #2F5D3A; margin: 10px 2px 6px; cursor: pointer; list-style: none; }
+.cb-unit summary::-webkit-details-marker { display: none; }
+.cb-goal { font-size: 12px; color: var(--muted); margin: 0 2px 8px; line-height: 1.55; }
+.cb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+@media (min-width: 900px) { .cb-list { grid-template-columns: 1fr 1fr; gap: 6px 10px; } }
+.cb-list button { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; background: #fff; border: 0; border-radius: 10px; padding: 7px 10px; font: inherit; color: inherit; cursor: pointer; }
+.cb-list button.loading { opacity: .6; }
+.cb-cv { width: 28px; height: 40px; border-radius: 4px; object-fit: cover; flex: none; background: var(--soft, #EEE8DC); }
+.cb-t { flex: 1; min-width: 0; }
+.cb-t b { display: block; font-size: 13.5px; }
+.cb-t small { display: block; font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+.cb-rd { font-style: normal; color: #2F7A45; font-weight: 800; }
 .bi-lvest { font-weight: 700; } /* v444: 한글 수준 추정 */
 .bi-find, .bi-put { display: inline-block; border: 1px solid #B3C5E6; border-radius: 999px; padding: 2px 10px; background: #DFE8F7; color: #1F3A6E; font: inherit; font-size: 12.5px; font-weight: 700; text-decoration: none; cursor: pointer; }
 .bi-put { background: transparent; border-color: rgba(0, 0, 0, .15); color: var(--ink); }
