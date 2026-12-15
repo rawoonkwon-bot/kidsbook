@@ -8688,7 +8688,7 @@ function tmPaint() {
   if (i.cap) h += `<div class="tm-bar"><i style="width:${Math.min(100, (i.n / i.cap) * 100)}%"></i></div>`;
   if (open && AUTH.user && !PEEK) {
     h += `<p class="tm-h">${full ? "자리가 다 찼어요" : "어느 아이로 참가할까요? <small>선착순이에요</small>"}</p><div class="tm-kids">${ks.map((k) => { const m = mine.has(k.id), ok = can(k);
-      return `<button type="button" class="tm-kid${m ? " in" : ""}" data-tk="${esc(k.id)}"${!m && (!ok || full) ? " disabled" : ""}><span><b>${esc(k.nick)}</b><small>${esc(gradeOf(k) || "학년 없음")}${!m && !ok ? " · 학년이 안 맞아요" : ""}</small></span><em>${m ? "참가 중 · 취소" : full ? "마감" : ok ? "참가 신청" : ""}</em></button>`; }).join("") || `<small class="muted">아이를 먼저 등록해 주세요</small>`}</div>`;
+      return `<button type="button" class="tm-kid${m ? " in" : ""}" data-tk="${esc(k.id)}"${!m && (!ok || full) ? " disabled" : ""}><span><b>${esc(k.nick)}</b><small>${esc(gradeOf(k) || "학년 없음")}${!m && !ok ? " · 학년이 안 맞아요" : ""}</small></span><em>${m ? "· 참가 중 ✕" : full ? "· 마감" : ok ? "+ 참가 신청" : ""}</em></button>`; }).join("") || `<small class="muted">아이를 먼저 등록해 주세요</small>`}</div>`;
   } else if (!open) h += `<p class="tm-h">모집이 끝났어요${mine.size ? " · 참가 중이에요" : ""}</p>`;
   const ms = i.members || [];
   h += `<details class="tm-ms"${ms.length && ms.length <= 12 ? " open" : ""}><summary>참가자 ${ms.length}명</summary>${ms.length ? `<ol>${ms.map((m) => `<li${m.mine ? ' class="me"' : ""}><b>${esc(m.nick || "?")}</b>${m.lead ? ` <span class="tm-lead">팀장</span>` : ""} <small>${esc(m.kid || "")} · ${esc(m.grade || "")}</small></li>`).join("")}</ol>` : `<p class="muted">아직 아무도 없어요. 첫 참가자가 되어 보세요!</p>`}</details>`;

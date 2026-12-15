@@ -4524,3 +4524,14 @@ dialog.td-dlg { overflow: hidden; }
 #stampStripH .ss-n { color: #6B5A1E; }
 #stampStripH .ss-n b { color: #8A6A00; }
 #stampStripH .ss-go { color: #8A6A00; }
+
+/* v441: 팀방 참가 아이 = 짧은 둥근 단추를 옆으로 나란히 */
+.tm-kids { display: flex; flex-wrap: wrap; gap: 8px; }
+.tm-kid { width: auto; min-height: 0; display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 999px; background: #fff; outline: 0; border: 1.5px solid var(--forest, #2F5D3A); }
+.tm-kid span { flex: none; display: inline-flex; align-items: baseline; gap: 5px; flex-wrap: nowrap; }
+.tm-kid b { font-size: 14px; }
+.tm-kid em { background: none; color: var(--forest, #2F5D3A); padding: 0; font-size: 12px; font-weight: 800; }
+.tm-kid.in { background: #E3EEE0; outline: 0; }
+.tm-kid:disabled { opacity: 1; background: #F1EEE6; border: 1px solid #E5E1D6; color: #A5A39A; }
+.tm-kid:disabled b, .tm-kid:disabled small { color: #A5A39A; }
+.tm-kid:disabled em { background: none; color: #A5A39A; }
