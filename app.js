@@ -7767,7 +7767,18 @@ function foFix(fs, again) {
   }) }));
   if (koNeed.length && again) loadLvEst(koNeed.map((x) => x.r)).then(() => { if (koNeed.some((x) => { try { return foLevel(x.r)[0] !== x.was; } catch { return false; } })) again(); }).catch(() => {});
   if (need.length) arPull(need, again); // v477: 모르는 AR은 물어보고, 찾으면 다시 그림
+  if (!LV && again && fs.some((f) => Array.isArray(f?.i) && f.i.some((x) => x?.t && !isKoTitle(x.t)))) lvLexCbs.push(again); // v484
   return out;
+}
+// v484: 렉사일 캡처를 제목+지은이로 넣은 줄(book_lv "렉사일 AD420L · …")도 AR 단계로 · 목록을 처음 읽으면 화면을 다시 그림
+const lvLexCbs = []; let lvLexKick = false;
+function lvLexN(r) {
+  if (!LV) {
+    if (!lvLexKick) { lvLexKick = true; lvLoad().then(() => { for (const f of lvLexCbs.splice(0)) { try { f(); } catch { /* 화면이 바뀜 */ } } try { renderDayInline(); } catch { /* 달력 아님 */ } }); }
+    return null;
+  }
+  const m = /렉사일\s*(BR|HL|AD|GN|NC)?(-?\d+)L/.exec(lvLine(r.title, r.authors) || "");
+  return m ? (m[1] === "BR" ? -1 : Number(m[2])) : null;
 }
 function foLevel(r) { // → [단계 글씨, 어림인지]
   { const sa = r.isbn && !arNum(r.ar) && !isKoTitle(r.title) ? arSrvMap().get(r.isbn) : null; if (sa) r = { ...r, ar: sa }; } // v477: 다른 회원이 적은 AR
@@ -7777,6 +7788,7 @@ function foLevel(r) { // → [단계 글씨, 어림인지]
     try { const x = recLevel(shelfOf(r) === "en" ? r : { ...r, shelf: "en" }); if (x.sh === "en" && x.g) { const l = "AR" + (x.g === "K" ? "0" : x.g.replace(/학년\+?/, "")); if (!x.est) return [l, false]; est = l; } } catch { /* 없음 */ }
     try { const i = usHit(r.isbn, r.title, r.authors); const m = i >= 0 && /^(?:HL|AD|GN|BR)?(-?\d+)L?$/.exec(US_LEX[i] || ""); if (m) return [lexAr(/^BR/.test(US_LEX[i]) ? -1 : Number(m[1])), false]; } catch { /* 없음 */ }
     { const L = r.isbn ? lxSrvMap().get(r.isbn) : null; if (L != null) return [lexAr(L), false]; } // v478: 회원이 적은 렉사일
+    { const L = lvLexN(r); if (L != null) return [lexAr(L), false]; } // v484: 제목+지은이로 넣은 렉사일 줄도
     if (est) return [est, true];
   }
   if (isKoTitle(r.title)) { // v479: 한글책은 내 잠수네 기록 JK 단계가 먼저 (꽉 찬 칸)
