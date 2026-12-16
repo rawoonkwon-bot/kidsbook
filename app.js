@@ -3066,11 +3066,39 @@ $("calNext").addEventListener("click", () => { const [y, m] = calYM.split("-").m
 $("calGrid").addEventListener("click", (e) => { const b = e.target.closest("button[data-day]"); if (b && !b.disabled) { selDay = b.dataset.day; renderCalendar(); } });
 
 // 그날 기록: 카테고리마다 한 블록
+// v477: 다른 회원이 나중에 적은 AR(공용 book_ar)도 단계에 쓰기 — 한 번 물어 기기에 기억(있는 것만), 없던 건 다음에 다시 물어봄
+const AR_SRV_KEY = "kbc:arsrv";
+let arSrv = null, arQ = new Set(), arQT = 0, arQCb = [];
+const arSrvAsked = new Set();
+function arSrvMap() {
+  if (!arSrv) { arSrv = new Map(); try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(AR_SRV_KEY) || "{}"))) if (arNum(v)) arSrv.set(k, arNum(v)); } catch { /* 처음 */ } }
+  return arSrv;
+}
+// 모아 두었다가 한 번에 물어봄 · 새 AR을 찾으면 cb()로 다시 그림
+function arPull(isbns, cb) {
+  const m = arSrvMap();
+  for (const i of isbns) if (/^97[89]\d{10}$/.test(i || "") && !m.has(i) && !arSrvAsked.has(i)) arQ.add(i);
+  if (!arQ.size || !AUTH.user || AUTH.offline) return;
+  if (cb) arQCb.push(cb);
+  clearTimeout(arQT);
+  arQT = setTimeout(async () => {
+    const need = [...arQ], cbs = arQCb; arQ = new Set(); arQCb = [];
+    need.forEach((i) => arSrvAsked.add(i));
+    let got; try { got = await sync.bookArMany(need); } catch { return; }
+    let hit = false;
+    for (const [i, v] of got) if (arNum(v) && m.get(i) !== arNum(v)) { m.set(i, arNum(v)); hit = true; }
+    if (!hit) return;
+    try { localStorage.setItem(AR_SRV_KEY, JSON.stringify(Object.fromEntries([...m].slice(-3000)))); } catch { /* 기억만 못 함 */ }
+    for (const f of cbs) { try { f(); } catch { /* 화면이 바뀜 */ } }
+  }, 250);
+}
 // v476: 포트폴리오 달력의 그날 기록에도 영어책 단계(AR2 · 잠수네 어림은 점선)
 let dayLvAsked = false;
 function dayLv(r) {
   if (isKoTitle(r.title) || shelfOf(r) === "ko") return ""; // 영어책 · 영어 집중듣기
-  if (!dayLvAsked) { dayLvAsked = true; loadLvEst(allRecords.filter((x) => !isFo(x))).then(() => { try { renderDayInline(); } catch { /* 달력 아님 */ } }).catch(() => {}); }
+  if (!dayLvAsked) { dayLvAsked = true; loadLvEst(allRecords.filter((x) => !isFo(x))).then(() => { try { renderDayInline(); } catch { /* 달력 아님 */ } }).catch(() => {});
+    arPull(allRecords.filter((x) => !isFo(x) && !arNum(x.ar) && !isKoTitle(x.title)).map((x) => x.isbn), () => renderDayInline()); } // v477
+  if (r.isbn && !arNum(r.ar)) arPull([r.isbn]); // v477: 다른 집 기록도 다음에 볼 때 보이게
   let lv = "", e = false; try { [lv, e] = foLevel(r); } catch { /* 목록 아직 */ }
   return lv ? `<span class="fo-lv day-lv${e ? " fo-e" : ""}"${e ? ' title="잠수네 기록으로 어림한 단계"' : ""}>${esc(lv)}</span>` : "";
 }
@@ -5585,7 +5613,7 @@ function paintPost() {
   paintMeta();
   $("pTopic").innerHTML = p.topic?.title ? topicCardHtml(p.topic) : "";
   fillTopicImgs($("pTopic"));
-  $("pBody").innerHTML = richHtml(p.body, p.photos || [], "ph-row inl", "rt-p", p.topic?.books || [], foFix(p.topic?.folio)); // 사진·책 카드는 글 사이에 (예전 글 사진은 맨 아래)
+  { const paint = () => { $("pBody").innerHTML = richHtml(p.body, p.photos || [], "ph-row inl", "rt-p", p.topic?.books || [], foFix(p.topic?.folio, () => { if (postNow?.id === p.id && $("postView").open) paint(); })); }; paint(); } // 사진·책 카드는 글 사이에 (예전 글 사진은 맨 아래)
   fillPhotoRows($("pBody"));
   $("pFiles").innerHTML = (p.topic?.files || []).map((f, i) => `<li><button type="button" class="file-dl" data-i="${i}">${ico("download")}<b>${esc(f.name)}</b><small>${fmtSize(f.size)}</small></button></li>`).join("");
   $("pRx").hidden = false;
@@ -7255,6 +7283,7 @@ function paintBlogPost() {
   fillTopicImgs($("bvTopic"));
   // 글 사이사이에 쓴 순서대로 사진 (예전 글은 사진이 맨 뒤)
   const ph = b.photos || [];
+  $("bvBody").dataset.bv = ""; // v477
   if (isShort(b) && ph.length) { // 바나나그램: 인스타처럼 사진을 옆으로 넘겨 보고, 글은 아래에
     $("bvBody").innerHTML = `<div class="sg-car"><div class="sg-track">${ph.map((p) => `<img data-sp="${esc(p)}" alt="">`).join("")}</div>${ph.length > 1 ? `<span class="sg-cnt">1/${ph.length}</span><button type="button" class="sg-nav sg-prev" aria-label="이전 사진" hidden>‹</button><button type="button" class="sg-nav sg-next" aria-label="다음 사진">›</button><div class="sg-dots">${ph.map((_, i) => `<i class="${i ? "" : "on"}" data-i="${i}"></i>`).join("")}</div>` : ""}</div>${plainText(b.body) ? `<p class="sg-text">${esc(plainText(b.body))}</p>` : ""}`;
     fillSnImgs($("bvBody"), true);
@@ -7274,8 +7303,8 @@ function paintBlogPost() {
     });
     if (ph.length > 1) { tr.tabIndex = 0; tr.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") { e.preventDefault(); go(cur() - 1); } else if (e.key === "ArrowRight") { e.preventDefault(); go(cur() + 1); } }); }
   } else {
-    $("bvBody").innerHTML = richHtml(b.body, ph, "ph-row inl", "rt-p", [], foFix(b.topic?.folio));
-    fillPhotoRows($("bvBody"));
+    const el = $("bvBody"), paint = () => { el.innerHTML = richHtml(b.body, ph, "ph-row inl", "rt-p", [], foFix(b.topic?.folio, () => { if (el.dataset.bv === String(b.id)) paint(); })); fillPhotoRows(el); }; // v477: AR을 새로 찾으면 다시
+    el.dataset.bv = String(b.id); paint();
   }
   $("bvPhotos").innerHTML = docsHtml(b.topic?.files);
   $("bvTags").innerHTML = (b.tags || []).map((t) => `<button type="button" data-tag="${esc(t)}">#${esc(t)}</button>`).join("");
@@ -7664,20 +7693,28 @@ function foDays(range = fo.range, ca = $("foFrom").value, cb = $("foTo").value) 
 // v475: 렉사일만 있는 영어책도 AR 학년으로 바꿔요 (꽉 찬 칸)
 const lexAr = (L) => (L < 0 ? "AR0" : L < 300 ? "AR1" : L < 550 ? "AR2" : L < 700 ? "AR3" : L < 800 ? "AR4" : L < 900 ? "AR5" : "AR6");
 // v475: 예전에 붙인 포트폴리오도 보여 줄 때 교과연계 B · 렉사일→AR · 책 목록 AR 점수를 채워요 (저장된 글은 그대로)
-function foFix(fs) {
+function foFix(fs, again) {
   if (!Array.isArray(fs) || !fs.length) return fs || [];
-  return fs.map((f) => (!Array.isArray(f?.i) ? f : { ...f, i: f.i.map((x) => {
+  const need = [];
+  const out = fs.map((f) => (!Array.isArray(f?.i) ? f : { ...f, i: f.i.map((x) => {
     const y = { ...x };
     if (!y.b) { try { if (kbB(y.n || "", y.t || "")) y.b = 1; } catch { /* 목록 아직 */ } }
     const lm = /^(BR|HL|AD|GN)?(-?\d+)L$/.exec(String(y.l || ""));
     if (lm) y.l = lexAr(lm[1] === "BR" ? -1 : Number(lm[2]));
-    else if (!y.l && y.t && !isKoTitle(y.t)) {
-      try { const [l, e] = foLevel({ title: y.t, authors: y.a || "", isbn: y.n || "", publisher: "", shelf: "en" }); if (l && !e) y.l = l; } catch { /* 없음 */ }
+    else if (y.t && !isKoTitle(y.t)) { // v477: 글에 저장된 단계가 비었거나 어림(점선)·추천목록 수준이면, 지금 진짜 AR이 있으면 그걸로 보여 줌 (저장된 글은 그대로)
+      try {
+        const [l, e] = foLevel({ title: y.t, authors: y.a || "", isbn: y.n || "", publisher: "", shelf: "en" });
+        if (l && !e && (!y.l || y.e || (/^AR/.test(l) && !/^AR/.test(y.l)))) { y.l = l; delete y.e; }
+      } catch { /* 없음 */ }
+      if (y.n && (!y.l || y.e)) need.push(y.n);
     }
     return y;
   }) }));
+  if (need.length) arPull(need, again); // v477: 모르는 AR은 물어보고, 찾으면 다시 그림
+  return out;
 }
 function foLevel(r) { // → [단계 글씨, 어림인지]
+  { const sa = r.isbn && !arNum(r.ar) && !isKoTitle(r.title) ? arSrvMap().get(r.isbn) : null; if (sa) r = { ...r, ar: sa }; } // v477: 다른 회원이 적은 AR
   // v476: 영어책은 AR 점수(·렉사일)부터, 없을 때만 추천 목록 수준(초중 등)
   if (!isKoTitle(r.title)) { // v472: 영어책은 짧게 「AR2」 (AR 점수 앞자리 · 없으면 잠수네 기록으로 어림)
     try { const x = recLevel(shelfOf(r) === "en" ? r : { ...r, shelf: "en" }); if (x.sh === "en" && x.g) return ["AR" + (x.g === "K" ? "0" : x.g.replace(/학년\+?/, "")), !!x.est]; } catch { /* 없음 */ }
@@ -7736,7 +7773,11 @@ function foGather(kid, d0, d1) {
   return out;
 }
 // v475: 포트폴리오에 영어책 단계(AR2) — 잠수네 기록으로 어림한 단계도 쓰려고, 창을 열 때 한 번 물어 두고 다시 그려요
-function foEst() { loadLvEst(allRecords.filter((r) => !isFo(r))).then(() => { if ($("folioDialog").open) foPaint(); if ($("mbDialog").open) mbPaint(); if ($("blogEdit").open) foSide(); }).catch(() => {}); }
+function foEst() {
+  const again = () => { if ($("folioDialog").open) foPaint(); if ($("mbDialog").open) mbPaint(); if ($("blogEdit").open) foSide(); };
+  loadLvEst(allRecords.filter((r) => !isFo(r))).then(again).catch(() => {});
+  arPull(allRecords.filter((r) => !isFo(r) && !arNum(r.ar) && !isKoTitle(r.title)).map((r) => r.isbn), again); // v477: 다른 회원이 적은 AR
+}
 function foPaint() {
   $("foKidRow").hidden = kids.length < 2;
   $("foKids").innerHTML = kids.map((k) => `<button type="button" class="${k.id === fo.kid ? "on" : ""}" data-k="${esc(k.id)}">${esc(k.nick)}</button>`).join("");
