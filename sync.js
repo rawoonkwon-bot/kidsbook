@@ -1338,13 +1338,20 @@ export async function setBlogCats(list) {
 // 이웃: 내가 추가한 엄마들 (상대 허락 없이, 나만 보는 목록)
 export async function myFollows() {
   const c = await client();
-  const { data, error } = await c.from("follows").select("target, created_at").eq("user_id", user.id).order("created_at", { ascending: false });
+  const { data, error } = await c.from("follows").select("target, created_at, notify").eq("user_id", user.id).order("created_at", { ascending: false });
   if (error) throw error;
   if (!data?.length) return [];
   const { data: ps, error: e2 } = await c.from("profiles").select("user_id, nick, face").in("user_id", data.map((f) => f.target));
   if (e2) throw e2;
   const pm = new Map((ps || []).map((p) => [p.user_id, p]));
-  return data.filter((f) => pm.has(f.target)).map((f) => ({ user_id: f.target, nick: pm.get(f.target).nick, face: pm.get(f.target).face || null }));
+  return data.filter((f) => pm.has(f.target)).map((f) => ({ user_id: f.target, nick: pm.get(f.target).nick, face: pm.get(f.target).face || null, notify: !!f.notify }));
+}
+// v488: 블로그 새 글 알림 켜기/끄기 (켜면 이웃으로도 추가)
+export async function setNotify(target, on) {
+  const c = await client();
+  if (on) { const { error } = await c.from("follows").insert({ target }); if (error && error.code !== "23505") throw error; }
+  const { error } = await c.from("follows").update({ notify: on, notify_at: on ? new Date().toISOString() : null }).eq("user_id", user.id).eq("target", target);
+  if (error) throw error;
 }
 export async function setFollow(target, on) {
   const c = await client();
@@ -1388,6 +1395,29 @@ export async function setScrap(kind, id, on) {
   const c = await client();
   const { error } = on ? await c.from("scraps").insert({ kind, target: id, user_id: user.id }) : await c.from("scraps").delete().eq("kind", kind).eq("target", id).eq("user_id", user.id);
   if (error && error.code !== "23505") throw error;
+}
+// v488: 스크랩 폴더 (나만 보는 목록) · 글마다 담은 폴더
+export async function scrapFolders() {
+  const c = await client();
+  const { data, error } = await c.from("scrap_folders").select("list").eq("user_id", user.id).maybeSingle();
+  if (error) throw error;
+  return Array.isArray(data?.list) ? data.list : [];
+}
+export async function setScrapFolders(list) {
+  const c = await client();
+  const { error } = await c.from("scrap_folders").upsert({ user_id: user.id, list, updated_at: new Date().toISOString() });
+  if (error) throw error;
+}
+export async function setScrapIn(kind, id, folders) {
+  const c = await client();
+  const { error } = await c.from("scraps").update({ folders }).eq("user_id", user.id).eq("kind", kind).eq("target", id);
+  if (error) throw error;
+}
+export async function myScrapCounts() { // v488: 내 블로그 글별 스크랩 수 (나만)
+  const c = await client();
+  const { data, error } = await c.rpc("my_scrap_counts");
+  if (error) throw error;
+  return new Map((data || []).map((r) => [r.id, r.n]));
 }
 export async function myScraps() {
   const c = await client();

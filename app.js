@@ -6806,6 +6806,19 @@ function nbShelfPane(st, kl, kid) {
     + shelf("ko") + shelf("en") + (all ? shelf("fo") : "")
     + `<button type="button" class="kb-all" data-act="kid" data-k="${esc(kid)}">${all ? "접기 <span aria-hidden=\"true\">⌃</span>" : `${BK_B} 책장 전체 보기 <span aria-hidden="true">›</span>`}</button>`;
 }
+// v488: 블로그 새 글 알림 받기 (이웃 목록에 알림 켬 표시 · 켜면 이웃으로도 추가)
+const subOn = (uid) => !!follows.get(uid)?.notify;
+const subBtn = (uid, nick) => !uid || uid === sync.myId() ? "" : `<button type="button" class="sub-btn${subOn(uid) ? " on" : ""}" data-act="sub" data-u="${esc(uid)}" data-n="${esc(nick || "")}">${ico("bell")}${subOn(uid) ? "알림 받는 중" : "새 글 알림 받기"}</button>`;
+async function toggleSub(uid, nick, face) {
+  const on = !subOn(uid);
+  await sync.setNotify(uid, on);
+  const f = follows.get(uid);
+  if (f) f.notify = on; else follows = new Map([[uid, { user_id: uid, nick, face: face || null, notify: on }], ...follows]);
+  let first = false; try { first = on && localStorage.getItem("kbc-sub-hint") !== "1"; if (first) localStorage.setItem("kbc-sub-hint", "1"); } catch { /* 없음 */ }
+  if (!first) toast(on ? `${nick}님 새 글 알림을 켰어요` : `${nick}님 새 글 알림을 껐어요`, 2500);
+  browseLoaded = false;
+  return first;
+}
 function paintBlog(root, st) {
   if (!st) { root.innerHTML = `<p class="muted bl-msg">불러오는 중…</p>`; return; }
   const tops = blogTops(st), tags = blogTags(st);
@@ -6833,7 +6846,7 @@ function paintBlog(root, st) {
       ${st.cats.length || (st.me && scr.list?.length) ? `<div class="bl-cats-w${st.catOpen ? " open" : ""}" data-n="${(catChips(st).match(/data-act="cat"/g) || []).length}"><div class="bl-cats">${catChips(st)}</div><button type="button" class="cat-more" data-act="catmore" aria-label="${st.catOpen ? "카테고리 접기" : "카테고리 모두 보기"}">${ico("chevron-down")}<span class="cm-pc">${st.catOpen ? "접기" : `더 보기 +${Math.max(0, (catChips(st).match(/data-act="cat"/g) || []).length - 6)}`}</span></button></div>` : `<p class="muted bl-msg sm">카테고리를 만들어 글을 나눠 보세요. 예: 그림책 · 영어 원서 · 도서관 나들이</p>`}</section>` : ""}
     ${tops.length && !st.cat ? `<section><div class="pop-head"><h3 class="sec-title">글감</h3><button type="button" class="link-btn" data-act="topics" data-t="all">전체보기 ›</button></div>
       <div class="tchips">${Object.keys(TOPIC).filter(n).map((t) => `<button type="button" class="tchip" data-act="topics" data-t="${t}">${ico(TOPIC[t][1])}${TOPIC[t][0]} <span>${n(t)}</span></button>`).join("")}</div></section>` : ""}
-    ${tags.length && !st.cat ? `<section><h3 class="sec-title">태그</h3><div class="bl-tags">${tags.slice(0, 20).map((x) => `<button type="button" data-act="tag" data-tag="${esc(x.t)}">#${esc(x.t)} <small>${x.n}</small></button>`).join("")}</div></section>` : ""}
+    ${tags.length && !st.cat ? `<section><h3 class="sec-title">태그</h3><div class="bl-tags sm">${tags.slice(0, st.tagAll ? 40 : 12).map((x) => `<button type="button" data-act="tag" data-tag="${esc(x.t)}">#${esc(x.t)}${x.n > 1 ? ` <small>${x.n}</small>` : ""}</button>`).join("")}${!st.tagAll && tags.length > 12 ? `<button type="button" class="tag-more" data-act="tagall">＋${Math.min(tags.length, 40) - 12}</button>` : ""}</div></section>` : ""}
     </aside><div class="bl-main">
     ${shelfSec("ks-main", KID_ROW_WIDE)}
     ${st.cat ? "" : `<section class="gb-sec gb-pc">${gbPreview(st, 3)}</section>`}
@@ -6980,7 +6993,7 @@ function paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n) {
     ${st.cat ? "" : bgSecHtml(st)}
     ${tops.length && !st.cat ? `<section><div class="pop-head"><h3 class="sec-title">글감</h3><button type="button" class="link-btn" data-act="topics" data-t="all">전체보기 ›</button></div>
       <div class="tchips">${Object.keys(TOPIC).filter(n).map((x) => `<button type="button" class="tchip" data-act="topics" data-t="${x}">${ico(TOPIC[x][1])}${TOPIC[x][0]} <span>${n(x)}</span></button>`).join("")}</div></section>` : ""}
-    ${tags.length && !st.cat ? `<section><h3 class="sec-title">태그</h3><div class="bl-tags">${tags.slice(0, 20).map((x) => `<button type="button" data-act="tag" data-tag="${esc(x.t)}">#${esc(x.t)} <small>${x.n}</small></button>`).join("")}</div></section>` : ""}
+    ${tags.length && !st.cat ? `<section><h3 class="sec-title">태그</h3><div class="bl-tags sm">${tags.slice(0, st.tagAll ? 40 : 12).map((x) => `<button type="button" data-act="tag" data-tag="${esc(x.t)}">#${esc(x.t)}${x.n > 1 ? ` <small>${x.n}</small>` : ""}</button>`).join("")}${!st.tagAll && tags.length > 12 ? `<button type="button" class="tag-more" data-act="tagall">＋${Math.min(tags.length, 40) - 12}</button>` : ""}</div></section>` : ""}
     ${pop.length && !st.cat ? `<section><h3 class="sec-title">인기글</h3><div class="pop-row">${pop.map((b) => `<button type="button" class="pop-card" data-act="post" data-id="${b.id}">
         <span class="pop-im">${blogThumb(b, "pop-img")}</span><b>${esc(b.title)}</b><small>조회 ${b.views}</small></button>`).join("")}</div></section>` : ""}
     <section><div class="pop-head"><h3 class="sec-title">${st.cat ? esc(st.cat === NOCAT ? "미분류" : st.cats.find((c) => c.id === st.cat)?.name || "전체글") : "전체글"} <small class="muted">${shown.length}</small></h3>${bgOn(st) ? `<button type="button" class="link-btn bg-back" data-act="cat" data-c="${esc(st.cat)}">‹ 블로그 전체글로</button>` : st.list.length ? `<span class="bl-view"><button type="button" data-act="view" data-v="list" class="${st.view === "list" ? "on" : ""}">목록</button><button type="button" data-act="view" data-v="grid" class="${st.view === "grid" ? "on" : ""}">사진</button></span>` : ""}</div>
@@ -6992,7 +7005,8 @@ function paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n) {
     </section>`;
   root.innerHTML = `<div class="bl-one">
     <div class="bl-head">${avatar(st.nick, st.face, "av big")}<div class="grow"><h2>${esc(st.nick)}님의 집</h2><p>${blogCountText(st)}</p></div>
-      <button type="button" class="follow-btn${nb ? " on" : ""}" data-act="follow">${nb ? (followers.has(st.uid) ? "♥ 서로 이웃" : "이웃 ✓") : followers.has(st.uid) ? "＋ 서로 이웃 추가" : "＋ 이웃 추가"}</button></div>
+      <span class="bl-acts"><button type="button" class="follow-btn${nb ? " on" : ""}" data-act="follow">${nb ? (followers.has(st.uid) ? "♥ 서로 이웃" : "이웃 ✓") : followers.has(st.uid) ? "＋ 서로 이웃 추가" : "＋ 이웃 추가"}</button>${subBtn(st.uid, st.nick)}</span></div>
+    ${st.subHint ? `<p class="sub-hint">${esc(st.nick)}님이 블로그에 새 글을 올리면 알림으로 알려 드려요. 다시 누르면 꺼져요.</p>` : ""}
     <div class="bl-tabs" role="tablist">${tab("sh", "bookshelf", "책장")}${tab("pf", "calendar", "포트폴리오")}${tab("bl", "notebook", "블로그", st.list.length)}${tab("gb", "message-circle", "방명록", gbN)}</div>
     <div class="bl-pane">${pane}</div></div>`;
   fillTopicImgs(root); fillPhotoRows(root).catch(() => {}); fillSnImgs(root);
@@ -7114,6 +7128,7 @@ async function renderMyBlog(force = false) {
   if (!sync.myNick()) { root.innerHTML = `<p class="muted bl-msg">블로그를 쓰려면 엄마 별명을 먼저 정해 주세요.</p><button type="button" class="btn dark" data-act="nick">엄마 별명 정하기</button>`; return; }
   const n0 = scr.list?.length ?? -1; // v310: 내 스크랩 수가 바뀌면 다시 그려요
   loadScraps().then(() => { if (myBlog && root.isConnected && (scr.list?.length ?? -1) !== n0) paintBlog(root, myBlog); });
+  if (Date.now() - scNAt > 60000) { scNAt = Date.now(); sync.myScrapCounts().then((m) => { const ch = m.size !== scN.size || [...m].some(([k, v]) => scN.get(k) !== v); scN = m; if (ch && myBlog && root.isConnected) paintBlog(root, myBlog); }).catch(() => { scNAt = 0; }); } // v488
   if (myBlog && !force) { paintBlog(root, myBlog); return; }
   if (!myBlog) paintBlog(root, null);
   try { const view = myBlog?.view; myBlog = await loadBlog(sync.myId()); if (view) myBlog.view = view; paintBlog(root, myBlog); }
@@ -7153,6 +7168,9 @@ async function blogAct(e, st, root) {
   if (a === "write") openBlogEdit(null);
   else if (a === "short") openShortEdit();
   else if (a === "post") openBlogPost(b.dataset.id, st);
+  else if (a === "scf") { scF = b.dataset.f || ""; paintBlog(root, st); }
+  else if (a === "scfnew") { const f = await scNewFolder(); if (f) { scF = f.id; paintBlog(root, st); } }
+  else if (a === "scfmv") openScSheet(b.dataset.k, b.dataset.id);
   else if (a === "scrapopen") { if (b.dataset.k === "post") openPost(b.dataset.id); else openBlogPost(b.dataset.id); }
   else if (a === "scrapx") { try { await sync.setScrap(b.dataset.k, b.dataset.id, false); scr.set.delete(scrKey(b.dataset.k, b.dataset.id)); await loadScraps(true); if (!scr.list.length) st.cat = ""; paintBlog(root, st); } catch { toast("인터넷 연결을 확인해 주세요"); } }
   else if (a === "view") { st.view = b.dataset.v; paintBlog(root, st); }
@@ -7221,6 +7239,11 @@ async function blogAct(e, st, root) {
     if (!st.data) { toast("지금은 볼 수 없는 책장이에요 (나만 보기로 바뀌었을 수 있어요)", 3500); return; }
     st.tab = "sh"; st.kid = b.dataset.k; st.kall = !st.kall; st.kpg = {}; paintBlog(root, st);
     if (!st.kall) root.querySelector(".nb-sec")?.scrollIntoView({ block: "start" });
+  } else if (a === "tagall") { st.tagAll = true; paintBlog(root, st);
+  } else if (a === "sub") { // v488
+    b.disabled = true;
+    try { st.subHint = await toggleSub(st.uid, st.nick, st.face); } catch { toast("바꾸지 못했어요. 인터넷 연결을 확인해 주세요"); }
+    paintBlog(root, st);
   } else if (a === "follow") {
     const { uid, nick, face } = st, on = !follows.has(uid);
     if (!on && !confirm(`${nick}님을 이웃에서 뺄까요?`)) return;
@@ -7235,6 +7258,13 @@ async function blogAct(e, st, root) {
   }
 }
 $("myBlog").addEventListener("click", (e) => blogAct(e, myBlog, $("myBlog")));
+$("bvSub").addEventListener("click", async (e) => { // v488
+  const b = e.target.closest('[data-act="sub"]'); if (!b || !blogNow) return;
+  b.disabled = true; let first = false;
+  try { first = await toggleSub(blogNow.user_id, blogNow.nick, blogNow.face); } catch { toast("바꾸지 못했어요. 인터넷 연결을 확인해 주세요"); }
+  paintBvSub(first);
+  if (momNow?.uid === blogNow.user_id) { try { paintBlog($("momBlog"), momNow); } catch { /* 없음 */ } }
+});
 
 // ---------- 블로그 카테고리 편집 (추가 · 이름 바꾸기 · 순서 · 지우기) ----------
 const MAX_BCATS = 20;
@@ -7344,10 +7374,19 @@ function paintBlogMeta() {
   const b = blogNow;
   $("bvMeta").innerHTML = `<button type="button" class="nick-link" data-u="${esc(b.user_id)}">${avatar(b.nick, b.face, "av xs")}${esc(b.nick)}</button> · ${ago(b.created_at)}${b.updated_at && Date.parse(b.updated_at) - Date.parse(b.created_at) > 60000 ? " · 고침" : ""} · ${b.is_public ? `조회 ${b.views || 0}` : `<i class="lk">${ico("lock")}</i>나만 보기`}`;
 }
+// v488: 남의 블로그 글 맨 아래 「새 글 알림 받기」
+function paintBvSub(hint = false) {
+  const b = blogNow, el = $("bvSub"); if (!el || !b) return;
+  el.hidden = !b.user_id || b.user_id === sync.myId() || !sync.myId();
+  if (el.hidden) return;
+  if (!followsLoaded) { followsLoaded = true; sync.myFollows().then((nb) => { follows = new Map(nb.map((m) => [m.user_id, m])); if (blogNow === b) paintBvSub(); }).catch(() => { followsLoaded = false; }); }
+  el.innerHTML = `${subOn(b.user_id) ? "" : `<p>${esc(b.nick || "")}님의 다른 글도 받아 볼까요?</p>`}${subBtn(b.user_id, b.nick)}${hint ? `<p class="sub-hint">${esc(b.nick || "")}님이 블로그에 새 글을 올리면 알림으로 알려 드려요. 다시 누르면 꺼져요.</p>` : ""}`;
+}
 function paintBlogPost() {
   const b = blogNow, mine = b.user_id === sync.myId();
   paintBlogMeta();
   $("bvTitle").textContent = b.title; $("bvTitle").hidden = !!b.topic?.short; // 짧은 글은 제목 없이 본문만
+  paintBvSub();
   $("bvTopic").innerHTML = b.topic?.title ? topicCardsHtml(b.topic) : "";
   fillTopicImgs($("bvTopic"));
   // 글 사이사이에 쓴 순서대로 사진 (예전 글은 사진이 맨 뒤)
@@ -7458,7 +7497,9 @@ $("bvActions").addEventListener("click", async (e) => {
 });
 
 // v279: 블로그 목록에 하트·댓글 수 (0이면 안 보여요)
-const blCnt = (b) => (b.like_count ? `<span class="bl-cnt hb">${ico("heart")}${b.like_count}</span>` : "") + (b.cmt_count ? `<span class="bl-cnt">${ico("message-circle")}${b.cmt_count}</span>` : "");
+const blCnt = (b) => (b.like_count ? `<span class="bl-cnt hb">${ico("heart")}${b.like_count}</span>` : "") + (b.cmt_count ? `<span class="bl-cnt">${ico("message-circle")}${b.cmt_count}</span>` : "")
+  + (b.user_id === sync.myId() && scN.get(b.id) ? `<span class="bl-cnt sc" title="스크랩 (나만 보여요)">🔖${scN.get(b.id)}</span>` : ""); // v488: 내 글 스크랩 수 (나한테만)
+var scN = new Map(), scNAt = 0;
 // 블로그 글쓰기 · 고치기
 let bEditing = null, bTags = [];
 const bRich = makeRichCE($("beRich"), { placeholder: "오늘 이야기를 적어 보세요", max: BLOG_MAX_PHOTOS, onChange: (gone) => { if (gone?.file) URL.revokeObjectURL(gone.url); paintBPhotos(); } });
@@ -8455,6 +8496,7 @@ function alText(a) {
   if (a.src === "tsched") return `<span><b>${esc(a.title || "팀방")}</b> 일정이 바뀌었어요 · ${esc(a.body || "")}</span>`;
   if (a.src === "tnote") return `<span>📌 <b>${esc(a.body || "팀방")}</b> 공지가 올라왔어요 · ${esc(a.title || "")}</span>`; // v455
   if (a.src === "tgate") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 대문글을 열었어요 · ${esc(a.title || "")}</span>`;
+  if (a.src === "bnew") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 새 블로그 글을 올렸어요${a.body ? ` (오늘 ${esc(a.body)}개)` : ""}</span>`; // v488
   if (a.src === "join") return `<span>새 회원 <b>${esc(a.nick || "(별명 없음)")}</b> 님이 들어왔어요</span>`;
   if (a.src === "nick") return `<span><b>${esc(a.nick || "(별명 없음)")}</b> 님이 별명을 변경했어요</span>`; // v346: 관리자만
   return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 ${a.src === "follow" ? "나를 이웃으로 추가했어요" : a.src === "arty" ? "내가 찾아 적은 AR에 🙏를" : a.src === "guest" ? (a.reply ? "방명록에 답글을" : "내 방명록에 글을") : a.src === "cheer" ? "책 기록에 응원을" : a.src === "rcmt" ? (a.reply ? "같이 댓글 단 기록에 댓글을" : "내 기록에 댓글을") : a.reply ? "내 댓글에 답글을" : `내 ${a.src === "blog" ? "블로그 글" : "글"}에 댓글을`} ${a.src === "follow" ? "" : a.src === "cheer" || a.src === "arty" ? "보냈어요" : "남겼어요"}</span>`;
@@ -8471,7 +8513,7 @@ function paintAlerts() {
   const alFold = (a) => alDone(a) && !keep.has(a);
   const nDone = alerts.filter(alFold).length, shown = alShowRead ? alerts : alerts.filter((a) => !alFold(a));
   $("alList").innerHTML = shown.map((a) => `<li><button type="button" class="al-row${alNew(a) ? " new" : " read"}" data-src="${a.src}" data-ref="${esc(a.ref)}" data-k="${esc(alKey(a))}">
-      <span class="al-ic${AL_QUIET.has(a.src) ? " heart" : a.src === "join" || a.src === "nick" ? " join" : ""}">${ico({ blog: "notebook", guest: "book", cheer: "thumb-up", rcmt: "message-circle", follow: "heart", arty: "thumb-up", lpost: "heart", lblog: "heart", lrec: "heart", lday: "heart", join: "user-plus", nick: "pencil", nwread: "news", cnew: "news", gbw: "pencil" }[a.src] || "message-circle")}</span>
+      <span class="al-ic${AL_QUIET.has(a.src) ? " heart" : a.src === "join" || a.src === "nick" ? " join" : ""}">${ico({ blog: "notebook", guest: "book", cheer: "thumb-up", rcmt: "message-circle", follow: "heart", arty: "thumb-up", lpost: "heart", lblog: "heart", bnew: "notebook", lrec: "heart", lday: "heart", join: "user-plus", nick: "pencil", nwread: "news", cnew: "news", gbw: "pencil" }[a.src] || "message-circle")}</span>
       <span class="al-tx">${alText(a)}
         <small>${a.title ? `「${esc(a.title)}」 · ` : ""}${ago(a.created_at)}</small>${a.body && a.src !== "cnew" && a.src !== "gbw" ? `<em>${esc(a.body.length > 60 ? a.body.slice(0, 60) + "…" : a.body)}</em>` : ""}</span></button>${a.src === "follow" ? `<button type="button" class="al-fb${follows.has(a.ref) ? " on" : ""}" data-fb="${esc(a.ref)}" data-n="${esc(a.nick || "")}"${follows.has(a.ref) ? " disabled" : ""}>${follows.has(a.ref) ? "♥ 서로 이웃" : "＋ 서로 이웃 추가"}</button>` : ""}</li>`).join("")
     || `<li class="muted">${nDone ? "최근 7일 동안 새 소식이 없어요" : "최근 30일 동안 새 소식이 없어요"}</li>`;
@@ -8534,7 +8576,7 @@ $("alList").addEventListener("click", async (e) => {
   if (b.dataset.k && !alRead.has(b.dataset.k)) { alRead.add(b.dataset.k); saveAlRead(); paintBell(); }
   $("alertPage").close();
   const { src, ref } = b.dataset;
-  if (src === "blog" || src === "lblog") openBlogPost(ref);
+  if (src === "blog" || src === "lblog" || src === "bnew") openBlogPost(ref);
   else if (src === "lpost") openPost(ref);
   else if (src === "lrec") { go("home"); openView(ref.replace(/^note:/, "")); }
   else if (src === "lday") { const [, kid, d] = ref.split(":"); if (kid && kid !== "-" && kid !== activeKid && kids.some((k) => k.id === kid)) setKid(kid); selDay = d; calYM = d.slice(0, 7); go("port"); renderCalendar(); }
@@ -9051,7 +9093,7 @@ const scrapHead = (list) => `<b class="sc-h">🔖 이 글을 스크랩한 이웃
 async function loadScraps(force = false) {
   if (!sync.myId() || AUTH.offline) return scr;
   if (!force && scr.list && Date.now() - scr.at < 60000) return scr;
-  try { const list = await sync.myScraps(); scr = { list, set: new Set(list.map((x) => scrKey(x.kind, x.target))), at: Date.now() }; }
+  try { const [list, folders] = await Promise.all([sync.myScraps(), sync.scrapFolders().catch(() => scr.folders || [])]); scr = { list, folders, set: new Set(list.map((x) => scrKey(x.kind, x.target))), at: Date.now() }; }
   catch { if (!scr.list) scr.list = []; }
   return scr;
 }
@@ -9086,16 +9128,57 @@ async function scrapClick(btn, who) {
   if (!sync.myNick()) { toast("스크랩하려면 엄마 별명을 먼저 정해 주세요"); openNick(false); return; }
   const on = !btn.classList.contains("on"), k = scrKey(kind, id);
   btn.classList.toggle("on", on); btn.setAttribute("aria-label", on ? "스크랩 빼기" : "스크랩");
-  try { await sync.setScrap(kind, id, on); if (on) scr.set.add(k); else scr.set.delete(k); scr.at = 0; toast(on ? "내 블로그 스크랩에 담았어요" : "스크랩에서 뺐어요"); }
+  try { await sync.setScrap(kind, id, on); if (on) scr.set.add(k); else scr.set.delete(k); scr.at = 0; if (on) openScSheet(kind, id); else toast("스크랩에서 뺐어요"); }
   catch { btn.classList.toggle("on", !on); toast("인터넷 연결을 확인해 주세요"); }
 }
+// v488: 스크랩 담기 창 (인스타 컬렉션처럼) — 전체에는 늘 담기고, 폴더는 골라서 · ＋ 새 폴더
+let scSheetIt = null, scF = "";
+const scFolders = () => scr.folders || [];
+function paintScSheet() {
+  const it = scSheetIt; if (!it) return;
+  const row = (scr.list || []).find((x) => x.kind === it.kind && x.target === it.id), inF = new Set(row?.folders || it.folders || []);
+  it.folders = [...inF];
+  $("scSheetIn").innerHTML = `<div class="sc-sh-head"><b>어디에 담을까요?</b><button type="button" class="link-btn" data-sc="new">＋ 새 폴더</button></div>
+    <ul class="sc-fl"><li><span>🔖 전체</span><small>기본</small><i class="sc-ck on" aria-hidden="true">✓</i></li>
+    ${scFolders().map((f) => `<li><button type="button" data-sc="tog" data-f="${esc(f.id)}"><span>${esc(f.name)}</span><small>${(scr.list || []).filter((x) => x.folders?.includes(f.id)).length}</small><i class="sc-ck${inF.has(f.id) ? " on" : ""}" aria-hidden="true">${inF.has(f.id) ? "✓" : ""}</i></button></li>`).join("")}</ul>
+    ${scFolders().length ? "" : `<p class="muted sc-tip">폴더를 만들면 스크랩을 나눠 볼 수 있어요. 안 고르면 전체에만 담겨요.</p>`}
+    <button type="button" class="btn sc-done" data-sc="done">완료</button><small class="muted sc-tip">담은 글은 나만 보여요</small>`;
+}
+async function openScSheet(kind, id) {
+  scSheetIt = { kind, id, folders: [] };
+  await loadScraps(true); paintScSheet();
+  if (!$("scSheet").open) $("scSheet").showModal();
+}
+async function scNewFolder() {
+  const name = (prompt("새 폴더 이름", "") || "").trim().slice(0, 20); if (!name) return null;
+  if (scFolders().some((f) => f.name === name)) { toast("같은 이름 폴더가 있어요"); return null; }
+  const f = { id: "f" + Date.now().toString(36), name }, list = [...scFolders(), f];
+  try { await sync.setScrapFolders(list); scr.folders = list; return f; } catch { toast("인터넷 연결을 확인해 주세요"); return null; }
+}
+$("scSheet").addEventListener("click", async (e) => {
+  if (e.target === $("scSheet")) { $("scSheet").close(); return; }
+  const b = e.target.closest("[data-sc]"); if (!b || !scSheetIt) return;
+  const it = scSheetIt, a = b.dataset.sc;
+  if (a === "done") { $("scSheet").close(); return; }
+  let fs = new Set(it.folders);
+  if (a === "new") { const f = await scNewFolder(); if (!f) return; fs.add(f.id); }
+  else if (a === "tog") { const f = b.dataset.f; if (fs.has(f)) fs.delete(f); else fs.add(f); }
+  const arr = [...fs];
+  try { await sync.setScrapIn(it.kind, it.id, arr); it.folders = arr; const row = (scr.list || []).find((x) => x.kind === it.kind && x.target === it.id); if (row) row.folders = arr; }
+  catch { toast("인터넷 연결을 확인해 주세요"); }
+  paintScSheet();
+});
+$("scSheet").addEventListener("close", () => { scSheetIt = null; if (myBlog && $("myBlog").isConnected && myBlog.cat === SCRAP) paintBlog($("myBlog"), myBlog); });
 function scrapPaneHtml() {
-  const list = scr.list || [];
-  return `<section><div class="pop-head"><h3 class="sec-title">🔖 스크랩 <small class="muted">${list.length}</small></h3><small class="muted">나만 보여요</small></div>
+  const all = scr.list || [], fl = scFolders();
+  if (scF && !fl.some((f) => f.id === scF)) scF = "";
+  const list = scF ? all.filter((x) => x.folders?.includes(scF)) : all;
+  return `<section><div class="pop-head"><h3 class="sec-title">🔖 스크랩 <small class="muted">${all.length}</small></h3><small class="muted">나만 보여요</small></div>
+    <div class="sc-chips"><button type="button" class="${scF ? "" : "on"}" data-act="scf" data-f="">전체 <small>${all.length}</small></button>${fl.map((f) => `<button type="button" class="${scF === f.id ? "on" : ""}" data-act="scf" data-f="${esc(f.id)}">${esc(f.name)} <small>${all.filter((x) => x.folders?.includes(f.id)).length}</small></button>`).join("")}<button type="button" class="sc-add" data-act="scfnew">＋ 새 폴더</button></div>
     ${list.length ? `<ul class="sc-list">${list.map((x) => `<li class="sc-row${x.ok ? "" : " gone"}"><button type="button" class="sc-open" data-act="scrapopen" data-k="${esc(x.kind)}" data-id="${esc(x.target)}"${x.ok ? "" : " disabled"}>
       ${x.ok && x.photo ? `<img class="sc-th" data-sp="${esc(x.photo)}" alt="">` : `<span class="sc-th">🔖</span>`}
       <span><b>${x.ok ? esc(x.title || "") : "볼 수 없는 글"}</b><small>${x.kind === "post" ? "게시판" : "블로그"}${x.ok && x.nick ? ` · ${esc(x.nick)}` : ""}${x.ok ? "" : " · 지워졌거나 나만 보기로 바뀌었어요"}</small></span></button>
-      <button type="button" class="sc-x" data-act="scrapx" data-k="${esc(x.kind)}" data-id="${esc(x.target)}" aria-label="스크랩에서 빼기">빼기</button></li>`).join("")}</ul>`
+      <button type="button" class="sc-x" data-act="scfmv" data-k="${esc(x.kind)}" data-id="${esc(x.target)}" aria-label="담을 폴더 고르기">폴더</button><button type="button" class="sc-x" data-act="scrapx" data-k="${esc(x.kind)}" data-id="${esc(x.target)}" aria-label="스크랩에서 빼기">빼기</button></li>`).join("")}</ul>`
       : `<p class="muted bl-msg">다른 집 블로그 글이나 게시판 글에서 책갈피를 누르면 여기에 모여요.</p>`}</section>`;
 }
 // 한줄평 하트 (v201): 기록 하나의 한줄평에 따로 누르는 하트 — rec_likes 에 rec_id "note:기록번호" 로 저장
