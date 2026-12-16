@@ -5,13 +5,14 @@ export const MARK = "￼";
 export const BMARK = "\uE003";
 // 포트폴리오 묶음 자리 표시 (묶음 내용은 글의 topic.folio 에 같은 순서로)
 export const FMARK = "\uE004";
-// 묶음 한 개: 제목 줄(이름 + 합계) · 작은 표지 줄 · 접었다 펴는 목록
+// 묶음 한 개: 제목 줄(이름 + 합계) · 작은 표지 줄 · 목록(v472: 처음부터 펼침, 접을 수 있음)
+// 같은 묶음인지 보는 열쇠 (두 번 붙이지 않게): 이름 + 합계 + 목록 제목
+export const folioSig = (f) => [f?.n || "", f?.s || "", ...(Array.isArray(f?.i) ? f.i.map((x) => x.t) : [])].join("|");
 export const folioHtml = (f, g = 0) => {
-  const its = Array.isArray(f?.i) ? f.i : [];
-  const cv = its.some((x) => x.c);
+  const its = Array.isArray(f?.i) ? f.i : [], cv = its.some((x) => x.c);
+  // v472: 표지 줄 따로 없이 목록 줄마다 작은 표지 · 「목록」 글씨 없이 바로 보여요
   return `<section class="fo" data-fg="${g}"><p class="fo-h"><b>${esc(f?.n || "")}</b>${f?.s ? `<span>${esc(f.s)}</span>` : ""}</p>`
-    + (cv ? `<div class="fo-cv">${its.map((x, k) => (x.c ? `<button type="button" class="fo-t" data-fi="${k}" title="${esc(x.t)}"><img src="${esc(x.c)}" alt="" loading="lazy"></button>` : "")).join("")}</div>` : "")
-    + (its.length ? `<details class="fo-ls"${cv ? "" : " open"}><summary>목록 보기 · ${its.length}</summary><ul>${its.map((x) => `<li>${x.l ? `<span class="fo-lv">${esc(x.l)}</span>` : ""}${esc(x.t)}${x.m ? `<small>${esc(x.m)}</small>` : ""}</li>`).join("")}</ul></details>` : "")
+    + (its.length ? `<ul class="fo-ls">${its.map((x, k) => `<li>${x.c ? `<button type="button" class="fo-t" data-fi="${k}" title="${esc(x.t)}"><img src="${esc(x.c)}" alt="" loading="lazy"></button>` : cv ? `<span class="fo-t0"></span>` : ""}<span class="fo-li">${x.l ? `<span class="fo-lv">${esc(x.l)}</span>` : ""}${esc(x.t)}${x.m ? `<small>${esc(x.m)}</small>` : ""}</span></li>`).join("")}</ul>` : "")
     + `</section>`;
 };
 export const bookCardHtml = (b, i, tag = "button") => `<${tag}${tag === "button" ? ' type="button"' : ""} class="bk-card" data-bk="${i}">${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy">` : `<span class="noimg"></span>`}<span><b>${esc(b.title)}</b>${b.by || b.pub ? `<small>${esc([b.by, b.pub].filter(Boolean).join(" · "))}</small>` : ""}</span></${tag}>`;
@@ -28,6 +29,10 @@ export const linkHtml = (h) => String(h).replace(/(\bhttps?:\/\/|\bwww\.)[^\s<>"
   const href = /^www\./i.test(u) ? "https://" + u : u;
   return `<a class="ulink" href="${href}" target="_blank" rel="noopener noreferrer nofollow ugc">${u}</a>`;
 });
+// v472: 글 속 유튜브 주소 → 썸네일 카드 (누르면 유튜브로). 한 문단에 3개까지
+const YT_RE = /(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^\s<>"]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/g;
+export const ytIds = (t) => [...new Set([...String(t || "").matchAll(YT_RE)].map((m) => m[1]))].slice(0, 3);
+const ytCards = (t) => ytIds(t).map((id) => `<a class="yt-card" href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener noreferrer nofollow"><span class="yt-im"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy"><i aria-hidden="true">▶</i></span><span class="yt-tx"><b>유튜브 영상</b><small>youtube.com · 눌러서 보기</small></span></a>`);
 // 사진 표시를 뺀 글만 (목록 미리보기 · 기록장 내보내기용)
 export const plainText = (body) => stripTok(String(body || "").split("\n").filter((l) => l.trim() !== MARK && l.trim() !== BMARK && l.trim() !== FMARK).join("\n")).replace(/\n{3,}/g, "\n\n").trim();
 
@@ -35,7 +40,7 @@ export const plainText = (body) => stripTok(String(body || "").split("\n").filte
 export function richHtml(body, photos = [], rowCls = "ph-row", textCls = "rt-p", books = [], folios = []) {
   const lines = String(body || "").split("\n");
   const out = []; let text = [], pics = [], i = 0, j = 0, q = 0;
-  const flushText = () => { const t = text.join("\n").trim(); if (stripTok(t).trim()) out.push(`<p class="${textCls}">${linkHtml(tokHtml(esc(t)))}</p>`); text = []; };
+  const flushText = () => { const t = text.join("\n").trim(); if (stripTok(t).trim()) { out.push(`<p class="${textCls}">${linkHtml(tokHtml(esc(t)))}</p>`); out.push(...ytCards(t)); } text = []; };
   const flushPics = () => { if (pics.length) out.push(`<div class="${rowCls}" data-paths="${esc(pics.join("|"))}"></div>`); pics = []; };
   for (const l of lines) {
     if (l.trim() === MARK) { flushText(); if (i < photos.length) pics.push(photos[i++]); }

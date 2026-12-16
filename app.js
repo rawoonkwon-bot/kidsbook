@@ -6,7 +6,7 @@ import * as sync from "./sync.js";
 import { jamItem } from "./jam.js"; // v443: 가져온 잠수네 기록 알아보기
 import { ico, toIcon, ICON_EMOJI, PICK } from "./icons.js";
 import { faceSvg, validFace, FACE_COLORS, FACE_COUNT } from "./faces.js";
-import { makeRich, makeRichCE, richHtml, plainText, folioHtml, linkHtml, MARK } from "./rich.js";
+import { makeRich, makeRichCE, richHtml, plainText, folioHtml, folioSig, linkHtml, MARK } from "./rich.js";
 import { TEXTBOOK } from "./textbook.js";
 import { MID, MID_LABELS } from "./mid.js";
 import { EN, EN_LABELS } from "./enrec.js";
@@ -5959,7 +5959,7 @@ function paintWTopic() {
     ? `<div class="topic-pick">${topicCardHtml(wTopic)}<button type="button" class="x" id="peTopicRm" aria-label="글감 빼기">✕</button></div>`
       + more.map((x, i) => `<div class="topic-pick more" data-mi="${i}">${topicCardHtml({ type: "book", ...x })}<button type="button" class="x" data-mrm="${i}" aria-label="이 책 빼기">✕</button></div>`).join("")
       + (topicTo === "beTopic" && tType(wTopic) === "book" && more.length < TOPIC_MORE_MAX ? `<button type="button" class="btn ghost topic-add tp-more-add" id="tpMoreAdd">＋ 책 더 붙이기</button>` : "")
-    : topicTo === "beTopic" ? "" : `<button type="button" class="btn ghost topic-add" id="peTopicAdd">＋ 글감 붙이기</button>`;
+    : topicTo === "beTopic" || ((wTeam || wTeamPre) && (wTeam || wTeamPre).kind !== "notice") ? "" : `<button type="button" class="btn ghost topic-add" id="peTopicAdd">＋ 글감 붙이기</button>`; // v472: 팀방 대문글·진행글은 포트폴리오로만 (책이 두 번 나오지 않게)
   fillTopicImgs($(topicTo));
 }
 $("peTopic").addEventListener("click", (e) => {
@@ -7654,7 +7654,9 @@ function foDays(range = fo.range, ca = $("foFrom").value, cb = $("foTo").value) 
 function foLevel(r) {
   let s = ""; try { s = midLabel(r.title, r.authors, r.publisher) || ""; } catch { /* 목록을 아직 못 읽음 */ }
   if (s.includes(" 수준")) return s.split(" 수준")[0];
-  if (!isKoTitle(r.title)) { try { const i = usHit(r.isbn, r.title, r.authors); if (i >= 0 && usLexTxt(i)) return usLexTxt(i); } catch { /* 없음 */ } }
+  if (!isKoTitle(r.title)) { // v472: 영어책은 짧게 「AR2」 (AR 점수 앞자리 · 없으면 잠수네 기록으로 어림)
+    try { const x = recLevel(r); if (x.sh === "en" && x.g) return "AR" + (x.g === "K" ? "0" : x.g.replace("학년", "")); } catch { /* 없음 */ }
+    try { const i = usHit(r.isbn, r.title, r.authors); if (i >= 0 && usLexTxt(i)) return usLexTxt(i); } catch { /* 없음 */ } }
   return "";
 }
 // 그 아이의 그 기간 기록을 카테고리마다 한 묶음으로 (비공개 메모는 뺌)
@@ -7738,12 +7740,17 @@ $("foAdd").addEventListener("click", async () => {
   if (!picks.length) return;
   $("foAdd").disabled = true;
   const kid = kids.find((k) => k.id === fo.kid);
-  const parts = [{ text: `${kid && kids.length > 1 ? `${kid.nick} · ` : ""}${label} 포트폴리오` }];
   const R = foTeam ? pRich : bRich; // v423: 팀방 진행글은 게시판 글쓰기에
+  const had = new Set(R.folios().map(folioSig)); let dup = 0; // v472: 이미 붙인 묶음은 다시 안 붙여요
+  // v472: 팀방 진행글은 하루씩 나눠 붙여요 (어제 · 오늘 두 날이면 날짜마다 따로)
+  const dayList = []; if (foTeam && d0 && d1 && d0 < d1) for (let x = new Date(d0 + "T00:00:00"); localDay(x) <= d1; x.setDate(x.getDate() + 1)) dayList.push(localDay(x));
+  const segs = dayList.length ? dayList.map((dd) => ({ label: shortDay(dd), groups: foGather(fo.kid, dd, dd).filter((g) => fo.on.has(g.key)) })).filter((x) => x.groups.length) : [{ label, groups: picks }];
+  const parts = [];
   let room = FOLIO_MAX - R.folios().length, cut = 0;
   try {
-    for (const g of picks) {
-      if (g.folio) { if (room > 0) { parts.push({ folio: g.folio }); room--; } else cut++; continue; }
+    for (const sg of segs) { parts.push({ text: `${kid && kids.length > 1 ? `${kid.nick} · ` : ""}${sg.label} 포트폴리오` });
+    for (const g of sg.groups) {
+      if (g.folio) { const sig = folioSig(g.folio); if (had.has(sig)) { dup++; continue; } had.add(sig); if (room > 0) { parts.push({ folio: g.folio }); room--; } else cut++; continue; }
       // 메모: 글은 고칠 수 있게 그대로 넣고, 사진은 블로그용으로 새로 복사 (메모를 지워도 블로그 사진은 남게)
       for (const j of g.memo) {
         parts.push({ text: `[${shortDay(j.day)} ${g.name}]` });
@@ -7757,10 +7764,11 @@ $("foAdd").addEventListener("click", async () => {
         for (; k < paths.length; k++) await pic(k);
         parts.push({ text: "" });
       }
-    }
+    } }
+    if (dup && !parts.some((x) => x.folio) && !picks.some((g) => g.memo)) { toast("이미 붙인 포트폴리오예요"); $("foAdd").disabled = false; return; }
     const skipped = R.insertParts(parts);
     $("folioDialog").close(); if (foTeam) paintWPhotos(); else paintBPhotos();
-    toast(skipped || cut ? `글에 넣었어요. ${[skipped ? `사진 ${skipped}장` : "", cut ? `묶음 ${cut}개` : ""].filter(Boolean).join(", ")}은 자리가 없어 빠졌어요` : "글에 넣었어요", skipped || cut ? 4000 : undefined);
+    toast(skipped || cut ? `글에 넣었어요. ${[skipped ? `사진 ${skipped}장` : "", cut ? `묶음 ${cut}개` : ""].filter(Boolean).join(", ")}은 자리가 없어 빠졌어요` : dup ? `글에 넣었어요 · 이미 붙인 묶음 ${dup}개는 뺐어요` : "글에 넣었어요", skipped || cut || dup ? 4000 : undefined);
   } catch { toast("불러오지 못했어요. 다시 눌러 주세요", 3000); }
   $("foAdd").disabled = false;
 });
@@ -7818,6 +7826,7 @@ $("beFolio").addEventListener("click", async (e) => {
     let parts = [];
     if (b.dataset.fg) {
       const g = fs.groups.find((x) => x.key === b.dataset.fg); if (!g) return;
+      if (bRich.folios().some((f) => folioSig(f) === folioSig(g.folio))) { toast("이미 붙인 포트폴리오예요"); return; } // v472
       if (bRich.folios().length >= FOLIO_MAX) { toast(`묶음은 한 글에 ${FOLIO_MAX}개까지 넣을 수 있어요`); return; }
       parts = [{ folio: g.folio }];
     } else for (const g of fs.groups) { const j = g.memo?.find((x) => x.id === b.dataset.fm); if (j) { parts = await foMemoParts(g.name, j); break; } }
@@ -9208,7 +9217,7 @@ async function openCorner(cn) {
   return true;
 }
 // ===== v422: 팀방 — 모집·참가 신청 (선착순 · 고른 학년만 · 인원까지 · 시작 날까지) =====
-const tm = { k: "", info: null, posts: [], board: null, sel: "" };
+const tm = { k: "", info: null, posts: [], board: null, sel: "", swap: false, swapA: null };
 const tmMd = (d) => (d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : "");
 async function tmLoad(cn) {
   tm.k = cn; let info = null;
@@ -9300,14 +9309,32 @@ function tbPaint() {
     : d <= t ? `<p class="muted tb-none">아직 진행글이 없어요.</p>` : "";
   if (amIn && d <= t && !did.has(`${me}|${d}`)) L += `<button type="button" class="btn dark tb-write" data-tbw="prog">✏️ ${tmMd(d)} 진행글 쓰기</button>`;
   else if (amIn && d <= t) L += `<p class="tb-ok">✓ ${tmMd(d)} 진행글을 썼어요</p>`;
-  // 오른쪽: 순서 달력
-  let R = `${early ? `<p class="muted tb-early">팀원에게는 ${tmMd(open0)}부터 보여요 (팀장·관리자만 지금 보여요)</p>` : ""}<details class="tb-box" open><summary>대문글 순서 <small>${B.days_mode === "daily" ? "매일" : "평일만"}</small></summary><div class="tb-cal">${days.map((x) => { const gg = gateOf(x.day);
-    return `<button type="button" class="tb-cd${x.day === d ? " sel" : ""}${x.day === t ? " today" : ""}${x.u === me ? " me" : ""}" data-tbday="${x.day}"><span>${tmMd(x.day)} ${tbDow(x.day)}</span><b>${esc(x.nick || "?")}</b>${gg ? "<i>✓</i>" : ""}</button>`; }).join("")}</div></details>`;
-  // 출석부: 지난 날 + 오늘
-  const past = days.filter((x) => x.day <= t);
-  if (past.length) R += `<details class="tb-box"${matchMedia("(min-width: 900px)").matches ? " open" : ""}><summary>출석부 <small>결석 3번이면 탈락</small></summary><div class="tb-att"><table><thead><tr><th></th>${past.map((x) => `<th>${+x.day.slice(8)}</th>`).join("")}<th>결석</th></tr></thead><tbody>${users.map((m) => { let miss = 0;
-      const cells = past.map((x) => { const k = `${m.u}|${x.day}`; if (did.has(k)) return `<td class="ok">✓</td>`; if (abs.has(k)) return `<td class="rs">예</td>`; if (x.day < t) { miss++; return `<td class="no">✗</td>`; } return `<td></td>`; }).join("");
-      return `<tr${m.out ? ' class="out"' : ""}><th>${esc(m.nick || "?")}<small>${esc(kidsOf(m.u))}</small></th>${cells}<td class="${miss >= 3 ? "no" : ""}">${m.out ? "탈락" : miss}</td></tr>`; }).join("")}</tbody></table></div></details>`;
+  // 오른쪽: 순서 달력 — v472: 한 줄에 한 주(평일만 월~금 · 매일 월~일), 예약결석한 차례는 빨갛게, 팀장은 날짜를 눌러 맞바꾸기
+  const wk = B.days_mode === "daily" ? 7 : 5, absDay = (x) => abs.has(`${x.u}|${x.day}`);
+  const monOf = (dd) => { const z = new Date(dd + "T00:00:00"); z.setDate(z.getDate() - ((z.getDay() + 6) % 7)); return localDay(z); };
+  const weeks = []; for (const x of days) { const m0 = monOf(x.day); let w = weeks[weeks.length - 1]; if (!w || w.m !== m0) weeks.push((w = { m: m0, c: Array(wk).fill(null) })); const di = (new Date(x.day + "T00:00:00").getDay() + 6) % 7; if (di < wk) w.c[di] = x; }
+  const sw = B.head && tm.swap, swA = sw && tm.swapA ? days.find((x) => x.day === tm.swapA) : null;
+  const cell = (x) => { if (!x) return `<span class="tb-cd emp"></span>`; const gg = gateOf(x.day), ab = absDay(x);
+    return `<button type="button" class="tb-cd${x.day === d && !sw ? " sel" : ""}${x.day === t ? " today" : ""}${x.u === me ? " me" : ""}${ab ? " ab" : ""}${swA?.day === x.day ? " pick" : ""}" data-tbday="${x.day}"><span>${+x.day.slice(5, 7)}/${+x.day.slice(8)}</span><b>${esc(x.nick || "?")}</b>${ab ? "<em>예약결석</em>" : ""}${gg ? "<i>✓</i>" : ""}</button>`; };
+  const warn = B.head ? days.filter((x) => x.day >= t && absDay(x) && !gateOf(x.day)) : [];
+  let R = `${early ? `<p class="muted tb-early">팀원에게는 ${tmMd(open0)}부터 보여요 (팀장·관리자만 지금 보여요)</p>` : ""}`
+    + (warn.length ? `<div class="tb-warn"><p>⚠ 대문글 차례인데 예약결석한 분이 있어요 · 날짜를 눌러 다른 분과 바꿔 주세요</p>${warn.map((x) => `<button type="button" data-tbsw="${x.day}">${tmMd(x.day)} <b>${esc(x.nick || "?")}</b> ›</button>`).join("")}</div>` : "")
+    + `<details class="tb-box" open><summary>대문글 순서 <small>${B.days_mode === "daily" ? "매일" : "평일만"}</small></summary>`
+    + (B.head ? `<p class="tb-swh">${sw ? swA ? `<b>${tmMd(swA.day)} ${esc(swA.nick || "?")}</b>님과 바꿀 분을 아래에서 골라 주세요` : "바꿀 날짜를 눌러 주세요" : "팀장은 순서를 맞바꿀 수 있어요"} <button type="button" class="link-btn" data-tbsw="${sw ? "off" : "on"}">${sw ? "그만 바꾸기" : "순서 바꾸기"}</button></p>` : "")
+    + `<div class="tb-cal w${wk}"><div class="tb-wh">${TB_DOW.slice(1).concat(TB_DOW[0]).slice(0, wk).map((x) => `<span>${x}</span>`).join("")}</div>${weeks.map((w) => `<div class="tb-wk">${w.c.map(cell).join("")}</div>`).join("")}</div>`;
+  if (swA) { // 맞바꿀 사람 고르기: 그 사람의 (오늘 이후) 첫 차례 날짜와 맞바꿔요
+    const nx = (u) => days.find((x) => x.u === u && x.day >= t);
+    R += `<div class="tb-swl">${users.filter((m) => !m.out && m.u !== swA.u).map((m) => { const n = nx(m.u); return `<button type="button" data-tbswu="${m.u}"><b>${esc(m.nick || "?")}</b><small>${n ? tmMd(n.day) : "차례 없음"}</small></button>`; }).join("")}</div>`;
+  }
+  R += `</details>`;
+  // 출석부 — v472: 기간 전체를 한 판에 (지난 날 O · X, 예약결석 예, 앞으로는 빈칸, 오늘 노랑)
+  { const mo = (x) => +x.day.slice(5, 7), dn = (x) => +x.day.slice(8), leadNick = tm.info?.lead_nick || "";
+    const head = days.map((x, k) => `<th class="${x.day === t ? "td" : ""}${k && mo(x) !== mo(days[k - 1]) ? " mb" : ""}">${k === 0 || mo(x) !== mo(days[k - 1]) ? `<small>${mo(x)}월</small>` : ""}${dn(x)}</th>`).join("");
+    R += `<details class="tb-box"${days[0].day <= t || matchMedia("(min-width: 900px)").matches ? " open" : ""}><summary>출석부 <small>결석 3번이면 탈락</small></summary><div class="tb-att"><table><thead><tr><th></th>${head}<th>결석</th></tr></thead><tbody>${users.map((m) => { let miss = 0;
+      const cells = days.map((x, k) => { const kk = `${m.u}|${x.day}`, cl = `${x.day === t ? " td" : ""}${k && mo(x) !== mo(days[k - 1]) ? " mb" : ""}`;
+        if (did.has(kk)) return `<td class="ok${cl}">O</td>`; if (abs.has(kk)) return `<td class="rs${cl}">예</td>`; if (x.day < t) { miss++; return `<td class="no${cl}">X</td>`; } return `<td class="${cl.trim()}"></td>`; }).join("");
+      const isLead = !!leadNick && m.nick === leadNick; // v472: 팀장 줄은 이름이 길어도 「팀장」 한 마디로
+      return `<tr class="${m.out ? "out" : ""}${isLead ? " lead" : ""}"><th title="${esc(m.nick || "?")}"><span class="nk">${isLead ? "팀장" : esc(m.nick || "?")}</span><small>${esc(kidsOf(m.u))}</small></th>${cells}<td class="${miss >= 3 ? "no" : ""}">${m.out ? "탈락" : miss}</td></tr>`; }).join("")}</tbody></table></div></details>`; }
   // 예약결석
   if (amIn || B.head) {
     const fut = days.filter((x) => x.day >= t), myAbs = (B.abs || []).filter((a) => a.u === me);
@@ -9316,19 +9343,21 @@ function tbPaint() {
       + `<select id="tbAbsDay">${fut.map((x) => `<option value="${x.day}">${tmMd(x.day)} (${tbDow(x.day)})</option>`).join("")}</select><button type="button" class="link-btn" data-tbabs="on">걸기</button>`
       + `${(B.abs || []).filter((a) => a.u === me || B.head).sort((a, b) => a.day.localeCompare(b.day)).map((a) => `<div class="tb-ab"><span>${esc(users.find((m) => m.u === a.u)?.nick || "?")} · ${tmMd(a.day)}</span>${a.day >= t || B.head ? `<button type="button" class="link-btn" data-tbabsoff="${a.day}" data-u="${a.u}">풀기</button>` : ""}</div>`).join("")}</div></details>`;
   }
-  // 팀장: 순서 바꾸기
-  if (B.head) {
-    const ord = [...new Map(days.filter((x) => x.day >= t).map((x) => [x.u, x])).keys()].filter(Boolean);
-    users.forEach((m) => { if (!m.out && !ord.includes(m.u)) ord.push(m.u); });
-    tm.ord = ord;
-    R += `<details class="tb-box"><summary>순서 바꾸기 <small>팀장</small></summary><ol class="tb-ord">${ord.map((u, k) => `<li><span>${esc(users.find((m) => m.u === u)?.nick || "?")}</span><button type="button" data-tbup="${k}"${k ? "" : " disabled"}>↑</button><button type="button" data-tbdn="${k}"${k < ord.length - 1 ? "" : " disabled"}>↓</button></li>`).join("")}</ol><button type="button" class="btn ghost" data-tbord>이 순서로 저장</button></details>`;
-  }
   $("cnTeamBoard").innerHTML = `<div class="tb-main">${N}${L}</div><div class="tb-side">${R}</div>`;
 }
 $("cnTeamBoard").addEventListener("click", async (e) => {
   const B = tm.board; if (!B) return;
   const go = e.target.closest("[data-tbgo]"); if (go) { const x = B.days[+go.dataset.tbgo]; if (x) { tm.sel = x.day; tbPaint(); } return; }
-  const dy = e.target.closest("[data-tbday]"); if (dy) { tm.sel = dy.dataset.tbday; tbPaint(); $("cnTeamBoard").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+  const sv = e.target.closest("[data-tbsw]"); // v472: 팀장 순서 맞바꾸기
+  if (sv) { const v = sv.dataset.tbsw; tm.swap = v !== "off"; tm.swapA = v === "on" || v === "off" ? null : v; tbPaint(); return; }
+  const su = e.target.closest("[data-tbswu]");
+  if (su && tm.swapA) { const a = B.days.find((x) => x.day === tm.swapA), nb = (B.members || []).find((m) => m.u === su.dataset.tbswu);
+    if (!a || !nb) return; su.disabled = true;
+    try { await sync.teamSwap(tm.k, a.u, nb.u); toast(`${a.nick}님 ↔ ${nb.nick}님 순서를 바꿨어요`); } catch { toast("순서를 바꾸지 못했어요"); }
+    tm.swapA = null; tbLoad(tm.k); return; }
+  const dy = e.target.closest("[data-tbday]");
+  if (dy && tm.swap && B.head) { tm.swapA = tm.swapA === dy.dataset.tbday ? null : dy.dataset.tbday; tbPaint(); return; }
+  if (dy) { tm.sel = dy.dataset.tbday; tbPaint(); $("cnTeamBoard").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
   const pid = e.target.closest("[data-pid]"); if (pid) { openPost(pid.dataset.pid); return; }
   const w = e.target.closest("[data-tbw]"); if (w) { wTeamPre = { k: tm.k, kind: w.dataset.tbw, day: w.dataset.tbw === "notice" ? localDay() : tm.sel }; openWrite(); return; }
   const pn = e.target.closest("[data-tbpin]"); // v455: 공지 고정 풀기 · 다시 고정 (쓴 사람만)
@@ -9336,11 +9365,6 @@ $("cnTeamBoard").addEventListener("click", async (e) => {
     try { const p = await sync.getPost(pn.dataset.tbpin); await sync.savePost({ id: p.id, board: p.board, title: p.title, body: p.body, photos: p.photos || [], topic: { ...(p.topic || {}), pin: on, ...(on ? { pinAt: Date.now() } : {}) } }); toast(on ? "공지를 다시 고정했어요" : "공지 고정을 풀었어요"); }
     catch { toast("바꾸지 못했어요"); }
     openCorner(tm.k); return; }
-  const up = e.target.closest("[data-tbup]"), dn = e.target.closest("[data-tbdn]");
-  if (up || dn) { const k = +(up || dn).dataset[up ? "tbup" : "tbdn"], j = up ? k - 1 : k + 1; [tm.ord[k], tm.ord[j]] = [tm.ord[j], tm.ord[k]];
-    const ol = $("cnTeamBoard").querySelector(".tb-ord"); const li = [...ol.children]; if (up) ol.insertBefore(li[k], li[j]); else ol.insertBefore(li[j], li[k]);
-    [...ol.children].forEach((x, n) => { x.querySelector("[data-tbup]").dataset.tbup = n; x.querySelector("[data-tbup]").disabled = !n; x.querySelector("[data-tbdn]").dataset.tbdn = n; x.querySelector("[data-tbdn]").disabled = n === ol.children.length - 1; }); return; }
-  if (e.target.closest("[data-tbord]")) { try { await sync.teamOrder(tm.k, tm.ord); toast("순서를 바꿨어요 (오늘부터)"); } catch { toast("순서를 바꾸지 못했어요"); } tbLoad(tm.k); return; }
   const ab = e.target.closest("[data-tbabs]"), off = e.target.closest("[data-tbabsoff]");
   if (ab || off) {
     const day = off ? off.dataset.tbabsoff : $("tbAbsDay")?.value, who = off ? off.dataset.u : $("tbAbsWho")?.value || null;
