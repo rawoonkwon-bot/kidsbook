@@ -5063,3 +5063,5 @@ ul.fo-ls li small { color: var(--muted); margin-left: 6px; }
 }
 /* v473: 컴퓨터 게시판 글쓰기(팀방 공지·대문글·진행글 포함) 화면 넓게 */
 @media (min-width: 1000px) { #postEdit .page-in { max-width: 960px; } #postEdit .rt { min-height: 46vh; } }
+/* v474: 블로그 아이 진행글 카테고리에서는 「글감」 단추 숨김 (포트폴리오 책과 두 번 나오지 않게 · 전에 붙인 글감은 그대로 보임) */
+#blogEdit.jin #beTopicBtn { display: none; }
