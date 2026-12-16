@@ -72,7 +72,11 @@ export default async function handler(req, res) {
   for (const list of lists) for (const b of list) {
     if (!b.title || !relevant(q, b)) continue;
     const k = b.isbn || `${b.title.toLowerCase()}|${b.publisher}|${b.pages || ""}`; // v315: 같은 제목이라도 출판사·판이 다르면 따로 보여 줌
-    if (seen.has(k)) continue;
+    if (seen.has(k)) { // v464: 같은 책이 다른 곳에도 있으면 빠진 쪽수·표지를 그쪽 것으로 채움
+      const o = b.isbn && out.find((x) => x.isbn === b.isbn);
+      if (o) { if (!o.pages && b.pages) o.pages = b.pages; if (!o.cover && b.cover) o.cover = b.cover; }
+      continue;
+    }
     seen.add(k); out.push(b);
   }
   // 표지와 쪽수가 둘 다 있는 후보를 앞으로
