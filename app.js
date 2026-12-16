@@ -764,17 +764,21 @@ WIDE.addEventListener("change", () => render());
 
 // ---------- 책장 전체 보기: 「더 보기」로 여는 화면 (표지·목록 · 정렬 · 페이지 번호) ----------
 const SP_VIEW_KEY = "kbc-shelf-view";
-let spKey = "ko", spPageNo = 1, spSortBy = "recent";
+let spKey = "ko", spPageNo = 1, spSortBy = "recent", spQ = "";
+const spNorm = (t) => String(t || "").toLowerCase().replace(/^\s*\[[^\]]*\]\s*/, "").replace(/[\s.,:;!?'"·\-()]/g, "");
+// v479: 잠수네 한글책도 제목 앞에 단계 [JK5] (영어책은 제목에 [J4]가 원래 붙어 있어요)
+const spTitle = (r) => { const t = String(r.title || ""), lv = String(r.srcLevel || ""); return lv && !/^\s*\[/.test(t) ? `[${lv}] ${t}` : t; };
 const spPer = () => (WIDE.matches ? 48 : 24);
 const spView = () => { try { return localStorage.getItem(SP_VIEW_KEY) === "l" ? "l" : "g"; } catch { return "g"; } };
 function openShelfPage(key) {
-  spKey = key; spPageNo = 1; spSortBy = "recent"; $("spSort").value = "recent";
+  spKey = key; spPageNo = 1; spSortBy = "recent"; $("spSort").value = "recent"; spQ = ""; $("spQ").value = "";
   paintShelfPage();
   $("shelfPage").showModal();
   $("shelfPage").querySelector(".page-in").scrollTop = 0;
 }
 function spSorted() {
-  const items = [...(shelfItems[spKey] || [])];
+  let items = [...(shelfItems[spKey] || [])];
+  const q = spNorm(spQ); if (q) items = items.filter((r) => spNorm(r.title).includes(q) || spNorm(r.series).includes(q)); // v479: 제목·시리즈로 찾기
   if (spSortBy === "title") { const co = new Intl.Collator("ko"); items.sort((a, b) => co.compare(String(a.title || ""), String(b.title || ""))); }
   else if (spSortBy === "score") items.sort((a, b) => (b.score || 0) - (a.score || 0) || byLastDay(a, b));
   else return sortByLastDay(items);
@@ -795,14 +799,14 @@ function paintShelfPage() {
   [...$("spView").children].forEach((b) => { b.classList.toggle("on", b.dataset.v === v); b.setAttribute("aria-pressed", String(b.dataset.v === v)); });
   $("spList").className = v === "l" ? "sp-list" : "shelf sp-grid";
   $("spList").innerHTML = v === "l"
-    ? part.map((r) => `<li data-id="${r.id}" tabindex="0" role="button">${isImp(r) ? "" : imgOr(r.cover, r.title, "sp-cv", r.isbn, r.authors)}<span class="sp-t"><b>${esc(r.title)}</b><small>${esc(spStatus(r))}</small></span>${r.score ? `<span class="sp-st" aria-label="별점 ${r.score}점">${"★".repeat(r.score)}</span>` : ""}</li>`).join("")
+    ? part.map((r) => `<li data-id="${r.id}" tabindex="0" role="button">${isImp(r) ? "" : imgOr(r.cover, r.title, "sp-cv", r.isbn, r.authors)}<span class="sp-t"><b>${esc(spTitle(r))}</b><small>${esc(spStatus(r))}</small></span>${r.score ? `<span class="sp-st" aria-label="별점 ${r.score}점">${"★".repeat(r.score)}</span>` : ""}</li>`).join("")
     : part.map(cardHtml).join("");
   // 페이지 번호: 처음 · 지금 앞뒤 · 끝 (사이는 …)
   const show = [...new Set([1, spPageNo - 1, spPageNo, spPageNo + 1, pages])].filter((x) => x >= 1 && x <= pages).sort((a, b) => a - b);
   let h = "", last = 0;
   for (const x of show) { if (x - last > 1) h += `<span class="gap">…</span>`; h += `<button type="button" data-p="${x}"${x === spPageNo ? ' class="on" aria-current="page"' : ""}>${x}</button>`; last = x; }
   $("spPages").innerHTML = pages > 1 ? `<button type="button" data-p="${spPageNo - 1}" aria-label="이전 쪽"${spPageNo === 1 ? " disabled" : ""}>‹</button>${h}<button type="button" data-p="${spPageNo + 1}" aria-label="다음 쪽"${spPageNo === pages ? " disabled" : ""}>›</button>` : "";
-  $("spCnt").textContent = items.length ? `${s + 1}~${Math.min(items.length, s + per)}권 / ${items.length}권` : "책이 없어요";
+  $("spCnt").textContent = items.length ? `${s + 1}~${Math.min(items.length, s + per)}권 / ${items.length}권` : spQ.trim() ? "찾는 책이 없어요" : "책이 없어요";
 }
 $("spClose").addEventListener("click", () => $("shelfPage").close());
 $("spView").addEventListener("click", (e) => {
@@ -811,6 +815,7 @@ $("spView").addEventListener("click", (e) => {
   paintShelfPage();
 });
 $("spSort").addEventListener("change", () => { spSortBy = $("spSort").value; spPageNo = 1; paintShelfPage(); });
+$("spQ").addEventListener("input", () => { spQ = $("spQ").value; spPageNo = 1; paintShelfPage(); });
 $("spPages").addEventListener("click", (e) => {
   const b = e.target.closest("[data-p]"); if (!b || b.disabled) return;
   spPageNo = Number(b.dataset.p); paintShelfPage();
@@ -7735,8 +7740,14 @@ function foLevel(r) { // → [단계 글씨, 어림인지]
     { const L = r.isbn ? lxSrvMap().get(r.isbn) : null; if (L != null) return [lexAr(L), false]; } // v478: 회원이 적은 렉사일
     if (est) return [est, true];
   }
+  if (isKoTitle(r.title)) { // v479: 한글책은 내 잠수네 기록 JK 단계가 먼저 (꽉 찬 칸)
+    const m = /^JK(\d+)$/i.exec(String(r.srcLevel || jamLevel(r.title) || "").trim());
+    if (m) return [jk2ko(Number(m[1])), false];
+  }
   let s = ""; try { s = midLabel(r.title, r.authors, r.publisher) || ""; } catch { /* 목록을 아직 못 읽음 */ }
   if (s.includes(" 수준")) return [s.split(" 수준")[0], false];
+  // v479: 한글책도 잠수네 JK 단계·어림(book_kolv)으로 초저·초중·초고·중등·고등 (점선)
+  if (isKoTitle(r.title)) { try { const x = recLevel(shelfOf(r) === "ko" ? r : { ...r, shelf: "ko" }); if (x.sh === "ko" && x.g) return [x.g, !!x.est]; } catch { /* 없음 */ } }
   return ["", false];
 }
 

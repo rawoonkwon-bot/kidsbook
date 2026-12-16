@@ -1824,6 +1824,7 @@ body.peek .ed-pill.own { display: none !important; }
 .sp-vt button.on { background: #2F4F3A; color: #fff; }
 .sp-vt .ico { width: 20px; height: 20px; stroke-width: 2; }
 @media (max-width: 380px) { .sp-vt button { padding: 8px 10px; font-size: 14px; } }
+#spQ { flex: 1; min-width: 0; max-width: 260px; font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; background: #fff; color: var(--ink); }
 #spSort { font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; background: #fff; color: var(--ink); }
 #spList.shelf { margin: 0; border-radius: 14px; overflow: hidden; box-shadow: var(--raise); }
 .sp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
