@@ -4815,3 +4815,29 @@ body.peek #qrOpen { display: none; }
 .cp-ct2:hover { filter: brightness(1.02); transform: translateY(-1px); }
 @media (max-width: 520px) { .cp-cards { gap: 8px; margin: 2px 0 12px; } .cp-c { padding: 8px 9px; gap: 7px; border-radius: 13px; } .cp-c .cp-ic { width: 30px; height: 30px; border-radius: 9px; } .cp-c .cp-ic svg { width: 18px; height: 18px; } .cp-c b { font-size: 13.5px; } .cp-c small { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cp-ct2 .cp-go { display: none; } .cp-ct2 b::after { content: " ›"; color: #C9962A; } }
 @media (min-width: 1100px) { #cpBingo .gbx-fr { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* v468: 컴퓨터 소식 탭 — 박스 작게, 한눈에 */
+@media (min-width: 900px) {
+  .tab[data-tab="stats"] .page-title { font-size: 21px; margin: 6px 0 0; }
+  .tab[data-tab="stats"] .tiles { gap: 10px; margin-top: 8px; }
+  .st-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+  .st-grid > .mt-box { grid-column: span 2; }
+  .st-grid:has(#jkBox:not([hidden])) > .mt-box { grid-column: 1 / -1; }
+  .st-box .mt-scroll { max-height: 230px; overflow: auto; }
+  .st-box { padding: 2px 14px 14px; border-radius: 16px; }
+  .st-box .sec-title.big { font-size: 16px; margin: 12px 0 8px; }
+  .st-box .seg.small button { padding-top: 6px; padding-bottom: 6px; font-size: 12.5px; }
+  .st-box .tchart { height: 130px; margin-bottom: 28px; }
+  .st-box .vbars { height: 130px; }
+  .st-box .hbars { font-size: 13px; }
+}
+/* v468: 컴퓨터 소식 — 「이번 주 · 이번 달」과 「친구들 책장 구경」 나란히 */
+@media (min-width: 900px) {
+  .tab[data-tab="stats"]:has(> #wkWrap:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 18px; align-items: start; }
+  .tab[data-tab="stats"]:has(> #wkWrap:not([hidden])) > * { grid-column: 1 / -1; }
+  .tab[data-tab="stats"]:has(> #wkWrap:not([hidden])) > #wkWrap { grid-column: 1; grid-row: 1; margin: 0 0 18px; }
+  .tab[data-tab="stats"]:has(> #wkWrap:not([hidden])) > #browseWrap { grid-column: 2; grid-row: 1; margin: 0 0 18px; }
+  .tab[data-tab="stats"] > #browseWrap > .page-title { margin-top: 0; font-size: 19px; }
+  .tab[data-tab="stats"] #browseWrap .mom-list.nb-one { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .tab[data-tab="stats"] .wk-tabs button { padding: 6px 0; font-size: 13px; }
+  .tab[data-tab="stats"] > #statsTitle { margin-top: 4px; }
+}
