@@ -21,3 +21,6 @@ for (const [k, v] of Object.entries({"weloveyoumrpanda":[[0.9,""]],"wolfcamp":[[
 
 // v335: 회원이 올린 영어책 AR 4권 (TeachingBooks의 ATOS 값, 12/9)
 for (const [k, v] of Object.entries({"outliers":[[7.8,"gladwell"]],"justgoingtothedentist":[[2.4,"mayer"]],"singlepebble":[[3.6,"christensen"]],"howsantagothisjob":[[3.5,"krensky"]]})) (AR_REF[k] = AR_REF[k] || []).push(...v.filter(([n, a]) => !AR_REF[k]?.some(([m, b]) => m === n && b === a)));
+
+// v492: Upside-Down Magic 1·2·3·5권 AR (웬디북 캡처, 12/17 대장님) · 4권 Dragon Overnight 4.2는 원래 있음
+for (const [k, v] of Object.entries({"upsidedownmagic":[[3.7,"mlynowski|myracle|jenkins"]],"sticksstones":[[3.9,"mlynowski|myracle|jenkins"]],"showingoff":[[4.1,"mlynowski|myracle|jenkins"]],"weatherornot":[[3.9,"mlynowski|myracle|jenkins"]]})) (AR_REF[k] = AR_REF[k] || []).push(...v.filter(([n, a]) => !AR_REF[k]?.some(([m, b]) => m === n && b === a)));
