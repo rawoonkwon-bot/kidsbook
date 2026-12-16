@@ -5050,3 +5050,16 @@ ul.fo-ls li small { color: var(--muted); margin-left: 6px; }
 }
 .tb-att tr.lead th .nk { color: #2F5D3A; }
 .tb-att tbody th small { display: none; } /* v472: 출석부에는 아이 이름 안 붙임 */
+/* v473: 컴퓨터 블로그 글쓰기 — 사진·글감·꾸미기·파일·임시저장 줄을 낮게 (그림 옆에 글씨 한 줄) */
+@media (min-width: 900px) {
+  #blogEdit .be-tools { gap: 4px; padding: 4px 8px; align-items: center; }
+  #blogEdit .be-tl { width: auto; flex-direction: row; gap: 4px; padding: 4px 10px; border-radius: 9px; }
+  #blogEdit .be-tl:hover { background: #F1EEE6; }
+  #blogEdit .be-tl .ico { width: 18px; height: 18px; padding: 0; border-radius: 0; }
+  #blogEdit .be-tl b { font-size: 12.5px; }
+  #blogEdit .be-tl small { position: static; font-size: 10px; }
+  #blogEdit .be-tl.sv { border-left: 1px solid var(--line); border-radius: 0 9px 9px 0; padding-left: 12px; margin-left: 4px; }
+  #blogEdit .be-tl.sv small { margin-left: 2px; }
+}
+/* v473: 컴퓨터 게시판 글쓰기(팀방 공지·대문글·진행글 포함) 화면 넓게 */
+@media (min-width: 1000px) { #postEdit .page-in { max-width: 960px; } #postEdit .rt { min-height: 46vh; } }

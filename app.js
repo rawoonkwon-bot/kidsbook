@@ -5752,7 +5752,8 @@ function openWrite(p = null) {
     $("peBoard").hidden = !!wTeam; $("peTeamFo").hidden = !wTeam || !["prog", "gate"].includes(wTeam.kind); // v452: 대문글에도 포트폴리오
     if (wTeam) {
       $("peCornerRow").hidden = true; wSchOk = false; peSchPaint(); $("peDraft").hidden = true;
-      if (!p) $("peTitle").value = wTeam.kind === "notice" ? `[${sync.cornerInfo(wTeam.k)?.name || "팀방"} 공지] ` : `[${sync.cornerInfo(wTeam.k)?.name || "팀방"} ${tmMd(wTeam.day)} ${wTeam.kind === "gate" ? "대문글" : "진행글"}] `; // v455: 팀방 공지
+      if (!p) { const nm = sync.cornerInfo(wTeam.k)?.name || "팀방", x = `${nm} ${wTeam.kind === "notice" ? "공지" : `${tmMd(wTeam.day)} ${wTeam.kind === "gate" ? "대문글" : "진행글"}`}`;
+        $("peTitle").value = /^\s*\[/.test(nm) ? `${x} · ` : `[${x}] `; } // v473: 이름에 이미 [ ]가 있으면 괄호를 또 씌우지 않음 // v455: 팀방 공지
     }
   }
   $("postEdit").showModal();
@@ -5959,8 +5960,9 @@ function paintWTopic() {
     ? `<div class="topic-pick">${topicCardHtml(wTopic)}<button type="button" class="x" id="peTopicRm" aria-label="글감 빼기">✕</button></div>`
       + more.map((x, i) => `<div class="topic-pick more" data-mi="${i}">${topicCardHtml({ type: "book", ...x })}<button type="button" class="x" data-mrm="${i}" aria-label="이 책 빼기">✕</button></div>`).join("")
       + (topicTo === "beTopic" && tType(wTopic) === "book" && more.length < TOPIC_MORE_MAX ? `<button type="button" class="btn ghost topic-add tp-more-add" id="tpMoreAdd">＋ 책 더 붙이기</button>` : "")
-    : topicTo === "beTopic" || ((wTeam || wTeamPre) && (wTeam || wTeamPre).kind !== "notice") ? "" : `<button type="button" class="btn ghost topic-add" id="peTopicAdd">＋ 글감 붙이기</button>`; // v472: 팀방 대문글·진행글은 포트폴리오로만 (책이 두 번 나오지 않게)
+    : topicTo === "beTopic" || wTeam || wTeamPre ? "" : `<button type="button" class="btn ghost topic-add" id="peTopicAdd">＋ 글감 붙이기</button>`; // v472: 팀방 대문글·진행글은 포트폴리오로만 (책이 두 번 나오지 않게)
   fillTopicImgs($(topicTo));
+  if (topicTo === "peTopic") $("peTopic").parentElement.hidden = !!(wTeam || wTeamPre) && !wTopic; // v473: 팀방 글쓰기는 글감 칸 통째로 숨김
 }
 $("peTopic").addEventListener("click", (e) => {
   if (e.target.closest("#peTopicRm")) { if (wTopic?.url) URL.revokeObjectURL(wTopic.url); wTopic = null; paintWTopic(); return; }
