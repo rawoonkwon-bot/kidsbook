@@ -2616,8 +2616,9 @@ function fillView(r) {
   $("vEditBtn").hidden = !!PEEK; $("vEditBox").hidden = true;
   paintMid("vMid", r.title, r.authors, r.isbn, r.publisher);
   { const jl = r.srcLevel || jamLevel(r.title); // v414: 내 책장에서는 단계를 직접 고를 수 있어요
-    $("vLevel").innerHTML = PEEK ? "" : `<label class="jk-pick">잠수네 단계 <select id="vJk"><option value="">없음</option>${JK_OPTS.map((x) => `<option${x === jl ? " selected" : ""}>${x}</option>`).join("")}${jl && !JK_OPTS.includes(jl) ? `<option selected>${esc(jl)}</option>` : ""}</select></label> <span class="only-me">(나만 보여요)</span><span class="lv-db" id="vLvDb"></span>`;
-    if (!PEEK && !jl) { const paintDb = () => { const el = $("vLvDb"); if (!el || viewing?.id !== r.id) return; el.textContent = lvDbTxt(r); }; paintDb(); loadLvEst([r]).then(paintDb).catch(() => {}); } } // 내 책장에서만 (계정의 비공개 칸에 보관)
+    // v486: 고르는 칸은 뺐어요 (대장님 12/17). 내 잠수네 기록 단계가 있으면 그대로, 없으면 우리 DB 단계를 글씨로만
+    $("vLevel").innerHTML = PEEK ? "" : jl ? `<span class="jk-pick">잠수네 단계 <b>${esc(jl)}</b></span> <span class="only-me">(나만 보여요)</span>` : `<span class="lv-db" id="vLvDb"></span>`;
+    if (!PEEK && !jl) { const paintDb = () => { const el = $("vLvDb"); if (!el || viewing?.id !== r.id) return; el.textContent = lvDbTxt(r).replace(/^ · /, ""); }; paintDb(); loadLvEst([r]).then(paintDb).catch(() => {}); } } // 내 책장에서만 (계정의 비공개 칸에 보관)
   $("vMeta").textContent = [SHELVES[shelfOf(r)], r.totalPages && `${r.totalPages}쪽`, (minsOf(r) + bookMins(r)) && `${fmtMin(minsOf(r) + bookMins(r))} ${isFo(r) ? "들음" : "읽음"}`, !isFo(r) && `${pointsOf(r)}점`].filter(Boolean).join(" · ");
   $("vProgress").innerHTML = progressText(r)
     ? `<b>${esc(progressText(r))}</b>${r.totalPages ? `<div class="bar"><i style="width:${pct(r)}%"></i></div>` : ""}` : "";
@@ -2725,6 +2726,10 @@ $("vShelf").addEventListener("click", (e) => {
   toast(`${SHELVES[to]} 책장으로 옮겼어요`);
 });
 // v414: 잠수네 단계 직접 붙이기 (나만 보는 칸 srcLevel — 공개 기록·다른 집에는 안 나가요)
+// v486: 잠수네 기록을 가져온 집에만 "잠수네 단계" 칸을 보여요
+const hasJamRecs = () => { try { return allRecords.some((x) => isJamRec(x)); } catch { return false; } };
+// v486: 한글책은 잠수네 JK1~JK10만, 영어책은 J0~J10만 (잠수네는 한글책을 모두 JK로 매겨요)
+const jkOpts = (r) => (isKoTitle(r.title) || shelfOf(r) === "ko" ? Array.from({ length: 10 }, (_, i) => `JK${i + 1}`) : Array.from({ length: 11 }, (_, i) => `J${i}`));
 const JK_OPTS = [...Array.from({ length: 9 }, (_, i) => `J${i + 1}`), ...Array.from({ length: 9 }, (_, i) => `JK${i + 1}`)];
 $("vLevel").addEventListener("change", (e) => {
   if (e.target.id !== "vJk" || !viewing || PEEK) return;
