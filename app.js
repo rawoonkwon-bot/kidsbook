@@ -3070,6 +3070,11 @@ $("calGrid").addEventListener("click", (e) => { const b = e.target.closest("butt
 const AR_SRV_KEY = "kbc:arsrv";
 let arSrv = null, arQ = new Set(), arQT = 0, arQCb = [];
 const arSrvAsked = new Set();
+const LX_SRV_KEY = "kbc:lxsrv"; let lxSrv = null; // v478: 회원이 적은 렉사일(book_lex)
+function lxSrvMap() {
+  if (!lxSrv) { lxSrv = new Map(); try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(LX_SRV_KEY) || "{}"))) if (Number.isFinite(Number(v))) lxSrv.set(k, Number(v)); } catch { /* 처음 */ } }
+  return lxSrv;
+}
 function arSrvMap() {
   if (!arSrv) { arSrv = new Map(); try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(AR_SRV_KEY) || "{}"))) if (arNum(v)) arSrv.set(k, arNum(v)); } catch { /* 처음 */ } }
   return arSrv;
@@ -3077,7 +3082,7 @@ function arSrvMap() {
 // 모아 두었다가 한 번에 물어봄 · 새 AR을 찾으면 cb()로 다시 그림
 function arPull(isbns, cb) {
   const m = arSrvMap();
-  for (const i of isbns) if (/^97[89]\d{10}$/.test(i || "") && !m.has(i) && !arSrvAsked.has(i)) arQ.add(i);
+  for (const i of isbns) if (/^97[89]\d{10}$/.test(i || "") && !m.has(i) && !lxSrvMap().has(i) && !arSrvAsked.has(i)) arQ.add(i);
   if (!arQ.size || !AUTH.user || AUTH.offline) return;
   if (cb) arQCb.push(cb);
   clearTimeout(arQT);
@@ -3087,8 +3092,15 @@ function arPull(isbns, cb) {
     let got; try { got = await sync.bookArMany(need); } catch { return; }
     let hit = false;
     for (const [i, v] of got) if (arNum(v) && m.get(i) !== arNum(v)) { m.set(i, arNum(v)); hit = true; }
+    if (hit) { try { localStorage.setItem(AR_SRV_KEY, JSON.stringify(Object.fromEntries([...m].slice(-3000)))); } catch { /* 기억만 못 함 */ } }
+    const noAr = need.filter((i) => !m.has(i)); // v478: AR이 없으면 회원이 적은 렉사일
+    if (noAr.length) {
+      let lx = null; try { lx = await sync.bookLexMany(noAr); } catch { /* 없음 */ }
+      const L = lxSrvMap(); let h2 = false;
+      for (const [i, v] of lx || []) if (Number.isFinite(v) && L.get(i) !== v) { L.set(i, v); h2 = true; }
+      if (h2) { hit = true; try { localStorage.setItem(LX_SRV_KEY, JSON.stringify(Object.fromEntries([...L].slice(-3000)))); } catch { /* 기억만 못 함 */ } }
+    }
     if (!hit) return;
-    try { localStorage.setItem(AR_SRV_KEY, JSON.stringify(Object.fromEntries([...m].slice(-3000)))); } catch { /* 기억만 못 함 */ }
     for (const f of cbs) { try { f(); } catch { /* 화면이 바뀜 */ } }
   }, 250);
 }
@@ -7715,10 +7727,14 @@ function foFix(fs, again) {
 }
 function foLevel(r) { // → [단계 글씨, 어림인지]
   { const sa = r.isbn && !arNum(r.ar) && !isKoTitle(r.title) ? arSrvMap().get(r.isbn) : null; if (sa) r = { ...r, ar: sa }; } // v477: 다른 회원이 적은 AR
-  // v476: 영어책은 AR 점수(·렉사일)부터, 없을 때만 추천 목록 수준(초중 등)
-  if (!isKoTitle(r.title)) { // v472: 영어책은 짧게 「AR2」 (AR 점수 앞자리 · 없으면 잠수네 기록으로 어림)
-    try { const x = recLevel(shelfOf(r) === "en" ? r : { ...r, shelf: "en" }); if (x.sh === "en" && x.g) return ["AR" + (x.g === "K" ? "0" : x.g.replace(/학년\+?/, "")), !!x.est]; } catch { /* 없음 */ }
-    try { const i = usHit(r.isbn, r.title, r.authors); const m = i >= 0 && /^(?:HL|AD|GN|BR)?(-?\d+)L?$/.exec(US_LEX[i] || ""); if (m) return [lexAr(/^BR/.test(US_LEX[i]) ? -1 : Number(m[1])), false]; } catch { /* 없음 */ } }
+  // v476: 영어책은 AR 점수부터 · v478: 그다음 렉사일(목록 · 회원이 적은 것)을 AR로 바꿔서 · 그다음 잠수네 어림(점선) · 없을 때만 추천 목록 수준(초중 등)
+  if (!isKoTitle(r.title)) { // v472: 영어책은 짧게 「AR2」
+    let est = null;
+    try { const x = recLevel(shelfOf(r) === "en" ? r : { ...r, shelf: "en" }); if (x.sh === "en" && x.g) { const l = "AR" + (x.g === "K" ? "0" : x.g.replace(/학년\+?/, "")); if (!x.est) return [l, false]; est = l; } } catch { /* 없음 */ }
+    try { const i = usHit(r.isbn, r.title, r.authors); const m = i >= 0 && /^(?:HL|AD|GN|BR)?(-?\d+)L?$/.exec(US_LEX[i] || ""); if (m) return [lexAr(/^BR/.test(US_LEX[i]) ? -1 : Number(m[1])), false]; } catch { /* 없음 */ }
+    { const L = r.isbn ? lxSrvMap().get(r.isbn) : null; if (L != null) return [lexAr(L), false]; } // v478: 회원이 적은 렉사일
+    if (est) return [est, true];
+  }
   let s = ""; try { s = midLabel(r.title, r.authors, r.publisher) || ""; } catch { /* 목록을 아직 못 읽음 */ }
   if (s.includes(" 수준")) return [s.split(" 수준")[0], false];
   return ["", false];
