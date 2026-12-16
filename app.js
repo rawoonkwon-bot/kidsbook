@@ -3679,7 +3679,7 @@ const jk2ko = (n) => (n <= 2 ? "유아" : n <= 4 ? "초저" : n <= 6 ? "초중" 
 const arGrade = (a) => (a < 1 ? "K" : a >= 6 ? "6학년+" : `${Math.floor(a)}학년`);
 const lvEst = { en: new Map(), ko: new Map() }, lvAsked = new Set(); let lvJam = null, lvBusy = false;
 function recLevel(r) { // → { sh, g, est }
-  const sh = shelfOf(r) === "en" ? "en" : "ko", src = String(r.srcLevel || jamLevel(r.title) || "").toUpperCase();
+  const s0 = shelfOf(r), sh = s0 === "en" || (s0 !== "ko" && !isKoTitle(r.title)) ? "en" : "ko", /* v483: 집중듣기 영어책도 영어 단계로 */ src = String(r.srcLevel || jamLevel(r.title) || "").toUpperCase();
   if (sh === "en") {
     const a = arNum(r.ar) || arNum(arRef(r.title, r.authors));
     if (a) return { sh, g: arGrade(a), est: false };
@@ -3697,23 +3697,27 @@ function recLevel(r) { // → { sh, g, est }
 let estWait = Promise.resolve();
 async function loadLvEst(recs) { // 진짜 값 없는 책만, 처음 한 번 서버에 물어봐요
   if (!AUTH.user || AUTH.offline) return;
-  if (lvBusy) { await estWait.catch(() => {}); } // v482: 다른 물음이 끝나면 이어서 (예전엔 그냥 그만둬서 빠짐)
-  if (lvBusy) { await estWait.catch(() => {}); }
+  const small = (recs || []).length <= 60; // v483: 그날 기록·책 하나처럼 적은 물음은 기다리지 않고 바로
+  if (!small && lvBusy) { await estWait.catch(() => {}); } // v482: 다른 물음이 끝나면 이어서 (예전엔 그냥 그만둬서 빠짐)
+  if (!small && lvBusy) { await estWait.catch(() => {}); }
   const en = [], ko = [];
   for (const r of recs) {
     const x = recLevel(r);
     if (x.g && !(x.sh === "ko" && !x.est && !/^JK\d+$/i.test(String(r.srcLevel || jamLevel(r.title) || "")))) continue; // v480: 한글책은 물꼬방 수준이 있어도 우리 DB 단계를 먼저 물어봐요
     const t = String(r.title || "");
     const ks = x.sh === "en" ? [arNorm(t), arNormFull(t)] : [nT(t), nT(t.split(/\s*[:：]\s*/)[0])];
-    for (const k of ks) if (k && k.length >= 2 && !lvAsked.has(x.sh + k)) { lvAsked.add(x.sh + k); (x.sh === "en" ? en : ko).push(k); }
+    for (const k of ks) if (k && k.length >= 2 && !lvAsked.has(x.sh + k)) { lvAsked.add(x.sh + k); (x.sh === "en" ? en : ko).push(k); } // 물어본 표시 (못 받은 묶음은 아래에서 지워 다시 물어요)
   }
   if (!en.length && !ko.length && lvJam) return;
-  lvBusy = true; let done; estWait = new Promise((ok) => { done = ok; });
+  let done = () => {}, estGot = false; if (!small) { lvBusy = true; estWait = new Promise((ok) => { done = ok; }); }
   try {
     const [j, a, b] = await Promise.all([lvJam ? lvJam : sync.jamArEst(), en.length ? sync.bookEstMany("en", en) : null, ko.length ? sync.bookEstMany("ko", ko) : null]);
     lvJam = j; for (const [k, v] of a || []) lvEst.en.set(k, v); for (const [k, v] of b || []) lvEst.ko.set(k, v);
+    estGot = !!(a?.size || b?.size);
+    for (const k of en) if (!a?.done?.has(k)) lvAsked.delete("en" + k); for (const k of ko) if (!b?.done?.has(k)) lvAsked.delete("ko" + k);
   } catch { /* 못 찾아도 진짜 값으로만 보여요 */ }
-  lvBusy = false; done(); paintJk(true);
+  if (!small) lvBusy = false; done(); paintJk(true);
+  if (estGot) { try { if (!$("dayInline").closest("[hidden]")) renderDayInline(); } catch { /* 달력 아님 */ } } // v483: 큰 물음이 끝나도 그날 기록을 다시 그려요
 }
 let jkMetric = "n", jkPer = "m"; // 단계별 기록: n 권수 · p 쪽수 / m 달별 · y 연도별
 $("jkTable")?.addEventListener("click", (e) => {
@@ -6187,7 +6191,7 @@ async function renderHomeFeed() {
     const f = await sync.homeFeed(10, 60, 1);
     hrAll = f?.notes || []; paintHr();
   } catch { $("hrWrap").hidden = true; }
-  paintH5(); paintMoms();
+  paintH5(); paintVids(); paintMoms();
 }
 // v295: 엄마책장 — 엄마들이 읽은 책을 순위 없이 다 (최근 읽은 순서, 옆으로 밀어 보기)
 let momList = [];
@@ -6199,6 +6203,22 @@ async function paintMoms() {
 $("momRow").addEventListener("click", (e) => {
   const k = e.target.closest("[data-k]"); if (!k) return;
   const b = momList[Number(k.dataset.k)]; if (b) openBookInfo(b.isbn, b.title, auStr(b.authors), b.cover);
+});
+// v483: 친구들이 보는 영상 — 누르면 그 영상이 채워진 흘려듣기 기록 창
+let vidTop = [], vidAt = 0;
+async function paintVids() {
+  if (Date.now() - vidAt < 10 * 60e3 && vidTop.length) return;
+  let list; try { list = await sync.homeVideos(30, 10); } catch { list = null; }
+  if (!list) return; vidAt = Date.now(); vidTop = list;
+  $("vidWrap").hidden = !list.length;
+  $("vidRow").innerHTML = list.map((v, i) => `<li><button type="button" data-v="${i}" title="${esc(v.title)}"><span class="h5-cv">${v.cover ? `<img src="${esc(v.cover)}" alt="" loading="lazy">` : `<em>${esc(v.title)}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(v.title)}</b><small>${v.n}집이 봤어요</small></button></li>`).join("");
+}
+$("vidRow").addEventListener("click", (e) => {
+  const v = vidTop[Number(e.target.closest("[data-v]")?.dataset.v)]; if (!v) return;
+  if (PEEK) return;
+  if (!CAT.listen) { toast("흘려듣기 칸이 꺼져 있어요. 포트폴리오 카테고리 편집에서 켜 주세요"); return; }
+  openDayKey = returnDay = localDay(); openEntry("listen");
+  $("eWhat").value = v.title; eCover = v.cover || ""; paintECover();
 });
 // v285: 요즘 별 다섯 개 인기책 — 한글책 / 영어책 탭 (고른 탭은 기억)
 const H5_KEY = "kbc-h5-lang", h5Cache = {};

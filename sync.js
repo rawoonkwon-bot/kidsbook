@@ -600,17 +600,25 @@ export async function bookEst(kind, keys) { // kind "ko" → "초중" 같은 글
   } catch { return null; }
 }
 // v469: 단계별 기록 — 여러 책의 추정 단계를 한 번에 (200개씩 나눠 물어봐요). en → J 단계 숫자, ko → 유아~고등
-export async function bookEstMany(kind, keys) {
-  const out = new Map(); keys = [...new Set((keys || []).filter((k) => k && k.length >= 2))];
+export async function bookEstMany(kind, keys) { // v483: 60개씩(한글 주소가 길어 200개면 잘림), 실패한 묶음은 out.done에 안 넣어 다음에 다시 물어봐요
+  const out = new Map(); out.done = new Set(); keys = [...new Set((keys || []).filter((k) => k && k.length >= 2))];
   try {
-    const c = await client();
-    for (let i = 0; i < keys.length; i += 200) {
-      const part = keys.slice(i, i + 200);
-      const q = kind === "ko" ? c.from("book_kolv").select("k,lv").in("k", part) : c.from("book_jlv").select("k,jk").in("k", part);
-      const { data, error } = await withTimeout(q, 6000);
-      if (error) break;
-      for (const r of data || []) out.set(r.k, kind === "ko" ? r.lv : r.jk);
-    }
+    const c = await client(), parts = [];
+    for (let i = 0; i < keys.length; i += 60) parts.push(keys.slice(i, i + 60));
+    let at = 0;
+    const one = async () => {
+      while (at < parts.length) {
+        const part = parts[at++];
+        try {
+          const q = kind === "ko" ? c.from("book_kolv").select("k,lv").in("k", part) : c.from("book_jlv").select("k,jk").in("k", part);
+          const { data, error } = await withTimeout(q, 8000);
+          if (error) continue;
+          for (const r of data || []) out.set(r.k, kind === "ko" ? r.lv : r.jk);
+          for (const k of part) out.done.add(k);
+        } catch { /* 다음 묶음 */ }
+      }
+    };
+    await Promise.all([one(), one(), one()]);
   } catch { /* 조용히 */ }
   return out;
 }
@@ -1202,6 +1210,14 @@ export async function homeTop5(ko, days = 60, top = 12) {
   if (days === 60 && top === 16) { try { return (await hbPart(ko ? "top_ko" : "top_en")) || []; } catch { /* 따로 받아요 */ } }
   const c = await client();
   const { data, error } = await c.rpc("home_top5", { p_days: days, p_ko: ko, p_top: top });
+  if (error) throw error;
+  return data || [];
+}
+// v483: 홈 「친구들이 보는 영상」 — 공개한 집의 흘려듣기, 최근 한 달, 두 집 이상 본 영상 (누가 봤는지는 안 옴)
+export async function homeVideos(days = 30, top = 10) {
+  if (!user) return [];
+  const c = await client();
+  const { data, error } = await c.rpc("home_videos", { p_days: days, p_top: top });
   if (error) throw error;
   return data || [];
 }
