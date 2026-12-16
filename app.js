@@ -3066,6 +3066,14 @@ $("calNext").addEventListener("click", () => { const [y, m] = calYM.split("-").m
 $("calGrid").addEventListener("click", (e) => { const b = e.target.closest("button[data-day]"); if (b && !b.disabled) { selDay = b.dataset.day; renderCalendar(); } });
 
 // 그날 기록: 카테고리마다 한 블록
+// v476: 포트폴리오 달력의 그날 기록에도 영어책 단계(AR2 · 잠수네 어림은 점선)
+let dayLvAsked = false;
+function dayLv(r) {
+  if (isKoTitle(r.title) || shelfOf(r) === "ko") return ""; // 영어책 · 영어 집중듣기
+  if (!dayLvAsked) { dayLvAsked = true; loadLvEst(allRecords.filter((x) => !isFo(x))).then(() => { try { renderDayInline(); } catch { /* 달력 아님 */ } }).catch(() => {}); }
+  let lv = "", e = false; try { [lv, e] = foLevel(r); } catch { /* 목록 아직 */ }
+  return lv ? `<span class="fo-lv day-lv${e ? " fo-e" : ""}"${e ? ' title="잠수네 기록으로 어림한 단계"' : ""}>${esc(lv)}</span>` : "";
+}
 function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기" 창 (기록이 없어도 시간 줄을 보여 줌)
   let html = "";
   for (const c of CATS) {
@@ -3080,7 +3088,7 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
         const chips = tj.map((j) => `<button type="button" class="t-chip" data-edit="${j.id}" aria-label="읽은 시간 고치기">${fmtMin(j.minutes)}</button>`).join("");
         rows += `<div class="day-item link" data-view="${r.id}">
           ${r.cover ? `<img ${cvAttr(r.cover, r.isbn)} alt="">` : isImp(r) ? "" : `<span class="noc"></span>`}
-          <div class="grow"><b>${esc(r.title)}${kbMark(r.isbn, r.title)}</b><small>${sessionsText(ss)}${chips}</small>${rmDayHtml(ss)}</div></div>`; // v290: 잠수네에서 옮긴 기록은 표지 네모 없이 글자만
+          <div class="grow"><b>${dayLv(r)}${esc(r.title)}${kbMark(r.isbn, r.title)}</b><small>${sessionsText(ss)}${chips}</small>${rmDayHtml(ss)}</div></div>`; // v290: 잠수네에서 옮긴 기록은 표지 네모 없이 글자만
       }
     }
     {
@@ -6821,7 +6829,7 @@ function pfPane(st, kl, kid) {
   }
   const pdm = st.pday ? pfDayMins(groups(st.pday)) : { all: 0, by: [] };
   const dayHtml = st.pday ? groups(st.pday).map(({ c, rows, tot }) => `<section class="day-group"><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(tot)}</span>` : ""}${rows.length ? `<small>${rows.length}</small>` : ""}</h4>${rows.map((x) => {
-      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img ${cvAttr(x.r.cover, x.r.isbn)} alt="">` : isImp(x.r) ? "" : `<span class="noc"></span>`}<div class="grow"><b>${esc(x.r.title)}</b><small>${sessionsText(x.ss)}${byBookMins(x)}</small></div></div>`;
+      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img ${cvAttr(x.r.cover, x.r.isbn)} alt="">` : isImp(x.r) ? "" : `<span class="noc"></span>`}<div class="grow"><b>${dayLv(x.r)}${esc(x.r.title)}</b><small>${sessionsText(x.ss)}${byBookMins(x)}</small></div></div>`;
       const j = x.j, mins = j.minutes ? fmtMin(j.minutes) : "", note = c.kind === "note" && !j.what;
       const main = j.what || mins || c.name, sub = j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
       return `<div class="day-item">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(j.text || "")}</small>` : `<b>${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}`}${j.photos?.length ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}${docsHtml(j.files)}</div></div>`;
@@ -7670,13 +7678,15 @@ function foFix(fs) {
   }) }));
 }
 function foLevel(r) { // → [단계 글씨, 어림인지]
+  // v476: 영어책은 AR 점수(·렉사일)부터, 없을 때만 추천 목록 수준(초중 등)
+  if (!isKoTitle(r.title)) { // v472: 영어책은 짧게 「AR2」 (AR 점수 앞자리 · 없으면 잠수네 기록으로 어림)
+    try { const x = recLevel(shelfOf(r) === "en" ? r : { ...r, shelf: "en" }); if (x.sh === "en" && x.g) return ["AR" + (x.g === "K" ? "0" : x.g.replace(/학년\+?/, "")), !!x.est]; } catch { /* 없음 */ }
+    try { const i = usHit(r.isbn, r.title, r.authors); const m = i >= 0 && /^(?:HL|AD|GN|BR)?(-?\d+)L?$/.exec(US_LEX[i] || ""); if (m) return [lexAr(/^BR/.test(US_LEX[i]) ? -1 : Number(m[1])), false]; } catch { /* 없음 */ } }
   let s = ""; try { s = midLabel(r.title, r.authors, r.publisher) || ""; } catch { /* 목록을 아직 못 읽음 */ }
   if (s.includes(" 수준")) return [s.split(" 수준")[0], false];
-  if (!isKoTitle(r.title)) { // v472: 영어책은 짧게 「AR2」 (AR 점수 앞자리 · 없으면 잠수네 기록으로 어림)
-    try { const x = recLevel(r); if (x.sh === "en" && x.g) return ["AR" + (x.g === "K" ? "0" : x.g.replace(/학년\+?/, "")), !!x.est]; } catch { /* 없음 */ }
-    try { const i = usHit(r.isbn, r.title, r.authors); const m = i >= 0 && /^(?:HL|AD|GN|BR)?(-?\d+)L?$/.exec(US_LEX[i] || ""); if (m) return [lexAr(/^BR/.test(US_LEX[i]) ? -1 : Number(m[1])), false]; } catch { /* 없음 */ } }
   return ["", false];
 }
+
 // 그 아이의 그 기간 기록을 카테고리마다 한 묶음으로 (비공개 메모는 뺌)
 function foGather(kid, d0, d1) {
   const mine = (x) => x.kid === kid || (!x.kid && kid === kids[0]?.id);
