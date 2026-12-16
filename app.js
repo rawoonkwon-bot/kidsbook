@@ -2604,7 +2604,8 @@ function fillView(r) {
   $("vEditBtn").hidden = !!PEEK; $("vEditBox").hidden = true;
   paintMid("vMid", r.title, r.authors, r.isbn, r.publisher);
   { const jl = r.srcLevel || jamLevel(r.title); // v414: 내 책장에서는 단계를 직접 고를 수 있어요
-    $("vLevel").innerHTML = PEEK ? "" : `<label class="jk-pick">잠수네 단계 <select id="vJk"><option value="">없음</option>${JK_OPTS.map((x) => `<option${x === jl ? " selected" : ""}>${x}</option>`).join("")}${jl && !JK_OPTS.includes(jl) ? `<option selected>${esc(jl)}</option>` : ""}</select></label> <span class="only-me">(나만 보여요)</span>`; } // 내 책장에서만 (계정의 비공개 칸에 보관)
+    $("vLevel").innerHTML = PEEK ? "" : `<label class="jk-pick">잠수네 단계 <select id="vJk"><option value="">없음</option>${JK_OPTS.map((x) => `<option${x === jl ? " selected" : ""}>${x}</option>`).join("")}${jl && !JK_OPTS.includes(jl) ? `<option selected>${esc(jl)}</option>` : ""}</select></label> <span class="only-me">(나만 보여요)</span><span class="lv-db" id="vLvDb"></span>`;
+    if (!PEEK && !jl) { const paintDb = () => { const el = $("vLvDb"); if (!el || viewing?.id !== r.id) return; el.textContent = lvDbTxt(r); }; paintDb(); loadLvEst([r]).then(paintDb).catch(() => {}); } } // 내 책장에서만 (계정의 비공개 칸에 보관)
   $("vMeta").textContent = [SHELVES[shelfOf(r)], r.totalPages && `${r.totalPages}쪽`, (minsOf(r) + bookMins(r)) && `${fmtMin(minsOf(r) + bookMins(r))} ${isFo(r) ? "들음" : "읽음"}`, !isFo(r) && `${pointsOf(r)}점`].filter(Boolean).join(" · ");
   $("vProgress").innerHTML = progressText(r)
     ? `<b>${esc(progressText(r))}</b>${r.totalPages ? `<div class="bar"><i style="width:${pct(r)}%"></i></div>` : ""}` : "";
@@ -3110,10 +3111,12 @@ function arPull(isbns, cb) {
   }, 250);
 }
 // v476: 포트폴리오 달력의 그날 기록에도 영어책 단계(AR2 · 잠수네 어림은 점선)
-let dayLvAsked = false;
+let dayLvAsked = false; const dayLvSeen = new Set(), dayLvQ = [];
 function dayLv(r) {
-  if (isKoTitle(r.title) || shelfOf(r) === "ko") return ""; // 영어책 · 영어 집중듣기
-  if (!dayLvAsked) { dayLvAsked = true; loadLvEst(allRecords.filter((x) => !isFo(x))).then(() => { try { renderDayInline(); } catch { /* 달력 아님 */ } }).catch(() => {});
+  // v481: 한글책도 (잠수네 기록 → 우리 DB → 물꼬방)
+  // v482: 그날 보이는 책만 바로 물어봐요 (전체를 한 번에 물으면 다른 물음과 겹쳐 빠지던 것)
+  if (!dayLvSeen.has(r.id)) { dayLvSeen.add(r.id); dayLvQ.push(r); if (dayLvQ.length === 1) setTimeout(() => { const q = dayLvQ.splice(0); loadLvEst(q).then(() => { try { renderDayInline(); } catch { /* 달력 아님 */ } }).catch(() => {}); }, 0); }
+  if (!dayLvAsked) { dayLvAsked = true;
     arPull(allRecords.filter((x) => !isFo(x) && !arNum(x.ar) && !isKoTitle(x.title)).map((x) => x.isbn), () => renderDayInline()); } // v477
   if (r.isbn && !arNum(r.ar)) arPull([r.isbn]); // v477: 다른 집 기록도 다음에 볼 때 보이게
   let lv = "", e = false; try { [lv, e] = foLevel(r); } catch { /* 목록 아직 */ }
@@ -3666,6 +3669,12 @@ const foPages = () => tickGet("fop", () => records.filter(isFo).reduce((a, r) =>
 // v469: 우리 단계별 — 영어책은 미국 학년(AR 기준), 한글책은 유아~고등. 진짜 값 먼저, 없으면 회원 잠수네 기록으로 추정 (나만 보여요)
 const EN_G = ["K", "1학년", "2학년", "3학년", "4학년", "5학년", "6학년+"];
 const KO_G = ["유아", "초저", "초중", "초고", "중등", "고등"];
+// v481: 책 페이지 — 내 잠수네 단계가 없을 때 우리 DB 단계표(회원 잠수네 기록·교과연계 목록으로 모은 것)를 같이 보여 줌
+function lvDbTxt(r) {
+  const t = String(r.title || "");
+  if (isKoTitle(t)) { const k = lvEst.ko.get(nT(t)) || lvEst.ko.get(nT(t.split(/\s*[:：]\s*/)[0])); return k && KO_G.includes(k) ? ` · 우리 DB ${k}` : ""; }
+  const j = lvEst.en.get(arNorm(t)) ?? lvEst.en.get(arNormFull(t)); return j != null ? ` · 우리 DB J${j}` : "";
+}
 const jk2ko = (n) => (n <= 2 ? "유아" : n <= 4 ? "초저" : n <= 6 ? "초중" : n <= 8 ? "초고" : n === 9 ? "중등" : "고등");
 const arGrade = (a) => (a < 1 ? "K" : a >= 6 ? "6학년+" : `${Math.floor(a)}학년`);
 const lvEst = { en: new Map(), ko: new Map() }, lvAsked = new Set(); let lvJam = null, lvBusy = false;
@@ -3685,8 +3694,11 @@ function recLevel(r) { // → { sh, g, est }
   const t = String(r.title || ""), k = lvEst.ko.get(nT(t)) || lvEst.ko.get(nT(t.split(/\s*[:：]\s*/)[0]));
   return k && KO_G.includes(k) ? { sh, g: k, est: true } : { sh, g: "", est: false };
 }
+let estWait = Promise.resolve();
 async function loadLvEst(recs) { // 진짜 값 없는 책만, 처음 한 번 서버에 물어봐요
-  if (lvBusy || !AUTH.user || AUTH.offline) return;
+  if (!AUTH.user || AUTH.offline) return;
+  if (lvBusy) { await estWait.catch(() => {}); } // v482: 다른 물음이 끝나면 이어서 (예전엔 그냥 그만둬서 빠짐)
+  if (lvBusy) { await estWait.catch(() => {}); }
   const en = [], ko = [];
   for (const r of recs) {
     const x = recLevel(r);
@@ -3696,12 +3708,12 @@ async function loadLvEst(recs) { // 진짜 값 없는 책만, 처음 한 번 서
     for (const k of ks) if (k && k.length >= 2 && !lvAsked.has(x.sh + k)) { lvAsked.add(x.sh + k); (x.sh === "en" ? en : ko).push(k); }
   }
   if (!en.length && !ko.length && lvJam) return;
-  lvBusy = true;
+  lvBusy = true; let done; estWait = new Promise((ok) => { done = ok; });
   try {
     const [j, a, b] = await Promise.all([lvJam ? lvJam : sync.jamArEst(), en.length ? sync.bookEstMany("en", en) : null, ko.length ? sync.bookEstMany("ko", ko) : null]);
     lvJam = j; for (const [k, v] of a || []) lvEst.en.set(k, v); for (const [k, v] of b || []) lvEst.ko.set(k, v);
   } catch { /* 못 찾아도 진짜 값으로만 보여요 */ }
-  lvBusy = false; paintJk(true);
+  lvBusy = false; done(); paintJk(true);
 }
 let jkMetric = "n", jkPer = "m"; // 단계별 기록: n 권수 · p 쪽수 / m 달별 · y 연도별
 $("jkTable")?.addEventListener("click", (e) => {

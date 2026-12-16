@@ -5072,3 +5072,5 @@ ul.fo-ls li small { color: var(--muted); margin-left: 6px; }
 
 /* v476: 그날 기록 영어책 단계 */
 .day-lv { margin: 0 6px 0 0; vertical-align: 2px; }
+
+.lv-db { color: var(--forest, #2E5E3A); font-weight: 700; font-size: .92em; } /* v481 책 페이지 우리 DB 단계 */
