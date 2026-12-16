@@ -1742,6 +1742,10 @@ export async function bookLexMany(isbns) {
 export const memberCount = () => rpc("member_count"); // v411
 export const wsLogAdd = (kind, step, n = 1) => rpc("ws_log_add", { p_kind: kind, p_step: step || "", p_n: n }).catch(() => {});
 export const adminWsStats = (days = 7) => rpc("admin_ws_stats", { p_days: days });
+export const adminFlow = (day = null) => rpc("admin_flow", { p_day: day }); // v489: 회원 흐름 (관리자)
+export async function appPing(secs = 0, screen = null, open = false) { // v489: 오늘 앱 연 것 · 머문 시간 · 화면 (하루 한 줄)
+  if (!user) return; try { const c = await client(); await c.rpc("app_ping", { p_secs: secs, p_screen: screen, p_open: open }); } catch { /* 못 남겨도 괜찮아요 */ }
+}
 // v287: 책 고르기 화면을 연 횟수 · 그 안에서 누른 목록 (관리자만 숫자를 봐요)
 // v350: 메뉴 누른 기록은 모아 두었다가 2분마다 · 앱을 내릴 때 한 번에 보내요 (서버 요청 줄이기)
 //        코너(sar_)는 코너 통계·이동 때문에 지금처럼 바로 보내요

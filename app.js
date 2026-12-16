@@ -3137,7 +3137,7 @@ function dayLv(r) {
   if (!dayLvSeen.has(r.id)) { dayLvSeen.add(r.id); dayLvQ.push(r); if (dayLvQ.length === 1) setTimeout(() => { const q = dayLvQ.splice(0); loadLvEst(q).then(() => { try { renderDayInline(); } catch { /* 달력 아님 */ } lvMomRepaint(); }).catch(() => {}); }, 0); }
   if (!dayLvAsked) { dayLvAsked = true;
     arPull(allRecords.filter((x) => !isFo(x) && !arNum(x.ar) && !isKoTitle(x.title)).map((x) => x.isbn), () => renderDayInline()); } // v477
-  if (r.isbn && !arNum(r.ar)) arPull([r.isbn]); // v477: 다른 집 기록도 다음에 볼 때 보이게
+  if (r.isbn && !arNum(r.ar)) arPull([r.isbn], () => { try { renderDayInline(); } catch { /* 달력 아님 */ } lvMomRepaint(); }); // v477 · v489: 다른 집 그날 기록도 AR이 오면 바로 다시 그려요
   let lv = "", e = false; try { [lv, e] = foLevel(r); } catch { /* 목록 아직 */ }
   return lv ? `<span class="fo-lv day-lv${e ? " fo-e" : ""}"${e ? ' title="잠수네 기록으로 어림한 단계"' : ""}>${esc(lv)}</span>` : "";
 }
@@ -8401,8 +8401,12 @@ $("wsRe").addEventListener("click", async () => {
   if (!(await wsCan())) return;
   wsShow(Array.from({ length: wsLast.count }, () => WSM.makeCode(wsLast.id, wsLast.mode === "v")), wsLast.ans);
 });
+// v489: 메뉴·공유로 인쇄해도 세요 (문제지가 열려 있을 때 인쇄 창이 뜨면 · 단추로 누른 것과 겹치면 한 번만)
+let wsPrintAt = 0;
+addEventListener("beforeprint", () => { if (Date.now() - wsPrintAt < 3000) return; if ($("wsPrev")?.open && AUTH.user && !PEEK && wsCur) { wsPrintAt = Date.now(); sync.wsLogAdd("print", wsCur.id, wsCur.n); } });
 $("wsPrint").addEventListener("click", () => {
   document.body.classList.add("printing-ws");
+  wsPrintAt = Date.now();
   if (AUTH.user && !PEEK && wsCur) sync.wsLogAdd("print", wsCur.id, wsCur.n);
   window.print(); // 누른 순간 바로 불러야 아이폰이 "자동 프린트 차단"을 띄우지 않아요
   const c = wsCur; // v431: 인쇄할 때 바나나 -1 (뽑은 묶음마다 한 번 · 번호로 연 문제지는 무료)
@@ -9360,7 +9364,7 @@ async function openAdmin() {
     paintAdmMenu();
     paintAdmDl();
     paintAdmCorner();
-    paintAdmWs();
+    paintAdmWs(); paintAdmFlow(); // v489
     // 관리 도구: 저장 공간
     try { const u = await sync.adminUsage(); if (u) $("admStore").innerHTML = [[`${usePct(u.files, u.files_max)}%`, `사진 공간 (${fmtSize(u.files)} / ${gbTxt(u.files_max)})`], [`${usePct(u.db, u.db_max)}%`, `기록 공간 (${fmtSize(u.db)} / ${gbTxt(u.db_max)})`]].map(([n, t]) => `<div><b>${n}</b><small>${t}</small></div>`).join(""); } catch { /* 숫자 없이 */ }
     // 할 일: 아직 ISBN을 안 찾아본 책 (잠수네 기록이 새로 올라오면 늘어나요)
@@ -9419,6 +9423,12 @@ async function paintAdmDl() {
 }
 $("admDl").addEventListener("click", (e) => { const b = e.target.closest("[data-dld]"); if (b) { admDlDays = +b.dataset.dld; paintAdmDl(); } });
 // 아래 메뉴 · 책 스캔 · 종 · 바나나 서랍 · 바나나그램 더 보기 누른 것 세기 (로그인한 회원만, 메뉴 이름만 남아요)
+// v489: 회원 흐름 통계용 — 앱을 연 날 · 켜 둔 시간(1분마다, 화면이 보일 때만) · 누른 아래 메뉴 (관리자 통계에서 집별 하루 한 줄)
+let pingT = 0, pingOpen = false;
+function appPingTick() { if (document.visibilityState !== "visible" || !sync.myId() || PEEK) return; const now = Date.now(), d = pingT ? Math.round((now - pingT) / 1000) : 0; pingT = now; sync.appPing(Math.min(d, 120), null, !pingOpen); pingOpen = true; }
+setInterval(appPingTick, 60000); setTimeout(appPingTick, 8000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { pingT = Date.now(); if (sync.myId() && !PEEK) sync.appPing(0, null, true); } else if (pingT && sync.myId() && !PEEK) { sync.appPing(Math.min(Math.round((Date.now() - pingT) / 1000), 120)); pingT = 0; } });
+document.addEventListener("click", (e) => { const b = e.target.closest(".tabbar [data-go]"); if (b && sync.myId() && !PEEK && /^[a-z_]{1,20}$/.test(b.dataset.go)) sync.appPing(0, b.dataset.go); }, true);
 const MENU_LOG = [[".tabbar [data-go]", (b) => "m_" + b.dataset.go], ["#fab", "m_scan"], ["#bnBtn", "m_bn"], ["#bellBtn", "m_bell"], ["#snMore", "m_snmore"]];
 document.addEventListener("click", (e) => {
   if (!sync.myId()) return;
@@ -10282,6 +10292,44 @@ $("peNwEd").addEventListener("change", () => {
   const ed = $("peNwEd").value; if (!ed || $("peNwNo").value) return;
   sync.listCornerPosts("news").then((l) => { const n = l.filter((p) => p.topic?.news && (p.topic.news.ed || "kid") === ed).reduce((a, p) => Math.max(a, +p.topic.news.no || 0), 0); if (!$("peNwNo").value) $("peNwNo").value = n + 1; }).catch(() => {});
 });
+// v489: 회원 흐름 — 매일 보는 통계 (관리자만)
+let admFlowDay = null;
+const fmtSecs = (n) => (n >= 3600 ? `${Math.floor(n / 3600)}시간 ${Math.round((n % 3600) / 60)}분` : n >= 60 ? `${Math.round(n / 60)}분` : `${n || 0}초`);
+const SCREEN_NM = { home: "홈", port: "포트폴리오", blog: "블로그", shelf: "내 책장", stats: "소식·통계", board: "게시판" };
+async function paintAdmFlow(open = false) {
+  const box = $("admFlow");
+  try {
+    const f = await sync.adminFlow(admFlowDay);
+    const nl = (a, fn, max = 12) => a.length ? `<ol class="aw-l">${a.slice(0, max).map((x) => `<li>${esc(x.nick)} <small>${fn(x)}</small></li>`).join("")}</ol>${a.length > max ? `<p class="muted fl-more">외 ${a.length - max}명</p>` : ""}` : `<p class="muted fl-none">없어요</p>`;
+    const sec = (t, n, body) => `<p class="aw-h">${t}${n != null ? ` <small>${n}</small>` : ""}</p>${body}`;
+    const d = new Date(f.day + "T00:00:00"), today = localDay() === f.day;
+    const md = (x) => { const t = new Date(x + "T00:00:00"); return `${t.getMonth() + 1}/${t.getDate()}`; };
+    const scr = Object.entries(f.screens || {}).sort((a, b) => b[1] - a[1]);
+    box.hidden = false;
+    box.innerHTML = `<details${open ? " open" : ""}><summary>👥 회원 흐름 · ${today ? "오늘" : `${d.getMonth() + 1}/${d.getDate()}`} <b>${f.rec.length}집</b> 기록 · <b>${f.opened}집</b> 들어옴</summary>
+      <div class="aw-days"><button type="button" data-fld="-1">‹ 전날</button><button type="button" data-fld="0" aria-pressed="${today}">오늘</button>${today ? "" : `<button type="button" data-fld="1">다음날 ›</button>`}</div>
+      <div class="adm-tiles aw-t"><div><b>${f.opened}</b><small>들어온 집 (7일 ${f.opened7})</small></div><div><b>${f.rec.length}</b><small>기록한 집 (7일 ${f.rec7})</small></div><div><b>${f.browse_n}</b><small>구경만 한 집</small></div><div><b>${f.newbie.length}</b><small>새 회원 (7일)</small></div></div>
+      ${sec("✏️ 기록 남긴 집", f.rec.length, nl(f.rec, (x) => `${x.n}번${x.first ? " · 첫 기록 🎉" : ""}`))}
+      ${sec("🌱 새 회원 (7일)", f.newbie.length, nl(f.newbie, (x) => `${md(String(x.at).slice(0, 10))} 가입 · ${!x.kids ? "아이 등록 전" : !x.recs ? "책 기록 전" : `기록 ${x.recs}권`}`))}
+      ${sec("⏸️ 3~6일째 기록 없음", f.lapse3.length, nl(f.lapse3, (x) => `마지막 ${md(x.last)}`))}
+      ${sec("💤 1주 넘게 기록 없음", f.lapse7.length, nl(f.lapse7, (x) => `마지막 ${md(x.last)}`))}
+      ${sec("🔥 7일 넘게 매일 기록", f.streak.length, nl(f.streak, (x) => `${x.n}일째`))}
+      ${sec("💬 글 · 댓글 · 하트", `글 ${f.tot.blog + f.tot.post} · 댓글 ${f.tot.cmt} · 하트 ${f.tot.like}`, nl(f.writers, (x) => [x.blog && `블로그 ${x.blog}`, x.post && `게시판 ${x.post}`, x.cmt && `댓글 ${x.cmt}`, x.like && `하트 ${x.like}`].filter(Boolean).join(" · "), 10))}
+      ${sec("⏱️ 오래 머문 집", null, nl(f.long, (x) => `${fmtSecs(x.secs)} · ${x.opens}번 열기`, 10))}
+      ${sec("👀 구경만 하고 간 집", f.browse_n, nl(f.browse, (x) => fmtSecs(x.secs), 10))}
+      ${scr.length ? sec("📱 많이 누른 메뉴", null, `<ol class="aw-l">${scr.map(([k, n]) => `<li>${esc(SCREEN_NM[k] || k)} <small>${n}번</small></li>`).join("")}</ol>`) : ""}
+      ${f.books.length ? sec("📚 여러 집이 기록한 책", null, `<ol class="aw-l">${f.books.map((x) => `<li>${esc(x.t)} <small>${x.n}집</small></li>`).join("")}</ol>`) : ""}
+      ${f.blogs.length ? sec("📝 많이 본 블로그 글", null, `<ol class="aw-l">${f.blogs.map((x) => `<li>${esc(x.t || "(제목 없음)")} <small>${esc(x.nick || "")} · ${x.n}명</small></li>`).join("")}</ol>`) : ""}
+      <p class="muted fl-note">들어온 집 · 머문 시간 · 구경만 한 집 · 메뉴는 12/17부터 쌓여요. 머문 시간은 앱 화면이 켜져 있던 시간이에요.</p>
+    </details>`;
+  } catch { box.hidden = true; }
+}
+$("admFlow").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-fld]"); if (!b) return;
+  const v = +b.dataset.fld;
+  if (!v) admFlowDay = null; else { const base = new Date((admFlowDay || localDay()) + "T00:00:00"); base.setDate(base.getDate() + v); const k = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, "0")}-${String(base.getDate()).padStart(2, "0")}`; admFlowDay = k >= localDay() ? null : k; }
+  paintAdmFlow(true);
+});
 // 연산 프린트 사용 (v278)
 let admWsDays = 7;
 async function paintAdmWs() {
@@ -10292,7 +10340,7 @@ async function paintAdmWs() {
     box.hidden = false;
     box.innerHTML = `<details><summary>🧮 연산 프린트 · 최근 ${admWsDays}일 <b>${st.make}장</b> 만들었어요</summary>
       <div class="aw-days">${[7, 30].map((d) => `<button type="button" data-wsd="${d}" aria-pressed="${d === admWsDays}">${d}일</button>`).join("")}</div>
-      <div class="adm-tiles aw-t"><div><b>${st.make}</b><small>만든 문제지 (${st.make_times}번)</small></div><div><b>${st.print}</b><small>인쇄 누름</small></div><div><b>${st.qr}</b><small>QR 정답 보기</small></div><div><b>${st.users}</b><small>쓴 회원</small></div></div>
+      <div class="adm-tiles aw-t"><div><b>${st.make}</b><small>만든 문제지 (${st.make_times}번)</small></div><div><b>${st.print}</b><small>인쇄 창 열림</small></div><div><b>${st.qr}</b><small>QR 정답 보기</small></div><div><b>${st.users}</b><small>쓴 회원</small></div></div>
       ${st.top.length ? `<p class="aw-h">많이 뽑은 단계</p><ol class="aw-l">${st.top.map((x) => `<li>${esc(name.get(x.step) || x.step)} <small>${x.n}장</small></li>`).join("")}</ol>` : ""}
       ${st.who.length ? `<p class="aw-h">많이 쓴 회원</p><ol class="aw-l">${st.who.map((x) => `<li>${esc(x.nick)} <small>${x.n}장</small></li>`).join("")}</ol>` : `<p class="muted">아직 기록이 없어요. 오늘부터 쌓여요.</p>`}
     </details>`;

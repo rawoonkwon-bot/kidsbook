@@ -5111,3 +5111,8 @@ ul.fo-ls li small { color: var(--muted); margin-left: 6px; }
 .sc-chips button small { opacity: .75; font-weight: 600; }
 .sc-chips .sc-add { background: transparent; color: var(--muted); }
 .bl-cnt.sc { color: #3B6D11; }
+
+/* v489: 회원 흐름 */
+.adm-flow .aw-h small { color: var(--muted); font-weight: 600; margin-left: 4px; }
+.adm-flow .fl-none, .adm-flow .fl-more { margin: 2px 0 6px; font-size: 13px; }
+.adm-flow .fl-note { font-size: 12px; margin: 10px 0 0; }
