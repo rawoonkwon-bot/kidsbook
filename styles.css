@@ -4750,3 +4750,68 @@ body.peek #qrOpen { display: none; }
   #hbRow .hb-tx small { flex: none; max-width: 42%; }
   #hbRow .hb-th { display: none; }
 }
+/* v467: 블로그 — 인기글 작게 · 바나나그램 작게 · 컴퓨터 옆 칸 카테고리 6개까지 */
+.pop-card { flex-basis: 124px; padding: 8px; gap: 4px; border-radius: 14px; }
+.blog .pop-card .pop-im, .bl-main .pop-card .pop-im { height: 62px; border-radius: 8px; }
+.bl-main .pop-card b { font-size: 13px; }
+.bl-main .pop-card small { font-size: 11.5px; }
+.bg-m .bg-sq { width: 72px; height: 72px; }
+.cat-more .cm-pc { display: none; }
+@media (min-width: 900px) {
+  .bl-main .pop-row { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+  .bg-sq { width: 108px; height: 108px; }
+  .bl-side .bl-cats-w { flex-direction: column; border-bottom: 0; margin: 2px 0 0; padding-left: 0; }
+  .bl-side .bl-cats-w .cat-more { display: none; }
+  .bl-side .bl-cats-w:not([data-n="1"]):not([data-n="2"]):not([data-n="3"]):not([data-n="4"]):not([data-n="5"]):not([data-n="6"]) .cat-more { display: flex; width: auto; gap: 4px; align-items: center; justify-content: center; padding: 8px 0 2px; font: inherit; font-size: 13px; font-weight: 700; }
+  .bl-side .bl-cats-w .cat-more .cm-pc { display: inline; }
+  .bl-side .bl-cats-w.open .cat-more .ico { transform: rotate(180deg); }
+  .bl-side .bl-cats-w:not(.open) .bl-cats button:nth-child(n+7):not(.on) { display: none; }
+}
+.bg-back { font-weight: 700; }
+.tp-grid.bg-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
+.tp-grid.bg-grid .tp-item span:not(.tp-cover) { font-size: 12.5px; -webkit-line-clamp: 1; }
+@media (min-width: 900px) { .bl-main .tp-grid.bg-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px 10px; } }
+/* v467: 컴퓨터 내 블로그 — 방명록은 오른쪽 넓은 칸(인기글 아래, 가로 3칸) · 바나나그램 더 보기는 홈처럼 바둑판 */
+.gb-pc { display: none; }
+@media (min-width: 900px) {
+  .bl-side .gb-m { display: none; }
+  .bl-main .gb-pc { display: block; margin-bottom: 8px; }
+  .bl-main .gb-pc .gb-mini { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .bl-main .gb-pc .gb-mini li { margin: 0; }
+}
+.tp-grid.bg-grid .tp-cover { aspect-ratio: 1; height: auto; border-radius: 10px; }
+.tp-grid.bg-grid .tp-item > span:not(.tp-cover) { display: none; }
+.tp-grid.bg-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+@media (min-width: 900px) { .bl-main .tp-grid.bg-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } }
+.bg-gridv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.bg-gridv .bg-sq { width: 100%; height: auto; aspect-ratio: 1; border-radius: 6px; }
+@media (min-width: 900px) { .bg-gridv { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } .bg-gridv .bg-sq { border-radius: 10px; } }
+@media (min-width: 900px) { .bl-main .gb-pc { margin-bottom: 20px; } .bl-main .gb-pc .gb-mini { align-items: start; } }
+/* v467: 컴퓨터 고전 놀이터 — 화면 넓게, 왼쪽 내 빙고판 · 오른쪽 친구들 판 */
+@media (min-width: 1100px) {
+  #cpPage .page-in { max-width: 1120px; }
+  #cpBingo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; align-items: start; }
+  #cpBingo > * { grid-column: 1; }
+  #cpBingo > .gbx-sec, #cpBingo > .gbx-frwrap { grid-column: 2; }
+  #cpBingo > .gbx-sec { grid-row: 1; margin-top: 0; }
+  #cpBingo > .gbx-frwrap { grid-row: 2 / span 30; }
+  #cpBingo .gbx-board { width: 100%; max-width: 400px; }
+  #cpBingo .gbx-fr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* v467: 고전 놀이터 — 빙고 · 시간여행 두 카드로 크게 */
+.cp-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 16px; }
+.cp-c { display: flex; align-items: center; gap: 10px; text-align: left; padding: 12px 12px; border-radius: 16px; border: 1.5px solid #E6DFCF; background: #fff; color: #254B35; font: inherit; cursor: pointer; position: relative; min-width: 0; }
+.cp-c .cp-ic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 22px; background: #F3EEE2; }
+.cp-c .cp-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cp-c b { font-size: 15px; font-weight: 800; }
+.cp-c small { font-size: 11.5px; color: #6E7A70; line-height: 1.35; }
+.cp-cb.on { border-color: #2F5D3F; background: #EEF5EC; box-shadow: inset 0 0 0 1px #2F5D3F; }
+.cp-cb.on .cp-ic { background: #DCEBD8; }
+.cp-ct2 { border-color: #E3B65A; background: linear-gradient(135deg, #FFF6DD, #FFE9B8); }
+.cp-ct2 .cp-ic { background: #fff; }
+.cp-ct2 b { color: #7A4E0C; }
+.cp-ct2 small { color: #8A6A2E; }
+.cp-ct2 .cp-go { margin-left: auto; flex: none; font-size: 12px; font-weight: 800; color: #fff; background: #C9962A; padding: 5px 9px; border-radius: 999px; }
+.cp-ct2:hover { filter: brightness(1.02); transform: translateY(-1px); }
+@media (max-width: 520px) { .cp-cards { gap: 8px; margin: 2px 0 12px; } .cp-c { padding: 8px 9px; gap: 7px; border-radius: 13px; } .cp-c .cp-ic { width: 30px; height: 30px; border-radius: 9px; } .cp-c .cp-ic svg { width: 18px; height: 18px; } .cp-c b { font-size: 13.5px; } .cp-c small { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cp-ct2 .cp-go { display: none; } .cp-ct2 b::after { content: " ›"; color: #C9962A; } }
+@media (min-width: 1100px) { #cpBingo .gbx-fr { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

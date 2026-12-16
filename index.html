@@ -81,13 +81,13 @@
 
       <div class="home-duo">
         <div class="home-col">
+        <div id="hbWrap" hidden>
+          <div class="pop-head"><h3 class="sec-title">블로그</h3><span class="h5-tabs nt-tabs" id="hbTabs" role="tablist"><button type="button" data-t="new" role="tab">새글</button><button type="button" data-t="pop" role="tab">인기글</button></span></div>
+          <div class="sec-card"><ol class="pop-list hb-list" id="hbRow"></ol></div>
         <div id="popWrap" hidden>
           <div class="pop-head"><h3 class="sec-title">게시판</h3><span class="h5-tabs nt-tabs" id="popTabs" role="tablist"><button type="button" data-t="new" role="tab">새글</button><button type="button" data-t="pop" role="tab">인기글</button></span></div>
           <div class="sec-card"><ol class="pop-list" id="popRow"></ol><button type="button" class="sec-foot" id="popMore">게시판 전체 보기 <span aria-hidden="true">→</span></button></div>
         </div>
-        <div id="hbWrap" hidden>
-          <div class="pop-head"><h3 class="sec-title">블로그</h3><span class="h5-tabs nt-tabs" id="hbTabs" role="tablist"><button type="button" data-t="new" role="tab">새글</button><button type="button" data-t="pop" role="tab">인기글</button></span></div>
-          <div class="sec-card"><ol class="pop-list hb-list" id="hbRow"></ol></div>
         </div>
         </div>
         <div class="home-col" id="homeRight">
@@ -1205,7 +1205,7 @@
     <div class="page-in">
       <div class="page-top"><button type="button" class="x-btn" id="cpClose" aria-label="닫기">✕</button></div>
       <h2 class="page-title">고전 놀이터</h2>
-      <div class="nw-tabs gb-tabs" id="cpTabs" role="tablist"><button type="button" data-cp="bingo" class="on" role="tab"><span>🎯 고전 빙고</span></button><button type="button" data-cp="ct" role="tab"><span>🕰 고전 시간여행 ›</span></button></div>
+      <div class="cp-cards" id="cpTabs" role="tablist"><button type="button" data-cp="bingo" class="cp-c cp-cb on" role="tab"><span class="cp-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="3" y="3" width="5" height="5" rx="1.2" fill="#2F5D3F"/><rect x="9.5" y="3" width="5" height="5" rx="1.2" fill="#9CC39A"/><rect x="16" y="3" width="5" height="5" rx="1.2" fill="#9CC39A"/><rect x="3" y="9.5" width="5" height="5" rx="1.2" fill="#9CC39A"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2" fill="#2F5D3F"/><rect x="16" y="9.5" width="5" height="5" rx="1.2" fill="#9CC39A"/><rect x="3" y="16" width="5" height="5" rx="1.2" fill="#9CC39A"/><rect x="9.5" y="16" width="5" height="5" rx="1.2" fill="#9CC39A"/><rect x="16" y="16" width="5" height="5" rx="1.2" fill="#2F5D3F"/></svg></span><span class="cp-tx"><b>고전 빙고</b><small>친구들과 9칸 채우기</small></span></button><button type="button" data-cp="ct" class="cp-c cp-ct2" role="tab"><span class="cp-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#B07D1A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12M6 21h12"/><path d="M7 3c0 5 10 6 10 9s-10 4-10 9"/><path d="M17 3c0 5-10 6-10 9s10 4 10 9"/><path d="M9.5 19.2h5l-2.5-2.6z" fill="#E3B65A" stroke="none"/></svg></span><span class="cp-tx"><b>고전 시간여행</b><small>시대별 세계문학 243권</small></span><span class="cp-go" aria-hidden="true">열기 ›</span></button></div>
       <div id="cpBingo"></div>
       <div id="cpCt" hidden>
         <div class="cp-ct">

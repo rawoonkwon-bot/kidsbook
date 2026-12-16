@@ -6490,7 +6490,8 @@ function blogTags(st) {
   return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([t, n]) => ({ t, n }));
 }
 // 글 수: 나만 보기 글까지 센 숫자 + 공개 글 수 (남의 블로그는 전체 숫자만 서버에서 받아 옴)
-const blogCountText = (st) => `글 ${st.me ? st.list.length : Math.max(st.total || 0, st.list.length)} · 공개 ${st.list.filter((b) => b.is_public).length}`;
+// v467: 글 수는 카테고리 「전체」와 같게(바나나그램 따로)
+const blogCountText = (st) => { const sh = st.list.filter(isShort).length; return st.me ? `글 ${st.list.length - sh}${sh ? ` · 바나나그램 ${sh}` : ""} · 공개 ${st.list.filter((b) => b.is_public).length}` : `글 ${Math.max(st.total || 0, st.list.length)} · 공개 ${st.list.filter((b) => b.is_public).length}`; };
 async function loadBlog(uid) {
   const me = uid === sync.myId(), known = momCache.get(uid);
   if (me) ensureJinCats().catch(() => {});
@@ -6621,40 +6622,44 @@ function paintBlog(root, st) {
     <div class="bl-head">${avatar(st.nick, st.face, "av big")}<div class="grow"><h2>${esc(st.nick)}님의 블로그</h2><p>${blogCountText(st)}</p></div>
       ${st.me ? "" : `<button type="button" class="follow-btn${nb ? " on" : ""}" data-act="follow">${nb ? (followers.has(st.uid) ? "♥ 서로 이웃" : "이웃 ✓") : followers.has(st.uid) ? "＋ 서로 이웃 추가" : "＋ 이웃 추가"}</button>`}</div>
     ${st.me ? `<div class="bl-pills"><button type="button" class="bl-pill w" data-act="write">${ico("pencil")}글쓰기</button><button type="button" class="bl-pill g" data-act="short">${ico("camera")}바나나그램</button></div>` : ""}
-    <section class="gb-sec">${gbPreview(st)}</section>
+    <section class="gb-sec gb-m">${gbPreview(st)}</section>
     <div class="bg-m">${bgSecHtml(st)}</div>
     ${shelfSec("ks-side", KID_ROW)}
     ${st.me || st.cats.some((c) => !c.kid) || st.list.some((b) => catOf(st, b) !== NOCAT) ? `<section class="bl-catsec"><div class="pop-head"><h3 class="sec-title"><span class="cs-pc">카테고리</span><span class="cs-m">블로그 <small class="muted">${st.list.filter((b) => !isShort(b)).length}</small></span></h3>${st.me ? `<button type="button" class="ed-pill sm" data-act="cats">${ico("pencil")}편집</button>` : ""}</div>
-      ${st.cats.length || (st.me && scr.list?.length) ? `<div class="bl-cats-w${st.catOpen ? " open" : ""}"><div class="bl-cats">${catChips(st)}</div><button type="button" class="cat-more" data-act="catmore" aria-label="${st.catOpen ? "카테고리 접기" : "카테고리 모두 보기"}">${ico("chevron-down")}</button></div>` : `<p class="muted bl-msg sm">카테고리를 만들어 글을 나눠 보세요. 예: 그림책 · 영어 원서 · 도서관 나들이</p>`}</section>` : ""}
+      ${st.cats.length || (st.me && scr.list?.length) ? `<div class="bl-cats-w${st.catOpen ? " open" : ""}" data-n="${(catChips(st).match(/data-act="cat"/g) || []).length}"><div class="bl-cats">${catChips(st)}</div><button type="button" class="cat-more" data-act="catmore" aria-label="${st.catOpen ? "카테고리 접기" : "카테고리 모두 보기"}">${ico("chevron-down")}<span class="cm-pc">${st.catOpen ? "접기" : `더 보기 +${Math.max(0, (catChips(st).match(/data-act="cat"/g) || []).length - 6)}`}</span></button></div>` : `<p class="muted bl-msg sm">카테고리를 만들어 글을 나눠 보세요. 예: 그림책 · 영어 원서 · 도서관 나들이</p>`}</section>` : ""}
     ${tops.length && !st.cat ? `<section><div class="pop-head"><h3 class="sec-title">글감</h3><button type="button" class="link-btn" data-act="topics" data-t="all">전체보기 ›</button></div>
       <div class="tchips">${Object.keys(TOPIC).filter(n).map((t) => `<button type="button" class="tchip" data-act="topics" data-t="${t}">${ico(TOPIC[t][1])}${TOPIC[t][0]} <span>${n(t)}</span></button>`).join("")}</div></section>` : ""}
     ${tags.length && !st.cat ? `<section><h3 class="sec-title">태그</h3><div class="bl-tags">${tags.slice(0, 20).map((x) => `<button type="button" data-act="tag" data-tag="${esc(x.t)}">#${esc(x.t)} <small>${x.n}</small></button>`).join("")}</div></section>` : ""}
     </aside><div class="bl-main">
     ${shelfSec("ks-main", KID_ROW_WIDE)}
+    ${st.cat ? "" : `<section class="gb-sec gb-pc">${gbPreview(st, 3)}</section>`}
     <div class="bg-pc">${st.cat ? "" : bgSecHtml(st)}</div>
     ${pop.length && !st.cat ? `<section><h3 class="sec-title">인기글</h3><div class="pop-row">${pop.map((b) => `<button type="button" class="pop-card" data-act="post" data-id="${b.id}">
         <span class="pop-im">${blogThumb(b, "pop-img")}</span><b>${esc(b.title)}</b><small>조회 ${b.views}</small></button>`).join("")}</div></section>` : ""}
-    <section><div class="pop-head"><h3 class="sec-title">${st.cat ? esc(st.cat === NOCAT ? "미분류" : st.cats.find((c) => c.id === st.cat)?.name || "전체글") : "전체글"}${st.cat ? ` <small class="muted">${shown.length}</small>` : ""}</h3>${st.list.length ? `<span class="bl-view"><button type="button" data-act="view" data-v="list" class="${st.view === "list" ? "on" : ""}">목록</button><button type="button" data-act="view" data-v="grid" class="${st.view === "grid" ? "on" : ""}">사진</button></span>` : ""}</div>
+    <section><div class="pop-head"><h3 class="sec-title">${st.cat ? esc(st.cat === NOCAT ? "미분류" : st.cats.find((c) => c.id === st.cat)?.name || "전체글") : "전체글"}${st.cat ? ` <small class="muted">${shown.length}</small>` : ""}</h3>${bgOn(st) ? `<button type="button" class="link-btn bg-back" data-act="cat" data-c="${esc(st.cat)}">‹ 블로그 전체글로</button>` : st.list.length ? `<span class="bl-view"><button type="button" data-act="view" data-v="list" class="${st.view === "list" ? "on" : ""}">목록</button><button type="button" data-act="view" data-v="grid" class="${st.view === "grid" ? "on" : ""}">사진</button></span>` : ""}</div>
       ${!shown.length ? `<p class="muted bl-msg">${st.me ? (st.cat ? "이 카테고리에는 아직 글이 없어요." : "아직 쓴 글이 없어요. 위의 글쓰기를 눌러 첫 글을 남겨 보세요!") : "아직 공개한 글이 없어요."}</p>`
+      : bgOn(st) ? `<div class="bg-gridv">${shown.map(bgSqH).join("")}</div>`
       : st.view === "grid" ? `<div class="tp-grid">${shown.map((b) => `<button type="button" class="tp-item" data-act="post" data-id="${b.id}">${blogThumb(b, "tp-cover")}<span>${b.is_public ? "" : `<i class="lk">${ico("lock")}</i>`}${esc(b.title)}</span></button>`).join("")}</div>`
       : `<ul class="bl-list">${shown.map((b) => `<li><button type="button" class="bl-row" data-act="post" data-id="${b.id}">${blogThumb(b, "bl-th")}<span class="grow"><b>${esc(b.title)}</b><em class="bl-pv">${esc(plainText(b.body || "").replace(/\s+/g, " ").slice(0, 140))}</em>
           <small>${!st.cat && catOf(st, b) !== NOCAT ? `${esc(st.cats.find((c) => c.id === b.cat).name)} · ` : ""}${ago(b.created_at)}${b.tags?.length ? ` · #${esc(b.tags[0])}` : ""} · ${b.is_public ? `조회 ${b.views || 0}` : `<i class="lk">${ico("lock")}</i>나만 보기`}${blCnt(b)}</small></span></button></li>`).join("")}</ul>`}
     </section></div></div>`;
   if (st.me && st.cat === SCRAP) { const secs = root.querySelectorAll(".bl-main > section"); if (secs.length) secs[secs.length - 1].outerHTML = scrapPaneHtml(); }
   fillTopicImgs(root); fillSnImgs(root);
-  if (!st.gb) loadGuest(st).then(() => { const s = root.querySelector(".gb-sec"); if (s) s.innerHTML = gbPreview(st); });
+  if (!st.gb) loadGuest(st).then(() => { for (const s of root.querySelectorAll(".gb-sec")) s.innerHTML = gbPreview(st, s.classList.contains("gb-pc") ? 3 : undefined); });
 }
 const blogTops = blogTopics;
 // 블로그 바나나그램: 인기글처럼 사진만 한 줄 (전체글에서는 빠짐)
 const isShort = (b) => !!b?.topic?.short;
 const isBgCat = (c) => !c.kid && c.name === "바나나그램"; // 바나나그램은 블로그 카테고리 목록에서 빼고 따로
+const bgSqH = (b) => `<button type="button" class="bg-sq" data-act="post" data-id="${b.id}" aria-label="${esc(b.title)}">${b.photos?.length ? `<img data-sp="${esc(b.photos[0])}" alt="">${b.photos.length > 1 ? MULTI_SVG : ""}` : `<span class="bg-tx">${esc(plainText(b.body).slice(0, 40))}</span>`}</button>`;
+const bgOn = (st) => !!st?.cat && isBgCat(st.cats.find((c) => c.id === st.cat) || {}); // v467: 바나나그램 더 보기 화면 — 늘 사진(바둑판) · 돌아가기 단추
 const MULTI_SVG = `<svg class="bg-multi" viewBox="0 0 16 16" aria-hidden="true"><rect x="4.5" y="1.5" width="10" height="10" rx="2" fill="none" stroke="#fff" stroke-width="1.6"/><rect x="1.5" y="4.5" width="10" height="10" rx="2" fill="#fff" fill-opacity=".9"/></svg>`;
 function bgSecHtml(st) {
   const list = st.list.filter(isShort);
   if (!list.length && !st.me) return "";
   const cat = st.cats.find((c) => !c.kid && c.name === "바나나그램");
   return `<section class="bg-box bg-blog"><div class="pop-head sn-head"><h3 class="sec-title">바나나그램</h3>${st.me ? `<button type="button" class="sn-plus" data-act="short" aria-label="바나나그램 쓰기" title="바나나그램 쓰기">${ico("camera")}</button>` : ""}<span class="grow"></span>${cat && list.length ? `<button type="button" class="link-btn hn-more" data-act="cat" data-c="${esc(cat.id)}">더 보기 ›</button>` : ""}</div>
-    ${list.length ? `<div class="bg-row">${list.slice(0, 15).map((b) => `<button type="button" class="bg-sq" data-act="post" data-id="${b.id}" aria-label="${esc(b.title)}">${b.photos?.length ? `<img data-sp="${esc(b.photos[0])}" alt="">${b.photos.length > 1 ? MULTI_SVG : ""}` : `<span class="bg-tx">${esc(plainText(b.body).slice(0, 40))}</span>`}</button>`).join("")}</div>`
+    ${list.length ? `<div class="bg-row">${list.slice(0, 15).map(bgSqH).join("")}</div>`
       : `<p class="muted sn-empty">사진 한 장과 짧은 글로 첫 바나나그램을 남겨 보세요</p>`}</section>`;
 }
 
@@ -6774,8 +6779,9 @@ function paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n) {
     ${tags.length && !st.cat ? `<section><h3 class="sec-title">태그</h3><div class="bl-tags">${tags.slice(0, 20).map((x) => `<button type="button" data-act="tag" data-tag="${esc(x.t)}">#${esc(x.t)} <small>${x.n}</small></button>`).join("")}</div></section>` : ""}
     ${pop.length && !st.cat ? `<section><h3 class="sec-title">인기글</h3><div class="pop-row">${pop.map((b) => `<button type="button" class="pop-card" data-act="post" data-id="${b.id}">
         <span class="pop-im">${blogThumb(b, "pop-img")}</span><b>${esc(b.title)}</b><small>조회 ${b.views}</small></button>`).join("")}</div></section>` : ""}
-    <section><div class="pop-head"><h3 class="sec-title">${st.cat ? esc(st.cat === NOCAT ? "미분류" : st.cats.find((c) => c.id === st.cat)?.name || "전체글") : "전체글"} <small class="muted">${shown.length}</small></h3>${st.list.length ? `<span class="bl-view"><button type="button" data-act="view" data-v="list" class="${st.view === "list" ? "on" : ""}">목록</button><button type="button" data-act="view" data-v="grid" class="${st.view === "grid" ? "on" : ""}">사진</button></span>` : ""}</div>
+    <section><div class="pop-head"><h3 class="sec-title">${st.cat ? esc(st.cat === NOCAT ? "미분류" : st.cats.find((c) => c.id === st.cat)?.name || "전체글") : "전체글"} <small class="muted">${shown.length}</small></h3>${bgOn(st) ? `<button type="button" class="link-btn bg-back" data-act="cat" data-c="${esc(st.cat)}">‹ 블로그 전체글로</button>` : st.list.length ? `<span class="bl-view"><button type="button" data-act="view" data-v="list" class="${st.view === "list" ? "on" : ""}">목록</button><button type="button" data-act="view" data-v="grid" class="${st.view === "grid" ? "on" : ""}">사진</button></span>` : ""}</div>
       ${!shown.length ? `<p class="muted bl-msg">아직 공개한 글이 없어요.</p>`
+      : bgOn(st) ? `<div class="bg-gridv">${shown.map(bgSqH).join("")}</div>`
       : st.view === "grid" ? `<div class="tp-grid">${shown.map((b) => `<button type="button" class="tp-item" data-act="post" data-id="${b.id}">${blogThumb(b, "tp-cover")}<span>${esc(b.title)}</span></button>`).join("")}</div>`
       : `<ul class="bl-list">${shown.map((b) => `<li><button type="button" class="bl-row" data-act="post" data-id="${b.id}">${blogThumb(b, "bl-th")}<span class="grow"><b>${esc(b.title)}</b><em class="bl-pv">${esc(plainText(b.body || "").replace(/\s+/g, " ").slice(0, 140))}</em>
           <small>${!st.cat && catOf(st, b) !== NOCAT ? `${esc(st.cats.find((c) => c.id === b.cat).name)} · ` : ""}${ago(b.created_at)}${b.tags?.length ? ` · #${esc(b.tags[0])}` : ""} · 조회 ${b.views || 0}${blCnt(b)}</small></span></button></li>`).join("")}</ul>`}
@@ -6829,7 +6835,7 @@ function paintGuest() {
   if (gbReply) setTimeout(() => $("gbRIn")?.focus(), 30);
 }
 $("gbClose").addEventListener("click", () => $("gbPage").close());
-$("gbPage").addEventListener("close", () => { if (gbNow) for (const r of [$("myBlog"), $("momBlog")]) { const s = r.querySelector(".gb-sec"); if (s && (gbNow === myBlog || gbNow === momNow)) s.innerHTML = gbPreview(gbNow); } });
+$("gbPage").addEventListener("close", () => { if (gbNow) for (const r of [$("myBlog"), $("momBlog")]) { for (const s of r.querySelectorAll(".gb-sec")) if (gbNow === myBlog || gbNow === momNow) s.innerHTML = gbPreview(gbNow, s.classList.contains("gb-pc") ? 3 : undefined); } });
 $("gbForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const body = $("gbIn").value.trim(); if (!body || !gbNow) return;
@@ -6946,7 +6952,7 @@ async function blogAct(e, st, root) {
   else if (a === "scrapopen") { if (b.dataset.k === "post") openPost(b.dataset.id); else openBlogPost(b.dataset.id); }
   else if (a === "scrapx") { try { await sync.setScrap(b.dataset.k, b.dataset.id, false); scr.set.delete(scrKey(b.dataset.k, b.dataset.id)); await loadScraps(true); if (!scr.list.length) st.cat = ""; paintBlog(root, st); } catch { toast("인터넷 연결을 확인해 주세요"); } }
   else if (a === "view") { st.view = b.dataset.v; paintBlog(root, st); }
-  else if (a === "cat") { st.cat = st.cat === b.dataset.c ? "" : b.dataset.c; st.catOpen = false; paintBlog(root, st); root.querySelector(".bl-cats button.on")?.scrollIntoView({ inline: "center", block: "nearest" }); }
+  else if (a === "cat") { st.cat = st.cat === b.dataset.c ? "" : b.dataset.c; st.catOpen = false; paintBlog(root, st); if (bgOn(st)) { root.querySelector(".bg-gridv")?.closest("section")?.scrollIntoView({ block: "start", behavior: "smooth" }); } root.querySelector(".bl-cats button.on")?.scrollIntoView({ inline: "center", block: "nearest" }); }
   else if (a === "catmore") { st.catOpen = !st.catOpen; paintBlog(root, st); }
   else if (a === "cats") openBcEdit();
   else if (a === "guest") openGuest(st);
