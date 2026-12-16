@@ -1015,6 +1015,9 @@ function arEditWire(p, onSaved) {
       if (ch) saveRecords();
     }
     c.ar = ar; form.hidden = true; if (p === "bp") $(p + "ArEd").hidden = false; arBadge(p, ar); onSaved?.(ar);
+    // v491: 남의 집 포트폴리오에서 찾아 적은 AR도 그 자리에서 바로 붙게 (앱을 다시 켜지 않아도)
+    try { const m = arSrvMap(); m.set(c.isbn, ar); arSrvAsked.add(c.isbn); localStorage.setItem(AR_SRV_KEY, JSON.stringify(Object.fromEntries([...m].slice(-3000)))); } catch { /* 기억만 못 함 */ }
+    try { renderDayInline(); } catch { /* 달력 아님 */ } lvMomRepaint();
     arCredit(p, c.isbn, true);
     toast(`AR ${ar.toFixed(1)}로 저장했어요`);
   };
