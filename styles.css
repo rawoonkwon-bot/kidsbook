@@ -4956,3 +4956,13 @@ body.peek #qrOpen { display: none; }
 .jst-m + .jst-m { margin-top: 1px; }
 .jst-m span .av { font-style: normal; font-size: 10.5px; font-weight: 800; color: #B03A2E; }
 .jst-m > b { align-self: start; }
+/* v471: 블로그 바나나그램 — 홈처럼 노란 점선 테두리 없이 사진 줄만 */
+.bg-box, .bg-m .bg-row, .bg-m .sn-empty { border: 0; }
+.bg-box { padding: 0; }
+.bg-m .bg-row, .bg-m .sn-empty { padding: 2px 2px 8px; margin: 0 -2px; }
+.bg-m .bg-row { gap: 8px; }
+.bg-m .bg-sq { width: 96px; height: 96px; border-radius: 12px; }
+@media (min-width: 1000px) {
+  .bg-pc .bg-row, .bg-pc .sn-empty { border: 0; padding: 2px 2px 8px; }
+  .bg-pc .bg-row { gap: 8px; }
+}
