@@ -7941,48 +7941,60 @@ async function openWs() {
   $("wsPage").showModal();
 }
 $("wsOpen").addEventListener("click", openWs);
-// ---------- v461: QR 프린트 — 바코드 없는 책(ORT)에 붙일 QR 스티커 ----------
+// ---------- v461: QR 프린트 — 바코드 없는 책(ORT · v469 엘리펀앤피기 · Mr. Men · Little Miss)에 붙일 QR 스티커 ----------
 // QR 안에는 https://www.bananabookcode.com/?qr=O2-06 처럼 책 번호만 들어가요. 앱 스캐너·폰 카메라 둘 다 돼요.
 let ortList = null, qrStage = null, qrSer = null; // v462: 시리즈(ORT) 먼저 → 단계
+let serQr = null; // v469: 엘리펀앤피기 · Mr. Men · Little Miss (단계 없음)
 const QR_N = 50; // A4 한 장 5×10칸
 const QR_ST = ["1", "1+", "2", "3", "4", "5", "6", "7", "8", "9", "10+", "11+", "12+"];
 const qrStLabel = (st) => (st === "10+" || st === "11+" || st === "12+" ? `${st.slice(0, 2)}단계` : `${st}단계`);
 async function ortLoad() { ortList ||= (await import("./ortqr.js")).ORT; return ortList; }
+async function serLoad() { serQr ||= (await import("./serqr.js")).SER; return serQr; }
 const ortTkey = (t) => String(t || "").toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, "").replace(/[^0-9a-z가-힣]/g, ""); // 서버 rx_tkey와 같게
 async function openQrBook(code) {
-  let b;
-  try { b = (await ortLoad()).find((x) => x[0] === code); } catch { toast("인터넷을 확인해 주세요"); return; }
+  let b, def = null;
+  try {
+    if (/^O/.test(code)) b = (await ortLoad()).find((x) => x[0] === code);
+    else for (const d of Object.values(await serLoad())) { const x = d.books.find((y) => y[0] === code); if (x) { b = x; def = d; break; } }
+  } catch { toast("인터넷을 확인해 주세요"); return; }
   if (!b) { toast("모르는 QR이에요. 바나나북코드에서 뽑은 QR인지 확인해 주세요", 3200); return; }
   const [, st, short, full, series, isbn, cover] = b;
-  if (!AUTH.user || PEEK) { toast(`ORT ${st} · ${short} — 로그인하면 바로 기록할 수 있어요`, 3200); return; }
-  // 이미 기록한 책이면 그 기록을 열어요 (바코드 번호 · 같은 이름(잠수네에서 가져온 기록 포함) · 단계)
-  const tk = ortTkey(full), stRe = new RegExp(`stage\\s*${st.replace("+", "\\+")}(?![0-9])`, "i");
-  const r = (isbn && records.find((x) => x.isbn === isbn)) || records.find((x) => ortTkey(x.title) === tk && (!x.series || stRe.test(x.series)));
+  if (!AUTH.user || PEEK) { toast(`${def ? def.short : `ORT ${st}`} · ${short} — 로그인하면 바로 기록할 수 있어요`, 3200); return; }
+  // 이미 기록한 책이면 그 기록을 열어요 (바코드 번호 · 같은 이름(잠수네에서 가져온 기록 포함) · ORT는 단계까지)
+  const tk = ortTkey(full), stRe = def ? null : new RegExp(`stage\\s*${st.replace("+", "\\+")}(?![0-9])`, "i");
+  const r = (isbn && records.find((x) => x.isbn === isbn)) || records.find((x) => ortTkey(x.title) === tk && (!stRe || !x.series || stRe.test(x.series)));
   if (r) { r.done ? startReread(r, true) : openRecord({ existing: r, pick: true }); return; }
-  openRecord({ isbn: isbn || null, book: { title: full, series, authors: ["Roderick Hunt"], publisher: "Oxford University Press", cover: cover || "" }, pick: true });
+  const au = def ? def.authors : ["Roderick Hunt"], pub = def ? def.publisher : "Oxford University Press";
+  openRecord({ isbn: isbn || null, book: { title: full, series, authors: au, publisher: pub, cover: cover || "" }, pick: true });
 }
 async function openQrPage() {
-  try { await ortLoad(); } catch { toast("QR 프린트를 불러오지 못했어요. 인터넷을 확인해 주세요."); return; }
+  try { await Promise.all([ortLoad(), serLoad()]); } catch { toast("QR 프린트를 불러오지 못했어요. 인터넷을 확인해 주세요."); return; }
   $("qrStages").innerHTML = QR_ST.map((st) => `<button type="button" role="radio" data-st="${st}" aria-checked="${st === qrStage}">${qrStLabel(st)}</button>`).join("");
+  $("qrSeries").innerHTML = `<button type="button" role="radio" data-ser="ort" aria-checked="false">ORT</button>`
+    + Object.entries(serQr).map(([k, d]) => `<button type="button" role="radio" data-ser="${k}" aria-checked="false">${esc(d.name)}</button>`).join("");
   qrSer = null; qrStage = null; qrPaintSer();
   $("qrPage").showModal();
 }
 function qrPaintSer() {
   [...$("qrSeries").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.ser === qrSer)));
-  $("qrStages").hidden = !qrSer;
+  $("qrStages").hidden = qrSer !== "ort";
   [...$("qrStages").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.st === qrStage)));
+  if (qrSer && qrSer !== "ort") { paintQr(); return; } // 단계가 없는 시리즈는 바로 시트
   if (!qrStage) { qrSeq++; $("qrInfo").textContent = qrSer ? "단계를 골라 주세요" : "시리즈를 골라 주세요"; $("qrSheets").innerHTML = ""; }
 }
 let qrSeq = 0;
+const qrReady = () => qrSer && (qrSer !== "ort" || qrStage);
 async function paintQr() {
-  const my = ++qrSeq, books = ortList.filter((b) => b[1] === qrStage);
+  const my = ++qrSeq, def = qrSer === "ort" ? null : serQr[qrSer];
+  const books = def ? def.books : ortList.filter((b) => b[1] === qrStage);
+  const tag = (b) => (def ? `${def.short} ${+b[0].slice(-2)}` : `ORT ${b[1]}`);
   [...$("qrStages").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.st === qrStage)));
-  $("qrInfo").textContent = `ORT ${qrStLabel(qrStage)} ${books.length}권 · A4 ${Math.ceil(books.length / QR_N)}장`;
+  $("qrInfo").textContent = `${def ? def.name : `ORT ${qrStLabel(qrStage)}`} ${books.length}권 · A4 ${Math.ceil(books.length / QR_N)}장`;
   $("qrSheets").innerHTML = `<p class="muted">QR 만드는 중…</p>`;
   const svgs = await Promise.all(books.map((b) => WSM_QR(`https://www.bananabookcode.com/?qr=${b[0]}`)));
   if (my !== qrSeq) return;
   const pages = [];
-  for (let i = 0; i < books.length; i += QR_N) pages.push(books.slice(i, i + QR_N).map((b, j) => `<div class="qr-cell">${svgs[i + j]}<b>${esc(b[2])}</b><small>ORT ${esc(b[1])}</small></div>`).join(""));
+  for (let i = 0; i < books.length; i += QR_N) pages.push(books.slice(i, i + QR_N).map((b, j) => `<div class="qr-cell">${svgs[i + j]}<b>${esc(b[2])}</b><small>${esc(tag(b))}</small></div>`).join(""));
   $("qrSheets").innerHTML = pages.map((p) => `<div class="ws-sc"><div class="qr-page">${p}</div></div>`).join("");
   $("qrSheets").style.setProperty("--s", String(Math.min(1, ($("qrSheets").clientWidth || 360) / 794)));
 }
@@ -7991,7 +8003,7 @@ $("qrOpen").addEventListener("click", openQrPage);
 $("qrClose").addEventListener("click", () => $("qrPage").close());
 $("qrSeries").addEventListener("click", (e) => { const b = e.target.closest("[data-ser]"); if (!b) return; qrSer = qrSer === b.dataset.ser ? null : b.dataset.ser; qrStage = null; qrPaintSer(); });
 $("qrStages").addEventListener("click", (e) => { const b = e.target.closest("[data-st]"); if (!b || b.dataset.st === qrStage) return; qrStage = b.dataset.st; paintQr(); });
-$("qrPrint").addEventListener("click", () => { if (!qrStage) { toast("시리즈와 단계를 먼저 골라 주세요"); return; } document.body.classList.add("printing-qr"); window.print(); });
+$("qrPrint").addEventListener("click", () => { if (!qrReady()) { toast("시리즈와 단계를 먼저 골라 주세요"); return; } document.body.classList.add("printing-qr"); window.print(); });
 $("qrPage").addEventListener("close", () => document.body.classList.remove("printing-qr"));
 addEventListener("afterprint", () => document.body.classList.remove("printing-qr"));
 // 폰 기본 카메라로 찍어서 들어온 경우 (?qr=O2-06)

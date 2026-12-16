@@ -8,7 +8,7 @@ import { toIsbn13 } from "./isbn.js";
 
 const FORMATS = ["ean_13", "qr_code"]; // v461: 바코드 없는 책에 붙인 바나나북코드 QR도 읽어요
 // 우리 QR: https://www.bananabookcode.com/?qr=O2-06 처럼 생겼어요
-export const QR_RE = /[?&]qr=(O[0-9P]{1,2}-\d{2})\b/;
+export const QR_RE = /[?&]qr=(O[0-9P]{1,2}-\d{2}|(?:EP|MM|LM)-\d{2})\b/; // v469: 엘리펀앤피기 · Mr. Men · Little Miss
 const MAX_CROP_W = 1280;
 const BARCODE_LIB = "https://cdn.jsdelivr.net/npm/barcode-detector@3.2.4/ponyfill/+esm";
 let detectorPromise = null;
