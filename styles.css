@@ -1927,14 +1927,14 @@ body.peek .ed-pill.own { display: none !important; }
 
 /* 컴퓨터 홈 화면 넓게 (v180): 블로그처럼 1140px, 버튼 한 줄, 책장 한 줄 10권 */
 @media (min-width: 900px) {
-  main:has(> .tab[data-tab="home"]:not([hidden])) { max-width: 1140px; }
-  .tab[data-tab="home"] .rings { gap: 12px; }
-  .tab[data-tab="home"] .ring { width: 72px; height: 72px; }
-  .tab[data-tab="home"] .ring-card small { font-size: 12.5px; }
+  main:has(> .tab:is([data-tab="home"], [data-tab="shelf"]):not([hidden])) { max-width: 1140px; }
+  .tab[data-tab="shelf"] .rings { gap: 12px; }
+  .tab[data-tab="shelf"] .ring { width: 72px; height: 72px; }
+  .tab[data-tab="shelf"] .ring-card small { font-size: 12.5px; }
   .tab[data-tab="home"] .tb-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
   .tab[data-tab="home"] .tb-row .tb-card { padding: 12px 14px; }
   .tab[data-tab="home"] .tb-row .tb-txt b { font-size: 14.5px; }
-  main .tab[data-tab="home"] .shelf { grid-template-columns: repeat(10, 1fr); }
+  main .tab[data-tab="shelf"] .shelf { grid-template-columns: repeat(10, 1fr); }
   .home-duo { gap: 24px; }
 }
 
@@ -3386,11 +3386,11 @@ a.ulink:hover { text-decoration-color: currentColor; }
 }
 
 /* v295: 홈 내 책장 — 칸마다 한 줄 (휴대폰 5권 · 컴퓨터 12권), 「더 보기」는 칸 제목 오른쪽 */
-.tab[data-tab="home"] .shelf { grid-template-columns: repeat(5, 1fr); }
+.tab[data-tab="shelf"] .shelf { grid-template-columns: repeat(5, 1fr); }
 .shelf-sec { position: relative; }
 .shelf-sec > .shelf-more.side { position: absolute; top: 3px; right: 0; width: auto; margin: 0; padding: 4px 2px 4px 10px; background: none; box-shadow: none; color: var(--forest); font-size: 14px; }
 @media (min-width: 900px) {
-  main .tab[data-tab="home"] .shelf { grid-template-columns: repeat(12, 1fr); }
+  main .tab[data-tab="shelf"] .shelf { grid-template-columns: repeat(12, 1fr); }
 }
 
 /* v295: 엄마책장 — 순위 없이 옆으로 밀어 보기 (컴퓨터도 8권 넘으면 옆으로) */
@@ -4710,3 +4710,43 @@ body.peek #qrOpen { display: none; }
 .sg-track img { transition: opacity .15s; }
 .v-note-ed { margin-left: 4px; white-space: nowrap; vertical-align: 1px; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 700; color: inherit; cursor: pointer; }
 .a-ed-tip { font-size: 13px; margin: 4px 0 0; }
+
+/* v465: 하단 메뉴 — 바나나북코드 캐릭터 얼굴 (faces.svg 원본 그대로). 책 찍기(.fab)가 주인공이라 메뉴는 차분하게 */
+.tabbar { background: #FFFCF3; }
+.tabbar button, .tabbar button[aria-current="page"] { color: #254B35; font-size: 12px; font-weight: 600; letter-spacing: -.3px; box-shadow: none; gap: 2px; padding: 5px 0 5px; }
+.tabbar button[aria-current="page"] { background: #FFF2BF; }
+.tabbar .tb-face { position: relative; display: block; width: 29px; height: 31px; font-size: 0; filter: none !important; opacity: 1 !important; }
+.tabbar .tb-face svg { display: block; width: 29px; height: 31px; overflow: visible; }
+/* 고른 탭: 손그림 강조선 세 줄 + 한 번 통통 */
+.tabbar button[aria-current="page"] .tb-face::after { content: ""; position: absolute; right: -9px; top: -2px; width: 10px; height: 10px;
+  background: no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='none' stroke='%23254B35' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M4 10.5l-2.6 1.2M8 5.5L6.8 2M13.5 4.5l2.2-2.6'/%3E%3C/g%3E%3C/svg%3E"); }
+.tabbar button[aria-current="page"] .tb-face svg { animation: tbHop .42s ease-out 1; }
+@keyframes tbHop { 0% { transform: translateY(0); } 35% { transform: translateY(-4px); } 65% { transform: translateY(0); } 82% { transform: translateY(-1.5px); } 100% { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .tabbar button[aria-current="page"] .tb-face svg { animation: none; } }
+.tabbar button.has-new::after { top: 5px; left: calc(50% + 11px); }
+/* v466: 별 다섯 개 인기책 · 엄마책장 — 게시판 칸처럼 같은 흰 상자, 「순위 더 보기」는 상자 아래 줄 */
+.h5-card { padding: 0; overflow: hidden; margin-bottom: 18px; }
+.h5-card .h5-row, .h5-card .h5-row.mom-row { margin: 0; padding: 12px 12px 10px; background: none; box-shadow: none; border-radius: 0; }
+.h5-card .sec-foot { margin: 0; }
+@media (max-width: 899px) { .h5-card .h5-row { margin: 0; padding: 12px 12px 10px; scroll-padding: 0 12px; grid-auto-columns: calc((100% - 36px) / 4.25); } }
+#h5Wrap > .pop-head, #momWrap > .pop-head { align-items: flex-end; padding-bottom: 10px; }
+#h5Wrap > .pop-head .sec-title, #momWrap > .pop-head .sec-title { margin-bottom: 0; }
+#momWrap > .pop-head .sec-title { margin-top: 8px; }
+#h5Wrap > .pop-head .h5-tabs { margin-bottom: -5px; }
+.sec-title .bk-face { width: 1.25em; height: 1.32em; vertical-align: -0.3em; margin-right: 2px; }
+.h5-card .sec-foot { padding: 6px 0; font-size: 13px; }
+/* v466: 고전 놀이터 */
+#cpTabs { margin: 6px 0 14px; }
+.cp-ct { background: var(--card); border-radius: 16px; box-shadow: var(--raise-s); padding: 18px 16px; }
+.cp-ct b { font-size: 16px; color: var(--forest); }
+.cp-ct p { margin: 8px 0 14px; font-size: 14px; line-height: 1.6; color: var(--muted); }
+.cp-ct .btn { width: 100%; }
+#h5Wrap .h5-tabs button { font-size: 12px; padding: 4px 10px; }
+/* v466: 휴대폰 홈 게시판·블로그 줄 얇게 (블로그도 한 줄, 작은 사진 빼기) */
+@media (max-width: 899px) {
+  #popRow button, #hbRow button { padding: 7px 0; }
+  #hbRow .hb-tx { flex-direction: row; align-items: baseline; gap: 6px; }
+  #hbRow .hb-tx .pl-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hbRow .hb-tx small { flex: none; max-width: 42%; }
+  #hbRow .hb-th { display: none; }
+}

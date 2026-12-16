@@ -592,14 +592,14 @@ $("burst").addEventListener("click", () => burstDone?.());
 // v302: 자녀 고르기 칸 자리 — 홈에서는 #homeKids(동그라미 4개 위), 다른 탭에서는 원래 자리(머리줄)
 function placeKidBar(tab) {
   const kb = $("kidBar"), home = $("homeKids");
-  if (tab === "home") { if (kb.parentNode !== home) home.prepend(kb); }
+  if (tab === "shelf") { if (kb.parentNode !== home) home.prepend(kb); } // v466: 내 책장 탭
   else if (kb.parentNode === home) $("usageBand").before(kb);
 }
 function go(tab) {
   document.querySelectorAll(".tab").forEach((s) => (s.hidden = s.dataset.tab !== tab));
   document.querySelectorAll(".tabbar button").forEach((b) => b.toggleAttribute("aria-current", b.dataset.go === tab));
   document.querySelectorAll(".tabbar button[aria-current]").forEach((b) => b.setAttribute("aria-current", "page"));
-  $("kidBar").classList.toggle("off", tab !== "home" && tab !== "port"); // 자녀 고르기는 홈·포트폴리오에서만
+  $("kidBar").classList.toggle("off", tab !== "shelf" && tab !== "port"); // 자녀 고르기는 내 책장·포트폴리오에서만 (v466)
   placeKidBar(tab); // v302: 홈에서는 동그라미 4개 위(내 기록 바로 위), 포트폴리오에서는 맨 위
   if (tab === "stats") { renderStats(); renderBrowse(); renderWeekNotes(); }
   if (tab === "port") renderCalendar();
@@ -817,7 +817,7 @@ for (const id of ["shelfKo", "shelfEn", "shelfFo", "reading"]) {
 }
 $("ringStampKoBtn").addEventListener("click", () => openStamp(null, "ko"));
 $("ringStampEnBtn").addEventListener("click", () => openStamp(null, "en"));
-for (const id of ["stampStripH", "stampStripS"]) $(id).addEventListener("click", (e) => { const n = e.target.closest(".ss-n"); openStamp(null, n?.dataset.sh || "ko"); });
+for (const id of ["stampStripH"]) $(id).addEventListener("click", (e) => { const n = e.target.closest(".ss-n"); openStamp(null, n?.dataset.sh || "ko"); });
 
 // ---------- 1) 스캔 후 책 정보 시트 ----------
 let sheet = null; // { isbn, book, existing, fo }
@@ -4464,7 +4464,7 @@ function enterPeek(data, kid, uid = null, who = null) {
   PEEK = data; store = memStore;
   loadState();
   document.body.classList.add("peek"); $("peekBar").hidden = false;
-  renderKids(); render(); go("home");
+  renderKids(); render(); go("shelf"); // v466: 구경은 내 책장 탭에서
 }
 function exitPeek() {
   if (PARAMS.get("peek")) { location.href = "/#stats"; return; } // 주소로 들어온 구경은 다시 열기
@@ -5179,7 +5179,7 @@ sync.onRemote(() => { if (PEEK) return; loadState(); renderKids(); render(); });
 // ---------- 시작 ----------
 renderKids();
 render();
-go(["port", "stats", "board", "blog"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home");
+go(["port", "stats", "board", "blog", "shelf"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home");
 warmUpDetector();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 // v364: 서비스워커가 "우리 보관함에 없는 표지"를 알려 주면, 로그인한 폰이 작게 줄여(200px webp) 한 번만 올려 둠 → 다음부터 모두 빨리
@@ -5435,7 +5435,7 @@ function paintBoardNew() {
     const at = Date.parse(boardNews[b.dataset.b] || "") || 0, isNew = at > (Date.parse(seen[b.dataset.b] || "") || 0);
     b.classList.toggle("has-new", isNew); any = any || isNew;
   }
-  document.querySelector('.tabbar button[data-go="board"]')?.classList.toggle("has-new", any);
+  document.querySelector('.tabbar button[data-go="home"]')?.classList.toggle("has-new", any);
 }
 function markBoardSeen(b) {
   const s = boardSeen(); s[b] = new Date().toISOString();
@@ -6322,7 +6322,7 @@ async function snRowMore() {
 function snArrows() {
   const r = $("snRow"), w = $("snWrap"); if (!r || !w) return;
   w.classList.toggle("sn-at-start", r.scrollLeft < 8);
-  w.classList.toggle("sn-at-end", snRowEnd && r.scrollLeft + r.clientWidth >= r.scrollWidth - 8);
+  w.classList.toggle("sn-at-end", r.scrollWidth <= r.clientWidth + 8 || (snRowEnd && r.scrollLeft + r.clientWidth >= r.scrollWidth - 8)); // v466: 넘길 게 없으면 화살표 숨김
 }
 $("snRow").addEventListener("scroll", () => { const r = $("snRow"); if (r.scrollLeft + r.clientWidth > r.scrollWidth - 240) snRowMore(); snArrows(); }, { passive: true });
 $("snWrap").addEventListener("click", (e) => { const a = e.target.closest("[data-snav]"); if (!a) return; const r = $("snRow"); r.scrollBy({ left: (a.dataset.snav === "r" ? 1 : -1) * r.clientWidth * 0.85, behavior: "smooth" }); });
@@ -9405,7 +9405,17 @@ function gbTab(t) {
   else if (sync.myId()) gbMod().then((m) => m.gbDot(gbCtx())).then((d) => { $("cnGbTabs").querySelector('[data-gbtab="bingo"]').classList.toggle("dot", !!d); }).catch(() => {});
 }
 $("cnGbTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-gbtab]"); if (b) gbTab(b.dataset.gbtab); });
-$("recordPage").addEventListener("close", () => { if ($("cornerPage").open && !$("cnGb").hidden) gbMod().then((m) => m.gbRefresh()).catch(() => {}); });
+// v466: 바나나 사랑방 「고전 놀이터」 — 고전 빙고(글방쪽지에서 옮김) + 고전 시간여행(서랍에서 옮김)
+function cpTab(t) {
+  for (const b of $("cpTabs").querySelectorAll("[data-cp]")) { const on = b.dataset.cp === t; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); }
+  $("cpBingo").hidden = t !== "bingo"; $("cpCt").hidden = t !== "ct";
+  if (t === "bingo") gbMod().then((m) => m.gbPane($("cpBingo"), gbCtx())).catch(() => { $("cpBingo").innerHTML = `<p class="muted" style="padding:20px 0">불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>`; });
+}
+$("cpRow").addEventListener("click", () => { if (!AUTH.user) { toast("로그인하면 고전 놀이터를 쓸 수 있어요"); return; } sync.pickLogAdd("sar_cp"); $("cpPage").showModal(); $("cpPage").scrollTop = 0; cpTab("bingo"); });
+$("cpTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-cp]"); if (!b) return; if (b.dataset.cp === "ct") { sync.pickLogAdd("ct"); openCt(); return; } cpTab(b.dataset.cp); }); // 시간여행은 누르면 바로 열려요
+$("cpClose").addEventListener("click", () => $("cpPage").close());
+$("cpCtGo").addEventListener("click", () => { sync.pickLogAdd("ct"); openCt(); });
+$("recordPage").addEventListener("close", () => { if (($("cornerPage").open && !$("cnGb").hidden) || ($("cpPage").open && !$("cpBingo").hidden)) gbMod().then((m) => m.gbRefresh()).catch(() => {}); });
 // v389: 글방쪽지 '아이 글' 탭 — 선생님 글을 읽고 아이가 쓴 글을 아이 포트폴리오 '글방' 칸(메모처럼)에 남겨요
 // 볼 사람: 나만 보기(포트폴리오에만) · 다른 이들도 보기(gb_writes에도 — 로그인한 회원 누구나 읽어요). 엄마 글은 그냥 댓글
 let gbwPost = null, gbwPosts = [], gbwSel = "", gbwKid = "", gbwPub = false, gbwFlt = "all";
@@ -10356,7 +10366,7 @@ $("ctCard").addEventListener("click", () => openCt());
 // 추천 도서 목록 모음 (v242)
 // v318: 바나나 사랑방 (엄마 선생님 코너 · 함께 미션) — 아직 준비 중이라 안내 후 게시판으로
 const sarClick = async (e) => {
-  const b = e.target.closest(".sar-row"); if (!b) return;
+  const b = e.target.closest(".sar-row"); if (!b || b.id === "cpRow") return; // v466: 고전 놀이터는 따로
   // v322: 코너별로 누른 기록 (관리 화면 통계용) — 글방쪽지는 페이지를 떠나니 잠깐 기다렸다가 이동 · v356: 코너는 서버 목록에서
   if (b.dataset.sar !== "mission") { const p = sync.pickLogAdd("sar_" + b.dataset.sar); if (b.dataset.sar === "gb") await Promise.race([p, new Promise((r) => setTimeout(r, 700))]); }
   if (b.dataset.sar !== "mission" && await openCorner(b.dataset.sar)) return; // v323: 코너 글이 있거나 코너장이면 코너 화면
@@ -10786,7 +10796,7 @@ function paintSarRows() {
   const box = document.querySelector("#sarWrap .sar-rows"); if (!box) return;
   const ap = $("sarApply"); if (ap) ap.hidden = !AUTH.user || PEEK || AUTH.offline; // v398: 코너 신청서
   // v456: 사랑방 = 신문 · 글방쪽지 / 그 밖의 코너(팀방 · 모임)는 아래 「바나나 팀방」 상자로
-  const tbx = $("sarTeamRows"), ms = null;
+  const tbx = $("sarTeamRows"), ms = $("cpRow"); // v466: 코너 줄은 고전 놀이터 위에
   document.querySelectorAll("#sarWrap .sar-row[data-sar], #sarTeam .sar-row[data-sar]").forEach((r) => r.remove());
   for (const x of sarList()) {
     const rec = !x.hidden && x.key !== "gb" && x.key !== "news" && /^https:\/\//.test(x.link || "") && x.note; // v395: 신청 받는 새 코너는 다른 코너 새 글처럼 분홍 줄 + NEW

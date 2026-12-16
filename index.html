@@ -67,6 +67,8 @@
       <div class="sar" id="sarWrap">
         <div class="sar-h"><b>바나나 사랑방</b></div>
         <div class="sar-rows">
+          <!-- v466: 고전 놀이터 (고전 빙고 + 고전 시간여행) — 서버 코너가 아니라 앱에 고정 -->
+          <button type="button" class="sar-row" id="cpRow"><span class="sar-ic" aria-hidden="true"><svg viewBox="0 0 30 30" width="22" height="22" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#C9962A"/><text x="15" y="19.7" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="sans-serif">고</text></svg></span><span class="sar-t">고전 놀이터</span><span class="sar-soon">고전 빙고 · 시간여행</span></button>
         </div>
       </div>
       <!-- v456: 바나나 팀방 — 사랑방(엄마 선생님 코너)과 따로 -->
@@ -75,7 +77,7 @@
         <div class="sar-rows" id="sarTeamRows"></div>
       </div>
 
-      <button type="button" class="lp-row lists-home" id="listsOpen"><span class="lp-tx"><b>바나나책방 서랍 <span class="new-pill" id="listsDot" hidden aria-label="새 목록">N</span></b><small>추천 목록 · 다음에 읽을 책 · 연산 학습지 뽑기</small></span><span class="lh-bs" aria-hidden="true"><span class="lh-b"><svg viewBox="0 0 30 30" width="24" height="24" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#2F7A45"/><text x="15" y="19.7" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="sans-serif">교</text></svg></span><span class="lh-b"><svg viewBox="0 0 30 20" width="26" height="17" aria-hidden="true"><rect width="30" height="20" rx="5" fill="#1F3A6E"/><text x="15" y="14.2" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff" font-family="sans-serif" letter-spacing=".3">SNU</text></svg></span><span class="lh-b"><svg viewBox="0 0 20 20" width="24" height="24" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#2F3D7A"/><path d="M10 4.3l1.75 3.6 3.95.55-2.87 2.75.7 3.9L10 13.25 6.47 15.1l.7-3.9L4.3 8.45l3.95-.55z" fill="#fff"/></svg></span><span class="lh-b"><svg viewBox="0 0 30 30" width="24" height="24" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#C9962A"/><text x="15" y="19.7" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="sans-serif">고</text></svg></span></span><span class="lp-go" aria-hidden="true">›</span></button>
+      <button type="button" class="lp-row lists-home" id="listsOpen"><span class="lp-tx"><b>바나나책방 서랍 <span class="new-pill" id="listsDot" hidden aria-label="새 목록">N</span></b><small>추천 목록 · 다음에 읽을 책 · 연산 학습지 뽑기</small></span><span class="lh-bs" aria-hidden="true"><span class="lh-b"><svg viewBox="0 0 30 30" width="24" height="24" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#2F7A45"/><text x="15" y="19.7" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="sans-serif">교</text></svg></span><span class="lh-b"><svg viewBox="0 0 30 20" width="26" height="17" aria-hidden="true"><rect width="30" height="20" rx="5" fill="#1F3A6E"/><text x="15" y="14.2" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff" font-family="sans-serif" letter-spacing=".3">SNU</text></svg></span><span class="lh-b"><svg viewBox="0 0 20 20" width="24" height="24" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#2F3D7A"/><path d="M10 4.3l1.75 3.6 3.95.55-2.87 2.75.7 3.9L10 13.25 6.47 15.1l.7-3.9L4.3 8.45l3.95-.55z" fill="#fff"/></svg></span></span><span class="lp-go" aria-hidden="true">›</span></button>
 
       <div class="home-duo">
         <div class="home-col">
@@ -96,15 +98,25 @@
         </div>
       </div>
       <div id="h5Wrap" hidden>
-        <div class="pop-head"><h3 class="sec-title">요즘 별 다섯 개 인기책 <small class="h5-sub">최근 두 달</small></h3><span class="h5-tabs" id="h5Tabs" role="tablist"><button type="button" data-l="ko" role="tab">한글책</button><button type="button" data-l="en" role="tab">영어책</button></span></div>
-        <ul class="h5-row" id="h5Row"></ul>
-        <button type="button" class="h5-more" id="h5More">순위 더 보기 <span aria-hidden="true">›</span></button>
+        <div class="pop-head"><h3 class="sec-title">요즘 별 다섯 개 인기책</h3><span class="h5-tabs" id="h5Tabs" role="tablist"><button type="button" data-l="ko" role="tab" aria-label="한글책">한책</button><button type="button" data-l="en" role="tab" aria-label="영어책">영책</button></span></div>
+        <div class="sec-card h5-card"><ul class="h5-row" id="h5Row"></ul><button type="button" class="sec-foot" id="h5More">순위 더 보기 <span aria-hidden="true">→</span></button></div>
       </div>
       <div id="momWrap" hidden>
         <div class="pop-head"><h3 class="sec-title">엄마책장 <small class="h5-sub">엄마들이 읽은 책</small></h3></div>
-        <ul class="h5-row mom-row" id="momRow"></ul>
+        <div class="sec-card h5-card"><ul class="h5-row mom-row" id="momRow"></ul></div>
       </div>
 
+      <div class="fb-card" id="fbCard" hidden>
+        <h3 class="fb-t" id="fbT">책장이 아직 비어 있어요</h3>
+        <p class="fb-s">바코드만 찍으면 첫 칸이 채워져요</p>
+        <div class="fb-shelf" aria-hidden="true"><span class="fb-slot fb-plus">+</span><span class="fb-slot s2"></span><span class="fb-slot s3"></span><span class="fb-slot s4"></span><span class="fb-bub">첫 책 기다려요!</span><span class="fb-ban" id="fbBan"></span><i class="fb-floor"></i></div>
+        <button type="button" class="fb-go" id="fbGo">첫 책 찍기</button>
+        <button type="button" class="fb-alt" id="fbAlt">바코드가 없으면 제목으로 찾기</button>
+      </div>
+    </section>
+
+    <!-- v466: 내 책장 탭 (홈에 있던 아이 고르기·동그라미·스탬프판·리포트·문집·책장) -->
+    <section class="tab" data-tab="shelf" hidden>
       <!-- v302: 홈에서는 자녀 고르기와 동그라미 4개가 내 기록(요즘 읽는 중 · 스탬프판 · 내 책장) 바로 위 -->
       <div class="home-kids" id="homeKids">
         <div class="rings">
@@ -120,15 +132,8 @@
 
       <button type="button" class="stamp-strip" id="stampStripH" hidden><span class="ss-t">🏅 스탬프판</span><span class="ss-n" data-sh="ko"></span><span class="ss-n" data-sh="en"></span><span class="ss-go" aria-hidden="true">›</span></button>
       <div class="strip-duo"><button type="button" class="stamp-strip rp-strip" id="rpStrip" hidden><span class="ss-t">📊 독서 리포트</span><span class="ss-go" aria-hidden="true">›</span></button><button type="button" class="stamp-strip es-strip" id="esStrip" hidden><span class="ss-t">✍️ 바나나문집</span><span class="ss-go" aria-hidden="true">›</span></button></div>
-      <div class="fb-card" id="fbCard" hidden>
-        <h3 class="fb-t" id="fbT">책장이 아직 비어 있어요</h3>
-        <p class="fb-s">바코드만 찍으면 첫 칸이 채워져요</p>
-        <div class="fb-shelf" aria-hidden="true"><span class="fb-slot fb-plus">+</span><span class="fb-slot s2"></span><span class="fb-slot s3"></span><span class="fb-slot s4"></span><span class="fb-bub">첫 책 기다려요!</span><span class="fb-ban" id="fbBan"></span><i class="fb-floor"></i></div>
-        <button type="button" class="fb-go" id="fbGo">첫 책 찍기</button>
-        <button type="button" class="fb-alt" id="fbAlt">바코드가 없으면 제목으로 찾기</button>
-      </div>
       <div class="shelf-head">
-        <h3 class="sec-title"><svg class="bk-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="4.5" height="16" rx="1.2" fill="#2F5D3A"/><rect x="8.5" y="3" width="4.5" height="18" rx="1.2" fill="#C89B3C"/><rect x="14.2" y="6" width="4.5" height="15.5" rx="1.2" fill="#B7C9A8" transform="rotate(-14 16.4 21)"/><rect x="4" y="8" width="2.5" height="1.4" rx=".7" fill="#fff" opacity=".7"/><rect x="9.5" y="6" width="2.5" height="1.4" rx=".7" fill="#fff" opacity=".7"/><path d="M2 21.5h20" stroke="#2F5D3A" stroke-width="1.6" stroke-linecap="round"/></svg> 내 책장</h3>
+        <h3 class="sec-title"><svg class="bk-ic bk-face" viewBox="198 3 94 100" aria-hidden="true"><g fill="none" stroke="#1E2420" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="245" cy="60" r="38" fill="#F4A3A3" stroke="none"/><path d="M230 56 q4-5 8 0 M252 56 q4-5 8 0"/><path d="M232 72 Q245 92 258 72 Z" fill="#1E2420"/><path d="M262 20 l4 10 l10 2 l-8 6 l2 10 l-8-5 l-8 5 l2-10 l-8-6 l10-2 z" stroke-width="2.8"/></g></svg> 내 책장</h3>
         <span class="shelf-tools"><button type="button" class="bulk-open" id="bulkOpen">골라서 지우기</button><select id="monthFilter" aria-label="월별 보기"></select></span>
       </div>
       <section class="shelf-sec" id="wishSec" hidden>
@@ -234,7 +239,6 @@
       </div>
       <h2 class="page-title" id="statsTitle">독서 통계</h2>
       <nav class="kidbar stat-kids" id="statKids" aria-label="통계 볼 자녀 고르기" hidden></nav>
-      <button type="button" class="stamp-strip" id="stampStripS" hidden><span class="ss-t">🏅 스탬프판</span><span class="ss-n" data-sh="ko"></span><span class="ss-n" data-sh="en"></span><span class="ss-go" aria-hidden="true">›</span></button>
       <details class="rk" id="kings" hidden><summary><div class="rk-h"><b>🏆 이번 달 독서왕</b><small id="kingsMon"></small><i aria-hidden="true">⌄</i></div><p class="rk-sum" id="kingsSum"></p></summary><div class="rk-band" id="kingsBand" role="radiogroup" aria-label="학년대"></div><ol id="kingsList"></ol><p class="rk-me" id="kingsMe"></p><p class="rk-foot">한글책+영어책 스탬프 · 매달 1일 새로 시작</p></details>
       <details class="rk arh" id="arHelp" hidden><summary><div class="rk-h"><b>🔎 이달의 AR 도우미</b><small id="arHelpMon"></small><i aria-hidden="true">⌄</i></div><p class="rk-sum" id="arHelpSum"></p></summary><ol id="arHelpList"></ol><p class="rk-foot">영어책 AR 지수를 찾아 적어 준 엄마들이에요 · 매달 1일 새로 시작</p></details>
       <div class="tiles" id="statTiles"></div>
@@ -295,11 +299,11 @@
     책 스캔
   </button>
   <nav class="tabbar" aria-label="메뉴">
-    <button type="button" data-go="home" aria-current="page"><span data-ico="home"></span>홈</button>
-    <button type="button" data-go="port"><span data-ico="calendar"></span>포트폴리오</button>
-    <button type="button" data-go="blog"><span data-ico="notebook"></span>블로그</button>
-    <button type="button" data-go="board"><span data-ico="message"></span>게시판</button>
-    <button type="button" data-go="stats"><span data-ico="chart-bar"></span>소식</button>
+    <button type="button" data-go="home" aria-current="page"><span class="tb-face" aria-hidden="true"><svg viewBox="8 3 94 100" width="29" height="31"><g fill="none" stroke="#1E2420" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="55" cy="60" r="38" fill="#2F5D3A" stroke="none"/><path d="M55 22 C52 10 62 4 66 12 C70 20 58 24 55 22"/><path d="M40 56 l0 4 M68 56 l0 4"/><path d="M38 74 Q55 90 72 74"/></g></svg></span>홈</button>
+    <button type="button" data-go="port"><span class="tb-face" aria-hidden="true"><svg viewBox="103 3 94 100" width="29" height="31"><g fill="none" stroke="#1E2420" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="150" cy="60" r="38" fill="#FFCC00" stroke="none"/><circle cx="137" cy="57" r="9"/><circle cx="163" cy="57" r="9"/><path d="M146 57 h8"/><path d="M140 78 Q150 86 160 78"/><path d="M128 26 c6-8 12 0 18-6 c6 6 12-2 18 6"/></g></svg></span>포트폴리오</button>
+    <button type="button" data-go="blog"><span class="tb-face" aria-hidden="true"><svg viewBox="8 108 94 100" width="29" height="31"><g fill="none" stroke="#1E2420" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="55" cy="165" r="38" fill="#6F9F97" stroke="none"/><path d="M42 160 l0 3 M66 158 q4 4 8 0"/><path d="M44 178 q11 8 22 0"/><path d="M30 140 c-8-6 -2-16 6-12 M80 140 c8-6 2-16 -6-12"/></g></svg></span>블로그</button>
+    <button type="button" data-go="shelf"><span class="tb-face" aria-hidden="true"><svg viewBox="198 3 94 100" width="29" height="31"><g fill="none" stroke="#1E2420" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="245" cy="60" r="38" fill="#F4A3A3" stroke="none"/><path d="M230 56 q4-5 8 0 M252 56 q4-5 8 0"/><path d="M232 72 Q245 92 258 72 Z" fill="#1E2420"/><path d="M262 20 l4 10 l10 2 l-8 6 l2 10 l-8-5 l-8 5 l2-10 l-8-6 l10-2 z" stroke-width="2.5"/></g></svg></span>내 책장</button>
+    <button type="button" data-go="stats"><span class="tb-face" aria-hidden="true"><svg viewBox="198 108 94 100" width="29" height="31"><g fill="none" stroke="#1E2420" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="245" cy="165" r="38" fill="#C89B3C" stroke="none"/><path d="M232 162 q4-4 8 0 M250 162 q4-4 8 0"/><path d="M236 176 q9 10 18 0"/><path d="M226 134 c4-10 14-10 12 0 c4-10 14-10 12 0 c4-10 14-10 12 0"/></g></svg></span>소식</button>
   </nav>
 
   <!-- 스캐너 -->
@@ -620,7 +624,7 @@
         <button type="button" class="lp-row" id="nslOpen" data-ver="1"><span class="lp-bd" aria-hidden="true"><svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#8A5A9E"/><text x="15" y="19.7" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="sans-serif">논</text></svg></span><span class="lp-tx"><b>논술학원 선정도서 <span class="new-pill lp-dot" hidden aria-label="새로 바뀜">N</span></b><small>학원별 · 여러 학원이 함께 고른 책</small></span><span class="lp-go" aria-hidden="true">›</span></button>
         <button type="button" class="lp-row" id="tbOpen"><span class="lp-bd" aria-hidden="true"><svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#2F7A45"/><text x="15" y="19.7" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="sans-serif">교</text></svg></span><span class="lp-tx"><b>교과서·교과연계</b><small>교과서에 실린 책 · 단원별 수업 연계 책</small></span><span class="lp-go" aria-hidden="true">›</span></button>
         <button type="button" class="lp-row" id="snuOpen"><span class="lp-bd" aria-hidden="true"><svg viewBox="0 0 30 20" width="32" height="21" aria-hidden="true"><rect width="30" height="20" rx="5" fill="#1F3A6E"/><text x="15" y="14.2" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff" font-family="sans-serif" letter-spacing=".3">SNU</text></svg></span><span class="lp-tx"><b>서울대 추천도서</b><small>서울대가 권하는 고전·교양 책</small></span><span class="lp-go" aria-hidden="true">›</span></button>
-        <button type="button" class="lp-row" id="ctCard" data-ver="1"><span class="lp-bd" aria-hidden="true"><svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#C9962A"/><text x="15" y="19.7" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="sans-serif">고</text></svg></span><span class="lp-tx"><b>고전 시간여행 <span class="new-pill lp-dot" hidden aria-label="새로 바뀜">N</span></b><small>시대로 읽는 세계문학 243권</small></span><span class="lp-go" aria-hidden="true">›</span></button>
+        <button type="button" class="lp-row" id="ctCard" data-ver="1" hidden><span class="lp-bd" aria-hidden="true"><svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#C9962A"/><text x="15" y="19.7" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="sans-serif">고</text></svg></span><span class="lp-tx"><b>고전 시간여행 <span class="new-pill lp-dot" hidden aria-label="새로 바뀜">N</span></b><small>시대로 읽는 세계문학 243권</small></span><span class="lp-go" aria-hidden="true">›</span></button>
         <button type="button" class="lp-row" id="usOpen"><span class="lp-bd" aria-hidden="true"><svg viewBox="0 0 20 20" width="30" height="30" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#2F3D7A"/><path d="M10 4.3l1.75 3.6 3.95.55-2.87 2.75.7 3.9L10 13.25 6.47 15.1l.7-3.9L4.3 8.45l3.95-.55z" fill="#fff"/></svg></span><span class="lp-tx"><b>미국 학교 추천</b><small>미국 학교에서 학년별로 권하는 책</small></span><span class="lp-go" aria-hidden="true">›</span></button>
         <button type="button" class="lp-row" id="osOpen" data-ver="1"><span class="lp-bd" aria-hidden="true"><svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#2C6B66"/><text x="15" y="18.6" text-anchor="middle" font-size="10" font-weight="800" fill="#fff" font-family="sans-serif">EN</text></svg></span><span class="lp-tx"><b>원서 주제별 목록 <span class="new-pill lp-dot" hidden aria-label="새로 바뀜">N</span></b><small>주제별 영어책 목록 · 해외 사이트</small></span><span class="lp-go" aria-hidden="true">›</span></button>
       </div>
@@ -1196,6 +1200,22 @@
   </dialog>
 
   <!-- v414: 별 다섯 개 인기책 순위 (더 보기) -->
+  <!-- v466: 고전 놀이터 -->
+  <dialog id="cpPage" class="page">
+    <div class="page-in">
+      <div class="page-top"><button type="button" class="x-btn" id="cpClose" aria-label="닫기">✕</button></div>
+      <h2 class="page-title">고전 놀이터</h2>
+      <div class="nw-tabs gb-tabs" id="cpTabs" role="tablist"><button type="button" data-cp="bingo" class="on" role="tab"><span>🎯 고전 빙고</span></button><button type="button" data-cp="ct" role="tab"><span>🕰 고전 시간여행 ›</span></button></div>
+      <div id="cpBingo"></div>
+      <div id="cpCt" hidden>
+        <div class="cp-ct">
+          <b>시대로 읽는 세계문학 243권</b>
+          <p>고대부터 현대까지, 그 시대에 쓰인 고전과 그 시대를 배경으로 한 책을 시대 순서대로 모았어요. 또래 역사소설·역사책도 함께 볼 수 있어요.</p>
+          <button type="button" class="btn lime" id="cpCtGo">고전 시간여행 열기 ›</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
   <dialog id="h5Dialog" class="page">
     <div class="page-in">
       <div class="page-top"><button type="button" class="x-btn" id="h5Close" aria-label="닫기">✕</button></div>
@@ -1856,7 +1876,7 @@
       <div class="tb" id="cnTeamBoard" hidden></div>
       <div class="cnb" id="cnBoard" hidden></div>
       <div id="cnNews" hidden></div>
-      <div class="nw-tabs gb-tabs" id="cnGbTabs" role="tablist" hidden><button type="button" data-gbtab="note" class="on"><span><svg class="gb-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 20l7 -7"/><path d="M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7"/><path d="M8 8h8"/><path d="M8 12h4"/></svg>글방쪽지</span></button><button type="button" data-gbtab="bingo"><span><svg class="gb-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M9.33 4v16" stroke-width="1.2"/><path d="M14.67 4v16" stroke-width="1.2"/><path d="M4 9.33h16" stroke-width="1.2"/><path d="M4 14.67h16" stroke-width="1.2"/><path d="M6.5 6.5l11 11" stroke-width="2.4"/></svg>고전 빙고</span></button><button type="button" data-gbtab="write"><span><svg class="gb-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10.5 -10.5a2.83 2.83 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></svg>아이 글</span></button></div>
+      <div class="nw-tabs gb-tabs" id="cnGbTabs" role="tablist" hidden><button type="button" data-gbtab="note" class="on"><span><svg class="gb-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 20l7 -7"/><path d="M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7"/><path d="M8 8h8"/><path d="M8 12h4"/></svg>글방쪽지</span></button><button type="button" hidden data-gbtab="bingo"><span><svg class="gb-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M9.33 4v16" stroke-width="1.2"/><path d="M14.67 4v16" stroke-width="1.2"/><path d="M4 9.33h16" stroke-width="1.2"/><path d="M4 14.67h16" stroke-width="1.2"/><path d="M6.5 6.5l11 11" stroke-width="2.4"/></svg>고전 빙고</span></button><button type="button" data-gbtab="write"><span><svg class="gb-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10.5 -10.5a2.83 2.83 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></svg>아이 글</span></button></div>
       <ul class="post-list pv-list" id="cnList"></ul>
       <div id="cnGb" hidden></div>
       <div id="cnGbW" class="gbw" hidden></div>
