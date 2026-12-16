@@ -10299,7 +10299,7 @@ const SCREEN_NM = { home: "홈", port: "포트폴리오", blog: "블로그", she
 async function paintAdmFlow(open = false) {
   const box = $("admFlow");
   try {
-    const f = await sync.adminFlow(admFlowDay);
+    const [f, jh] = await Promise.all([sync.adminFlow(admFlowDay), sync.adminJamHomes().catch(() => [])]);
     const nl = (a, fn, max = 12) => a.length ? `<ol class="aw-l">${a.slice(0, max).map((x) => `<li>${esc(x.nick)} <small>${fn(x)}</small></li>`).join("")}</ol>${a.length > max ? `<p class="muted fl-more">외 ${a.length - max}명</p>` : ""}` : `<p class="muted fl-none">없어요</p>`;
     const sec = (t, n, body) => `<p class="aw-h">${t}${n != null ? ` <small>${n}</small>` : ""}</p>${body}`;
     const d = new Date(f.day + "T00:00:00"), today = localDay() === f.day;
@@ -10320,6 +10320,7 @@ async function paintAdmFlow(open = false) {
       ${scr.length ? sec("📱 많이 누른 메뉴", null, `<ol class="aw-l">${scr.map(([k, n]) => `<li>${esc(SCREEN_NM[k] || k)} <small>${n}번</small></li>`).join("")}</ol>`) : ""}
       ${f.books.length ? sec("📚 여러 집이 기록한 책", null, `<ol class="aw-l">${f.books.map((x) => `<li>${esc(x.t)} <small>${x.n}집</small></li>`).join("")}</ol>`) : ""}
       ${f.blogs.length ? sec("📝 많이 본 블로그 글", null, `<ol class="aw-l">${f.blogs.map((x) => `<li>${esc(x.t || "(제목 없음)")} <small>${esc(x.nick || "")} · ${x.n}명</small></li>`).join("")}</ol>`) : ""}
+      ${sec("🗂️ 잠수네 기록 가져온 집", `${jh.length}집 · ${jh.reduce((a, x) => a + x.n, 0).toLocaleString()}권`, nl(jh, (x) => `${x.n.toLocaleString()}권 · 아이 ${x.kids}명${x.from ? ` · ${String(x.from).slice(2, 7).replace("-", ".")}~${String(x.to).slice(2, 7).replace("-", ".")}` : ""}`, 30))}
       <p class="muted fl-note">들어온 집 · 머문 시간 · 구경만 한 집 · 메뉴는 12/17부터 쌓여요. 머문 시간은 앱 화면이 켜져 있던 시간이에요.</p>
     </details>`;
   } catch { box.hidden = true; }
