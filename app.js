@@ -5557,7 +5557,7 @@ async function openPost(id) {
   $("pComments").innerHTML = ""; $("pActions").innerHTML = ""; $("pRx").hidden = true; $("pBoard").textContent = "";
   try {
     const p = await sync.getPost(id);
-    if (!p) { $("postView").close(); toast("지워진 글이에요"); renderBoard(true); return; }
+    if (!p) { $("postView").close(); toast("지워진 글이에요"); renderBoard(true); dropCornerPost(id); return; }
     postNow = p;
     paintPost();
     if (!viewed.has(id)) {
@@ -5577,7 +5577,7 @@ function paintPost() {
   paintMeta();
   $("pTopic").innerHTML = p.topic?.title ? topicCardHtml(p.topic) : "";
   fillTopicImgs($("pTopic"));
-  $("pBody").innerHTML = richHtml(p.body, p.photos || [], "ph-row inl", "rt-p", p.topic?.books || [], p.topic?.folio || []); // 사진·책 카드는 글 사이에 (예전 글 사진은 맨 아래)
+  $("pBody").innerHTML = richHtml(p.body, p.photos || [], "ph-row inl", "rt-p", p.topic?.books || [], foFix(p.topic?.folio)); // 사진·책 카드는 글 사이에 (예전 글 사진은 맨 아래)
   fillPhotoRows($("pBody"));
   $("pFiles").innerHTML = (p.topic?.files || []).map((f, i) => `<li><button type="button" class="file-dl" data-i="${i}">${ico("download")}<b>${esc(f.name)}</b><small>${fmtSize(f.size)}</small></button></li>`).join("");
   $("pRx").hidden = false;
@@ -5636,7 +5636,7 @@ $("pActions").addEventListener("click", async (e) => {
   if (b.dataset.a === "edit") { $("postView").close(); openWrite(p); return; }
   if (b.dataset.a === "del") {
     if (!confirm("이 글을 지울까요? 댓글도 함께 지워져요. 되돌릴 수 없어요.")) return;
-    try { await sync.deletePost(p); $("postView").close(); toast("글을 지웠어요"); renderBoard(true); }
+    try { await sync.deletePost(p); $("postView").close(); toast("글을 지웠어요"); renderBoard(true); if (p.topic?.corner) dropCornerPost(p.id); }
     catch { toast("지우지 못했어요. 인터넷 연결을 확인해 주세요"); }
     return;
   }
@@ -5778,7 +5778,7 @@ $("peTeamFo").addEventListener("click", () => { // v423: 팀방 진행글 — �
   if (!kids.some((k) => k.id === fo.kid)) fo.kid = activeKid || kids[0].id;
   fo.range = wTeam?.day && wTeam.day < localDay() ? "custom" : "today";
   if (fo.range === "custom") { $("foFrom").value = wTeam.day; $("foTo").value = wTeam.day; }
-  foPaint(); $("folioDialog").showModal();
+  foPaint(); $("folioDialog").showModal(); foEst();
 });
 $("peClose").addEventListener("click", () => {
   if (!writing && !wTeam && pdSave()) toast("쓰던 글은 임시저장했어요. 다음에 글쓰기를 열면 이어 쓸 수 있어요", 3000); // v370: 버리지 않고 임시저장
@@ -7266,7 +7266,7 @@ function paintBlogPost() {
     });
     if (ph.length > 1) { tr.tabIndex = 0; tr.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") { e.preventDefault(); go(cur() - 1); } else if (e.key === "ArrowRight") { e.preventDefault(); go(cur() + 1); } }); }
   } else {
-    $("bvBody").innerHTML = richHtml(b.body, ph, "ph-row inl", "rt-p", [], b.topic?.folio || []);
+    $("bvBody").innerHTML = richHtml(b.body, ph, "ph-row inl", "rt-p", [], foFix(b.topic?.folio));
     fillPhotoRows($("bvBody"));
   }
   $("bvPhotos").innerHTML = docsHtml(b.topic?.files);
@@ -7610,7 +7610,7 @@ $("portMb").addEventListener("click", () => {
   if (!$("mbFrom").value) { const t = localDay(); $("mbFrom").value = t.slice(0, 8) + "01"; $("mbTo").value = t; }
   mbPaint();
   if (!mb.on.size) mb.groups.forEach((g) => mb.on.add(g.key)), mbPaint(); // 처음엔 다 골라 둠
-  $("mbDialog").showModal();
+  $("mbDialog").showModal(); foEst();
 });
 $("mbKids").addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b) { mb.kid = b.dataset.k; mbPaint(); } });
 $("mbRange").addEventListener("click", (e) => { const b = e.target.closest("[data-r]"); if (b) { mb.range = b.dataset.r; mbPaint(); } });
@@ -7628,7 +7628,7 @@ $("mbGo").addEventListener("click", async () => {
     const sum = picks.map((g) => `<tr><th>${esc(g.name)}</th><td>${g.memo ? `${g.n}개` : esc(g.folio?.s || "")}</td></tr>`).join("");
     const body = `<table class="sum">${sum}</table>` + picks.map((g) => {
       if (g.memo) return `<h3>${esc(g.name)} <small>${g.n}개</small></h3><ul>${g.memo.map((j) => `<li class="it"><span class="d">${wd(j.day)}</span>${j.what ? esc(j.what) : ""}${(j.text || "").trim() ? `<div class="memo">${esc(j.text.trim())}</div>` : ""}${phGrid(j.photos, ph)}</li>`).join("")}</ul>`;
-      return `<h3>${esc(g.name)} <small>${esc(g.folio?.s || "")}</small></h3><ul>${(g.rows || []).map((x) => `<li class="it"><div style="display:flex"><span class="d" style="flex:none">${wd(x.day)}</span>${mbCov(x.it.c)}<span style="flex:1;min-width:0">${esc(x.it.t)}${x.it.l ? ` <small style="color:#3E7CB1">${esc(x.it.l)}</small>` : ""}${x.it.m ? ` <small style="color:#7C7F8A">${esc(x.it.m)}</small>` : ""}${x.it.a ? `<div class="bk" style="color:#7C7F8A">${esc(x.it.a)}</div>` : ""}</span></div>${mbMemo(x, d0, d1, ph)}</li>`).join("")}</ul>`;
+      return `<h3>${esc(g.name)} <small>${esc(g.folio?.s || "")}</small></h3><ul>${(g.rows || []).map((x) => `<li class="it"><div style="display:flex"><span class="d" style="flex:none">${wd(x.day)}</span>${mbCov(x.it.c)}<span style="flex:1;min-width:0">${esc(x.it.t)}${x.it.l ? ` <small style="color:#3E7CB1">${esc(x.it.l)}${x.it.e ? " 추정" : ""}</small>` : ""}${x.it.b ? ` <small style="color:#B8860B;font-weight:800">B 교과연계</small>` : ""}${x.it.m ? ` <small style="color:#7C7F8A">${esc(x.it.m)}</small>` : ""}${x.it.a ? `<div class="bk" style="color:#7C7F8A">${esc(x.it.a)}</div>` : ""}</span></div>${mbMemo(x, d0, d1, ph)}</li>`).join("")}</ul>`;
     }).join("");
     const title = `${kid ? `${kid.nick} · ` : ""}${label} 모아보기`;
     $("mbDialog").close();
@@ -7653,13 +7653,29 @@ function foDays(range = fo.range, ca = $("foFrom").value, cb = $("foTo").value) 
   return [localDay(new Date(y, m, 1)), localDay(new Date(y, m + 1, 0)), `${y}년 ${m + 1}월`];
 }
 // 책 제목 앞에 붙일 우리 앱 수준 표시 (초저~고등, 없으면 영어책은 렉사일)
-function foLevel(r) {
+// v475: 렉사일만 있는 영어책도 AR 학년으로 바꿔요 (꽉 찬 칸)
+const lexAr = (L) => (L < 0 ? "AR0" : L < 300 ? "AR1" : L < 550 ? "AR2" : L < 700 ? "AR3" : L < 800 ? "AR4" : L < 900 ? "AR5" : "AR6");
+// v475: 예전에 붙인 포트폴리오도 보여 줄 때 교과연계 B · 렉사일→AR · 책 목록 AR 점수를 채워요 (저장된 글은 그대로)
+function foFix(fs) {
+  if (!Array.isArray(fs) || !fs.length) return fs || [];
+  return fs.map((f) => (!Array.isArray(f?.i) ? f : { ...f, i: f.i.map((x) => {
+    const y = { ...x };
+    if (!y.b) { try { if (kbB(y.n || "", y.t || "")) y.b = 1; } catch { /* 목록 아직 */ } }
+    const lm = /^(BR|HL|AD|GN)?(-?\d+)L$/.exec(String(y.l || ""));
+    if (lm) y.l = lexAr(lm[1] === "BR" ? -1 : Number(lm[2]));
+    else if (!y.l && y.t && !isKoTitle(y.t)) {
+      try { const [l, e] = foLevel({ title: y.t, authors: y.a || "", isbn: y.n || "", publisher: "", shelf: "en" }); if (l && !e) y.l = l; } catch { /* 없음 */ }
+    }
+    return y;
+  }) }));
+}
+function foLevel(r) { // → [단계 글씨, 어림인지]
   let s = ""; try { s = midLabel(r.title, r.authors, r.publisher) || ""; } catch { /* 목록을 아직 못 읽음 */ }
-  if (s.includes(" 수준")) return s.split(" 수준")[0];
+  if (s.includes(" 수준")) return [s.split(" 수준")[0], false];
   if (!isKoTitle(r.title)) { // v472: 영어책은 짧게 「AR2」 (AR 점수 앞자리 · 없으면 잠수네 기록으로 어림)
-    try { const x = recLevel(r); if (x.sh === "en" && x.g) return "AR" + (x.g === "K" ? "0" : x.g.replace("학년", "")); } catch { /* 없음 */ }
-    try { const i = usHit(r.isbn, r.title, r.authors); if (i >= 0 && usLexTxt(i)) return usLexTxt(i); } catch { /* 없음 */ } }
-  return "";
+    try { const x = recLevel(r); if (x.sh === "en" && x.g) return ["AR" + (x.g === "K" ? "0" : x.g.replace(/학년\+?/, "")), !!x.est]; } catch { /* 없음 */ }
+    try { const i = usHit(r.isbn, r.title, r.authors); const m = i >= 0 && /^(?:HL|AD|GN|BR)?(-?\d+)L?$/.exec(US_LEX[i] || ""); if (m) return [lexAr(/^BR/.test(US_LEX[i]) ? -1 : Number(m[1])), false]; } catch { /* 없음 */ } }
+  return ["", false];
 }
 // 그 아이의 그 기간 기록을 카테고리마다 한 묶음으로 (비공개 메모는 뺌)
 function foGather(kid, d0, d1) {
@@ -7684,8 +7700,9 @@ function foGather(kid, d0, d1) {
       for (const s of ss) day(s.day).etc += s.minutes || 0;
       const key = norm(r.title); if ((r.isbn && seen.has(r.isbn)) || seen.has(key)) continue;
       if (r.isbn) seen.add(r.isbn); seen.add(key);
-      const lv = foLevel(r);
-      items.push({ day: ss.reduce((a, s) => (s.day < a ? s.day : a), ss[0].day), it: { t: String(r.title || "").slice(0, 200), ...(r.cover ? { c: r.cover } : {}), ...(lv ? { l: lv } : {}), ...(r.isbn ? { n: r.isbn } : {}), ...(r.authors ? { a: String(r.authors).slice(0, 80) } : {}) } });
+      const [lv, le] = foLevel(r); // v475: 어림 단계는 점선
+      let bk = false; try { bk = kbB(r.isbn, r.title); } catch { /* 목록 아직 */ } // v475: 교과서·교과연계 도서는 B 표시
+      items.push({ day: ss.reduce((a, s) => (s.day < a ? s.day : a), ss[0].day), it: { t: String(r.title || "").slice(0, 200), ...(r.cover ? { c: r.cover } : {}), ...(lv ? { l: lv } : {}), ...(le ? { e: 1 } : {}), ...(bk ? { b: 1 } : {}), ...(r.isbn ? { n: r.isbn } : {}), ...(r.authors ? { a: String(r.authors).slice(0, 80) } : {}) } });
     }
     const byWhat = new Map();
     for (const j of js) {
@@ -7708,6 +7725,8 @@ function foGather(kid, d0, d1) {
   }
   return out;
 }
+// v475: 포트폴리오에 영어책 단계(AR2) — 잠수네 기록으로 어림한 단계도 쓰려고, 창을 열 때 한 번 물어 두고 다시 그려요
+function foEst() { loadLvEst(allRecords.filter((r) => !isFo(r))).then(() => { if ($("folioDialog").open) foPaint(); if ($("mbDialog").open) mbPaint(); if ($("blogEdit").open) foSide(); }).catch(() => {}); }
 function foPaint() {
   $("foKidRow").hidden = kids.length < 2;
   $("foKids").innerHTML = kids.map((k) => `<button type="button" class="${k.id === fo.kid ? "on" : ""}" data-k="${esc(k.id)}">${esc(k.nick)}</button>`).join("");
@@ -7731,7 +7750,7 @@ $("beFolioBtn").addEventListener("click", () => {
   if (!kids.some((k) => k.id === fo.kid)) fo.kid = activeKid || kids[0].id;
   fo.on = new Set(); // 처음엔 아무것도 고르지 않은 채로
   if (!$("foFrom").value) { const t = localDay(); $("foFrom").value = t.slice(0, 8) + "01"; $("foTo").value = t; }
-  foPaint(); $("folioDialog").showModal();
+  foPaint(); $("folioDialog").showModal(); foEst();
 });
 $("foKids").addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b) { fo.kid = b.dataset.k; foPaint(); } });
 $("foRange").addEventListener("click", (e) => { const b = e.target.closest("[data-r]"); if (b) { fo.range = b.dataset.r; foPaint(); } });
@@ -9184,6 +9203,12 @@ function cnRow(p, no, attr, isNew, who) {
   const t = Date.parse(p.created_at), d = new Date(t);
   return `<button type="button" class="cn-row" ${attr}><span class="cn-no">${no}</span><span class="cn-tx"><span class="cn-t">${nwSchTag(p)}${esc(p.title)}${isNew ? `<i class="cn-new">NEW</i>` : ""}</span>`
     + `<span class="cn-m">${esc(who || p.nick)} · ${t > Date.now() ? "예약" : `${d.getMonth() + 1}/${d.getDate()}`}${p.nComments ? ` · <b>💬 ${p.nComments}</b>` : ""}</span></span></button>`;
+}
+// v475: 코너·팀방 글을 지웠거나(다른 기기 포함) 이미 없는 글이면, 열려 있는 코너 화면을 다시 불러와요 (대문글이 남아 보이던 것)
+function dropCornerPost(id) {
+  const had = (tm.posts || []).some((x) => x.id === id);
+  if (tm.posts) tm.posts = tm.posts.filter((x) => x.id !== id);
+  if ((had || $("cornerPage").open) && cnNow) openCorner(cnNow);
 }
 async function openCorner(cn) {
   const head = sync.amAdmin() || sync.myCorners().includes(cn);

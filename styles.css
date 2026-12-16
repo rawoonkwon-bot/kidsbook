@@ -1711,6 +1711,7 @@ i.lk .ico { width: 13px; height: 13px; }
 .fo-ls ul { list-style: none; margin: 6px 0 0; padding: 0; line-height: 1.7; }
 .fo-ls li small { color: var(--muted); margin-left: 6px; }
 .fo-lv { display: inline-block; font-size: 11px; font-weight: 700; background: #FBEFC4; color: #7A5A00; border-radius: 6px; padding: 0 6px; margin-right: 6px; line-height: 1.6; }
+.fo-lv.fo-e { background: transparent; border: 1.5px dashed #D9B44A; padding: 0 5px; line-height: 1.45; }
 .rt-fo { position: relative; display: block; margin: 6px 0; -webkit-user-select: none; user-select: none; }
 .rt-fo .fo { margin: 0; padding-right: 44px; }
 .fo-lab { text-align: left; margin: 0 0 6px; }
@@ -5065,3 +5066,5 @@ ul.fo-ls li small { color: var(--muted); margin-left: 6px; }
 @media (min-width: 1000px) { #postEdit .page-in { max-width: 960px; } #postEdit .rt { min-height: 46vh; } }
 /* v474: 블로그 아이 진행글 카테고리에서는 「글감」 단추 숨김 (포트폴리오 책과 두 번 나오지 않게 · 전에 붙인 글감은 그대로 보임) */
 #blogEdit.jin #beTopicBtn { display: none; }
+/* v475: 포트폴리오 목록 — 교과서·교과연계 도서 B 표시 */
+.fo-b { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-left: 4px; border-radius: 50%; background: #FFCC00; color: #fff; font: 900 9.5px/1 Arial, sans-serif; vertical-align: 1px; }

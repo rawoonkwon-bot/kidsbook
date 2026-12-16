@@ -12,7 +12,7 @@ export const folioHtml = (f, g = 0) => {
   const its = Array.isArray(f?.i) ? f.i : [], cv = its.some((x) => x.c);
   // v472: 표지 줄 따로 없이 목록 줄마다 작은 표지 · 「목록」 글씨 없이 바로 보여요
   return `<section class="fo" data-fg="${g}"><p class="fo-h"><b>${esc(f?.n || "")}</b>${f?.s ? `<span>${esc(f.s)}</span>` : ""}</p>`
-    + (its.length ? `<ul class="fo-ls">${its.map((x, k) => `<li>${x.c ? `<button type="button" class="fo-t" data-fi="${k}" title="${esc(x.t)}"><img src="${esc(x.c)}" alt="" loading="lazy"></button>` : cv ? `<span class="fo-t0"></span>` : ""}<span class="fo-li">${x.l ? `<span class="fo-lv">${esc(x.l)}</span>` : ""}${esc(x.t)}${x.m ? `<small>${esc(x.m)}</small>` : ""}</span></li>`).join("")}</ul>` : "")
+    + (its.length ? `<ul class="fo-ls">${its.map((x, k) => `<li>${x.c ? `<button type="button" class="fo-t" data-fi="${k}" title="${esc(x.t)}"><img src="${esc(x.c)}" alt="" loading="lazy"></button>` : cv ? `<span class="fo-t0"></span>` : ""}<span class="fo-li">${x.l ? `<span class="fo-lv${x.e ? " fo-e" : ""}"${x.e ? ` title="기록으로 어림한 단계"` : ""}>${esc(x.l)}</span>` : ""}${esc(x.t)}${x.b ? `<span class="fo-b" title="교과서·교과연계 도서" aria-label="교과서·교과연계 도서">B</span>` : ""}${x.m ? `<small>${esc(x.m)}</small>` : ""}</span></li>`).join("")}</ul>` : "")
     + `</section>`;
 };
 export const bookCardHtml = (b, i, tag = "button") => `<${tag}${tag === "button" ? ' type="button"' : ""} class="bk-card" data-bk="${i}">${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy">` : `<span class="noimg"></span>`}<span><b>${esc(b.title)}</b>${b.by || b.pub ? `<small>${esc([b.by, b.pub].filter(Boolean).join(" · "))}</small>` : ""}</span></${tag}>`;
