@@ -3129,10 +3129,12 @@ function arPull(isbns, cb) {
 }
 // v476: 포트폴리오 달력의 그날 기록에도 영어책 단계(AR2 · 잠수네 어림은 점선)
 let dayLvAsked = false; const dayLvSeen = new Set(), dayLvQ = [];
+// v487: 다른 집 포트폴리오(그날 기록)도 단계 답이 오면 다시 그려요 (전에는 내 달력만 다시 그려서 한글책 단계가 안 보였어요)
+function lvMomRepaint() { try { const root = $("momBlog"); if (momNow?.tab === "pf" && root?.isConnected && !root.closest("[hidden]")) paintBlog(root, momNow); } catch { /* 없음 */ } }
 function dayLv(r) {
   // v481: 한글책도 (잠수네 기록 → 우리 DB → 물꼬방)
   // v482: 그날 보이는 책만 바로 물어봐요 (전체를 한 번에 물으면 다른 물음과 겹쳐 빠지던 것)
-  if (!dayLvSeen.has(r.id)) { dayLvSeen.add(r.id); dayLvQ.push(r); if (dayLvQ.length === 1) setTimeout(() => { const q = dayLvQ.splice(0); loadLvEst(q).then(() => { try { renderDayInline(); } catch { /* 달력 아님 */ } }).catch(() => {}); }, 0); }
+  if (!dayLvSeen.has(r.id)) { dayLvSeen.add(r.id); dayLvQ.push(r); if (dayLvQ.length === 1) setTimeout(() => { const q = dayLvQ.splice(0); loadLvEst(q).then(() => { try { renderDayInline(); } catch { /* 달력 아님 */ } lvMomRepaint(); }).catch(() => {}); }, 0); }
   if (!dayLvAsked) { dayLvAsked = true;
     arPull(allRecords.filter((x) => !isFo(x) && !arNum(x.ar) && !isKoTitle(x.title)).map((x) => x.isbn), () => renderDayInline()); } // v477
   if (r.isbn && !arNum(r.ar)) arPull([r.isbn]); // v477: 다른 집 기록도 다음에 볼 때 보이게
@@ -3734,7 +3736,7 @@ async function loadLvEst(recs) { // 진짜 값 없는 책만, 처음 한 번 서
     for (const k of en) if (!a?.done?.has(k)) lvAsked.delete("en" + k); for (const k of ko) if (!b?.done?.has(k)) lvAsked.delete("ko" + k);
   } catch { /* 못 찾아도 진짜 값으로만 보여요 */ }
   if (!small) lvBusy = false; done(); paintJk(true);
-  if (estGot) { try { if (!$("dayInline").closest("[hidden]")) renderDayInline(); } catch { /* 달력 아님 */ } } // v483: 큰 물음이 끝나도 그날 기록을 다시 그려요
+  if (estGot) { try { if (!$("dayInline").closest("[hidden]")) renderDayInline(); } catch { /* 달력 아님 */ } } if (estGot) lvMomRepaint(); // v483: 큰 물음이 끝나도 그날 기록을 다시 그려요
 }
 let jkMetric = "n", jkPer = "m"; // 단계별 기록: n 권수 · p 쪽수 / m 달별 · y 연도별
 $("jkTable")?.addEventListener("click", (e) => {
