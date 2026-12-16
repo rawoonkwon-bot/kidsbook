@@ -4841,3 +4841,118 @@ body.peek #qrOpen { display: none; }
   .tab[data-tab="stats"] .wk-tabs button { padding: 6px 0; font-size: 13px; }
   .tab[data-tab="stats"] > #statsTitle { margin-top: 4px; }
 }
+/* v469: 컴퓨터 소식 — 수학 공부 시간 작게 + 옆에 1년 기록표 */
+#mathYt:empty { display: none; }
+@media (min-width: 900px) {
+  #mathWrap { margin-top: 22px; }
+  #mathWrap > .sec-title.big { font-size: 19px; margin-bottom: 8px; }
+  .math-row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; align-items: start; }
+  .math-row:has(#mathYt:empty) { grid-template-columns: 1fr; }
+  .math-l { background: var(--card); box-shadow: var(--raise-s); border-radius: 16px; padding: 12px 14px 10px; min-width: 0; }
+  .math-l .tchips3 { gap: 6px; margin: 0 0 10px; }
+  .math-l .tchips3 > div { padding: 8px 10px; box-shadow: none; background: #F3F1EA; border-radius: 12px; }
+  .math-l .tchips3 b { font-size: 15px; }
+  .math-l .tchips3 em, .math-l .tchips3 small { font-size: 11px; }
+  .math-l .vbars { height: 130px; }
+  .math-l .tinfo { margin: 6px 0 0; font-size: 12px; }
+  #mathYt .yrt { margin: 0; }
+  #mathYt .yrt > summary { display: none; }
+  #mathYt .yrt-body { background: var(--card); box-shadow: var(--raise-s); border-radius: 16px; padding: 10px 12px; margin: 0; }
+  #mathYt .yrt table { font-size: 12px; }
+  #mathYt .yrt th, #mathYt .yrt td { padding: 6px 3px; }
+}
+/* v469: 달마다 읽은 쪽수 — 한글책 · 영어책 막대 두 개 */
+.vbar.vb2 .vb2-in { display: flex; gap: 3px; align-items: flex-end; justify-content: center; width: 100%; height: 100%; }
+.vbar.vb2 .vb2-c { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; flex: 1; max-width: 22px; gap: 2px; }
+.vbar.vb2 .vb2-c i { width: 100%; max-width: none; }
+.vbar.vb2 .vb2-c b { font-size: 10px; white-space: nowrap; }
+.vb-lg { display: inline-flex; gap: 8px; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--muted); vertical-align: middle; }
+.vb-lg span { display: inline-flex; align-items: center; gap: 3px; }
+.vb-lg i { width: 9px; height: 9px; border-radius: 2px; }
+/* v469: 소식 — 1년 기록표 (휴대폰은 수학 공부 시간 아래, 통계 아래) */
+#statYt:empty { display: none; }
+#statYt, #mathYt { margin-top: 14px; }
+#statYt .yrt, #mathYt .yrt { margin: 0; }
+#statYt .yrt > summary, #mathYt .yrt > summary { display: none; }
+#statYt .yrt-body, #mathYt .yrt-body { background: var(--card); box-shadow: var(--raise-s); border-radius: 16px; padding: 10px 12px; margin: 0; }
+@media (min-width: 900px) {
+  #mathYt { margin-top: 0; }
+  /* 달별 기록표를 뺐으니 통계 박스는 한 줄 4칸, 단계별이 보이면 3칸 + 단계별 넓게 */
+  .st-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .st-grid:has(#jkBox:not([hidden])) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .st-grid:has(#jkBox:not([hidden])) > #jkBox { order: 4; grid-column: span 2; }
+  .st-grid:has(#jkBox:not([hidden])) > .st-box:nth-child(5) { order: 5; }
+}
+@media (min-width: 900px) {
+  .st-box .jk-t th, .st-box .jk-t td { padding: 5px 6px; }
+  .st-box .jk-t td b { display: inline; margin-right: 4px; }
+  .st-box .jk-t td small { display: inline; }
+}
+/* v469: 잠수네 단계별 — 휴대폰도 줄 간격 좁게, 권수·쪽수 한 줄 */
+.jk-t th, .jk-t td { padding: 5px 4px; }
+.jk-t td b { display: inline; font-size: 13px; margin-right: 3px; }
+.jk-t td small { display: inline; font-size: 10.5px; }
+/* v469: 단계별 기록 — 영어책·한글책 묶음, 추정 표시 */
+.jk-t tr.jk-grp th { text-align: left; background: #EEF3EA; color: var(--forest, #2F5D3A); font-size: 12px; font-weight: 800; padding: 5px 8px; }
+.jk-t tbody th { font-size: 12.5px; }
+.jk-t tr.jk-unk th, .jk-t tr.jk-unk td { color: var(--muted); }
+.jk-t td.est b, .jk-t td.est small { opacity: .45; }
+.jk-t td.est-some b::after { content: "·"; color: #C9962A; margin-left: 1px; }
+.jk-t .jk-e { display: block; font-style: normal; font-size: 10px; color: #B07D1A; line-height: 1.2; }
+/* v469: 단계별 기록 — 달마다 가장 많이 읽은 단계 계단 */
+.jst-wrap { display: grid; gap: 14px; }
+@media (min-width: 900px) { .jst-wrap { grid-template-columns: 1fr 1fr; gap: 18px; } }
+.jst-h { display: flex; align-items: baseline; gap: 6px; margin: 0 0 6px; }
+.jst-h b { font-size: 14px; color: var(--c); }
+.jst-h small { font-size: 11px; color: var(--muted); }
+.jst-g { position: relative; display: grid; gap: 3px; }
+.jst-row { display: grid; grid-template-columns: 34px repeat(var(--n), minmax(0, 1fr)); gap: 3px; align-items: center; }
+.jst-row > b { font-size: 11px; color: var(--muted); font-weight: 700; text-align: right; padding-right: 4px; white-space: nowrap; }
+.jst-row > i { height: 22px; border-radius: 5px; background: #F1EEE6; font-style: normal; font-size: 10.5px; font-weight: 800; color: #fff; display: flex; align-items: center; justify-content: center; line-height: 1; padding: 0; text-shadow: 0 0 2px rgba(0,0,0,.25); }
+.jst-row > i.on { background: color-mix(in srgb, var(--c) calc(var(--a) * 100%), #F1EEE6); }
+.jst-row > i.top { background: var(--c); position: relative; z-index: 2; }
+.jst-row > i.est { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.45) 0 3px, transparent 3px 6px); }
+.jst-ln { position: absolute; left: 37px; right: 0; top: 0; bottom: 0; width: calc(100% - 37px); height: 100%; pointer-events: none; z-index: 1; overflow: visible; }
+.jst-ln path { fill: none; stroke: #1E2420; stroke-opacity: .55; stroke-width: 1.6; stroke-dasharray: 3 3; }
+.jst-m { display: grid; grid-template-columns: 34px repeat(var(--n), minmax(0, 1fr)); gap: 3px; margin-top: 3px; }
+.jst-m > b { font-size: 10px; color: var(--muted); text-align: right; padding-right: 4px; }
+.jst-m span.av { font-size: 10.5px; font-weight: 800; color: #1E2420; }
+.jst-m span { font-size: 10px; color: var(--muted); text-align: center; }
+.jst-u { font-size: 11px; color: var(--muted); margin: 4px 0 0; }
+.jst-segs { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; }
+.jst-seg { width: 160px; margin: 0; }
+/* v469: 1년 기록표 — 평균시간(하루) · 총시간 두 줄 */
+.yrt tr.yt-avg td { color: var(--forest); font-weight: 800; background: #EEF3EA; }
+.yrt tr.yt-avg td small { margin-left: 3px; font-size: 10px; font-weight: 600; color: var(--muted); }
+.yrt table.y12 tr.yt-avg td small { display: none; }
+.yrt table.y12 tr.yt-tot td { font-size: 10.5px; letter-spacing: -.3px; padding-left: 1px; padding-right: 2px; }
+.yrt table.y12 tr.yt-tot td:first-child { font-size: 12px; letter-spacing: 0; }
+.yrt-m { display: inline-flex; gap: 2px; background: #EFEDE6; border-radius: 999px; padding: 3px; margin: 0 0 8px; }
+.yrt-m button { border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 700; color: #6B726C; padding: 4px 12px; border-radius: 999px; cursor: pointer; }
+.yrt-m button[aria-checked="true"] { background: #fff; color: var(--forest-d, #234A2E); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+/* v470: 통계 숫자 4칸 한 줄 · 납작하게 (휴대폰 · 컴퓨터 같이) */
+.tab[data-tab="stats"] .tiles .tile { box-shadow: var(--raise-s); }
+@media (min-width: 900px) {
+  .tab[data-tab="stats"] .tiles { gap: 10px; }
+  .tab[data-tab="stats"] .tiles .tile { padding: 9px 14px 8px; border-radius: 14px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .tab[data-tab="stats"] .tiles .tile > small { font-size: 12px; }
+  .tab[data-tab="stats"] .tiles .tile b { font-size: 19px; }
+  .tab[data-tab="stats"] .tiles .tile b em { font-size: 11px; }
+  .tab[data-tab="stats"] .tiles .tile .tile-sub { flex-basis: 100%; margin-top: -2px; }
+}
+@media (max-width: 899px) {
+  .tab[data-tab="stats"] .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .tab[data-tab="stats"] .tiles .tile { padding: 8px 8px 7px; border-radius: 12px; min-width: 0; }
+  .tab[data-tab="stats"] .tiles .tile > small { font-size: 10.5px; white-space: nowrap; }
+  .tab[data-tab="stats"] .tiles .tile b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; letter-spacing: -.3px; }
+  .tab[data-tab="stats"] .tiles .tile b em { font-size: 10px; margin-left: 1px; }
+  .tab[data-tab="stats"] .tiles .tile .tile-sub { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+}
+.jst-row > i.on { color: #3D3A33; text-shadow: none; }
+.jst-row > i.on.dk { color: #fff; text-shadow: 0 0 2px rgba(0,0,0,.25); }
+.jst-ln path { stroke: #C0392B; stroke-opacity: .85; stroke-width: 2.2; stroke-dasharray: none; }
+.jst-m { align-items: center; line-height: 1.2; margin-top: 2px; }
+.jst-m span, .jst-m > b { line-height: 1.2; padding-top: 0; padding-bottom: 0; }
+.jst-m + .jst-m { margin-top: 1px; }
+.jst-m span .av { font-style: normal; font-size: 10.5px; font-weight: 800; color: #B03A2E; }
+.jst-m > b { align-self: start; }

@@ -599,6 +599,21 @@ export async function bookEst(kind, keys) { // kind "ko" → "초중" 같은 글
     return v;
   } catch { return null; }
 }
+// v469: 단계별 기록 — 여러 책의 추정 단계를 한 번에 (200개씩 나눠 물어봐요). en → J 단계 숫자, ko → 유아~고등
+export async function bookEstMany(kind, keys) {
+  const out = new Map(); keys = [...new Set((keys || []).filter((k) => k && k.length >= 2))];
+  try {
+    const c = await client();
+    for (let i = 0; i < keys.length; i += 200) {
+      const part = keys.slice(i, i + 200);
+      const q = kind === "ko" ? c.from("book_kolv").select("k,lv").in("k", part) : c.from("book_jlv").select("k,jk").in("k", part);
+      const { data, error } = await withTimeout(q, 6000);
+      if (error) break;
+      for (const r of data || []) out.set(r.k, kind === "ko" ? r.lv : r.jk);
+    }
+  } catch { /* 조용히 */ }
+  return out;
+}
 export async function bookIntro(title) {
   const t = (title || "").trim();
   if (!t) return null;

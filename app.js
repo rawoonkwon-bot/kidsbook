@@ -602,6 +602,7 @@ function go(tab) {
   $("kidBar").classList.toggle("off", tab !== "shelf" && tab !== "port"); // 자녀 고르기는 내 책장·포트폴리오에서만 (v466)
   placeKidBar(tab); // v302: 홈에서는 동그라미 4개 위(내 기록 바로 위), 포트폴리오에서는 맨 위
   if (tab === "stats") { renderStats(); renderBrowse(); renderWeekNotes(); }
+  placeYt(tab); // v469: 소식에서는 1년 기록표를 수학 공부 시간 옆으로 (달별 기록표 대신)
   if (tab === "port") renderCalendar();
   if (tab === "board") setTimeout(() => renderBoard()); // 게시판 코드가 아래에 있어서 한 박자 뒤에
   setTimeout(() => loadBoardNews()); // 게시판 새 글 표시 (1분에 한 번만 물어봄)
@@ -611,6 +612,18 @@ function go(tab) {
   history.replaceState(null, "", location.pathname + location.search + (tab === "home" ? "" : `#${tab}`));
 }
 document.querySelectorAll(".tabbar button").forEach((b) => b.addEventListener("click", () => go(b.dataset.go)));
+// v469: 포트폴리오의 「1년 기록표」를 컴퓨터 소식 탭에서는 수학 공부 시간 옆에 펼쳐 보여 줘요 (같은 표를 옮겨 와요)
+const ytHome = { p: null, n: null, open: false };
+function placeYt(tab) {
+  const yt = $("yearTable"); if (!yt) return;
+  if (!ytHome.p) { ytHome.p = yt.parentNode; ytHome.n = yt.nextSibling; }
+  // 수학 공부 시간이 있으면 그 옆(휴대폰은 아래), 없으면 통계 박스 아래
+  const slot = $("mathWrap") && !$("mathWrap").hidden ? $("mathYt") : $("statYt"); if (!slot) return;
+  if (tab === "stats") {
+    if (yt.parentNode !== slot) { if (yt.parentNode === ytHome.p) ytHome.open = yt.open; slot.appendChild(yt); }
+    yt.open = true; setTimeout(() => renderYearTable());
+  } else if (yt.parentNode !== ytHome.p) { ytHome.p.insertBefore(yt, ytHome.n); yt.open = ytHome.open; }
+}
 
 // ---------- 홈 ----------
 const ringSvg = (frac) => {
@@ -2926,7 +2939,7 @@ function renderCalendar() {
 }
 // ---------- 포트폴리오: 1년 기록표 (아이별, 하루 평균 = 그 기간 시간 ÷ 달력 날 수, 이번 달은 오늘까지 지난 날 수) ----------
 const YT_WIDE = matchMedia("(min-width: 900px)");
-let ytYear = new Date().getFullYear(), ytPick = null;
+let ytYear = new Date().getFullYear(), ytPick = null, ytMode = "a";
 const ytFmt = (m, tight) => { m = Math.round(m); if (!m) return "–"; const h = Math.floor(m / 60), r = m % 60; return h ? `${h}h${r ? (tight ? "" : " ") + r + "m" : ""}` : `${r}m`; };
 function renderYearTable() {
   const box = $("yearTable"); if (!box?.open) return;
@@ -2937,6 +2950,8 @@ function renderYearTable() {
   $("ytYear").textContent = `${Y}년`;
   $("ytNext").disabled = Y >= now.getFullYear();
   $("ytQ").innerHTML = picks.map((t, i) => `<button type="button" role="radio" data-q="${i}" aria-checked="${i === ytPick}">${t}</button>`).join("");
+  let ym = $("ytMode"); if (!ym) { ym = document.createElement("div"); ym.id = "ytMode"; ym.className = "yrt-m"; ym.setAttribute("role", "radiogroup"); ym.setAttribute("aria-label", "하루 평균 · 총시간"); $("ytQ").after(ym); ym.addEventListener("click", (e) => { const b = e.target.closest("[data-ym]"); if (b && b.dataset.ym !== ytMode) { ytMode = b.dataset.ym; renderYearTable(); } }); }
+  ym.innerHTML = [["a", "하루 평균"], ["t", "총시간"]].map(([k, t]) => `<button type="button" role="radio" data-ym="${k}" aria-checked="${ytMode === k}">${t}</button>`).join("");
   const year = ytPick === picks.length - 1;
   const cols = year ? [0, 1, 2, 3].map((q) => ({ t: `${q + 1}분기`, ms: [q * 3, q * 3 + 1, q * 3 + 2] }))
     : Array.from({ length: wide ? 12 : 3 }, (_, i) => { const m = wide ? i : ytPick * 3 + i; return { t: `${m + 1}월`, ms: [m] }; });
@@ -2955,8 +2970,10 @@ function renderYearTable() {
   const tight = (!wide && cols.length >= 4) || cols.length >= 12;
   const td = (c, v) => (c.days.length ? `<td>${v}</td>` : `<td class="fut"></td>`);
   let rows = `<tr><td>기록일수</td>${cols.map((c) => td(c, `${c.rec}일`)).join("")}</tr>`;
-  rows += cats.map((cat) => `<tr><td>${esc(cat.name)}</td>${cols.map((c) => td(c, ytFmt((c.sum[cat.key] || 0) / (c.days.length || 1), tight))).join("")}</tr>`).join("");
-  rows += `<tr><td>총시간</td>${cols.map((c) => td(c, ytFmt(cats.reduce((a, cat) => a + (c.sum[cat.key] || 0), 0) / (c.days.length || 1), tight))).join("")}</tr>`;
+  // v469: [하루 평균 | 총시간] — 카테고리마다 그 기간 하루 평균 또는 모두 더한 시간
+  const val = (c, v) => ytFmt(ytMode === "t" ? v : v / (c.days.length || 1), tight);
+  rows += cats.map((cat) => `<tr><td>${esc(cat.name)}</td>${cols.map((c) => td(c, val(c, c.sum[cat.key] || 0))).join("")}</tr>`).join("");
+  rows += `<tr><td>${ytMode === "t" ? "모두" : "합계"}</td>${cols.map((c) => td(c, val(c, cats.reduce((a, cat) => a + (c.sum[cat.key] || 0), 0)))).join("")}</tr>`;
   $("ytHead").innerHTML = `<th>구분</th>${cols.map((c) => `<th>${c.t}</th>`).join("")}`;
   $("ytBody").innerHTML = cats.length ? rows : `<tr><td class="yrt-empty" colspan="${cols.length + 1}">시간을 적는 카테고리가 없어요</td></tr>`;
   box.querySelector("table").classList.toggle("y4", tight && !wide);
@@ -3593,25 +3610,98 @@ $("kingsBand").addEventListener("click", (e) => { const b = e.target.closest("bu
 // v411: 집중듣기 쪽수 — 들은 쪽(몇 쪽~몇 쪽)을 적었으면 그것, 안 적고 끝까지 들은 책은 전체 쪽수 × 들은 번 (읽은 쪽수·포인트에는 안 넣어요)
 const foPages = () => tickGet("fop", () => records.filter(isFo).reduce((a, r) => { const p = pagesOf(r); return a + (p || (r.totalPages ? r.totalPages * Math.max(timesRead(r), r.done ? 1 : 0) : 0)); }, 0));
 // v414: 잠수네 단계별 — 단계 × 연도 (그해 끝까지 읽은 권수 · 그해 읽은 쪽수). 내 기록으로만, 다른 집 구경 중엔 안 보여요
-function paintJk() {
-  const box = $("jkBox"); if (!box) return;
-  const lvOf = (r) => r.srcLevel || jamLevel(r.title);
-  const recs = PEEK ? [] : records.filter(lvOf);
-  box.hidden = !recs.length; if (!recs.length) return;
-  const cell = new Map(), years = new Set(), lvs = new Set(), tot = new Map();
-  const at = (k) => { let v = cell.get(k); if (!v) cell.set(k, (v = { n: 0, p: 0 })); return v; };
-  for (const r of recs) {
-    const lv = lvOf(r).toUpperCase(); lvs.add(lv);
-    const ys = new Set((r.finishes || []).filter((f) => f.day).map((f) => f.day.slice(0, 4)));
-    for (const y of ys) { years.add(y); at(lv + "|" + y).n++; }
-    for (const s of r.sessions || []) { if (!s.day) continue; const y = s.day.slice(0, 4), p = sessionPages(s); if (!p) continue; years.add(y); at(lv + "|" + y).p += p; }
-    const t = tot.get(lv) || { n: 0, p: 0 }; t.n += ys.size ? 1 : 0; t.p += pagesOf(r); tot.set(lv, t);
+// v469: 우리 단계별 — 영어책은 미국 학년(AR 기준), 한글책은 유아~고등. 진짜 값 먼저, 없으면 회원 잠수네 기록으로 추정 (나만 보여요)
+const EN_G = ["K", "1학년", "2학년", "3학년", "4학년", "5학년", "6학년+"];
+const KO_G = ["유아", "초저", "초중", "초고", "중등", "고등"];
+const jk2ko = (n) => (n <= 2 ? "유아" : n <= 4 ? "초저" : n <= 6 ? "초중" : n <= 8 ? "초고" : n === 9 ? "중등" : "고등");
+const arGrade = (a) => (a < 1 ? "K" : a >= 6 ? "6학년+" : `${Math.floor(a)}학년`);
+const lvEst = { en: new Map(), ko: new Map() }, lvAsked = new Set(); let lvJam = null, lvBusy = false;
+function recLevel(r) { // → { sh, g, est }
+  const sh = shelfOf(r) === "en" ? "en" : "ko", src = String(r.srcLevel || jamLevel(r.title) || "").toUpperCase();
+  if (sh === "en") {
+    const a = arNum(r.ar) || arNum(arRef(r.title, r.authors));
+    if (a) return { sh, g: arGrade(a), est: false };
+    let j = /^J\d+$/.test(src) ? Number(src.slice(1)) : null;
+    if (j == null) j = lvEst.en.get(arNorm(r.title)) ?? lvEst.en.get(arNormFull(r.title)) ?? null;
+    const rg = j != null ? lvJam?.[j] : null;
+    return rg ? { sh, g: arGrade(rg[0]), est: true } : { sh, g: "", est: false }; // 잠수네 J3 → 미국 1학년, J4 → 2학년 (범위 아래쪽 값으로)
   }
-  const ys = [...years].sort().slice(-4), ord = (x) => (x.startsWith("JK") ? 100 : 0) + parseInt(x.replace(/\D/g, ""), 10) || 0;
-  const L = [...lvs].sort((a, b) => ord(a) - ord(b));
-  const td = (v) => (v && (v.n || v.p) ? `<b>${v.n ? v.n.toLocaleString() + "권" : "–"}</b><small>${v.p ? v.p.toLocaleString() + "쪽" : ""}</small>` : `<span class="jk-0">–</span>`);
-  $("jkTable").innerHTML = `<div class="jk-scroll"><table class="jk-t"><thead><tr><th>단계</th>${ys.map((y) => `<th>${y}</th>`).join("")}<th>모두</th></tr></thead><tbody>${L.map((lv) => `<tr><th>${esc(lv)}</th>${ys.map((y) => `<td>${td(cell.get(lv + "|" + y))}</td>`).join("")}<td class="jk-sum">${td(tot.get(lv))}</td></tr>`).join("")}</tbody></table></div>
-    <p class="jk-help">권수는 그해 끝까지 읽은 책, 쪽수는 그해 읽은 쪽이에요. 책 기록을 열어 "잠수네 단계"를 고르면 여기 더해져요.</p>`;
+  let s = ""; try { s = midLabel(r.title, r.authors, r.publisher) || ""; } catch { /* 목록을 아직 못 읽음 */ }
+  const m = s.match(/(초저|초중|초고|중등|고등)\S* 수준/); if (m) return { sh, g: m[1], est: false };
+  if (/^JK\d+$/.test(src)) return { sh, g: jk2ko(Number(src.slice(2))), est: true };
+  const t = String(r.title || ""), k = lvEst.ko.get(nT(t)) || lvEst.ko.get(nT(t.split(/\s*[:：]\s*/)[0]));
+  return k && KO_G.includes(k) ? { sh, g: k, est: true } : { sh, g: "", est: false };
+}
+async function loadLvEst(recs) { // 진짜 값 없는 책만, 처음 한 번 서버에 물어봐요
+  if (lvBusy || !AUTH.user || AUTH.offline) return;
+  const en = [], ko = [];
+  for (const r of recs) {
+    const x = recLevel(r); if (x.g) continue;
+    const t = String(r.title || "");
+    const ks = x.sh === "en" ? [arNorm(t), arNormFull(t)] : [nT(t), nT(t.split(/\s*[:：]\s*/)[0])];
+    for (const k of ks) if (k && k.length >= 2 && !lvAsked.has(x.sh + k)) { lvAsked.add(x.sh + k); (x.sh === "en" ? en : ko).push(k); }
+  }
+  if (!en.length && !ko.length && lvJam) return;
+  lvBusy = true;
+  try {
+    const [j, a, b] = await Promise.all([lvJam ? lvJam : sync.jamArEst(), en.length ? sync.bookEstMany("en", en) : null, ko.length ? sync.bookEstMany("ko", ko) : null]);
+    lvJam = j; for (const [k, v] of a || []) lvEst.en.set(k, v); for (const [k, v] of b || []) lvEst.ko.set(k, v);
+  } catch { /* 못 찾아도 진짜 값으로만 보여요 */ }
+  lvBusy = false; paintJk(true);
+}
+let jkMetric = "n", jkPer = "m"; // 단계별 기록: n 권수 · p 쪽수 / m 달별 · y 연도별
+$("jkTable")?.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-jm],[data-jp]"); if (!b) return;
+  if (b.dataset.jm) jkMetric = b.dataset.jm; else jkPer = b.dataset.jp;
+  paintJk(true);
+});
+function paintJk(again) {
+  const box = $("jkBox"); if (!box) return;
+  const recs = PEEK ? [] : records.filter((r) => !isFo(r));
+  box.hidden = !recs.length; if (!recs.length) return;
+  if (again !== true) loadLvEst(recs);
+  // v470: 달마다(또는 해마다) 단계별 권수·쪽수 — 가장 많이 읽은 단계 칸만 진하게
+  const now = new Date(), phone = matchMedia("(max-width: 600px)").matches, byY = jkPer === "y", byP = jkMetric === "p";
+  let keys;
+  if (byY) { const y0 = now.getFullYear(); keys = Array.from({ length: phone ? 4 : 6 }, (_, i) => String(y0 - (phone ? 3 : 5) + i)); }
+  else { const N = phone ? 6 : 12; keys = Array.from({ length: N }, (_, i) => localDay(new Date(now.getFullYear(), now.getMonth() - N + 1 + i, 1)).slice(0, 7)); }
+  const L = byY ? 4 : 7, inK = new Set(keys), C = { en: {}, ko: {} }, E = { en: {}, ko: {} }, unk = { en: 0, ko: 0 };
+  const put = (sh, k, v, e) => { C[sh][k] = (C[sh][k] || 0) + v; if (e) E[sh][k] = (E[sh][k] || 0) + v; };
+  for (const r of recs) {
+    const x = recLevel(r);
+    if (byP) {
+      for (const ss of r.sessions || []) { const k = ss.day?.slice(0, L), p = sessionPages(ss); if (!inK.has(k) || !p) continue; if (!x.g) { unk[x.sh] += p; continue; } put(x.sh, k + "|" + x.g, p, x.est); }
+    } else {
+      const ks = new Set([...(r.sessions || []).map((q) => q.day), ...(r.finishes || []).map((f) => f.day)].filter(Boolean).map((d) => d.slice(0, L)).filter((k) => inK.has(k)));
+      for (const k of ks) { if (!x.g) { unk[x.sh]++; continue; } put(x.sh, k + "|" + x.g, 1, x.est); }
+    }
+  }
+  if (byY) { const has = (k) => [C.en, C.ko].some((o) => Object.keys(o).some((x) => x.startsWith(k + "|"))); const i0 = keys.findIndex(has); if (i0 > 0) keys = keys.slice(i0); } // 기록이 없는 앞쪽 해는 빼요
+  const lab = (sh, g) => (sh === "en" ? (g === "K" ? "K" : g.replace("학년", "")) : g);
+  const chart = (sh, G, name, col) => {
+    const c = C[sh], e = E[sh]; if (!Object.keys(c).length) return "";
+    const used = G.filter((g) => keys.some((k) => c[k + "|" + g]));
+    const lo = G.indexOf(used[0]), hi = G.indexOf(used[used.length - 1]), rows = G.slice(lo, hi + 1).reverse();
+    const mx = Math.max(1, ...Object.values(c)), u = byP ? "쪽" : "권";
+    const fmt = (v) => (v >= 10000 ? (v / 10000).toFixed(1).replace(/\.0$/, "") + "만" : v >= 1000 ? (v / 1000).toFixed(1).replace(/\.0$/, "") + "천" : String(v));
+    // 그 달(그해) 가장 많이 읽은 단계만 진하게
+    const top = keys.map((k) => { let best = null, n = 0; for (const g of G) { const v = c[k + "|" + g] || 0; if (v > n) { best = g; n = v; } } return best; });
+    const cells = rows.map((g) => `<div class="jst-row"><b>${lab(sh, g)}</b>${keys.map((k, i) => {
+      const v = c[k + "|" + g] || 0, ev = e[k + "|" + g] || 0; if (!v) return `<i></i>`;
+      const isTop = top[i] === g, a = isTop ? 1 : 0.2;
+      return `<i class="on${isTop ? " top dk" : ""}${ev === v ? " est" : ""}" style="--a:${a}" title="${byY ? k + "년" : Number(k.slice(5)) + "월"} ${sh === "en" ? "미국 " + g : g} ${v.toLocaleString()}${u}${ev ? ` (추정 ${ev.toLocaleString()}${u})` : ""}">${fmt(v)}</i>`; }).join("")}</div>`).join("");
+    return `<div class="jst" style="--c:${col}">
+      <div class="jst-h"><b>${name}</b><small>${sh === "en" ? "미국 학년 (AR)" : "수준"}</small></div>
+      <div class="jst-g" style="--n:${keys.length}">${cells}</div>
+      <div class="jst-m" style="--n:${keys.length}"><b></b>${keys.map((k) => `<span>${byY ? k.slice(2) + "년" : Number(k.slice(5)) + "월"}</span>`).join("")}</div>
+      ${unk[sh] ? `<p class="jst-u">단계 모름 ${unk[sh].toLocaleString()}${u}은 빼고 셌어요</p>` : ""}
+    </div>`;
+  };
+  const html = chart("en", EN_G, "영어책", "var(--en, #3E7CB1)") + chart("ko", KO_G, "한글책", "var(--ko, #E8834E)");
+  const seg = (nm, cur, opts) => `<div class="seg small jst-seg" role="radiogroup">${opts.map(([k, t]) => `<button type="button" role="radio" data-${nm}="${k}" aria-checked="${cur === k}">${t}</button>`).join("")}</div>`;
+  $("jkTable").innerHTML = `<div class="jst-segs">${seg("jp", jkPer, [["m", "달별"], ["y", "연도별"]])}${seg("jm", jkMetric, [["n", "권수"], ["p", "쪽수"]])}</div>` + (html
+    ? `<div class="jst-wrap">${html}</div><p class="jk-help">칸마다 ${byY ? "그해" : "그 달"}에 읽은 ${byP ? "쪽수" : "책 권수"}예요. 진한 칸이 ${byY ? "그해" : "그 달"} 가장 많이 읽은 단계예요. 빗금 칸은 단계 값이 없어 회원들 기록으로 어림한 책이에요.</p>`
+    : `<p class="jk-help">이 기간에 단계를 아는 책 기록이 아직 없어요.</p>`);
 }
 function renderStats() {
   const kidNow = kids.find((k) => k.id === activeKid);
@@ -3626,7 +3716,11 @@ function renderStats() {
   $("statTiles").innerHTML = [
     ["읽은 책", readRecs().length, "권"], ["기록한 날", recDays, "일"],
     ["읽은 쪽수", pages ? pages.toLocaleString() : (foPages() ? 0 : ""), "쪽", foPages() ? `집중듣기 ${foPages().toLocaleString()}쪽` : ""], ["독서 포인트", totalPoints().toLocaleString(), "점"],
-  ].filter(([, v, , sub]) => (v && v !== "0") || sub).map(([k, v, u, sub]) => `<div class="tile"><small>${k}</small><b>${v}<em>${u}</em></b>${sub ? `<small class="tile-sub">${sub}</small>` : ""}</div>`).join("");
+  ].filter(([, v, , sub]) => (v && v !== "0") || sub).map(([k, v, u, sub]) => {
+    // v469: 휴대폰은 네 칸 한 줄이라 만 단위로 줄여요 (863,647 → 86.4만)
+    const n = Number(String(v).replace(/,/g, "")), sm = matchMedia("(max-width: 899px)").matches && n >= 10000 ? `${(n / 10000).toFixed(1).replace(/\.0$/, "")}만` : v;
+    return `<div class="tile"><small>${k}</small><b title="${v}${u}">${sm}<em>${u}</em></b>${sub ? `<small class="tile-sub">${sub}</small>` : ""}</div>`;
+  }).join("");
 
   // 한글책 / 영어책 / 집중듣기
   const groups = Object.keys(SHELVES).map((k) => {
@@ -3659,14 +3753,17 @@ function renderStats() {
   // 최근 6개월 쪽수
   const now = new Date();
   const months = Array.from({ length: 6 }, (_, i) => localDay(new Date(now.getFullYear(), now.getMonth() - 5 + i, 1)).slice(0, 7));
-  const mp = Object.fromEntries(months.map((m) => [m, 0]));
-  for (const r of readRecs()) for (const s of r.sessions) { const m = s.day.slice(0, 7); if (m in mp) mp[m] += sessionPages(s); }
-  const mmax = Math.max(1, ...Object.values(mp));
+  // v469: 한글책 · 영어책 나눠서 (집중듣기는 빼요)
+  const mp = Object.fromEntries(months.map((m) => [m, { ko: 0, en: 0 }]));
+  for (const r of readRecs()) { const k = shelfOf(r) === "en" ? "en" : "ko"; for (const s of r.sessions) { const m = s.day.slice(0, 7); if (m in mp) mp[m][k] += sessionPages(s); } }
+  const mmax = Math.max(1, ...months.flatMap((m) => [mp[m].ko, mp[m].en]));
   renderTimeChart();
   renderMath();
   renderMonthTable();
-  $("statMonths").innerHTML = months.map((m) => `
-    <div class="vbar" title="${m} ${mp[m]}쪽">${mp[m] ? `<b>${mp[m]}</b>` : ""}<i style="height:${(mp[m] / mmax) * 82}%"></i><small>${Number(m.slice(5))}월</small></div>`).join("");
+  const pv = (v) => (v >= 10000 ? (v / 10000).toFixed(1).replace(/\.0$/, "") + "만" : v.toLocaleString());
+  $("statMonths").innerHTML = months.map((m) => { const { ko, en } = mp[m]; return `
+    <div class="vbar vb2" title="${Number(m.slice(5))}월 한글책 ${ko.toLocaleString()}쪽 · 영어책 ${en.toLocaleString()}쪽"><span class="vb2-in"><span class="vb2-c">${ko ? `<b>${pv(ko)}</b>` : ""}<i style="height:${(ko / mmax) * 78}%;background:var(--ko)"></i></span><span class="vb2-c">${en ? `<b>${pv(en)}</b>` : ""}<i style="height:${(en / mmax) * 78}%;background:var(--en)"></i></span></span><small>${Number(m.slice(5))}월</small></div>`; }).join("");
+  $("statMonthsLg").innerHTML = `<span><i style="background:var(--ko)"></i>한글책</span><span><i style="background:var(--en)"></i>영어책</span>`;
 }
 
 // ---------- 소식: 수학 공부 시간 (이번 주 평균 · 이번 달 평균 · 이번 달 총 시간 · 달마다) ----------

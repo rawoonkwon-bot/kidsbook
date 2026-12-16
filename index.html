@@ -179,7 +179,7 @@
       </section>
       </div>
       <details class="yrt" id="yearTable">
-        <summary><span class="yrt-ic" data-ico="chart-bar"></span>1년 기록표<small>하루 평균</small></summary>
+        <summary><span class="yrt-ic" data-ico="chart-bar"></span>1년 기록표<small>하루 평균 · 총시간</small></summary>
         <div class="yrt-body">
           <div class="yrt-top"><button type="button" id="ytPrev" aria-label="이전 해">‹</button><b id="ytYear"></b><button type="button" id="ytNext" aria-label="다음 해">›</button></div>
           <div class="yrt-q" id="ytQ" role="radiogroup" aria-label="기간 고르기"></div>
@@ -258,9 +258,9 @@
       <h3 class="sec-title big">한글책 · 영어책 · 집중듣기</h3>
       <div class="split" id="statSplit"></div>
       </div>
-      <!-- v414: 잠수네 단계별 (나만 보여요) -->
+      <!-- v414 → v469: 우리 단계별 (나만 보여요) -->
       <div class="st-box" id="jkBox" hidden>
-      <h3 class="sec-title big">잠수네 단계별 <small class="only-me">나만 보여요</small></h3>
+      <h3 class="sec-title big">단계별 기록 <small class="only-me">나만 보여요</small></h3>
       <div id="jkTable"></div>
       </div>
       <div class="st-box">
@@ -274,21 +274,24 @@
       <div class="hbars" id="statCats"></div>
       </div>
       <div class="st-box">
-      <h3 class="sec-title big">달마다 읽은 쪽수 📈</h3>
+      <h3 class="sec-title big">달마다 읽은 쪽수 📈 <small class="vb-lg" id="statMonthsLg"></small></h3>
       <div class="vbars" id="statMonths"></div>
       </div>
-      <div class="st-box mt-box" id="mtWrap">
+      <div class="st-box mt-box" id="mtWrap" hidden>
       <h3 class="sec-title big">달별 기록표 <small>최근 12달 · 하루 평균</small></h3>
       <div class="mt-scroll"><table class="mt" id="mtTable"></table></div>
       <p class="tinfo" id="mtInfo"></p>
       </div>
       </div>
 
+      <div class="stat-yt" id="statYt"></div>
       <div id="mathWrap" hidden>
         <h3 class="sec-title big">수학 공부 시간 <span class="sec-ico" data-ico="math-symbols"></span></h3>
+        <div class="math-row"><div class="math-l">
         <div class="tchips3 math" id="mathTotals"></div>
         <div class="vbars" id="mathMonths" role="img" aria-label="달마다 수학 공부 시간 막대그래프"></div>
         <p class="tinfo" id="mathInfo"></p>
+        </div><div class="math-yt" id="mathYt"></div></div>
       </div>
     </section>
   </main>
@@ -303,7 +306,7 @@
     <button type="button" data-go="port"><span class="tb-face" aria-hidden="true"><svg viewBox="103 3 94 100" width="29" height="31"><g fill="none" stroke="#1E2420" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="150" cy="60" r="38" fill="#FFCC00" stroke="none"/><circle cx="137" cy="57" r="9"/><circle cx="163" cy="57" r="9"/><path d="M146 57 h8"/><path d="M140 78 Q150 86 160 78"/><path d="M128 26 c6-8 12 0 18-6 c6 6 12-2 18 6"/></g></svg></span>포트폴리오</button>
     <button type="button" data-go="blog"><span class="tb-face" aria-hidden="true"><svg viewBox="8 108 94 100" width="29" height="31"><g fill="none" stroke="#1E2420" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="55" cy="165" r="38" fill="#6F9F97" stroke="none"/><path d="M42 160 l0 3 M66 158 q4 4 8 0"/><path d="M44 178 q11 8 22 0"/><path d="M30 140 c-8-6 -2-16 6-12 M80 140 c8-6 2-16 -6-12"/></g></svg></span>블로그</button>
     <button type="button" data-go="shelf"><span class="tb-face" aria-hidden="true"><svg viewBox="198 3 94 100" width="29" height="31"><g fill="none" stroke="#1E2420" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="245" cy="60" r="38" fill="#F4A3A3" stroke="none"/><path d="M230 56 q4-5 8 0 M252 56 q4-5 8 0"/><path d="M232 72 Q245 92 258 72 Z" fill="#1E2420"/><path d="M262 20 l4 10 l10 2 l-8 6 l2 10 l-8-5 l-8 5 l2-10 l-8-6 l10-2 z" stroke-width="2.5"/></g></svg></span>내 책장</button>
-    <button type="button" data-go="stats"><span class="tb-face" aria-hidden="true"><svg viewBox="198 108 94 100" width="29" height="31"><g fill="none" stroke="#1E2420" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="245" cy="165" r="38" fill="#C89B3C" stroke="none"/><path d="M232 162 q4-4 8 0 M250 162 q4-4 8 0"/><path d="M236 176 q9 10 18 0"/><path d="M226 134 c4-10 14-10 12 0 c4-10 14-10 12 0 c4-10 14-10 12 0"/></g></svg></span>소식</button>
+    <button type="button" data-go="stats"><span class="tb-face" aria-hidden="true"><svg viewBox="198 108 94 100" width="29" height="31"><g fill="none" stroke="#1E2420" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="245" cy="165" r="38" fill="#C89B3C" stroke="none"/><path d="M232 162 q4-4 8 0 M250 162 q4-4 8 0"/><path d="M236 176 q9 10 18 0"/><path d="M226 134 c4-10 14-10 12 0 c4-10 14-10 12 0 c4-10 14-10 12 0"/></g></svg></span>소식·통계</button>
   </nav>
 
   <!-- 스캐너 -->
