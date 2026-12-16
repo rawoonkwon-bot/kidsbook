@@ -1539,7 +1539,19 @@ function paintLv(el, title, authors) {
   el.hidden = true; if (!LV_LINE_ON || !title || isKoTitle(title)) return;
   if (LV) put(); else lvLoad().then(put);
 }
+const JAM_AR_DEF = { 1: [0.5, 0.7], 2: [0.8, 1.3], 3: [1.6, 2.2], 4: [2.6, 3.1], 5: [3.6, 4.1], 6: [4.8, 5.4], 7: [5.6, 6.2], 8: [6.5, 6.9] }; // DB jam_ar_est를 못 읽었을 때
+// v484: 잠수네 J 단계와 크게 어긋나는 AR은 다른 책(같은 제목)일 수 있어 안 써요 — 예: [J3] Hickory Dickory Dock ↔ 애거사 크리스티 소설 AR 6.7
 function arRef(title, authors) {
+  const v = arRef0(title, authors); if (v == null) return v;
+  try {
+    const m = /^J(\d+)$/i.exec(String(jamLevel(title) || "")); let j = m ? Number(m[1]) : null;
+    if (j == null) j = lvEst.en.get(arNorm(title)) ?? lvEst.en.get(arNormFull(title)) ?? null;
+    const rg = j != null ? (lvJam?.[j] || JAM_AR_DEF[j]) : null, a = arNum(v);
+    if (rg && a && (a < rg[0] - 1.5 || a > rg[1] + 1.5)) return null;
+  } catch { /* 표를 아직 못 읽음 */ }
+  return v;
+}
+function arRef0(title, authors) {
   if (!AR_REF || !title) return null;
   let au = (Array.isArray(authors) ? authors.join(" ") : authors || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const auKo = !!au.trim() && !/[a-z]/.test(au); if (auKo) au = "";
