@@ -3689,7 +3689,8 @@ async function loadLvEst(recs) { // 진짜 값 없는 책만, 처음 한 번 서
   if (lvBusy || !AUTH.user || AUTH.offline) return;
   const en = [], ko = [];
   for (const r of recs) {
-    const x = recLevel(r); if (x.g) continue;
+    const x = recLevel(r);
+    if (x.g && !(x.sh === "ko" && !x.est && !/^JK\d+$/i.test(String(r.srcLevel || jamLevel(r.title) || "")))) continue; // v480: 한글책은 물꼬방 수준이 있어도 우리 DB 단계를 먼저 물어봐요
     const t = String(r.title || "");
     const ks = x.sh === "en" ? [arNorm(t), arNormFull(t)] : [nT(t), nT(t.split(/\s*[:：]\s*/)[0])];
     for (const k of ks) if (k && k.length >= 2 && !lvAsked.has(x.sh + k)) { lvAsked.add(x.sh + k); (x.sh === "en" ? en : ko).push(k); }
@@ -7710,9 +7711,10 @@ function foDays(range = fo.range, ca = $("foFrom").value, cb = $("foTo").value) 
 // v475: 렉사일만 있는 영어책도 AR 학년으로 바꿔요 (꽉 찬 칸)
 const lexAr = (L) => (L < 0 ? "AR0" : L < 300 ? "AR1" : L < 550 ? "AR2" : L < 700 ? "AR3" : L < 800 ? "AR4" : L < 900 ? "AR5" : "AR6");
 // v475: 예전에 붙인 포트폴리오도 보여 줄 때 교과연계 B · 렉사일→AR · 책 목록 AR 점수를 채워요 (저장된 글은 그대로)
+const foKoTried = new Set();
 function foFix(fs, again) {
   if (!Array.isArray(fs) || !fs.length) return fs || [];
-  const need = [];
+  const need = [], koNeed = [];
   const out = fs.map((f) => (!Array.isArray(f?.i) ? f : { ...f, i: f.i.map((x) => {
     const y = { ...x };
     if (!y.b) { try { if (kbB(y.n || "", y.t || "")) y.b = 1; } catch { /* 목록 아직 */ } }
@@ -7724,9 +7726,14 @@ function foFix(fs, again) {
         if (l && !e && (!y.l || y.e || (/^AR/.test(l) && !/^AR/.test(y.l)))) { y.l = l; delete y.e; }
       } catch { /* 없음 */ }
       if (y.n && (!y.l || y.e)) need.push(y.n);
+    } else if (y.t) { // v480: 예전에 붙인 한글책도 추천 목록 수준 · DB 단계표(잠수네 기준) 어림으로 보여 줌
+      const r = { title: y.t, authors: y.a || "", isbn: y.n || "", publisher: "", shelf: "ko" };
+      try { const [l, e] = foLevel(r); if (l) { y.l = l; if (e) y.e = 1; else delete y.e; } } catch { /* 없음 */ }
+      if (!foKoTried.has(y.t)) { foKoTried.add(y.t); koNeed.push({ r, was: y.l || "" }); }
     }
     return y;
   }) }));
+  if (koNeed.length && again) loadLvEst(koNeed.map((x) => x.r)).then(() => { if (koNeed.some((x) => { try { return foLevel(x.r)[0] !== x.was; } catch { return false; } })) again(); }).catch(() => {});
   if (need.length) arPull(need, again); // v477: 모르는 AR은 물어보고, 찾으면 다시 그림
   return out;
 }
@@ -7743,11 +7750,11 @@ function foLevel(r) { // → [단계 글씨, 어림인지]
   if (isKoTitle(r.title)) { // v479: 한글책은 내 잠수네 기록 JK 단계가 먼저 (꽉 찬 칸)
     const m = /^JK(\d+)$/i.exec(String(r.srcLevel || jamLevel(r.title) || "").trim());
     if (m) return [jk2ko(Number(m[1])), false];
+    const t = String(r.title || ""), k = lvEst.ko.get(nT(t)) || lvEst.ko.get(nT(t.split(/\s*[:：]\s*/)[0])); // v480: 그다음 우리 DB 단계표(잠수네 기준), 그다음 물꼬방 등
+    if (k && KO_G.includes(k)) return [k, false]; // 꽉 찬 칸 (대장님 12/17)
   }
   let s = ""; try { s = midLabel(r.title, r.authors, r.publisher) || ""; } catch { /* 목록을 아직 못 읽음 */ }
   if (s.includes(" 수준")) return [s.split(" 수준")[0], false];
-  // v479: 한글책도 잠수네 JK 단계·어림(book_kolv)으로 초저·초중·초고·중등·고등 (점선)
-  if (isKoTitle(r.title)) { try { const x = recLevel(shelfOf(r) === "ko" ? r : { ...r, shelf: "ko" }); if (x.sh === "ko" && x.g) return [x.g, !!x.est]; } catch { /* 없음 */ } }
   return ["", false];
 }
 
