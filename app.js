@@ -1919,6 +1919,19 @@ $("rFindList").addEventListener("click", (e) => {
   }
   $("rFindList").hidden = true;
   syncDone();
+  // v464: 제목 검색(카카오 등)은 쪽수를 안 줘서, 고른 책의 ISBN으로 알라딘·국립중앙도서관에 쪽수를 한 번 더 물어 채움
+  const isb = /^97[89]\d{10}$/.test(b.isbn || "") ? b.isbn : null;
+  if (!b.pages && isb) {
+    const mine = rec, el = $("rTotal"), ph = el.placeholder;
+    toast("표지를 채웠어요 · 쪽수 찾는 중…", 2000); el.placeholder = "쪽수 찾는 중…";
+    fetch(`/api/book?isbn=${isb}`).then((r) => (r.ok ? r.json() : null)).then((x) => {
+      if (rec !== mine) return;
+      const pg = Number(x?.pages) || 0;
+      if (pg && !el.value) { el.value = pg; syncDone(); if ($("rDone").checked) $("rTo").value = pg; toast(`쪽수(${pg}쪽)도 채웠어요`); }
+      else if (!pg && !el.value) toast("이 책은 쪽수를 찾지 못했어요. 직접 적어 주세요", 3000);
+    }).catch(() => {}).finally(() => { el.placeholder = ph; });
+    return;
+  }
   toast(b.pages ? `표지와 쪽수(${b.pages}쪽)를 채웠어요` : "표지를 채웠어요");
 });
 
