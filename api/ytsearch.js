@@ -11,6 +11,16 @@ export default async function handler(req, res) {
   } catch { return res.status(403).json({ error: "forbidden" }); }
   const key = (process.env.YT_API_KEY || "").trim();
   if (!key) return res.status(200).json({ results: [], error: "no key" });
+  if (req.query.ch) { // v494: 채널 대표 사진 (친구들이 보는 영상에 그림이 없을 때) — 같은 이름은 일주일 기억
+    try {
+      const r = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&maxResults=1&safeSearch=strict&q=${encodeURIComponent(q)}&key=${encodeURIComponent(key)}`);
+      if (!r.ok) return res.status(200).json({ channel: null, error: `yt ${r.status}` });
+      const x = ((await r.json()).items || [])[0];
+      const th = x?.snippet?.thumbnails || {};
+      res.setHeader("Cache-Control", "public, s-maxage=604800, stale-while-revalidate=1209600");
+      return res.status(200).json({ channel: x ? { title: unent(x.snippet?.title || "").slice(0, 100), cover: (th.medium || th.high || th.default || {}).url || "" } : null });
+    } catch { return res.status(200).json({ channel: null, error: "fail" }); }
+  }
   try {
     const u = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=8&safeSearch=strict&q=${encodeURIComponent(q)}&key=${encodeURIComponent(key)}`;
     const r = await fetch(u);
