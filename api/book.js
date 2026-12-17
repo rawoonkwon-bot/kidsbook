@@ -179,12 +179,17 @@ async function metaEn(b) {
     if (best) return { k: b.k, isbn: has ? b.isbn : ((best.industryIdentifiers || []).find((x) => x.type === "ISBN_13")?.identifier || ""), cat: `g:${(best.categories || []).join(" / ")}`,
       pub: pdate(best.publishedDate), cover: https(best.imageLinks?.thumbnail || ""), at: best.title || "", aa: (best.authors || []).join(", "), state: bs >= 5 ? "ok" : "unsure", sure: bs >= 5 };
   } catch (e) { if (/429/.test(String(e.message))) { /* 구글 한도 → Open Library로 */ } }
-  const ol = await getJ(`https://openlibrary.org/search.json?${has ? `isbn=${b.isbn}` : `title=${encodeURIComponent(q.slice(0, 70))}${au0 ? `&author=${encodeURIComponent(au0)}` : ""}`}&limit=5&fields=title,author_name,subject,first_publish_year,isbn,cover_i`);
-  let best = null, bs = 0;
-  for (const d of ol.docs || []) { const s2 = has ? 9 : scoreHit(nq, b.author, d.title, (d.author_name || []).join(",")); if (s2 > bs) { bs = s2; best = d; } }
-  if (!best) return { k: b.k, state: "none" };
+  const olq = async (byIsbn) => {
+    const ol = await getJ(`https://openlibrary.org/search.json?${byIsbn ? `isbn=${b.isbn}` : `title=${encodeURIComponent(q.slice(0, 70))}${au0 ? `&author=${encodeURIComponent(au0)}` : ""}`}&limit=5&fields=title,author_name,subject,first_publish_year,isbn,cover_i`);
+    let best = null, bs = 0;
+    for (const d of ol.docs || []) { const s2 = byIsbn ? 9 : scoreHit(nq, b.author, d.title, (d.author_name || []).join(",")); if (s2 > bs) { bs = s2; best = d; } }
+    return best ? { best, bs } : null;
+  };
+  const hit = (has ? await olq(true) : null) || (nq.length >= 2 ? await olq(false) : null); // v507: ISBN으로 못 찾으면 제목·지은이로 한 번 더
+  if (!hit) return { k: b.k, state: "none" };
+  const { best, bs } = hit, yr = Number(best.first_publish_year) || 0;
   return { k: b.k, isbn: has ? b.isbn : ((best.isbn || []).find((x) => /^97[89]\d{10}$/.test(x)) || ""), cat: `ol:${(best.subject || []).slice(0, 12).join(" / ")}`,
-    pub: best.first_publish_year ? `${best.first_publish_year}-01-01` : "", cover: best.cover_i ? `https://covers.openlibrary.org/b/id/${best.cover_i}-M.jpg` : "",
+    pub: yr >= 1950 ? `${yr}-01-01` : "", cover: best.cover_i ? `https://covers.openlibrary.org/b/id/${best.cover_i}-M.jpg` : "",
     at: best.title || "", aa: (best.author_name || []).slice(0, 2).join(", "), state: bs >= 5 ? "ok" : "unsure", sure: bs >= 5 };
 }
 async function metaRun(req, res) {
