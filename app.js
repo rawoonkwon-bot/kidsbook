@@ -1403,7 +1403,13 @@ const paintShelf = () => {
 // AR BookFinder 검색 주소: 외국 ISBN이면 ISBN으로, 한국에서 찍은 책(979-11, 978-89)이나 ISBN이 없으면 제목+작가로
 // AR 참고값 (Bookshare 목록 + AR BookFinder 값 · 제목과 작가 성으로 맞춤) — 회원이 적은 값이 없을 때만 보여요
 let AR_REF = null;
-import("./arref.js").then((m) => { AR_REF = m.AR_REF; }).catch(() => {});
+import("./arref.js").then(async (m) => {
+  AR_REF = m.AR_REF;
+  // v494: DB에 새로 넣은 AR(ar_ref in_file=false)도 더함
+  const rows = await sync.arExtra();
+  for (const r of rows) { if (!r?.k || r.ar == null) continue; const n = Number(r.ar), l = (AR_REF[r.k] = AR_REF[r.k] || []); if (!l.some(([a, b]) => a === n && b === (r.au || ""))) l.push([n, r.au || ""]); }
+  if (rows.length) { try { renderDayInline(); } catch { /* 달력 아님 */ } }
+}).catch(() => {});
 // 제목 앞 잠수네 단계 표시("[J2] My Dad", "[JK5] …")는 찾을 때만 뗌 — 회원 제목은 그대로
 // v290: "[JK-]"처럼 숫자 없는 단계 표시도 찾을 때 뗌 (회원 기록 제목은 그대로)
 const JAM_PRE = /^\s*\[\s*(J|JK)\s*(\d{1,2}|-)?\s*\]\s*/i;

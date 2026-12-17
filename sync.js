@@ -689,6 +689,10 @@ export async function koMake(isbn, text) { // 돌려주는 것: { ko } 또는 { 
   } catch { return { err: "fail" }; }
 }
 // v339: DB에 넣어 둔 영어책 수준 줄 (book_lv). 못 읽으면 빈 목록
+// v494: AR 목록 중 앱 파일(arref.js)에 아직 없는 새 줄 (DB ar_ref, in_file=false) — 앱을 다시 안 올려도 바로 붙게
+export async function arExtra() {
+  try { const c = await client(); const { data } = await withTimeout(c.from("ar_ref").select("k,ar,au").eq("in_file", false).limit(5000), 5000); return data || []; } catch { return []; }
+}
 export async function lvExtra() {
   try { const c = await client(); const { data } = await withTimeout(c.from("book_lv").select("k,au,line").limit(5000), 5000); return data || []; } catch { return []; }
 }
