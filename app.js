@@ -7,7 +7,7 @@ import { jamItem } from "./jam.js"; // v443: 가져온 잠수네 기록 알아�
 import { ico, toIcon, ICON_EMOJI, PICK } from "./icons.js";
 import { faceSvg, validFace, FACE_COLORS, FACE_COUNT } from "./faces.js";
 import { makeRich, makeRichCE, richHtml, plainText, folioHtml, folioSig, linkHtml, MARK } from "./rich.js";
-import { TEXTBOOK } from "./textbook.js";
+import { TEXTBOOK, MID_TB } from "./textbook.js";
 import { MID, MID_LABELS } from "./mid.js";
 import { EN, EN_LABELS } from "./enrec.js";
 import { fruitSvg, fruitState, STAGES, LAPS, STEP, FRUITS, flowerSvg, butterflySvg, medalSvg, BADGES, FLOWER_COLORS, BUTTERFLY_COLORS } from "./fruits.js";
@@ -8766,6 +8766,7 @@ for (const [t, a, g, is] of TEXTBOOK) {
   for (const i of is.split(" ").filter(Boolean)) TB_I.set(i, (TB_I.get(i) || "") + g);
   TB_T.push([nT(t), a.replace(/\s/g, ""), g]);
 }
+for (const [, , , t, a, , , , , is] of MID_TB) { if (is) TB_I.set(is, (TB_I.get(is) || "") + "중"); TB_T.push([nT(t), String(a).split(/[ (·,]/)[0], "중"]); } // 2022 개정 중학교
 function tbGrades(isbn, title, authors) {
   const gs = new Set([...(TB_I.get(isbn || "") || "")]);
   const nt = nT(title), au = String(authors || "").replace(/\s/g, "");
@@ -8778,7 +8779,7 @@ function tbGrades(isbn, title, authors) {
 const TB_ORDER = "123456중고";
 
 // ---------- 교과서 수록도서 목록 (홈 카드 → 학년 탭 · 검색 · 읽은 책 표시) ----------
-const TB_TABS = ["1", "2", "3", "4", "5", "6", "중"]; // 고등 목록은 빼기로 함 (책 제목 옆 학년 동그라미에는 그대로)
+const TB_TABS = ["1", "2", "3", "4", "5", "6", "중1", "중2", "중3"]; // 중학교는 2022 개정 국어 비문학 원래 책(학년·학기별) + 맨 아래 예전 538권 접어 두기. 고등 목록은 빼기로 함
 function tbName(g) { return g === "중" ? "중학교" : g === "고" ? "고등학교" : `${g}학년`; }
 let tbTab = null;
 // 이 아이가 기록한 책과 교과서 목록 맞춰 보기 → { 목록 번호: 기록 }
@@ -8792,7 +8793,7 @@ function tbMine() {
 }
 function tbKidTab() {
   const g = gradeOf(kids.find((k) => k.id === activeKid) || {});
-  return /^초[1-6]$/.test(g) ? g[1] : /^(중|고|졸업)/.test(g) ? "중" : "1";
+  return /^초[1-6]$/.test(g) ? g[1] : /^중[1-3]$/.test(g) ? g : /^(고|졸업)/.test(g) ? "중3" : "1";
 }
 // 추천 목록(교과서·서울대·미국 학교): 표지로 보기 / 목록으로 보기 (세 목록이 함께 기억)
 const REC_VIEW_KEY = "kbc-rec-view";
@@ -8844,26 +8845,29 @@ document.addEventListener("click", (e) => {
 });
 function renderTbCard() {} // 홈 카드는 정보용 (읽은 권수는 목록 안에서만)
 let TB_COVER = {}; // "제목|지은이" → 표지 주소 (tbcovers.js, 목록을 열 때 한 번 불러옴)
-function renderTb() {
-  // 「교과서 수록」: 수업 연계 탭과 같은 모양 — 오른쪽 위 학년 고르기 하나 · 읽은 책 / 아직 안 읽은 책 묶음
-  const mine = tbMine(), sel = $("cbSel");
-  if (sel.dataset.m !== "tb") { sel.innerHTML = TB_TABS.map((g) => `<option value="${g}">${g === "중" ? "중학교" : `초${g}`}</option>`).join(""); sel.dataset.m = "tb"; }
-  sel.value = tbTab;
-  const all = TEXTBOOK.map((x, i) => ({ x, i })).filter(({ x }) => x[2].includes(tbTab));
-  all.sort((p, q) => (mine.has(q.i) - mine.has(p.i)) || (!!TB_COVER[q.x[0] + "|" + q.x[1]] - !!TB_COVER[p.x[0] + "|" + p.x[1]]));
-  const nm = tbTab === "중" ? "중학교" : `초${tbTab}`;
-  $("tbCount").textContent = `${nm} ${all.length}권 · 읽은 책 ${all.filter(({ i }) => mine.has(i)).length}권`;
-  let l;
-  if (tbTab === "중") l = recPage("tb", all, ({ x }) => x[0] + " " + x[1]); // 중학교는 538권이라 쪽 넘기기
-  else {
-    const q = nT(recQ.tb); l = q ? all.filter(({ x }) => nT(x[0] + " " + x[1]).includes(q)) : all;
-    $("tbPg").innerHTML = "";
-    if (q) $("tbCount").textContent += ` · "${recQ.tb.trim()}" ${l.length}권 찾음`;
-  }
-  const row = ({ x: [t, a, , is], i }) => {
+const MID_CV = (c) => (c ? `https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F${c.split(":")[0]}%3Ftimestamp%3D${c.split(":")[1]}` : "");
+const midAu = (a) => String(a || "").split(/[ (·,]/)[0];
+function tbRow(mine) {
+  return ({ x: [t, a, , is], i }) => {
     const r = mine.get(i), c = r?.cover || TB_COVER[t + "|" + a];
     return `<li><button type="button" data-i="${i}">${c ? `<img class="cb-cv" src="${esc(c)}" alt="" loading="lazy">` : `<span class="cb-cv"></span>`}<span class="cb-t"><b>${esc(t)}${kbMark(r?.isbn || is.split(" ").find(Boolean) || "", t)}</b><small>${esc(a)}</small></span>${r ? `<i class="cb-rd" aria-label="읽은 책">✓</i>` : ""}</button></li>`;
   };
+}
+function renderTb() {
+  // 「교과서 수록」: 수업 연계 탭과 같은 모양 — 오른쪽 위 학년 고르기 하나 · 읽은 책 / 아직 안 읽은 책 묶음
+  const sel = $("cbSel");
+  if (sel.dataset.m !== "tb") { sel.innerHTML = TB_TABS.map((g) => `<option value="${g}">${/^중/.test(g) ? g : `초${g}`}</option>`).join(""); sel.dataset.m = "tb"; }
+  if (!TB_TABS.includes(tbTab)) tbTab = "중1";
+  sel.value = tbTab;
+  $("tbPg").innerHTML = "";
+  if (/^중/.test(tbTab)) { renderMidTb(); return; }
+  const mine = tbMine();
+  const all = TEXTBOOK.map((x, i) => ({ x, i })).filter(({ x }) => x[2].includes(tbTab));
+  all.sort((p, q) => (mine.has(q.i) - mine.has(p.i)) || (!!TB_COVER[q.x[0] + "|" + q.x[1]] - !!TB_COVER[p.x[0] + "|" + p.x[1]]));
+  $("tbCount").textContent = `초${tbTab} ${all.length}권 · 읽은 책 ${all.filter(({ i }) => mine.has(i)).length}권`;
+  const q = nT(recQ.tb), l = q ? all.filter(({ x }) => nT(x[0] + " " + x[1]).includes(q)) : all;
+  if (q) $("tbCount").textContent += ` · "${recQ.tb.trim()}" ${l.length}권 찾음`;
+  const row = tbRow(mine);
   const rd = l.filter(({ i }) => mine.has(i)), un = l.filter(({ i }) => !mine.has(i));
   let h = "";
   if (rd.length) h += `<h3 class="cb-subj">읽은 책 <small>${rd.length}권</small></h3><ul class="cb-list">${rd.map(row).join("")}</ul>`;
@@ -8871,6 +8875,66 @@ function renderTb() {
   $("tbList").innerHTML = h || `<p class="muted">찾는 책이 없어요.</p>`;
   $("tbSrc").textContent = "출처: 교육부·한국교육학술정보원 '독서로' 교과서 수록 도서 + 서점의 학년·학기별 교과서 수록도서 분류 (2026년 11월 정리). 표지는 책 검색으로 찾은 것이라 판이 다를 수 있어요.";
 }
+// 중1~중3: 2022 개정 국어 교과서 비문학 글의 원래 책 — 학기 → 분야 → 책 (교과서에 실린 글 · 교과서 출판사)
+function renderMidTb() {
+  const g = Number(tbTab[1]), q = nT(recQ.tb);
+  const all = MID_TB.map((x, i) => ({ x, i })).filter(({ x }) => x[0] === g);
+  const mineOf = ({ x }) => recMatch(x[9] ? [x[9]] : [], nT(x[3]), midAu(x[4]), true);
+  const l = q ? all.filter(({ x }) => nT(x[3] + " " + x[4] + " " + x[7]).includes(q)) : all;
+  const got = all.filter((o) => mineOf(o)).length;
+  $("tbCount").textContent = `${tbTab} 국어 비문학 원래 책 ${all.length}권 · 읽은 책 ${got}권` + (q ? ` · "${recQ.tb.trim()}" ${l.length}권 찾음` : "");
+  let h = "";
+  for (const s of [1, 2]) {
+    const ls = l.filter(({ x }) => x[1] === s); if (!ls.length) continue;
+    h += `<h3 class="cb-subj">${s}학기 <small>${ls.length}권</small></h3>`;
+    const by = new Map(); for (const o of ls) { if (!by.has(o.x[2])) by.set(o.x[2], []); by.get(o.x[2]).push(o); }
+    for (const [f, os] of by) {
+      h += `<p class="cb-field">${esc(f)}</p><ul class="cb-list">${os.map((o) => {
+        const [, , , t, a, p, , w, tb, is, cv] = o.x, r = mineOf(o), c = r?.cover || MID_CV(cv);
+        return `<li><button type="button" data-mi="${o.i}">${c ? `<img class="cb-cv" src="${esc(c)}" alt="" loading="lazy">` : `<span class="cb-cv"></span>`}<span class="cb-t"><b>${esc(t)}${kbMark(is, t)}</b><small>${esc([a, p].join(" · "))}</small><small class="cb-w">「${esc(w)}」 · ${esc(tb)}</small></span>${r ? `<i class="cb-rd" aria-label="읽은 책">✓</i>` : ""}</button></li>`;
+      }).join("")}</ul>`;
+    }
+  }
+  if (!h) h = `<p class="muted">찾는 책이 없어요.</p>`;
+  // 예전(2015 개정) 중학교 수록도서는 맨 아래 접어 두기 — 열 때 그리기
+  const old = TEXTBOOK.filter((x) => x[2].includes("중")).length;
+  h += `<details class="tb-old" id="tbOld"${q ? " open" : ""}><summary>예전 교과서(2015 개정) 중학교 수록도서 ${old}권</summary><div id="tbOldBody"></div></details>`;
+  $("tbList").innerHTML = h;
+  if (q) paintTbOld();
+  $("tbSrc").textContent = "출처: 2022 개정 중학교 국어 교과서 — 창비 『국어 교과서 작품 읽기』 중1·중2·중3 수필·비문학 권의 '작품 출처'와 '수록 교과서 보기'를 바탕으로 책에서 온 글만 골랐어요(10종 교과서 전부는 아니에요). 교과서 표기는 출판사(대표 저자)예요. 중3 교과서는 2027년 3월부터 바뀌어요. 우리 아이 교과서 출판사는 학교알리미(schoolinfo.go.kr) → 교육활동 → 교과서 선정 현황에서 볼 수 있어요. 예전 목록: 교육부·한국교육학술정보원 '독서로'. 표지는 책 검색으로 찾은 것이라 판이 다를 수 있어요.";
+}
+function paintTbOld() {
+  const body = $("tbOldBody"); if (!body || body.dataset.done) return;
+  const mine = tbMine(), q = nT(recQ.tb);
+  let all = TEXTBOOK.map((x, i) => ({ x, i })).filter(({ x }) => x[2].includes("중"));
+  if (q) all = all.filter(({ x }) => nT(x[0] + " " + x[1]).includes(q));
+  all.sort((p, q2) => (mine.has(q2.i) - mine.has(p.i)) || (!!TB_COVER[q2.x[0] + "|" + q2.x[1]] - !!TB_COVER[p.x[0] + "|" + p.x[1]]));
+  body.innerHTML = all.length ? `<ul class="cb-list">${all.map(tbRow(mine)).join("")}</ul>` : `<p class="muted">찾는 책이 없어요.</p>`;
+  body.dataset.done = "1";
+}
+$("tbList").addEventListener("toggle", (e) => { if (e.target.id === "tbOld" && e.target.open) paintTbOld(); }, true);
+$("tbList").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-mi]"); if (!b) return;
+  const [, , , t, a, , , , , is, cv] = MID_TB[Number(b.dataset.mi)], au = midAu(a);
+  const r = recMatch(is ? [is] : [], nT(t), au, true);
+  let isbn = r?.isbn || is;
+  if (!isbn) {
+    b.classList.add("loading");
+    try {
+      const res = await fetch(`/api/search?q=${encodeURIComponent(t)}`);
+      const list = res.ok ? (await res.json()).results || [] : [];
+      isbn = list.find((x) => x.isbn && nT(x.title).startsWith(nT(t)) && (x.authors || []).join("").includes(au))?.isbn;
+    } catch {}
+    b.classList.remove("loading");
+  }
+  const cover = r?.cover || MID_CV(cv);
+  if (isbn) { openSheet(isbn, null, { info: true, title: t, author: au, cover }); return; }
+  sheet = { isbn: "", book: null, existing: null, fo: null }; sheetMode(true);
+  $("sCat").textContent = "교과서 수록 (중학교 국어)"; paintMid("sMid", t, au); $("sTitle").textContent = t; $("sAuthor").textContent = au;
+  $("sPages").textContent = ""; $("sDesc").textContent = "책 소개를 찾지 못했어요"; $("sMine").hidden = true;
+  setImg($("sCover"), cover); $("scanSheet").showModal();
+  paintRates("", t);
+});
 $("tbOpen").addEventListener("click", async () => {
   tbTab = tbKidTab(); cbG = cbKid(); cbS = cbSemNow();
   tbModeSet(tbMode); $("tbPage").showModal(); $("tbPage").scrollTop = 0;
@@ -9076,7 +9140,8 @@ function kbIn(I, K, isbn, title) {
 function kbTb() {
   if (KB_TI) return;
   KB_TI = new Set(); KB_TK = new Set();
-  for (const [t, , , is] of TEXTBOOK) { const k = nT(t); if (k) KB_TK.add(k); for (const x of String(is || "").split(" ")) if (x) KB_TI.add(x); }
+  for (const [t, , g, is] of TEXTBOOK) { if (!/[1-6]/.test(g)) continue; /* 예전(2015 개정) 중·고등만 있는 책은 B 빼기 */ const k = nT(t); if (k) KB_TK.add(k); for (const x of String(is || "").split(" ")) if (x) KB_TI.add(x); }
+  for (const x of MID_TB) { const k = nT(x[3]); if (k) KB_TK.add(k); if (x[9]) KB_TI.add(x[9]); }
 }
 function kbB(isbn, title) { kbTb(); return kbIn(KB_TI, KB_TK, isbn, title) || kbIn(KB_BI, KB_BK, isbn, title); }
 function kbHit(isbn, title) { return kbB(isbn, title) || kbIn(KB_I, KB_K, isbn, title); }
