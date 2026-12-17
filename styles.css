@@ -5205,3 +5205,27 @@ ul.fo-ls li small { color: var(--muted); margin-left: 6px; }
 #rpKids .kid { padding: 5px 11px; font-size: 14px; min-height: 0; line-height: 1.3; }
 #rpKids .kid .grade { font-size: 11px; }
 #rpKids .rp-ysel { padding: 5px 26px 5px 11px; font-size: 13px; background-position: right 10px center; }
+/* v501: 과수원 — 과일 종류(옆으로 밀기) + 그 종류 친구 카드(옆으로 밀기), 작고 하얀 카드 */
+#orchardGrid.or-kinds { display: block; }
+.or-krow, .or-frow { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; padding: 2px 2px 8px; scrollbar-width: none; }
+.or-krow::-webkit-scrollbar, .or-frow::-webkit-scrollbar { display: none; }
+.or-kind { flex: none; width: 76px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 2px 7px; border-radius: 14px; background: #fff; border: 1px solid #ECE5D6; font: inherit; color: inherit; cursor: pointer; }
+.or-kind.on { border-color: #2F5D3A; box-shadow: 0 0 0 1px #2F5D3A inset; }
+.or-kind .or-svg { width: 46px; height: 51px; }
+.or-kind b { font-size: 12.5px; font-weight: 700; color: #2B2A26; }
+.or-n { font-style: normal; font-size: 11px; color: #9A907E; }
+.or-pick { margin-top: 6px; }
+.or-fc { flex: none; width: 76px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; padding: 8px 2px 7px; border-radius: 14px; background: #fff; border: 1px solid #ECE5D6; }
+.or-fsvg { width: 46px; height: 51px; }
+.or-fc b { font-size: 12px; font-weight: 700; color: #2B2A26; margin-top: 1px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.or-fc small { font-size: 11px; color: #9A907E; font-variant-numeric: tabular-nums; }
+/* v501: 아래 친구 카드는 미니 카드 */
+.or-frow { gap: 6px; }
+.or-fc { width: 60px; padding: 6px 2px 5px; border-radius: 12px; }
+.or-fsvg { width: 34px; height: 38px; }
+.or-fc b { font-size: 11px; }
+.or-fc small { font-size: 10px; }
+/* v501: 책 표지 위 몇 번 읽었는지 숫자 — 훨씬 작게, 집중듣기(.fo)가 글상자 .fo 여백을 받아 이상하던 것 고침 */
+.sib-n.fo { margin: 0; padding: 0 4px; border-radius: 999px; }
+.rd-n { min-width: 15px; height: 15px; padding: 0 3.5px; font-size: 9.5px; line-height: 15px; border-width: 1px; left: 4px; bottom: 4px; box-shadow: 0 1px 2px rgba(0, 0, 0, .2); }
+.rd-n.fo { padding: 0 3.5px; }

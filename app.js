@@ -369,7 +369,9 @@ const isKoTitle0 = (t) => {
 };
 const shelfOf = (r) => r.shelf || (isKoTitle(r.title) ? "ko" : "en");
 const stampList = (sh) => tickGet("st", () => new Map()).get(sh || "") || tickGet("st", () => new Map()).set(sh || "", stampList0(sh)).get(sh || "");
-const stampList0 = (sh) => readRecs().filter((r) => !sh || shelfOf(r) === sh).flatMap((r) => (r.finishes || []).map((f) => ({ r, at: f.at || 0, round: f.round }))).sort((a, b) => a.at - b.at);
+// v501: 가져온 잠수네 기록은 스탬프·졸업장·과수원에서 빼요 (앱에서 읽고 적은 책만)
+const stampJam = (r) => isImp(r) && (!!jamItem(r) || (r.done === true && typeof r.doneDay === "string" && r.date === `${r.doneDay}T12:00:00+09:00` && r.description === ""));
+const stampList0 = (sh) => readRecs().filter((r) => (!sh || shelfOf(r) === sh) && !stampJam(r)).flatMap((r) => (r.finishes || []).map((f) => ({ r, at: f.at || 0, round: f.round }))).sort((a, b) => a.at - b.at);
 
 // ---------- UI 유틸 ----------
 let toastTimer;
@@ -2296,7 +2298,7 @@ function openStamp(newId, sh) {
   if (full && newId && on.some((x) => x.r.id === newId)) setTimeout(() => openCert(board), 1200);
 }
 // 과일 친구: 스탬프판 위에서 자라고, 다 자란 친구는 과수원에 모여요
-const lapName = (lap) => lap >= 4 ? `황금${lap > 4 ? ` ×${lap - 3}` : ""}` : LAPS[lap];
+const lapName = (lap) => lap >= 4 ? `파티${lap > 4 ? ` ×${lap - 3}` : ""}` : LAPS[lap]; // v502: 5바퀴째부터 「파티」(고깔모자) — 예전 황금
 const friendName = (f) => `${f.lap ? lapName(f.lap) + " " : ""}${f.kind.name}`;
 function paintFruit(n) {
   const { cur: c, grown, th } = fruitOf(n, stampPlanOf(kidNow(), stampSh)), per = c.per;
@@ -2347,11 +2349,26 @@ function paintGarden(nFl, hearts) {
     return `<div class="bd${on ? "" : " off"}">${medalSvg(b.g(), on)}<b>${b.t}</b><small>${on ? "달성!" : `${Math.min(v, b.goal)}/${b.goal}`}</small></div>`; }).join("")}</div>
     <p class="gd-rule">· 꽃은 10자 이상 쓴 한줄평에, 책 한 권에 한 송이만 피어요<br>· 하루에 꽃은 5송이까지</p>`;
 }
+let orKinds = null;
+// v501: 과수원 — 위 줄은 과일 종류(옆으로 밀기), 아래 줄은 고른 종류의 친구 카드(옆으로 밀기)
+const orPickHtml = (k) => { const fs = orKinds?.byK.get(k) || [], L = orKinds?.list || []; const ymd = (d) => (d ? `${d.slice(2, 4)}.${+d.slice(5, 7)}.${+d.slice(8, 10)}` : "");
+  return `<div class="or-frow">${fs.map((f) => `<div class="or-fc">${fruitSvg(f.kind.k, 4, f.lap, "or-fsvg")}<b>${esc(f.lap ? lapName(f.lap) : "첫 친구")}</b><small>${ymd(dayOfStamp(L[f.end - 1]))}</small></div>`).join("")}</div>`; };
+$("orchardGrid").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ork]"); if (!b || !orKinds || b.classList.contains("on")) return;
+  for (const x of $("orchardGrid").querySelectorAll(".or-kind.on")) x.classList.remove("on");
+  b.classList.add("on"); $("orPick").innerHTML = orPickHtml(b.dataset.ork);
+});
 function openOrchard() {
   const list = stampList(stampSh), { grown } = fruitOf(list.length, stampPlanOf(kidNow(), stampSh)), readN = grown.reduce((t, g) => t + g.size, 0);
   $("orchardTitle").textContent = `${shWord(stampSh)} 과수원`;
   $("orchardSub").textContent = grown.length ? `${shWord(stampSh)} ${readN.toLocaleString()}권을 읽고 키운 친구 ${grown.length}명` : "";
-  $("orchardGrid").innerHTML = grown.length ? grown.map((f) => `<div class="or-cell">${fruitSvg(f.kind.k, 4, f.lap, "or-svg")}<b>${esc(friendName(f))}</b><small>${prettyDay(dayOfStamp(list[f.end - 1]))}</small></div>`).join("")
+  // v502: 과일 종류별로 모아 보기 — 종류마다 한 칸(가장 최근 친구 그림 + ×몇 명), 누르면 그 종류 친구들이 펼쳐져요
+  const byK = new Map(); for (const f of grown) { if (!byK.has(f.kind.k)) byK.set(f.kind.k, []); byK.get(f.kind.k).push(f); }
+  const kinds = FRUITS.filter((k) => byK.has(k.k));
+  $("orchardGrid").classList.toggle("or-kinds", !!grown.length);
+  orKinds = { byK, list };
+  $("orchardGrid").innerHTML = grown.length ? `<div class="or-krow">${kinds.map((k, n) => { const fs = byK.get(k.k), last = fs[fs.length - 1];
+    return `<button type="button" class="or-kind${n ? "" : " on"}" data-ork="${k.k}">${fruitSvg(k.k, 4, last.lap, "or-svg")}<b>${esc(k.name)}</b><i class="or-n">${fs.length}명</i></button>`; }).join("")}</div><div class="or-pick" id="orPick">${orPickHtml(kinds[0].k)}</div>`
     : `<p class="or-empty">${fruitSvg("banana", 0, 0, "or-svg")}<br>아직 다 자란 친구가 없어요.<br>스탬프판 한 판을 다 채우면 첫 친구가 과수원에 와요!</p>`;
   const fl = noteFlowers();
   paintGarden(fl.length, gardenHearts.key.endsWith(`|${fl.length}`) ? gardenHearts.n : null);

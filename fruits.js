@@ -1,5 +1,5 @@
 // 과일 친구 키우기 (스탬프 50개 = 친구 한 명, 10개마다 한 단계)
-// fruitSvg(kind, stage 0~4, lap) → SVG 문자열. lap: 0 기본, 1 왕관, 2 학사모, 3 우주 헬멧, 4+ 황금
+// fruitSvg(kind, stage 0~4, lap) → SVG 문자열. lap: 0 기본, 1 왕관, 2 학사모, 3 우주 헬멧, 4+ 파티(고깔모자·색종이, v502 — 예전 황금 대신)
 export const FRUITS = [
   { k: "banana", name: "바나나" }, { k: "apple", name: "사과" }, { k: "grape", name: "포도" },
   { k: "strawberry", name: "딸기" }, { k: "watermelon", name: "수박" }, { k: "pear", name: "배" },
@@ -82,8 +82,10 @@ const acc = (lap, top) => {
 const helmet = `<circle cx="50" cy="64" r="44" fill="#DCEFFA" fill-opacity=".55" stroke="#9AB8CC" stroke-width="2.5"/><path d="M20 46 Q30 30 46 26" fill="none" stroke="#FFF" stroke-width="4" stroke-linecap="round"/><line x1="50" y1="20" x2="50" y2="10" stroke="#9AB8CC" stroke-width="2.5"/><circle cx="50" cy="8" r="4" fill="#F04E37"/>`;
 const glow = `<circle cx="50" cy="62" r="46" fill="#FFF6D2"/><circle cx="50" cy="62" r="36" fill="#FFECA3"/><g fill="#F7B500"><path d="M84 18 l3 6.4 l7 0.9 l-5.1 4.8 l1.3 7 l-6.2 -3.5 l-6.2 3.5 l1.3 -7 l-5.1 -4.8 l7 -0.9 z"/><path d="M14 80 l2.4 5 l5.4 0.7 l-4 3.7 l1 5.4 l-4.8 -2.7 l-4.8 2.7 l1 -5.4 l-4 -3.7 l5.4 -0.7 z"/></g><path d="M16 26 Q17 33 24 34 Q17 35 16 42 Q15 35 8 34 Q15 33 16 26 Z" fill="#FFF" stroke="#F7C948" stroke-width="1.4"/>`;
 
+const party = (top) => `<path d="M42 ${top + 1} L50 ${top - 19} L58 ${top + 1} Z" fill="#E98A8A"/><path d="M44.6 ${top - 5} L55.4 ${top - 5}" stroke="#FFF3E0" stroke-width="2.2"/><circle cx="50" cy="${top - 20}" r="2.6" fill="#F4C766"/>`; // v501: 작고 차분한 고깔모자
+const confetti = `<g><rect x="12" y="20" width="5" height="9" rx="1.5" fill="#5AA6E0" transform="rotate(-25 14 24)"/><rect x="84" y="26" width="5" height="9" rx="1.5" fill="#F7B23B" transform="rotate(30 86 30)"/><rect x="8" y="58" width="4" height="8" rx="1.5" fill="#7CC46A" transform="rotate(15 10 62)"/><rect x="88" y="62" width="4" height="8" rx="1.5" fill="#F26B9A" transform="rotate(-20 90 66)"/><circle cx="22" cy="40" r="2.4" fill="#F26B9A"/><circle cx="80" cy="46" r="2.4" fill="#5AA6E0"/></g>`;
 export function fruitSvg(kind, stage = 4, lap = 0, cls = "fruit") {
-  const f = C[kind] || C.banana, gold = lap >= 4;
+  const f = C[kind] || C.banana, fest = lap >= 4;
   let g = "";
   if (stage <= 1) { // 씨앗 · 새싹 (어느 친구든 같은 모양, 씨앗 색만 달라요)
     g += `<path d="M28 100 Q50 94 72 100" fill="none" stroke="#C9B89A" stroke-width="3" stroke-linecap="round"/>`;
@@ -92,12 +94,11 @@ export function fruitSvg(kind, stage = 4, lap = 0, cls = "fruit") {
     if (stage === 1) g += `<path d="M38 88 L30 96 M62 88 L70 96" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>`;
   } else {
     const s = stage === 2 ? 0.62 : stage === 3 ? 0.82 : 1;
-    const col = gold ? GOLD : stage === 2 ? BABY : stage === 3 ? f.m : f.c;
-    if (gold && stage === 4) g += glow;
+    const col = stage === 2 ? BABY : stage === 3 ? f.m : f.c;
     g += `<path d="M24 102 Q50 96 76 102" fill="none" stroke="#C9B89A" stroke-width="3" stroke-linecap="round"/>`;
     g += `<g transform="translate(50 100) scale(${s}) translate(-50 -100)">${pose(f, stage)}${f.body(col)}${chev(f)}`;
     g += f.two ? face(34, 74, false, true) + face(66, 74, false, true) : face(f.fx, f.fy, f.glasses && stage === 4, !!f.small, stage >= 3 ? f.mouth : "smile", !!f.tiny);
-    if (lap === 3) g += helmet; else if (!gold) g += acc(lap, f.top);
+    if (lap === 3) g += helmet; else if (fest) g += party(f.top); else g += acc(lap, f.top);
     g += `</g>`;
   }
   return `<svg class="${cls}" viewBox="0 0 100 110" aria-hidden="true">${g}</svg>`;
