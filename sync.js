@@ -1234,6 +1234,14 @@ export async function homeMoms(limit = 40) {
   if (error) throw error;
   return data || [];
 }
+// v495: 엄마책장 더 보기 — 쪽마다 24권, 별점 평균(반 별), 전체 권수
+export async function homeMomsPage(page = 1, size = 24, sort = "new") {
+  if (!user) return { total: 0, items: [] };
+  const c = await client();
+  const { data, error } = await c.rpc("home_moms_page", { p_page: page, p_size: size, p_sort: sort });
+  if (error) throw error;
+  return data || { total: 0, items: [] };
+}
 export async function homeFeed(notes = 3, days = 60, top = 8) {
   if (!user) return null;
   if (notes === 10 && days === 60 && top === 1) { try { return await hbPart("feed"); } catch { /* 따로 받아요 */ } }

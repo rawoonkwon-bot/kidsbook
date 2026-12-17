@@ -107,7 +107,7 @@
       </div>
       <div id="momWrap" hidden>
         <div class="pop-head"><h3 class="sec-title">엄마책장 <small class="h5-sub">엄마들이 읽은 책</small></h3></div>
-        <div class="sec-card h5-card"><ul class="h5-row mom-row" id="momRow"></ul></div>
+        <div class="sec-card h5-card"><ul class="h5-row mom-row" id="momRow"></ul><button type="button" class="sec-foot" id="momMore">엄마책장 더 보기 <span aria-hidden="true">→</span></button></div>
       </div>
 
       <div class="fb-card" id="fbCard" hidden>
@@ -1236,6 +1236,16 @@
       <div class="h5-tabs h5d-band" id="h5dBand"><button type="button" data-b="all">전체</button><button type="button" data-b="lo">초저</button><button type="button" data-b="mid">초중</button><button type="button" data-b="hi">초고</button><button type="button" data-b="ms">중등 이상</button></div>
       <p class="h5d-help">공개 책장 아이들이 별 다섯 개를 준 책이에요. 많은 집이 준 순서예요. 초저는 유아~초2, 초중은 초3~4, 초고는 초5~6이에요.</p>
       <ol class="h5d-list" id="h5dList"></ol>
+    </div>
+  </dialog>
+
+  <!-- v495: 엄마책장 더 보기 — 표지 격자 · 쪽 넘기기 -->
+  <dialog id="momsDialog" class="page">
+    <div class="page-in">
+      <div class="page-top"><button type="button" class="x-btn" id="momsClose" aria-label="닫기">✕</button></div>
+      <h2 class="page-title">엄마들이 읽은 책 <small id="momsTotal"></small></h2>
+      <ul class="momg" id="momsGrid"></ul>
+      <nav class="sp-pg" id="momsPg" aria-label="쪽 넘기기"></nav>
     </div>
   </dialog>
 

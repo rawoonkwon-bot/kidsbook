@@ -6300,6 +6300,41 @@ $("vidRow").addEventListener("click", (e) => {
   openDayKey = returnDay = localDay(); openEntry("listen");
   $("eWhat").value = v.title; eCover = v.cover || ""; paintECover();
 });
+// v495: 엄마책장 더 보기 — 표지 격자(휴대폰 4권 · 컴퓨터 8권), 표지 옆 세로 별, 쪽 넘기기(24권)
+const MOMS_PS = 24; let momsPgNo = 1, momsList = [], momsStarN = 0;
+const MOMS_STAR = "M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.8-6.2 3.8 1.6-7L2 9.2l7.1-.6z";
+function momsStar(k) {
+  if (k === 1) return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MOMS_STAR}" fill="#F2B705"/></svg>`;
+  const line = `<path d="${MOMS_STAR}" fill="none" stroke="#F2B705" stroke-width="1.8"/>`;
+  if (k === 0) return `<svg viewBox="0 0 24 24" aria-hidden="true">${line}</svg>`;
+  const id = "mst" + (momsStarN++);
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="${id}"><rect width="12" height="24"/></clipPath></defs>${line}<path d="${MOMS_STAR}" fill="#F2B705" clip-path="url(#${id})"/></svg>`;
+}
+const momsStars = (s) => [1, 2, 3, 4, 5].map((i) => momsStar(s >= i ? 1 : s >= i - 0.5 ? 0.5 : 0)).join("");
+async function paintMomsPage(p) {
+  momsPgNo = p; const grid = $("momsGrid");
+  grid.innerHTML = `<li class="muted">불러오는 중…</li>`; $("momsPg").innerHTML = "";
+  let r = null; try { r = await sync.homeMomsPage(p, MOMS_PS); } catch { r = null; }
+  if (momsPgNo !== p) return;
+  if (!r) { grid.innerHTML = `<li class="muted">못 불러왔어요. 잠시 뒤 다시 열어 주세요</li>`; return; }
+  momsList = (r.items || []).map((b) => ({ ...b, cover: olNoDefault(b.cover) }));
+  const total = Number(r.total) || 0, pages = Math.max(1, Math.ceil(total / MOMS_PS));
+  $("momsTotal").textContent = total ? `${total.toLocaleString()}권` : "";
+  momsStarN = 0;
+  grid.innerHTML = momsList.map((b, i) => `<li><button type="button" data-k="${i}" title="${esc(b.title)}"><span class="mg-cv">${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="" loading="lazy">` : `<em>${esc(b.title)}</em>`}${Number(b.score) > 0 ? `<span class="mg-st" aria-label="별점 ${Number(b.score)}">${momsStars(Number(b.score))}</span>` : ""}</span><b>${esc(b.title)}</b><small>엄마 ${Number(b.n) || 1}명</small></button></li>`).join("") || `<li class="muted">아직 엄마들이 읽은 책이 없어요</li>`;
+  $("momsPg").innerHTML = pagerHtml(p, pages);
+  $("momsDialog").scrollTop = 0;
+}
+$("momMore").addEventListener("click", () => { $("momsDialog").showModal(); paintMomsPage(1); });
+$("momsClose").addEventListener("click", () => $("momsDialog").close());
+$("momsGrid").addEventListener("click", (e) => {
+  const k = e.target.closest("[data-k]"); if (!k) return;
+  const b = momsList[Number(k.dataset.k)]; if (b) openBookInfo(b.isbn, b.title, auStr(b.authors), b.cover);
+});
+$("momsPg").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-p]"); if (!b || b.disabled) return;
+  const p = Number(b.dataset.p); if (p >= 1 && p !== momsPgNo) paintMomsPage(p);
+});
 // v285: 요즘 별 다섯 개 인기책 — 한글책 / 영어책 탭 (고른 탭은 기억)
 const H5_KEY = "kbc-h5-lang", h5Cache = {};
 let h5Lang = (() => { try { return localStorage.getItem(H5_KEY) === "en" ? "en" : "ko"; } catch { return "ko"; } })();
