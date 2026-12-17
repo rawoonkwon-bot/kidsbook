@@ -144,6 +144,7 @@
         <h4 class="shelf-title wish"><span data-ico="bookmark"></span>나중에 볼 책 <span id="countWish"></span></h4>
         <ul class="shelf" id="shelfWish"></ul>
       </section>
+      <button type="button" class="lib-strip" id="libStrip" hidden></button>
       <section class="shelf-sec">
         <h4 class="shelf-title ko"><span data-ico="book"></span>한글책 <span id="countKo"></span></h4>
         <ul class="shelf" id="shelfKo"></ul>
@@ -777,7 +778,7 @@
       <div class="bp-card bp-head"><img id="bpCover" alt="" /><div class="bp-info"><h3 id="bpTitle"></h3><p id="bpMeta"></p><p class="bft-line" id="bpBft" hidden></p><p class="bft-line" id="bpLv" hidden></p><p class="bft-line twin-line" id="bpTwin" hidden></p><span class="r-ser" id="bpSer" hidden></span><span class="s-ar" id="bpArRow" hidden><span class="ar-badge" id="bpAr" hidden></span><button type="button" class="ar-edit" id="bpArEd">✏️ AR 적기</button><span class="ar-form" id="bpArForm" hidden><input id="bpArIn" type="number" inputmode="decimal" step="0.1" min="0.1" max="14.9" placeholder="예: 2.6" aria-label="AR 지수" /><button type="button" class="btn mini" id="bpArOk">저장</button></span><a class="ar-find" id="bpArFind" target="_blank" rel="noopener" hidden>🔎 AR 찾기 ↗</a></span><span class="s-ar s-lex" id="bpLexRow" hidden><span class="ar-badge lex-badge" id="bpLex" hidden></span><button type="button" class="ar-edit" id="bpLexEd">✏️ 렉사일 적기</button><span class="ar-form" id="bpLexForm" hidden><input id="bpLexIn" inputmode="text" maxlength="7" placeholder="예: 680" aria-label="렉사일" /><b class="lex-l">L</b><button type="button" class="btn mini" id="bpLexOk">저장</button></span><a class="ar-find" id="bpLexFind" href="https://hub.lexile.com/find-a-book" target="_blank" rel="noopener" hidden>🔎 렉사일 찾기 ↗</a></span><small class="lex-cred" id="bpLexCred" hidden></small><p class="ar-cred" id="bpArCred" hidden></p><div class="bp-avg" id="bpAvg"></div></div></div>
       <dl class="bi bp-bi" id="bpInfo" hidden></dl>
       <div class="bp-mine" id="bpMine" hidden></div>
-      <div class="bp-acts"><button type="button" class="btn dark" id="bpRec">📖 기록하기</button><button type="button" class="wish-btn" id="bpWish" hidden></button></div>
+      <div class="bp-acts ic"><button type="button" class="btn dark" id="bpRec">📖 기록하기</button><button type="button" class="wish-btn lib-btn" id="bpLib" hidden></button><button type="button" class="wish-btn" id="bpWish" hidden></button></div>
       <div class="bp-card bp-peek" id="bpPeek" hidden></div>
       <div class="bp-card" id="bpDescBox" hidden><h4>책 소개</h4><p class="bp-desc" id="bpDesc"></p></div>
       <div class="bp-card era-box" id="bpEra" hidden></div>
@@ -1234,6 +1235,27 @@
       <div class="h5-tabs h5d-band" id="h5dBand"><button type="button" data-b="all">전체</button><button type="button" data-b="lo">초저</button><button type="button" data-b="mid">초중</button><button type="button" data-b="hi">초고</button><button type="button" data-b="ms">중등 이상</button></div>
       <p class="h5d-help">공개 책장 아이들이 별 다섯 개를 준 책이에요. 많은 집이 준 순서예요. 초저는 유아~초2, 초중은 초3~4, 초고는 초5~6이에요.</p>
       <ol class="momg h5d-grid" id="h5dList"></ol>
+    </div>
+  </dialog>
+
+  <!-- v504: 누구 책으로 담을까요 (아이가 둘 이상일 때) -->
+  <dialog id="kidPick" class="sheet kp">
+    <form method="dialog" class="kp-in">
+      <p class="kp-h" id="kpH">누구 책으로 담을까요?</p>
+      <p class="kp-t" id="kpT"></p>
+      <div class="kp-list" id="kpList"></div>
+      <div class="kp-acts"><button type="button" class="btn" id="kpNo">닫기</button><button type="button" class="btn dark" id="kpOk">담기</button></div>
+    </form>
+  </dialog>
+
+  <!-- v504: 도서관에서 빌릴 책 — 우리 동네 도서관마다, 서가 구역(분류번호) 순서로 -->
+  <dialog id="libDialog" class="page">
+    <div class="page-in">
+      <div class="page-top"><button type="button" class="x-btn" id="libClose" aria-label="닫기">✕</button></div>
+      <h2 class="page-title">도서관에서 빌릴 책 <small id="libTotal"></small></h2>
+      <div class="vids-bands" id="libKids"></div>
+      <div class="lib-mine" id="libMine"></div>
+      <div id="libBody"></div>
     </div>
   </dialog>
 

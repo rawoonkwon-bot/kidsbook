@@ -714,9 +714,10 @@ function render() {
   // 나중에 볼 책: 기록을 시작한 책은 저절로 빠짐
   {
     let all = wishAll();
-    const done = (w) => w.kid === (activeKid || null) && (w.isbn ? records.some((r) => r.isbn === w.isbn) : records.some((r) => r.title === w.title));
+    const done = (w) => w.t !== "libcfg" && w.kid === (activeKid || null) && (w.isbn ? records.some((r) => r.isbn === w.isbn) : records.some((r) => r.title === w.title));
     if (!PEEK && all.some(done)) { all = all.filter((w) => !done(w)); store.setItem(WISH_KEY, JSON.stringify(all)); }
-    const mine = PEEK ? [] : all.filter((w) => w.kid === (activeKid || null));
+    const mine = PEEK ? [] : all.filter((w) => !w.t && w.kid === (activeKid || null));
+    paintLibStrip(all);
     $("wishSec").hidden = !mine.length;
     $("countWish").textContent = `${mine.length}권`;
     let wm = $("moreWish");
@@ -2486,9 +2487,11 @@ function bpPaintHead() {
   if (ser) { const s = serSplit(ser); $("bpSer").innerHTML = `<b>${esc(s.name)}</b> 시리즈${s.no ? ` · ${esc(s.no)}권` : ""} <span class="s-ser-go" aria-hidden="true">›</span>`; }
   const rs = !PEEK && bpNow.isbn ? recsOf(bpNow.isbn) : {}, ex = rs.read, fo = !ex && rs.fo;
   $("bpRec").hidden = !!PEEK || !bpNow.isbn || bpNow.fromView;
-  $("bpRec").textContent = ex ? (ex.done ? "📖 다시 읽기 · 기록 보기" : "📖 이어서 기록하기") : fo ? (fo.done ? "🎧 다시 듣기 · 기록 보기" : "🎧 이어서 듣기") : "📖 기록하기";
+  // v504: 기호 위 · 짧은 글씨 아래 (기록하기 · 빌릴 책 · 나중에 볼 책)
+  $("bpRec").innerHTML = `${fo ? IC_EAR : IC_BOOK}<span class="w-tx">${ex ? (ex.done ? "다시 읽기 · 기록 보기" : "이어서 기록하기") : fo ? (fo.done ? "다시 듣기 · 기록 보기" : "이어서 듣기") : "기록하기"}</span>`;
   paintWishBtn($("bpWish"), { isbn: bpNow.isbn, title, authors: au || "", cover: r?.cover || b.cover || bpNow.cover || "" });
-  if (bpNow.fromView || bpNow.peekRec) $("bpWish").hidden = !!bpNow.fromView || (!!PEEK);
+  paintWishBtn($("bpLib"), { isbn: bpNow.isbn, title, authors: au || "", cover: r?.cover || b.cover || bpNow.cover || "" }, "lib"); // v504
+  if (bpNow.fromView || bpNow.peekRec) $("bpWish").hidden = $("bpLib").hidden = !!bpNow.fromView || (!!PEEK);
   // AR 지수: 영어 제목 책만 (회원이 적은 값, 없으면 내 기록에 적은 값)
   const en = !!title && title !== "책 정보" && !isKoTitle(title);
   const myAr = !PEEK && bpNow.isbn ? (recsOf(bpNow.isbn).read?.ar || recsOf(bpNow.isbn).fo?.ar) : null;
@@ -2652,8 +2655,9 @@ $("bpNotes").addEventListener("click", (e) => {
   const m = e.target.closest(".sr-mom[data-u]"); if (!m) return;
   $("bookPage").close(); openMom(m.dataset.u, { tab: "sh", kid: m.dataset.kid });
 });
-$("bpWish").addEventListener("click", () => { const el = $("bpWish"); if (el._info) { wishToggle(el._info); paintWishBtn(el, el._info); } });
-$("sWish").addEventListener("click", () => { const el = $("sWish"); if (el._info) { wishToggle(el._info); paintWishBtn(el, el._info); } });
+$("bpWish").addEventListener("click", async () => { const el = $("bpWish"); if (el._info) { await wishAsk(el._info, ""); paintWishBtn(el, el._info); } });
+$("bpLib").addEventListener("click", async () => { const el = $("bpLib"); if (el._info) { await wishAsk(el._info, "lib"); paintWishBtn(el, el._info, "lib"); } });
+$("sWish").addEventListener("click", async () => { const el = $("sWish"); if (el._info) { await wishAsk(el._info, ""); paintWishBtn(el, el._info); } });
 arEditWire("bp", (ar) => { if (bpNow) bpNow.ar = ar; });
 $("bpRec").addEventListener("click", () => {
   if (!bpNow?.isbn) return;
@@ -2846,28 +2850,167 @@ $("viewDialog").addEventListener("close", () => {
 // ---------- 포트폴리오 (캘린더 + 날짜별 기록) ----------
 const JOURNAL_KEY = "kbc:journal:v1";
 // 나중에 볼 책 (아이마다 따로 · 나만 보기): { id, kid, isbn, title, authors, cover, at }
+// v504: 같은 칸에 「도서관에서 빌릴 책」(t: "lib")과 우리 동네 도서관 설정(t: "libcfg")도 함께 둬요 — 계정에 같이 올라가요
 const WISH_KEY = "kbc:wish:v1";
 const wishAll = () => readJSON(WISH_KEY, []);
 const wishKey = (isbn, title) => (isbn ? `i:${isbn}` : `t:${String(title || "").replace(/\s+/g, "").toLowerCase()}`);
-const wishOf = (isbn, title) => wishAll().find((w) => w.kid === (activeKid || null) && wishKey(w.isbn, w.title) === wishKey(isbn, title));
-function wishToggle(info) {
-  if (PEEK) return false;
-  const all = wishAll(), have = wishOf(info.isbn, info.title);
-  const next = have ? all.filter((w) => w.id !== have.id)
-    : [{ id: crypto.randomUUID?.() || String(Date.now()), kid: activeKid || null, isbn: info.isbn || "", title: info.title || "", authors: info.authors || "", cover: info.cover || "", at: Date.now() }, ...all];
-  store.setItem(WISH_KEY, JSON.stringify(next));
-  toast(have ? "나중에 볼 책에서 뺐어요" : "나중에 볼 책에 담았어요 🔖");
-  render();
-  return !have;
+const wishT = (w) => w.t || "";
+const wishOf = (isbn, title, t = "") => wishAll().find((w) => wishT(w) === t && w.kid === (activeKid || null) && wishKey(w.isbn, w.title) === wishKey(isbn, title));
+const wishKidsOf = (info, t = "") => new Set(wishAll().filter((w) => wishT(w) === t && wishKey(w.isbn, w.title) === wishKey(info.isbn, info.title)).map((w) => w.kid || null));
+function wishSet(info, t, kidIds) { // 이 책을 이 아이들 칸에만 두기
+  const k = wishKey(info.isbn, info.title), want = new Set(kidIds);
+  const all = wishAll(), keep = all.filter((w) => !(wishT(w) === t && wishKey(w.isbn, w.title) === k && !want.has(w.kid || null)));
+  const have = new Set(keep.filter((w) => wishT(w) === t && wishKey(w.isbn, w.title) === k).map((w) => w.kid || null));
+  const add = [...want].filter((id) => !have.has(id)).map((kid) => ({ id: crypto.randomUUID?.() || String(Date.now() + Math.random()), kid, ...(t ? { t } : {}), isbn: info.isbn || "", title: info.title || "", authors: info.authors || "", cover: info.cover || "", at: Date.now() }));
+  store.setItem(WISH_KEY, JSON.stringify([...add, ...keep]));
 }
-function paintWishBtn(el, info) {
+const WISH_WORD = { "": "나중에 볼 책", lib: "도서관에서 빌릴 책" };
+const SVG_I = (d) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const IC_LIB = SVG_I('<path d="M3 9l9-5 9 5"/><path d="M4 9h16"/><path d="M6 10v7M10 10v7M14 10v7M18 10v7"/><path d="M3 20h18"/>'); // v504: 도서관 (기둥 건물)
+const IC_BOOK = SVG_I('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>');
+const IC_EAR = SVG_I('<path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>');
+// v504: 아이가 둘 이상이면 「누구 책으로 담을까요?」를 물어요 (처음엔 지금 담겨 있는 아이 · 없으면 지금 고른 아이)
+function kidPick(title, head, preset) {
+  return new Promise((done) => {
+    const d = $("kidPick"), sel = new Set(preset);
+    $("kpH").textContent = head; $("kpT").textContent = title || "";
+    const paint = () => { $("kpList").innerHTML = kids.map((k) => `<button type="button" class="kp-kid${sel.has(k.id) ? " on" : ""}" data-kp="${esc(k.id)}">${esc(k.nick)}${gradeOf(k) ? ` <small>${gradeOf(k)}</small>` : ""}<i aria-hidden="true">${sel.has(k.id) ? "✓" : ""}</i></button>`).join("") + `<button type="button" class="kp-kid kp-all${sel.size === kids.length ? " on" : ""}" data-kp="*">아이 모두<i aria-hidden="true">${sel.size === kids.length ? "✓" : ""}</i></button>`; };
+    const end = (v) => { d.removeEventListener("click", onClick); d.removeEventListener("close", onClose); if (d.open) d.close(); done(v); };
+    const onClick = (e) => {
+      const b = e.target.closest("[data-kp]");
+      if (b) { const id = b.dataset.kp; if (id === "*") { if (sel.size === kids.length) sel.clear(); else kids.forEach((k) => sel.add(k.id)); } else if (sel.has(id)) sel.delete(id); else sel.add(id); paint(); return; }
+      if (e.target.closest("#kpOk")) end([...sel]); else if (e.target.closest("#kpNo") || e.target === d) end(null);
+    };
+    const onClose = () => end(null);
+    d.addEventListener("click", onClick); d.addEventListener("close", onClose);
+    paint(); d.showModal();
+  });
+}
+async function wishAsk(info, t = "") {
+  if (PEEK) return false;
+  const now = wishKidsOf(info, t);
+  if (kids.length < 2) {
+    const me = activeKid || null, on = now.has(me);
+    wishSet(info, t, on ? [...now].filter((x) => x !== me) : [...now, me]);
+    toast(on ? `${WISH_WORD[t]}에서 뺐어요` : `${WISH_WORD[t]}에 담았어요 ${t ? "📚" : "🔖"}`);
+    render(); return !on;
+  }
+  const pre = now.size ? [...now] : [activeKid || kids[0]?.id];
+  const got = await kidPick(info.title, t ? "누구 빌릴 책으로 담을까요?" : "누구 책으로 담을까요?", pre);
+  if (!got) return null;
+  wishSet(info, t, got);
+  toast(got.length ? `${got.map((id) => kids.find((k) => k.id === id)?.nick || "").filter(Boolean).join(" · ")} ${t ? "빌릴 책" : "책"}으로 담았어요` : `${WISH_WORD[t]}에서 뺐어요`);
+  render(); return got.length > 0;
+}
+const wishToggle = (info) => wishAsk(info, "");
+function paintWishBtn(el, info, t = "") {
   const show = !PEEK && !!(info.isbn || info.title) && !recsOf(info.isbn || "").read && !(info.isbn ? false : records.some((r) => r.title === info.title));
   el.hidden = !show; if (!show) return;
   el._info = info;
-  const on = !!wishOf(info.isbn, info.title);
+  const ks = [...wishKidsOf(info, t)], on = kids.length < 2 ? ks.includes(activeKid || null) : ks.length > 0;
+  const who = kids.length < 2 ? "" : ks.map((id) => kids.find((k) => k.id === id)?.nick || "").filter(Boolean).join(" · ");
   el.classList.toggle("on", on);
-  el.innerHTML = `${ico("bookmark")}<span class="w-tx">${on ? "담았어요 ✓" : "나중에 볼 책"}</span>`;
-  el.title = on ? "나중에 볼 책에 담았어요" : "나중에 볼 책"; el.setAttribute("aria-label", el.title);
+  const word = t ? (on ? (who ? `${who} ✓` : "빌릴 책 ✓") : "빌릴 책") : (on ? (who ? `${who} ✓` : "담았어요 ✓") : "나중에 볼 책");
+  el.innerHTML = `${t ? IC_LIB : ico("bookmark")}<span class="w-tx">${esc(word)}</span>`;
+  el.title = on ? `${WISH_WORD[t]} · ${who || "담았어요"}` : WISH_WORD[t]; el.setAttribute("aria-label", el.title);
+}
+// ===== v504: 도서관에서 빌릴 책 — 우리 동네 도서관(여러 곳)마다 있는 책을 서가 구역(분류번호) 순서로 =====
+const LIB_REGIONS = [["11", "서울"], ["21", "부산"], ["22", "대구"], ["23", "인천"], ["24", "광주"], ["25", "대전"], ["26", "울산"], ["29", "세종"], ["31", "경기"], ["32", "강원"], ["33", "충북"], ["34", "충남"], ["35", "전북"], ["36", "전남"], ["37", "경북"], ["38", "경남"], ["39", "제주"]];
+const KDC1 = ["총류", "철학", "종교", "사회과학", "자연과학", "기술과학", "예술", "언어", "문학", "역사"];
+const KDC3 = { 811: "한국 시", 813: "한국 소설·동화", 814: "한국 수필", 818: "한국 문학", 823: "중국 소설", 833: "일본 소설", 843: "영미 소설", 853: "독일 소설", 863: "프랑스 소설" };
+const kdcArea = (k) => { const m = /^(\d)(\d)(\d)/.exec(k || ""); if (!m) return "분류 모름"; const n = +`${m[1]}${m[2]}${m[3]}`; return KDC3[n] ? `${n} ${KDC3[n]}` : `${m[1]}00 ${KDC1[+m[1]]}`; };
+const libCfg = () => wishAll().find((w) => w.t === "libcfg") || { region: "", libs: [] };
+function libCfgSet(c) { const all = wishAll().filter((w) => w.t !== "libcfg"); store.setItem(WISH_KEY, JSON.stringify([{ id: "libcfg", t: "libcfg", region: c.region || "", libs: (c.libs || []).slice(0, 8) }, ...all])); }
+const libItems = (kid) => wishAll().filter((w) => w.t === "lib" && (!kid || w.kid === kid));
+function paintLibStrip(all) {
+  const n = new Set(all.filter((w) => w.t === "lib").map((w) => wishKey(w.isbn, w.title))).size, el = $("libStrip");
+  el.hidden = PEEK || !n; if (el.hidden) return;
+  el.innerHTML = `${IC_LIB} 도서관에서 빌릴 책 <b>${n}권</b><span class="ls-go">우리 동네 도서관에서 찾기 ›</span>`;
+}
+const LIB_C = "kbc-libc"; let libC = null; // 같은 질문은 폰에도 기억 (있는지: 1시간 · 분류번호: 30일)
+const libCache = () => libC || (libC = (() => { try { return JSON.parse(localStorage.getItem(LIB_C) || "{}"); } catch { return {}; } })());
+const libSave = () => { try { localStorage.setItem(LIB_C, JSON.stringify(libC)); } catch { /* 기억만 못 함 */ } };
+async function libApi(q, ttl) {
+  const c = libCache(), k = new URLSearchParams(q).toString(), hit = c[k];
+  if (hit && Date.now() - hit.at < ttl) return hit.v;
+  const r = await fetch(`/api/lib?${k}`); const v = await r.json();
+  if (!v.error) { c[k] = { v, at: Date.now() }; libSave(); }
+  return v;
+}
+let libKid = "", libRegionLibs = null, libEdit = false, libSeq = 0;
+function libOpen() { libKid = ""; libEdit = !libCfg().libs.length; $("libDialog").showModal(); $("libDialog").scrollTop = 0; paintLib(); }
+$("libStrip").addEventListener("click", libOpen);
+$("libClose").addEventListener("click", () => $("libDialog").close());
+function paintLibMine() {
+  const c = libCfg();
+  if (!libEdit) { $("libMine").innerHTML = `<div class="lm-row"><span>🏛️ ${c.libs.map((l) => esc(l.name)).join(" · ") || "아직 고른 도서관이 없어요"}</span><button type="button" class="linkish" data-lib="edit">바꾸기</button></div>`; return; }
+  const q = ($("libQ")?.value || "").trim();
+  $("libMine").innerHTML = `<div class="lm-edit"><p class="lm-h">우리 동네 도서관 <small>여러 곳 고를 수 있어요 (8곳까지)</small></p>
+    <div class="lm-top"><select id="libRegion" aria-label="시·도"><option value="">시·도 고르기</option>${LIB_REGIONS.map(([k, t]) => `<option value="${k}"${k === c.region ? " selected" : ""}>${t}</option>`).join("")}</select><input id="libQ" placeholder="도서관 이름 (예: 마포)" value="${esc(q)}" autocomplete="off"></div>
+    <div class="lm-list" id="libList">${!c.region ? `<p class="muted">시·도를 먼저 골라 주세요</p>` : !libRegionLibs ? `<p class="muted">불러오는 중…</p>` : ""}</div>
+    <button type="button" class="btn dark lm-done" data-lib="done">다 골랐어요</button></div>`;
+  if (c.region && libRegionLibs) paintLibList();
+}
+function paintLibList() {
+  const c = libCfg(), on = new Set(c.libs.map((l) => l.code)), q = ($("libQ")?.value || "").replace(/\s/g, "");
+  if (libRegionLibs?.error) { $("libList").innerHTML = `<p class="muted">${libRegionLibs.error === "no key" ? "도서관 연결을 준비하고 있어요. 곧 열려요" : "도서관 목록을 못 불러왔어요. 잠시 뒤 다시 해 주세요"}</p>`; return; }
+  const list = (libRegionLibs?.libs || []).filter((l) => on.has(l.code) || !q || l.name.replace(/\s/g, "").includes(q) || l.addr.replace(/\s/g, "").includes(q)).slice(0, 60);
+  $("libList").innerHTML = list.length ? list.map((l) => `<button type="button" class="lm-lib${on.has(l.code) ? " on" : ""}" data-libc="${esc(l.code)}" data-libn="${esc(l.name)}"><b>${on.has(l.code) ? "☑" : "☐"} ${esc(l.name)}</b><small>${esc(l.addr)}</small></button>`).join("") : `<p class="muted">찾는 도서관이 없어요. 이름을 줄여서 적어 보세요</p>`;
+}
+async function libLoadRegion(region) {
+  libRegionLibs = null; paintLibMine();
+  try { libRegionLibs = await libApi({ a: "libs", region }, 7 * 864e5); } catch { libRegionLibs = { error: "fail" }; }
+  if (libEdit) paintLibMine();
+}
+$("libDialog").addEventListener("change", (e) => { if (e.target.id === "libRegion") { libCfgSet({ ...libCfg(), region: e.target.value, libs: [] }); if (e.target.value) libLoadRegion(e.target.value); else paintLibMine(); } });
+$("libDialog").addEventListener("input", (e) => { if (e.target.id === "libQ") paintLibList(); });
+$("libDialog").addEventListener("click", (e) => {
+  const k = e.target.closest("[data-libk]"); if (k) { libKid = k.dataset.libk; paintLib(); return; }
+  const b = e.target.closest("[data-lib]");
+  if (b?.dataset.lib === "edit") { libEdit = true; const r = libCfg().region; if (r && !libRegionLibs) libLoadRegion(r); else paintLibMine(); return; }
+  if (b?.dataset.lib === "done") { libEdit = false; paintLib(); return; }
+  if (b?.dataset.lib === "got") { const w = wishAll().find((x) => x.id === b.dataset.w); if (w) { wishSet(w, "lib", []); toast(`「${w.title}」 빌렸어요 · 목록에서 뺐어요`); render(); b.closest("li")?.remove(); setTimeout(paintLib, 400); } return; }
+  const l = e.target.closest("[data-libc]");
+  if (l) { const c = libCfg(), has = c.libs.some((x) => x.code === l.dataset.libc); if (!has && c.libs.length >= 8) { toast("도서관은 8곳까지 고를 수 있어요"); return; } libCfgSet({ ...c, libs: has ? c.libs.filter((x) => x.code !== l.dataset.libc) : [...c.libs, { code: l.dataset.libc, name: l.dataset.libn }] }); paintLibList(); return; }
+  const bk = e.target.closest("[data-libb]"); if (bk) { const w = wishAll().find((x) => x.id === bk.dataset.libb); if (w) openBookInfo(w.isbn, w.title, w.authors, w.cover); }
+});
+async function paintLib() {
+  const seq = ++libSeq, items0 = libItems(libKid), byKey = new Map();
+  for (const w of items0) { const k = wishKey(w.isbn, w.title), o = byKey.get(k); if (o) o.kids.push(w.kid); else byKey.set(k, { w, kids: [w.kid] }); }
+  const books = [...byKey.values()], all = libItems("");
+  $("libTotal").textContent = books.length ? `${books.length}권` : "";
+  $("libKids").hidden = kids.length < 2; // v504: 담을 땐 아이마다, 도서관 화면은 「모두」로 함께 (아이 이름이 책마다 붙어요)
+  $("libKids").innerHTML = [["", "모두", new Set(all.map((w) => wishKey(w.isbn, w.title))).size], ...kids.map((k) => [k.id, k.nick, libItems(k.id).length])].map(([id, t, n]) => `<button type="button" data-libk="${esc(id)}" aria-selected="${id === libKid}">${esc(t)} ${n}</button>`).join("");
+  paintLibMine();
+  const body = $("libBody"), c = libCfg();
+  const who = (b) => kids.length < 2 ? "" : b.kids.map((id) => kids.find((k) => k.id === id)?.nick || "").filter(Boolean).join(" · ");
+  // v504: 빌린 책은 「빌렸어요」를 누르면 목록에서 빠져요
+  const row = (b, st, kdc) => `<li class="lb-li"><button type="button" class="lb-bk" data-libb="${esc(b.w.id)}">${imgOr(b.w.cover, b.w.title, "lb-cv", b.w.isbn, b.w.authors)}<span class="lb-tx"><b>${esc(b.w.title)}</b><small>${[kdc, who(b)].filter(Boolean).map(esc).join(" · ")}</small></span>${st ? `<em class="lb-st ${st === "대출 가능" ? "ok" : st === "대출 중" ? "no" : ""}">${st}</em>` : ""}</button><button type="button" class="lb-got" data-lib="got" data-w="${esc(b.w.id)}">빌렸어요</button></li>`;
+  if (!books.length) { body.innerHTML = `<p class="muted lb-none">아직 빌릴 책이 없어요. 책 페이지에서 「📚 도서관에서 빌릴 책」을 눌러 담아 보세요</p>`; return; }
+  const noIsbn = books.filter((b) => !/^\d{10,13}$/.test(b.w.isbn || "")), withIsbn = books.filter((b) => /^\d{10,13}$/.test(b.w.isbn || ""));
+  const plain = () => `<section class="lb-sec"><h4 class="lb-h">담은 책</h4><ul class="lb-list">${books.map((b) => row(b, "", "")).join("")}</ul></section>`;
+  if (!c.libs.length || libEdit) { body.innerHTML = (c.libs.length ? "" : `<p class="muted lb-none">우리 동네 도서관을 고르면, 도서관마다 있는 책을 서가 순서로 보여 줘요</p>`) + plain(); return; }
+  body.innerHTML = `<p class="muted lb-none">도서관에 물어보는 중…</p>` + plain();
+  // 분류번호 + 도서관마다 있는지 (한 번에 4개씩 물어봐요)
+  const kdc = new Map(), has = new Map(); let noKey = false;
+  const jobs = [...withIsbn.map((b) => async () => { const v = await libApi({ a: "info", isbn: b.w.isbn }, 30 * 864e5).catch(() => ({})); if (v.error === "no key") noKey = true; kdc.set(b.w.isbn, v.kdc || ""); }),
+    ...c.libs.flatMap((l) => withIsbn.map((b) => async () => { const v = await libApi({ a: "has", lib: l.code, isbn: b.w.isbn }, 36e5).catch(() => ({ error: "fail" })); if (v.error === "no key") noKey = true; has.set(`${l.code}|${b.w.isbn}`, v); }))];
+  await pool(jobs, 4, (f) => f());
+  if (seq !== libSeq) return;
+  if (noKey) { body.innerHTML = `<p class="muted lb-none">도서관 연결을 준비하고 있어요. 곧 도서관마다 있는 책과 빌릴 수 있는지가 보여요</p>` + plain(); return; }
+  const found = new Set();
+  const secs = c.libs.map((l) => {
+    const hit = withIsbn.filter((b) => has.get(`${l.code}|${b.w.isbn}`)?.has);
+    hit.forEach((b) => found.add(b.w.isbn));
+    const ok = hit.filter((b) => has.get(`${l.code}|${b.w.isbn}`)?.loan).length;
+    const area = new Map(); for (const b of hit.sort((x, y) => (kdc.get(x.w.isbn) || "999").localeCompare(kdc.get(y.w.isbn) || "999"))) { const k = kdcArea(kdc.get(b.w.isbn)); if (!area.has(k)) area.set(k, []); area.get(k).push(b); }
+    return `<details class="lb-lib"${hit.length ? " open" : ""}><summary><b>${esc(l.name)}</b><small>${hit.length ? `${hit.length}권 있음 · 지금 ${ok}권 빌릴 수 있어요` : "담은 책이 없어요"}</small></summary>${[...area].map(([k, list]) => `<p class="lb-area">${esc(k)}</p><ul class="lb-list">${list.map((b) => row(b, has.get(`${l.code}|${b.w.isbn}`)?.loan ? "대출 가능" : "대출 중", kdc.get(b.w.isbn) || "")).join("")}</ul>`).join("")}</details>`;
+  }).join("");
+  const miss = withIsbn.filter((b) => !found.has(b.w.isbn));
+  body.innerHTML = secs
+    + (miss.length ? `<details class="lb-lib"><summary><b>고른 도서관에 없는 책</b><small>${miss.length}권</small></summary><ul class="lb-list">${miss.map((b) => row(b, "", kdc.get(b.w.isbn) || "")).join("")}</ul></details>` : "")
+    + (noIsbn.length ? `<details class="lb-lib"><summary><b>바코드 번호가 없어 찾을 수 없는 책</b><small>${noIsbn.length}권</small></summary><ul class="lb-list">${noIsbn.map((b) => row(b, "", "")).join("")}</ul></details>` : "")
+    + `<p class="muted lb-foot">도서관 정보나루 자료예요. 대출 상태는 조금 늦게 바뀔 수 있어요. 가기 전에 도서관 누리집에서 한 번 더 확인해 주세요</p>`;
 }
 let allJournal = readJSON(JOURNAL_KEY, []);
 let journal = [];
@@ -11045,7 +11188,7 @@ function paintCt() {
     ${b.tip ? `<span class="ct-tip">${esc(b.tip)}</span>` : ""}</button>`).join("") || `<p class="muted">이 조건에 맞는 책이 없어요</p>`;
   const detail = sel ? `<button type="button" class="link-btn ct-back" data-ctback>‹ ${esc(e.short)} 책 목록</button>
     <div class="ct-dh">${ctCover(sel, "ct-cv big")}<div><h2>${esc(sel.t)}</h2><small>${esc(sel.a)}</small>
-    <span class="ct-tags">${sel.mid ? `<i class="t-mid">중학생부터</i>` : ""}${sel.sch ? `<i class="t-sch">외국 학교 추천</i>` : ""}${ctRead(sel) ? `<i class="t-read">읽음</i>` : ""}</span>${ctEds(sel).length ? `<p class="bft-line ct-hl ct-hang"><span class="ct-hk">📖 판본:</span><span class="ct-hv">${ctEds(sel).map(([p, n, i, c]) => `<button type="button" class="ct-lk ct-ed" data-cted="${esc(i)}" data-ctc="${esc(c || "")}"><b>${CT_PUB[p]}${n ? ` ${esc(n)}` : ""}</b></button>`).join("")}</span></p>` : sel.i ? `<p class="bft-line ct-hl"><button type="button" class="ct-lk" id="ctPageBtn">📖 <b>책 페이지 · 기록하기</b></button> ›</p>` : ""}${ctEnLine(sel)}</div><button type="button" class="wish-btn ct-wish-mini" id="ctWish" hidden></button></div>
+    <span class="ct-tags">${sel.mid ? `<i class="t-mid">중학생부터</i>` : ""}${sel.sch ? `<i class="t-sch">외국 학교 추천</i>` : ""}${ctRead(sel) ? `<i class="t-read">읽음</i>` : ""}</span>${ctEds(sel).length ? `<p class="bft-line ct-hl ct-hang"><span class="ct-hk">📖 판본:</span><span class="ct-hv">${ctEds(sel).map(([p, n, i, c]) => `<button type="button" class="ct-lk ct-ed" data-cted="${esc(i)}" data-ctc="${esc(c || "")}"><b>${CT_PUB[p]}${n ? ` ${esc(n)}` : ""}</b></button>`).join("")}</span></p>` : sel.i ? `<p class="bft-line ct-hl"><button type="button" class="ct-lk" id="ctPageBtn">📖 <b>책 페이지 · 기록하기</b></button> ›</p>` : ""}${ctEnLine(sel)}</div><button type="button" class="wish-btn ct-wish-mini" id="ctWish" hidden></button><button type="button" class="wish-btn lib-btn" id="ctLib" hidden></button></div>
     <div class="ct-sec"><small>이야기 배경 · ${esc(sel.set)}</small><p>${esc(sel.story)}</p></div>
     ${sel.tip ? `<div class="ct-sec ct-know"><b>💡 꼭 알고 읽기</b><p>${esc(sel.tip)}</p></div>` : ""}
     ${sel.sch ? `<div class="ct-sec"><b>🎓 외국 학교에서</b><p>${esc(sel.sch)}</p></div>` : ""}
@@ -11055,6 +11198,7 @@ function paintCt() {
     <div class="ct-main">${intro}<div class="ct-fl ct-pf">${["", "민", "비", "네", "아"].map((p) => `<button type="button" data-ctp="${p}" class="${ct.p === p ? "on" : ""}">${p ? CT_PUB[p] : "모든 출판사"}</button>`).join("")}</div><div class="ct-fl"${inEra.length ? "" : " hidden"}>${chip("", "전체", inEra.length)}${chip("mid", "중학생부터", cnt((b) => b.mid))}${chip("sch", "외국 학교 추천", cnt((b) => !!b.sch))}${chip("read", "우리 집이 읽은 책", cnt(ctRead))}</div><div class="ct-grid">${cards}</div></div>
     <aside class="ct-side${sel ? "" : " empty"}">${detail}</aside></div>`;
   if (sel) paintWishBtn($("ctWish"), { isbn: sel.i || "", title: sel.t, authors: sel.a, cover: ctImg(sel) });
+  if (sel) paintWishBtn($("ctLib"), { isbn: sel.i || "", title: sel.t, authors: sel.a, cover: ctImg(sel) }, "lib"); // v504
 }
 // 함께 읽기: 책장에 있는 책이면 눌러서 그 책으로
 function ctPairs(p) {
@@ -11077,7 +11221,8 @@ $("ctBody").addEventListener("click", (ev) => {
   if (t.closest("[data-ctback]")) { ct.sel = null; paintCt(); return; }
   const hb = t.closest("[data-cth]"); if (hb) { if (!hb.classList.contains("loading")) ctOpenBook(hb); return; }
   if (t.closest("#ctPageBtn")) { const bk = ctData.books.find((x) => x.t === ct.sel); if (bk?.i) openBookPage(bk.i, { title: bk.t, author: bk.a, cover: ctImg(bk) }); return; }
-  if (t.closest("#ctWish")) { const el = $("ctWish"); wishToggle(el._info); paintWishBtn(el, el._info); return; }
+  if (t.closest("#ctWish")) { const el = $("ctWish"); wishAsk(el._info, "").then(() => paintWishBtn(el, el._info)); return; }
+  if (t.closest("#ctLib")) { const el = $("ctLib"); wishAsk(el._info, "lib").then(() => paintWishBtn(el, el._info, "lib")); return; }
   const b = t.closest("[data-ctb]");
   if (b) {
     const bk = ctData.books.find((x) => x.t === b.dataset.ctb); if (!bk) return;

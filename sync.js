@@ -1558,7 +1558,9 @@ export async function blogComments(blogId) {
   // v299: 비밀 댓글은 서버에서 내용을 가려서 보내요 (주인·쓴 사람·관리자만 내용이 와요)
   const { data, error } = await c.rpc("blog_comments_list", { p_blog: blogId });
   if (error) throw error;
-  return (data || []).map((x) => ({ ...x, nick: x.nick || "(알 수 없음)", face: x.face || null }));
+  // v504: 서버가 얼굴(face)을 글자로 보내 줘서 그림이 안 나왔어요 → 다시 모양으로 바꿔요
+  const fc = (f) => { if (!f) return null; if (typeof f === "object") return f; try { return JSON.parse(f); } catch { return null; } };
+  return (data || []).map((x) => ({ ...x, nick: x.nick || "(알 수 없음)", face: fc(x.face) }));
 }
 export async function addBlogComment(blogId, body, parentId = null, secret = false) {
   const c = await client();
