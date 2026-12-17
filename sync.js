@@ -762,6 +762,11 @@ export async function arThanks(isbn) {
   if (error) throw error;
   return data;
 }
+export async function arRefPut(k, au, ar) { // v497: 바코드 없는 책 AR — 제목 열쇠 + 작가 성으로 (AR 목록에 새 줄)
+  const c = await client();
+  const { error } = await c.rpc("ar_ref_put", { p_k: k, p_au: au, p_ar: ar });
+  if (error) throw error;
+}
 export async function arHelpers(t0, t1) {
   const c = await client();
   const { data, error } = await c.rpc("ar_helpers", { t0: new Date(t0).toISOString(), t1: new Date(t1).toISOString() });

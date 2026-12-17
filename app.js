@@ -80,6 +80,16 @@ function arInline(e, p, repaint) {
   if (t.closest("[data-arsave]")) {
     const v = t.closest("dd").querySelector(".bi-in").value;
     if (!arNum(v)) { toast("AR 지수는 0.1부터 14.9까지 숫자로 적어 주세요"); t.closest("dd").querySelector(".bi-in").focus(); return true; }
+    const x = $(p === "s" ? "sInfo" : "bpInfo")?._x;
+    if (x && !x.isbn) { // v497: 바코드 번호가 없는 책(잠수네·직접 적은 책)은 제목 + 작가로 AR 목록에 넣어요
+      const k = arNorm(x.title), au = String(Array.isArray(x.authors) ? x.authors[0] || "" : x.authors || "").split(/[,;·]/)[0].trim().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/\s+/).filter((w) => /[a-z]/.test(w)).pop() || "";
+      const n = arNum(v);
+      sync.arRefPut(k, au, n).then(() => {
+        if (AR_REF) { const l = (AR_REF[k] = AR_REF[k] || []); if (!l.some(([a, b]) => a === n && b === au)) l.unshift([n, au]); }
+        toast(`AR ${n.toFixed(1)}로 저장했어요`); repaint(); try { renderDayInline(); } catch { /* 달력 아님 */ } lvMomRepaint();
+      }).catch(() => toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요"));
+      return true;
+    }
     $(p + "ArIn").value = v; $(p + "ArOk").click();
     setTimeout(repaint, 600); return true;
   }
@@ -146,7 +156,7 @@ function paintSInfo(force) {
   }
   const lhas = sLex.lex != null;
   const lex = { txt: lhas ? lexTxt(sLex.lex) : "", ref: !!sLex.ref && lhas, edit: !!sLex.isbn && !!sync.myId() && !PEEK && (!lhas || sLex.can || sLex.ref) };
-  el.innerHTML = infoRowsHtml(x, { show: !$("sAr").hidden, has, val: arB.textContent.replace(/^AR\s*/, ""), nu, find: $("sArFind").getAttribute("href") || "", lex, put: !!x.isbn && !!sync.myId(), again: () => { if (sInfoArgs === x) sInfoLater(); } });
+  el.innerHTML = infoRowsHtml(x, { show: !$("sAr").hidden, has, val: arB.textContent.replace(/^AR\s*/, ""), nu, find: $("sArFind").getAttribute("href") || "", lex, put: !!sync.myId(), again: () => { if (sInfoArgs === x) sInfoLater(); } });
   el.hidden = !el.innerHTML;
 }
 function paintMid(id, title, authors, isbn, publisher) {
@@ -2484,7 +2494,7 @@ function paintBpInfo(force) {
   const lists = [];
   if (!$("bpEra").hidden) lists.push(`<button type="button" class="bi-lk" data-era>고전 시간여행 ›</button>`);
   if (ui >= 0 && US[ui][3].some((s) => !s.startsWith("뉴베리"))) lists.push(`<span>미국 학교 추천</span>`);
-  el.innerHTML = infoRowsHtml(x, { show: !$("bpArRow").hidden, has, val: $("bpAr").textContent.replace(/^AR\s*/, ""), nu, find: $("bpArFind").getAttribute("href") || "", lex: lexInfo(), put: !!x.isbn && !!sync.myId() && !has, again: () => { if (bpInfoArgs === x) bpInfoLater(); } }, lists.length ? [["목록", lists.join(" · ")]] : []);
+  el.innerHTML = infoRowsHtml(x, { show: !$("bpArRow").hidden, has, val: $("bpAr").textContent.replace(/^AR\s*/, ""), nu, find: $("bpArFind").getAttribute("href") || "", lex: lexInfo(), put: !!sync.myId() && !has, again: () => { if (bpInfoArgs === x) bpInfoLater(); } }, lists.length ? [["목록", lists.join(" · ")]] : []);
   el.hidden = !el.innerHTML;
 }
 // v296: ISBN 없이 기록한 영어책(제목으로 넣은 책 등) — 같은 책의 ISBN을 찾아 AR·렉사일 보기·적기에 써요
@@ -5154,7 +5164,7 @@ const SUJU_MAX = 20000; // v370: 잠수네 기록 상한 (한 계정 모든 아�
 async function sujuRefresh() {
   sujuPlan = null; $("sujuSave").disabled = true;
   const file = $("sujuFile").files[0], kidId = $("sujuKid").value;
-  $("sujuFileName").textContent = file ? file.name : "";
+  $("sujuFileName").textContent = file ? file.name : "파일 고르기"; $("sujuFileName").closest(".sj-file")?.classList.toggle("on", !!file);
   if (!file || !kidId) { $("sujuPreview").textContent = ""; return; }
   let rows, pdfInfo = null;
   const isPdf = /\.pdf$/i.test(file.name) || file.type === "application/pdf";
@@ -5222,7 +5232,8 @@ $("setSuju").addEventListener("click", () => {
   $("sujuFile").value = "";
   $("sujuKid").innerHTML = kids.map((k) => `<option value="${k.id}">${esc(k.nick)}</option>`).join("");
   $("sujuKid").value = activeKid && kids.some((k) => k.id === activeKid) ? activeKid : kids[0].id;
-  $("sujuPreview").textContent = ""; $("sujuFileName").textContent = ""; $("sujuSave").disabled = true;
+  sujuKidsPaint(); // v496: 아이를 맨 위에 단추로
+  $("sujuPreview").textContent = ""; $("sujuFileName").textContent = "파일 고르기"; $("sujuFileName").closest(".sj-file")?.classList.remove("on"); $("sujuSave").disabled = true;
   sujuPlan = null;
   sujuSpan = 0; for (const b of $("sujuSpan").querySelectorAll("[data-span]")) b.setAttribute("aria-pressed", String(b.dataset.span === "0"));
   $("sujuDialog").showModal();
@@ -5338,6 +5349,8 @@ $("jinSave").addEventListener("click", async () => {
   jinBusy = false; if (jinItems.length) jinPaint();
 });
 $("sujuKid").addEventListener("change", sujuRefresh);
+function sujuKidsPaint() { const v = $("sujuKid").value; $("sujuKids").innerHTML = kids.map((k) => `<button type="button" role="radio" data-k="${esc(k.id)}" aria-checked="${k.id === v}">${esc(k.nick)}${gradeOf(k) ? ` <small>${gradeOf(k)}</small>` : ""}</button>`).join(""); }
+$("sujuKids").addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (!b) return; $("sujuKid").value = b.dataset.k; sujuKidsPaint(); $("sujuKid").dispatchEvent(new Event("change")); });
 $("sujuSave").addEventListener("click", () => {
   const p = sujuPlan; if (!p || (!p.toAdd.length && !p.fills.length)) return;
   for (const f of p.fills) { const r = allRecords.find((x) => x.id === f.id); if (r && !r.srcLevel) r.srcLevel = f.jk; } // 이미 있는 책에 단계만 채움

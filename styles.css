@@ -5152,3 +5152,37 @@ ul.fo-ls li small { color: var(--muted); margin-left: 6px; }
   .mg-cv { width: 72px; height: 104px; }
   .momg b { font-size: 12.5px; }
 }
+
+/* v496: 잠수네 가져오기 창 정리 — 아이 → 파일 → 기간 순서, 점선 없이 */
+.sj-sheet { text-align: left; }
+.sj-sheet h3 { margin: 0 0 4px; }
+.sj-sub { margin: 0 0 14px; font-size: 13.5px; color: var(--muted); }
+.sj-step { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; font-weight: 800; font-size: 14.5px; color: var(--forest-d, #1F3A28); }
+.sj-n { width: 20px; height: 20px; border-radius: 50%; background: var(--forest, #2F5D3A); color: #fff; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.sj-kids { display: flex; flex-wrap: wrap; gap: 6px; }
+.sj-kids button { border: 1.5px solid #D8D3C6; background: #fff; border-radius: 999px; padding: 7px 16px; font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; color: var(--ink); }
+.sj-kids button small { color: var(--muted); font-weight: 600; font-size: 12px; }
+.sj-kids button[aria-checked="true"] { border-color: var(--forest, #2F5D3A); background: var(--forest, #2F5D3A); color: #fff; }
+.sj-kids button[aria-checked="true"] small { color: #DDE9D8; }
+.suju-pick.sj-file { border: 1.5px solid #D8D3C6; border-radius: 14px; padding: 12px 14px; margin: 0; background: #fff; box-shadow: none; }
+.suju-pick.sj-file:hover { border-color: var(--forest, #2F5D3A); }
+.suju-pick.sj-file.on { border-color: var(--forest, #2F5D3A); background: #EEF4EC; }
+.sj-ft { display: flex; flex-direction: column; min-width: 0; }
+.sj-ft b { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sj-ft small { font-size: 12px; color: var(--muted); font-weight: 500; }
+.sj-sheet .suju-span { margin: 0; }
+.sj-prev { margin: 12px 0 0; text-align: left; }
+.sj-more { margin: 14px 0 0; text-align: left; }
+.sj-more summary { color: var(--forest); font-weight: 700; cursor: pointer; }
+.sj-more ul { margin: 6px 0 0; padding-left: 20px; line-height: 1.6; }
+.sj-note { margin: 8px 0 4px; font-size: 12.5px; color: var(--muted); }
+/* v499: 독서 리포트가 휴대폰에서 옆으로 밀리던 것 — 칸들이 화면보다 넓어지지 않게 */
+#rpBody { overflow-x: hidden; }
+.rp > * { min-width: 0; }
+.rp-bars { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.rp-bar { min-width: 0; }
+@media (max-width: 520px) { .rp-bars { gap: 3px; padding: 12px 6px 8px; } .rp-bar b, .rp-bar small { font-size: 9.5px; letter-spacing: -.3px; } .rp-stack { width: 80%; } }
+.rp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 700px) { .rp-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.rp-tiles div { min-width: 0; } .rp-tiles small, .rp-tiles b { overflow-wrap: anywhere; }
+.rp-ol { grid-template-columns: minmax(0, 1fr); } .rp-ol li { min-width: 0; }

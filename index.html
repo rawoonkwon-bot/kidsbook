@@ -1176,15 +1176,19 @@
     </form>
   </dialog>
   <dialog id="sujuDialog">
-    <form method="dialog" class="sheet">
-      <h3>잠수네 책벌레 가져오기 (엑셀·PDF)</h3>
-      <ol class="k-help" style="margin:0 0 8px;padding-left:22px;text-align:left;line-height:1.6">
-        <li>잠수네에서 책벌레 읽은책 목록을 엑셀이나 PDF로 내려받기</li>
-        <li>아래에서 그 파일 고르기</li>
-        <li>어느 아이 기록인지 고르기</li>
-        <li>"○권을 가져올까요?"를 확인하고 저장</li>
-      </ol>
-      <details class="k-help" style="margin:0 0 8px;text-align:left">
+    <form method="dialog" class="sheet sj-sheet">
+      <h3>잠수네 기록 가져오기</h3>
+      <p class="sj-sub">잠수네 책벌레에서 내려받은 읽은책 목록(엑셀·PDF)을 넣어 주세요.</p>
+      <div class="sj-step"><b class="sj-n">1</b><span>누구의 기록인가요?</span></div>
+      <div class="sj-kids" id="sujuKids" role="radiogroup" aria-label="아이"></div>
+      <select id="sujuKid" hidden></select>
+      <div class="sj-step"><b class="sj-n">2</b><span>파일</span></div>
+      <label class="suju-pick sj-file" for="sujuFile"><span data-ico="upload"></span><span class="sj-ft"><b id="sujuFileName">파일 고르기</b><small>엑셀(.xlsx) · PDF</small></span></label>
+      <input type="file" id="sujuFile" accept=".xlsx,.xls,.pdf,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
+      <div class="sj-step"><b class="sj-n">3</b><span>가져올 기간</span></div>
+      <div class="suju-span" id="sujuSpan" role="group" aria-label="가져올 기간"><button type="button" data-span="0" aria-pressed="true">전체</button><button type="button" data-span="12" aria-pressed="false">최근 1년</button><button type="button" data-span="6" aria-pressed="false">최근 6개월</button></div>
+      <p class="k-help sj-prev" id="sujuPreview"></p>
+      <details class="k-help sj-more">
         <summary style="color:var(--forest);font-weight:700;cursor:pointer">알아 두면 좋아요</summary>
         <ul style="margin:6px 0 0;padding-left:22px;line-height:1.6">
           <li>읽은 날짜, 쪽수, 횟수, 시리즈가 그대로 들어와요.</li>
@@ -1194,13 +1198,7 @@
           <li>PDF는 분야·횟수·시리즈가 없어서 비워 두고, 분홍 집 그림이 있는 책은 '우리 집 책장에 있는 책'으로 넣어요. 평가는 5점만 별 5개로 넣어요.</li>
         </ul>
       </details>
-      <p class="k-help" style="margin:0 0 8px;text-align:left;color:#B95A26;font-weight:700">잠수네 책 단계는 저작권 문제로 본인에게만 보여요.</p>
-      <label class="suju-pick" for="sujuFile"><span data-ico="upload"></span>엑셀·PDF 파일 고르기</label>
-      <input type="file" id="sujuFile" accept=".xlsx,.xls,.pdf,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
-      <p class="k-help" id="sujuFileName"></p>
-      <label class="k-help">아이<select id="sujuKid"></select></label>
-      <div class="suju-span" id="sujuSpan" role="group" aria-label="가져올 기간"><span>가져올 기간</span><button type="button" data-span="0" aria-pressed="true">전체</button><button type="button" data-span="12" aria-pressed="false">최근 1년</button><button type="button" data-span="6" aria-pressed="false">최근 6개월</button></div>
-      <p class="k-help" id="sujuPreview"></p>
+      <p class="sj-note">잠수네 책 단계는 저작권 문제로 본인에게만 보여요.</p>
       <div class="row">
         <button class="btn ghost" value="cancel">취소</button>
         <button type="button" class="btn dark" id="sujuSave" disabled>저장</button>
