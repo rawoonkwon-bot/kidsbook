@@ -1259,6 +1259,16 @@
   </dialog>
 
   <!-- v502: 친구들이 보는 영상 더 보기 — 학년별 -->
+  <dialog id="vidPage" class="sheet vp">
+    <form method="dialog" class="vp-in">
+      <div class="vp-top"><span>친구들이 보는 영상</span><button type="button" class="x-btn" id="vpClose" aria-label="닫기">✕</button></div>
+      <div class="vp-head"><span class="vp-cv" id="vpCv"></span><div><p class="vp-t" id="vpT"></p><p class="vp-sub" id="vpSub"></p><span class="vp-n" id="vpN"></span></div></div>
+      <div class="vp-about" id="vpAbout"></div>
+      <div class="vp-ott" id="vpOtt" hidden></div>
+      <div id="vpBands"></div>
+      <div class="vp-acts"><button type="button" class="vp-rec" id="vpRec"><span class="vp-ic">✎</span>기록하기</button><a class="vp-yt" id="vpYt" href="#" target="_blank" rel="noopener"><span class="vp-ic">▶</span>유튜브에서 보기</a></div>
+    </form>
+  </dialog>
   <dialog id="vidsDialog" class="page">
     <div class="page-in">
       <div class="page-top"><button type="button" class="x-btn" id="vidsClose" aria-label="닫기">✕</button></div>

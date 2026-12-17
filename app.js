@@ -6484,11 +6484,51 @@ function chCover(title) {
 }
 $("vidRow").addEventListener("click", (e) => {
   const v = vidTop[Number(e.target.closest("[data-v]")?.dataset.v)]; if (!v) return;
+  openVidPage(v);
+});
+// v506: 영상 페이지 — 그림·이름·소개(영상 DB)·국내 볼 곳·학년별 본 집, [기록하기]·[유튜브에서 보기]
+let vpCur = null, vpSeq = 0;
+const VB_NAME = { pre: "유아", e12: "초1~2", e34: "초3~4", e56: "초5~6", mid: "중등" };
+function vpRecord(v) {
   if (PEEK) return;
   if (!CAT.listen) { toast("흘려듣기 칸이 꺼져 있어요. 포트폴리오 카테고리 편집에서 켜 주세요"); return; }
   openDayKey = returnDay = localDay(); openEntry("listen");
   $("eWhat").value = v.title; eCover = v.cover || ""; paintECover();
-});
+}
+function vpPaint(v, d, info, loading) {
+  const cv = v.cover || info?.cover || "";
+  $("vpCv").innerHTML = cv ? `<img src="${esc(cv)}" alt="">` : `<em>${esc(v.title)}</em>`;
+  $("vpT").textContent = v.title;
+  $("vpSub").textContent = info?.src === "tmdb" ? "만화·영화" : "유튜브 채널";
+  const n = d?.n ?? v.n; $("vpN").textContent = n ? `${n}집이 봤어요` : "";
+  const ab = info?.about || "";
+  $("vpAbout").className = "vp-about" + (ab ? "" : " muted");
+  $("vpAbout").innerHTML = ab ? `${esc(ab)}${info.src === "yt" ? "<small>유튜브 채널 소개를 옮겼어요</small>" : ""}` : (loading ? "소개를 찾고 있어요…" : "아직 소개가 없어요");
+  const ott = Array.isArray(info?.ott) ? info.ott : [];
+  $("vpOtt").hidden = !ott.length;
+  $("vpOtt").innerHTML = ott.length ? `볼 수 있는 곳 ${ott.map((o) => `<b>${o.logo ? `<img src="${esc(o.logo)}" alt="">` : ""}${esc(o.n)}</b>`).join("")}` : "";
+  const bs = d?.bands || {}, mx = Math.max(1, ...Object.values(bs));
+  const rows = Object.keys(VB_NAME).filter((k) => bs[k]);
+  $("vpBands").innerHTML = rows.length ? `<p class="vp-bt">어느 학년 친구들이 보나요</p><div class="vp-bars">${rows.map((k) => `<span>${VB_NAME[k]}</span><i style="width:${Math.round(bs[k] / mx * 100)}%"></i><span>${bs[k]}</span>`).join("")}</div>` : "";
+  $("vpYt").href = info?.url || `https://www.youtube.com/results?search_query=${encodeURIComponent(v.title)}`;
+}
+async function openVidPage(v) {
+  vpCur = v; const seq = ++vpSeq;
+  vpPaint(v, null, null, true);
+  if (!$("vidPage").open) $("vidPage").showModal();
+  let d = null; try { d = await sync.videoPage(v.title); } catch { d = null; }
+  if (seq !== vpSeq) return;
+  let info = d?.info || null;
+  vpPaint(v, d, info, !info?.about);
+  if (!info?.about) {
+    const j = await sync.videoInfoFind(v.title);
+    if (seq !== vpSeq) return;
+    if (j) info = { ...(info || {}), ...j, about: j.about || info?.about || "" };
+    vpPaint(v, d, info, false);
+  }
+}
+$("vpClose").addEventListener("click", () => $("vidPage").close());
+$("vpRec").addEventListener("click", () => { const v = vpCur; if (!v) return; $("vidPage").close(); for (const id of ["vidsDialog", "topicsPage", "postView", "blogView", "momPage"]) if ($(id)?.open) $(id).close(); vpRecord(v); });
 // v502: 친구들이 보는 영상 더 보기 — 학년마다 한 줄씩 옆으로 넘기기 (우리 아이 학년이 맨 위)
 const VBANDS = [["pre", "유아"], ["e12", "초1~2"], ["e34", "초3~4"], ["e56", "초5~6"], ["mid", "중등"], ["", "전체"]];
 const vBandOf = (k) => { const i = gradeIdx(k); return i < 0 ? "" : i <= 4 ? "pre" : i <= 6 ? "e12" : i <= 8 ? "e34" : i <= 10 ? "e56" : "mid"; };
@@ -6510,10 +6550,8 @@ async function paintVids2() {
 $("vidMore").addEventListener("click", () => { $("vidsDialog").showModal(); $("vidsDialog").scrollTop = 0; paintVids2(); });
 $("vidsClose").addEventListener("click", () => $("vidsDialog").close());
 $("vidsGrid").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-vi]"); const v = b && vidsLists.get(b.dataset.vb)?.[Number(b.dataset.vi)]; if (!v || PEEK) return;
-  if (!CAT.listen) { toast("흘려듣기 칸이 꺼져 있어요. 포트폴리오 카테고리 편집에서 켜 주세요"); return; }
-  $("vidsDialog").close(); openDayKey = returnDay = localDay(); openEntry("listen");
-  $("eWhat").value = v.title; eCover = v.cover || ""; paintECover();
+  const b = e.target.closest("[data-vi]"); const v = b && vidsLists.get(b.dataset.vb)?.[Number(b.dataset.vi)]; if (!v) return;
+  openVidPage(v);
 });
 // v495: 엄마책장 더 보기 — 표지 격자(휴대폰 4권 · 컴퓨터 8권), 표지 옆 세로 별, 쪽 넘기기(24권)
 const MOMS_PS = 24; let momsPgNo = 1, momsList = [], momsStarN = 0;
@@ -7538,12 +7576,8 @@ async function blogAct(e, st, root) {
     // v255: 그 집 화면은 그대로 두고 위에 책 정보 창 (이 집 아이 기록 + 친구들 한줄평)
     openBookPage(r.isbn || "", { title: r.title, author: r.authors || "", cover: r.cover || "", peekRec: r, peekGrade: k ? gradeOf(k) : "" });
   }
-  else if (a === "nblisten") { // v502: 남의 집 흘려듣기 → 내 흘려듣기 기록 창
-    if (PEEK) return;
-    if (!CAT.listen) { toast("흘려듣기 칸이 꺼져 있어요. 포트폴리오 카테고리 편집에서 켜 주세요"); return; }
-    for (const id of ["topicsPage", "postView", "blogView", "momPage"]) if ($(id).open) $(id).close();
-    openDayKey = returnDay = localDay(); openEntry("listen");
-    $("eWhat").value = b.dataset.t || ""; eCover = b.dataset.c || ""; paintECover();
+  else if (a === "nblisten") { // v506: 남의 집 흘려듣기 → 영상 페이지
+    if (b.dataset.t) openVidPage({ title: b.dataset.t, cover: b.dataset.c || "" });
   }
   else if (a === "kidorch") { // 이웃 책장 스탬프 카드: 그 집 아이의 과수원을 구경 모드로 열기
     const { data } = st;

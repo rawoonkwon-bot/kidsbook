@@ -1229,6 +1229,24 @@ export async function homeTop5(ko, days = 60, top = 12) {
 export async function videoHide() { // v503: 목록에서 뺄 영상 열쇠 (관리자가 넣음)
   const c = await client(); const { data, error } = await c.from("video_hide").select("k"); if (error) throw error; return (data || []).map((x) => x.k);
 }
+// v506: 영상 페이지 — 본 집 수·학년별, 영상 DB 소개. 소개가 없으면 서버에서 찾아 저장
+export async function videoPage(title) {
+  if (!user) return null;
+  const c = await client();
+  const { data, error } = await c.rpc("video_page", { p_title: title });
+  if (error) throw error;
+  return data || null;
+}
+export async function videoInfoFind(title) {
+  if (!user) return null;
+  try {
+    const c = await client(); const { data } = await c.auth.getSession(); const tok = data?.session?.access_token;
+    const r = await fetch(`/api/ytsearch?info=1&q=${encodeURIComponent(title)}`, { headers: tok ? { Authorization: `Bearer ${tok}` } : {} });
+    const j = await r.json().catch(() => null); if (!r.ok || !j || j.error) return null;
+    c.rpc("video_info_put", { p_title: title, p_about: j.about || "", p_src: j.src || "", p_url: j.url || "", p_cover: j.cover || "", p_ott: j.ott || [] }).then(() => {}, () => {});
+    return j;
+  } catch { return null; }
+}
 export async function homeVideosBand(band = "", days = 30, top = 40) { // v502: 학년별 (pre 유아 · e12 · e34 · e56 · mid 중등)
   if (!user) return [];
   const c = await client();
