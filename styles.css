@@ -5116,3 +5116,21 @@ ul.fo-ls li small { color: var(--muted); margin-left: 6px; }
 .adm-flow .aw-h small { color: var(--muted); font-weight: 600; margin-left: 4px; }
 .adm-flow .fl-none, .adm-flow .fl-more { margin: 2px 0 6px; font-size: 13px; }
 .adm-flow .fl-note { font-size: 12px; margin: 10px 0 0; }
+
+/* v494: 친구들이 보는 영상 10개는 PC에서도 한 줄로 옆으로 넘겨요 */
+@media (min-width: 900px) {
+  .vid-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 84px) / 8); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; padding-bottom: 6px; }
+  .vid-row li { scroll-snap-align: start; min-width: 0; }
+}
+
+/* v495: 글 속 사진 크기 — 사진을 누르면 아래에 단추 · 사진 모서리에 손잡이 */
+.rt-ph { margin-left: auto; margin-right: auto; }
+.rt-im { position: relative; display: block; }
+.rt-sz, .rt-hd { display: none; }
+.rt-ph.sel img { outline: 2px solid #EF9F27; outline-offset: 2px; }
+.rt-ph.sel .rt-sz { display: flex; justify-content: center; gap: 4px; margin-top: 6px; }
+.rt-sz button { border: 0; border-radius: 999px; padding: 3px 9px; font: inherit; font-size: 12px; font-weight: 800; background: var(--card); color: #633806; box-shadow: inset 0 0 0 1px #FAC775; cursor: pointer; }
+.rt-sz button.on { background: #FAC775; color: #412402; }
+.rt-ph.sel .rt-hd { display: flex; position: absolute; right: -8px; bottom: -8px; width: 28px; height: 28px; border-radius: 50%; background: #EF9F27; color: #fff; font-size: 14px; font-weight: 800; align-items: center; justify-content: center; cursor: nwse-resize; touch-action: none; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.ph-row.inl .ph-thumb { align-self: center; }
+.rt.ce .rt-ph { margin-left: auto; margin-right: auto; }

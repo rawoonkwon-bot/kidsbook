@@ -139,6 +139,7 @@ export function buildSujuNetRecords(rows, kidId, existing) {
       date: `${day}T12:00:00+09:00`,
     };
     if (jk) rec.srcLevel = jk; // 숨은 칸: 화면·백업·계정 업로드에서 뺌
+    if (/집중\s*듣기/.test(String(row["기록 칸"] || ""))) rec.shelf = "focus"; // v493: 포트폴리오 PDF로 만든 엑셀의 「기록 칸」(영어 > 집중듣기)
     toAdd.push(rec); inFile.set(`${title}|${day}`, rec);
   }
   return { toAdd, skipped, fills, merged };

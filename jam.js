@@ -8,7 +8,8 @@ const AT = (day) => Date.parse(`${day}T12:00:00+09:00`) || 0;
 
 // 한 줄 → 기록 (sujunet.js 의 기록과 칸 순서까지 같게)
 export function jamExpand(it, kid) {
-  const [id, title, authors, publisher, category, series, pages, day, reads, score, home, lv] = it;
+  const [id, title, authors, publisher, category, series, pages, day, reads, score, flags, lv] = it;
+  const home = Number(flags) & 1, focus = Number(flags) & 2; // v493: 10번 칸 = 1 우리집 책장 · 2 집중듣기
   const sessions = [], finishes = [];
   for (let k = 1; k <= reads; k++) {
     sessions.push({ from: 1, to: pages || null, day, ...(k > 1 ? { round: k } : {}) });
@@ -19,6 +20,7 @@ export function jamExpand(it, kid) {
     ...(pages ? { totalPages: pages } : {}),
     sessions,
     ...(home ? { home: true } : {}),
+    ...(focus ? { shelf: "focus" } : {}),
     done: true,
     ...(score ? { score } : {}),
     note: "", bonus: false, finishes, bonusRounds: [],
@@ -43,7 +45,8 @@ export function jamItem(r) {
   const pages = r.totalPages ?? 0, score = r.score ?? 0;
   if ((pages && !Number.isInteger(pages)) || (score && !Number.isFinite(score))) return null;
   if ([r.title, r.authors, r.publisher, r.category, r.series].some((v) => v === undefined)) return null;
-  const it = [r.id, r.title, r.authors, r.publisher, r.category, r.series, pages, day, reads, score, r.home ? 1 : 0];
+  if (r.shelf !== undefined && r.shelf !== "focus") return null; // v493: 집중듣기만 줄여요 (다른 칸으로 옮긴 기록은 그대로)
+  const it = [r.id, r.title, r.authors, r.publisher, r.category, r.series, pages, day, reads, score, (r.home ? 1 : 0) | (r.shelf === "focus" ? 2 : 0)];
   if (r.srcLevel) it.push(String(r.srcLevel));
   // 폰·계정에는 글자(JSON)로 저장되니, 글자로 바꿨다 되살린 것이 원래와 똑같을 때만 줄임
   return canon(jamExpand(JSON.parse(JSON.stringify(it)), r.kid)) === canon(r) ? it : null;

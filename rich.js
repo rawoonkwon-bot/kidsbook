@@ -37,13 +37,14 @@ const ytCards = (t) => ytIds(t).map((id) => `<a class="yt-card" href="https://ww
 export const plainText = (body) => stripTok(String(body || "").split("\n").filter((l) => l.trim() !== MARK && l.trim() !== BMARK && l.trim() !== FMARK).join("\n")).replace(/\n{3,}/g, "\n\n").trim();
 
 // 글 + 사진을 쓴 순서대로 html 로. 이어진 사진은 한 줄에 모음. 표시보다 사진이 많으면(예전 글) 남은 사진은 맨 뒤에
-export function richHtml(body, photos = [], rowCls = "ph-row", textCls = "rt-p", books = [], folios = []) {
+export function richHtml(body, photos = [], rowCls = "ph-row", textCls = "rt-p", books = [], folios = [], widths = []) {
   const lines = String(body || "").split("\n");
-  const out = []; let text = [], pics = [], i = 0, j = 0, q = 0;
+  const out = []; let text = [], pics = [], ws = [], i = 0, j = 0, q = 0;
+  const wOf = (k) => { const w = Number(Array.isArray(widths) ? widths[k] : 0); return w >= 20 && w < 100 ? Math.round(w) : 0; }; // v495: 사진 크기 (%)
   const flushText = () => { const t = text.join("\n").trim(); if (stripTok(t).trim()) { out.push(`<p class="${textCls}">${linkHtml(tokHtml(esc(t)))}</p>`); out.push(...ytCards(t)); } text = []; };
-  const flushPics = () => { if (pics.length) out.push(`<div class="${rowCls}" data-paths="${esc(pics.join("|"))}"></div>`); pics = []; };
+  const flushPics = () => { if (pics.length) out.push(`<div class="${rowCls}" data-paths="${esc(pics.join("|"))}"${ws.some(Boolean) ? ` data-w="${ws.join("|")}"` : ""}></div>`); pics = []; ws = []; };
   for (const l of lines) {
-    if (l.trim() === MARK) { flushText(); if (i < photos.length) pics.push(photos[i++]); }
+    if (l.trim() === MARK) { flushText(); if (i < photos.length) { ws.push(wOf(i)); pics.push(photos[i++]); } }
     else if (l.trim() === BMARK) { flushText(); flushPics(); if (j < books.length) { out.push(bookCardHtml(books[j], j)); j++; } }
     else if (l.trim() === FMARK) { flushText(); flushPics(); if (q < folios.length) out.push(folioHtml(folios[q], q)); q++; }
     else { flushPics(); text.push(l); }
@@ -188,8 +189,21 @@ export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => 
   const photoBox = (p) => {
     const f = document.createElement("figure");
     f.className = "rt-ph"; f.contentEditable = "false"; f._p = p;
-    f.innerHTML = `<img alt="" src="${esc(p.url || "")}"><button type="button" class="rt-x" aria-label="사진 빼기">✕</button>`;
+    f.innerHTML = `<span class="rt-im"><img alt="" src="${esc(p.url || "")}"><span class="rt-hd" title="끌어서 크기 바꾸기" aria-hidden="true">↘</span></span><button type="button" class="rt-x" aria-label="사진 빼기">✕</button><span class="rt-sz"><button type="button" data-w="33">작게</button><button type="button" data-w="50">중간</button><button type="button" data-w="100">크게</button></span>`;
     f.querySelector(".rt-x").addEventListener("click", () => { f.remove(); tidy(); changed(); });
+    // v495: 사진 크기 — 사진을 누르면 단추와 모서리 손잡이가 나와요 (글 폭에 대한 % · 20~100)
+    const setW = (w) => { w = Math.max(20, Math.min(100, Math.round(w / 5) * 5)); p.w = w >= 100 ? 0 : w; f.style.width = p.w ? p.w + "%" : ""; f.querySelectorAll(".rt-sz button").forEach((b) => b.classList.toggle("on", +b.dataset.w === (p.w || 100))); };
+    setW(p.w || 100);
+    f.querySelector("img").addEventListener("click", () => { for (const o of root.querySelectorAll(".rt-ph.sel")) if (o !== f) o.classList.remove("sel"); f.classList.toggle("sel"); });
+    f.querySelector(".rt-sz").addEventListener("click", (e) => { const b = e.target.closest("[data-w]"); if (!b) return; setW(+b.dataset.w); changed(); });
+    const hd = f.querySelector(".rt-hd");
+    hd.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); hd.setPointerCapture(e.pointerId);
+      const left = f.getBoundingClientRect().left, full = root.clientWidth || 1;
+      const mv = (ev) => setW(((ev.clientX - left) / full) * 100);
+      const up = () => { hd.removeEventListener("pointermove", mv); hd.removeEventListener("pointerup", up); hd.removeEventListener("pointercancel", up); changed(); };
+      hd.addEventListener("pointermove", mv); hd.addEventListener("pointerup", up); hd.addEventListener("pointercancel", up);
+    });
     return f;
   };
   // 포트폴리오 묶음: 글 사이에 통째로 들어가는 칸 (안의 글은 못 고치고, ✕ 로 뺌)

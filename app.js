@@ -1545,7 +1545,10 @@ function paintLv(el, title, authors) {
 const JAM_AR_DEF = { 1: [0.5, 0.7], 2: [0.8, 1.3], 3: [1.6, 2.2], 4: [2.6, 3.1], 5: [3.6, 4.1], 6: [4.8, 5.4], 7: [5.6, 6.2], 8: [6.5, 6.9] }; // DB jam_ar_est를 못 읽었을 때
 // v484: 잠수네 J 단계와 크게 어긋나는 AR은 다른 책(같은 제목)일 수 있어 안 써요 — 예: [J3] Hickory Dickory Dock ↔ 애거사 크리스티 소설 AR 6.7
 function arRef(title, authors) {
-  const v = arRef0(title, authors); if (v == null) return v;
+  let v = arRef0(title, authors);
+  // v498: 「Magic Tree House 19: Tigers at Twilight」처럼 시리즈 이름이 앞에 붙은 제목은 콜론 뒤 제목으로도 찾아요 (책 페이지와 같은 AR)
+  if (v == null) { const m = /^[^:]{2,60}?\s*#?\d{1,3}\s*:\s*(.{3,})$/.exec(String(title || "")); if (m) v = arRef0(m[1], authors); }
+  if (v == null) return v;
   try {
     const m = /^J(\d+)$/i.exec(String(jamLevel(title) || "")); let j = m ? Number(m[1]) : null;
     if (j == null) j = lvEst.en.get(arNorm(title)) ?? lvEst.en.get(arNormFull(title)) ?? null;
@@ -2008,6 +2011,27 @@ function saveRecord() {
     if (again) { $("rTo").value = tv; $("rDone").checked = dn; } // 다음 회차는 1쪽부터라 적은 쪽수를 그대로 둠
     toast(`이미 ${fo ? "들은" : "읽은"} 책이라 ${again ? `${roundOf(twin) + 1}번째 ${fo ? "듣기" : "읽기"}로` : "그 기록에 이어서"} 적어요. 쪽수를 확인하고 저장해 주세요`, 4500);
     return;
+  }
+  // v496: 바코드가 없거나 판이 달라도 제목이 같은 책을 전에 적었으면 (다른 날이어도) 이어 적을지 물어봐요
+  if (!r0 && !rec.sameAsked) {
+    const nt = (t) => jamOff(String(t || "")).toLowerCase().replace(/[\s\p{P}\p{S}]/gu, "");
+    const k = nt(title), fo = chosenShelf === "focus";
+    const tw2 = k.length >= 2 ? records.find((x) => nt(x.title) === k && isFo(x) === fo && !x.stopped) || records.find((x) => nt(x.title) === k && isFo(x) === fo) : null;
+    if (tw2) {
+      const ls = (tw2.sessions || []).reduce((a, x) => (!a || String(x.day || "") >= String(a.day || "") ? x : a), null);
+      const when = ls?.day ? `${+ls.day.slice(5, 7)}/${+ls.day.slice(8, 10)}${ls.to ? ` · ${ls.to}쪽까지` : ""}` : "";
+      rec.sameAsked = true;
+      if (confirm(`「${tw2.title}」을(를) 전에 ${fo ? "들은" : "읽은"} 기록이 있어요${when ? ` (${when})` : ""}.\n\n확인: 그 기록에 이어 적기\n취소: 새 책으로 따로 적기`)) {
+        const again = !!tw2.done;
+        if (again && readsThisYear(tw2) >= MAX_READS_PER_YEAR) { toast(`같은 책은 한 해에 ${MAX_READS_PER_YEAR}번까지 기록할 수 있어요`); return; }
+        const d = rDay, hh = $("rHour").value, mm = $("rMin").value, tv = $("rTo").value, dn = $("rDone").checked;
+        openRecord({ existing: tw2, reread: again });
+        rDay = d; paintDate(); $("rHour").value = hh; $("rMin").value = mm;
+        if (again) { $("rTo").value = tv; $("rDone").checked = dn; }
+        toast(`${again ? `${roundOf(tw2) + 1}번째 ${fo ? "듣기" : "읽기"}로` : "그 기록에 이어서"} 적어요. 쪽수를 확인하고 저장해 주세요`, 4500);
+        return;
+      }
+    }
   }
   const session = { from, to, day: rDay, ...(minutes ? { minutes } : {}) }; rmAttach(session); // v328
   if (ar && rec.isbn && !PEEK && ar !== rec.arShared) sync.setBookAr(rec.isbn, ar).catch(() => {});
@@ -3142,7 +3166,7 @@ function dayLv(r) {
     arPull(allRecords.filter((x) => !isFo(x) && !arNum(x.ar) && !isKoTitle(x.title)).map((x) => x.isbn), () => renderDayInline()); } // v477
   if (r.isbn && !arNum(r.ar)) arPull([r.isbn], () => { try { renderDayInline(); } catch { /* 달력 아님 */ } lvMomRepaint(); }); // v477 · v489: 다른 집 그날 기록도 AR이 오면 바로 다시 그려요
   let lv = "", e = false; try { [lv, e] = foLevel(r); } catch { /* 목록 아직 */ }
-  return lv ? `<span class="fo-lv day-lv${e ? " fo-e" : ""}"${e ? ' title="잠수네 기록으로 어림한 단계"' : ""}>${esc(lv)}</span>` : "";
+  return lv ? `<span class="fo-lv day-lv${e ? " fo-e" : ""}"${e ? ' title="자료를 찾아 어림한 단계"' : ""}>${esc(lv)}</span>` : "";
 }
 function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기" 창 (기록이 없어도 시간 줄을 보여 줌)
   let html = "";
@@ -3237,7 +3261,8 @@ async function fillPhotoRows(root) {
   for (const row of root.querySelectorAll(".ph-row[data-paths]")) {
     const ps = row.dataset.paths.split("|"), big = row.classList.contains("inl"); // 글 속에 크게 보이는 줄은 원본, 작은 칸은 미리보기
     const [urls, small] = await Promise.all([sync.photoUrls(ps), big ? null : sync.thumbUrls(ps)]);
-    row.innerHTML = urls.map((u, i) => (u ? `<button type="button" class="ph-thumb" data-full="${esc(u)}"><img src="${esc(small?.[i] || u)}" alt="일기 사진" loading="lazy"></button>` : `<span class="ph-thumb off"></span>`)).join("");
+    const ws = (row.dataset.w || "").split("|").map(Number); // v495: 사진 크기 (%)
+    row.innerHTML = urls.map((u, i) => (u ? `<button type="button" class="ph-thumb"${ws[i] >= 20 && ws[i] < 100 ? ` style="width:${Math.round(ws[i])}%"` : ""} data-full="${esc(u)}"><img src="${esc(small?.[i] || u)}" alt="일기 사진" loading="lazy"></button>` : `<span class="ph-thumb off"></span>`)).join("");
   }
 }
 document.addEventListener("click", (e) => {
@@ -3474,9 +3499,10 @@ async function uploadRich({ body, items }, folder, skip = false) {
     try { return await upPhoto(it.file, folder); } catch { return null; } finally { toast(`사진 올리는 중 ${++n}/${all}`, 60000); }
   });
   const ok = got.map(Boolean), paths = got.filter(Boolean);
+  const widths = items.filter((x, i) => ok[i]).map((x) => (x.w >= 20 && x.w < 100 ? Math.round(x.w) : 0)); // v495: 사진 크기
   let k = 0;
   const out = body.split("\n").filter((l) => (l.trim() === MARK ? ok[k++] : true)).join("\n").trim();
-  return { body: out, paths, failed: ok.filter((x) => !x).length };
+  return { body: out, paths, widths, failed: ok.filter((x) => !x).length };
 }
 // 사진 줄이기: 원본은 긴 쪽 900px(v354, 전엔 1080), 미리보기는 400px (WebP가 되면 WebP, 안 되면 JPG) — 같은 사진은 한 번만 줄임
 const WEBP = (() => { try { const c = document.createElement("canvas"); c.width = c.height = 1; return c.toDataURL("image/webp").startsWith("data:image/webp"); } catch { return false; } })();
@@ -5669,7 +5695,7 @@ function paintPost() {
   paintMeta();
   $("pTopic").innerHTML = p.topic?.title ? topicCardHtml(p.topic) : "";
   fillTopicImgs($("pTopic"));
-  { const paint = () => { $("pBody").innerHTML = richHtml(p.body, p.photos || [], "ph-row inl", "rt-p", p.topic?.books || [], foFix(p.topic?.folio, () => { if (postNow?.id === p.id && $("postView").open) paint(); })); }; paint(); } // 사진·책 카드는 글 사이에 (예전 글 사진은 맨 아래)
+  { const paint = () => { $("pBody").innerHTML = richHtml(p.body, p.photos || [], "ph-row inl", "rt-p", p.topic?.books || [], foFix(p.topic?.folio, () => { if (postNow?.id === p.id && $("postView").open) paint(); }), p.topic?.pw); }; paint(); } // 사진·책 카드는 글 사이에 (예전 글 사진은 맨 아래)
   fillPhotoRows($("pBody"));
   $("pFiles").innerHTML = (p.topic?.files || []).map((f, i) => `<li><button type="button" class="file-dl" data-i="${i}">${ico("download")}<b>${esc(f.name)}</b><small>${fmtSize(f.size)}</small></button></li>`).join("");
   $("pRx").hidden = false;
@@ -5801,7 +5827,7 @@ function openWrite(p = null) {
   if (!p) sync.pickLogAdd("m_wpost"); // v334: 메뉴 세기
   writing = p;
   pRich.photos().forEach((x) => x.file && URL.revokeObjectURL(x.url));
-  const items = (p?.photos || []).map((path) => ({ path, url: "" }));
+  const items = (p?.photos || []).map((path, i) => ({ path, url: "", w: p?.topic?.pw?.[i] || 0 }));
   // 예전 글(사진이 맨 아래에 따로 있던 글)은 고칠 때 사진 자리를 글 끝에 붙여 줌
   let body = p?.body || "";
   const marks = body.split("\n").filter((l) => l.trim() === MARK).length;
@@ -5978,6 +6004,7 @@ $("peSave").addEventListener("click", async () => {
     // 글 사이에 넣은 책 카드: topic.books 에 쓴 순서대로
     const bks = (rich.books || []).slice(0, MAX_POST_BOOKS).map((b) => { const o = { title: String(b.title || "").slice(0, 200) }; for (const k of ["by", "pub", "cover", "isbn"]) if (b[k]) o[k] = String(b[k]).slice(0, 300); return o; });
     if (bks.length) topic = { ...(topic || {}), books: bks };
+    if (up.widths.some(Boolean)) topic = { ...(topic || {}), pw: up.widths }; // v495: 사진 크기
     // 첨부 파일: 새 파일만 올리고, 뺀 파일은 글을 고친 뒤에 지움
     const docs = []; let docFail = 0;
     for (const f of wFiles.slice(0, MAX_FILES)) {
@@ -6228,12 +6255,37 @@ $("momRow").addEventListener("click", (e) => {
 });
 // v483: 친구들이 보는 영상 — 누르면 그 영상이 채워진 흘려듣기 기록 창
 let vidTop = [], vidAt = 0;
+function paintVidRow() {
+  const list = vidTop;
+  $("vidRow").innerHTML = list.map((v, i) => `<li><button type="button" data-v="${i}" title="${esc(v.title)}"><span class="h5-cv">${v.cover ? `<img src="${esc(v.cover)}" alt="" loading="lazy">` : `<em>${esc(v.title)}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(v.title)}</b><small>${v.n}집이 봤어요</small></button></li>`).join("");
+}
 async function paintVids() {
   if (Date.now() - vidAt < 10 * 60e3 && vidTop.length) return;
   let list; try { list = await sync.homeVideos(30, 10); } catch { list = null; }
   if (!list) return; vidAt = Date.now(); vidTop = list;
+  for (const v of list) if (!v.cover) { const c = chCover(v.title); if (c) v.cover = c; } // v494: 그림 없는 영상은 유튜브 채널 대표 사진
   $("vidWrap").hidden = !list.length;
-  $("vidRow").innerHTML = list.map((v, i) => `<li><button type="button" data-v="${i}" title="${esc(v.title)}"><span class="h5-cv">${v.cover ? `<img src="${esc(v.cover)}" alt="" loading="lazy">` : `<em>${esc(v.title)}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(v.title)}</b><small>${v.n}집이 봤어요</small></button></li>`).join("");
+  paintVidRow();
+}
+// v494: 이름만 적힌 영상(예: CNN 10)은 유튜브에서 같은 이름 채널을 찾아 대표 사진을 붙여요 (폰에 30일 기억 · 못 찾은 것도 하루 기억)
+const CH_KEY = "kbc-chcv";
+let chMap = null;
+function chCover(title) {
+  if (!chMap) { try { chMap = JSON.parse(localStorage.getItem(CH_KEY) || "{}"); } catch { chMap = {}; } }
+  const k = String(title || "").toLowerCase().replace(/\s+/g, ""); if (k.length < 2) return "";
+  const hit = chMap[k];
+  if (hit && Date.now() - hit.at < (hit.c ? 30 : 1) * 864e5) return hit.c || "";
+  if (!chCover.q) chCover.q = new Set();
+  if (!chCover.q.has(k)) {
+    chCover.q.add(k);
+    fetch(`/api/ytsearch?ch=1&q=${encodeURIComponent(title)}`).then((r) => r.json()).then((j) => {
+      if (j.error) return;
+      const c = j.channel?.cover || ""; chMap[k] = { c, at: Date.now() };
+      try { localStorage.setItem(CH_KEY, JSON.stringify(chMap)); } catch { /* 기억만 못 함 */ }
+      if (c) { for (const v of vidTop) if (!v.cover && String(v.title).toLowerCase().replace(/\s+/g, "") === k) v.cover = c; vidAt = 0; paintVidRow(); }
+    }).catch(() => {});
+  }
+  return "";
 }
 $("vidRow").addEventListener("click", (e) => {
   const v = vidTop[Number(e.target.closest("[data-v]")?.dataset.v)]; if (!v) return;
@@ -6492,12 +6544,15 @@ async function fillSnImgs(root, big = false) { // big: 크게 보는 곳(바나�
   });
 }
 const SHORT_ON_HOME = true; // 홈: "요즘 책 읽는 집" 바로 아래에 붙여서 사진 줄 (한 줄에 3장 보이고 옆으로 넘김)
-async function renderShort(force = false) {
+async function renderShort(force = false, quiet = false) {
   if (!SHORT_ON_HOME || PEEK || !AUTH.user || AUTH.offline) { $("snWrap").hidden = true; return; }
   if (!force && Date.now() - snAt < 120000) return;
   snAt = Date.now();
   try {
-    snList = snSort(await sync.shortFeed(null, 20)).slice(0, 12);
+    const got = snSort(await sync.shortFeed(null, 20)).slice(0, 12);
+    // v497: 조용히 확인할 때는 새 글이 있고, 줄을 옆으로 넘겨 보는 중이 아닐 때만 다시 그려요
+    if (quiet && (got.map((p) => p.id).join() === snList.map((p) => p.id).join() || $("snRow").scrollLeft > 8)) return;
+    snList = got;
     $("snWrap").hidden = false;
     snRowEnd = false; snRowBusy = false;
     $("snRow").innerHTML = snList.length ? snList.map(snCardH).join("")
@@ -6508,6 +6563,10 @@ async function renderShort(force = false) {
   } catch { snAt = 0; $("snWrap").hidden = true; }
 }
 $("snRow").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) openBlogPost(b.dataset.id); });
+// v497: 홈을 보고 있으면 3분마다 · 앱을 다시 열었을 때(2분 지났으면) 바나나그램 새 글을 조용히 확인
+const homeShown = () => document.visibilityState === "visible" && !document.querySelector('section.tab[data-tab="home"]')?.hidden;
+setInterval(() => { if (homeShown()) renderShort(false, true); }, 180000);
+document.addEventListener("visibilitychange", () => { if (homeShown()) renderShort(false, true); });
 // v455: 홈 바나나그램 줄 — 끝까지 넘기면 다음 것을 더 불러와 계속 · 컴퓨터는 ‹ › 화살표
 let snRowEnd = false, snRowBusy = false;
 function snCardH(p) {
@@ -7414,7 +7473,7 @@ function paintBlogPost() {
     });
     if (ph.length > 1) { tr.tabIndex = 0; tr.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") { e.preventDefault(); go(cur() - 1); } else if (e.key === "ArrowRight") { e.preventDefault(); go(cur() + 1); } }); }
   } else {
-    const el = $("bvBody"), paint = () => { el.innerHTML = richHtml(b.body, ph, "ph-row inl", "rt-p", [], foFix(b.topic?.folio, () => { if (el.dataset.bv === String(b.id)) paint(); })); fillPhotoRows(el); }; // v477: AR을 새로 찾으면 다시
+    const el = $("bvBody"), paint = () => { el.innerHTML = richHtml(b.body, ph, "ph-row inl", "rt-p", [], foFix(b.topic?.folio, () => { if (el.dataset.bv === String(b.id)) paint(); }), b.topic?.pw); fillPhotoRows(el); }; // v477: AR을 새로 찾으면 다시
     el.dataset.bv = String(b.id); paint();
   }
   $("bvPhotos").innerHTML = docsHtml(b.topic?.files);
@@ -7539,7 +7598,7 @@ function openBlogEdit(b = null) {
   if (!b) sync.pickLogAdd("m_wblog"); // v334: 메뉴 세기
   bEditing = b;
   bRich.photos().forEach((x) => x.file && URL.revokeObjectURL(x.url));
-  const items = (b?.photos || []).map((path) => ({ path, url: "" }));
+  const items = (b?.photos || []).map((path, i) => ({ path, url: "", w: b?.topic?.pw?.[i] || 0 }));
   bRich.set(b?.body || "", items, (b?.topic?.folio || []).map((f) => ({ ...f })));
   if (b?.photos?.length) sync.photoUrls(b.photos).then((urls) => { const m = new Map(b.photos.map((pa, i) => [pa, urls[i]])); items.forEach((x) => { if (x.path) x.url = m.get(x.path) || ""; }); bRich.refresh(); });
   bTags = [...(b?.tags || [])];
@@ -7680,6 +7739,7 @@ $("beSave").addEventListener("click", async () => {
     const fos = (rich.folios || []).slice(0, FOLIO_MAX); // 글 속 포트폴리오 묶음은 topic.folio 에 쓴 순서대로
     if (fos.length) topic = { ...(topic || {}), folio: fos };
     if (bEditing?.topic?.short) topic = { ...(topic || {}), short: true }; // 바나나그램 글은 고쳐도 바나나그램
+    if (up.widths.some(Boolean)) topic = { ...(topic || {}), pw: up.widths }; // v495: 사진 크기
     const fx = await bBox.save("blog", bEditing?.topic?.files); // 붙인 문서 파일
     if (fx.docs.length) topic = { ...(topic || {}), files: fx.docs };
     const oldTp = bEditing?.topic?.photo;
@@ -7843,12 +7903,14 @@ function lvLexN(r) {
   const m = /렉사일\s*(BR|HL|AD|GN|NC)?(-?\d+)L/.exec(lvLine(r.title, r.authors) || "");
   return m ? (m[1] === "BR" ? -1 : Number(m[2])) : null;
 }
+// v499: 꽉 찬 AR 칸은 앞·뒤 반으로 — 3.0~3.4는 「AR3」, 3.5~3.9는 「AR3+」 (어림한 점선 칸은 그대로 정수)
+const arHalf = (a) => { const f = Math.floor(a); return `AR${f}${a - f >= 0.5 - 1e-9 ? "+" : ""}`; };
 function foLevel(r) { // → [단계 글씨, 어림인지]
   { const sa = r.isbn && !arNum(r.ar) && !isKoTitle(r.title) ? arSrvMap().get(r.isbn) : null; if (sa) r = { ...r, ar: sa }; } // v477: 다른 회원이 적은 AR
   // v476: 영어책은 AR 점수부터 · v478: 그다음 렉사일(목록 · 회원이 적은 것)을 AR로 바꿔서 · 그다음 잠수네 어림(점선) · 없을 때만 추천 목록 수준(초중 등)
   if (!isKoTitle(r.title)) { // v472: 영어책은 짧게 「AR2」
     let est = null;
-    try { const x = recLevel(shelfOf(r) === "en" ? r : { ...r, shelf: "en" }); if (x.sh === "en" && x.g) { const l = "AR" + (x.g === "K" ? "0" : x.g.replace(/학년\+?/, "")); if (!x.est) return [l, false]; est = l; } } catch { /* 없음 */ }
+    try { const x = recLevel(shelfOf(r) === "en" ? r : { ...r, shelf: "en" }); if (x.sh === "en" && x.g) { const l = "AR" + (x.g === "K" ? "0" : x.g.replace(/학년\+?/, "")); if (!x.est) { const a = arNum(r.ar) ?? arNum(arRef(r.title, r.authors)); return [a != null ? arHalf(a) : l, false]; } est = l; } } catch { /* 없음 */ }
     try { const i = usHit(r.isbn, r.title, r.authors); const m = i >= 0 && /^(?:HL|AD|GN|BR)?(-?\d+)L?$/.exec(US_LEX[i] || ""); if (m) return [lexAr(/^BR/.test(US_LEX[i]) ? -1 : Number(m[1])), false]; } catch { /* 없음 */ }
     { const L = r.isbn ? lxSrvMap().get(r.isbn) : null; if (L != null) return [lexAr(L), false]; } // v478: 회원이 적은 렉사일
     { const L = lvLexN(r); if (L != null) return [lexAr(L), false]; } // v484: 제목+지은이로 넣은 렉사일 줄도
@@ -11466,7 +11528,7 @@ var VS_REC = null;
 
 // ---------- v333: 달별 기록표 (컴퓨터에서만 보임 · 잠수네 표처럼) ----------
 // 최근 12달 + 평균. 기록한 날 / 분야별 하루 평균(그 달 시간 ÷ 기록한 날) / 하루 평균 합계 / 한 달 총 시간. 앱에 적은 기록만
-const mtHm = (m) => { m = Math.round(m || 0); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
+function mtHm(m) { m = Math.round(m || 0); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; } // v496: function으로 (소식·통계 탭에서 앱을 열면 먼저 불려서 앱 전체가 멈췄어요)
 function renderMonthTable() {
   const el = $("mtTable"); if (!el) return;
   const now = new Date(), thisM = localDay().slice(0, 7);
