@@ -5738,10 +5738,11 @@ function paintPost() {
 // 내 글이면 "수정" 단추 · 고친 글이면 "수정됨"
 const edBtn = (c, tb, max) => (c.user_id && c.user_id === sync.myId() ? `<button type="button" class="ed-btn" data-ed="${esc(c.id)}" data-tb="${tb}" data-max="${max}">수정</button>` : "");
 const edMark = (c) => (c.edited_at ? `<small class="ed-mark" data-em="${esc(c.id)}"> · 수정됨</small>` : `<small class="ed-mark" data-em="${esc(c.id)}"></small>`);
+// v497: 블로그 댓글에는 코너장 기호를 안 붙여요 (게시판에서만)
 function cmtTree(list, canDel, canReport = true, tb = "comments") {
   const ids = new Set(list.map((c) => c.id));
   const top = list.filter((c) => !c.parent_id || !ids.has(c.parent_id));
-  const row = (c, root) => `<li${root !== c.id ? ` class="re"` : ""}><div>${root !== c.id ? `<span class="re-mark">↳</span>` : ""}<button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button>${cBadge(c.user_id)}<small>${ago(c.created_at)}</small>${edMark(c)}${c.is_secret ? `<i class="sec-tag" title="비밀 댓글">🔒</i>` : ""}
+  const row = (c, root) => `<li${root !== c.id ? ` class="re"` : ""}><div>${root !== c.id ? `<span class="re-mark">↳</span>` : ""}<button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button>${(tb === "blog_comments" ? "" : cBadge(c.user_id))}<small>${ago(c.created_at)}</small>${edMark(c)}${c.is_secret ? `<i class="sec-tag" title="비밀 댓글">🔒</i>` : ""}
       ${sync.myId() && !AUTH.offline ? `<button type="button" class="nh ch" data-ch="${esc(c.id)}" data-tb="${tb}" data-n="0" data-m="0" aria-label="댓글 좋아요">${HEART_()}</button>` : ""}${sync.myId() ? `<button type="button" class="re-btn" data-r="${root}" data-n="${esc(c.nick)}">답글</button>` : ""}${edBtn(c, tb, 1000)}${canDel(c) ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : canReport && sync.myId() ? `<button type="button" class="rp-btn" data-rp="${c.id}">신고</button>` : ""}</div>${c.is_secret && c.body == null ? `<p class="sec-hid">🔒 비밀 댓글이에요</p>` : `<p data-bd="${esc(c.id)}">${linkHtml(esc(c.body))}</p>`}</li>`;
   return top.map((c) => row(c, c.id) + list.filter((r) => r.parent_id === c.id).map((r) => row(r, c.id)).join("")).join("")
     || `<li class="muted">첫 댓글을 남겨 보세요</li>`;
@@ -7834,13 +7835,21 @@ const esCtx = () => ({ kids: () => kids, activeKid: () => activeKid, setKid: (id
 // v414: 독서 리포트 — 지금 고른 아이 기록으로 폰 안에서 셈
 $("rpStrip").addEventListener("click", () => rpOpen());
 // v448: 리포트 안에서 아이 고르기 (홈에서 고른 아이도 같이 바뀜)
+$("rpKids").addEventListener("change", (e) => {
+  if (e.target.id !== "rpYear" || !rpArgs) return;
+  const [f, kn, arOf] = rpArgs; $("rpBody").innerHTML = f(records, shelfOf, kn, localDay(), arOf, e.target.value); $("rpBody").scrollTop = 0;
+});
 $("rpKids").addEventListener("click", (e) => {
   const b = e.target.closest("[data-kid]"); if (!b || b.dataset.kid === activeKid) return;
   setKid(b.dataset.kid); rpOpen();
 });
+let rpArgs = null; // v497: 해마다 보기 — 아이 이름 옆 내리는 단추로 그해만 다시 셈
 async function rpOpen() {
-  $("rpKids").hidden = kids.length < 2;
-  $("rpKids").innerHTML = kids.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("");
+  const kidBtns = kids.length < 2 ? "" : kids.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("");
+  let yrs = []; try { yrs = (await import("./report.js")).reportYears(records); } catch { /* 없어도 리포트는 보여요 */ }
+  const yrSel = yrs.length ? `<select class="rp-ysel" id="rpYear" aria-label="볼 해 고르기"><option value="">최근 12달</option>${yrs.map(([y]) => `<option value="${y}">${y}년</option>`).join("")}</select>` : "";
+  $("rpKids").hidden = !kidBtns && !yrSel;
+  $("rpKids").innerHTML = kidBtns + yrSel;
   const kn = kids.find((k) => k.id === activeKid)?.nick || "";
   $("rpTitle").textContent = `📊 ${kn ? kn + " " : ""}독서 리포트`;
   let srvAr = new Map(), srvLex = new Map();
@@ -7852,7 +7861,7 @@ async function rpOpen() {
   } catch { /* 못 찾아도 리포트는 보여요 */ }
   const usLex = (r) => { try { const i = usHit(r.isbn, r.title, r.authors); const m = i >= 0 && /^(?:HL|AD|GN)?(-?\d+)$/.exec(US_LEX[i] || ""); return m ? Number(m[1]) : null; } catch { return null; } };
   const arOf = (r) => arNum(r.ar) || arNum(arRef(r.title, r.authors)) || arNum(srvAr.get(r.isbn)) || lexToAr(srvLex.get(r.isbn) ?? usLex(r));
-  try { const { reportHtml } = await import("./report.js"); $("rpBody").innerHTML = reportHtml(records, shelfOf, kn, localDay(), arOf); }
+  try { const { reportHtml } = await import("./report.js"); rpArgs = [reportHtml, kn, arOf]; $("rpBody").innerHTML = reportHtml(records, shelfOf, kn, localDay(), arOf); }
   catch { toast("리포트를 열지 못했어요. 인터넷 연결을 확인해 주세요"); return; }
   if (!$("rpDialog").open) $("rpDialog").showModal();
 }

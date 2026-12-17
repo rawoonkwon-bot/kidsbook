@@ -5191,3 +5191,12 @@ ul.fo-ls li small { color: var(--muted); margin-left: 6px; }
 @media (min-width: 700px) { .rp-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .rp-tiles div { min-width: 0; } .rp-tiles small, .rp-tiles b { overflow-wrap: anywhere; }
 .rp-ol { grid-template-columns: minmax(0, 1fr); } .rp-ol li { min-width: 0; }
+
+/* v497: AR 단계 표 — 칸 너비 같게, 세로 선 */
+.rp-arm table { table-layout: fixed; }
+.rp-arm th.c0, .rp-arm td:first-child { width: 58px; }
+.rp-arm th + th, .rp-arm td + td { border-left: 1px solid var(--line, #E2DCCF); }
+.rp-arm td.mx { border-radius: 0; }
+/* v497: 아이 이름 옆 해 고르기 (내리는 단추) */
+#rpKids { align-items: center; }
+.rp-ysel { margin-left: auto; flex: none; appearance: none; -webkit-appearance: none; border: 1px solid #E3DAC6; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239A907E' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center; border-radius: 999px; padding: 7px 28px 7px 13px; font: inherit; font-size: 14px; font-weight: 600; color: #3E3A33; }
