@@ -5229,3 +5229,10 @@ ul.fo-ls li small { color: var(--muted); margin-left: 6px; }
 .sib-n.fo { margin: 0; padding: 0 4px; border-radius: 999px; }
 .rd-n { min-width: 15px; height: 15px; padding: 0 3.5px; font-size: 9.5px; line-height: 15px; border-width: 1px; left: 4px; bottom: 4px; box-shadow: 0 1px 2px rgba(0, 0, 0, .2); }
 .rd-n.fo { padding: 0 3.5px; }
+
+/* v502: 친구들이 보는 영상 더 보기 — 학년마다 홈과 같은 옆으로 넘기는 줄 */
+.vids-sec { margin-bottom: 14px; }
+.vids-sec .sec-title { margin: 0 0 6px; }
+.vids-sec .vid-row .muted { padding: 14px 6px; font-size: 13px; }
+/* v502: 남의 집 책장 흘려듣기 줄 */
+.nb-ls .h5-card { margin-top: 4px; }

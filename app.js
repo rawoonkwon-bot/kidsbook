@@ -2266,7 +2266,7 @@ function openStamp(newId, sh) {
   // 아이가 둘 이상이면 스탬프판 위에서 아이를 바꿔 볼 수 있어요
   $("stampKids").hidden = kids.length < 2;
   // 아이마다 카드 한 장: 지금 키우는 과일 친구 + 한글책·영어책 스탬프 (누르면 그 아이 스탬프판이 아래에)
-  const kidList = (kid, sh) => allRecords.filter((r) => (!r.kid || r.kid === kid) && !isFo(r) && shelfOf(r) === sh).flatMap((r) => r.finishes || []).length;
+  const kidList = (kid, sh) => allRecords.filter((r) => (!r.kid || r.kid === kid) && !isFo(r) && shelfOf(r) === sh && !stampJam(r)) // v502: 위 아이 카드도 잠수네 기록 빼고.flatMap((r) => r.finishes || []).length;
   $("stampKids").innerHTML = kids.length < 2 ? "" : kids.map((k) => { const ck = fruitOf(kidList(k.id, "ko"), stampPlanOf(k, "ko")).cur, ce = fruitOf(kidList(k.id, "en"), stampPlanOf(k, "en")).cur, c = stampSh === "en" ? ce : ck;
     return `<button type="button" class="sk-card${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${fruitSvg(c.kind.k, c.stage, c.lap, "sk-fr")}<span class="sk-t"><b>${esc(k.nick)}</b><small>한글책 <em>${ck.on}</em>/${ck.per}</small><small>영어책 <em>${ce.on}</em>/${ce.per}</small></span></button>`; }).join("");
   const list = stampList(stampSh);
@@ -6345,6 +6345,32 @@ $("vidRow").addEventListener("click", (e) => {
   openDayKey = returnDay = localDay(); openEntry("listen");
   $("eWhat").value = v.title; eCover = v.cover || ""; paintECover();
 });
+// v502: 친구들이 보는 영상 더 보기 — 학년마다 한 줄씩 옆으로 넘기기 (우리 아이 학년이 맨 위)
+const VBANDS = [["pre", "유아"], ["e12", "초1~2"], ["e34", "초3~4"], ["e56", "초5~6"], ["mid", "중등"], ["", "전체"]];
+const vBandOf = (k) => { const i = gradeIdx(k); return i < 0 ? "" : i <= 4 ? "pre" : i <= 6 ? "e12" : i <= 8 ? "e34" : i <= 10 ? "e56" : "mid"; };
+const vidsLists = new Map(); let vidsSeq = 0;
+async function paintVids2() {
+  const my = vBandOf(kidOfNow()), order = [...VBANDS].sort((a, b) => (b[0] === my && my) - (a[0] === my && my)), seq = ++vidsSeq;
+  $("vidsGrid").innerHTML = order.map(([k, t]) => `<section class="vids-sec" data-vs="${k}"><h3 class="sec-title">${t}${k && k === my ? ` <small class="h5-sub">우리 아이 학년</small>` : ""}</h3><div class="sec-card h5-card"><ul class="h5-row vid-row"><li class="muted">불러오는 중…</li></ul></div></section>`).join("");
+  await Promise.all(order.map(async ([k]) => {
+    let list = null; try { list = await sync.homeVideosBand(k, 30, 20); } catch { list = null; }
+    if (seq !== vidsSeq) return;
+    const ul = $("vidsGrid").querySelector(`[data-vs="${k}"] ul`); if (!ul) return;
+    if (!list) { ul.innerHTML = `<li class="muted">못 불러왔어요</li>`; return; }
+    for (const v of list) if (!v.cover) { const c = chCover(v.title); if (c) v.cover = c; }
+    vidsLists.set(k, list);
+    ul.innerHTML = list.length ? list.map((v, i) => `<li><button type="button" data-vb="${k}" data-vi="${i}" title="${esc(v.title)}"><span class="h5-cv">${v.cover ? `<img src="${esc(v.cover)}" alt="" loading="lazy">` : `<em>${esc(v.title)}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(v.title)}</b><small>${v.n}집이 봤어요</small></button></li>`).join("")
+      : `<li class="muted">아직 이 학년 친구들 영상 기록이 없어요</li>`;
+  }));
+}
+$("vidMore").addEventListener("click", () => { $("vidsDialog").showModal(); $("vidsDialog").scrollTop = 0; paintVids2(); });
+$("vidsClose").addEventListener("click", () => $("vidsDialog").close());
+$("vidsGrid").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-vi]"); const v = b && vidsLists.get(b.dataset.vb)?.[Number(b.dataset.vi)]; if (!v || PEEK) return;
+  if (!CAT.listen) { toast("흘려듣기 칸이 꺼져 있어요. 포트폴리오 카테고리 편집에서 켜 주세요"); return; }
+  $("vidsDialog").close(); openDayKey = returnDay = localDay(); openEntry("listen");
+  $("eWhat").value = v.title; eCover = v.cover || ""; paintECover();
+});
 // v495: 엄마책장 더 보기 — 표지 격자(휴대폰 4권 · 컴퓨터 8권), 표지 옆 세로 별, 쪽 넘기기(24권)
 const MOMS_PS = 24; let momsPgNo = 1, momsList = [], momsStarN = 0;
 const MOMS_STAR = "M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.8-6.2 3.8 1.6-7L2 9.2l7.1-.6z";
@@ -6941,7 +6967,7 @@ function nbShelfPane(st, kl, kid) {
   };
   // v255: 그 집 아이 스탬프 (한글책·영어책 지금 판 + 다 자란 과수원 친구 수)
   const stc = (sh) => {
-    const n = kidRecs(st, kl, kid).filter((r) => !isFo(r) && shelfOf(r) === sh).flatMap((r) => r.finishes || []).length;
+    const n = kidRecs(st, kl, kid).filter((r) => !isFo(r) && shelfOf(r) === sh && !stampJam(r)).flatMap((r) => r.finishes || []).length; // v502: 잠수네 기록 빼고
     const F = fruitOf(n, stampPlanOf(kl.find((x) => x.id === kid), sh)), c = F.cur, g = F.grown.length;
     return `<button type="button" class="nb-stp" data-act="kidorch" data-k="${esc(kid)}" data-sh="${sh}" aria-label="${shWord(sh)} 과수원 보기">${fruitSvg(c.kind.k, c.stage, c.lap, "nb-fr")}<span><small>${shWord(sh)} 스탬프</small><b>${c.on}<i>/${c.per}</i></b>${g ? `<small>과수원 친구 ${g}명</small>` : ""}</span></button>`;
   };
@@ -6951,8 +6977,24 @@ function nbShelfPane(st, kl, kid) {
         return `<section class="nb-sec nb-say"><h4 class="nb-h">💬 요즘 한줄평</h4><ul>${notes.slice(0, 2).map(li).join("")}</ul>${notes.length > 2 ? `<details class="nb-more"><summary>한줄평 더 보기 <small>${notes.length - 2}</small></summary><ul>${notes.slice(2).map(li).join("")}</ul></details>` : ""}</section>`; })() : "")
     + (recent.length ? `<section class="nb-sec"><h4 class="nb-h">요즘 읽은 책</h4><div class="nb-grid">${recent.map(tile).join("")}</div>`
       + (notes.length ? `<details class="nb-notes"><summary>한줄평 ${notes.length}개 보기</summary><ul>${notes.map((r) => `<li><b>${esc(r.title)}</b><span>“${esc(plainText(r.note))}”</span></li>`).join("")}</ul></details>` : "") + `</section>` : "")
-    + shelf("ko") + shelf("en") + (all ? shelf("fo") : "")
+    + shelf("ko") + shelf("en") + nbListen(jn, all) + (all ? shelf("fo") : "")
     + `<button type="button" class="kb-all" data-act="kid" data-k="${esc(kid)}">${all ? "접기 <span aria-hidden=\"true\">⌃</span>" : `${BK_B} 책장 전체 보기 <span aria-hidden="true">›</span>`}</button>`;
+}
+// v502: 남의 집 책장 — 그 집 아이 흘려듣기 (같은 영상은 한 칸, 최근 본 순서로 옆으로 넘기기 · 누르면 내 흘려듣기 기록 창)
+function nbListen(jn, all) {
+  const m = new Map();
+  for (const j of jn) {
+    if (j.cat !== "listen" || !String(j.what || "").trim()) continue;
+    const k = String(j.what).toLowerCase().replace(/[^0-9a-z가-힣]/g, ""); if (k.length < 2) continue;
+    const o = m.get(k) || { t: String(j.what).trim(), c: "", n: 0, d: "" };
+    o.n++; if ((j.day || "") > o.d) { o.d = j.day || ""; o.t = String(j.what).trim(); } if (!o.c && j.cover) o.c = j.cover;
+    m.set(k, o);
+  }
+  const list = [...m.values()].sort((x, y) => y.d.localeCompare(x.d)).slice(0, all ? 60 : 20);
+  if (!list.length) return "";
+  for (const v of list) if (!v.c) v.c = chCover(v.t);
+  const md = (d) => (d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : "");
+  return `<section class="nb-sec nb-ls"><h4 class="shelf-title fo">흘려듣기 <small>${m.size.toLocaleString()}</small></h4><div class="sec-card h5-card"><ul class="h5-row vid-row">${list.map((v) => `<li><button type="button" data-act="nblisten" data-t="${esc(v.t)}" data-c="${esc(v.c || "")}" title="${esc(v.t)}"><span class="h5-cv">${v.c ? `<img src="${esc(v.c)}" alt="" loading="lazy">` : `<em>${esc(v.t)}</em>`}</span><b>${esc(v.t)}</b><small>${md(v.d)}${v.n > 1 ? ` · ${v.n}번` : ""}</small></button></li>`).join("")}</ul></div></section>`;
 }
 // v488: 블로그 새 글 알림 받기 (이웃 목록에 알림 켬 표시 · 켜면 이웃으로도 추가)
 const subOn = (uid) => !!follows.get(uid)?.notify;
@@ -7346,6 +7388,13 @@ async function blogAct(e, st, root) {
     const k = (data?.kids || []).find((x) => x.id === r.kid) || (data?.kids || [])[0];
     // v255: 그 집 화면은 그대로 두고 위에 책 정보 창 (이 집 아이 기록 + 친구들 한줄평)
     openBookPage(r.isbn || "", { title: r.title, author: r.authors || "", cover: r.cover || "", peekRec: r, peekGrade: k ? gradeOf(k) : "" });
+  }
+  else if (a === "nblisten") { // v502: 남의 집 흘려듣기 → 내 흘려듣기 기록 창
+    if (PEEK) return;
+    if (!CAT.listen) { toast("흘려듣기 칸이 꺼져 있어요. 포트폴리오 카테고리 편집에서 켜 주세요"); return; }
+    for (const id of ["topicsPage", "postView", "blogView", "momPage"]) if ($(id).open) $(id).close();
+    openDayKey = returnDay = localDay(); openEntry("listen");
+    $("eWhat").value = b.dataset.t || ""; eCover = b.dataset.c || ""; paintECover();
   }
   else if (a === "kidorch") { // 이웃 책장 스탬프 카드: 그 집 아이의 과수원을 구경 모드로 열기
     const { data } = st;

@@ -1226,6 +1226,13 @@ export async function homeTop5(ko, days = 60, top = 12) {
   return data || [];
 }
 // v483: 홈 「친구들이 보는 영상」 — 공개한 집의 흘려듣기, 최근 한 달, 두 집 이상 본 영상 (누가 봤는지는 안 옴)
+export async function homeVideosBand(band = "", days = 30, top = 40) { // v502: 학년별 (pre 유아 · e12 · e34 · e56 · mid 중등)
+  if (!user) return [];
+  const c = await client();
+  const { data, error } = await c.rpc("home_videos_band", { p_days: days, p_top: top, p_band: band || "" });
+  if (error) throw error;
+  return Array.isArray(data) ? data : [];
+}
 export async function homeVideos(days = 30, top = 10) {
   if (!user) return [];
   const c = await client();
