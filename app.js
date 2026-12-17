@@ -151,7 +151,7 @@ function paintSInfo(force) {
   // v293: 회원이 적은 값을 불러오고, 바코드 있는 책이면 여기서 바로 "적기"
   if (!sLex || sLex.isbn !== (x.isbn || "") || sLex.title !== x.title) {
     let lref = null; try { const i = usHit(x.isbn, x.title, x.authors); if (i >= 0 && US_LEX[i] && US_LEX[i] !== "NP") lref = Number(US_LEX[i]); } catch { /* 목록 없음 */ }
-    const c = sLex = { isbn: x.isbn || "", title: x.title, lex: lref, can: true, ref: lref != null };
+    const c = sLex = { isbn: x.isbn || "", title: x.title, au: Array.isArray(x.authors) ? x.authors[0] || "" : x.authors || "", lex: lref, can: true, ref: lref != null };
     if (c.isbn && !isKoTitle(x.title)) sync.bookLex(c.isbn).then((m) => { if (!m || sLex !== c || m.lex == null) return; Object.assign(c, { lex: m.lex, can: !!m.can, mine: !!m.mine, by: m.by || "", ref: false }); sInfoLater(); }).catch(() => {});
   }
   const lhas = sLex.lex != null;
@@ -1076,7 +1076,7 @@ function lexPaint(en, title, au) {
   if (!en) { lexCur = null; $("bpLexCred").hidden = true; return; }
   const xi = bpIsbn();
   let ref = null; try { const i = usHit(xi, title, au); if (i >= 0 && US_LEX[i] && US_LEX[i] !== "NP") ref = Number(US_LEX[i]); } catch { /* 목록 없음 */ }
-  lexCur = { isbn: xi, title, lex: ref, can: true, ref: ref != null };
+  lexCur = { isbn: xi, title, au: Array.isArray(au) ? au[0] || "" : au || "", lex: ref, can: true, ref: ref != null };
   lexShow();
   if (!xi) return;
   const want = xi;
@@ -1103,6 +1103,19 @@ $("lexGoX").addEventListener("click", () => $("lexGo").close());
 $("bpLexFind").addEventListener("click", (e) => { e.preventDefault(); lexGoOpen(); });
 document.addEventListener("click", (e) => { const a = e.target.closest?.("a[data-lexfind]"); if (a) { e.preventDefault(); lexGoOpen(a.dataset.t || undefined); } }, true);
 // 렉사일 저장 (책 페이지·스캔 책 정보 창 같이 씀). 저장되면 true
+// v500: 적은 렉사일을 바로 단계에 붙여요 — 이 책 바코드로(기기에 기억) + 제목·작가 성으로(book_lv 줄, 바코드 없는 잠수네 기록에도)
+function lexSpread(c, n) {
+  try { const m = lxSrvMap(); m.set(c.isbn, n); localStorage.setItem(LX_SRV_KEY, JSON.stringify(Object.fromEntries(m))); } catch { /* 기억 못 해도 괜찮아요 */ }
+  const k = arNorm(c.title), au = String(c.au || "").split(/[,;·]/)[0].trim().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/\s+/).filter((w) => /[a-z]/.test(w)).pop() || "";
+  const redraw = () => { try { renderDayInline(); } catch { /* 달력 아님 */ } try { lvMomRepaint(); } catch { /* 없음 */ } };
+  if (k.length >= 2) {
+    const line = `렉사일 ${n < 0 ? `BR${-n}` : n}L`;
+    const put = () => { const l = (LV[k] = LV[k] || []); const i = l.findIndex(([x]) => x === au); if (i < 0) l.unshift([au, line]); else if (!/렉사일/.test(l[i][1])) l[i] = [au, `${line} · ${l[i][1]}`]; redraw(); };
+    if (LV) put(); else lvLoad().then(put);
+    sync.lexLinePut(k, au, n).catch(() => {});
+  }
+  redraw();
+}
 async function lexSaveTo(c, raw) {
   if (!c?.isbn) { toast("바코드(ISBN)가 있는 책만 렉사일을 적을 수 있어요"); return false; }
   const n = lexNum(raw);
@@ -1112,6 +1125,7 @@ async function lexSaveTo(c, raw) {
   if (st !== "ok" && st !== "same") { toast("저장하지 못했어요"); return false; }
   Object.assign(c, { lex: n, can: true, mine: true, by: sync.myNick() || "", ref: false });
   toast(`렉사일 ${lexTxt(n)}로 저장했어요`);
+  lexSpread(c, n);
   if (bpNow?.isbn === c.isbn && c !== lexCur && lexCur?.isbn === c.isbn) { Object.assign(lexCur, { lex: n, can: true, mine: true, by: c.by, ref: false }); lexShow(); }
   return true;
 }
@@ -7847,7 +7861,7 @@ let rpArgs = null; // v497: 해마다 보기 — 아이 이름 옆 내리는 단
 async function rpOpen() {
   const kidBtns = kids.length < 2 ? "" : kids.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("");
   let yrs = []; try { yrs = (await import("./report.js")).reportYears(records); } catch { /* 없어도 리포트는 보여요 */ }
-  const yrSel = yrs.length ? `<select class="rp-ysel" id="rpYear" aria-label="볼 해 고르기"><option value="">최근 12달</option>${yrs.map(([y]) => `<option value="${y}">${y}년</option>`).join("")}</select>` : "";
+  const yrSel = yrs.length ? `<select class="rp-ysel" id="rpYear" aria-label="볼 해 고르기"><option value="">최근 12달</option>${yrs.map(([y]) => `<option value="${y}">${y}년</option>`).join("")}<option value="all">전체</option></select>` : "";
   $("rpKids").hidden = !kidBtns && !yrSel;
   $("rpKids").innerHTML = kidBtns + yrSel;
   const kn = kids.find((k) => k.id === activeKid)?.nick || "";
