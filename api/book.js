@@ -133,7 +133,7 @@ export default async function handler(req, res) {
   return res.status(200).json(book);
 }
 
-// v507: 우리 DB 책(잠수네에서 가져온 ISBN 없는 책 포함)에 알라딘 분류·출간일·ISBN 붙이기
+// v507: 우리 DB 책(잠수네에서 가져온 ISBN 없는 책 포함)에 분류·출간일·ISBN 붙이기 — 알라딘 OpenAPI는 2026-10-30에 끝나서 카카오·국립중앙도서관·구글 도서·Open Library로
 // Supabase 예약 작업이 몇 분마다 부르고, 열쇠 대신 DB에 있는 표(meta_tok) 값으로 확인 — 맞지 않으면 meta_next가 빈 목록을 줌
 const mnorm = (s) => String(s || "").toLowerCase().replace(/\[[^\]]*\]|\([^)]*\)/g, "").replace(/[^0-9a-z가-힣]/g, "");
 const mtitle = (s) => String(s || "").replace(/\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim();
@@ -142,37 +142,56 @@ function auHit(our, al) {
   return String(our || "").split(/[,;&/·]| and /i).map((x) => x.trim()).filter(Boolean)
     .some((x) => { const ws = x.toLowerCase().split(/\s+/).map(mnorm).filter((w) => w.length >= 2); return ws.length && ws.some((w) => w.length >= 3 && a.includes(w)) || (mnorm(x).length >= 2 && a.includes(mnorm(x))); });
 }
-async function alJson(u) {
-  const r = await fetch(u); if (!r.ok) throw new Error(`aladin ${r.status}`);
-  const t = (await r.text()).trim().replace(/;$/, "");
-  const j = JSON.parse(t); if (j.errorCode) throw new Error(`aladin e${j.errorCode}`);
-  return j.item || [];
+const pdate = (s) => { const t = String(s || "").replace(/[^0-9-]/g, ""); let m;
+  if ((m = t.match(/^(\d{4})-?(\d{2})-?(\d{2})/))) return `${m[1]}-${m[2]}-${m[3]}`;
+  if ((m = t.match(/^(\d{4})-?(\d{2})$/))) return `${m[1]}-${m[2]}-01`;
+  if ((m = t.match(/^(\d{4})$/))) return `${m[1]}-01-01`; return ""; };
+async function getJ(u, h) { const r = await fetch(u, { headers: h || {}, signal: AbortSignal.timeout(8000) }); if (r.status === 429) throw new Error("429"); if (!r.ok) throw new Error(`http ${r.status}`); return r.json(); }
+function scoreHit(nq, our, t, au) { const nt = mnorm(t); let sc = nt === nq ? 3 : (nq.length >= 4 && (nt.startsWith(nq) || nq.startsWith(nt)) ? 1 : 0); if (!sc) return 0; if (auHit(our, au)) sc += 2; if (/세트|set|box|전\s?\d+권/i.test(t)) sc -= 1; return sc; }
+// 한글책: 카카오(ISBN·출간일) → 국립중앙도서관(KDC·부가기호: 첫 자리 독자대상, 셋째 자리 내용분류)
+async function metaKo(b, kk, nk) {
+  let isbn = /^\d{13}$/.test(b.isbn || "") ? b.isbn : "", pub = "", cover = "", at = "", aa = "", sc = isbn ? 9 : 0;
+  if (!isbn && kk) {
+    const q = mtitle(b.title); const nq = mnorm(q); if (nq.length < 2) return { k: b.k, state: "none" };
+    const j = await getJ(`https://dapi.kakao.com/v3/search/book?target=title&size=10&query=${encodeURIComponent(q.slice(0, 80))}`, { Authorization: `KakaoAK ${kk}` });
+    for (const d of j.documents || []) { const s2 = scoreHit(nq, b.author, d.title, (d.authors || []).join(",")); const i13 = String(d.isbn || "").split(" ").find((x) => x.length === 13);
+      if (s2 > sc && i13) { sc = s2; isbn = i13; pub = pdate(String(d.datetime || "").slice(0, 10)); cover = https(d.thumbnail || ""); at = d.title; aa = (d.authors || []).join(", "); } }
+    if (!isbn) return { k: b.k, state: "none" };
+  }
+  let cat = "";
+  if (nk) {
+    try { const j = await getJ(`https://www.nl.go.kr/seoji/SearchApi.do?cert_key=${encodeURIComponent(nk)}&result_style=json&page_no=1&page_size=1&isbn=${isbn}`);
+      const d = j.docs?.[0]; if (d) { cat = `kdc:${String(d.KDC || "").trim()}|add:${String(d.EA_ADD_CODE || d.SET_ADD_CODE || "").trim()}|sub:${String(d.SUBJECT || "").trim()}`; if (!pub) pub = pdate(d.PUBLISH_PREDATE || d.REAL_PUBLISH_DATE); if (!at) at = d.TITLE || ""; }
+    } catch { /* 분류 없이 */ }
+  }
+  return { k: b.k, isbn, cat, pub, cover, at, aa, state: sc >= 5 ? "ok" : "unsure", sure: sc >= 5 };
 }
-const pick = (it) => ({ isbn: String(it.isbn13 || "").replace(/\D/g, ""), cat: it.categoryName || "", pub: String(it.pubDate || "").slice(0, 10), cover: https(it.cover || ""), at: it.title || "", aa: String(it.author || "").replace(/\s*\([^)]*\)/g, "").trim() });
-async function metaOne(b, key) {
-  const base = `https://www.aladin.co.kr/ttb/api/`;
-  if (/^\d{13}$/.test(b.isbn || "")) {
-    const it = (await alJson(`${base}ItemLookUp.aspx?ttbkey=${key}&itemIdType=ISBN13&ItemId=${b.isbn}&output=js&Version=20131101&Cover=MidBig`))[0];
-    if (it) return { k: b.k, ...pick(it), isbn: b.isbn, state: "ok", sure: true };
-  }
-  const q = mtitle(b.title); if (mnorm(q).length < 2) return { k: b.k, state: "none" };
-  const tgt = b.en ? "Foreign" : "Book";
-  const list = await alJson(`${base}ItemSearch.aspx?ttbkey=${key}&Query=${encodeURIComponent(q.slice(0, 80))}&QueryType=Title&SearchTarget=${tgt}&MaxResults=10&start=1&output=js&Version=20131101&Cover=MidBig`);
-  const nq = mnorm(q); let best = null, bs = 0;
-  for (const it of list) {
-    const nt = mnorm(it.title); const au = auHit(b.author, it.author);
-    let sc = nt === nq ? 3 : (nq.length >= 4 && (nt.startsWith(nq) || nq.startsWith(nt)) ? 1 : 0);
-    if (!sc) continue; if (au) sc += 2; if (/세트|set|box|전\s?\d+권|\d+권\s?세트/i.test(it.title)) sc -= 1;
-    if (sc > bs) { bs = sc; best = it; }
-  }
+// 영어책: Google Books(categories·publishedDate) → 안 되면 Open Library(subject·first_publish_year)
+async function metaEn(b) {
+  const q = mtitle(b.title); const nq = mnorm(q); const has = /^\d{13}$/.test(b.isbn || "");
+  if (!has && nq.length < 2) return { k: b.k, state: "none" };
+  const au0 = String(b.author || "").split(/[,;&]/)[0].trim();
+  try {
+    const gq = has ? `isbn:${b.isbn}` : `intitle:${q.slice(0, 70)}${au0 ? `+inauthor:${au0.split(/\s+/).pop()}` : ""}`;
+    const j = await getJ(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(gq)}&maxResults=8&printType=books`);
+    let best = null, bs = 0;
+    for (const it of j.items || []) { const v = it.volumeInfo || {}; const s2 = has ? 9 : scoreHit(nq, b.author, v.title, (v.authors || []).join(",")); if (s2 > bs && (v.categories || v.publishedDate)) { bs = s2; best = v; } if (has) break; }
+    if (best) return { k: b.k, isbn: has ? b.isbn : ((best.industryIdentifiers || []).find((x) => x.type === "ISBN_13")?.identifier || ""), cat: `g:${(best.categories || []).join(" / ")}`,
+      pub: pdate(best.publishedDate), cover: https(best.imageLinks?.thumbnail || ""), at: best.title || "", aa: (best.authors || []).join(", "), state: bs >= 5 ? "ok" : "unsure", sure: bs >= 5 };
+  } catch (e) { if (/429/.test(String(e.message))) { /* 구글 한도 → Open Library로 */ } }
+  const ol = await getJ(`https://openlibrary.org/search.json?${has ? `isbn=${b.isbn}` : `title=${encodeURIComponent(q.slice(0, 70))}${au0 ? `&author=${encodeURIComponent(au0)}` : ""}`}&limit=5&fields=title,author_name,subject,first_publish_year,isbn,cover_i`);
+  let best = null, bs = 0;
+  for (const d of ol.docs || []) { const s2 = has ? 9 : scoreHit(nq, b.author, d.title, (d.author_name || []).join(",")); if (s2 > bs) { bs = s2; best = d; } }
   if (!best) return { k: b.k, state: "none" };
-  return { k: b.k, ...pick(best), state: bs >= 5 ? "ok" : "unsure", sure: bs >= 5 };
+  return { k: b.k, isbn: has ? b.isbn : ((best.isbn || []).find((x) => /^97[89]\d{10}$/.test(x)) || ""), cat: `ol:${(best.subject || []).slice(0, 12).join(" / ")}`,
+    pub: best.first_publish_year ? `${best.first_publish_year}-01-01` : "", cover: best.cover_i ? `https://covers.openlibrary.org/b/id/${best.cover_i}-M.jpg` : "",
+    at: best.title || "", aa: (best.author_name || []).slice(0, 2).join(", "), state: bs >= 5 ? "ok" : "unsure", sure: bs >= 5 };
 }
 async function metaRun(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const tok = String(req.headers["x-meta-token"] || ""), url = (process.env.SUPABASE_URL || "").trim(), pk = (process.env.SUPABASE_PUBLISHABLE_KEY || "").trim();
-  const key = (process.env.ALADIN_TTB_KEY || "").trim();
-  if (!tok || !url || !pk || !key) return res.status(200).json({ error: "setup" });
+  const kk = (process.env.KAKAO_REST_KEY || "").trim(), nk = (process.env.NL_CERT_KEY || "").trim();
+  if (!tok || !url || !pk) return res.status(200).json({ error: "setup" });
   const rpc = (fn, body) => fetch(`${url}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: pk, Authorization: `Bearer ${pk}`, "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
   let list; try { list = await rpc("meta_next", { p_tok: tok, p_n: Math.min(Number(req.query.n) || 40, 60) }); } catch { return res.status(200).json({ error: "next" }); }
   if (!Array.isArray(list) || !list.length) return res.status(200).json({ done: 0 });
@@ -180,8 +199,8 @@ async function metaRun(req, res) {
   await Promise.all(Array.from({ length: 4 }, async () => {
     while (i < list.length && !quota) {
       const b = list[i++];
-      try { out.push(await metaOne(b, key)); }
-      catch (e) { if (/e(10|11|12|13)\b|429/.test(String(e.message))) quota = true; out.push({ k: b.k, state: "err" }); }
+      try { out.push(b.en ? await metaEn(b) : await metaKo(b, kk, nk)); }
+      catch (e) { if (/429/.test(String(e.message))) quota = true; out.push({ k: b.k, state: "err" }); }
     }
   }));
   let put = 0; try { put = await rpc("meta_put", { p_tok: tok, p_rows: out }); } catch { /* 다음에 */ }
