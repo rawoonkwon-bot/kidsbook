@@ -6312,6 +6312,7 @@ function paintVidRow() {
 }
 async function paintVids() {
   if (Date.now() - vidAt < 10 * 60e3 && vidTop.length) return;
+  vHidePull();
   let list; try { list = await sync.homeVideos(30, 10); } catch { list = null; }
   if (!list) return; vidAt = Date.now(); vidTop = list;
   for (const v of list) if (!v.cover) { const c = chCover(v.title); if (c) v.cover = c; } // v494: 그림 없는 영상은 유튜브 채널 대표 사진
@@ -6434,14 +6435,15 @@ async function paintH5d() {
   for (const [id, k, v] of [["h5dLang", "l", h5dLang], ["h5dDays", "d", String(h5dDays)], ["h5dBand", "b", h5dBand]]) [...$(id).children].forEach((b) => b.classList.toggle("on", b.dataset[k] === v));
   const key = h5dLang + h5dDays + h5dBand, box = $("h5dList");
   if (!h5dCache[key]) {
-    box.innerHTML = `<li class="h5d-none">불러오는 중…</li>`;
+    box.innerHTML = `<li class="muted">불러오는 중…</li>`;
     try { h5dCache[key] = (await sync.homeTopBand(h5dLang === "ko", h5dDays, h5dBand)).map((b) => ({ ...b, cover: olNoDefault(b.cover) })); }
-    catch { box.innerHTML = `<li class="h5d-none">불러오지 못했어요. 인터넷 연결을 확인해 주세요</li>`; return; }
+    catch { box.innerHTML = `<li class="muted">불러오지 못했어요. 인터넷 연결을 확인해 주세요</li>`; return; }
     if (key !== h5dLang + h5dDays + h5dBand) return;
   }
   const list = h5dCache[key];
-  box.innerHTML = list.length ? list.map((b, i) => `<li><button type="button" data-k="${i}"><span class="h5d-rk${i < 3 ? " top" : ""}">${i + 1}</span>${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="" loading="lazy">` : `<span class="h5d-nc"></span>`}<span class="h5d-tx"><b>${esc(b.title)}</b><small>${esc(auStr(b.authors))}</small></span><em>${b.n}집 ★5</em></button></li>`).join("")
-    : `<li class="h5d-none">아직 이 학년 별 다섯 개 책이 없어요. 기록이 쌓이면 채워져요</li>`;
+  // v503: 엄마책장 더 보기처럼 표지 격자 (휴대폰 4권 · 컴퓨터 8권), 표지 위 순위
+  box.innerHTML = list.length ? list.map((b, i) => `<li><button type="button" data-k="${i}" title="${esc(b.title)}"><span class="mg-cv">${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="" loading="lazy">` : `<em>${esc(b.title)}</em>`}<i class="mg-rk${i < 3 ? " top" : ""}">${i + 1}</i><span class="mg-st" aria-label="별점 5">${momsStars(5)}</span></span><b>${esc(b.title)}</b><small>${b.n}집</small></button></li>`).join("")
+    : `<li class="muted">아직 이 학년 별 다섯 개 책이 없어요. 기록이 쌓이면 채워져요</li>`;
 }
 $("h5More").addEventListener("click", () => { h5dLang = h5Lang; h5dBand = bandOf(gradeOf(kidNow() || {})); $("h5Dialog").showModal(); paintH5d(); });
 $("h5dBand").addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (!b || b.dataset.b === h5dBand) return; h5dBand = b.dataset.b; paintH5d(); });
@@ -6981,11 +6983,15 @@ function nbShelfPane(st, kl, kid) {
     + `<button type="button" class="kb-all" data-act="kid" data-k="${esc(kid)}">${all ? "접기 <span aria-hidden=\"true\">⌃</span>" : `${BK_B} 책장 전체 보기 <span aria-hidden="true">›</span>`}</button>`;
 }
 // v502: 남의 집 책장 — 그 집 아이 흘려듣기 (같은 영상은 한 칸, 최근 본 순서로 옆으로 넘기기 · 누르면 내 흘려듣기 기록 창)
+// v503: 뺄 영상(서버 video_hide) — 폰에 기억해 두고, 홈 영상 줄을 그릴 때 새로 받아요
+let vHide = (() => { try { return JSON.parse(localStorage.getItem("kbc-vhide") || "[]"); } catch { return []; } })();
+const vHid = (k) => vHide.some((h) => h && k.includes(h));
+function vHidePull() { sync.videoHide().then((l) => { vHide = l; try { localStorage.setItem("kbc-vhide", JSON.stringify(l)); } catch { /* 기억만 못 함 */ } }).catch(() => {}); }
 function nbListen(jn, all) {
   const m = new Map();
   for (const j of jn) {
     if (j.cat !== "listen" || !String(j.what || "").trim()) continue;
-    const k = String(j.what).toLowerCase().replace(/[^0-9a-z가-힣]/g, ""); if (k.length < 2) continue;
+    const k = String(j.what).toLowerCase().replace(/[^0-9a-z가-힣]/g, ""); if (k.length < 2 || vHid(k)) continue;
     const o = m.get(k) || { t: String(j.what).trim(), c: "", n: 0, d: "" };
     o.n++; if ((j.day || "") > o.d) { o.d = j.day || ""; o.t = String(j.what).trim(); } if (!o.c && j.cover) o.c = j.cover;
     m.set(k, o);
