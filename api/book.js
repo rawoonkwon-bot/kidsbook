@@ -81,6 +81,7 @@ async function fromNL(isbn, key) {
 }
 
 export default async function handler(req, res) {
+  if (req.query.meta) return metaRun(req, res); // v507: 책방 둘러보기용 분류·출간일 채우기 (서버 예약 작업이 부름)
   const isbn = String(req.query.isbn || "").replace(/[^0-9X]/gi, "");
   if (!/^(\d{9}[\dX]|\d{13})$/i.test(isbn)) return res.status(400).json({ error: "bad isbn" });
   const kakaoKey = (process.env.KAKAO_REST_KEY || "").trim();
@@ -130,4 +131,59 @@ export default async function handler(req, res) {
   } else delete book.series;
   res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
   return res.status(200).json(book);
+}
+
+// v507: 우리 DB 책(잠수네에서 가져온 ISBN 없는 책 포함)에 알라딘 분류·출간일·ISBN 붙이기
+// Supabase 예약 작업이 몇 분마다 부르고, 열쇠 대신 DB에 있는 표(meta_tok) 값으로 확인 — 맞지 않으면 meta_next가 빈 목록을 줌
+const mnorm = (s) => String(s || "").toLowerCase().replace(/\[[^\]]*\]|\([^)]*\)/g, "").replace(/[^0-9a-z가-힣]/g, "");
+const mtitle = (s) => String(s || "").replace(/\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim();
+function auHit(our, al) {
+  const a = mnorm(al); if (!a) return false;
+  return String(our || "").split(/[,;&/·]| and /i).map((x) => x.trim()).filter(Boolean)
+    .some((x) => { const ws = x.toLowerCase().split(/\s+/).map(mnorm).filter((w) => w.length >= 2); return ws.length && ws.some((w) => w.length >= 3 && a.includes(w)) || (mnorm(x).length >= 2 && a.includes(mnorm(x))); });
+}
+async function alJson(u) {
+  const r = await fetch(u); if (!r.ok) throw new Error(`aladin ${r.status}`);
+  const t = (await r.text()).trim().replace(/;$/, "");
+  const j = JSON.parse(t); if (j.errorCode) throw new Error(`aladin e${j.errorCode}`);
+  return j.item || [];
+}
+const pick = (it) => ({ isbn: String(it.isbn13 || "").replace(/\D/g, ""), cat: it.categoryName || "", pub: String(it.pubDate || "").slice(0, 10), cover: https(it.cover || ""), at: it.title || "", aa: String(it.author || "").replace(/\s*\([^)]*\)/g, "").trim() });
+async function metaOne(b, key) {
+  const base = `https://www.aladin.co.kr/ttb/api/`;
+  if (/^\d{13}$/.test(b.isbn || "")) {
+    const it = (await alJson(`${base}ItemLookUp.aspx?ttbkey=${key}&itemIdType=ISBN13&ItemId=${b.isbn}&output=js&Version=20131101&Cover=MidBig`))[0];
+    if (it) return { k: b.k, ...pick(it), isbn: b.isbn, state: "ok", sure: true };
+  }
+  const q = mtitle(b.title); if (mnorm(q).length < 2) return { k: b.k, state: "none" };
+  const tgt = b.en ? "Foreign" : "Book";
+  const list = await alJson(`${base}ItemSearch.aspx?ttbkey=${key}&Query=${encodeURIComponent(q.slice(0, 80))}&QueryType=Title&SearchTarget=${tgt}&MaxResults=10&start=1&output=js&Version=20131101&Cover=MidBig`);
+  const nq = mnorm(q); let best = null, bs = 0;
+  for (const it of list) {
+    const nt = mnorm(it.title); const au = auHit(b.author, it.author);
+    let sc = nt === nq ? 3 : (nq.length >= 4 && (nt.startsWith(nq) || nq.startsWith(nt)) ? 1 : 0);
+    if (!sc) continue; if (au) sc += 2; if (/세트|set|box|전\s?\d+권|\d+권\s?세트/i.test(it.title)) sc -= 1;
+    if (sc > bs) { bs = sc; best = it; }
+  }
+  if (!best) return { k: b.k, state: "none" };
+  return { k: b.k, ...pick(best), state: bs >= 5 ? "ok" : "unsure", sure: bs >= 5 };
+}
+async function metaRun(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  const tok = String(req.headers["x-meta-token"] || ""), url = (process.env.SUPABASE_URL || "").trim(), pk = (process.env.SUPABASE_PUBLISHABLE_KEY || "").trim();
+  const key = (process.env.ALADIN_TTB_KEY || "").trim();
+  if (!tok || !url || !pk || !key) return res.status(200).json({ error: "setup" });
+  const rpc = (fn, body) => fetch(`${url}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: pk, Authorization: `Bearer ${pk}`, "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
+  let list; try { list = await rpc("meta_next", { p_tok: tok, p_n: Math.min(Number(req.query.n) || 40, 60) }); } catch { return res.status(200).json({ error: "next" }); }
+  if (!Array.isArray(list) || !list.length) return res.status(200).json({ done: 0 });
+  const out = []; let i = 0, quota = false;
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (i < list.length && !quota) {
+      const b = list[i++];
+      try { out.push(await metaOne(b, key)); }
+      catch (e) { if (/e(10|11|12|13)\b|429/.test(String(e.message))) quota = true; out.push({ k: b.k, state: "err" }); }
+    }
+  }));
+  let put = 0; try { put = await rpc("meta_put", { p_tok: tok, p_rows: out }); } catch { /* 다음에 */ }
+  return res.status(200).json({ done: put, ok: out.filter((x) => x.state === "ok").length, unsure: out.filter((x) => x.state === "unsure").length, none: out.filter((x) => x.state === "none").length, err: out.filter((x) => x.state === "err").length, quota });
 }
