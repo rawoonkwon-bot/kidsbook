@@ -276,6 +276,7 @@ const mineNow = (x) => !activeKid || !x.kid || x.kid === activeKid;
 //  바꾸면 지금 채우는 판부터 새 칸 수, 이미 다 채운 판·졸업장·과수원은 그대로
 const stampPlanOf = (k, sh) => { const p = k?.stampPlan?.[sh === "en" ? "en" : "ko"]; return Array.isArray(p) && p.length ? p : [[0, STAMPS_PER_BOARD]]; };
 function stampBoards(n, plan) {
+  n = Number.isFinite(n) ? Math.max(0, n) : 0; // v508: 숫자가 아니면 판을 끝없이 만들던 것 막기
   const sizeAt = (st) => { let z = STAMPS_PER_BOARD; for (const [f, v] of plan) if (f <= st && v >= 10 && v <= 1000) z = Math.round(v); return z; };
   const done = []; let st = 0;
   for (;;) { const z = sizeAt(st); if (st + z > n) return { done, cur: { start: st, size: z, on: n - st } }; done.push({ start: st, size: z }); st += z; }
@@ -2267,7 +2268,7 @@ function openStamp(newId, sh) {
   // 아이가 둘 이상이면 스탬프판 위에서 아이를 바꿔 볼 수 있어요
   $("stampKids").hidden = kids.length < 2;
   // 아이마다 카드 한 장: 지금 키우는 과일 친구 + 한글책·영어책 스탬프 (누르면 그 아이 스탬프판이 아래에)
-  const kidList = (kid, sh) => allRecords.filter((r) => (!r.kid || r.kid === kid) && !isFo(r) && shelfOf(r) === sh && !stampJam(r)) // v502: 위 아이 카드도 잠수네 기록 빼고.flatMap((r) => r.finishes || []).length;
+  const kidList = (kid, sh) => allRecords.filter((r) => (!r.kid || r.kid === kid) && !isFo(r) && shelfOf(r) === sh && !stampJam(r)).flatMap((r) => r.finishes || []).length; // v502: 위 아이 카드도 잠수네 기록 빼고 · v508: 이 주석이 .flatMap 앞에 있어 배열이 넘어가 스탬프판이 멈추던 것 고침
   $("stampKids").innerHTML = kids.length < 2 ? "" : kids.map((k) => { const ck = fruitOf(kidList(k.id, "ko"), stampPlanOf(k, "ko")).cur, ce = fruitOf(kidList(k.id, "en"), stampPlanOf(k, "en")).cur, c = stampSh === "en" ? ce : ck;
     return `<button type="button" class="sk-card${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${fruitSvg(c.kind.k, c.stage, c.lap, "sk-fr")}<span class="sk-t"><b>${esc(k.nick)}</b><small>한글책 <em>${ck.on}</em>/${ck.per}</small><small>영어책 <em>${ce.on}</em>/${ce.per}</small></span></button>`; }).join("");
   const list = stampList(stampSh);
