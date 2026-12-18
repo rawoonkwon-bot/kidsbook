@@ -5361,3 +5361,89 @@ div.lb-cv { display: block; overflow: hidden; background: #E9E2D2; font-size: 0;
 dialog.vp:not([open]) { display: none; }
 /* v510: 닫힌 「누구 책으로 담을까요」 창도 숨기기 — class="sheet"인 dialog는 모두 */
 dialog.sheet:not([open]) { display: none; }
+
+/* v511: 기록 창 줄이기 — 한 화면에 「기록하기」까지 · 단추·칸 작게 */
+#recordPage .page-in { gap: 8px; }
+#recordPage .field { gap: 4px; font-size: 13px; }
+#recordPage .field > span { font-size: 13px; }
+#recordPage .seg { gap: 6px; }
+#recordPage .seg button { padding: 7px 4px; font-size: 14px; border-radius: 10px; }
+#recordPage .seg button .ico { width: 15px; height: 15px; vertical-align: -2px; margin-right: 3px; }
+#recordPage .date-chips { gap: 6px; }
+#recordPage .date-chips button { padding: 6px 13px; font-size: 14px; }
+#recordPage .date-say { font-size: 12px; }
+#recordPage .pages-pair.three { gap: 6px; }
+#recordPage .pages-pair.three input { font-size: 16px; padding: 8px 4px; }
+#recordPage .pages-pair span, #recordPage .pages-pair .tilde { font-size: 17px; }
+#recordPage .st-cards { gap: 6px; }
+#recordPage .st-cards button { padding: 8px 4px; border-radius: 12px; }
+#recordPage .st-cards button .ico { display: none; }
+#recordPage .st-cards b { font-size: 13.5px; }
+#recordPage .stars.half { gap: 4px; }
+#recordPage .stars.half button, #recordPage .stars.half .sf svg { width: 30px; height: 30px; }
+#recordPage .min-row { gap: 6px; }
+#recordPage .min-row input { width: 64px; font-size: 16px; padding: 7px 4px; }
+#recordPage .min-row span { font-size: 14px; }
+#recordPage .t-add { margin-top: 2px; }
+#recordPage #rMemo { height: 40px; min-height: 0; }
+#recordPage #rMemo:focus { height: 84px; }
+#recordPage .rm-hint { font-size: 11px; }
+#recordPage .r-save2 { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 5; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); }
+/* v511: 읽은 기록 날짜 알약 */
+#vSessions.vs-chips { flex-direction: row; flex-wrap: wrap; gap: 6px; max-height: none; }
+#vSessions.vs-chips li:not(.round-h):not(.vs-more) { display: inline-flex; align-items: center; gap: 3px; flex-wrap: nowrap; padding: 5px 11px; border: 0; border-radius: 999px; background: var(--card); box-shadow: var(--raise-s); font-size: 13px; color: var(--ink); cursor: pointer; }
+#vSessions.vs-chips li .vs-m { font-style: normal; font-size: 11px; color: var(--forest); }
+#vSessions.vs-chips li.vs-t:not(.vs-more) { background: var(--soft); box-shadow: none; color: var(--muted); cursor: default; }
+#vSessions.vs-chips li.vs-t .ico { width: 13px; height: 13px; }
+#vSessions.vs-chips li[hidden] { display: none; }
+#vSessions.vs-chips .vs-more { order: 99; }
+#vSessions.vs-chips .vs-more button { padding: 4px 6px; font-size: 12.5px; }
+#recordPage #arRow { display: none !important; } /* v511: 기록 창에서는 AR·렉사일 칸 뺌 (책 정보 창에서 적어요) */
+/* v511: 더 깔끔하게 — 이름은 왼쪽 짧게, 칸은 오른쪽 한 줄 */
+#recordPage .field { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; column-gap: 10px; row-gap: 4px; }
+#recordPage .field > :first-child { grid-column: 1; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+#recordPage .field > :not(:first-child) { grid-column: 2; }
+#recordPage .field > .pages-share { grid-column: 1 / -1; font-size: 12px; padding: 6px 10px; margin: 0; }
+#recordPage .field > .so-far { grid-column: 2; justify-self: start; font-size: 12.5px; font-weight: 700; padding: 3px 10px; margin: 0; border-radius: 999px; } /* v511: 「2번째 듣기 시작」은 쪽 이름 옆에 */
+#recordPage .date-say { display: none; }
+#recordPage #timeOpt, #recordPage #timeIco { display: none; }
+#recordPage .pages-pair.three input { padding: 7px 4px; }
+#recordPage .t-add { margin-top: 0; }
+#recordPage .rm-hint { display: none; }
+#recordPage .rm-ph { margin-top: 0; }
+#recordPage .rm-add { width: 44px; height: 40px; font-size: 11px; }
+#recordPage .rm-add .ico, #recordPage .rm-add svg { width: 15px; height: 15px; }
+#recordPage .rm-th { width: 44px; height: 40px; }
+#recordPage .r-info p { line-height: 1.4; }
+#recordPage #rEs { align-self: flex-end; margin-left: auto; width: auto; padding: 4px 12px; font-size: 12.5px; background: transparent; color: var(--forest); border: 1px solid var(--line); box-shadow: none; }
+/* v511: 쪽·시간 칸 더 작게 */
+#recordPage .pages-pair.three { grid-template-columns: 60px auto 84px auto 60px; justify-content: start; gap: 6px; }
+#recordPage .pages-pair.three input { font-size: 15px; padding: 5px 2px; border-radius: 10px; }
+#recordPage .pages-pair span, #recordPage .pages-pair .tilde { font-size: 15px; }
+#recordPage .min-row input { width: 52px; font-size: 15px; padding: 5px 2px; border-radius: 10px; }
+#recordPage .min-row span { font-size: 13px; }
+/* v511: 쪽 줄 B — 「1쪽부터 [몇]쪽까지 · 전체 321」 · 시간 단추는 옆 한 줄 */
+#recordPage .pages-pair.pp-b { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+#recordPage .pp-b > .tilde, #recordPage .pp-b > span:not([class]):not([id]) { display: none; }
+#recordPage .pp-b input { width: 62px; flex: none; }
+#recordPage .pp-b input[hidden], #recordPage .pp-b [hidden] { display: none; }
+#recordPage .pp-b .pp-unit { font-size: 14px; color: var(--ink); }
+#recordPage .pp-txt { border: 0; background: none; padding: 4px 2px; font: inherit; font-size: 14px; color: var(--ink); text-decoration: underline dotted #BFB6A2; text-underline-offset: 4px; cursor: pointer; }
+#recordPage .min-row { flex-wrap: nowrap; }
+#recordPage .min-row .t-add { margin: 0 0 0 4px; gap: 3px; flex-wrap: nowrap; }
+#recordPage .min-row .t-add button { padding: 2px 6px; font-size: 11px; }
+/* v511: 바나나 노랑 — 고른 책장·날짜·기록하기는 노랑, 책 상태는 흰 단추에 고르면 연노랑 */
+#recordPage .seg button, #recordPage .date-chips button, #recordPage .st-cards button { box-shadow: none; border: 1px solid #E5DECF; background: #fff; color: var(--ink); }
+#recordPage .seg button[aria-checked="true"], #recordPage .date-chips button.on { background: #FFD23F; border-color: #FFD23F; color: #3B2F0B; }
+#recordPage .seg button[aria-checked="true"] .ico { color: #3B2F0B; }
+#recordPage .st-cards button[aria-pressed="true"], #recordPage .st-cards button.home[aria-pressed="true"] { background: #FFF3C4; border-color: #F2D36B; color: #6B5200; }
+#recordPage .r-save2 { background: #FFD23F; color: #3B2F0B; }
+#recordPage .so-far { background: #FFF3C4; color: #6B5200; }
+#recordPage .min-row span { white-space: nowrap; }
+/* v511: 메모 줄에 사진 기호만 (같은 줄 오른쪽) */
+#recordPage #rmWrap { grid-template-columns: 40px minmax(0, 1fr) auto; }
+#recordPage #rmWrap > #rMemo { grid-column: 2; }
+#recordPage #rmWrap > .rm-ph { grid-column: 3; grid-row: 1; flex-wrap: nowrap; gap: 4px; }
+#recordPage #rmWrap .rm-add { width: 40px; height: 40px; font-size: 0; gap: 0; padding: 0; border-radius: 10px; }
+#recordPage #rmWrap .rm-add .ico, #recordPage #rmWrap .rm-add svg { width: 18px; height: 18px; }
+#recordPage #rmWrap .rm-th { width: 40px; height: 40px; }
