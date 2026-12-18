@@ -5457,3 +5457,89 @@ dialog.sheet:not([open]) { display: none; }
 .tb-q:first-of-type { border-top: 0; }
 .tb-q span { flex: 1; min-width: 0; }
 .tb-q small { display: block; color: var(--muted, #8A8070); font-size: 12px; }
+
+/* v515: 관리자 책 등록 — AR · 렉사일 칸 */
+.reg-lv { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.reg-lv label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.reg-lv label span { flex: none; color: var(--muted, #8A8070); font-weight: 700; }
+.reg-lv input { min-width: 0; width: 100%; box-sizing: border-box; border: 1px solid #E5DECF; border-radius: 12px; padding: 9px 10px; font: inherit; font-size: 15px; background: #FBF9F4; }
+
+/* v515: PC에서 인기책 더 보기 · 친구들이 보는 영상 더 보기 넓게 */
+@media (min-width: 1000px) {
+  #h5Dialog .page-in, #vidsDialog .page-in { max-width: 1140px; }
+  #h5Dialog .momg { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+}
+@media (min-width: 1300px) {
+  #h5Dialog .page-in, #vidsDialog .page-in { max-width: 1280px; }
+  #h5Dialog .momg { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+}
+@media (min-width: 1000px) {
+  #vidsDialog .h5-row { grid-auto-columns: 108px; gap: 14px; } /* v515: 넓어진 만큼 카드는 그대로, 한 줄에 더 많이 */
+}
+
+/* v515: PC 홈 세 칸(별 다섯 개 인기책 · 친구들이 보는 영상 · 엄마책장) 모양 통일 — 옆으로 밀지 않고 8칸 격자, 나머지는 「더 보기」 */
+@media (min-width: 900px) {
+  main .h5-card .vid-row, main .h5-card .mom-row { grid-template-columns: repeat(8, minmax(0, 1fr)); grid-auto-flow: row; grid-auto-columns: auto; overflow: visible; scroll-snap-type: none; padding-bottom: 10px; }
+  main .h5-card .vid-row > li:nth-child(n+9), main .h5-card .mom-row > li:nth-child(n+9) { display: none; }
+}
+
+/* v515: 팀방 보드 오른쪽 칸이 출석부 표 때문에 화면 밖으로 밀리던 것 */
+.tb-main, .tb-side { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.tb-box { min-width: 0; }
+.tb-absmv { font: inherit; font-size: 12.5px; padding: 2px 4px; border: 1px solid #E5DECF; border-radius: 8px; background: #fff; } /* v515 */
+/* v515: 출석부 — 「1월」 글씨를 숫자 위 따로 두어 숫자 줄이 가지런하게 · 휴대폰은 칸을 조금 넓히고 옆으로 밀어 보기(이름 칸은 고정) */
+.tb-att thead th { position: relative; padding-top: 12px; vertical-align: bottom; }
+.tb-att thead th small { position: absolute; top: 1px; left: 0; right: 0; text-align: center; white-space: nowrap; }
+@media (max-width: 600px) {
+  .tb-att { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .tb-att table { width: max-content; min-width: 100%; table-layout: auto; }
+  .tb-att thead th:not(:first-child):not(:last-child), .tb-att tbody td:not(:last-child) { min-width: 19px; width: 19px; font-size: 10px; }
+  .tb-att thead th:first-child, .tb-att tbody th { position: sticky; left: 0; z-index: 1; background: var(--card, #FBF9F4); }
+  .tb-att thead th:first-child { z-index: 2; }
+}
+@media (max-width: 600px) {
+  .tb-att thead th:last-child, .tb-att tbody td:last-child { position: sticky; right: 0; z-index: 1; background: var(--card, #FBF9F4); box-shadow: -1px 0 0 #E0D8C8; }
+}
+/* v515: 출석부는 두 칸 아래 넓게 — PC에서는 날짜 칸을 고르게 한 줄에 */
+.tb-full { grid-column: 1 / -1; min-width: 0; }
+@media (min-width: 601px) {
+  .tb-full .tb-att table { width: 100%; table-layout: fixed; }
+  .tb-full .tb-att thead th:first-child, .tb-full .tb-att tbody th { width: 150px; text-align: left; }
+  .tb-full .tb-att thead th:last-child, .tb-full .tb-att tbody td:last-child { width: 44px; }
+}
+
+/* v515: 출석부 점 줄 */
+.ad-list { display: grid; gap: 4px; margin-top: 8px; }
+.ad-row { display: grid; grid-template-columns: 74px minmax(0, 1fr) 34px; align-items: center; gap: 6px; font-size: 12px; }
+.ad-nk { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.ad-row.lead .ad-nk { color: #2F5D3A; }
+.ad-dots { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; }
+.ad { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #E0D8C8; cursor: pointer; flex: none; }
+.ad.g { background: #639922; } .ad.r { background: #E24B4A; } .ad.y { background: #EF9F27; }
+.ad.gp { margin-left: 4px; }
+.ad.td { box-shadow: 0 0 0 1.5px #FBF9F4, 0 0 0 3px #2F5D3A; }
+.ad-n { text-align: center; font-size: 12px; }
+.ad-row.out { background: #FCEBEB; border-radius: 8px; } .ad-row.out .ad-n { color: #A32D2D; }
+.ad-key { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin: 8px 0 2px; font-size: 11.5px; color: var(--muted, #8A8070); }
+.ad-key .ad { cursor: default; margin-right: -6px; }
+.tb-attpg { max-width: 1240px; }
+@media (max-width: 600px) { .ad { width: 7px; height: 7px; } .ad-row { grid-template-columns: 64px minmax(0, 1fr) 30px; } }
+@media (min-width: 601px) { #tbAttBody .tb-att table { width: 100%; table-layout: fixed; } #tbAttBody .tb-att thead th:first-child, #tbAttBody .tb-att tbody th { width: 150px; text-align: left; } #tbAttBody .tb-att thead th:last-child, #tbAttBody .tb-att tbody td:last-child { width: 44px; } }
+.ad-dots { flex-wrap: nowrap; overflow: hidden; }
+.ad.td { box-shadow: none; outline: 1.5px solid #2F5D3A; outline-offset: 1px; }
+@media (max-width: 600px) { .ad { width: 6px; height: 6px; } .ad.gp { margin-left: 3px; } .ad-dots { gap: 2px; } }
+.ad-dots { padding: 3px 2px; }
+
+/* 글감 모아보기: 표지 작게 (휴대폰 4칸, PC 7칸) */
+#topicsPage .tp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 8px; }
+#topicsPage .tp-item span:not(.tp-cover) { font-size: 12px; }
+#topicsPage .tp-cover { border-radius: 6px; }
+@media (min-width: 700px) { #topicsPage .tp-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 16px 12px; } }
+@media (min-width: 1000px) { #topicsPage .page-in { max-width: 1140px; } #topicsPage .tp-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); } }
+@media (min-width: 1300px) { #topicsPage .page-in { max-width: 1280px; } #topicsPage .tp-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); } }
+
+/* PC: 넓은 화면(1140px)에서는 책 스캔·연산 동그라미도 오른쪽 끝에 맞춤 */
+@media (min-width: 900px) {
+  body:has(main > .tab:is([data-tab="home"], [data-tab="shelf"], [data-tab="port"], [data-tab="board"], [data-tab="stats"], [data-tab="blog"]):not([hidden])) .fab { right: max(16px, calc(50vw - 554px)); }
+  body:has(main > .tab:is([data-tab="home"], [data-tab="shelf"], [data-tab="port"], [data-tab="board"], [data-tab="stats"], [data-tab="blog"]):not([hidden])) .ws-fab { right: calc(max(16px, calc(50vw - 554px)) + 24px); }
+}

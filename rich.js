@@ -403,5 +403,6 @@ export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => 
   function refresh() { for (const f of figs()) f.querySelector("img").src = f._p.url || ""; }
   set("");
   const insertBook = (b) => insertParts([{ book: b }]);
-  return { set, get, insert, insertParts, insertBook, photos, folios, books, refresh, style, fit: () => {}, clear: () => set(""), focus: () => root.focus() };
+  const insertText = (t) => { root.focus(); restore(); document.execCommand("insertText", false, t); changed(); }; // v515: 유튜브 주소 넣기
+  return { set, get, insert, insertParts, insertBook, insertText, photos, folios, books, refresh, style, fit: () => {}, clear: () => set(""), focus: () => root.focus() };
 }

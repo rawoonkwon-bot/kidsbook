@@ -1015,6 +1015,7 @@ export const cornerLeave = (k, kid) => rpc("corner_leave", { p_corner: k, p_kid_
 export const teamBoard = (k) => rpc("team_board", { p_corner: k });
 export const teamOrder = (k, users) => rpc("team_order", { p_corner: k, p_users: users });
 export const teamGateSet = (k, g) => rpc("team_gate_set", { p_corner: k, p_gate: g }); // v514: 대문글 돌아가며 / 팀장 혼자
+export const teamAbsentMove = (k, u, from, to) => rpc("team_absent_move", { p_corner: k, p_user: u, p_from: from, p_to: to }); // v515: 팀장·관리자 예약결석 날짜 바꾸기
 export const teamQuitAsk = (k, kid, msg) => rpc("team_quit_ask", { p_corner: k, p_kid_id: kid, p_msg: msg }); // v514: 그만두기 쪽지
 export const teamQuitCancel = (id) => rpc("team_quit_cancel", { p_id: id });
 export const teamQuitDecide = (id, ok) => rpc("team_quit_decide", { p_id: id, p_ok: ok });

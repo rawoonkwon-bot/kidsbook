@@ -99,15 +99,15 @@
       </div>
       <div id="h5Wrap" hidden>
         <div class="pop-head"><h3 class="sec-title">요즘 별 다섯 개 인기책</h3><span class="h5-tabs" id="h5Tabs" role="tablist"><button type="button" data-l="ko" role="tab" aria-label="한글책">한책</button><button type="button" data-l="en" role="tab" aria-label="영어책">영책</button></span></div>
-        <div class="sec-card h5-card"><ul class="h5-row" id="h5Row"></ul><button type="button" class="sec-foot" id="h5More">순위 더 보기 <span aria-hidden="true">→</span></button></div>
+        <div class="sec-card h5-card"><ul class="h5-row" id="h5Row"></ul><button type="button" class="sec-foot" id="h5More">더 보기 <span aria-hidden="true">→</span></button></div>
       </div>
       <div id="vidWrap" hidden><!-- v483: 친구들이 보는 영상 (공개한 집 흘려듣기 · 최근 한 달 · 두 집 이상) -->
         <div class="pop-head"><h3 class="sec-title">친구들이 보는 영상 <small class="h5-sub">최근 한 달 흘려듣기</small></h3></div>
-        <div class="sec-card h5-card"><ul class="h5-row vid-row" id="vidRow"></ul><button type="button" class="sec-foot" id="vidMore">영상 더 보기 <span aria-hidden="true">→</span></button></div>
+        <div class="sec-card h5-card"><ul class="h5-row vid-row" id="vidRow"></ul><button type="button" class="sec-foot" id="vidMore">더 보기 <span aria-hidden="true">→</span></button></div>
       </div>
       <div id="momWrap" hidden>
         <div class="pop-head"><h3 class="sec-title">엄마책장 <small class="h5-sub">엄마들이 읽은 책</small></h3></div>
-        <div class="sec-card h5-card"><ul class="h5-row mom-row" id="momRow"></ul><button type="button" class="sec-foot" id="momMore">엄마책장 더 보기 <span aria-hidden="true">→</span></button></div>
+        <div class="sec-card h5-card"><ul class="h5-row mom-row" id="momRow"></ul><button type="button" class="sec-foot" id="momMore">더 보기 <span aria-hidden="true">→</span></button></div>
       </div>
 
       <div class="fb-card" id="fbCard" hidden>
@@ -1259,6 +1259,7 @@
   </dialog>
 
   <!-- v502: 친구들이 보는 영상 더 보기 — 학년별 -->
+  <dialog id="tbAttDlg" class="page"><div class="page-in tb-attpg"><div class="page-top"><button type="button" class="x-btn" id="tbAttClose" aria-label="닫기">✕</button></div><h2 class="page-title">출석부 <small>전체 표</small></h2><div id="tbAttBody"></div></div></dialog>
   <dialog id="vidPage" class="sheet vp">
     <form method="dialog" class="vp-in">
       <div class="vp-top"><span>친구들이 보는 영상</span><button type="button" class="x-btn" id="vpClose" aria-label="닫기">✕</button></div>
@@ -1601,7 +1602,7 @@
       <input id="peTitle" class="title-input" maxlength="100" placeholder="제목" />
       <button type="button" class="pe-tfo" id="peTeamFo" hidden>📚 포트폴리오 붙이기 <small>아이와 기간만 고르면 그날 기록이 모두 붙어요</small></button>
       <div class="rt-box">
-        <div class="rt-bar"><button type="button" class="rt-ic" id="pePhotoAdd" aria-label="사진 넣기" title="사진 넣기"><span data-ico="camera"></span></button><button type="button" class="rt-ic" id="peBookAdd" aria-label="책 넣기" title="책 넣기"><span data-ico="book"></span></button><button type="button" class="rt-ic" id="peFileAdd" aria-label="파일 붙이기" title="파일 붙이기"><span data-ico="paperclip"></span></button><small id="pePhotoCount">0/10</small>
+        <div class="rt-bar"><button type="button" class="rt-ic" id="pePhotoAdd" aria-label="사진 넣기" title="사진 넣기"><span data-ico="camera"></span></button><button type="button" class="rt-ic" id="peBookAdd" aria-label="책 넣기" title="책 넣기"><span data-ico="book"></span></button><button type="button" class="rt-ic" id="peFileAdd" aria-label="파일 붙이기" title="파일 붙이기"><span data-ico="paperclip"></span></button><button type="button" class="rt-ic" id="peYtAdd" aria-label="유튜브 영상 넣기" title="유튜브 영상 넣기"><span data-ico="brand-youtube"></span></button><small id="pePhotoCount">0/10</small>
           <div class="rt-fmt" id="peFmt"><span class="rt-sz" role="group" aria-label="글씨 크기"><button type="button" data-s="1" aria-label="작은 글씨">가</button><button type="button" data-s="2" aria-label="보통 글씨">가</button><button type="button" data-s="3" aria-label="큰 글씨">가</button></span><span class="rt-cl" role="group" aria-label="글씨 색"><button type="button" data-c="0" class="fc-0" aria-label="기본 색"></button><button type="button" data-c="1" class="fc-1" aria-label="주황"></button><button type="button" data-c="2" class="fc-2" aria-label="초록"></button><button type="button" data-c="3" class="fc-3" aria-label="파랑"></button><button type="button" data-c="4" class="fc-4" aria-label="금색"></button></span><span class="rt-ud"><button type="button" data-u="1" aria-label="밑줄 긋기 · 빼기" title="밑줄">가</button></span></div></div>
         <div class="rt" id="peRich"></div>
         <input type="file" id="pePhotoFile" accept="image/*" multiple hidden />
@@ -1744,6 +1745,7 @@
             <button type="button" class="be-tl" id="beTopicBtn"><span data-ico="book"></span><b>글감</b></button>
             <button type="button" class="be-tl" id="beFmtBtn" aria-expanded="false"><span data-ico="typography"></span><b>꾸미기</b></button>
             <button type="button" class="be-tl" id="beFileAdd"><span data-ico="paperclip"></span><b>파일</b></button>
+            <button type="button" class="be-tl" id="beYtAdd"><span data-ico="brand-youtube"></span><b>유튜브</b></button>
             <button type="button" class="be-tl" id="beFolioBtn"><span data-ico="folder"></span><b>포트폴리오</b></button>
             <button type="button" class="be-tl sv" id="beDraft"><span data-ico="device-floppy"></span><b>임시저장</b><small id="beDraftNote"></small></button>
           </div>
@@ -2027,6 +2029,7 @@
           <input id="regTitle" class="sub-input" placeholder="책 제목" maxlength="200" autocomplete="off" />
           <input id="regAuthor" class="sub-input" placeholder="작가" maxlength="200" autocomplete="off" />
           <label class="reg-pages"><span>전체</span><input id="regPages" type="number" inputmode="numeric" min="1" max="4999" placeholder="?" /><span>쪽</span></label>
+          <div class="reg-lv"><label><span>AR</span><input id="regAr" inputmode="decimal" maxlength="5" placeholder="예: 3.2" autocomplete="off" /></label><label><span>렉사일</span><input id="regLex" maxlength="7" placeholder="예: 560L" autocomplete="off" /></label></div>
         </div>
       </div>
       <p class="muted reg-note" id="regNote"></p>

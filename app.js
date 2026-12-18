@@ -5781,7 +5781,7 @@ const cnLong = (c) => (c === "gb" ? "📮 글방쪽지" : c === "news" ? "📰 �
 const cnColor = (c) => (/^#[0-9a-f]{6}$/i.test(sync.cornerInfo(c)?.color || "") ? sync.cornerInfo(c).color : "#7A5A2F");
 const CN_OP = { news: "01ed4f19-726d-42d3-8da8-e77c4e2aecfd", gb: "058f5676-2f24-4eb4-9f31-c3686d3688d8" }; // 코너 의견 글
 const cnIc = (c) => (c === "gb" ? "✏️" : c === "news" ? "📰" : icHtml(sync.cornerInfo(c)?.icon));
-const cBadge = (uid) => sync.cornerOf(uid).filter((c) => sync.cornerInfo(c)?.icon !== "heart").map((c) => `<i class="cn-badge" style="font-style:normal;font-size:11px;font-weight:700;color:#fff;background:${cnColor(c)};border-radius:6px;padding:0 5px;margin-left:4px;white-space:nowrap;vertical-align:1px" title="${esc(cnLong(c))} 코너장" aria-label="${esc(cnLong(c))} 코너장">${cnIc(c)}</i>`).join(""); // v397: 별명이 안 잘리게 기호만
+const cBadge = (uid, only = "") => !only ? "" : sync.cornerOf(uid).filter((c) => c === only && sync.cornerInfo(c)?.icon !== "heart").map((c) => `<i class="cn-badge" style="font-style:normal;font-size:11px;font-weight:700;color:#fff;background:${cnColor(c)};border-radius:6px;padding:0 5px;margin-left:4px;white-space:nowrap;vertical-align:1px" title="${esc(cnLong(c))} 코너장" aria-label="${esc(cnLong(c))} 코너장">${cnIc(c)}</i>`).join(""); // v397: 별명이 안 잘리게 기호만
 const cnMine = (p) => { const c = p?.topic?.corner || p?.topic?.corner_op; return !!c && sync.myCorners().includes(c); };
 let wCornerPre = "";
 let board = "free", boardLoaded = "", postNow = null;
@@ -5837,7 +5837,7 @@ function paintBoard() {
         ${bThumb(p, "pr-th")}<span class="pr-tx">
         <b>${bPin(p)}${esc(p.title)}</b>
         <span class="pr-pv">${esc(plainText(p.body || "").replace(/\s+/g, " ").slice(0, 90))}</span>
-        <small><span class="who">${avatar(p.nick, p.face, "av xs")}${esc(p.nick)}${cBadge(p.user_id)}</span><span>${ago(p.created_at)}</span>${p.views ? `<span>${ico("eye")} ${p.views}</span>` : ""}${p.nComments ? `<span>${ico("message")} ${p.nComments}</span>` : ""}${p.nLikes ? `<span>${ico("heart")} ${p.nLikes}</span>` : ""}</small></span>
+        <small><span class="who">${avatar(p.nick, p.face, "av xs")}${esc(p.nick)}${cBadge(p.user_id, p.topic?.corner || p.topic?.corner_op || "")}</span><span>${ago(p.created_at)}</span>${p.views ? `<span>${ico("eye")} ${p.views}</span>` : ""}${p.nComments ? `<span>${ico("message")} ${p.nComments}</span>` : ""}${p.nLikes ? `<span>${ico("heart")} ${p.nLikes}</span>` : ""}</small></span>
       </button></li>`).join("");
   }
   if (bView === "photo" || (bView === "card" && WIDE.matches)) { // 사진: 글의 첫 번째 사진 (없으면 책 표지)
@@ -5906,7 +5906,7 @@ async function openPost(id) {
 }
 function paintMeta() {
   const p = postNow;
-  $("pMeta").innerHTML = `<button type="button" class="nick-link" data-u="${esc(p.user_id)}">${avatar(p.nick, p.face, "av xs")}${esc(p.nick)}</button>${cBadge(p.user_id)} · ${Date.parse(p.created_at) > Date.now() ? nwSchTag(p).replace(/<[^>]+>/g, "") : ago(p.created_at)}${p.updated_at && Date.parse(p.updated_at) - Date.parse(p.created_at) > 60000 ? " · 고침" : ""} · 조회 ${p.views || 0}`;
+  $("pMeta").innerHTML = `<button type="button" class="nick-link" data-u="${esc(p.user_id)}">${avatar(p.nick, p.face, "av xs")}${esc(p.nick)}</button>${cBadge(p.user_id, p.topic?.corner || p.topic?.corner_op || "")} · ${Date.parse(p.created_at) > Date.now() ? nwSchTag(p).replace(/<[^>]+>/g, "") : ago(p.created_at)}${p.updated_at && Date.parse(p.updated_at) - Date.parse(p.created_at) > 60000 ? " · 고침" : ""} · 조회 ${p.views || 0}`;
 }
 function paintPost() {
   const p = postNow, mine = p.user_id === sync.myId(), adm = sync.amAdmin();
@@ -5943,7 +5943,7 @@ const edMark = (c) => (c.edited_at ? `<small class="ed-mark" data-em="${esc(c.id
 function cmtTree(list, canDel, canReport = true, tb = "comments") {
   const ids = new Set(list.map((c) => c.id));
   const top = list.filter((c) => !c.parent_id || !ids.has(c.parent_id));
-  const row = (c, root) => `<li${root !== c.id ? ` class="re"` : ""}><div>${root !== c.id ? `<span class="re-mark">↳</span>` : ""}<button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button>${(tb === "blog_comments" ? "" : cBadge(c.user_id))}<small>${ago(c.created_at)}</small>${edMark(c)}${c.is_secret ? `<i class="sec-tag" title="비밀 댓글">🔒</i>` : ""}
+  const row = (c, root) => `<li${root !== c.id ? ` class="re"` : ""}><div>${root !== c.id ? `<span class="re-mark">↳</span>` : ""}<button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button>${(tb === "blog_comments" ? "" : cBadge(c.user_id, postNow?.topic?.corner || postNow?.topic?.corner_op || ""))}<small>${ago(c.created_at)}</small>${edMark(c)}${c.is_secret ? `<i class="sec-tag" title="비밀 댓글">🔒</i>` : ""}
       ${sync.myId() && !AUTH.offline ? `<button type="button" class="nh ch" data-ch="${esc(c.id)}" data-tb="${tb}" data-n="0" data-m="0" aria-label="댓글 좋아요">${HEART_()}</button>` : ""}${sync.myId() ? `<button type="button" class="re-btn" data-r="${root}" data-n="${esc(c.nick)}">답글</button>` : ""}${edBtn(c, tb, 1000)}${canDel(c) ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : canReport && sync.myId() ? `<button type="button" class="rp-btn" data-rp="${c.id}">신고</button>` : ""}</div>${c.is_secret && c.body == null ? `<p class="sec-hid">🔒 비밀 댓글이에요</p>` : `<p data-bd="${esc(c.id)}">${linkHtml(esc(c.body))}</p>`}</li>`;
   return top.map((c) => row(c, c.id) + list.filter((r) => r.parent_id === c.id).map((r) => row(r, c.id)).join("")).join("")
     || `<li class="muted">첫 댓글을 남겨 보세요</li>`;
@@ -6174,6 +6174,16 @@ $("peFmt").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.u) pRich.style("u", fmtUnder($("peRich")) ? "0" : "1"); else if (b.dataset.s) pRich.style("s", b.dataset.s); else pRich.style("c", b.dataset.c);
 });
+// v515: 글에 유튜브 영상 넣기 — 주소를 붙여 넣으면 글을 올렸을 때 영상 카드로 보여요 (한 글에 3개까지)
+const YT_ID_RE = /(?:youtube\.com\/(?:watch\?(?:[^\s]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/;
+function ytAddTo(rich) {
+  const u = prompt("유튜브 영상 주소를 붙여 넣어 주세요\n(유튜브 앱 → 공유 → 링크 복사)", ""); if (u === null) return;
+  const m = YT_ID_RE.exec(String(u).trim()); if (!m) { toast("유튜브 영상 주소가 아니에요"); return; }
+  rich.insertText(`\nhttps://youtu.be/${m[1]}\n`); toast("넣었어요 · 글을 올리면 영상 카드로 보여요");
+}
+for (const id of ["peYtAdd", "beYtAdd"]) for (const ev of ["mousedown", "pointerdown"]) $(id).addEventListener(ev, (e) => e.preventDefault());
+$("peYtAdd").addEventListener("click", () => ytAddTo(pRich));
+$("beYtAdd").addEventListener("click", () => ytAddTo(bRich));
 $("peBookAdd").addEventListener("click", () => {
   if (pRich.books().length >= MAX_POST_BOOKS) { toast(`책은 ${MAX_POST_BOOKS}권까지 넣을 수 있어요`); return; }
   openTopicPick("book");
@@ -6561,6 +6571,7 @@ async function openVidPage(v) {
   }
 }
 $("vpClose").addEventListener("click", () => $("vidPage").close());
+$("tbAttClose").addEventListener("click", () => $("tbAttDlg").close());
 $("vpRec").addEventListener("click", () => { const v = vpCur; if (!v) return; $("vidPage").close(); for (const id of ["vidsDialog", "topicsPage", "postView", "blogView", "momPage"]) if ($(id)?.open) $(id).close(); vpRecord(v); });
 // v502: 친구들이 보는 영상 더 보기 — 학년마다 한 줄씩 옆으로 넘기기 (우리 아이 학년이 맨 위)
 const VBANDS = [["pre", "유아"], ["e12", "초1~2"], ["e34", "초3~4"], ["e56", "초5~6"], ["mid", "중등"], ["", "전체"]];
@@ -8917,6 +8928,7 @@ function alText(a) {
   if (a.src === "cnew") return `<span>${a.body ? `<b>${esc(a.body)}</b>에 ` : "참여한 코너에 "}새 글이 올라왔어요</span>`; // v402: body = 코너 이름
   if (a.src === "fb") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 고칠 곳을 알려줬어요</span>`; // v414: 관리자만
   if (a.src === "ca") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 팀방을 신청했어요 · ${esc(a.title || "")}</span>`; // v421: 관리자만
+  if (a.src === "tj") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 <b>${esc(a.title || "팀방")}</b>에 참가 신청했어요 · ${esc(a.body || "")}</span>`; // v515: 팀장에게
   if (a.src === "tq") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 <b>${esc(a.title || "팀방")}</b> 그만두기 쪽지를 보냈어요 · ${esc(a.body || "")}</span>`; // v514
   if (a.src === "tqd") { const [kn, st] = String(a.body || "").split("|"); return `<span><b>${esc(a.title || "팀방")}</b> 팀장이 ${esc(kn)} 그만두기를 ${st === "ok" ? "받아 줬어요" : "「다음에」라고 했어요"}</span>`; }
   if (a.src === "tg8") return `<span>내일(${esc(a.body || "")}) <b>${esc(a.title || "팀방")}</b> 대문글 차례예요. 밤 10시까지 열어 주세요</span>`; // v423
@@ -9013,7 +9025,7 @@ $("alList").addEventListener("click", async (e) => {
   else if (src === "join" || src === "nick") openMom(ref);
   else if (src === "fb") { openAdmin(); setTimeout(() => $("admFbH")?.scrollIntoView({ block: "start" }), 600); } // v414
   else if (src === "ca") { openAdmin(); setTimeout(() => $("admCaH")?.scrollIntoView({ block: "start" }), 600); } // v421
-  else if (["tg8", "tg10", "tstart1", "tstart0", "tsched", "tq", "tqd"].includes(src)) openCorner(ref); // v423: 팀방으로
+  else if (["tg8", "tg10", "tstart1", "tstart0", "tsched", "tq", "tqd", "tj"].includes(src)) openCorner(ref); // v423: 팀방으로
   else if (src === "tgate" || src === "tnote") openPost(ref);
   else if (src === "nwread") { // v374: 그 호의 같이 읽기(식탁 이야기)로
     openCorner("news").then((ok) => {
@@ -9782,7 +9794,7 @@ async function paintRc() {
     const list = await sync.recComments(r.owner, r.recId);
     if (rcNow !== r) return;
     const me = sync.myId();
-    $("rcList").innerHTML = list.map((c) => `<li><div><button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button>${cBadge(c.user_id)}<small>${ago(c.created_at)}</small>${edMark(c)}${edBtn(c, "rec_comments", 300)}${c.user_id === me || r.owner === me || sync.amAdmin() ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : ""}</div><p data-bd="${esc(c.id)}">${linkHtml(esc(c.body))}</p></li>`).join("")
+    $("rcList").innerHTML = list.map((c) => `<li><div><button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button><small>${ago(c.created_at)}</small>${edMark(c)}${edBtn(c, "rec_comments", 300)}${c.user_id === me || r.owner === me || sync.amAdmin() ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : ""}</div><p data-bd="${esc(c.id)}">${linkHtml(esc(c.body))}</p></li>`).join("")
       || `<li class="muted">첫 댓글을 남겨 보세요</li>`;
     const v = rxState.get(r.recId); if (v) { v.c = list.length; const el = document.querySelector(`#diRx [data-rx="${CSS.escape(r.recId)}"]`); if (el) paintRx(el.querySelector(".rx-like"), el.querySelector(".rx-cmt"), v.n, v.mine, v.c, r.owner === sync.myId()); }
   } catch { $("rcList").innerHTML = `<li class="muted">댓글을 불러오지 못했어요. 이 집이 책장을 나만 보기로 바꿨을 수 있어요</li>`; }
@@ -10090,10 +10102,10 @@ function tbPaint() {
   let R = `${early ? `<p class="muted tb-early">팀원에게는 ${tmMd(open0)}부터 보여요 (팀장·관리자만 지금 보여요)</p>` : ""}`
     + (warn.length ? `<div class="tb-warn"><p>⚠ 대문글 차례인데 예약결석한 분이 있어요 · 날짜를 눌러 다른 분과 바꿔 주세요</p>${warn.map((x) => `<button type="button" data-tbsw="${x.day}">${tmMd(x.day)} <b>${esc(x.nick || "?")}</b> ›</button>`).join("")}</div>` : "")
     + (solo ? `<details class="tb-box" open><summary>대문글 <small>팀장 혼자 · ${B.days_mode === "daily" ? "매일" : "평일만"}</small></summary><p class="tb-solo">팀장 <b>${esc(days[0]?.nick || tm.info?.lead_nick || "")}</b>님이 날마다 대문글을 열어요. 팀원은 진행글만 써요.</p>${B.head ? `<button type="button" class="link-btn tb-gmode" data-tbg="rot">돌아가며 쓰기로 바꾸기</button>` : ""}` : "")
-    + (solo ? "" : `<details class="tb-box" open><summary>대문글 순서 <small>${B.days_mode === "daily" ? "매일" : "평일만"}</small></summary>`
+    + (solo ? "" : `<details class="tb-box"${tm.calOpen ? " open" : ""} data-tbfold="cal"><summary>대문글 순서 <small>${B.days_mode === "daily" ? "매일" : "평일만"}</small></summary>`
     + (B.head ? `<p class="tb-swh">${sw ? swA ? `<b>${tmMd(swA.day)} ${esc(swA.nick || "?")}</b>님과 바꿀 분을 아래에서 골라 주세요` : "바꿀 날짜를 눌러 주세요" : "팀장은 순서를 맞바꿀 수 있어요"} <button type="button" class="link-btn" data-tbsw="${sw ? "off" : "on"}">${sw ? "그만 바꾸기" : "순서 바꾸기"}</button></p>` : "")
     + `<div class="tb-cal w${wk}"><div class="tb-wh">${TB_DOW.slice(1).concat(TB_DOW[0]).slice(0, wk).map((x) => `<span>${x}</span>`).join("")}</div>${weeks.map((w) => `<div class="tb-wk">${w.c.map(cell).join("")}</div>`).join("")}</div>`)
-    + (!solo && B.head ? `<button type="button" class="link-btn tb-gmode" data-tbg="head">팀장 혼자 쓰기로 바꾸기</button>` : "");
+    + (!solo && B.head ? `<button type="button" class="link-btn tb-gmode" data-tbg="head">팀장 혼자 쓰기로 바꾸기</button>` : ""); let W = ""; // v515: 출석부는 PC에서 두 칸 아래 넓게
   if (swA && !solo) { // 맞바꿀 사람 고르기: 그 사람의 (오늘 이후) 첫 차례 날짜와 맞바꿔요
     const nx = (u) => days.find((x) => x.u === u && x.day >= t);
     R += `<div class="tb-swl">${users.filter((m) => !m.out && m.u !== swA.u).map((m) => { const n = nx(m.u); return `<button type="button" data-tbswu="${m.u}"><b>${esc(m.nick || "?")}</b><small>${n ? tmMd(n.day) : "차례 없음"}</small></button>`; }).join("")}</div>`;
@@ -10102,18 +10114,29 @@ function tbPaint() {
   // 출석부 — v472: 기간 전체를 한 판에 (지난 날 O · X, 예약결석 예, 앞으로는 빈칸, 오늘 노랑)
   { const mo = (x) => +x.day.slice(5, 7), dn = (x) => +x.day.slice(8), leadNick = tm.info?.lead_nick || "";
     const head = days.map((x, k) => `<th class="${x.day === t ? "td" : ""}${k && mo(x) !== mo(days[k - 1]) ? " mb" : ""}">${k === 0 || mo(x) !== mo(days[k - 1]) ? `<small>${mo(x)}월</small>` : ""}${dn(x)}</th>`).join("");
-    R += `<details class="tb-box"${days[0].day <= t || matchMedia("(min-width: 900px)").matches ? " open" : ""}><summary>출석부 <small>결석 3번이면 탈락</small></summary><div class="tb-att"><table><thead><tr><th></th>${head}<th>결석</th></tr></thead><tbody>${users.map((m) => { let miss = 0;
+    tm.attFull = `<div class="tb-att"><table><thead><tr><th></th>${head}<th>결석</th></tr></thead><tbody>${users.map((m) => { let miss = 0;
       const cells = days.map((x, k) => { const kk = `${m.u}|${x.day}`, cl = `${x.day === t ? " td" : ""}${k && mo(x) !== mo(days[k - 1]) ? " mb" : ""}`;
         if (did.has(kk)) return `<td class="ok${cl}">O</td>`; if (abs.has(kk)) return `<td class="rs${cl}">예</td>`; if (x.day < t) { miss++; return `<td class="no${cl}">X</td>`; } return `<td class="${cl.trim()}"></td>`; }).join("");
       const isLead = !!leadNick && m.nick === leadNick; // v472: 팀장 줄은 이름이 길어도 「팀장」 한 마디로
-      return `<tr class="${m.out ? "out" : ""}${isLead ? " lead" : ""}"><th title="${esc(m.nick || "?")}"><span class="nk">${isLead ? "팀장" : esc(m.nick || "?")}</span><small>${esc(kidsOf(m.u))}</small></th>${cells}<td class="${miss >= 3 ? "no" : ""}">${m.out ? "탈락" : miss}</td></tr>`; }).join("")}</tbody></table></div></details>`; }
+      return `<tr class="${m.out ? "out" : ""}${isLead ? " lead" : ""}"><th title="${esc(m.nick || "?")}"><span class="nk">${isLead ? "팀장" : esc(m.nick || "?")}</span><small>${esc(kidsOf(m.u))}</small></th>${cells}<td class="${miss >= 3 ? "no" : ""}">${m.out ? "탈락" : miss}</td></tr>`; }).join("")}</tbody></table></div>`;
+    // v515: 출석부 — 사람마다 점 한 줄 (점 하나 = 하루, 주마다 살짝 띄움) · 전체 표는 따로
+    const wk = (d) => { const z = new Date(d + "T00:00:00"); z.setDate(z.getDate() - ((z.getDay() + 6) % 7)); return localDay(z); };
+    const rows = users.map((m) => { let miss = 0;
+      const dots = days.map((x, k) => { const kk = `${m.u}|${x.day}`, gap = k && wk(x.day) !== wk(days[k - 1].day) ? " gp" : "", td = x.day === t ? " td" : "";
+        let c = "e", lb = "아직";
+        if (did.has(kk)) { c = "g"; lb = "출석"; } else if (abs.has(kk)) { c = "y"; lb = "예약결석"; } else if (x.day < t) { c = "r"; lb = "결석"; miss++; }
+        return `<i class="ad ${c}${gap}${td}" title="${tmMd(x.day)} ${lb}" data-tbad="${tmMd(x.day)} ${lb}"></i>`; }).join("");
+      const isLead = !!leadNick && m.nick === leadNick, gone = m.out || miss >= 3;
+      return `<div class="ad-row${gone ? " out" : ""}${isLead ? " lead" : ""}"><span class="ad-nk" title="${esc(m.nick || "?")}">${isLead ? "팀장" : esc(m.nick || "?")}</span><span class="ad-dots">${dots}</span><b class="ad-n">${gone ? "탈락" : miss}</b></div>`; }).join("");
+    R += `<details class="tb-box"${tm.attOpen ? " open" : ""} data-tbfold="att"><summary>출석부 <small>결석 3번이면 탈락</small></summary><div class="ad-list">${rows}</div><p class="ad-key"><i class="ad g"></i>출석 <i class="ad r"></i>결석 <i class="ad y"></i>예약결석 <i class="ad e"></i>아직</p><button type="button" class="link-btn" data-tbattfull>전체 표 보기 →</button></details>`; }
   // 예약결석
   if (amIn || B.head) {
-    const fut = days.filter((x) => x.day >= t), myAbs = (B.abs || []).filter((a) => a.u === me);
+    const fut = days.filter((x) => x.day >= t || B.head), myAbs = (B.abs || []).filter((a) => a.u === me); // v515: 팀장·관리자는 지난 날도
+    const dayOpts = (sel) => days.map((x) => `<option value="${x.day}"${x.day === sel ? " selected" : ""}>${tmMd(x.day)} (${tbDow(x.day)})</option>`).join("");
     R += `<details class="tb-box"><summary>예약결석 <small>${amIn ? `내 예약결석 ${myAbs.length}/3` : "팀장"}</small></summary><div class="tb-abs">`
       + (B.head ? `<select id="tbAbsWho">${users.filter((m) => !m.out).map((m) => `<option value="${m.u}"${m.u === me ? " selected" : ""}>${esc(m.nick || "?")}</option>`).join("")}</select>` : "")
       + `<select id="tbAbsDay">${fut.map((x) => `<option value="${x.day}">${tmMd(x.day)} (${tbDow(x.day)})</option>`).join("")}</select><button type="button" class="link-btn" data-tbabs="on">걸기</button>`
-      + `${(B.abs || []).filter((a) => a.u === me || B.head).sort((a, b) => a.day.localeCompare(b.day)).map((a) => `<div class="tb-ab"><span>${esc(users.find((m) => m.u === a.u)?.nick || "?")} · ${tmMd(a.day)}</span>${a.day >= t || B.head ? `<button type="button" class="link-btn" data-tbabsoff="${a.day}" data-u="${a.u}">풀기</button>` : ""}</div>`).join("")}</div></details>`;
+      + `${(B.abs || []).filter((a) => a.u === me || B.head).sort((a, b) => a.day.localeCompare(b.day)).map((a) => `<div class="tb-ab"><span>${esc(users.find((m) => m.u === a.u)?.nick || "?")} · ${B.head ? `<select class="tb-absmv" data-from="${a.day}" data-u="${a.u}" aria-label="날짜 바꾸기">${dayOpts(a.day)}</select>` : tmMd(a.day)}</span>${a.day >= t || B.head ? `<button type="button" class="link-btn" data-tbabsoff="${a.day}" data-u="${a.u}">${B.head ? "지우기" : "풀기"}</button>` : ""}</div>`).join("")}</div></details>`;
   }
   // v514: 그만두기 — 시작한 뒤에는 팀장에게 쪽지로 · 팀장이 받아 주면 그 아이는 「그만둠」
   { const qs = B.quits || [], askQ = qs.filter((q) => q.st === "ask"), mineQ = qs.filter((q) => q.u === me);
@@ -10125,9 +10148,20 @@ function tbPaint() {
           : `<div class="tb-ab"><span>${esc(m.kid || "")}${dn ? " · 팀장이 「다음에」라고 했어요" : ""}</span><button type="button" class="link-btn" data-tbq="${esc(m.kid || "")}">그만두고 싶어요</button></div>`; }).join("")}</div></details>`;
     }
   }
-  $("cnTeamBoard").innerHTML = `<div class="tb-main">${N}${L}</div><div class="tb-side">${R}</div>`;
+  $("cnTeamBoard").innerHTML = `<div class="tb-main">${N}${L}</div><div class="tb-side">${R}</div>${W ? `<div class="tb-full">${W}</div>` : ""}`;
 }
+$("cnTeamBoard").addEventListener("change", async (e) => { // v515: 팀장·관리자 예약결석 날짜 바꾸기
+  const sl = e.target.closest(".tb-absmv"); if (!sl) return; const from = sl.dataset.from, to = sl.value; if (!to || to === from) return;
+  if (!confirm(`${tmMd(from)} 예약결석을 ${tmMd(to)}로 옮길까요?`)) { sl.value = from; return; }
+  sl.disabled = true;
+  try { await sync.teamAbsentMove(tm.k, sl.dataset.u, from, to); toast(`${tmMd(to)}로 옮겼어요`); }
+  catch (err) { toast(String(err?.message || err).includes("dup") ? "그날은 이미 예약결석이에요" : "옮기지 못했어요"); }
+  tbLoad(tm.k);
+});
+$("cnTeamBoard").addEventListener("toggle", (e) => { const f = e.target?.dataset?.tbfold; if (f === "cal") tm.calOpen = e.target.open; else if (f === "att") tm.attOpen = e.target.open; }, true); // v515: 접고 편 것 기억 (다시 그려도)
 $("cnTeamBoard").addEventListener("click", async (e) => {
+  const ad = e.target.closest("[data-tbad]"); if (ad) { toast(ad.dataset.tbad); return; } // v515: 점 누르면 날짜
+  if (e.target.closest("[data-tbattfull]")) { $("tbAttBody").innerHTML = tm.attFull || ""; $("tbAttDlg").showModal(); return; }
   const B = tm.board; if (!B) return;
   const go = e.target.closest("[data-tbgo]"); if (go) { const x = B.days[+go.dataset.tbgo]; if (x) { tm.sel = x.day; tbPaint(); } return; }
   const sv = e.target.closest("[data-tbsw]"); // v472: 팀장 순서 맞바꾸기
@@ -10164,7 +10198,7 @@ $("cnTeamBoard").addEventListener("click", async (e) => {
   if (ab || off) {
     const day = off ? off.dataset.tbabsoff : $("tbAbsDay")?.value, who = off ? off.dataset.u : $("tbAbsWho")?.value || null;
     if (!day) return;
-    try { const n = await sync.teamAbsent(tm.k, day, !off, who && who !== AUTH.user?.id ? who : null); toast(off ? "예약결석을 풀었어요" : `${tmMd(day)} 예약결석을 걸었어요 (${n}/3)`); }
+    try { const n = await sync.teamAbsent(tm.k, day, !off, who && who !== AUTH.user?.id ? who : null); toast(off ? (tm.board?.head ? "예약결석을 지웠어요" : "예약결석을 풀었어요") : `${tmMd(day)} 예약결석을 걸었어요 (${n}/3)`); }
     catch (err) { const m = String(err?.message || err); toast(m.includes("max") ? "예약결석은 3번까지예요" : m.includes("past") ? "지난 날은 팀장님만 고칠 수 있어요" : "처리하지 못했어요"); }
     tbLoad(tm.k);
   }
@@ -11098,7 +11132,10 @@ async function openReg(isbn) {
   regIsbn = isbn;
   $("regCount").textContent = regCount ? `오늘 ${regCount}권 등록` : "";
   $("regIsbn").textContent = `ISBN ${isbn}`;
-  $("regTitle").value = ""; $("regAuthor").value = ""; $("regPages").value = "";
+  $("regTitle").value = ""; $("regAuthor").value = ""; $("regPages").value = ""; $("regAr").value = ""; $("regLex").value = ""; regLv0 = { ar: null, lex: null }; // v515: AR·렉사일도
+  Promise.all([sync.bookAr(isbn).catch(() => null), sync.bookLex(isbn).catch(() => null)]).then(([ar, lx]) => { if (regIsbn !== isbn) return; const lex = typeof lx === "object" && lx ? lx.lex ?? lx.v ?? null : lx;
+    regLv0 = { ar, lex: Number.isFinite(Number(lex)) && lex !== null ? Number(lex) : null };
+    if (ar != null && !$("regAr").value) $("regAr").value = ar; if (regLv0.lex != null && !$("regLex").value) $("regLex").value = lexTxt(regLv0.lex); });
   $("regNote").textContent = "책 정보를 찾는 중…";
   setImg($("regCover"), "");
   $("regDialog").showModal();
@@ -11116,16 +11153,24 @@ async function openReg(isbn) {
 }
 $("regStop").addEventListener("click", () => { $("regDialog").close("stop"); regMode = false; if (regCount) toast(`${regCount}권을 등록했어요`); });
 $("regSkip").addEventListener("click", () => { $("regDialog").close("skip"); openScanner(); });
+let regLv0 = { ar: null, lex: null };
 $("regNext").addEventListener("click", async () => {
   const title = $("regTitle").value.trim(), pages = parseInt($("regPages").value, 10) || null;
   if (!title) { toast("제목을 적어 주세요"); $("regTitle").focus(); return; }
   if (pages && !(pages > 0 && pages < 5000)) { toast("쪽수를 다시 확인해 주세요"); return; }
+  const arRaw = $("regAr").value.trim().replace(",", "."), lexRaw = $("regLex").value.trim();
+  const ar = arRaw ? Math.round(Number(arRaw) * 10) / 10 : null, lex = lexRaw ? lexNum(lexRaw) : null;
+  if (arRaw && !(ar > 0 && ar < 15)) { toast("AR은 0.1 ~ 14.9 사이 숫자로 적어 주세요"); $("regAr").focus(); return; }
+  if (lexRaw && lex == null) { toast("렉사일은 숫자로 적어 주세요 (예: 560, BR100)"); $("regLex").focus(); return; }
   const b = { isbn: regIsbn, title, authors: $("regAuthor").value.trim(), publisher: "", cover: $("regCover").getAttribute("src") || "", pages };
+  const extra = [];
   try {
     await sync.shareBook(b);
     if (pages) await sync.sharePages(b);
+    if (ar != null && ar !== regLv0.ar) { const st = await sync.setBookAr(regIsbn, ar); if (st === "ok") extra.push(`AR ${ar}`); }
+    if (lex != null && lex !== regLv0.lex) { const st = await sync.setBookLex(regIsbn, lex); if (st === "ok") { extra.push(`렉사일 ${lexTxt(lex)}`); lexSpread({ isbn: regIsbn, title, au: b.authors }, lex); } }
   } catch { toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요"); return; }
-  regCount++; toast(`등록했어요 · ${title}`);
+  regCount++; toast(`등록했어요 · ${title}${extra.length ? ` · ${extra.join(" · ")}` : ""}`);
   $("regDialog").close("next"); openScanner();
 });
 $("regDialog").addEventListener("cancel", () => { regMode = false; });
