@@ -599,6 +599,18 @@ export async function bookEst(kind, keys) { // kind "ko" → "초중" 같은 글
     return v;
   } catch { return null; }
 }
+// v521: 영어 시리즈(ORT 단계 등) 같은 책들의 AR 범위 — en_series_ar (매일 새로 맞춤)
+const esMem = new Map();
+export async function enSeriesAr(keys) {
+  keys = [...new Set((keys || []).filter((k) => k && k.length >= 4))]; if (!keys.length) return null;
+  const mk = keys.join("|"); if (esMem.has(mk)) return esMem.get(mk);
+  try {
+    const c = await client(), { data, error } = await withTimeout(c.from("en_series_ar").select("k,series,lo,hi").in("k", keys), 4000);
+    if (error) return null;
+    let v = null; for (const k of keys) { const r = (data || []).find((x) => x.k === k); if (r) { v = { lo: Number(r.lo), hi: Number(r.hi), series: r.series }; break; } }
+    esMem.set(mk, v); return v;
+  } catch { return null; }
+}
 // v469: 단계별 기록 — 여러 책의 추정 단계를 한 번에 (200개씩 나눠 물어봐요). en → J 단계 숫자, ko → 유아~고등
 export async function bookEstMany(kind, keys) { // v483: 60개씩(한글 주소가 길어 200개면 잘림), 실패한 묶음은 out.done에 안 넣어 다음에 다시 물어봐요
   const out = new Map(); out.done = new Set(); keys = [...new Set((keys || []).filter((k) => k && k.length >= 2))];

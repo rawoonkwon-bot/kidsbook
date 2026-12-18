@@ -107,7 +107,7 @@ function infoRowsHtml(x, ar, extra = []) {
   const lv = (parts.find((p) => /수준$/.test(p)) || "").replace(/\s*수준$/, ""), tp = parts.filter((p) => p && !/수준$/.test(p));
   const lx = en ? lvLine(title, authors) : "";
   if (!(en && ar.has) && (lv || lx)) rows.push(["수준", [lv, lx].filter(Boolean).map(esc).join(" · ")]); // 영어책은 AR이 있으면 수준 줄은 빼요
-  else if (!en && !lv) { const k = koEst(title, ar.again); if (k) rows.push(["수준", `<b class="bi-lvest">${esc(k)}</b><small class="bi-ref">추정</small>`]); } // v444: 한글책 수준 추정(잠수네 JK 단계)
+  else if (!en && !lv) { const k = koEst(title, ar.again, x.series); if (k) rows.push(["수준", `<b class="bi-lvest">${esc(k)}</b><small class="bi-ref">추정</small>`]); } // v444: 한글책 수준 추정(잠수네 JK 단계)
   const bf = en ? bftLine(title, authors).split(" · ") : [];
   if (bf[0]) rows.push(["분야", esc(bf[0])]);
   if (bf[1]) rows.push(["연령", esc(bf[1])]);
@@ -124,6 +124,11 @@ function infoRowsHtml(x, ar, extra = []) {
 const EST = new Map(); let JAM_EST = null, jamEstAsk = false;
 function enEst(title, again) {
   if (!JAM_EST) { if (!jamEstAsk) { jamEstAsk = true; sync.jamArEst().then((v) => { JAM_EST = v; jamEstAsk = false; if (Object.keys(v).length) again?.(); }); } return null; }
+  { // v521: 같은 시리즈(ORT 7단계 등) 책들의 AR 범위가 있으면 그것 먼저 (잠수네 J 범위보다 좁아요)
+    const keys = [arNormLast(title), arNorm(title), arNormFull(title)].filter((k) => k && k.length >= 4), mk = "es:" + keys.join("|");
+    if (keys.length && !EST.has(mk)) { EST.set(mk, undefined); sync.enSeriesAr(keys).then((v) => { EST.set(mk, v); if (v) again?.(); }); }
+    const v = EST.get(mk); if (v) return v.lo === v.hi ? `${v.lo}쯤` : `${v.lo}~${v.hi}쯤`;
+  }
   const m = String(title || "").match(JAM_PRE);
   let jk = m && /^j$/i.test(m[1]) && /^\d+$/.test(m[2] || "") ? Number(m[2]) : null;
   if (jk == null) {
@@ -135,12 +140,14 @@ function enEst(title, again) {
   return r ? `${r[0]}~${r[1]}쯤` : null;
 }
 // v516: 한글책 수준 열쇠 — 제목 전체 · 콜론 앞 · 시리즈(제목에서 숫자 앞 4글자 이상, DB book_kolv의 's:시리즈' 줄). 앞에서부터 먼저 찾은 것
-function koKeys(title) {
+function koKeys(title, series) {
   const t = String(title || ""), a = nT(t), m = a.match(/^([^0-9]{4,})[0-9]/);
-  return [a, nT(t.split(/\s*[:：]\s*/)[0]), m ? "s:" + m[1] : ""].filter(Boolean);
+  // v521: 숫자 없는 제목(「건방이의 건방진 수련기」)도 시리즈 줄로 · 책 시리즈 이름(「우리 반」)으로도
+  const s = series ? nT(String(series).replace(/\s*[0-9]+\s*(권|편)?\s*$/, "").replace(/\s*시리즈\s*$/, "")) : "";
+  return [...new Set([a, nT(t.split(/\s*[:：]\s*/)[0]), m ? "s:" + m[1] : a.length >= 4 ? "s:" + a : "", s.length >= 2 ? "s:" + s : "", s.length >= 2 ? s + "시리즈" : ""].filter(Boolean))];
 }
-function koEst(title, again) {
-  const t = String(title || ""), keys = koKeys(t), mk = "ko:" + keys.join("|");
+function koEst(title, again, series) {
+  const t = String(title || ""), keys = koKeys(t, series), mk = "ko:" + keys.join("|");
   if (!EST.has(mk)) { EST.set(mk, undefined); sync.bookEst("ko", keys).then((v) => { EST.set(mk, v); if (v) again?.(); }); return null; }
   return EST.get(mk) || null;
 }
@@ -2512,13 +2519,14 @@ function bpPaintHead() {
   const b0 = bpNow.book || {}, r = bpNow.peekRec;
   const myRec = !PEEK && bpNow.isbn ? (recsOf(bpNow.isbn).read || recsOf(bpNow.isbn).fo) : null; // v243: 책 자료가 늦거나 없으면 내 기록으로 채워요
   const b = myRec ? { ...b0, title: b0.title || myRec.title, authors: b0.authors?.length ? b0.authors : myRec.authors ? [myRec.authors] : b0.authors, pages: b0.pages || myRec.totalPages, series: b0.series || myRec.series, description: b0.description || myRec.description, publisher: b0.publisher || myRec.publisher } : b0;
-  const title = r?.title || b.title || bpNow.title || "책 정보";
-  setImgs($("bpCover"), [r?.cover, b.cover, bpNow.cover]);
+  // v521: 회원이 기록한 제목·표지가 먼저 (같은 ISBN이 다른 나라판으로 나오는 책: Dick Whittington → 「Akıllı Çocuk」)
+  const title = r?.title || myRec?.title || bpNow.title || b.title || "책 정보";
+  setImgs($("bpCover"), [r?.cover, myRec?.cover, bpNow.cover, b.cover]);
   { const im = $("bpCover"), fit = () => im.classList.toggle("wide", im.naturalWidth > 0 && im.naturalWidth > im.naturalHeight * 0.85); im.classList.remove("wide"); im.onload = fit; if (im.complete) fit(); } // v520: 가로로 긴 표지는 잘리지 않게 통째로
   $("bpTitle").textContent = title; kbTitle("bpTitle", bpIsbn(), title);
   const au = r?.authors || bpAuthors(b.authors) || bpNow.author, pg0 = Number(r?.totalPages || b.pages) || 0, pages = pg0 >= 4 ? pg0 : 0, cat = b.category || r?.category; // v520: 「1쪽」 같은 잘못된 쪽수는 빼요
   $("bpMeta").innerHTML = [au && `<span class="bp-au">${esc(au)}</span>`, [b.publisher || r?.publisher, pages && `${pages}쪽`, cat].filter(Boolean).map(esc).join(" · ")].filter(Boolean).join("<br>"); // v244: 작가 / 출판사 · 쪽수 · 분류
-  bpInfoArgs = { title, authors: au, isbn: bpIsbn(), publisher: b.publisher || r?.publisher || "" };
+  bpInfoArgs = { title, authors: au, isbn: bpIsbn(), publisher: b.publisher || r?.publisher || "", series: r?.series || b.series || "" };
   paintBft($("bpBft"), title, au); paintLv($("bpLv"), title, au); paintTwin($("bpTwin"), title, au);
   const ser = r?.series || b.series;
   $("bpSer").hidden = !ser;
@@ -3949,7 +3957,7 @@ const KO_G = ["유아", "초저", "초중", "초고", "중등", "고등"];
 // v481: 책 페이지 — 내 잠수네 단계가 없을 때 우리 DB 단계표(회원 잠수네 기록·교과연계 목록으로 모은 것)를 같이 보여 줌
 function lvDbTxt(r) {
   const t = String(r.title || "");
-  if (isKoTitle(t)) { const k = koKeys(t).map((x) => lvEst.ko.get(x)).find(Boolean); return k && KO_G.includes(k) ? ` · 우리 DB ${k}` : ""; }
+  if (isKoTitle(t)) { const k = koKeys(t, r.series).map((x) => lvEst.ko.get(x)).find(Boolean); return k && KO_G.includes(k) ? ` · 우리 DB ${k}` : ""; }
   const j = lvEst.en.get(arNorm(t)) ?? lvEst.en.get(arNormFull(t)) ?? lvEst.en.get(arNormLast(t)); return j != null ? ` · 우리 DB J${j}` : "";
 }
 const jk2ko = (n) => (n <= 2 ? "유아" : n <= 4 ? "초저" : n <= 6 ? "초중" : n <= 8 ? "초고" : n === 9 ? "중등" : "고등");
@@ -3968,7 +3976,7 @@ function recLevel(r) { // → { sh, g, est }
   let s = ""; try { s = midLabel(r.title, r.authors, r.publisher) || ""; } catch { /* 목록을 아직 못 읽음 */ }
   const m = s.match(/(초저|초중|초고|중등|고등)\S* 수준/); if (m) return { sh, g: m[1], est: false };
   if (/^JK\d+$/.test(src)) return { sh, g: jk2ko(Number(src.slice(2))), est: true };
-  const t = String(r.title || ""), k = koKeys(t).map((x) => lvEst.ko.get(x)).find(Boolean);
+  const t = String(r.title || ""), k = koKeys(t, r.series).map((x) => lvEst.ko.get(x)).find(Boolean);
   return k && KO_G.includes(k) ? { sh, g: k, est: true } : { sh, g: "", est: false };
 }
 let estWait = Promise.resolve();
@@ -3982,7 +3990,7 @@ async function loadLvEst(recs) { // 진짜 값 없는 책만, 처음 한 번 서
     const x = recLevel(r);
     if (x.g && !(x.sh === "ko" && !x.est && !/^JK\d+$/i.test(String(r.srcLevel || jamLevel(r.title) || "")))) continue; // v480: 한글책은 물꼬방 수준이 있어도 우리 DB 단계를 먼저 물어봐요
     const t = String(r.title || "");
-    const ks = x.sh === "en" ? [arNorm(t), arNormFull(t), arNormLast(t)] : koKeys(t);
+    const ks = x.sh === "en" ? [arNorm(t), arNormFull(t), arNormLast(t)] : koKeys(t, r.series);
     for (const k of ks) if (k && k.length >= 2 && !lvAsked.has(x.sh + k)) { lvAsked.add(x.sh + k); (x.sh === "en" ? en : ko).push(k); } // 물어본 표시 (못 받은 묶음은 아래에서 지워 다시 물어요)
   }
   if (!en.length && !ko.length && lvJam) return;
@@ -8307,7 +8315,7 @@ function foLevel(r) { // → [단계 글씨, 어림인지]
   if (isKoTitle(r.title)) { // v479: 한글책은 내 잠수네 기록 JK 단계가 먼저 (꽉 찬 칸)
     const m = /^JK(\d+)$/i.exec(String(r.srcLevel || jamLevel(r.title) || "").trim());
     if (m) return [jk2ko(Number(m[1])), false];
-    const t = String(r.title || ""), k = koKeys(t).map((x) => lvEst.ko.get(x)).find(Boolean); // v480: 그다음 우리 DB 단계표(잠수네 기준), 그다음 물꼬방 등
+    const t = String(r.title || ""), k = koKeys(t, r.series).map((x) => lvEst.ko.get(x)).find(Boolean); // v480: 그다음 우리 DB 단계표(잠수네 기준), 그다음 물꼬방 등
     if (k && KO_G.includes(k)) return [k, false]; // 꽉 찬 칸 (대장님 12/17)
   }
   let s = ""; try { s = midLabel(r.title, r.authors, r.publisher) || ""; } catch { /* 목록을 아직 못 읽음 */ }
