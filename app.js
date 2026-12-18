@@ -2514,8 +2514,9 @@ function bpPaintHead() {
   const b = myRec ? { ...b0, title: b0.title || myRec.title, authors: b0.authors?.length ? b0.authors : myRec.authors ? [myRec.authors] : b0.authors, pages: b0.pages || myRec.totalPages, series: b0.series || myRec.series, description: b0.description || myRec.description, publisher: b0.publisher || myRec.publisher } : b0;
   const title = r?.title || b.title || bpNow.title || "책 정보";
   setImgs($("bpCover"), [r?.cover, b.cover, bpNow.cover]);
+  { const im = $("bpCover"), fit = () => im.classList.toggle("wide", im.naturalWidth > 0 && im.naturalWidth > im.naturalHeight * 0.85); im.classList.remove("wide"); im.onload = fit; if (im.complete) fit(); } // v520: 가로로 긴 표지는 잘리지 않게 통째로
   $("bpTitle").textContent = title; kbTitle("bpTitle", bpIsbn(), title);
-  const au = r?.authors || bpAuthors(b.authors) || bpNow.author, pages = r?.totalPages || b.pages, cat = b.category || r?.category;
+  const au = r?.authors || bpAuthors(b.authors) || bpNow.author, pg0 = Number(r?.totalPages || b.pages) || 0, pages = pg0 >= 4 ? pg0 : 0, cat = b.category || r?.category; // v520: 「1쪽」 같은 잘못된 쪽수는 빼요
   $("bpMeta").innerHTML = [au && `<span class="bp-au">${esc(au)}</span>`, [b.publisher || r?.publisher, pages && `${pages}쪽`, cat].filter(Boolean).map(esc).join(" · ")].filter(Boolean).join("<br>"); // v244: 작가 / 출판사 · 쪽수 · 분류
   bpInfoArgs = { title, authors: au, isbn: bpIsbn(), publisher: b.publisher || r?.publisher || "" };
   paintBft($("bpBft"), title, au); paintLv($("bpLv"), title, au); paintTwin($("bpTwin"), title, au);

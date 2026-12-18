@@ -5583,3 +5583,6 @@ dialog.sheet:not([open]) { display: none; }
 .ch .rx-chev { cursor: pointer; padding: 0 2px; }
 li > .who-bub.ch-who { margin: 6px 0 2px; }
 .gb-heart .rx-chev { font-style: normal; margin-left: 2px; cursor: pointer; } /* v519 */
+
+/* v520: 책 페이지 — 가로로 긴 표지(펼친 면·잘못 자른 그림)는 잘리지 않게 통째로 */
+.bp-head img.wide { object-fit: contain; background: #EFE9DD; }
