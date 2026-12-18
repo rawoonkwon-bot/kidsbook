@@ -350,6 +350,8 @@ const lastDay = (r) => { const w = tickGet("ld", () => new WeakMap()); let v = w
 const WIDE = matchMedia("(min-width: 900px)");
 const shelfShow = () => (WIDE.matches ? 12 : 5); // v295: 홈 책장은 칸마다 한 줄만 (휴대폰 5권 · 컴퓨터 12권)
 let wishOpen = false; // 나중에 볼 책: 「더 보기」로 펼침
+const wlThumbs = (xs) => `<span class="wl-th" aria-hidden="true">${xs.slice(0, 3).map((w) => w.cover ? `<img src="${esc(w.cover)}" alt="" loading="lazy">` : `<i></i>`).join("")}</span>`;
+let wishShow = false;
 const shelfItems = {}; // 「더 보기」로 여는 책장 화면에 넘길 칸별 목록
 // 책장 순서: 마지막으로 읽은 날이 최근인 책부터 (같은 날이면 원래 순서)
 const byLastDay = (a, b) => (lastDay(b) || "").localeCompare(lastDay(a) || "");
@@ -724,7 +726,10 @@ function render() {
     if (!PEEK && all.some(done)) { all = all.filter((w) => !done(w)); store.setItem(WISH_KEY, JSON.stringify(all)); }
     const mine = PEEK ? [] : all.filter((w) => !w.t && w.kid === (activeKid || null));
     paintLibStrip(all);
-    $("wishSec").hidden = !mine.length;
+    { const wc = $("wishCard"); wc.hidden = !mine.length; // v516: 책장 아래 한 줄 카드, 누르면 아래에 펼침
+      if (mine.length) wc.innerHTML = `${ico("bookmark")}<span class="wl-tx"><b>나중에 볼 책 ${mine.length}권</b><small>${wishShow ? "접기" : "담아 둔 책 모아 보기"}</small></span>${wlThumbs(mine)}<span class="wl-go" aria-hidden="true">${wishShow ? "⌃" : "›"}</span>`;
+      wc.classList.toggle("on", wishShow); $("wlDuo").hidden = wc.hidden && $("libStrip").hidden; }
+    $("wishSec").hidden = !mine.length || !wishShow;
     $("countWish").textContent = `${mine.length}권`;
     let wm = $("moreWish");
     if (!wm) {
@@ -2953,10 +2958,12 @@ const kdcArea = (k) => { const m = /^(\d)(\d)(\d)/.exec(k || ""); if (!m) return
 const libCfg = () => wishAll().find((w) => w.t === "libcfg") || { region: "", libs: [] };
 function libCfgSet(c) { const all = wishAll().filter((w) => w.t !== "libcfg"); store.setItem(WISH_KEY, JSON.stringify([{ id: "libcfg", t: "libcfg", region: c.region || "", libs: (c.libs || []).slice(0, 8) }, ...all])); }
 const libItems = (kid) => wishAll().filter((w) => w.t === "lib" && (!kid || w.kid === kid));
+$("wishCard").addEventListener("click", () => { wishShow = !wishShow; wishOpen = wishShow; render(); if (wishShow) setTimeout(() => $("wishSec").scrollIntoView({ behavior: "smooth", block: "nearest" }), 50); });
 function paintLibStrip(all) {
   const n = new Set(all.filter((w) => w.t === "lib").map((w) => wishKey(w.isbn, w.title))).size, el = $("libStrip");
   el.hidden = PEEK || !n; if (el.hidden) return;
-  el.innerHTML = `${IC_LIB} 도서관에서 빌릴 책 <b>${n}권</b><span class="ls-go">우리 동네 도서관에서 찾기 ›</span>`;
+  const seen = new Set(), uniq = all.filter((w) => w.t === "lib" && !seen.has(wishKey(w.isbn, w.title)) && seen.add(wishKey(w.isbn, w.title)));
+  el.innerHTML = `${IC_LIB}<span class="wl-tx"><b>도서관에서 빌릴 책 ${n}권</b><small>우리 동네 도서관에서 찾기</small></span>${wlThumbs(uniq)}<span class="wl-go" aria-hidden="true">›</span>`;
 }
 const LIB_C = "kbc-libc"; let libC = null; // 같은 질문은 폰에도 기억 (있는지: 1시간 · 분류번호: 30일)
 const libCache = () => libC || (libC = (() => { try { return JSON.parse(localStorage.getItem(LIB_C) || "{}"); } catch { return {}; } })());
@@ -10141,7 +10148,7 @@ function tbPaint() {
     R += `<details class="tb-box"><summary>예약결석 <small>${amIn ? `내 예약결석 ${myAbs.length}/3` : "팀장"}</small></summary><div class="tb-abs">`
       + (B.head ? `<select id="tbAbsWho">${users.filter((m) => !m.out).map((m) => `<option value="${m.u}"${m.u === me ? " selected" : ""}>${esc(m.nick || "?")}</option>`).join("")}</select>` : "")
       + `<select id="tbAbsDay">${fut.map((x) => `<option value="${x.day}">${tmMd(x.day)} (${tbDow(x.day)})</option>`).join("")}</select><button type="button" class="link-btn" data-tbabs="on">걸기</button>`
-      + `${(B.abs || []).filter((a) => a.u === me || B.head).sort((a, b) => a.day.localeCompare(b.day)).map((a) => `<div class="tb-ab"><span>${esc(users.find((m) => m.u === a.u)?.nick || "?")} · ${B.head ? `<select class="tb-absmv" data-from="${a.day}" data-u="${a.u}" aria-label="날짜 바꾸기">${dayOpts(a.day)}</select>` : tmMd(a.day)}</span>${a.day >= t || B.head ? `<button type="button" class="link-btn" data-tbabsoff="${a.day}" data-u="${a.u}">${B.head ? "지우기" : "풀기"}</button>` : ""}</div>`).join("")}</div></details>`;
+      + `${(B.abs || []).filter((a) => a.u === me || B.head).sort((a, b) => a.day.localeCompare(b.day)).map((a) => `<div class="tb-ab"><span><i class="tb-abn">${esc(users.find((m) => m.u === a.u)?.nick || "?")}</i>${B.head ? "" : " · "}${B.head ? `<select class="tb-absmv" data-from="${a.day}" data-u="${a.u}" aria-label="날짜 바꾸기">${dayOpts(a.day)}</select>` : tmMd(a.day)}</span>${a.day >= t || B.head ? `<button type="button" class="link-btn" data-tbabsoff="${a.day}" data-u="${a.u}">${B.head ? "지우기" : "풀기"}</button>` : ""}</div>`).join("")}</div></details>`;
   }
   // v514: 그만두기 — 시작한 뒤에는 팀장에게 쪽지로 · 팀장이 받아 주면 그 아이는 「그만둠」
   { const qs = B.quits || [], askQ = qs.filter((q) => q.st === "ask"), mineQ = qs.filter((q) => q.u === me);
@@ -11833,8 +11840,23 @@ function paintSarRows() {
     (main ? box : tbx).insertBefore(Object.assign(document.createElement("div"), { innerHTML: `<button type="button" class="sar-row${x.hidden ? " is-prep" : rec ? " is-new" : ""}" data-sar="${esc(x.key)}"><span class="sar-ic${x.icon === "heart" ? " is-heart" : ""}" aria-hidden="true">${x.key === "gb" ? GB_LOGO : icHtml(x.icon)}</span><span class="sar-t">${esc(x.name)}</span><span class="sar-soon">${x.hidden ? "준비 중 · 회원에겐 안 보여요" : rec ? `NEW · ${esc(x.note)}` : esc(x.note || "")}</span></button>` }).firstChild, main ? ms : null);
   }
   { const tw = $("sarTeam"); if (tw) tw.hidden = !tbx?.children.length && (!ap || ap.hidden); } // v456
+  { // v516: 팀방이 많으면 휴대폰 4개 · PC 3개(한 줄)만 보이고 「더 보기」
+    const tw = $("sarTeam"), n = tbx?.querySelectorAll(".sar-row[data-sar]").length || 0;
+    let mb = $("sarTeamMore");
+    if (tw && n > 3) {
+      if (!mb) { mb = Object.assign(document.createElement("button"), { type: "button", id: "sarTeamMore", className: "sar-more" }); tw.appendChild(mb); mb.addEventListener("click", () => { tw.classList.toggle("tm-open"); paintSarMore(); }); }
+      tw.classList.add("tm-fold"); tw.classList.toggle("tm-many", n > 4); tw.dataset.n = String(n); paintSarMore();
+    } else if (mb) { mb.remove(); tw?.classList.remove("tm-fold", "tm-many", "tm-open"); }
+  }
+}
+function paintSarMore() {
+  const tw = $("sarTeam"), mb = $("sarTeamMore"); if (!tw || !mb) return;
+  const n = Number(tw.dataset.n) || 0, pc = matchMedia("(min-width: 900px)").matches, show = pc ? 3 : 4;
+  mb.hidden = n <= show;
+  mb.innerHTML = tw.classList.contains("tm-open") ? `접기 <span aria-hidden="true">↑</span>` : `팀방 ${n - show}개 더 보기 <span aria-hidden="true">↓</span>`;
 }
 paintSarRows();
+matchMedia("(min-width: 900px)").addEventListener?.("change", () => paintSarMore());
 addEventListener("kbc:corners", () => { paintSarRows(); if (sarLat) sarDots(true); if ($("adminPage")?.open) paintAdmCnMng(); });
 var CN_DOT_KEEP = 3 * 864e5; // 글방쪽지 · 신문 읽어주는 엄마: 새 글 빨간 점을 3일 동안 (눌러 봐도 남음)
 let sarLat = null;

@@ -139,11 +139,6 @@
         <h3 class="sec-title"><svg class="bk-ic bk-face" viewBox="198 3 94 100" aria-hidden="true"><g fill="none" stroke="#1E2420" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="245" cy="60" r="38" fill="#F4A3A3" stroke="none"/><path d="M230 56 q4-5 8 0 M252 56 q4-5 8 0"/><path d="M232 72 Q245 92 258 72 Z" fill="#1E2420"/><path d="M262 20 l4 10 l10 2 l-8 6 l2 10 l-8-5 l-8 5 l2-10 l-8-6 l10-2 z" stroke-width="2.8"/></g></svg> 내 책장</h3>
         <span class="shelf-tools"><button type="button" class="bulk-open" id="bulkOpen" aria-label="책장 편집 (골라서 지우기)" title="골라서 지우기">✎ 편집</button><select id="monthFilter" aria-label="월별 보기"></select></span>
       </div>
-      <section class="shelf-sec" id="wishSec" hidden>
-        <h4 class="shelf-title wish"><span data-ico="bookmark"></span>나중에 볼 책 <span id="countWish"></span></h4>
-        <ul class="shelf" id="shelfWish"></ul>
-      </section>
-      <button type="button" class="lib-strip" id="libStrip" hidden></button>
       <section class="shelf-sec">
         <h4 class="shelf-title ko"><span data-ico="book"></span>한글책 <span id="countKo"></span></h4>
         <ul class="shelf" id="shelfKo"></ul>
@@ -158,6 +153,12 @@
         <h4 class="shelf-title fo"><span data-ico="ear"></span>집중듣기 <span id="countFo"></span></h4>
         <ul class="shelf" id="shelfFo"></ul>
         <p class="empty" id="emptyFo">아직 집중듣기 기록이 없어요.</p>
+      </section>
+      <!-- v516: 나중에 볼 책 · 도서관에서 빌릴 책은 책장 아래 한 줄 -->
+      <div class="wl-duo" id="wlDuo" hidden><button type="button" class="wl-card w" id="wishCard" hidden></button><button type="button" class="wl-card l" id="libStrip" hidden></button></div>
+      <section class="shelf-sec" id="wishSec" hidden>
+        <h4 class="shelf-title wish"><span data-ico="bookmark"></span>나중에 볼 책 <span id="countWish"></span></h4>
+        <ul class="shelf" id="shelfWish"></ul>
       </section>
     </section>
 

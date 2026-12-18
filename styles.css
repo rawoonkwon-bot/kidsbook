@@ -5543,3 +5543,39 @@ dialog.sheet:not([open]) { display: none; }
   body:has(main > .tab:is([data-tab="home"], [data-tab="shelf"], [data-tab="port"], [data-tab="board"], [data-tab="stats"], [data-tab="blog"]):not([hidden])) .fab { right: max(16px, calc(50vw - 554px)); }
   body:has(main > .tab:is([data-tab="home"], [data-tab="shelf"], [data-tab="port"], [data-tab="board"], [data-tab="stats"], [data-tab="blog"]):not([hidden])) .ws-fab { right: calc(max(16px, calc(50vw - 554px)) + 24px); }
 }
+
+/* v516: 바나나 팀방이 많으면 접기 (휴대폰 4개 · PC 3개) */
+#sarTeam.tm-fold:not(.tm-open) .sar-row[data-sar]:nth-child(n+5) { display: none; }
+@media (min-width: 900px) { #sarTeam.tm-fold:not(.tm-open) .sar-row[data-sar]:nth-child(n+4) { display: none; } }
+.sar-more { display: block; width: 100%; margin-top: 4px; padding: 8px 0 2px; border: 0; border-top: 1px dashed #CFE3C3; background: none; font: inherit; font-size: 13px; font-weight: 700; color: #2F5A2A; cursor: pointer; }
+.sar-more[hidden] { display: none; }
+
+/* v516: 나중에 볼 책 · 도서관에서 빌릴 책 — 책장 아래 한 줄 두 칸 */
+.wl-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0 6px; }
+.wl-duo[hidden] { display: none; }
+.wl-card { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; border: 1px solid; font: inherit; text-align: left; cursor: pointer; min-width: 0; width: 100%; }
+.wl-card[hidden] { display: none; }
+.wl-card.w { background: #FDE7EE; border-color: #F2B8CA; color: #8E2F55; }
+.wl-card.l { background: #EAF2FA; border-color: #B9D1E8; color: #24527E; }
+.wl-card > .ico, .wl-card > svg { width: 20px; height: 20px; flex: none; }
+.wl-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wl-tx b { font-size: 15px; font-weight: 800; white-space: nowrap; }
+.wl-tx small { font-size: 12.5px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wl-th { display: flex; margin-left: auto; flex: none; padding-left: 8px; }
+.wl-th img, .wl-th i { width: 26px; height: 35px; border-radius: 4px; object-fit: cover; background: #E8DFCF; box-shadow: 0 1px 3px rgba(0,0,0,.2); margin-left: -8px; border: 1.5px solid #fff; }
+.wl-go { font-size: 20px; font-weight: 700; flex: none; line-height: 1; }
+.wl-th:empty + .wl-go, .wl-tx + .wl-go { margin-left: auto; }
+@media (max-width: 560px) {
+  .wl-th { display: none; } .wl-card { padding: 10px; gap: 6px; } .wl-go { margin-left: auto; }
+  .wl-tx b { white-space: normal; line-height: 1.25; font-size: 14px; } .wl-tx small { font-size: 11.5px; }
+}
+
+/* v517: 결석 예약 줄 — 별명 칸 너비를 맞춰 날짜 고르기가 한 줄로 */
+.tb-abn { font-style: normal; }
+.tb-ab .tb-abn:has(+ .tb-absmv), .tb-ab span:has(.tb-absmv) .tb-abn { display: inline-block; width: 6.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; margin-right: 6px; }
+.tb-ab .tb-absmv { min-width: 6.8em; }
+/* v517: PC에서는 책 스캔 단추를 아래 메뉴와 같은 줄(가운데 높이)에 */
+@media (min-width: 900px) {
+  body:has(main > .tab:is([data-tab="home"], [data-tab="shelf"], [data-tab="port"], [data-tab="board"], [data-tab="stats"], [data-tab="blog"]):not([hidden])) .fab { bottom: calc(env(safe-area-inset-bottom) + 10px + (var(--tbh, 72px) - var(--fbh, 56px)) / 2); }
+  body:has(main > .tab:is([data-tab="home"], [data-tab="shelf"], [data-tab="port"], [data-tab="board"], [data-tab="stats"], [data-tab="blog"]):not([hidden])) .ws-fab { bottom: calc(env(safe-area-inset-bottom) + 10px + var(--tbh, 72px) + 12px); }
+}
