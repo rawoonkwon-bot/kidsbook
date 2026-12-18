@@ -2865,8 +2865,9 @@ $("viewDialog").addEventListener("close", () => {
     returnDay = null; entryBook = r.id;
     $("eWhat").value = r.title;
   }
-  else if (v === "delete" && confirm(`'${r.title}' 기록을 모두 지울까요?`)) {
+  else if (v === "delete" && confirm(`'${r.title}' 기록을 모두 지울까요?${journal.some((j) => j.book === r.id) ? "\n포트폴리오에 적힌 이 책의 읽은 시간도 함께 지워져요." : ""}`)) {
     records = records.filter((x) => x.id !== r.id);
+    const jn = journal.length; journal = journal.filter((j) => j.book !== r.id); if (journal.length !== jn) saveJournal(); // v513: 그날 읽은 시간도 같이 (한 번 더 안 지워도 되게)
     saveRecords(); render();
     toast("기록을 지웠어요");
   }
@@ -5342,8 +5343,9 @@ $("bulkAll").addEventListener("change", () => {
 $("bulkDel").addEventListener("click", () => {
   const n = records.filter((r) => bulkSel.has(r.id)).length;
   if (!n) return;
-  if (!confirm(`${n}권의 기록을 지울까요?\n읽은 날짜 · 별점 · 독후활동 글이 함께 지워지고 되돌릴 수 없어요.`)) return;
+  if (!confirm(`${n}권의 기록을 지울까요?\n읽은 날짜 · 별점 · 독후활동 글 · 포트폴리오에 적힌 읽은 시간이 함께 지워지고 되돌릴 수 없어요.`)) return;
   records = records.filter((r) => !bulkSel.has(r.id));
+  { const jn = journal.length; journal = journal.filter((j) => !(j.book && bulkSel.has(j.book))); if (journal.length !== jn) saveJournal(); } // v513
   saveRecords(); render();
   bulkSel.clear();
   $("bulkDialog").close();

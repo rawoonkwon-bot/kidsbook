@@ -5434,10 +5434,10 @@ dialog.sheet:not([open]) { display: none; }
 #recordPage .min-row .t-add button { padding: 2px 6px; font-size: 11px; }
 /* v511: 바나나 노랑 — 고른 책장·날짜·기록하기는 노랑, 책 상태는 흰 단추에 고르면 연노랑 */
 #recordPage .seg button, #recordPage .date-chips button, #recordPage .st-cards button { box-shadow: none; border: 1px solid #E5DECF; background: #fff; color: var(--ink); }
-#recordPage .seg button[aria-checked="true"], #recordPage .date-chips button.on { background: #FFD23F; border-color: #FFD23F; color: #3B2F0B; }
-#recordPage .seg button[aria-checked="true"] .ico { color: #3B2F0B; }
+#recordPage .seg button[aria-checked="true"], #recordPage .date-chips button.on { background: #FFF6D6; border: 1.5px solid #E9C449; color: #5A4500; } /* v513: C 크림색 */
+#recordPage .seg button[aria-checked="true"] .ico { color: #5A4500; }
 #recordPage .st-cards button[aria-pressed="true"], #recordPage .st-cards button.home[aria-pressed="true"] { background: #FFF3C4; border-color: #F2D36B; color: #6B5200; }
-#recordPage .r-save2 { background: #FFD23F; color: #3B2F0B; }
+#recordPage .r-save2 { background: #FFE58A; color: #3B2F0B; } /* v513: 연하게 */
 #recordPage .so-far { background: #FFF3C4; color: #6B5200; }
 #recordPage .min-row span { white-space: nowrap; }
 /* v511: 메모 줄에 사진 기호만 (같은 줄 오른쪽) */
