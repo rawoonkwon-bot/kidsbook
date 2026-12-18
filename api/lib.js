@@ -17,7 +17,12 @@ export default async function handler(req, res) {
   const get = async (path, params, ms = 8000) => {
     const u = `${BASE}/${path}?authKey=${encodeURIComponent(key)}&format=json&${new URLSearchParams(params)}`;
     const ac = new AbortController(); const t = setTimeout(() => ac.abort(), ms);
-    try { const r = await fetch(u, { signal: ac.signal }); if (!r.ok) throw new Error(`lib ${r.status}`); return (await r.json())?.response || {}; }
+    try {
+      const r = await fetch(u, { signal: ac.signal }); if (!r.ok) throw new Error(`lib ${r.status}`);
+      const j = (await r.json())?.response || {};
+      if (j.error) { const e = new Error("api"); e.msg = String(j.error).slice(0, 120); throw e; } // 인증키 승인 전 등
+      return j;
+    }
     finally { clearTimeout(t); }
   };
   try {
@@ -31,7 +36,7 @@ export default async function handler(req, res) {
         for (const x of libs) out.push({ code: String(x.libCode), name: String(x.libName || "").slice(0, 60), addr: String(x.address || "").slice(0, 120) });
         if (libs.length < 500) break;
       }
-      res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
+      if (out.length) res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800"); // 빈 답은 기억 안 함
       return res.status(200).json({ libs: out });
     }
     const isbn = String(req.query.isbn || "").replace(/[^0-9Xx]/g, "").slice(0, 13);
@@ -52,6 +57,6 @@ export default async function handler(req, res) {
     }
     return res.status(400).json({ error: "a" });
   } catch (e) {
-    return res.status(200).json({ error: "fail" });
+    return res.status(200).json({ error: "fail", msg: e?.msg || "" });
   }
 }
