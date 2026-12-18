@@ -127,7 +127,7 @@ function enEst(title, again) {
   const m = String(title || "").match(JAM_PRE);
   let jk = m && /^j$/i.test(m[1]) && /^\d+$/.test(m[2] || "") ? Number(m[2]) : null;
   if (jk == null) {
-    const keys = [arNorm(title), arNormFull(title)], mk = "en:" + keys.join("|");
+    const keys = [arNorm(title), arNormFull(title), arNormLast(title)], mk = "en:" + keys.join("|");
     if (!EST.has(mk)) { EST.set(mk, undefined); sync.bookEst("en", keys).then((v) => { EST.set(mk, v); if (v != null) again?.(); }); return null; }
     jk = EST.get(mk);
   }
@@ -276,7 +276,6 @@ const mineNow = (x) => !activeKid || !x.kid || x.kid === activeKid;
 //  바꾸면 지금 채우는 판부터 새 칸 수, 이미 다 채운 판·졸업장·과수원은 그대로
 const stampPlanOf = (k, sh) => { const p = k?.stampPlan?.[sh === "en" ? "en" : "ko"]; return Array.isArray(p) && p.length ? p : [[0, STAMPS_PER_BOARD]]; };
 function stampBoards(n, plan) {
-  n = Number.isFinite(n) ? Math.max(0, n) : 0; // v508: 숫자가 아니면 판을 끝없이 만들던 것 막기
   const sizeAt = (st) => { let z = STAMPS_PER_BOARD; for (const [f, v] of plan) if (f <= st && v >= 10 && v <= 1000) z = Math.round(v); return z; };
   const done = []; let st = 0;
   for (;;) { const z = sizeAt(st); if (st + z > n) return { done, cur: { start: st, size: z, on: n - st } }; done.push({ start: st, size: z }); st += z; }
@@ -1445,6 +1444,7 @@ const jamLevel = (t) => { const m = JAM_PRE.exec(String(t || "")); return m && m
 // v290: 바깥 검색(AR 찾기·웬디북·책 찾기)에 넣는 말에서만 단계 표시를 뗌
 const jamOff = (t) => String(t || "").replace(JAM_PRE, "").trim();
 const arNorm = (s) => (s || "").replace(JAM_PRE, "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().split(":")[0].split("(")[0].trim().replace(/^(the|a|an)\s+/, "").replace(/[^a-z0-9]/g, "");
+const arNormLast = (s) => { const t = String(s || ""), i = t.lastIndexOf(":"); return i > 0 ? arNorm(t.slice(i + 1)) : ""; }; // v507: 맨 뒤 ':' 뒤 책 제목 (Oxford Reading Tree: …: House for Sale)
 const arNormFull = (s) => (s || "").replace(JAM_PRE, "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/^(the|a|an)\s+/, "").replace(/[^a-z0-9]/g, "");
 // BooksForTopics 한 줄(책 종류 · 우리 나이) — 빼려면 BFT_LINE_ON = false
 const BFT_LINE_ON = true;
@@ -1585,7 +1585,7 @@ function arRef(title, authors) {
   if (v == null) return v;
   try {
     const m = /^J(\d+)$/i.exec(String(jamLevel(title) || "")); let j = m ? Number(m[1]) : null;
-    if (j == null) j = lvEst.en.get(arNorm(title)) ?? lvEst.en.get(arNormFull(title)) ?? null;
+    if (j == null) j = lvEst.en.get(arNorm(title)) ?? lvEst.en.get(arNormFull(title)) ?? lvEst.en.get(arNormLast(title)) ?? null;
     const rg = j != null ? (lvJam?.[j] || JAM_AR_DEF[j]) : null, a = arNum(v);
     if (rg && a && (a < rg[0] - 1.5 || a > rg[1] + 1.5)) return null;
   } catch { /* 표를 아직 못 읽음 */ }
@@ -2268,7 +2268,7 @@ function openStamp(newId, sh) {
   // 아이가 둘 이상이면 스탬프판 위에서 아이를 바꿔 볼 수 있어요
   $("stampKids").hidden = kids.length < 2;
   // 아이마다 카드 한 장: 지금 키우는 과일 친구 + 한글책·영어책 스탬프 (누르면 그 아이 스탬프판이 아래에)
-  const kidList = (kid, sh) => allRecords.filter((r) => (!r.kid || r.kid === kid) && !isFo(r) && shelfOf(r) === sh && !stampJam(r)).flatMap((r) => r.finishes || []).length; // v502: 위 아이 카드도 잠수네 기록 빼고 · v508: 이 주석이 .flatMap 앞에 있어 배열이 넘어가 스탬프판이 멈추던 것 고침
+  const kidList = (kid, sh) => allRecords.filter((r) => (!r.kid || r.kid === kid) && !isFo(r) && shelfOf(r) === sh && !stampJam(r)) // v502: 위 아이 카드도 잠수네 기록 빼고.flatMap((r) => r.finishes || []).length;
   $("stampKids").innerHTML = kids.length < 2 ? "" : kids.map((k) => { const ck = fruitOf(kidList(k.id, "ko"), stampPlanOf(k, "ko")).cur, ce = fruitOf(kidList(k.id, "en"), stampPlanOf(k, "en")).cur, c = stampSh === "en" ? ce : ck;
     return `<button type="button" class="sk-card${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${fruitSvg(c.kind.k, c.stage, c.lap, "sk-fr")}<span class="sk-t"><b>${esc(k.nick)}</b><small>한글책 <em>${ck.on}</em>/${ck.per}</small><small>영어책 <em>${ce.on}</em>/${ce.per}</small></span></button>`; }).join("");
   const list = stampList(stampSh);
@@ -3912,7 +3912,7 @@ const KO_G = ["유아", "초저", "초중", "초고", "중등", "고등"];
 function lvDbTxt(r) {
   const t = String(r.title || "");
   if (isKoTitle(t)) { const k = lvEst.ko.get(nT(t)) || lvEst.ko.get(nT(t.split(/\s*[:：]\s*/)[0])); return k && KO_G.includes(k) ? ` · 우리 DB ${k}` : ""; }
-  const j = lvEst.en.get(arNorm(t)) ?? lvEst.en.get(arNormFull(t)); return j != null ? ` · 우리 DB J${j}` : "";
+  const j = lvEst.en.get(arNorm(t)) ?? lvEst.en.get(arNormFull(t)) ?? lvEst.en.get(arNormLast(t)); return j != null ? ` · 우리 DB J${j}` : "";
 }
 const jk2ko = (n) => (n <= 2 ? "유아" : n <= 4 ? "초저" : n <= 6 ? "초중" : n <= 8 ? "초고" : n === 9 ? "중등" : "고등");
 const arGrade = (a) => (a < 1 ? "K" : a >= 6 ? "6학년+" : `${Math.floor(a)}학년`);
@@ -3923,7 +3923,7 @@ function recLevel(r) { // → { sh, g, est }
     const a = arNum(r.ar) || arNum(arRef(r.title, r.authors));
     if (a) return { sh, g: arGrade(a), est: false };
     let j = /^J\d+$/.test(src) ? Number(src.slice(1)) : null;
-    if (j == null) j = lvEst.en.get(arNorm(r.title)) ?? lvEst.en.get(arNormFull(r.title)) ?? null;
+    if (j == null) j = lvEst.en.get(arNorm(r.title)) ?? lvEst.en.get(arNormFull(r.title)) ?? lvEst.en.get(arNormLast(r.title)) ?? null;
     const rg = j != null ? lvJam?.[j] : null;
     return rg ? { sh, g: arGrade(rg[0]), est: true } : { sh, g: "", est: false }; // 잠수네 J3 → 미국 1학년, J4 → 2학년 (범위 아래쪽 값으로)
   }
@@ -3944,7 +3944,7 @@ async function loadLvEst(recs) { // 진짜 값 없는 책만, 처음 한 번 서
     const x = recLevel(r);
     if (x.g && !(x.sh === "ko" && !x.est && !/^JK\d+$/i.test(String(r.srcLevel || jamLevel(r.title) || "")))) continue; // v480: 한글책은 물꼬방 수준이 있어도 우리 DB 단계를 먼저 물어봐요
     const t = String(r.title || "");
-    const ks = x.sh === "en" ? [arNorm(t), arNormFull(t)] : [nT(t), nT(t.split(/\s*[:：]\s*/)[0])];
+    const ks = x.sh === "en" ? [arNorm(t), arNormFull(t), arNormLast(t)] : [nT(t), nT(t.split(/\s*[:：]\s*/)[0])];
     for (const k of ks) if (k && k.length >= 2 && !lvAsked.has(x.sh + k)) { lvAsked.add(x.sh + k); (x.sh === "en" ? en : ko).push(k); } // 물어본 표시 (못 받은 묶음은 아래에서 지워 다시 물어요)
   }
   if (!en.length && !ko.length && lvJam) return;
@@ -6505,7 +6505,7 @@ function vpPaint(v, d, info, loading) {
   const ab = info?.about || "";
   $("vpAbout").className = "vp-about" + (ab ? "" : " muted");
   $("vpAbout").innerHTML = ab ? `${esc(ab)}${info.src === "yt" ? "<small>유튜브 채널 소개를 옮겼어요</small>" : ""}` : (loading ? "소개를 찾고 있어요…" : "아직 소개가 없어요");
-  const ott = Array.isArray(info?.ott) ? info.ott : [];
+  const ott = (Array.isArray(info?.ott) ? info.ott : []).filter((o) => !/with\s+ads$/i.test(o.n || "")); // v507: 광고 요금제는 같은 곳이라 빼기
   $("vpOtt").hidden = !ott.length;
   $("vpOtt").innerHTML = ott.length ? `볼 수 있는 곳 ${ott.map((o) => `<b>${o.logo ? `<img src="${esc(o.logo)}" alt="">` : ""}${esc(o.n)}</b>`).join("")}` : "";
   const bs = d?.bands || {}, mx = Math.max(1, ...Object.values(bs));
@@ -6641,7 +6641,7 @@ $("h5Tabs").addEventListener("click", (e) => {
   h5Lang = b.dataset.l; try { localStorage.setItem(H5_KEY, h5Lang); } catch { /* 기억 못 해도 괜찮아요 */ }
   paintH5();
 });
-const hrLi = (n, i) => `<li><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${n.cover ? `<img class="hr-cv" ${cvAttr(n.cover, n.isbn)} alt="" loading="lazy">` : `<span class="hr-cv"></span>`}</button>
+const hrLi = (n, i) => `<li><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${imgOr(n.cover, n.title, "hr-cv", n.isbn, n.authors)}</button>
     <div class="hr-tx"><button type="button" class="hr-q" data-k="${i}">“${esc(String(n.note || "").replace(/\s+/g, " "))}”</button>
     <small><span class="hr-bt">${esc(n.title)}</span>${Number(n.score) > 0 ? starsHtml(Number(n.score)) : ""}</small>
     <small><button type="button" class="hr-who" data-u="${esc(n.uid)}" data-kid="${esc(n.kid || "")}">${avatar(n.nick, n.face, "av xs")}${esc(n.nick || "")}</button>${n.grade ? ` · <span class="hr-gr">${esc(n.grade)}</span>` : ""} · ${hrAgo(n.at)}${nhBtn(n)}</small></div></li>`;
