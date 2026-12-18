@@ -1424,7 +1424,7 @@ const paintShelf = () => {
   // v375: 한글책·영어책도 「읽은 시간」(적고 싶을 때만) + 시간 단추 — 포트폴리오 그날 그 책 시간으로 저장 (집중듣기는 그대로 꼭 적기)
   const fo = chosenShelf === "focus";
   $("focusRow").hidden = false;
-  $("timeLabel").textContent = fo ? "집중듣기 시간" : "읽은 시간"; $("timeOpt").hidden = fo; $("timeIco").innerHTML = ico(fo ? "ear" : "clock");
+  $("timeLabel").textContent = "시간"; $("timeOpt").hidden = fo; $("timeIco").innerHTML = ico(fo ? "ear" : "clock"); // v511: 이름은 「시간」
   if ($("rState")) paintState();
   $("rDone").nextElementSibling.textContent = chosenShelf === "focus" ? "다 들음" : "완독";
 };
@@ -1671,18 +1671,43 @@ function paintDate() {
   $("dateSay").textContent = `${prettyDay(rDay)}에 읽었어요`;
   $("rDate").max = t; $("rDate").value = rDay;
 }
+// v511: 어제·날짜를 한 번 고르면 다음에 찍는 책도 그 날짜로 (앱을 새로 열거나 날짜가 바뀌면 오늘로)
+let rDayStick = null;
+const stickDay = () => { rDayStick = rDay !== localDay() ? { day: rDay, on: localDay() } : null; };
 $("dateChips").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-d]"); if (!b || b.dataset.d === "pick") return;
-  rDay = b.dataset.d === "today" ? localDay() : daysAgo(1); paintDate();
+  rDay = b.dataset.d === "today" ? localDay() : daysAgo(1); paintDate(); stickDay();
 });
 $("rDate").addEventListener("click", () => { try { $("rDate").showPicker(); } catch { /* 지원 안 하는 브라우저는 기본 동작 */ } });
 $("rDate").addEventListener("change", () => {
   const v = $("rDate").value;
   if (v > localDay()) toast("오늘 이후 날짜는 고를 수 없어요");
   if (v) rDay = v > localDay() ? localDay() : v;
-  paintDate();
+  paintDate(); stickDay();
 });
 
+// v511: 쪽 줄 — 「1쪽부터 [몇]쪽까지 · 전체 321」 (시작 쪽·전체는 글씨, 누르면 칸 · 전체를 모르면 칸으로)
+{
+  const pp = $("rFrom").parentElement; pp.classList.add("pp-b");
+  $("rTotal").placeholder = "?";
+  $("rFrom").insertAdjacentHTML("beforebegin", `<button type="button" class="pp-txt" id="rFromTxt"></button>`);
+  $("rTo").insertAdjacentHTML("afterend", `<span class="pp-unit">쪽까지</span><span class="pp-unit" id="ppTotL">· 전체</span><button type="button" class="pp-txt" id="rTotTxt"></button>`);
+  $("rTotal").insertAdjacentHTML("afterend", `<span class="pp-unit" id="ppTotU">쪽</span>`);
+  $("rFromTxt").addEventListener("click", () => { pp.classList.add("ef"); ppPaint(); $("rFrom").focus(); $("rFrom").select?.(); });
+  $("rTotTxt").addEventListener("click", () => { pp.classList.add("et"); ppPaint(); $("rTotal").focus(); $("rTotal").select?.(); });
+  $("rFrom").addEventListener("change", ppPaint); $("rTotal").addEventListener("change", ppPaint);
+  // 시간: +5·+10·+30·+60 작은 단추를 「시간 · 분」 옆 한 줄로
+  const tr = $("focusRow").querySelector(".t-add"); if (tr) { $("focusRow").querySelector(".min-row").append(tr); tr.querySelectorAll("button").forEach((b) => { b.textContent = `+${b.dataset.add}`; }); }
+}
+function ppPaint(reset) {
+  const pp = $("rFrom").parentElement; if (reset) pp.classList.remove("ef", "et");
+  const ef = pp.classList.contains("ef"), f = $("rFrom").value || "1";
+  $("rFromTxt").textContent = `${f}쪽부터`; $("rFromTxt").hidden = ef; $("rFrom").hidden = !ef;
+  const t = $("rTotal").value;
+  const et = pp.classList.contains("et") || !t || document.activeElement === $("rTotal");
+  $("rTotTxt").textContent = `· 전체 ${t}쪽`; $("rTotTxt").hidden = et;
+  $("rTotal").hidden = $("ppTotL").hidden = $("ppTotU").hidden = !et;
+}
 function syncDone() {
   const on = $("rDone").checked;
   $("rTo").disabled = on;
@@ -1729,8 +1754,8 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
   $("rTitle").value = title; $("rAuthor").value = authors;
   $("rFind").hidden = !self; $("rFindList").hidden = true; $("rFindList").innerHTML = "";
   $("rMine").hidden = true; $("rMine").innerHTML = ""; // v453
-  $("rMeta").textContent = [publisher && `(출판사) ${publisher}`, !self && authors && `(작가) ${authors}`, category && `(분야) ${category}`, total && `${total} pages`]
-    .filter(Boolean).join("\n") || (rec.isbn ? `ISBN ${rec.isbn}` : "");
+  $("rMeta").textContent = [!self && authors, publisher, total && `${total}쪽`] // v511: 기록 창은 한 줄로 짧게 (지은이 · 출판사 · 쪽수)
+    .filter(Boolean).join(" · ") || (rec.isbn ? `ISBN ${rec.isbn}` : "");
   // 한 줄 소개: 화면은 먼저 열고, 추천 도서 목록에 있으면 나중에 채움 (스캔이 느려지지 않게)
   $("rIntro").hidden = true; $("rIntro").textContent = "";
   if (title && !self) {
@@ -1748,16 +1773,16 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
   chosenShelf = existing ? shelfOf(existing) : (!notFocus && preferShelf === "focus") ? "focus"
     : byTitle || (preferShelf && preferShelf !== "focus" ? preferShelf : null) || (rec.isbn?.startsWith("97911") || rec.isbn?.startsWith("97889") ? "ko" : "en");
   paintShelf();
-  rDay = returnDay || localDay(); paintDate();
+  rDay = returnDay || (rDayStick && rDayStick.on === localDay() ? rDayStick.day : localDay()); paintDate(); // v511
 
   const prev = existing && !reread ? readTo(existing) : 0;
   $("soFar").hidden = !prev && !reread;
-  $("soFar").textContent = reread ? `${roundOf(existing) + 1}번째 ${isFo(existing) ? "듣기" : "읽기"}를 시작해요! 1쪽부터 다시 기록해요`
-    : prev ? `지난번까지 ${prev}쪽 읽었어요 → 오늘은 ${prev + 1}쪽부터` : "";
+  $("soFar").textContent = reread ? `${roundOf(existing) + 1}번째 ${isFo(existing) ? "듣기" : "읽기"} 시작` // v511: 짧게 (쪽 줄 옆에)
+    : prev ? `지난번 ${prev}쪽까지` : "";
   $("rTotal").value = total || "";
   $("rFrom").value = prev + 1; // 다음 기록은 지난번 다음 쪽부터 (고칠 수 있어요)
   $("rTo").value = ""; $("rMin").value = ""; $("rHour").value = "";
-  $("rTo").placeholder = "몇 쪽까지";
+  $("rTo").placeholder = "몇"; ppPaint(true); // v511
   // 쪽수 정보가 없는 책: 적어 주면 다른 회원과 함께 써요
   rec.noPages = !total && !!rec.isbn && !self;
   $("pagesShare").hidden = !rec.noPages;
@@ -1781,7 +1806,7 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
     });
   }
   paintState();
-  $("pagesLabel").textContent = prev ? "오늘 읽은 쪽 (몇 쪽부터 ~ 몇 쪽까지) / 전체" : "읽은 쪽 (몇 쪽부터 ~ 몇 쪽까지) / 전체";
+  $("pagesLabel").textContent = prev ? "오늘 쪽" : "쪽"; // v511: 이름은 짧게 (칸 안 글씨로 알려 줘요)
   syncDone();
   $("rTiming").textContent = rec.isbn ? `ISBN ${rec.isbn}` : "";
   paintRecSeries();
@@ -2702,15 +2727,12 @@ function fillView(r) {
   $("vMeta").textContent = [SHELVES[shelfOf(r)], r.totalPages && `${r.totalPages}쪽`, (minsOf(r) + bookMins(r)) && `${fmtMin(minsOf(r) + bookMins(r))} ${isFo(r) ? "들음" : "읽음"}`, !isFo(r) && `${pointsOf(r)}점`].filter(Boolean).join(" · ");
   $("vProgress").innerHTML = progressText(r)
     ? `<b>${esc(progressText(r))}</b>${r.totalPages ? `<div class="bar"><i style="width:${pct(r)}%"></i></div>` : ""}` : "";
-  const rounds = roundOf(r);
-  $("vSessions").innerHTML = Array.from({ length: rounds }, (_, i) => i + 1).map((n) => {
-    const ss = roundSessions(r, n).sort((a, b) => a.day.localeCompare(b.day));
-    const fin = (r.finishes || []).find((f) => f.round === n);
-    const head = rounds > 1 || fin ? `<li class="round-h"><b>${n}번째</b><span>${ss[0] ? shortDay(ss[0].day) : ""}${fin ? ` ~ ${shortDay(fin.day)} · 다 ${isFo(r) ? "들음" : "읽음"}` : ` ~ ${isFo(r) ? "듣는" : "읽는"} 중`}</span></li>` : "";
-    return head + ss.map((s) => `<li data-si="${r.sessions.indexOf(s)}"><span>${prettyDay(s.day)}</span><b>${sessionText(s)}</b>${vsMemo(s)}</li>`).join(""); // v330: 메모·사진
-  }).join("");
-  const bt = bookTimes(r); // 따로 적은 읽은 시간
-  if (bt.length) $("vSessions").innerHTML += `<li class="round-h"><b>${ico("clock")} 읽은 시간</b><span>모두 ${fmtMin(bookMins(r))}</span></li>` + bt.map((x) => `<li><span>${prettyDay(x.day)}</span><b>${fmtMin(x.minutes)}</b></li>`).join("");
+  // v511: 읽은 기록은 날짜만 짧게 (최근 날짜부터 · 누르면 그날 메모·사진) · 따로 적은 읽은 시간도 작게
+  const ses = (r.sessions || []).map((s, i) => ({ s, i })).filter((x) => x.s.day).sort((a, b) => b.s.day.localeCompare(a.s.day));
+  const bt = bookTimes(r);
+  $("vSessions").classList.add("vs-chips");
+  $("vSessions").innerHTML = ses.map(({ s, i }) => `<li data-si="${i}" title="${esc(sessionText(s))}">${shortDay(s.day)}${s.memo || s.photos?.length ? '<i class="vs-m">✎</i>' : ""}</li>`).join("")
+    + bt.map((x) => `<li class="vs-t">${ico("clock")} ${shortDay(x.day)} ${fmtMin(x.minutes)}</li>`).join("");
   $("vHome").checked = !!r.home; $("vHome").disabled = !!PEEK;
   // 다른 집 책장 구경 중에는 우리 집 책장 체크·책장 바꾸기를 안 보여 줌
   $("vHome").closest("label").hidden = !!PEEK;
@@ -11757,7 +11779,7 @@ document.addEventListener("click", (e) => {
 // ---------- v328: 책 기록에 한 줄 메모 · 사진 (한줄평과 따로, 그날 기록에 붙음) · 표지 사진 ----------
 var RM = { files: [], cover: null, auto: null };
 const RM_MAX = 5;
-$("focusRow").insertAdjacentHTML("afterend", `<div class="field" id="rmWrap"><span>오늘의 메모 (선택)</span>
+$("focusRow").insertAdjacentHTML("afterend", `<div class="field" id="rmWrap"><span>메모</span>
   <textarea id="rMemo" class="rm-ta" maxlength="300" rows="2" placeholder="오늘 읽으며 든 생각, 아이가 한 말을 짧게"></textarea>
   <div class="rm-ph" id="rmPh"></div>
   <small class="rm-hint">표지가 없는 책은 첫 사진이 표지 자리에 작게 들어가요</small>
@@ -11828,9 +11850,10 @@ const mbBookPhotos = (picks, d0, d1) => picks.flatMap((g) => (g.rows || []).flat
 const mbMemo = (x, d0, d1, ph) => mbSessions(x, d0, d1).map((s) => `${s.memo ? `<div class="memo">${esc(s.memo)}</div>` : ""}${phGrid(s.photos, ph)}`).join("");
 
 // ---------- v330: 책 정보의 읽은·들은 기록은 최근 3개만, 나머지는 「⋯ 더 보기」 · 기록마다 메모·사진 ----------
-const VS_SHOW = 3;
+let VS_SHOW = 3;
 function vsFold() {
   const ol = $("vSessions"); if (!ol) return;
+  VS_SHOW = ol.classList.contains("vs-chips") ? 12 : 3; // v511: 날짜 알약은 12개까지 보이고 나머지는 더 보기
   const ses = [...ol.children].filter((li) => !li.classList.contains("round-h") && !li.classList.contains("vs-more"));
   if (ses.length > VS_SHOW + 1) {
     const cut = ses[ses.length - VS_SHOW], kids0 = [...ol.children];
@@ -11959,7 +11982,7 @@ function renderMonthTable() {
   row.className = "v-prow"; $("vProgress").before(row); row.append($("vProgress"), lab);
   lab.title = "우리 집 책장에 있는 책";
   lab.querySelector("span").firstChild.textContent = "우리 집 책";
-  $("vSessH").insertAdjacentHTML("afterend", `<small class="vs-hint" id="vsHint">줄을 누르면 그날 메모·사진을 적어요</small>`);
+  $("vSessH").insertAdjacentHTML("afterend", `<small class="vs-hint" id="vsHint">날짜를 누르면 그날 메모·사진을 적어요</small>`);
 }
 
 // ---------- v340: 글씨 꾸미기에 밑줄 (게시판 · 블로그 글쓰기) — 고른 글자가 이미 밑줄이면 빼고, 아니면 긋기 ----------
