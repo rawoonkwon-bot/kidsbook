@@ -7475,7 +7475,7 @@ function paintGuest() {
   // v296: 답글에도 답글 (주인과 첫 글 쓴 사람이 이어서 이야기) · 답글은 엔터로 줄 바꿈 · 글마다 하트
   const topOf = (g) => (g.parent_id ? all.find((x) => x.id === g.parent_id) : g);
   const canReply = (g) => { const t = topOf(g); return !!me && !!t && (st.me || t.user_id === me); };
-  const heart = (g) => { const h = lk[g.id] || {}; return `<button type="button" class="gb-heart${h.mine ? " on" : ""}" data-g="like" data-id="${g.id}" aria-label="하트" aria-pressed="${h.mine ? "true" : "false"}">${h.mine ? "♥" : "♡"}${h.n ? `<span>${h.n}</span>` : ""}</button>`; };
+  const heart = (g) => { const h = lk[g.id] || {}; return `<button type="button" class="gb-heart${h.mine ? " on" : ""}" data-g="like" data-id="${g.id}" aria-label="하트" aria-pressed="${h.mine ? "true" : "false"}">${h.mine ? "♥" : "♡"}${h.n ? `<span>${h.n}</span>${g.user_id === me ? `<i class="rx-chev" data-g="who" data-id="${g.id}">▾</i>` : ""}` : ""}</button>`; };
   const row = (g, sub) => `<li class="gb-item${sub ? " sub" : ""}">
       <div class="gb-top"><button type="button" class="who" data-u="${esc(g.user_id)}">${avatar(g.nick, g.face, "av sm")}<b>${esc(g.nick)}</b></button>${g.secret ? `<span class="gb-lock" title="비밀글" aria-label="비밀글">${ico("lock")}</span>` : ""}<small>${ago(g.created_at)}</small>${edMark(g)}
         <span class="gb-acts">${me ? heart(g) : ""}${edBtn(g, "guestbook", 300)}${canReply(g) ? `<button type="button" class="link-btn" data-g="reply" data-id="${g.id}">답글</button>` : ""}${g.user_id === me || st.me ? `<button type="button" class="icon-btn" data-g="del" data-id="${g.id}" aria-label="지우기" title="지우기">${ico("trash")}</button>` : `<button type="button" class="icon-btn" data-g="flag" data-id="${g.id}" aria-label="신고" title="신고">${ico("flag")}</button>`}</span></div>
@@ -7512,6 +7512,11 @@ $("gbList").addEventListener("click", async (e) => {
     if (!confirm("이 방명록 글을 지울까요?")) return;
     try { await sync.deleteGuest(id); await loadGuest(gbNow); paintGuest(); } catch { toast("지우지 못했어요"); }
   } else if (g === "flag") reportIt("guest", id);
+  else if (g === "who") { // v519: 내 방명록 글 하트 ▾ → 누른 사람
+    e.stopPropagation(); const li = b.closest("li"); let box = li?.querySelector(":scope > .who-bub.gb-who");
+    if (li && !box) { box = Object.assign(document.createElement("div"), { className: "who-bub gb-who", hidden: true }); li.appendChild(box); }
+    if (box) toggleWho(box, "gb", id);
+  }
   else if (g === "like") {
     if (b.disabled) return;
     b.disabled = true;

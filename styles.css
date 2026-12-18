@@ -5582,3 +5582,4 @@ dialog.sheet:not([open]) { display: none; }
 /* v518: 내 댓글 하트 ▾ → 누른 사람 */
 .ch .rx-chev { cursor: pointer; padding: 0 2px; }
 li > .who-bub.ch-who { margin: 6px 0 2px; }
+.gb-heart .rx-chev { font-style: normal; margin-left: 2px; cursor: pointer; } /* v519 */

@@ -1891,6 +1891,7 @@ export async function recReacts(owner, ids) {
 // 하트를 누른 회원 (글·기록 주인에게만 읽혀요) → [{ user_id, nick, face }]
 export async function likers(kind, id, owner = null) {
   const c = await client();
+  if (kind === "gb") { const { data, error } = await c.rpc("guest_likers", { p_id: id }); if (error) throw error; return (data || []).map((x) => ({ user_id: x.user_id, nick: x.nick, face: null })); } // v519: 방명록 하트 (쓴 사람만)
   const q = kind === "post" ? c.from("likes").select("user_id").eq("post_id", id)
     : kind === "blog" ? c.from("blog_likes").select("user_id").eq("blog_id", id)
     : kind === "cmt" ? c.from("comment_likes").select("user_id").eq("tb", owner).eq("comment_id", id) // v518: 댓글 하트 (댓글 쓴 사람만 읽혀요)
