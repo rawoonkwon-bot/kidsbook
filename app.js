@@ -2727,6 +2727,7 @@ function fillView(r) {
   $("vMeta").textContent = [SHELVES[shelfOf(r)], r.totalPages && `${r.totalPages}쪽`, (minsOf(r) + bookMins(r)) && `${fmtMin(minsOf(r) + bookMins(r))} ${isFo(r) ? "들음" : "읽음"}`, !isFo(r) && `${pointsOf(r)}점`].filter(Boolean).join(" · ");
   $("vProgress").innerHTML = progressText(r)
     ? `<b>${esc(progressText(r))}</b>${r.totalPages ? `<div class="bar"><i style="width:${pct(r)}%"></i></div>` : ""}` : "";
+  const rounds = roundOf(r); // 아래 「다시 읽기 (N번째)」·독후활동에서 써요
   // v511: 읽은 기록은 날짜만 짧게 (최근 날짜부터 · 누르면 그날 메모·사진) · 따로 적은 읽은 시간도 작게
   const ses = (r.sessions || []).map((s, i) => ({ s, i })).filter((x) => x.s.day).sort((a, b) => b.s.day.localeCompare(a.s.day));
   const bt = bookTimes(r);
