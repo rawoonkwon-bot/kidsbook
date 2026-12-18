@@ -5447,3 +5447,13 @@ dialog.sheet:not([open]) { display: none; }
 #recordPage #rmWrap .rm-add { width: 40px; height: 40px; font-size: 0; gap: 0; padding: 0; border-radius: 10px; }
 #recordPage #rmWrap .rm-add .ico, #recordPage #rmWrap .rm-add svg { width: 18px; height: 18px; }
 #recordPage #rmWrap .rm-th { width: 40px; height: 40px; }
+
+/* v514: 팀장 혼자 대문글 · 그만두기 쪽지 */
+.tb-solo { margin: 4px 0 6px; font-size: 13px; line-height: 1.5; color: var(--ink); }
+.tb-gmode { display: block; margin: 6px 0 2px; font-size: 12.5px; }
+.tb-quits { background: #FFF6D6; border: 1px solid #E9C449; border-radius: 12px; padding: 8px 10px; margin-bottom: 10px; font-size: 13px; }
+.tb-quits p { margin: 0 0 4px; }
+.tb-q { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px dashed #EADBA8; }
+.tb-q:first-of-type { border-top: 0; }
+.tb-q span { flex: 1; min-width: 0; }
+.tb-q small { display: block; color: var(--muted, #8A8070); font-size: 12px; }

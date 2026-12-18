@@ -6090,7 +6090,13 @@ function openWrite(p = null) {
     wTeam = p?.topic?.team ? { k: p.topic.corner, kind: p.topic.team, day: p.topic.day, pin: p.topic.pin, pinAt: p.topic.pinAt } : wTeamPre; wTeamPre = null;
     $("peBoard").hidden = !!wTeam; $("peTeamFo").hidden = !wTeam || !["prog", "gate"].includes(wTeam.kind); // v452: 대문글에도 포트폴리오
     if (wTeam) {
-      $("peCornerRow").hidden = true; wSchOk = false; peSchPaint(); $("peDraft").hidden = true;
+      $("peCornerRow").hidden = true; $("peDraft").hidden = true;
+      // v514: 대문글은 예약 가능 (앞날 차례 · 새 글이나 아직 안 올라간 예약 글) — 기본은 그 전날 밤 9시
+      const gSch = wTeam.kind === "gate" && wTeam.day > localDay() && (!p || Date.parse(p.created_at) > Date.now());
+      wSchOk = gSch;
+      if (gSch && !p) { const z = new Date(wTeam.day + "T21:00:00"); z.setDate(z.getDate() - 1); const t0 = z.getTime() < Date.now() + 3e5 ? new Date(Date.now() + 3e5) : z;
+        $("peSch").checked = false; $("peSchAt").value = new Date(t0.getTime() - t0.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); }
+      peSchPaint();
       if (!p) { const nm = sync.cornerInfo(wTeam.k)?.name || "팀방", x = `${nm} ${wTeam.kind === "notice" ? "공지" : `${tmMd(wTeam.day)} ${wTeam.kind === "gate" ? "대문글" : "진행글"}`}`;
         $("peTitle").value = /^\s*\[/.test(nm) ? `${x} · ` : `[${x}] `; } // v473: 이름에 이미 [ ]가 있으면 괄호를 또 씌우지 않음 // v455: 팀방 공지
     }
@@ -8911,6 +8917,8 @@ function alText(a) {
   if (a.src === "cnew") return `<span>${a.body ? `<b>${esc(a.body)}</b>에 ` : "참여한 코너에 "}새 글이 올라왔어요</span>`; // v402: body = 코너 이름
   if (a.src === "fb") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 고칠 곳을 알려줬어요</span>`; // v414: 관리자만
   if (a.src === "ca") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 팀방을 신청했어요 · ${esc(a.title || "")}</span>`; // v421: 관리자만
+  if (a.src === "tq") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 <b>${esc(a.title || "팀방")}</b> 그만두기 쪽지를 보냈어요 · ${esc(a.body || "")}</span>`; // v514
+  if (a.src === "tqd") { const [kn, st] = String(a.body || "").split("|"); return `<span><b>${esc(a.title || "팀방")}</b> 팀장이 ${esc(kn)} 그만두기를 ${st === "ok" ? "받아 줬어요" : "「다음에」라고 했어요"}</span>`; }
   if (a.src === "tg8") return `<span>내일(${esc(a.body || "")}) <b>${esc(a.title || "팀방")}</b> 대문글 차례예요. 밤 10시까지 열어 주세요</span>`; // v423
   if (a.src === "tg10") return `<span><b>${esc(a.title || "팀방")}</b> 내일(${esc(a.body || "")}) 대문글이 아직 없어요${a.nick ? ` · ${esc(a.nick)}님 차례` : ""}. 열어 주시거나, 팀장님이 대신 열어 주세요</span>`; // 당사자와 팀장만
   if (a.src === "tstart1") return `<span>내일(${esc(a.body || "")}) <b>${esc(a.title || "팀방")}</b> 팀방이 시작돼요. 내일 만나요!</span>`;
@@ -9005,7 +9013,7 @@ $("alList").addEventListener("click", async (e) => {
   else if (src === "join" || src === "nick") openMom(ref);
   else if (src === "fb") { openAdmin(); setTimeout(() => $("admFbH")?.scrollIntoView({ block: "start" }), 600); } // v414
   else if (src === "ca") { openAdmin(); setTimeout(() => $("admCaH")?.scrollIntoView({ block: "start" }), 600); } // v421
-  else if (["tg8", "tg10", "tstart1", "tstart0", "tsched"].includes(src)) openCorner(ref); // v423: 팀방으로
+  else if (["tg8", "tg10", "tstart1", "tstart0", "tsched", "tq", "tqd"].includes(src)) openCorner(ref); // v423: 팀방으로
   else if (src === "tgate" || src === "tnote") openPost(ref);
   else if (src === "nwread") { // v374: 그 호의 같이 읽기(식탁 이야기)로
     openCorner("news").then((ok) => {
@@ -9988,11 +9996,12 @@ function tmPaint() {
   const mine = new Set((i.members || []).filter((m) => m.mine).map((m) => m.kid_id));
   const can = (k) => (tg ? tg.includes(gradeOf(k)) : true);
   const ks = kids.filter((k) => !k.adult || !tg);
+  const qOf = (id) => (i.members || []).find((m) => m.mine && m.kid_id === id)?.q || null; // v514: 내 아이 취소 쪽지
   let h = `<div class="tm-sum"><span class="tm-st ${!open ? "go" : full ? "full" : "on"}">${!open ? "진행 중" : full ? "마감" : "모집 중"}</span>${i.lead_nick ? `<span class="tm-lead-n">팀장 <b>${esc(i.lead_nick)}</b></span>` : ""}<span><b>${i.n}</b> / ${i.cap || "-"}명</span><span>${tg ? esc(tg.join("·")) : "전체 학년"}</span><span>${tmMd(i.start)} ~ ${tmMd(i.end)}</span></div>`;
   if (i.cap) h += `<div class="tm-bar"><i style="width:${Math.min(100, (i.n / i.cap) * 100)}%"></i></div>`;
   if (open && AUTH.user && !PEEK) {
     h += `<p class="tm-h">${full ? "자리가 다 찼어요" : "어느 아이로 참가할까요? <small>선착순이에요</small>"}</p><div class="tm-kids">${ks.map((k) => { const m = mine.has(k.id), ok = can(k);
-      return `<button type="button" class="tm-kid${m ? " in" : ""}" data-tk="${esc(k.id)}"${!m && (!ok || full) ? " disabled" : ""}><span><b>${esc(k.nick)}</b><small>${esc(gradeOf(k) || "학년 없음")}${!m && !ok ? " · 학년이 안 맞아요" : ""}</small></span><em>${m ? "· 참가 중 ✕" : full ? "· 마감" : ok ? "+ 참가 신청" : ""}</em></button>`; }).join("") || `<small class="muted">아이를 먼저 등록해 주세요</small>`}</div>`;
+      return `<button type="button" class="tm-kid${m ? " in" : ""}" data-tk="${esc(k.id)}"${!m && (!ok || full) ? " disabled" : ""}><span><b>${esc(k.nick)}</b><small>${esc(gradeOf(k) || "학년 없음")}${!m && !ok ? " · 학년이 안 맞아요" : ""}</small></span><em>${m ? (qOf(k.id)?.st === "ask" ? "· 취소 쪽지 보냄" : i.head ? "· 참가 중 ✕" : "· 참가 중") : full ? "· 마감" : ok ? "+ 참가 신청" : ""}</em></button>`; }).join("") || `<small class="muted">아이를 먼저 등록해 주세요</small>`}</div>`;
   } else if (!open) h += `<p class="tm-h">모집이 끝났어요${mine.size ? " · 참가 중이에요" : ""}</p>`;
   const ms = i.members || [];
   h += `<details class="tm-ms"${ms.length && ms.length <= 12 ? " open" : ""}><summary>참가자 ${ms.length}명</summary>${ms.length ? `<ol>${ms.map((m) => `<li${m.mine ? ' class="me"' : ""}><b>${esc(m.nick || "?")}</b>${m.lead ? ` <span class="tm-lead">팀장</span>` : ""} <small>${esc(m.kid || "")} · ${esc(m.grade || "")}</small></li>`).join("")}</ol>` : `<p class="muted">아직 아무도 없어요. 첫 참가자가 되어 보세요!</p>`}</details>`;
@@ -10002,6 +10011,15 @@ $("cnTeam").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-tk]"); if (!b || b.disabled) return;
   const k = kids.find((x) => x.id === b.dataset.tk); if (!k) return;
   const inn = (tm.info.members || []).some((m) => m.mine && m.kid_id === k.id);
+  if (inn && !tm.info.head) { // v514: 참가 취소는 팀장 권한 — 팀장에게 쪽지로 부탁
+    const q = (tm.info.members || []).find((m) => m.mine && m.kid_id === k.id)?.q;
+    b.disabled = true;
+    try {
+      if (q?.st === "ask") { if (confirm(`${k.nick} 취소 쪽지를 거둘까요?`)) { await sync.teamQuitCancel(q.id); toast("쪽지를 거뒀어요"); } }
+      else { const msg = prompt(`${k.nick} 참가 취소는 팀장이 해 줘요.\n팀장에게 쪽지를 보낼게요. 남길 말 (안 적어도 돼요)`, ""); if (msg !== null) { await sync.teamQuitAsk(tm.k, k.id, msg); toast("팀장에게 쪽지를 보냈어요"); } }
+    } catch { toast("처리하지 못했어요. 다시 해 주세요"); }
+    await tmLoad(tm.k); tbLoad(tm.k); return;
+  }
   if (inn && !confirm(`${k.nick} 참가를 취소할까요? 자리가 다시 나요.`)) return;
   b.disabled = true;
   try {
@@ -10027,7 +10045,7 @@ async function tbLoad(cn) {
 function tbPaint() {
   const B = tm.board, me = AUTH.user?.id, t = localDay(), now = new Date(), tom = localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
   const days = B.days || [], d = tm.sel, row = days.find((x) => x.day === d);
-  const posts = (tm.posts || []).filter((p) => p.topic?.team && Date.parse(p.created_at) <= Date.now());
+  const posts = (tm.posts || []).filter((p) => p.topic?.team && (Date.parse(p.created_at) <= Date.now() || (p.topic.team === "gate" && p.user_id === me))); // v514: 내 예약 대문글은 나한테 보여요
   const gateOf = (day) => posts.find((p) => p.topic.team === "gate" && p.topic.day === day);
   const progOf = (day) => posts.filter((p) => p.topic.team === "prog" && p.topic.day === day).sort((a, b) => a.created_at.localeCompare(b.created_at));
   const mems = B.members || [], meM = mems.find((m) => m.u === me), amIn = !!meM && !meM.out;
@@ -10052,10 +10070,11 @@ function tbPaint() {
   // 왼쪽: 그날
   const i = days.findIndex((x) => x.day === d), g = gateOf(d), pr = progOf(d);
   const late = d < t || d === t || (d === tom && now.getHours() >= 22); // 밤 10시가 넘으면 누구든 대신
-  const canGate = amIn && !g && (row?.u === me || late) && d >= t;
+  const solo = B.gate === "head"; // v514: 팀장 혼자 대문글
+  const canGate = !g && d >= t && (solo ? B.head : amIn && (row?.u === me || late));
   let L = `<div class="tb-nav"><button type="button" data-tbgo="${i - 1}"${i > 0 ? "" : " disabled"} aria-label="앞 날">‹</button><b>${tmMd(d)} (${tbDow(d)})${d === t ? " · 오늘" : ""}</b><button type="button" data-tbgo="${i + 1}"${i < days.length - 1 ? "" : " disabled"} aria-label="다음 날">›</button></div>`;
-  L += g ? `<button type="button" class="tb-gate" data-pid="${g.id}"><span class="tb-tag gate">대문글</span><b>${esc(g.title)}</b><small>${esc(g.nick)}${g.topic.folio?.length ? " · 📚 포트폴리오" : ""}${g.nComments ? ` · 💬 ${g.nComments}` : ""}</small><span class="tb-pv">${esc(plainText(g.body).slice(0, 140))}</span></button>`
-    : `<div class="tb-miss"><p>${tmMd(d)} 대문글이 아직 없어요 · <b>${esc(row?.nick || "?")}</b>님 차례${d === tom && !late ? " · 밤 10시가 넘으면 누구든 대신 열 수 있어요" : ""}</p>${canGate ? `<button type="button" class="btn dark" data-tbw="gate">${row?.u === me ? "대문글 쓰기" : "대신 대문글 쓰기"}</button>` : ""}</div>`;
+  L += g ? `<button type="button" class="tb-gate" data-pid="${g.id}"><span class="tb-tag gate">대문글</span>${Date.parse(g.created_at) > Date.now() ? nwSchTag(g) : ""}<b>${esc(g.title)}</b><small>${esc(g.nick)}${g.topic.folio?.length ? " · 📚 포트폴리오" : ""}${g.nComments ? ` · 💬 ${g.nComments}` : ""}</small><span class="tb-pv">${esc(plainText(g.body).slice(0, 140))}</span></button>`
+    : `<div class="tb-miss"><p>${tmMd(d)} 대문글이 아직 없어요 · ${solo ? `팀장 <b>${esc(row?.nick || "?")}</b>님이 열어요` : `<b>${esc(row?.nick || "?")}</b>님 차례${d === tom && !late ? " · 밤 10시가 넘으면 누구든 대신 열 수 있어요" : ""}`}</p>${canGate ? `<button type="button" class="btn dark" data-tbw="gate">${row?.u === me || solo ? "대문글 쓰기" : "대신 대문글 쓰기"}</button>` : ""}</div>`;
   L += pr.length ? `<div class="tb-progs">${pr.map((p) => `<button type="button" class="tb-prog" data-pid="${p.id}"><span class="tb-tag in">출석</span><span class="tb-pt"><b>${esc(p.title)}</b><small>${esc(p.nick)}${kidsOf(p.user_id) ? ` · ${esc(kidsOf(p.user_id))}` : ""}${p.topic.folio?.length ? " · 📚 포트폴리오" : ""}${p.nComments ? ` · 💬 ${p.nComments}` : ""}</small></span></button>`).join("")}</div>`
     : d <= t ? `<p class="muted tb-none">아직 진행글이 없어요.</p>` : "";
   if (amIn && d <= t && !did.has(`${me}|${d}`)) L += `<button type="button" class="btn dark tb-write" data-tbw="prog">✏️ ${tmMd(d)} 진행글 쓰기</button>`;
@@ -10067,13 +10086,15 @@ function tbPaint() {
   const sw = B.head && tm.swap, swA = sw && tm.swapA ? days.find((x) => x.day === tm.swapA) : null;
   const cell = (x) => { if (!x) return `<span class="tb-cd emp"></span>`; const gg = gateOf(x.day), ab = absDay(x);
     return `<button type="button" class="tb-cd${x.day === d && !sw ? " sel" : ""}${x.day === t ? " today" : ""}${x.u === me ? " me" : ""}${ab ? " ab" : ""}${swA?.day === x.day ? " pick" : ""}" data-tbday="${x.day}"><span>${+x.day.slice(5, 7)}/${+x.day.slice(8)}</span><b>${esc(x.nick || "?")}</b>${ab ? "<em>예약결석</em>" : ""}${gg ? "<i>✓</i>" : ""}</button>`; };
-  const warn = B.head ? days.filter((x) => x.day >= t && absDay(x) && !gateOf(x.day)) : [];
+  const warn = B.head && !solo ? days.filter((x) => x.day >= t && absDay(x) && !gateOf(x.day)) : [];
   let R = `${early ? `<p class="muted tb-early">팀원에게는 ${tmMd(open0)}부터 보여요 (팀장·관리자만 지금 보여요)</p>` : ""}`
     + (warn.length ? `<div class="tb-warn"><p>⚠ 대문글 차례인데 예약결석한 분이 있어요 · 날짜를 눌러 다른 분과 바꿔 주세요</p>${warn.map((x) => `<button type="button" data-tbsw="${x.day}">${tmMd(x.day)} <b>${esc(x.nick || "?")}</b> ›</button>`).join("")}</div>` : "")
-    + `<details class="tb-box" open><summary>대문글 순서 <small>${B.days_mode === "daily" ? "매일" : "평일만"}</small></summary>`
+    + (solo ? `<details class="tb-box" open><summary>대문글 <small>팀장 혼자 · ${B.days_mode === "daily" ? "매일" : "평일만"}</small></summary><p class="tb-solo">팀장 <b>${esc(days[0]?.nick || tm.info?.lead_nick || "")}</b>님이 날마다 대문글을 열어요. 팀원은 진행글만 써요.</p>${B.head ? `<button type="button" class="link-btn tb-gmode" data-tbg="rot">돌아가며 쓰기로 바꾸기</button>` : ""}` : "")
+    + (solo ? "" : `<details class="tb-box" open><summary>대문글 순서 <small>${B.days_mode === "daily" ? "매일" : "평일만"}</small></summary>`
     + (B.head ? `<p class="tb-swh">${sw ? swA ? `<b>${tmMd(swA.day)} ${esc(swA.nick || "?")}</b>님과 바꿀 분을 아래에서 골라 주세요` : "바꿀 날짜를 눌러 주세요" : "팀장은 순서를 맞바꿀 수 있어요"} <button type="button" class="link-btn" data-tbsw="${sw ? "off" : "on"}">${sw ? "그만 바꾸기" : "순서 바꾸기"}</button></p>` : "")
-    + `<div class="tb-cal w${wk}"><div class="tb-wh">${TB_DOW.slice(1).concat(TB_DOW[0]).slice(0, wk).map((x) => `<span>${x}</span>`).join("")}</div>${weeks.map((w) => `<div class="tb-wk">${w.c.map(cell).join("")}</div>`).join("")}</div>`;
-  if (swA) { // 맞바꿀 사람 고르기: 그 사람의 (오늘 이후) 첫 차례 날짜와 맞바꿔요
+    + `<div class="tb-cal w${wk}"><div class="tb-wh">${TB_DOW.slice(1).concat(TB_DOW[0]).slice(0, wk).map((x) => `<span>${x}</span>`).join("")}</div>${weeks.map((w) => `<div class="tb-wk">${w.c.map(cell).join("")}</div>`).join("")}</div>`)
+    + (!solo && B.head ? `<button type="button" class="link-btn tb-gmode" data-tbg="head">팀장 혼자 쓰기로 바꾸기</button>` : "");
+  if (swA && !solo) { // 맞바꿀 사람 고르기: 그 사람의 (오늘 이후) 첫 차례 날짜와 맞바꿔요
     const nx = (u) => days.find((x) => x.u === u && x.day >= t);
     R += `<div class="tb-swl">${users.filter((m) => !m.out && m.u !== swA.u).map((m) => { const n = nx(m.u); return `<button type="button" data-tbswu="${m.u}"><b>${esc(m.nick || "?")}</b><small>${n ? tmMd(n.day) : "차례 없음"}</small></button>`; }).join("")}</div>`;
   }
@@ -10093,6 +10114,16 @@ function tbPaint() {
       + (B.head ? `<select id="tbAbsWho">${users.filter((m) => !m.out).map((m) => `<option value="${m.u}"${m.u === me ? " selected" : ""}>${esc(m.nick || "?")}</option>`).join("")}</select>` : "")
       + `<select id="tbAbsDay">${fut.map((x) => `<option value="${x.day}">${tmMd(x.day)} (${tbDow(x.day)})</option>`).join("")}</select><button type="button" class="link-btn" data-tbabs="on">걸기</button>`
       + `${(B.abs || []).filter((a) => a.u === me || B.head).sort((a, b) => a.day.localeCompare(b.day)).map((a) => `<div class="tb-ab"><span>${esc(users.find((m) => m.u === a.u)?.nick || "?")} · ${tmMd(a.day)}</span>${a.day >= t || B.head ? `<button type="button" class="link-btn" data-tbabsoff="${a.day}" data-u="${a.u}">풀기</button>` : ""}</div>`).join("")}</div></details>`;
+  }
+  // v514: 그만두기 — 시작한 뒤에는 팀장에게 쪽지로 · 팀장이 받아 주면 그 아이는 「그만둠」
+  { const qs = B.quits || [], askQ = qs.filter((q) => q.st === "ask"), mineQ = qs.filter((q) => q.u === me);
+    if (B.head && askQ.some((q) => q.u !== me)) R = `<div class="tb-quits"><p><b>그만두기 쪽지 ${askQ.filter((q) => q.u !== me).length}</b></p>${askQ.filter((q) => q.u !== me).map((q) => `<div class="tb-q"><span><b>${esc(q.nick || "?")}</b> · ${esc(q.kid || "")}${q.msg ? `<small>${esc(q.msg)}</small>` : ""}</span><button type="button" class="link-btn" data-tbqd="${q.id}" data-ok="1">받아주기</button><button type="button" class="link-btn" data-tbqd="${q.id}" data-ok="0">다음에</button></div>`).join("")}</div>` + R;
+    const myKids = mems.filter((m) => m.u === me && !m.out);
+    if (amIn && myKids.length && days[0].day <= t) {
+      R += `<details class="tb-box"><summary>그만두기 <small>팀장에게 쪽지</small></summary><div class="tb-abs">${myKids.map((m) => { const q = mineQ.find((x) => x.kid === m.kid && x.st === "ask"), dn = mineQ.find((x) => x.kid === m.kid && x.st === "no");
+        return q ? `<div class="tb-ab"><span>${esc(m.kid || "")} · 팀장에게 보냈어요</span><button type="button" class="link-btn" data-tbqc="${q.id}">쪽지 거두기</button></div>`
+          : `<div class="tb-ab"><span>${esc(m.kid || "")}${dn ? " · 팀장이 「다음에」라고 했어요" : ""}</span><button type="button" class="link-btn" data-tbq="${esc(m.kid || "")}">그만두고 싶어요</button></div>`; }).join("")}</div></details>`;
+    }
   }
   $("cnTeamBoard").innerHTML = `<div class="tb-main">${N}${L}</div><div class="tb-side">${R}</div>`;
 }
@@ -10116,6 +10147,19 @@ $("cnTeamBoard").addEventListener("click", async (e) => {
     try { const p = await sync.getPost(pn.dataset.tbpin); await sync.savePost({ id: p.id, board: p.board, title: p.title, body: p.body, photos: p.photos || [], topic: { ...(p.topic || {}), pin: on, ...(on ? { pinAt: Date.now() } : {}) } }); toast(on ? "공지를 다시 고정했어요" : "공지 고정을 풀었어요"); }
     catch { toast("바꾸지 못했어요"); }
     openCorner(tm.k); return; }
+  const tg = e.target.closest("[data-tbg]"); // v514: 대문글 돌아가며 ↔ 팀장 혼자
+  if (tg) { const g = tg.dataset.tbg;
+    if (!confirm(g === "head" ? "오늘부터 대문글을 팀장 혼자 쓸까요?\n앞으로의 대문글 차례가 모두 팀장으로 바뀌어요." : "오늘부터 대문글을 돌아가며 쓸까요?\n앞으로의 차례를 들어온 순서대로 다시 짜요.")) return;
+    tg.disabled = true; try { await sync.teamGateSet(tm.k, g); toast(g === "head" ? "이제 팀장 혼자 대문글을 써요" : "이제 돌아가며 대문글을 써요"); } catch { toast("바꾸지 못했어요"); } tbLoad(tm.k); return; }
+  const tq = e.target.closest("[data-tbq]"); // v514: 그만두기 쪽지 (팀원 → 팀장)
+  if (tq) { const kn = tq.dataset.tbq, kid = kids.find((k) => k.nick === kn); if (!kid) { toast("아이를 찾지 못했어요"); return; }
+    const msg = prompt(`${kn} 팀방을 그만두고 싶다고 팀장에게 쪽지를 보내요.\n팀장에게 남길 말 (안 적어도 돼요)`, ""); if (msg === null) return;
+    tq.disabled = true; try { await sync.teamQuitAsk(tm.k, kid.id, msg); toast("팀장에게 쪽지를 보냈어요"); } catch { toast("보내지 못했어요"); } tbLoad(tm.k); return; }
+  const tqc = e.target.closest("[data-tbqc]");
+  if (tqc) { tqc.disabled = true; try { await sync.teamQuitCancel(tqc.dataset.tbqc); toast("쪽지를 거뒀어요"); } catch { toast("처리하지 못했어요"); } tbLoad(tm.k); return; }
+  const tqd = e.target.closest("[data-tbqd]"); // 팀장: 받아주기 · 다음에
+  if (tqd) { const ok = tqd.dataset.ok === "1"; if (ok && !confirm("받아 주면 그 아이는 「그만둠」이 되고 출석부에서 빠져요. 받아 줄까요?")) return;
+    tqd.disabled = true; try { await sync.teamQuitDecide(tqd.dataset.tbqd, ok); toast(ok ? "그만두기를 받아 줬어요" : "「다음에」로 답했어요"); } catch { toast("처리하지 못했어요"); } tbLoad(tm.k); return; }
   const ab = e.target.closest("[data-tbabs]"), off = e.target.closest("[data-tbabsoff]");
   if (ab || off) {
     const day = off ? off.dataset.tbabsoff : $("tbAbsDay")?.value, who = off ? off.dataset.u : $("tbAbsWho")?.value || null;
@@ -10142,6 +10186,8 @@ const caAdd = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); ret
 const CA_MODE = { link: "신청 링크로", checkin: "날짜별 인증", special: "특별한 코너" };
 const CA_ST = { wait: "기다리는 중", open: "열렸어요 🎉", hold: "보류", no: "이번엔 어려워요" };
 let caMode = "checkin";
+let caGate = "rot"; // v514: 대문글 — rot 돌아가며 · head 팀장 혼자
+const CA_GDESC = { rot: "팀장부터 들어온 순서대로 하루씩 대문글을 열어요.", head: "팀장이 날마다 대문글을 열어요. 팀원은 진행글만 써요." };
 const CA_MAX_DAYS = 31; // v416: 코너 기간 최대 한 달
 // v420: 참가할 학년 — 팀장이 마음대로 켜고 끄기 (고른 학년 아이만 참가)
 const CA_GR = [["유아", ["5세", "6세", "7세"]], ["초등", ["초1", "초2", "초3", "초4", "초5", "초6"]], ["중등", ["중1", "중2", "중3"]], ["고등", ["고1", "고2", "고3"]]];
@@ -10158,6 +10204,7 @@ async function openCa() {
   const t = localDay(); $("caStart").min = caAdd(t, 1); $("caStart").max = caAdd(t, 14); if (!$("caStart").value || $("caStart").value < caAdd(t, 1) || $("caStart").value > caAdd(t, 14)) $("caStart").value = caAdd(t, 10);
   caEndRange();
   caPaintGr();
+  caGate = "rot"; $("caGates").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.g === "rot")); $("caGDesc").textContent = CA_GDESC.rot;
   $("caMine").innerHTML = "";
   $("caDialog").showModal();
   try {
@@ -10172,6 +10219,7 @@ function caEndRange() { const st = $("caStart").value; $("caEnd").min = st; $("c
 $("caStart").addEventListener("change", caEndRange);
 $("caGrades").addEventListener("click", (e) => { const b = e.target.closest("[data-g]"); if (!b) return; const g = b.dataset.g; caOn.has(g) ? caOn.delete(g) : caOn.add(g); caPaintGr(); });
 document.querySelectorAll("#caDialog .ca-gl").forEach((b) => b.addEventListener("click", () => { if (b.dataset.ga === "all") CA_GALL.forEach((g) => caOn.add(g)); else caOn.clear(); caPaintGr(); }));
+$("caGates").addEventListener("click", (e) => { const b = e.target.closest("[data-g]"); if (!b) return; caGate = b.dataset.g; $("caGates").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); $("caGDesc").textContent = CA_GDESC[caGate]; });
 $("caModes").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (!b) return; caMode = b.dataset.m; $("caModes").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); $("caMDesc").textContent = CA_MDESC[caMode] || ""; });
 $("caMine").addEventListener("click", async (e) => { const b = e.target.closest("[data-cadel]"); if (!b || !confirm("이 신청을 취소할까요?")) return; try { await sync.cornerAppCancel(b.dataset.cadel); toast("신청을 취소했어요"); openCa(); } catch { toast("취소하지 못했어요"); } });
 $("caSend").addEventListener("click", async () => {
@@ -10187,7 +10235,7 @@ $("caSend").addEventListener("click", async () => {
   if (!Number.isInteger(cap) || cap < 10 || cap > 30) { toast("인원은 10명부터 30명까지 정할 수 있어요"); $("caCap").focus(); return; }
   $("caSend").disabled = true;
   try {
-    await sync.cornerAppAdd({ name, intro: $("caIntro").value.trim(), explain: $("caExplain").value.trim(), start_day: st, end_day: en, cap, mode: caMode, target: caTarget() });
+    await sync.cornerAppAdd({ name, intro: $("caIntro").value.trim(), explain: $("caExplain").value.trim(), start_day: st, end_day: en, cap, mode: caMode, target: caTarget(), ...(caMode === "checkin" ? { gate: caGate } : {}) });
     ["caName", "caIntro", "caExplain", "caEnd"].forEach((id) => { $(id).value = ""; }); caOn.clear();
     $("caDialog").close(); toast("신청했어요! 관리자가 보고 알려 드릴게요");
   } catch { toast("신청하지 못했어요 (기다리는 신청은 3개까지예요)"); } finally { $("caSend").disabled = false; }
