@@ -5579,3 +5579,6 @@ dialog.sheet:not([open]) { display: none; }
   body:has(main > .tab:is([data-tab="home"], [data-tab="shelf"], [data-tab="port"], [data-tab="board"], [data-tab="stats"], [data-tab="blog"]):not([hidden])) .fab { bottom: calc(env(safe-area-inset-bottom) + 10px + (var(--tbh, 72px) - var(--fbh, 56px)) / 2); }
   body:has(main > .tab:is([data-tab="home"], [data-tab="shelf"], [data-tab="port"], [data-tab="board"], [data-tab="stats"], [data-tab="blog"]):not([hidden])) .ws-fab { bottom: calc(env(safe-area-inset-bottom) + 10px + var(--tbh, 72px) + 12px); }
 }
+/* v518: 내 댓글 하트 ▾ → 누른 사람 */
+.ch .rx-chev { cursor: pointer; padding: 0 2px; }
+li > .who-bub.ch-who { margin: 6px 0 2px; }

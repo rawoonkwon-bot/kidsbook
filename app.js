@@ -5956,7 +5956,7 @@ function cmtTree(list, canDel, canReport = true, tb = "comments") {
   const ids = new Set(list.map((c) => c.id));
   const top = list.filter((c) => !c.parent_id || !ids.has(c.parent_id));
   const row = (c, root) => `<li${root !== c.id ? ` class="re"` : ""}><div>${root !== c.id ? `<span class="re-mark">↳</span>` : ""}<button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button>${(tb === "blog_comments" ? "" : cBadge(c.user_id, postNow?.topic?.corner || postNow?.topic?.corner_op || ""))}<small>${ago(c.created_at)}</small>${edMark(c)}${c.is_secret ? `<i class="sec-tag" title="비밀 댓글">🔒</i>` : ""}
-      ${sync.myId() && !AUTH.offline ? `<button type="button" class="nh ch" data-ch="${esc(c.id)}" data-tb="${tb}" data-n="0" data-m="0" aria-label="댓글 좋아요">${HEART_()}</button>` : ""}${sync.myId() ? `<button type="button" class="re-btn" data-r="${root}" data-n="${esc(c.nick)}">답글</button>` : ""}${edBtn(c, tb, 1000)}${canDel(c) ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : canReport && sync.myId() ? `<button type="button" class="rp-btn" data-rp="${c.id}">신고</button>` : ""}</div>${c.is_secret && c.body == null ? `<p class="sec-hid">🔒 비밀 댓글이에요</p>` : `<p data-bd="${esc(c.id)}">${linkHtml(esc(c.body))}</p>`}</li>`;
+      ${sync.myId() && !AUTH.offline ? `<button type="button" class="nh ch" data-ch="${esc(c.id)}" data-tb="${tb}" data-n="0" data-m="0"${c.user_id && c.user_id === sync.myId() ? ` data-own="1"` : ""} aria-label="댓글 좋아요">${HEART_()}</button>` : ""}${sync.myId() ? `<button type="button" class="re-btn" data-r="${root}" data-n="${esc(c.nick)}">답글</button>` : ""}${edBtn(c, tb, 1000)}${canDel(c) ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : canReport && sync.myId() ? `<button type="button" class="rp-btn" data-rp="${c.id}">신고</button>` : ""}</div>${c.is_secret && c.body == null ? `<p class="sec-hid">🔒 비밀 댓글이에요</p>` : `<p data-bd="${esc(c.id)}">${linkHtml(esc(c.body))}</p>`}</li>`;
   return top.map((c) => row(c, c.id) + list.filter((r) => r.parent_id === c.id).map((r) => row(r, c.id)).join("")).join("")
     || `<li class="muted">첫 댓글을 남겨 보세요</li>`;
 }
@@ -9718,7 +9718,7 @@ async function fillNh(root, owner) {
   } catch { /* 하트 수는 다음에 */ }
 }
 // v256: 댓글 하트 — 숫자 채우기 · 누르면 바로 바뀌고 서버에 저장 (안 되면 되돌림)
-const chPaint = (b, n, m) => { b.dataset.n = n; b.dataset.m = m ? "1" : "0"; b.classList.toggle("on", !!m); b.innerHTML = `${HEART_()}${n ? `<span>${n}</span>` : ""}`; };
+const chPaint = (b, n, m) => { b.dataset.n = n; b.dataset.m = m ? "1" : "0"; b.classList.toggle("on", !!m); b.innerHTML = `${HEART_()}${n ? `<span>${n}</span>${b.dataset.own ? `<i class="rx-chev" data-chw>▾</i>` : ""}` : ""}`; };
 async function fillCh(root) {
   const bs = [...root.querySelectorAll(".ch[data-ch]")]; if (!bs.length) return;
   const tb = bs[0].dataset.tb;
@@ -9728,6 +9728,11 @@ async function fillCh(root) {
 document.addEventListener("click", async (e) => {
   const b = e.target.closest?.(".ch[data-ch]"); if (!b) return;
   e.stopPropagation(); e.preventDefault();
+  if (e.target.closest("[data-chw]")) { // v518: 내 댓글 하트 ▾ → 누른 사람
+    const li = b.closest("li"); let box = li?.querySelector(":scope > .who-bub.ch-who");
+    if (li && !box) { box = Object.assign(document.createElement("div"), { className: "who-bub ch-who", hidden: true }); li.appendChild(box); }
+    if (box) toggleWho(box, "cmt", b.dataset.ch, b.dataset.tb); return;
+  }
   if (b.disabled) return;
   const on = b.dataset.m !== "1", n0 = Number(b.dataset.n) || 0;
   chPaint(b, Math.max(0, n0 + (on ? 1 : -1)), on); b.disabled = true;

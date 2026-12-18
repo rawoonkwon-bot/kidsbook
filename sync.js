@@ -1893,6 +1893,7 @@ export async function likers(kind, id, owner = null) {
   const c = await client();
   const q = kind === "post" ? c.from("likes").select("user_id").eq("post_id", id)
     : kind === "blog" ? c.from("blog_likes").select("user_id").eq("blog_id", id)
+    : kind === "cmt" ? c.from("comment_likes").select("user_id").eq("tb", owner).eq("comment_id", id) // v518: 댓글 하트 (댓글 쓴 사람만 읽혀요)
     : c.from("rec_likes").select("user_id").eq("owner", owner).eq("rec_id", id).order("created_at", { ascending: false });
   const { data, error } = await q.limit(200);
   if (error) throw error;
