@@ -2743,21 +2743,38 @@ function fillView(r) {
     // v486: 고르는 칸은 뺐어요 (대장님 12/17). 내 잠수네 기록 단계가 있으면 그대로, 없으면 우리 DB 단계를 글씨로만
     $("vLevel").innerHTML = PEEK ? "" : jl ? `<span class="jk-pick">잠수네 단계 <b>${esc(jl)}</b></span> <span class="only-me">(나만 보여요)</span>` : `<span class="lv-db" id="vLvDb"></span>`;
     if (!PEEK && !jl) { const paintDb = () => { const el = $("vLvDb"); if (!el || viewing?.id !== r.id) return; el.textContent = lvDbTxt(r).replace(/^ · /, ""); }; paintDb(); loadLvEst([r]).then(paintDb).catch(() => {}); } } // 내 책장에서만 (계정의 비공개 칸에 보관)
-  $("vMeta").textContent = [SHELVES[shelfOf(r)], r.totalPages && `${r.totalPages}쪽`, (minsOf(r) + bookMins(r)) && `${fmtMin(minsOf(r) + bookMins(r))} ${isFo(r) ? "들음" : "읽음"}`, !isFo(r) && `${pointsOf(r)}점`].filter(Boolean).join(" · ");
-  $("vProgress").innerHTML = progressText(r)
-    ? `<b>${esc(progressText(r))}</b>${r.totalPages ? `<div class="bar"><i style="width:${pct(r)}%"></i></div>` : ""}` : "";
+  // v522: 책 정보는 같은 모양 꼬리표 한 줄 (책장 · 쪽수 · 시간 · 점수 · 단계 · 우리 집 책)
+  $("vMeta").innerHTML = [SHELVES[shelfOf(r)], r.totalPages && `${r.totalPages}쪽`, (minsOf(r) + bookMins(r)) && fmtMin(minsOf(r) + bookMins(r)), !isFo(r) && `${pointsOf(r)}점`].filter(Boolean).map((x) => `<span class="v-chip">${esc(x)}</span>`).join("");
+  $("vMeta").append(V_LEVEL, V_HOME);
+  { // v522: 진행은 얇은 한 줄 — 「✅ 다 들었어요 ━ 1번 들음」 / 「🎧 120 / 256쪽 ━ 47%」
+    const fo = isFo(r), ic = fo ? "🎧" : "📖", to = readTo(r), nth = roundOf(r) > 1 && !r.done ? `${roundOf(r)}번째 · ` : "";
+    const days = new Set((r.sessions || []).map((s) => s.day).filter(Boolean)).size;
+    const [lab, w, tail] = r.done ? [`✅ 다 ${fo ? "들었어요" : "읽었어요"}`, 100, `${Math.max(1, timesRead(r))}번 ${fo ? "들음" : "읽음"}`]
+      : to && r.totalPages ? [`${ic} ${to} / ${r.totalPages}쪽`, pct(r), `${nth}${pct(r)}%`]
+      : to ? [`${ic} ${to}쪽까지`, null, nth.replace(/ · $/, "")]
+      : [`${ic} ${fo ? "듣는" : "읽는"} 중`, null, days ? `${days}일째` : ""];
+    $("vProgress").innerHTML = `<b>${esc(lab)}</b>${w != null ? `<span class="v-pbar"><i style="width:${w}%"></i></span>` : ""}${tail ? `<small>${esc(tail)}</small>` : ""}`;
+  }
   const rounds = roundOf(r); // 아래 「다시 읽기 (N번째)」·독후활동에서 써요
   // v511: 읽은 기록은 날짜만 짧게 (최근 날짜부터 · 누르면 그날 메모·사진) · 따로 적은 읽은 시간도 작게
   const ses = (r.sessions || []).map((s, i) => ({ s, i })).filter((x) => x.s.day).sort((a, b) => b.s.day.localeCompare(a.s.day));
   const bt = bookTimes(r);
-  $("vSessions").classList.add("vs-chips");
-  $("vSessions").innerHTML = ses.map(({ s, i }) => `<li data-si="${i}" title="${esc(sessionText(s))}">${shortDay(s.day)}${s.memo || s.photos?.length ? '<i class="vs-m">✎</i>' : ""}</li>`).join("")
-    + bt.map((x) => `<li class="vs-t">${ico("clock")} ${shortDay(x.day)} ${fmtMin(x.minutes)}</li>`).join("");
+  $("vSessions").classList.remove("vs-chips"); $("vSessions").classList.add("vs-tl"); // v522b: 들은 기록은 세로 줄 (날짜 · 쪽 · 메모)
+  const td = localDay(), hasTd = ses.some(({ s }) => s.day === td);
+  $("vSessions").classList.remove("vs-open");
+  const nDay = new Set(ses.map(({ s }) => s.day)).size, many = nDay > 2;
+  const pg = (s) => (s.from && s.to ? `${s.from}~${s.to}쪽` : s.to ? `~${s.to}쪽` : "") + (s.minutes ? `${s.from || s.to ? " · " : ""}${fmtMin(s.minutes)}` : "");
+  { const t = $("vsToday"); t.hidden = !!PEEK || hasTd; t.dataset.add = td; } // v522c: ＋ 오늘 메모는 제목 줄 오른쪽
+  $("vSessions").innerHTML = ses.map(({ s, i }, k) => `<li data-si="${i}" class="${k >= 2 ? "vs-x" : ""}"><span class="tl-d">${shortDay(s.day)}</span><span class="tl-p">${esc(pg(s))}</span>${s.memo || s.photos?.length ? '<i class="vs-m">✎ 메모</i>' : ""}</li>`).join("")
+    + bt.map((x) => `<li class="vs-t${many ? " vs-x" : ""}"><span class="tl-d">${shortDay(x.day)}</span><span class="tl-p">${ico("clock")} ${fmtMin(x.minutes)}</span></li>`).join("")
+    + (!PEEK ? `<li class="vs-add vs-other${many ? " vs-x" : ""}" data-add="pick">＋ 다른 날 메모</li>` : "");
+  { const all = $("vsAll"); if (all) { all.hidden = !many; all.dataset.n = nDay; all.textContent = "모두 ›"; } $("vSessCnt") && ($("vSessCnt").textContent = nDay ? `${nDay}일` : ""); }
+  $("vStars").innerHTML = r.score ? starsHtml(r.score) : "";
   $("vHome").checked = !!r.home; $("vHome").disabled = !!PEEK;
   // 다른 집 책장 구경 중에는 우리 집 책장 체크·책장 바꾸기를 안 보여 줌
   $("vHome").closest("label").hidden = !!PEEK;
   $("vShelf").closest("dd").hidden = !!PEEK; $("vShelf").closest("dd").previousElementSibling.hidden = !!PEEK;
-  $("vTimes").innerHTML = timesRead(r) ? `<i class="sib-n ${rdKind(r)}">${timesRead(r)}</i><span>${timesRead(r)}번 ${isFo(r) ? "들었어요" : "읽었어요"}</span>` : "";
+  $("vTimes").innerHTML = ""; // v522: 몇 번 읽었는지는 진행 줄 끝에
   $("vMore").hidden = false;
   $("vTime").hidden = true; // 읽은 시간은 책마다 적지 않고 포트폴리오에서 그날 한글책·영어책 전체로 적어요
   $("vMore").textContent = r.done ? `다시 ${isFo(r) ? "듣기" : "읽기"} (${rounds + 1}번째)` : "이어서 기록하기";
@@ -11995,7 +12012,8 @@ const mbMemo = (x, d0, d1, ph) => mbSessions(x, d0, d1).map((s) => `${s.memo ? `
 let VS_SHOW = 3;
 function vsFold() {
   const ol = $("vSessions"); if (!ol) return;
-  VS_SHOW = ol.classList.contains("vs-chips") ? 12 : 3; // v511: 날짜 알약은 12개까지 보이고 나머지는 더 보기
+  if (ol.classList.contains("vs-chips") || ol.classList.contains("vs-tl")) { fillPhotoRows(ol); return; } // v522: 날짜 알약은 한 줄(옆으로 밀기) · 「N일 모두」로 펼침
+  VS_SHOW = 3;
   const ses = [...ol.children].filter((li) => !li.classList.contains("round-h") && !li.classList.contains("vs-more"));
   if (ses.length > VS_SHOW + 1) {
     const cut = ses[ses.length - VS_SHOW], kids0 = [...ol.children];
@@ -12027,10 +12045,10 @@ async function phUrls(items, repaint) {
   const need = items.filter((p) => p.path && !p.url); if (!need.length) return;
   try { const urls = await sync.thumbUrls(need.map((p) => p.path)); need.forEach((p, i) => { p.url = urls[i] || ""; }); repaint(); } catch {}
 }
-function vsOpen(r, si) {
-  const s = r?.sessions?.[si]; if (!s || PEEK) return;
-  VS = { r, s, items: (s.photos || []).map((path) => ({ path, url: "" })) };
-  $("vsEditT").textContent = `${prettyDay(s.day)} · ${sessionText(s)}`;
+function vsOpen(r, si, newDay) {
+  const s = newDay ? { day: newDay, memoOnly: 1 } : r?.sessions?.[si]; if (!r || !s || PEEK) return;
+  VS = { r, s, items: (s.photos || []).map((path) => ({ path, url: "" })), add: !!newDay };
+  $("vsEditT").textContent = newDay ? `${prettyDay(s.day)} · 메모·사진` : `${prettyDay(s.day)} · ${sessionText(s)}`;
   $("vsMemoIn").value = s.memo || "";
   const paint = () => phPick(VS.items, $("vsPh"), "vsAdd"); paint(); phUrls(VS.items, paint);
   $("vsEdit").showModal();
@@ -12059,6 +12077,7 @@ $("vsSave").addEventListener("click", async () => {
     fresh.forEach((p) => URL.revokeObjectURL(p.url));
   }
   if (paths.length) s.photos = paths; else delete s.photos;
+  if (VS.add) { if (!s.memo && !s.photos) { $("vsSave").disabled = false; $("vsEdit").close(); return; } (r.sessions ||= []).push(s); VS.add = false; } // v522: 새 날짜 메모는 저장할 때 기록에 더해요
   if (gone.length) sync.deletePhotos(gone);
   if (!r.cover && paths.length && fresh[0]) { try { r.cover = await tinyCover(fresh[0].file); } catch {} }
   saveRecords(); render(); $("vsSave").disabled = false; $("vsEdit").close();
@@ -12081,6 +12100,15 @@ $("ejIn").addEventListener("change", () => {
 });
 // 책 정보: 기록 줄을 누르면 메모·사진 고치기
 document.addEventListener("click", (e) => {
+  const add = e.target.closest?.("#vSessions li[data-add], #vsToday");
+  if (add) { // v522: ＋ 오늘 / ＋ 다른 날
+    if (add.dataset.add !== "pick") { vsOpen(VS_REC, -1, add.dataset.add); return; }
+    const inp = Object.assign(document.createElement("input"), { type: "date", max: localDay() }); inp.style.cssText = "position:fixed;opacity:0;pointer-events:none;left:0;top:0";
+    document.body.append(inp); inp.addEventListener("change", () => { const d = inp.value; inp.remove(); if (!d) return;
+      const i = (VS_REC?.sessions || []).findIndex((s) => s.day === d); if (i >= 0) vsOpen(VS_REC, i); else vsOpen(VS_REC, -1, d); }, { once: true });
+    inp.addEventListener("blur", () => setTimeout(() => inp.remove(), 300), { once: true });
+    try { inp.showPicker(); } catch { inp.click(); } return;
+  }
   const li = e.target.closest?.("#vSessions li[data-si]"); if (!li || e.target.closest(".ph-thumb")) return;
   vsOpen(VS_REC, Number(li.dataset.si));
 });
@@ -12124,8 +12152,12 @@ function renderMonthTable() {
   row.className = "v-prow"; $("vProgress").before(row); row.append($("vProgress"), lab);
   lab.title = "우리 집 책장에 있는 책";
   lab.querySelector("span").firstChild.textContent = "우리 집 책";
-  $("vSessH").insertAdjacentHTML("afterend", `<small class="vs-hint" id="vsHint">날짜를 누르면 그날 메모·사진을 적어요</small>`);
+  $("vSessH").insertAdjacentHTML("afterend", `<small class="vs-hint" id="vsHint">날짜를 누르면 메모·사진</small><button type="button" class="vs-all" id="vsAll" hidden></button>`);
+  { const h = document.createElement("div"); h.className = "vs-head"; $("vSessH").before(h); $("vSessH").insertAdjacentHTML("afterend", '<small class="vs-cnt" id="vSessCnt"></small>'); $("vsAll").insertAdjacentHTML("beforebegin", '<button type="button" class="vs-todayh" id="vsToday" hidden>＋ 오늘 메모</button>'); h.append($("vSessH"), $("vSessCnt"), $("vsToday"), $("vsAll")); $("vsHint").remove(); }
+  $("vProgress").insertAdjacentHTML("afterend", '<span class="v-stars" id="vStars"></span>'); // v522b: 별점은 진행 줄 오른쪽 // v522: 제목 · 설명 · 모두 보기 한 줄
+  $("vsAll").addEventListener("click", (e) => { e.preventDefault(); const ol = $("vSessions"), on = ol.classList.toggle("vs-open"); e.currentTarget.textContent = on ? "접기 ‹" : "모두 ›"; });
 }
+var V_LEVEL = $("vLevel"), V_HOME = $("vHome").closest("label"); // v522: 책 정보 꼬리표 줄로 옮겨 다녀요
 
 // ---------- v340: 글씨 꾸미기에 밑줄 (게시판 · 블로그 글쓰기) — 고른 글자가 이미 밑줄이면 빼고, 아니면 긋기 ----------
 function fmtUnder(root) {

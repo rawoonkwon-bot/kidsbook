@@ -5586,3 +5586,86 @@ li > .who-bub.ch-who { margin: 6px 0 2px; }
 
 /* v520: 책 페이지 — 가로로 긴 표지(펼친 면·잘못 자른 그림)는 잘리지 않게 통째로 */
 .bp-head img.wide { object-fit: contain; background: #EFE9DD; }
+
+/* v522: 내 독서 기록 — 꼬리표 한 줄 · 얇은 진행 줄 · 날짜 한 줄 */
+#vMeta { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+#vMeta .v-chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: #ECE6DA; color: #4b4b4b; white-space: nowrap; line-height: 1.4; }
+#vMeta #vLevel { margin: 0; display: inline-flex; }
+#vMeta #vLevel:empty, #vMeta #vLevel:has(.lv-db:empty) { display: none; }
+#vMeta #vLevel .lv-db, #vMeta #vLevel .jk-pick { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: #E3EEDF; color: #2F5A2A; font-weight: 700; white-space: nowrap; line-height: 1.4; }
+#vMeta #vLevel .only-me { display: none; }
+#vMeta .v-home { position: relative; margin: 0; display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #F1ECE2; color: #9A9385; cursor: pointer; white-space: nowrap; line-height: 1.4; }
+#vMeta .v-home input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#vMeta .v-home .home-mark { display: none; }
+#vMeta .v-home span::before { content: "＋ "; }
+#vMeta .v-home:has(input:checked) { background: #FCE8DA; color: #B4561F; }
+#vMeta .v-home:has(input:checked) span::before { content: "✓ "; }
+.v-prow { margin: 10px 0 8px; }
+.v-prow #vProgress { gap: 10px; font-size: 13.5px; }
+.v-prow #vProgress b { color: var(--forest); font-size: 13.5px; }
+.v-prow #vProgress .v-pbar { flex: none; width: 72px; height: 4px; border-radius: 3px; background: #E6E0D3; overflow: hidden; }
+.v-prow #vProgress .v-pbar i { display: block; height: 100%; background: var(--forest); border-radius: 3px; }
+.v-prow #vProgress small { color: var(--muted); white-space: nowrap; }
+.v-times:empty { display: none; }
+.vs-head { display: flex; align-items: baseline; gap: 8px; }
+.vs-head h4 { margin: 0; }
+.vs-head .vs-hint { margin: 0; display: inline; }
+.vs-head .vs-all { margin-left: auto; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--forest); cursor: pointer; padding: 0; white-space: nowrap; }
+#vSessions.vs-chips:not(.vs-open) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+#vSessions.vs-chips:not(.vs-open)::-webkit-scrollbar { display: none; }
+#vSessions.vs-chips li { flex: none; }
+#vSessions.vs-chips li.vs-add:not(.round-h):not(.vs-more) { display: inline-flex; align-items: center; padding: 5px 11px; border-radius: 999px; background: #E3EEDF; color: #2F5A2A; font-weight: 700; font-size: 13px; cursor: pointer; border: 1px solid #CFE3C3; }
+/* v522b: 내 독서 기록 B안 — 표지 가운데 · 진행+별점 한 카드 · 세로 줄 기록 · 책장·분야·AR 카드 */
+#viewDialog .s-book { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; }
+#viewDialog .s-book > img { width: 112px; height: auto; max-height: 168px; object-fit: cover; border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+#viewDialog .s-book h3 { font-size: 18px; }
+#viewDialog #vMeta { justify-content: center; }
+#viewDialog .v-prow, #viewDialog .sessions, #viewDialog .rec-info { background: #FBFAF6; border-radius: 16px; padding: 12px 16px; margin: 10px 0; box-shadow: 0 1px 0 rgba(0,0,0,.03); }
+#viewDialog .v-prow { display: flex; align-items: center; gap: 10px; }
+#viewDialog .v-prow #vProgress { flex: 1; min-width: 0; margin: 0; }
+#viewDialog .v-stars { margin-left: auto; flex: none; }
+#viewDialog .v-stars:empty { display: none; }
+#viewDialog .rec-info dt:has(+ #vScore), #viewDialog #vScore { display: none; }
+#viewDialog .vs-head { margin-bottom: 8px; }
+#viewDialog .vs-cnt { color: var(--muted); font-size: 12.5px; }
+#viewDialog #vSessions.vs-tl { display: block; max-height: none; overflow: visible; margin: 0; padding: 0 0 0 4px; list-style: none; position: relative; }
+#vSessions.vs-tl::before { content: ""; position: absolute; left: 8px; top: 10px; bottom: 10px; width: 2px; background: #E3DDCF; }
+#viewDialog #vSessions.vs-tl:not(.vs-open) li.vs-x { display: none; }
+#viewDialog #vSessions.vs-tl li { justify-content: flex-start; border: 0 !important; box-shadow: none; margin: 0; position: relative; display: flex; align-items: center; gap: 10px; padding: 6px 0 6px 22px; font-size: 14px; cursor: pointer; background: none; border: 0; border-radius: 0; }
+#viewDialog #vSessions.vs-tl li::before { content: ""; position: absolute; left: 0; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--forest); }
+#viewDialog #vSessions.vs-tl li.vs-add::before { background: #FBFAF6; border: 2px solid var(--forest); width: 8px; height: 8px; margin-top: -6px; }
+#vSessions.vs-tl li.vs-add { color: var(--forest); font-weight: 700; }
+#vSessions.vs-tl li.vs-other { color: var(--muted); font-weight: 600; font-size: 13px; }
+#vSessions.vs-tl li.vs-t::before { background: #C9C1B0; }
+#vSessions.vs-tl .tl-d { font-weight: 600; white-space: nowrap; }
+#vSessions.vs-tl .tl-p { color: var(--muted); font-size: 13px; white-space: nowrap; }
+#vSessions.vs-tl .vs-m { color: #B4561F; font-style: normal; font-size: 12.5px; white-space: nowrap; }
+#viewDialog .rec-info { display: grid; grid-template-columns: 56px 1fr; row-gap: 0; }
+#viewDialog .rec-info { column-gap: 10px; }
+#viewDialog .rec-info dt, #viewDialog .rec-info dd { padding: 10px 0; margin: 0; border-bottom: 1px solid #EEE9DE; display: flex; align-items: center; min-height: 24px; }
+#viewDialog .rec-info > dt:last-of-type, #viewDialog .rec-info > dd:last-of-type { border-bottom: 0; }
+#viewDialog .v-shelf { display: inline-flex; gap: 0; padding: 3px; background: #EFEADF; border-radius: 12px; }
+#viewDialog .v-shelf button { flex: none; padding: 6px 12px; font-size: 13.5px; border-radius: 9px; background: none; box-shadow: none; border: 0; color: #4b4b4b; font-weight: 700; min-height: 0; }
+#viewDialog .v-shelf button[aria-checked="true"], #viewDialog .v-shelf button.on { background: #fff; color: var(--forest); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+#viewDialog #vCat { border: 0; background: none; box-shadow: none; padding: 4px 0; font-size: 15px; min-height: 0; }
+#viewDialog .rec-info dt { color: var(--muted); font-size: 13px; }
+#viewDialog .rec-info dd { flex-wrap: wrap; gap: 6px; }
+#viewDialog .rec-info { align-items: stretch; }
+/* v522c: 짧게 — 카드 여백·간격 반, 세로 줄 낮게, 줄 간격 좁게 */
+#viewDialog .v-prow, #viewDialog .sessions, #viewDialog .rec-info { padding: 8px 14px; margin: 6px 0; }
+#viewDialog .s-book > img { width: 92px; max-height: 136px; }
+#viewDialog .s-book { gap: 6px; }
+#viewDialog .s-book h3 { margin-bottom: 2px; }
+#viewDialog #vMeta { margin: 4px 0 0; }
+#viewDialog .v-ed-btn { margin-top: 2px; }
+#viewDialog .vs-head { margin-bottom: 2px; }
+#viewDialog .vs-todayh { margin-left: auto; border: 0; background: #E3EEDF; color: #2F5A2A; font: inherit; font-size: 12.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+#viewDialog .vs-todayh:not([hidden]) + .vs-all { margin-left: 10px; }
+#viewDialog #vSessions.vs-tl li { padding-top: 3px; padding-bottom: 3px; font-size: 13.5px; }
+#viewDialog #vSessions.vs-tl::before { top: 8px; bottom: 8px; }
+#viewDialog .rec-info dt, #viewDialog .rec-info dd { padding: 5px 0; }
+#viewDialog .v-shelf button { padding: 4px 11px; font-size: 13px; }
+#viewDialog .v-rates { padding: 8px 14px; margin: 6px 0; font-size: 12.5px; }
+#viewDialog .v-rates small { font-size: 12px; }
+#viewDialog .sheet > .btn { margin-top: 6px; margin-bottom: 0; }
+#viewDialog .sr-more.bp-go { margin: 6px 0; padding-top: 9px; padding-bottom: 9px; }
