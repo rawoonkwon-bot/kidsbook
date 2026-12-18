@@ -68,8 +68,9 @@ async function vInfo(req, res, q) {
         if (p.ok) {
           const kr = (await p.json()).results?.KR || {}, seen = new Set();
           for (const v of [...(kr.flatrate || []), ...(kr.free || []), ...(kr.ads || [])]) {
-            const n = String(v.provider_name || "").slice(0, 40); if (!n || seen.has(n) || /youtube/i.test(n)) continue;
-            seen.add(n); out.ott.push({ n, logo: v.logo_path ? "https://image.tmdb.org/t/p/w92" + v.logo_path : "" });
+            const n = String(v.provider_name || "").replace(/\s+(standard\s+)?with\s+ads$/i, "").replace(/\s+(kids|basic|premium)$/i, "").trim().slice(0, 40);
+            if (!n || seen.has(n.toLowerCase()) || /youtube/i.test(n)) continue; // v507: 「Netflix Standard with Ads」 같은 건 Netflix 하나로
+            seen.add(n.toLowerCase()); out.ott.push({ n, logo: v.logo_path ? "https://image.tmdb.org/t/p/w92" + v.logo_path : "" });
             if (out.ott.length >= 5) break;
           }
         }
