@@ -5355,3 +5355,6 @@ div.lb-cv { display: block; overflow: hidden; background: #E9E2D2; font-size: 0;
 .vp-acts > * { height: 50px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font: inherit; font-size: 12.5px; font-weight: 700; text-decoration: none; border: 1px solid #E3DAC6; background: #fff; color: #2B2A26; }
 .vp-acts .vp-rec { background: #E1F5EE; border-color: #0F6E56; color: #085041; }
 .vp-ic { font-size: 17px; line-height: 1; }
+
+/* v508: 닫힌 영상 창이 홈 아래에 보이던 것 고침 (.sheet의 display:flex가 dialog를 덮음) */
+dialog.vp:not([open]) { display: none; }
