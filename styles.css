@@ -5359,3 +5359,5 @@ div.lb-cv { display: block; overflow: hidden; background: #E9E2D2; font-size: 0;
 
 /* v508: 닫힌 영상 창이 홈 아래에 보이던 것 고침 (.sheet의 display:flex가 dialog를 덮음) */
 dialog.vp:not([open]) { display: none; }
+/* v510: 닫힌 「누구 책으로 담을까요」 창도 숨기기 — class="sheet"인 dialog는 모두 */
+dialog.sheet:not([open]) { display: none; }
