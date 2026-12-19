@@ -389,7 +389,8 @@ const isKoTitle0 = (t) => {
   const ko = (core.match(/[가-힣]/g) || []).length, en = (core.match(/[A-Za-z]/g) || []).length;
   return ko * 2 >= en && ko > 0;
 };
-const shelfOf = (r) => r.shelf || (isKoTitle(r.title) ? "ko" : "en");
+// v530: 다른 집 블로그·포트폴리오처럼 migrate 안 거친 기록도 노부영은 영어책 칸으로
+const shelfOf = (r) => (r.shelf === "ko" && NOBU_RE.test(r.title || "") && /[A-Za-z]/.test(r.title || "") ? "en" : r.shelf || (isKoTitle(r.title) ? "ko" : "en"));
 const stampList = (sh) => tickGet("st", () => new Map()).get(sh || "") || tickGet("st", () => new Map()).set(sh || "", stampList0(sh)).get(sh || "");
 // v501: 가져온 잠수네 기록은 스탬프·졸업장·과수원에서 빼요 (앱에서 읽고 적은 책만)
 const stampJam = (r) => isImp(r) && (!!jamItem(r) || (r.done === true && typeof r.doneDay === "string" && r.date === `${r.doneDay}T12:00:00+09:00` && r.description === ""));
