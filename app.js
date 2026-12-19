@@ -1354,14 +1354,32 @@ function paintJam(isbn, b) {
   // 같은 책을 잠수네에서 여러 번 적었으면(줄이 여러 개거나 한 줄에 여러 번) 모두 더해서 "○번 읽음"
   const d = lastDay(jamHit) || "", n = exact ? hits.reduce((a, r) => a + Math.max(1, timesRead(r)), 0) : Math.max(1, timesRead(jamHit));
   const when = d ? `${n > 1 ? "마지막 " : ""}${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월` : "";
-  $("sJamT").innerHTML = `📋 <b>${exact ? "잠수네 기록에 있어요" : "잠수네 기록에 비슷한 제목이 있어요"}</b> · ${n}번 ${isFo(jamHit) ? "들음" : "읽음"}${when ? ` · ${when}` : ""}${!exact && hits.length > 1 ? ` · 비슷한 제목 ${hits.length}권` : ""}<small>${esc(jamHit.title)}</small>`;
+  if (exact) { // v533: 똑같은 제목이면 한 줄로 (제목은 위에 있으니 다시 안 써요) · 읽음·들음 따로 세요
+    const c = (fo) => hits.filter((x) => isFo(x) === fo).reduce((a, r) => a + Math.max(1, timesRead(r)), 0), nr = c(false), nf = c(true);
+    const d1 = hits.map((x) => lastDay(x) || "").sort().at(-1) || "", w1 = d1 ? `${d1.slice(0, 4)}년 ${Number(d1.slice(5, 7))}월` : ""; // 가장 최근 날짜만
+    const chip = (fo, k, m) => `<i class="sib-n sib-ic ${k}" title="${m}번 ${fo ? "들음" : "읽음"}" aria-label="${m}번 ${fo ? "들음" : "읽음"}">${fo ? IC_EAR : IC_BOOK}${m}</i>`;
+    $("sJamT").innerHTML = `📋 <b>잠수네 기록</b> ${nr ? chip(false, rdKind(hits.find((x) => !isFo(x))), nr) : ""}${nf ? chip(true, "fo", nf) : ""}${w1 ? ` · ${w1}` : ""}`;
+  } else $("sJamT").innerHTML = `📋 <b>잠수네 기록에 비슷한 제목이 있어요</b> · ${n}번 ${isFo(jamHit) ? "들음" : "읽음"}${when ? ` · ${when}` : ""}${hits.length > 1 ? ` · 비슷한 제목 ${hits.length}권` : ""}<small>${esc(jamHit.title)}</small>`;
   $("sJamGo").hidden = !!PEEK;
+  // v533: 똑같은 제목이면 단추는 아래에만. 집중듣기 기록이면 다시 들을 땐 「집듣 ○번째」(잠수네 기록에 이어서), 읽을 땐 읽은 기록으로 (들은 책은 읽은 책이 아니니까)
+  if (exact && !PEEK && sheet && !$("sOk").hidden) {
+    const cnt = (fo) => hits.filter((x) => isFo(x) === fo).reduce((a, r) => a + Math.max(1, timesRead(r)), 0);
+    const nF = cnt(true), nR = cnt(false), rdName = shelfOf(hits.find((x) => !isFo(x)) || {}) === "ko" || isKoTitle(b?.title) ? "한글책" : "영어책";
+    sheet.jam = true; sheet.jamFo = nF > 0; sheet.jamRd = nR > 0; $("sJamGo").hidden = true;
+    if (nF) {
+      $("sKFo").textContent = `집듣 ${nF + 1}번째`; $("sKRead").textContent = nR ? `${rdName} ${nR + 1}번째` : `${rdName}으로 기록`;
+      const want = preferShelf === "ko" || preferShelf === "en" ? "read" : "fo";
+      $("sKFo").classList.toggle("on", want === "fo"); $("sKRead").classList.toggle("on", want === "read");
+      $("sKind").hidden = false; $("sOk").hidden = true; $("sRead").hidden = true;
+    } else $("sOk").textContent = `다시 읽기 (${nR + 1}번째)`;
+  }
 }
-$("sJamGo").addEventListener("click", () => {
-  const r = jamHit, isbn = sheet?.isbn, b = sheet?.book || {};
-  if (!r || !isbn || PEEK) return;
-  // 같은 제목으로 여러 줄 있던 잠수네 기록은 한 권으로 합쳐요 (책 왼쪽 아래 읽은 횟수 숫자가 모두 더해진 값으로)
-  const same = jamSame.filter((x) => records.includes(x));
+$("sJamGo").addEventListener("click", () => { const isbn = sheet?.isbn; if (jamJoin(sheet)) openSheet(isbn, null); });
+function jamJoin(s0, fo) { // v533: fo = true 들은 기록 · false 읽은 기록 · 안 주면 jamHit 종류
+  const r = fo === undefined ? jamHit : jamSame.find((x) => isFo(x) === fo), isbn = s0?.isbn, b = s0?.book || {};
+  if (!r || !isbn || PEEK) return null;
+  // 같은 제목으로 여러 줄 있던 잠수네 기록은 한 권으로 합쳐요 (책 왼쪽 아래 읽은 횟수 숫자가 모두 더해진 값으로) · 들은 것과 읽은 것은 따로
+  const same = jamSame.filter((x) => records.includes(x) && isFo(x) === isFo(r));
   if (same.length > 1) {
     const old = [...same].sort((a, c) => (lastDay0(a) || "").localeCompare(lastDay0(c) || "")); // 오래된 것부터 1번째, 2번째…
     const ss = [], fs = []; let off = 0;
@@ -1380,23 +1398,27 @@ $("sJamGo").addEventListener("click", () => {
   r.isbn = isbn; if (b.cover) r.cover = b.cover; if (!r.publisher && b.publisher) r.publisher = b.publisher; if (!r.totalPages && b.pages) r.totalPages = b.pages;
   saveRecords(); render();
   toast("잠수네 기록에 이 책을 이어 붙였어요");
-  openSheet(isbn, null);
-});
+  return r;
+}
 // v307: 책 기준 우리 집 기록 — 아이마다 「○번 읽음 / 읽는 중 / 안 읽음」 (지금 고른 아이 포함)
 // 바코드로 적은 기록은 ISBN으로, 잠수네에서 옮긴 기록(ISBN 없음)은 제목이 똑같은 것으로 찾아요
 function paintSib(isbn, title) { const el = $("sSib"), h = sibHtml(isbn, title); el.hidden = !h; el.innerHTML = h; }
 function sibHtml(isbn, title) {
-  if (!isbn || kids.length < 2 || PEEK) return "";
-  const key = jamKey(title).replace(/:/g, ""), by = new Map(kids.map((k) => [k.id, []]));
+  const ks = kids.filter((k) => !k.adult); // v533: 엄마(어른) 줄은 빼요
+  if (!isbn || ks.length < 2 || PEEK) return "";
+  const key = jamKey(title).replace(/:/g, ""), by = new Map(ks.map((k) => [k.id, []]));
   for (const r of allRecords) {
     if (!r.kid || !by.has(r.kid)) continue;
     if (r.isbn === isbn || (key.length >= 2 && isImp(r) && jamKey(r.title).replace(/:/g, "") === key)) by.get(r.kid).push(r);
   }
-  return kids.map((kd) => {
-    const ts = by.get(kd.id).map((r) => {
-      const fo = isFo(r), n = timesRead(r);
-      return n ? `<i class="sib-n ${rdKind(r)}">${n}</i><small>번 ${fo ? "들음" : "읽음"}</small>` : `<small>${fo ? "듣는" : "읽는"} 중</small>`;
-    });
+  return ks.map((kd) => {
+    // v533: 같은 책 기록이 여러 줄이어도(잠수네에서 따로 적은 것) 들음·읽음 한 번씩 더해서 보여 줘요
+    const ts = [];
+    for (const fo of [false, true]) {
+      const rs = by.get(kd.id).filter((r) => isFo(r) === fo); if (!rs.length) continue;
+      const n = rs.reduce((a, r) => a + timesRead(r), 0), k = fo ? "fo" : rdKind(rs[0]);
+      ts.push(n ? `<i class="sib-n sib-ic ${k}" title="${n}번 ${fo ? "들음" : "읽음"}" aria-label="${n}번 ${fo ? "들음" : "읽음"}">${fo ? IC_EAR : IC_BOOK}${n}</i>` : `<span class="sib-t"><small>${fo ? "듣는" : "읽는"} 중</small></span>`); // v533: 숫자만 · 책(읽음)/헤드폰(들음) 그림
+    }
     return `<span class="sib-k"><b>${esc(kd.nick)}</b> ${ts.length ? ts.join(" ") : `<small>안 읽음</small>`}</span>`;
   }).join("");
 }
@@ -1421,6 +1443,7 @@ $("scanSheet").addEventListener("close", () => {
   const v = $("scanSheet").returnValue;
   const s = sheet; sheet = null;
   if (!s || (v !== "ok" && v !== "self" && v !== "view" && v !== "read" && v !== "kfo" && v !== "kread")) return; // ✕ = 검색만 하고 끝
+  if ((v === "kfo" && s.jamFo && !s.fo) || (v === "kread" && s.jamRd && !s.existing)) { const r = jamJoin(s, v === "kfo"); if (r) { r.done ? startReread(r, true) : openRecord({ existing: r, pick: true }); return; } } // v533: 잠수네 집듣 기록에 이어서 듣기
   if (v === "kfo" || v === "kread") { // v297: 고른 쪽 기록으로 이어 적기 (없으면 새로)
     const fo = v === "kfo", r = fo ? s.fo : s.existing;
     if (r) { if (r.done) startReread(r, true); else openRecord({ existing: r, pick: true }); return; }
@@ -1433,6 +1456,7 @@ $("scanSheet").addEventListener("close", () => {
   const want = preferShelf === "focus" ? "fo" : preferShelf === "ko" || preferShelf === "en" ? "read" : "";
   if (want === "fo" && v === "ok" && !s.fo && s.existing) { openRecord({ isbn: s.isbn, book: s.book || bookOfRec(s.existing), pick: true }); return; }
   if (want === "fo" && s.fo && v === "ok") { s.fo.done ? startReread(s.fo, true) : openRecord({ existing: s.fo, pick: true }); return; }
+  if (v === "ok" && s.jamRd && !s.jamFo && !s.existing && !s.fo) { const r = jamJoin(s, false); if (r) { r.done ? startReread(r, true) : openRecord({ existing: r, pick: true }); return; } } // v533
   if (s.existing) { s.existing.done && v === "ok" ? startReread(s.existing, true) : openRecord({ existing: s.existing, pick: true }); return; }
   if (s.fo && v === "ok" && want !== "read") { s.fo.done ? startReread(s.fo, true) : openRecord({ existing: s.fo, pick: true }); return; }
   const bk = s.book || bookOfRec(s.fo); // 들은 기록이 있으면 그 책 정보로 읽은 기록을 새로 시작
@@ -4400,6 +4424,7 @@ function setKid(id) {
   viewRecords(); viewJournal(); refreshCats();
   $("monthFilter").value = "all";
   renderKids(); render();
+  if (typeof mtPaint === "function" && !PEEK) mtPaint(); // v531: 참가한 팀방은 고른 아이 것만
 }
 $("statKids").addEventListener("click", (e) => {
   const b = e.target.closest("[data-kid]"); if (b && b.dataset.kid !== activeKid) setKid(b.dataset.kid);
@@ -6691,10 +6716,11 @@ let h5Lang = (() => { try { return localStorage.getItem(H5_KEY) === "en" ? "en" 
 async function h5Load(l) {
   if (h5Cache[l]) return h5Cache[l];
   // 표지가 실제로 있는 책만 (Open Library는 표지가 없으면 빈 그림을 주므로 default=false로 확인)
-  const cand = (await sync.homeTop5(l === "ko", 60, 16)).map((b) => ({ ...b, cover: olNoDefault(b.cover) }));
+  const cand = (await sync.homeTop5(l === "ko", 60, 16)).map((b) => ({ ...b, cover: olNoDefault(b.cover) })); // v532: 수준별 1위를 번갈아 (DB home_top_mix)
   const oks = await Promise.all(cand.map((b) => imgOk(b.cover)));
-  return (h5Cache[l] = cand.filter((_, i) => oks[i]).slice(0, 8)); // 폰은 4권이 보이고 옆으로 밀면 8위까지
+  return (h5Cache[l] = cand.filter((_, i) => oks[i]).slice(0, 15)); // v532: 15권 · 옆으로 밀어 보기
 }
+const H5_LV = { yu: "유아", lo: "초저", mid: "초중", hi: "초고", ms: "중등", a0: "AR 0", a1: "AR 1", a2: "AR 2", a3: "AR 3", a4: "AR 4", a5: "AR 5", a6: "AR 6+" }; // v532: 홈 인기책 수준 꼬리표
 async function paintH5() {
   const l = h5Lang;
   [...$("h5Tabs").children].forEach((b) => { const on = b.dataset.l === l; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
@@ -6702,7 +6728,7 @@ async function paintH5() {
   if (l !== h5Lang) return;
   if (list == null) { if (!h5Top.length) $("h5Wrap").hidden = true; return; }
   h5Top = list; $("h5Wrap").hidden = false;
-  $("h5Row").innerHTML = h5Top.length ? h5Top.map((b, i) => `<li><button type="button" data-k="${i}" title="${esc(b.title)}"><span class="h5-cv">${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="" loading="lazy">` : `<em>${esc(b.title)}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(b.title)}</b><small>${b.n}명이 ★5</small></button></li>`).join("")
+  $("h5Row").innerHTML = h5Top.length ? h5Top.map((b, i) => `<li><button type="button" data-k="${i}" title="${esc(b.title)}"><span class="h5-cv">${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="" loading="lazy">` : `<em>${esc(b.title)}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(b.title)}</b><small>${H5_LV[b.band] ? `${H5_LV[b.band]} · ` : ""}${b.n}명이 ★5</small></button></li>`).join("")
     : `<li class="h5-none">아직 ${l === "ko" ? "한글책" : "영어책"} 별 다섯 개가 없어요</li>`;
 }
 // v414: 순위 더 보기 — 50위까지, 한글/영어 · 두 달/1년 (한 번 받은 건 이 화면 동안 기억)
@@ -11937,9 +11963,11 @@ function mtLoad(open) {
   sync.myTeams().then((d) => { MT = Array.isArray(d) ? d : []; mtPaint(); if (open && !box.hidden) { box.open = true; box.scrollIntoView({ block: "start", behavior: "smooth" }); } }).catch(() => {});
 }
 function mtPaint() {
-  const box = $("myTeams"); if (!box || !MT) return; box.hidden = !MT.length || PEEK; if (box.hidden) return;
+  const box = $("myTeams"); if (!box || !MT) return;
+  const kn = kidNow()?.nick, MK = kn && MT.some((x) => x.kid_nick === kn) ? MT.filter((x) => x.kid_nick === kn) : kn ? [] : MT; // v531: 고른 아이가 신청한 팀방만
+  box.hidden = !MK.length || PEEK; if (box.hidden) return;
   const t = localDay(), md = (d) => d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : "";
-  const by = new Map(); for (const x of MT) { const g = by.get(x.corner) || { ...x, kids: [] }; g.kids.push(x.kid_nick + (x.out ? "(그만둠)" : "")); by.set(x.corner, g); }
+  const by = new Map(); for (const x of MK) { const g = by.get(x.corner) || { ...x, kids: [] }; g.kids.push(x.kid_nick + (x.out ? "(그만둠)" : "")); by.set(x.corner, g); }
   const L = [...by.values()].sort((a, b) => (b.start || "").localeCompare(a.start || ""));
   const seenK = (c) => "kbc:mtSeen:" + c; let nw = 0;
   const row = (x) => { const st = x.end && t > x.end ? ["end", "완주"] : x.start && t > x.start ? ["go", "진행 중"] : ["on", "시작 전"];

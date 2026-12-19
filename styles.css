@@ -1065,7 +1065,8 @@ body.peek #wsOpen { display: none; }
 .rt-topic:empty { display: none; }
 .rt-topic { padding: 10px 12px 0; }
 .rt { padding: 6px 12px 12px; min-height: 220px; display: flex; flex-direction: column; }
-#eRich { min-height: 180px; }
+#eRich { min-height: max(180px, 40vh); } /* v533: 그날 메모 칸 크게 (휴대폰) */
+#entryDialog #eText { min-height: max(110px, 22vh); }
 .rt-ta { border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 6px 0 !important; margin: 0; resize: none; overflow: hidden; min-height: 34px; font-size: 16px; line-height: 1.7; width: 100%; outline: none; }
 .rt > .rt-ta:last-child { flex: 1 0 auto; min-height: 80px; } /* 1 1 0 이면 글이 길어도 칸이 줄어 글이 잘려 보임 */
 .rt-ph { position: relative; margin: 4px 0; }
@@ -1925,7 +1926,8 @@ div.hr-cv { display: flex; align-items: center; justify-content: center; padding
 .h5-row small { font-size: 11.5px; color: var(--muted); }
 @media (min-width: 900px) {
   .home-duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
-  .h5-row { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .h5-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 84px) / 8); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; padding-bottom: 6px; } /* v532: 15권 — 컴퓨터도 8권 보이고 옆으로 */
+  .h5-row li { scroll-snap-align: start; min-width: 0; }
 }
 
 /* 컴퓨터 홈 화면 넓게 (v180): 블로그처럼 1140px, 버튼 한 줄, 책장 한 줄 10권 */
@@ -2882,7 +2884,10 @@ div.hr-cv { display: flex; align-items: center; justify-content: center; padding
 .bi-nu { border: 0; background: none; padding: 0; display: inline-flex; cursor: pointer; }
 .bi-nu svg { width: 22px; height: 22px; }
 .bi-tb { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #2F7A45; color: #fff; font-size: 11.5px; font-weight: 800; }
-.sib-k { margin-right: 12px; display: inline-flex; align-items: center; gap: 5px; }
+.sib-k { margin-right: 12px; display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; white-space: nowrap; }
+.sib-n.sib-ic { gap: 3px; padding: 0 7px 0 6px; display: inline-flex; align-items: center; }
+.sib-n.sib-ic svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2.4; }
+.sib-t { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; } /* v533: 「번 들음」이 글자마다 줄 바뀌지 않게 */
 .sib-n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: #2F7A45; color: #fff; font-style: normal; font-size: 12px; font-weight: 800; }
 .sib-n.fo { background: #C89B3C; }
 .bi-und { color: var(--muted); font-weight: 700; }
@@ -3362,8 +3367,9 @@ a.ulink:hover { text-decoration-color: currentColor; }
 .shelf-imp { display: flex; align-items: center; gap: 6px; width: 100%; justify-content: center; background: #F4F0E6; color: #5B5244; border-radius: 12px; margin-top: 8px; }
 .shelf-imp .ico { width: 16px; height: 16px; }
 /* v288: 잠수네 기록에 있는 책 */
-.s-jam { margin: 8px 0 0; padding: 10px 12px; border-radius: 12px; background: #FFF6DA; border: 1px solid #F0DC9C; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.s-jam { margin: -8px 0 0; padding: 9px 12px; /* v533: 위 상자와 붙게 */ border-radius: 12px; background: #FFF6DA; border: 1px solid #F0DC9C; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .s-jam p { margin: 0; flex: 1; min-width: 180px; font-size: 14px; color: #5A4300; }
+.s-jam p .sib-n { vertical-align: -3px; margin-right: 3px; }
 .s-jam p small { display: block; color: #8A7440; font-size: 12px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .s-jam .btn { flex: none; }
 /* v289: 그 집 책장 — 잠수네에서 옮긴 기록은 글자 목록 */
