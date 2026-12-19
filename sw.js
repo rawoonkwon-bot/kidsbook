@@ -23,7 +23,7 @@ async function missPut(key) {
   } catch {}
 }
 const putCover = (c, key, res) => { c.put(key, res); c.keys().then((ks) => { if (ks.length > 2000) c.delete(ks[0]); }); };
-const ASSETS = ["/", "/index.html", "/styles.css", "/app.js", "/scanner.js", "/lookup.js", "/isbn.js", "/sync.js", "/jam.js", "/bigstore.js", "/sujunet.js", "/anyimp.js", "/report.js", "/xlsx.js", "/mid.js", "/enrec.js", "/arref.js", "/bft.js", "/lv.js", "/twins.js", "/icons.js", "/essay.js", "/gbx.js", "/faces.js", "/fruits.js", "/math.js", "/ortqr.js", "/serqr.js", "/rich.js", "/textbook.js", "/ws.css", "/ws.html",
+const ASSETS = ["/", "/index.html", "/styles.css", "/app.js", "/scanner.js", "/lookup.js", "/isbn.js", "/sync.js", "/jam.js", "/bigstore.js", "/sujunet.js", "/anyimp.js", "/report.js", "/xlsx.js", "/mid.js", "/enrec.js", "/arref.js", "/bft.js", "/lv.js", "/twins.js", "/icons.js", "/essay.js", "/gbx.js", "/faces.js", "/fruits.js", "/math.js", "/ortqr.js", "/serqr.js", "/rich.js", "/textbook.js", "/ws.css", "/ws.html", "/hanja.js", "/hj.html",
   "/icon.svg", "/logo.svg", "/faces.svg", "/manifest.webmanifest"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {

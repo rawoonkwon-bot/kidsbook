@@ -1539,6 +1539,13 @@ export async function wsCharge(tok, label) {
   if (error) throw error;
   return data;
 }
+// v539: 한자 「매일 이어서 뽑기」 진도 — 아이별 (표가 없거나 못 받으면 null → 앱은 이 기기 기억만 씀)
+export async function hjProgGet() {
+  try { const c = await client(); if (!user) return null; const { data, error } = await c.from("hj_progress").select("kid_id, k, v").eq("user_id", user.id); return error ? null : data; } catch { return null; }
+}
+export async function hjProgPut(kid, k, v) {
+  try { const c = await client(); if (!user) return; await c.from("hj_progress").upsert({ user_id: user.id, kid_id: kid, k, v, updated_at: new Date().toISOString() }, { onConflict: "user_id,kid_id,k" }); } catch {}
+}
 // v431: 끝까지 마친 팀방 (끝난 지 14일 안) — 축하 창
 export async function myTeamDone() {
   const c = await client();

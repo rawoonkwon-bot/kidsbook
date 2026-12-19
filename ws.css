@@ -103,3 +103,88 @@
 :is(.ws-page, .ws-ansv) .f > i:first-child:has(.rtx) { padding-bottom: 1.6pt; }
 /* v451: 두 줄 문제(줄바꿈 있는 문제)는 줄 사이를 좁게 (분수가 든 문제는 그대로) */
 .ws-q:has(br):not(:has(.f, .sys, .mx)) { line-height: 1.45; }
+
+/* ---------- 한자 프린트 (v539) ---------- */
+.hj-page .hj-c { font-style: normal; font-family: "Noto Serif KR", "Batang", "바탕", "AppleMyungjo", "Noto Serif CJK KR", "Nanum Myeongjo", serif; font-weight: 500; line-height: 1; }
+.hj-page .ws-inst { margin: 4mm 0 2mm; }
+.hj-g { display: grid; column-gap: 7mm; }
+.hj-full { flex: 1; min-height: 0; }
+.hj-q { display: flex; align-items: center; gap: 2.5mm; border-top: .4pt dashed #DADDD9; min-width: 0; padding: 1.2mm 0; }
+.hj-q > b { font-weight: 400; font-size: 9pt; color: #7A807B; min-width: 5mm; }
+.hj-q .hj-c { font-size: 24pt; flex: none; }
+.hj-ln { flex: 1; align-self: flex-end; border-bottom: .6pt solid #9A9F9B; height: 7mm; margin-bottom: 1.5mm; }
+.hj-qe .hj-ln { flex: none; width: 15mm; }
+.hj-hu { font-size: 12pt; flex: 1; min-width: 0; }
+.hj-box { flex: none; width: 15mm; height: 15mm; border: .7pt solid #9A9F9B; background: linear-gradient(#E3E6E3, #E3E6E3) center/100% .4pt no-repeat, linear-gradient(#E3E6E3, #E3E6E3) center/.4pt 100% no-repeat; }
+.hj-qc .hj-hu { flex: none; width: 24mm; font-size: 11pt; }
+.hj-g > * { min-width: 0; }
+.hj-op { flex: 1; display: flex; justify-content: space-between; gap: 1.5mm; min-width: 0; }
+.hj-op span { display: inline-flex; align-items: center; gap: .6mm; font-family: "Noto Serif KR", "Batang", "바탕", "AppleMyungjo", serif; font-weight: 500; font-size: 16pt; }
+.hj-op small { font-family: "Pretendard", -apple-system, sans-serif; font-size: 8.5pt; color: #55595F; font-weight: 400; }
+.hj-bx { flex: none; width: 7.5mm; height: 7.5mm; border: .6pt solid #9A9F9B; border-radius: 1.5mm; margin-left: 1mm; }
+/* 한자표 */
+.hj-tbl { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(10, 1fr); margin-top: 4mm; border-top: .6pt solid #22252A; border-left: .4pt solid #DADDD9; }
+.hj-tc { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2mm; border-right: .4pt solid #DADDD9; border-bottom: .4pt solid #DADDD9; text-align: center; padding: 1mm; min-height: 0; }
+.hj-tc .hj-c { font-size: 25pt; }
+.hj-tc span { font-size: 9.5pt; }
+.hj-tc small { font-size: 7pt; color: #7A807B; line-height: 1.2; }
+/* 따라쓰기 (획순 띠 + 연한 글자 3칸 + 빈칸 4칸, 한 장 8자) */
+.hj-tr { flex: 1; display: grid; grid-template-rows: repeat(8, 1fr); min-height: 0; }
+.hj-row { display: grid; grid-template-columns: 25mm minmax(0, 1fr); align-items: center; gap: 2mm; border-top: .4pt dashed #DADDD9; padding: 1.2mm 0; }
+.hj-key { display: flex; flex-direction: column; align-items: center; gap: .8mm; }
+.hj-key .hj-c { font-size: 26pt; }
+.hj-key span { font-size: 8.5pt; color: #55595F; text-align: center; line-height: 1.2; }
+.hj-key em, .hj-tc em { font-style: normal; font-size: 7pt; color: #9A9F9B; }
+.hj-rt { display: flex; flex-direction: column; gap: 1.2mm; min-width: 0; }
+.hj-so { display: flex; flex-wrap: wrap; gap: .8mm; min-height: 6.2mm; }
+.hj-so svg { width: 6.2mm; height: 6.2mm; border: .3pt solid #DADDD9; background: #fff; }
+.hj-so path { fill: #4A4E4B; }
+.hj-so path.nw { fill: #D33A2C; }
+.hj-sqs { display: grid; grid-template-columns: repeat(7, 1fr); }
+.hj-sq { justify-self: center; width: 16.5mm; height: 16.5mm; border: .6pt solid #9A9F9B; display: grid; place-items: center; box-sizing: border-box;
+  background: linear-gradient(90deg, transparent calc(50% - .3pt), #E1E4E1 calc(50% - .3pt), #E1E4E1 calc(50% + .3pt), transparent calc(50% + .3pt)), linear-gradient(transparent calc(50% - .3pt), #E1E4E1 calc(50% - .3pt), #E1E4E1 calc(50% + .3pt), transparent calc(50% + .3pt)); }
+.hj-sq .hj-c { font-size: 36pt; color: #C9CDCA; }
+.hj-cred { margin: 1mm 0 0; font-size: 6.5pt; color: #A5AAA6; text-align: right; }
+/* 모의시험 */
+.hj-mock { flex: 1; display: flex; flex-direction: column; gap: 3.5mm; margin-top: 3mm; }
+.hj-st { margin: 0 0 1mm; font-size: 10.5pt; display: flex; align-items: center; gap: 2mm; }
+.hj-st b { width: 5mm; height: 5mm; border-radius: 50%; background: #22252A; color: #fff; font-size: 8pt; display: inline-grid; place-items: center; }
+.hj-mock .hj-q { padding: 1.4mm 0; }
+.hj-mock .hj-q .hj-c { font-size: 21pt; }
+.hj-mock .hj-qw .hj-hu { font-size: 11pt; }
+.hj-mock .hj-box { width: 13mm; height: 13mm; }
+/* 정답 */
+.ws-akl.hj-wide { grid-template-columns: repeat(3, 1fr); }
+.hj-ak .ws-akl { font-family: "Noto Serif KR", "Pretendard", serif; }
+/* 모의시험 여러 장 (v539) */
+.hj-M .hj-mock { flex: 1; gap: 3mm; justify-content: flex-start; }
+.hj-M .hj-g { row-gap: 0; }
+.hj-M .hj-q { padding: 0; }
+.hj-M .hj-q .hj-c { font-size: 24pt; }
+.hj-M .hj-ln { height: 9mm; }
+.hj-M .hj-qe .hj-ln { width: 17mm; }
+.hj-M .hj-box { width: 15mm; height: 15mm; }
+.hj-st small { color: #9A9F9B; font-size: 8.5pt; }
+.hj-top2 { padding-bottom: 2mm; }
+.hj-top2 .ws-kick { font-size: 9pt; color: #55595F; }
+.hj-pno { margin: 0; text-align: center; font-size: 8pt; color: #9A9F9B; }
+/* 어문회 실제 유형 (v539) */
+.hj-c.hj-w { font-size: 20pt !important; letter-spacing: 1pt; white-space: nowrap; }
+.hj-M .hj-qe2 .hj-ln { flex: 1; width: auto; }
+.hj-qw2 .hj-hu { font-size: 12pt; display: flex; flex-direction: column; line-height: 1.25; }
+.hj-qw2 .hj-hu small { font-size: 8.5pt; color: #7A807B; }
+.hj-qw2 .hj-box + .hj-box { margin-left: -2.5mm; }
+.hj-hu.hj-big { font-family: "Noto Serif KR", "Batang", "바탕", serif; font-weight: 500; font-size: 14pt; width: 23mm; flex: none; white-space: nowrap; }
+.hj-hu.hj-idi { letter-spacing: 0; width: 30mm; font-size: 13.5pt; }
+.hj-qm2 .hj-hu.hj-big { width: 22mm; }
+.hj-qm2 .hj-op { justify-content: flex-start; gap: 7mm; }
+.hj-qm2 .hj-op span { font-size: 14pt; white-space: nowrap; }
+.hj-qd .hj-ln { flex: 1; }
+.hj-pk { flex: none; width: 19mm; height: 19mm; border: .4pt solid #DADDD9; display: grid; place-items: center; }
+.hj-pk svg { width: 18mm; height: 18mm; }
+.hj-pk path { fill: #C9CDCA; }
+.hj-pk path.on { fill: #15161A; }
+.hj-pop { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: .5mm 2mm; font-size: 10pt; }
+.hj-pop small { font-size: 8.5pt; color: #55595F; margin-right: .6mm; }
+.hj-M .hj-qc .hj-op span { font-size: 14pt; }
+.hj-M .hj-qc .hj-op { gap: 1mm; }
