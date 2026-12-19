@@ -5829,3 +5829,11 @@ dialog > .dlg-x:hover { background: rgba(30,36,32,.14); }
 .ia-band #iaHow { border: 0; border-radius: 999px; background: #2F5D3A; color: #fff; padding: 7px 14px; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
 .ia-band .ia-x { border: 0; background: none; color: #8A7A55; font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; padding: 4px; }
 .a2 .a2-old { color: #8A5A00; }
+
+/* v541: 한자 프린트 — 컴퓨터에서 넓게(연산 프린트처럼), 아이 단추는 작게 */
+#hjPage .hj-kids { max-width: 320px; }
+#hjPage .hj-kids button { font-size: 14px; padding-top: 7px; padding-bottom: 7px; }
+@media (min-width: 900px) {
+  #hjPage .page-in { max-width: 980px; }
+  #hjPage .hj-types { grid-template-columns: repeat(4, 1fr); }
+}
