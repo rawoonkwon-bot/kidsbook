@@ -5717,3 +5717,28 @@ li > .who-bub.ch-who { margin: 6px 0 2px; }
 .tb-cd.rest.sel { outline: 2px solid #8DB87C; }
 .ad.h { background: #F1EDE4; box-shadow: inset 0 0 0 1px #E3DCCD; }
 .tb-att td.hd { color: #CFC6B4; background: repeating-linear-gradient(-45deg, #F6F3EC, #F6F3EC 4px, #EFEBE2 4px, #EFEBE2 8px); }
+.nw-x:focus:not(:focus-visible) { outline: none; } /* v524 */
+/* v524: 팀방 신청 창 — 창 안에서만 스크롤 (뒤 화면 같이 안 움직임) · 아래 단추가 홈 막대에 안 가리게 */
+#caDialog { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+#caDialog .nw-sh { padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
+html:has(#caDialog[open]), html:has(#caDialog[open]) body { overflow: hidden; }
+/* v524: 글쓰기에 붙인 포트폴리오 묶음끼리 거의 붙게 — 사이 빈 줄은 얇게 (글을 쓰면 다시 넓어져요) */
+.ce > aside.rt-fo { margin: 3px 0; }
+.ce > aside.rt-fo + div:has(> br:only-child):has(+ aside.rt-fo) { height: 4px; line-height: 4px; font-size: 4px; overflow: hidden; }
+.ce > aside.rt-fo + div:has(> br:only-child):has(+ aside.rt-fo):focus-within { height: auto; line-height: inherit; font-size: inherit; }
+.ce > aside.rt-fo > .fo { margin: 0; }
+/* v524: 포트폴리오 메모 상자 */
+.fo.fo-memo { background: #FFF8E8; border: 1px solid #F0E2BF; }
+.fo-memo .fo-h b { color: #7A5A14; }
+.fo-m { margin: 6px 0 0; white-space: pre-wrap; word-break: break-word; font-size: 14.5px; line-height: 1.6; color: var(--ink, #2b2b2b); }
+/* v524: 팀방 진행글 — 팀방에 없는 아이는 회색, 못 누름 */
+.fo-chips button.fo-off { background: #EFECE6 !important; color: #A8A196 !important; box-shadow: none !important; border-color: transparent !important; cursor: not-allowed; text-decoration: none; }
+.fo-chips button.fo-off small { margin-left: 4px; font-size: 10.5px; font-weight: 600; }
+/* v524: 하루치 포트폴리오 한 상자 (✕ 하나로 통째로 빼기) */
+.fo-day { margin: 10px 0; padding: 10px; border-radius: 18px; background: #F7F4EC; border: 1.5px solid #E6DFCF; }
+.fo-dh { margin: 2px 4px 8px; font-weight: 800; font-size: 15px; color: #3C4A33; }
+.fo-day > .fo { margin: 0; background: #fff; }
+.fo-day > .fo + .fo { margin-top: 5px; }
+.fo-day > .fo.fo-memo { background: #FFF8E8; }
+.ce > aside.rt-fo > .fo-day { margin: 0; padding-right: 10px; }
+.ce > aside.rt-fo > .fo-day .fo-dh { padding-right: 44px; }

@@ -8394,9 +8394,12 @@ function foEst() {
   loadLvEst(allRecords.filter((r) => !isFo(r))).then(again).catch(() => {});
   arPull(allRecords.filter((r) => !isFo(r) && !arNum(r.ar) && !isKoTitle(r.title)).map((r) => r.isbn), again); // v477: 다른 회원이 적은 AR
 }
+const foTeamKids = () => foTeam && tm?.info?.members ? new Set(tm.info.members.filter((m) => m.mine && !m.out).map((m) => m.kid_id)) : null;
 function foPaint() {
   $("foKidRow").hidden = kids.length < 2;
-  $("foKids").innerHTML = kids.map((k) => `<button type="button" class="${k.id === fo.kid ? "on" : ""}" data-k="${esc(k.id)}">${esc(k.nick)}</button>`).join("");
+  const inT = foTeamKids(); // v524: 팀방 진행글은 이 팀방에 참가한 아이만 (나머지는 회색 · 못 누름)
+  if (inT && inT.size && !inT.has(fo.kid)) fo.kid = kids.find((k) => inT.has(k.id))?.id || fo.kid;
+  $("foKids").innerHTML = kids.map((k) => { const off = !!(inT && inT.size && !inT.has(k.id)); return `<button type="button" class="${k.id === fo.kid && !off ? "on" : ""}${off ? " fo-off" : ""}" data-k="${esc(k.id)}"${off ? ' disabled aria-disabled="true" title="이 팀방에 참가하지 않은 아이예요"' : ""}>${esc(k.nick)}${off ? "<small>팀방 밖</small>" : ""}</button>`; }).join("");
   [...$("foRange").children].forEach((b) => { b.classList.toggle("on", b.dataset.r === fo.range); b.hidden = foTeam ? !["today", "yest", "custom"].includes(b.dataset.r) : ["today", "yest"].includes(b.dataset.r); });
   $("foCustom").hidden = fo.range !== "custom";
   const [d0, d1] = foDays();
@@ -8419,7 +8422,7 @@ $("beFolioBtn").addEventListener("click", () => {
   if (!$("foFrom").value) { const t = localDay(); $("foFrom").value = t.slice(0, 8) + "01"; $("foTo").value = t; }
   foPaint(); $("folioDialog").showModal(); foEst();
 });
-$("foKids").addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b) { fo.kid = b.dataset.k; foPaint(); } });
+$("foKids").addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b && !b.disabled) { fo.kid = b.dataset.k; foPaint(); } });
 $("foRange").addEventListener("click", (e) => { const b = e.target.closest("[data-r]"); if (b) { fo.range = b.dataset.r; foPaint(); } });
 $("foCats").addEventListener("click", (e) => { const b = e.target.closest("[data-c]"); if (!b) return; if (fo.on.has(b.dataset.c)) fo.on.delete(b.dataset.c); else fo.on.add(b.dataset.c); foPaint(); });
 ["foFrom", "foTo"].forEach((id) => $(id).addEventListener("change", foPaint));
@@ -8431,29 +8434,28 @@ $("foAdd").addEventListener("click", async () => {
   const R = foTeam ? pRich : bRich; // v423: 팀방 진행글은 게시판 글쓰기에
   const had = new Set(R.folios().map(folioSig)); let dup = 0; // v472: 이미 붙인 묶음은 다시 안 붙여요
   // v472: 팀방 진행글은 하루씩 나눠 붙여요 (어제 · 오늘 두 날이면 날짜마다 따로)
-  const dayList = []; if (foTeam && d0 && d1 && d0 < d1) for (let x = new Date(d0 + "T00:00:00"); localDay(x) <= d1; x.setDate(x.getDate() + 1)) dayList.push(localDay(x));
-  const segs = dayList.length ? dayList.map((dd) => ({ label: shortDay(dd), groups: foGather(fo.kid, dd, dd).filter((g) => fo.on.has(g.key)) })).filter((x) => x.groups.length) : [{ label, groups: picks }];
+  const nDays = d0 && d1 ? Math.round((new Date(d1 + "T00:00:00") - new Date(d0 + "T00:00:00")) / 864e5) + 1 : 0;
+  const dayList = []; if ((foTeam || nDays <= 7) && d0 && d1 && d0 < d1) for (let x = new Date(d0 + "T00:00:00"); localDay(x) <= d1; x.setDate(x.getDate() + 1)) dayList.push(localDay(x));
+  const segs = dayList.length ? dayList.map((dd) => ({ label: shortDay(dd), groups: foGather(fo.kid, dd, dd).filter((g) => fo.on.has(g.key)) })).filter((x) => x.groups.length) : [{ label: d0 && d0 === d1 ? shortDay(d0) : d0 && d1 ? `${shortDay(d0)} ~ ${shortDay(d1)}` : label, groups: picks }]; // v524: 「어제·이번 달」 대신 날짜로 (일주일 넘으면 기간 상자 하나)
   const parts = [];
   let room = FOLIO_MAX - R.folios().length, cut = 0;
   try {
-    for (const sg of segs) { parts.push({ text: `${kid && kids.length > 1 ? `${kid.nick} · ` : ""}${sg.label} 포트폴리오` });
-    for (const g of sg.groups) {
-      if (g.folio) { const sig = folioSig(g.folio); if (had.has(sig)) { dup++; continue; } had.add(sig); if (room > 0) { parts.push({ folio: g.folio }); room--; } else cut++; continue; }
-      // 메모: 글은 고칠 수 있게 그대로 넣고, 사진은 블로그용으로 새로 복사 (메모를 지워도 블로그 사진은 남게)
-      for (const j of g.memo) {
-        parts.push({ text: `[${shortDay(j.day)} ${g.name}]` });
-        const paths = j.photos || []; let urls = [];
-        if (paths.length) { try { urls = await sync.photoUrls(paths); } catch { /* 사진 없이 */ } }
-        const pic = async (k) => { if (!urls[k]) return; try { const b = await (await fetch(urls[k])).blob(); parts.push({ photo: { file: b, url: URL.createObjectURL(b) } }); } catch { /* 이 사진만 뺌 */ } };
-        let k = 0, buf = [];
-        const flush = () => { const t = buf.join("\n").trim(); if (t) parts.push({ text: t }); buf = []; };
-        for (const l of String(j.text || "").split("\n")) { if (l.trim() === MARK) { flush(); await pic(k++); } else buf.push(l); }
-        flush();
-        for (; k < paths.length; k++) await pic(k);
-        parts.push({ text: "" });
+    for (const sg of segs) { // v524: 하루치(또는 고른 기간) 포트폴리오 = 상자 하나 · ✕ 하나로 통째로 빼기 · 메모도 상자 안에, 메모 사진은 상자 바로 아래
+      const day = { n: `${kid && kids.length > 1 ? `${kid.nick} · ` : ""}${sg.label} 포트폴리오`, g: [] }, pics = [];
+      for (const g of sg.groups) {
+        if (g.folio) { day.g.push(g.folio); continue; }
+        for (const j of g.memo) {
+          const mt = String(j.text || "").split("\n").filter((l) => l.trim() !== MARK).join("\n").trim();
+          if (mt) day.g.push({ n: `${shortDay(j.day)} ${g.name}`, m: mt.slice(0, 4000) });
+          const paths = j.photos || []; let urls = []; if (paths.length) { try { urls = await sync.photoUrls(paths); } catch { /* 사진 없이 */ } }
+          for (let k = 0; k < paths.length; k++) { if (!urls[k]) continue; try { const b = await (await fetch(urls[k])).blob(); pics.push({ photo: { file: b, url: URL.createObjectURL(b) } }); } catch { /* 이 사진만 뺌 */ } }
+        }
       }
-    } }
-    if (dup && !parts.some((x) => x.folio) && !picks.some((g) => g.memo)) { toast("이미 붙인 포트폴리오예요"); $("foAdd").disabled = false; return; }
+      if (!day.g.length && !pics.length) continue;
+      if (day.g.length) { const sig = folioSig(day); if (had.has(sig)) { dup++; continue; } had.add(sig); if (room > 0) { parts.push({ folio: day }); room--; } else { cut++; continue; } }
+      parts.push(...pics);
+    }
+    if (dup && !parts.length) { toast("이미 붙인 포트폴리오예요"); $("foAdd").disabled = false; return; }
     const skipped = R.insertParts(parts);
     $("folioDialog").close(); if (foTeam) paintWPhotos(); else paintBPhotos();
     toast(skipped || cut ? `글에 넣었어요. ${[skipped ? `사진 ${skipped}장` : "", cut ? `묶음 ${cut}개` : ""].filter(Boolean).join(", ")}은 자리가 없어 빠졌어요` : dup ? `글에 넣었어요 · 이미 붙인 묶음 ${dup}개는 뺐어요` : "글에 넣었어요", skipped || cut || dup ? 4000 : undefined);
@@ -8463,22 +8465,19 @@ $("foAdd").addEventListener("click", async () => {
 // 글 속 포트폴리오 묶음의 표지를 누르면 책 소개
 $("bvBody").addEventListener("click", (e) => {
   const t = e.target.closest(".fo-t"); if (!t || !blogNow) return;
-  const it = blogNow.topic?.folio?.[Number(t.closest(".fo")?.dataset.fg)]?.i?.[Number(t.dataset.fi)]; if (!it) return;
+  const fp = String(t.closest(".fo")?.dataset.fg || "0").split(".").map(Number); let fg = blogNow.topic?.folio?.[fp[0]]; for (const k of fp.slice(1)) fg = fg?.g?.[k]; // v524: 하루 상자 안 묶음
+  const it = fg?.i?.[Number(t.dataset.fi)]; if (!it) return;
   if (it.n) openSheet(it.n, null, { info: true, title: it.t, author: it.a || "", cover: it.c || "" }); else toast(it.t);
 });
 
 // 컴퓨터 화면: 글쓰기 옆에 포트폴리오를 펼쳐 놓고, 보면서 넣고 싶은 것만 골라 넣기
 let fs = { kid: null, range: "month", groups: [], open: new Set() };
-async function foMemoParts(name, j) {
-  const parts = [{ text: `[${shortDay(j.day)} ${name}]` }];
+async function foMemoParts(name, j) { // v524: 메모는 메모 상자로 (내 글과 구분) · 사진은 상자 바로 아래
+  const mt = String(j.text || "").split("\n").filter((l) => l.trim() !== MARK).join("\n").trim();
+  const parts = mt ? [{ folio: { n: `${shortDay(j.day)} ${name}`, m: mt.slice(0, 4000) } }] : [];
   const paths = j.photos || []; let urls = [];
   if (paths.length) { try { urls = await sync.photoUrls(paths); } catch { /* 사진 없이 */ } }
-  const pic = async (k) => { if (!urls[k]) return; try { const b = await (await fetch(urls[k])).blob(); parts.push({ photo: { file: b, url: URL.createObjectURL(b) } }); } catch { /* 이 사진만 뺌 */ } };
-  let k = 0, buf = [];
-  const flush = () => { const t = buf.join("\n").trim(); if (t) parts.push({ text: t }); buf = []; };
-  for (const l of String(j.text || "").split("\n")) { if (l.trim() === MARK) { flush(); await pic(k++); } else buf.push(l); }
-  flush();
-  for (; k < paths.length; k++) await pic(k);
+  for (let k = 0; k < paths.length; k++) { if (!urls[k]) continue; try { const b = await (await fetch(urls[k])).blob(); parts.push({ photo: { file: b, url: URL.createObjectURL(b) } }); } catch { /* 이 사진만 뺌 */ } }
   return parts;
 }
 function foSide() {
@@ -8518,6 +8517,7 @@ $("beFolio").addEventListener("click", async (e) => {
       if (bRich.folios().length >= FOLIO_MAX) { toast(`묶음은 한 글에 ${FOLIO_MAX}개까지 넣을 수 있어요`); return; }
       parts = [{ folio: g.folio }];
     } else for (const g of fs.groups) { const j = g.memo?.find((x) => x.id === b.dataset.fm); if (j) { parts = await foMemoParts(g.name, j); break; } }
+    { const mf = parts.find((x) => x.folio?.m); if (mf) { if (bRich.folios().some((f) => folioSig(f) === folioSig(mf.folio))) { toast("이미 붙인 메모예요"); return; } if (bRich.folios().length >= FOLIO_MAX) { toast(`묶음은 한 글에 ${FOLIO_MAX}개까지 넣을 수 있어요`); return; } } }
     if (!parts.length) return;
     const skipped = bRich.insertParts(parts); paintBPhotos();
     toast(skipped ? `글에 넣었어요. 사진 ${skipped}장은 자리가 없어 빠졌어요` : "글에 넣었어요", skipped ? 3500 : undefined);
@@ -10296,7 +10296,7 @@ async function openCa() {
   caPaintGr();
   caGate = "rot"; $("caGates").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.g === "rot")); $("caGDesc").textContent = CA_GDESC.rot;
   $("caMine").innerHTML = "";
-  $("caDialog").showModal();
+  $("caDialog").showModal(); $("caDialog").scrollTop = 0; $("caX").focus({ preventScroll: true }); // v524: 열 때 맨 위부터 (입력칸으로 저절로 내려가지 않게)
   try {
     const mine = await sync.myCornerApps();
     $("caMine").innerHTML = mine.length ? `<div class="ca-mine"><b>내 신청</b>${mine.map((a) => `<div class="ca-mi"><span>${esc(a.name)} <small>${a.start_day.slice(5).replace("-", "/")} · ${CA_MODE[a.mode] || ""}</small></span><em class="ca-st ${a.status}">${CA_ST[a.status] || a.status}</em>${a.memo ? `<small class="ca-memo">관리자: ${esc(a.memo)}</small>` : ""}${a.status === "wait" ? `<button type="button" class="link-btn" data-cadel="${a.id}">신청 취소</button>` : ""}</div>`).join("")}</div>` : "";
@@ -10304,6 +10304,7 @@ async function openCa() {
 }
 $("sarApply").addEventListener("click", openCa);
 $("caCancel").addEventListener("click", () => $("caDialog").close());
+$("caX").addEventListener("click", () => $("caDialog").close()); // v524: 팀방 신청 창 오른쪽 위 ✕
 // v416: 코너 기간은 최대 한 달 (시작 날짜 + 30일까지)
 function caEndRange() { const st = $("caStart").value; $("caEnd").min = st; $("caEnd").max = st ? caAdd(st, CA_MAX_DAYS - 1) : ""; const en = $("caEnd").value; if (en && (en < st || en > $("caEnd").max)) $("caEnd").value = ""; }
 $("caStart").addEventListener("change", caEndRange);

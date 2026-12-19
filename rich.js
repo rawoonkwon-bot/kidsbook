@@ -7,8 +7,10 @@ export const BMARK = "\uE003";
 export const FMARK = "\uE004";
 // 묶음 한 개: 제목 줄(이름 + 합계) · 작은 표지 줄 · 목록(v472: 처음부터 펼침, 접을 수 있음)
 // 같은 묶음인지 보는 열쇠 (두 번 붙이지 않게): 이름 + 합계 + 목록 제목
-export const folioSig = (f) => [f?.n || "", f?.s || "", ...(Array.isArray(f?.i) ? f.i.map((x) => x.t) : [])].join("|");
+export const folioSig = (f) => Array.isArray(f?.g) ? ["day", f?.n || "", ...f.g.map((x) => folioSig(x))].join("¦") : [f?.n || "", f?.s || "", f?.m || "", ...(Array.isArray(f?.i) ? f.i.map((x) => x.t) : [])].join("|");
 export const folioHtml = (f, g = 0) => {
+  if (Array.isArray(f?.g)) return `<section class="fo-day" data-fg="${g}"><p class="fo-dh">📚 ${esc(f?.n || "포트폴리오")}</p>${f.g.map((x, k) => folioHtml(x, `${g}.${k}`)).join("")}</section>`; // v524: 하루치 포트폴리오를 한 상자로
+  if (typeof f?.m === "string") return `<section class="fo fo-memo" data-fg="${g}"><p class="fo-h"><b>📝 ${esc(f?.n || "메모")}</b></p><p class="fo-m">${linkHtml(esc(f.m))}</p></section>`; // v524: 포트폴리오에서 가져온 메모는 상자로 (내 글과 구분)
   const its = Array.isArray(f?.i) ? f.i : [], cv = its.some((x) => x.c);
   // v472: 표지 줄 따로 없이 목록 줄마다 작은 표지 · 「목록」 글씨 없이 바로 보여요
   return `<section class="fo" data-fg="${g}"><p class="fo-h"><b>${esc(f?.n || "")}</b>${f?.s ? `<span>${esc(f.s)}</span>` : ""}</p>`
