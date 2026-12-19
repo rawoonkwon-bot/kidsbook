@@ -9045,6 +9045,7 @@ function alText(a) {
   if (a.src === "tsched") return `<span><b>${esc(a.title || "팀방")}</b> 일정이 바뀌었어요 · ${esc(a.body || "")}</span>`;
   if (a.src === "tnote") return `<span>📌 <b>${esc(a.body || "팀방")}</b> 공지가 올라왔어요 · ${esc(a.title || "")}</span>`; // v455
   if (a.src === "tgate") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 대문글을 열었어요 · ${esc(a.title || "")}</span>`;
+  if (a.src === "qna") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 질문 게시판에 글을 올렸어요 · ${esc(a.title || "")}</span>`; // v538: 관리자만
   if (a.src === "bnew") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 새 블로그 글을 올렸어요${a.body ? ` (오늘 ${esc(a.body)}개)` : ""}</span>`; // v488
   if (a.src === "join") return `<span>새 회원 <b>${esc(a.nick || "(별명 없음)")}</b> 님이 들어왔어요</span>`;
   if (a.src === "nick") return `<span><b>${esc(a.nick || "(별명 없음)")}</b> 님이 별명을 변경했어요</span>`; // v346: 관리자만
@@ -9133,7 +9134,7 @@ $("alList").addEventListener("click", async (e) => {
   else if (src === "fb") { openAdmin(); setTimeout(() => $("admFbH")?.scrollIntoView({ block: "start" }), 600); } // v414
   else if (src === "ca") { openAdmin(); setTimeout(() => $("admCaH")?.scrollIntoView({ block: "start" }), 600); } // v421
   else if (["tg8", "tg10", "tstart1", "tstart0", "tsched", "tq", "tqd", "tj"].includes(src)) openCorner(ref); // v423: 팀방으로
-  else if (src === "tgate" || src === "tnote") openPost(ref);
+  else if (src === "tgate" || src === "tnote" || src === "qna") openPost(ref);
   else if (src === "nwread") { // v374: 그 호의 같이 읽기(식탁 이야기)로
     openCorner("news").then((ok) => {
       if (ok === false) return;
