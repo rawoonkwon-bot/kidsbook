@@ -1788,6 +1788,13 @@ export async function homeTopBand(ko, days = 60, band = "all") {
   if (error) throw error;
   return data || [];
 }
+// v528: 한글책 인기책을 책 수준 띠로 (yu·lo·mid·hi·ms·none)
+export async function homeTopKo(days = 60, band = "lo") {
+  const c = await client();
+  const { data, error } = await c.rpc("home_top_ko", { p_days: days, p_top: 50, p_band: band });
+  if (error) throw error;
+  return data || [];
+}
 // v525: 영어책 인기책을 AR 띠로 (a1~a6 · none)
 export async function homeTopAr(days = 60, band = "all") {
   const c = await client();
