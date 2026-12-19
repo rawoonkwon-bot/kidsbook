@@ -4278,6 +4278,19 @@ const scanner = new Scanner({
     setTimeout(() => { closeScanner(); if (info.qr) { regMode = false; openQrBook(info.qr); return; } regMode ? openReg(info.isbn) : openSheet(info.isbn, info); }, 120);
   },
 });
+// v537: 스캔 화면 단추들 — 플래시 · 확대(마지막 배율 기억) · 뒤 카메라가 여럿이면 「카메라 1/3」 바꾸기(마지막 카메라 기억)
+let scanHintT = 0;
+function scanUi() {
+  $("torchBtn").hidden = !scanner.caps?.torch;
+  if (scanner.caps?.zoom) {
+    const z = scanner.caps.zoom;
+    Object.assign($("zoom"), { min: z.min, max: Math.min(z.max, 5), step: z.step || 0.1 });
+    $("zoom").value = scanner.track.getSettings().zoom ?? 1;
+    $("zoomWrap").hidden = false;
+  } else $("zoomWrap").hidden = true;
+  const n = scanner.cams?.length || 0, cb = $("camBtn");
+  cb.hidden = n < 2; if (n > 1) cb.innerHTML = `${ico("camera")}카메라 ${scanner.camIdx + 1}/${n}`;
+}
 async function openScanner() {
   $("scanner").hidden = false;
   $("roi").classList.remove("hit");
@@ -4286,19 +4299,15 @@ async function openScanner() {
   try {
     await scanner.start();
     $("engine").textContent = `인식 엔진: ${scanner.engine} · 책 바코드 · 바나나 QR`;
-    $("torchBtn").hidden = !scanner.caps?.torch;
-    if (scanner.caps?.zoom) {
-      const z = scanner.caps.zoom;
-      Object.assign($("zoom"), { min: z.min, max: Math.min(z.max, 5), step: z.step || 0.1 });
-      $("zoom").value = scanner.track.getSettings().zoom ?? 1;
-      $("zoomWrap").hidden = false;
-    } else $("zoomWrap").hidden = true;
+    scanUi();
+    clearTimeout(scanHintT); scanHintT = setTimeout(() => { if (!$("scanner").hidden && (scanner.cams?.length || 0) > 1) $("scanHint").textContent = "초점이 안 맞으면 아래 「카메라」 단추로 바꿔 보세요"; }, 6000); // v537
   } catch (e) {
     closeScanner(); maybeReturn();
     toast(e.name === "NotAllowedError" ? "카메라 권한을 허용해 주세요." : "카메라를 열 수 없어요. ISBN을 직접 입력해 주세요.", 3200);
   }
 }
 function closeScanner() {
+  clearTimeout(scanHintT);
   scanner.stop();
   $("scanner").hidden = true;
   $("torchBtn").classList.remove("on");
@@ -4378,6 +4387,11 @@ $("titleDialog").addEventListener("close", () => {
   if (t.length >= 2) $("rFind").click();
 });
 $("zoom").addEventListener("input", (e) => scanner.setZoom(Number(e.target.value)));
+$("camBtn").addEventListener("click", async () => { // v537: 다음 뒤 카메라로 (기억해요)
+  const b = $("camBtn"); b.disabled = true; $("torchBtn").classList.remove("on");
+  try { await scanner.switchCam(); scanUi(); $("scanHint").textContent = "바코드를 네모 안에 맞춰 주세요"; } catch { toast("카메라를 바꾸지 못했어요"); }
+  b.disabled = false;
+});
 $("torchBtn").addEventListener("click", async () => {
   const on = !$("torchBtn").classList.contains("on");
   if (await scanner.setTorch(on)) $("torchBtn").classList.toggle("on", on);

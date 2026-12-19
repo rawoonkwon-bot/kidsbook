@@ -5768,3 +5768,7 @@ dialog > .dlg-x:hover { background: rgba(30,36,32,.14); }
 .rt.ce > .rt-ph + div:has(> br:only-child):has(+ .rt-ph):focus-within { height: auto; min-height: 1.7em; line-height: inherit; font-size: inherit; }
 .rt-ph, .rt.ce .rt-ph { margin-top: 4px; margin-bottom: 4px; }
 .ph-row.inl { gap: 6px; margin: 4px 0 8px; } /* 글 보기: 사진 묶음 사이 */
+
+/* v537: 스캔 화면 카메라 바꾸기 */
+.scan-bottom .cam-sw { align-self: center; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 14px; margin-bottom: 8px; }
+.scan-bottom .cam-sw .ico, .scan-bottom .cam-sw svg { width: 16px; height: 16px; }

@@ -38,6 +38,7 @@ export function warmUpDetector() {
   return detectorPromise;
 }
 
+const CAM_KEY = "kbc:scanCam", ZOOM_KEY = "kbc:scanZoom"; // v537
 export class Scanner {
   constructor({ video, roiEl, onDetect, onStatus }) {
     this.video = video;
@@ -74,24 +75,27 @@ export class Scanner {
     }
     this.release();
 
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: {
-        facingMode: { ideal: "environment" },
-        width: { ideal: 1920 },
-        height: { ideal: 1080 },
-        frameRate: { ideal: 30 },
-      },
-    });
+    // v537: 안드로이드는 뒤 카메라가 여럿(일반·광각·망원)이라 초점 안 맞는 카메라가 잡힐 때가 있어요 → 마지막에 고른 카메라를 기억해서 그걸로 열어요
+    const base = { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } };
+    let saved = ""; try { saved = localStorage.getItem(CAM_KEY) || ""; } catch { /* 없음 */ }
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: saved ? { ...base, deviceId: { exact: saved } } : { ...base, facingMode: { ideal: "environment" } } });
+    } catch (e) {
+      if (!saved || e?.name === "NotAllowedError") throw e;
+      try { localStorage.removeItem(CAM_KEY); } catch { /* 없음 */ }
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...base, facingMode: { ideal: "environment" } } });
+    }
     this.track = this.stream.getVideoTracks()[0];
+    await this.listCams();
     this.video.srcObject = this.stream;
     await this.video.play().catch(() => {});
 
     this.caps = this.track.getCapabilities ? this.track.getCapabilities() : {};
     const adv = {};
     if (this.caps.focusMode?.includes("continuous")) adv.focusMode = "continuous";
-    // 작은 바코드를 멀리서도 또렷하게: 기본 1.6배 확대 (최소 초점거리 문제 회피)
-    if (this.caps.zoom) adv.zoom = Math.min(this.caps.zoom.max, Math.max(this.caps.zoom.min, 1.6));
+    // 작은 바코드를 멀리서도 또렷하게: 기본 1.6배 확대 (최소 초점거리 문제 회피) · v537: 마지막에 맞춘 배율을 기억해요
+    let zs = NaN; try { zs = Number(localStorage.getItem(ZOOM_KEY)); } catch { /* 없음 */ }
+    if (this.caps.zoom) adv.zoom = Math.min(this.caps.zoom.max, Math.max(this.caps.zoom.min, zs > 0 ? zs : 1.6));
     if (Object.keys(adv).length) {
       try { await this.track.applyConstraints({ advanced: [adv] }); } catch { /* 무시 */ }
     }
@@ -106,6 +110,29 @@ export class Scanner {
   setZoom(z) {
     if (!this.caps?.zoom) return;
     this.track.applyConstraints({ advanced: [{ zoom: z }] }).catch(() => {});
+    try { localStorage.setItem(ZOOM_KEY, String(z)); } catch { /* 없음 */ }
+  }
+
+  // v537: 뒤 카메라 목록 (앞 카메라는 빼요). 이름을 모르면(허락 전) 지금 카메라 하나만
+  async listCams() {
+    this.cams = []; this.camIdx = 0;
+    try {
+      const all = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput" && d.deviceId);
+      const back = all.filter((d) => !/front|user|facetime|전면|셀피|selfie/i.test(d.label || ""));
+      this.cams = (back.length ? back : all);
+      const cur = this.track?.getSettings?.().deviceId;
+      this.camIdx = Math.max(0, this.cams.findIndex((d) => d.deviceId === cur));
+    } catch { /* 없음 */ }
+  }
+
+  // v537: 다음 뒤 카메라로 바꾸고 기억해요
+  async switchCam() {
+    if ((this.cams?.length || 0) < 2) return false;
+    const next = this.cams[(this.camIdx + 1) % this.cams.length];
+    try { localStorage.setItem(CAM_KEY, next.deviceId); } catch { /* 없음 */ }
+    this.running = false; this.release();
+    await this.start();
+    return true;
   }
 
   async setTorch(on) {
@@ -155,10 +182,11 @@ export class Scanner {
 
   loop() {
     if (!this.running) return;
+    const g = (this.gen = (this.gen || 0) + 1); // v537: 카메라를 바꿔 다시 시작해도 예전 줄이 같이 돌지 않게
     const next = () => {
-      if (!this.running) return;
-      if (this.video.requestVideoFrameCallback) this.video.requestVideoFrameCallback(() => this.tick());
-      else requestAnimationFrame(() => this.tick());
+      if (!this.running || g !== this.gen) return;
+      if (this.video.requestVideoFrameCallback) this.video.requestVideoFrameCallback(() => { if (g === this.gen) this.tick(); });
+      else requestAnimationFrame(() => { if (g === this.gen) this.tick(); });
     };
     this._next = next;
     next();
