@@ -8745,9 +8745,38 @@ function a2Paint() {
   $("a2Dots").innerHTML = cs.map((_, i) => `<i class="${i === a2.at ? "on" : ""}"></i>`).join("");
   $("a2Prev").disabled = a2.at === 0;
   $("a2Next").textContent = a2.at === cs.length - 1 ? "다 했어요" : "다음";
+  $("a2Now").hidden = !a2Prompt || a2.os === "ios"; // v540: 안드로이드·컴퓨터 크롬은 단추 하나로 바로 설치
+  // v540: 네이버·카카오톡·인스타 앱 안에서 열면 홈 화면 아이콘이 그 앱을 거쳐 열려요 → 크롬(아이폰은 사파리)으로 열도록
+  const ia = A2_INAPP(), box = $("a2InApp");
+  box.hidden = !ia;
+  if (ia) box.innerHTML = `<b>지금 ${ia} 앱 안에서 열려 있어요</b><span>${/android/i.test(navigator.userAgent) ? "크롬에서 열어야 바나나북코드 앱으로 바로 깔려요" : "오른쪽 아래 ⋯(또는 공유) → <b>Safari로 열기</b> 를 누른 뒤 따라 해 주세요"}</span>${/android/i.test(navigator.userAgent) ? `<button type="button" id="a2Chrome">크롬으로 열기</button>` : ""}`;
 }
+const A2_INAPP = () => { const u = navigator.userAgent; return /NAVER\(inapp|NAVER/i.test(u) && !/Whale/i.test(u) ? "네이버" : /KAKAOTALK/i.test(u) ? "카카오톡" : /Instagram/i.test(u) ? "인스타그램" : /FBAN|FBAV/i.test(u) ? "페이스북" : /Line\//i.test(u) ? "라인" : /DaumApps/i.test(u) ? "다음" : ""; };
+document.addEventListener("click", (e) => { if (!e.target.closest("#a2Chrome")) return; // 안드로이드: 크롬으로 이 주소 열기
+  location.href = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(location.href)};end`; });
+// v540: 크롬이 「설치할 수 있어요」를 알려 주면 받아 두었다가 「지금 바로 설치하기」에 써요
+let a2Prompt = null;
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); a2Prompt = e; if ($("a2Dialog").open) a2Paint(); });
+addEventListener("appinstalled", () => { a2Prompt = null; if ($("a2Dialog").open) closeA2(); toast("바탕화면에 바나나북코드가 생겼어요 🍌"); });
+$("a2Now").addEventListener("click", async () => {
+  const p = a2Prompt; if (!p) return;
+  try { await p.prompt(); const r = await p.userChoice; if (r?.outcome === "accepted") { a2Prompt = null; closeA2(); } } catch { /* 안내대로 */ }
+  a2Paint();
+});
 function openA2(os) { a2 = { os: os || a2Os(), at: 0 }; $("a2Dialog").showModal(); a2Paint(); }
 function closeA2() { $("a2Dialog").close(); try { localStorage.setItem(A2_KEY, "1"); } catch {} }
+// v540: 네이버·카카오톡 등 앱 안에서 열렸으면(그 앱 아이콘으로 들어온 사람 포함) 홈 위에 띠 — 하루 한 번, 「다시 보지 않기」
+const IA_KEY = "kbc:iaBand";
+function paintIaBand() {
+  const ia = A2_INAPP(), b = $("iaBand"); if (!b) return;
+  let st = {}; try { st = JSON.parse(localStorage.getItem(IA_KEY) || "{}"); } catch { /* 없음 */ }
+  b.hidden = !ia || PEEK || st.never || st.day === localDay();
+  if (!b.hidden) $("iaWhere").textContent = ia;
+}
+$("iaHow").addEventListener("click", () => { openA2(a2Os()); });
+$("iaNo").addEventListener("click", () => { try { localStorage.setItem(IA_KEY, JSON.stringify({ never: true })); } catch { /* 없음 */ } $("iaBand").hidden = true; });
+$("iaBand").addEventListener("click", (e) => { if (e.target.closest("button")) return; openA2(a2Os()); });
+setTimeout(() => { paintIaBand(); if (!$("iaBand").hidden) try { localStorage.setItem(IA_KEY, JSON.stringify({ day: localDay() })); } catch { /* 없음 */ } }, 0);
 function maybeA2() {
   if (OLD_HOST) return; // 예전 주소는 홈 화면에 새로 깔지 않게
   if (PEEK || isStandalone() || !/iphone|ipad|ipod|android/i.test(navigator.userAgent)) return;
