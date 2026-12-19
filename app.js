@@ -6700,11 +6700,11 @@ async function paintH5() {
 // v414: 순위 더 보기 — 50위까지, 한글/영어 · 두 달/1년 (한 번 받은 건 이 화면 동안 기억)
 const h5dCache = {}; let h5dDays = 60, h5dLang = "ko", h5dBand = "all";
 // 지금 고른 아이 학년으로 처음 띠를 골라 줘요 (학년을 모르면 전체)
-const bandOf = (g) => (/^(\d세|초[12])$/.test(g) ? "lo" : /^초[34]$/.test(g) ? "mid" : /^초[56]$/.test(g) ? "hi" : /^(중|고|졸업)/.test(g) ? "ms" : "all");
+const bandOf = (g) => (/^\d세$/.test(g) ? "yu" : /^초[12]$/.test(g) ? "lo" : /^초[34]$/.test(g) ? "mid" : /^초[56]$/.test(g) ? "hi" : /^(중|고|졸업)/.test(g) ? "ms" : "all");
 // v525: 영어책은 AR 띠 (AR → 렉사일 어림 → 잠수네 J → 시리즈 평균), 한글책은 학년 띠
-const H5_KO = [["all", "전체"], ["lo", "초저"], ["mid", "초중"], ["hi", "초고"], ["ms", "중등 이상"]];
+const H5_KO = [["all", "전체"], ["yu", "유아"], ["lo", "초저"], ["mid", "초중"], ["hi", "초고"], ["ms", "중등 이상"]];
 const H5_EN = [["a0", "AR 0"], ["a1", "AR 1"], ["a2", "AR 2"], ["a3", "AR 3"], ["a4", "AR 4"], ["a5", "AR 5"], ["a6", "AR 6+"], ["none", "수준 모름"]];
-const H5_HELP = { ko: "공개 책장 아이들이 별 다섯 개를 준 책이에요. 많은 집이 준 순서예요. 초저는 유아~초2, 초중은 초3~4, 초고는 초5~6이에요.", en: "공개 책장 아이들이 별 다섯 개를 준 책이에요. 많은 집이 준 순서예요. AR 2는 2.0~2.9예요. AR이 없으면 렉사일·잠수네 단계(J1=AR 0 · J2=1 · J3=2 · J4=3 · J5=4 · J6=5 · J7 이상=6+)·시리즈로 어림해요." };
+const H5_HELP = { ko: "공개 책장 아이들이 별 다섯 개를 준 책이에요. 많은 집이 준 순서예요. 유아는 7세까지, 초저는 초1~2, 초중은 초3~4, 초고는 초5~6이에요.", en: "공개 책장 아이들이 별 다섯 개를 준 책이에요. 많은 집이 준 순서예요. AR 2는 2.0~2.9예요. AR이 없으면 렉사일·잠수네 단계(J1=AR 0 · J2=1 · J3=2 · J4=3 · J5=4 · J6=5 · J7 이상=6+)·시리즈로 어림해요." };
 async function paintH5d() {
   { const L = h5dLang === "en" ? H5_EN : H5_KO; if (!L.some(([b]) => b === h5dBand)) h5dBand = h5dLang === "en" ? h5EnBand() : "all";
     const bar = $("h5dBand"); if (bar.dataset.l !== h5dLang) { bar.dataset.l = h5dLang; bar.classList.toggle("h5d-ar", h5dLang === "en"); bar.innerHTML = L.map(([b, n]) => `<button type="button" data-b="${b}">${n}</button>`).join(""); $("h5dHelp").textContent = H5_HELP[h5dLang]; } }
@@ -6721,7 +6721,7 @@ async function paintH5d() {
   box.innerHTML = list.length ? list.map((b, i) => `<li><button type="button" data-k="${i}" title="${esc(b.title)}"><span class="mg-cv">${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="" loading="lazy">` : `<em>${esc(b.title)}</em>`}<i class="mg-rk${i < 3 ? " top" : ""}">${i + 1}</i><span class="mg-st" aria-label="별점 5">${momsStars(5)}</span></span><b>${esc(b.title)}</b><small>${b.n}집</small></button></li>`).join("")
     : `<li class="muted">아직 ${h5dLang === "en" ? "이 수준" : "이 학년"} 별 다섯 개 책이 없어요. 기록이 쌓이면 채워져요</li>`;
 }
-const h5EnBand = () => ({ lo: "a1", mid: "a2", hi: "a4", ms: "a5" })[bandOf(gradeOf(kidNow() || {}))] || "a1"; // v525: 처음 띠는 아이 학년으로 어림
+const h5EnBand = () => ({ yu: "a0", lo: "a1", mid: "a2", hi: "a4", ms: "a5" })[bandOf(gradeOf(kidNow() || {}))] || "a1"; // v525: 처음 띠는 아이 학년으로 어림
 $("h5More").addEventListener("click", () => { h5dLang = h5Lang; h5dBand = h5Lang === "en" ? h5EnBand() : bandOf(gradeOf(kidNow() || {})); $("h5Dialog").showModal(); paintH5d(); });
 $("h5dBand").addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (!b || b.dataset.b === h5dBand) return; h5dBand = b.dataset.b; paintH5d(); });
 $("h5Close").addEventListener("click", () => $("h5Dialog").close());
