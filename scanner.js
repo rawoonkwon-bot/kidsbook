@@ -39,6 +39,22 @@ export function warmUpDetector() {
 }
 
 const CAM_KEY = "kbc:scanCam", ZOOM_KEY = "kbc:scanZoom"; // v537
+// v538b: 기다리다 멈추지 않게 — ms 안에 안 끝나면 실패로 (늦게 온 결과는 late로 정리)
+function withTimeout(pr, ms, late) {
+  return new Promise((res, rej) => {
+    let done = false;
+    const t = setTimeout(() => { done = true; rej(new Error("timeout")); }, ms);
+    Promise.resolve(pr).then((v) => { clearTimeout(t); if (done) { try { late?.(v); } catch { /* 없음 */ } } else res(v); }, (e) => { clearTimeout(t); if (!done) rej(e); });
+  });
+}
+// 카메라 화면이 실제로 나오는지 (videoWidth가 생기는지) ms 동안 봐요
+function waitFrame(video, ms) {
+  return new Promise((res) => {
+    const t0 = performance.now();
+    const chk = () => { if (video.videoWidth > 0 && video.readyState >= 2) return res(true); if (performance.now() - t0 > ms) return res(false); setTimeout(chk, 100); };
+    chk();
+  });
+}
 export class Scanner {
   constructor({ video, roiEl, onDetect, onStatus }) {
     this.video = video;
@@ -78,17 +94,27 @@ export class Scanner {
     // v537: 안드로이드는 뒤 카메라가 여럿(일반·광각·망원)이라 초점 안 맞는 카메라가 잡힐 때가 있어요 → 마지막에 고른 카메라를 기억해서 그걸로 열어요
     const base = { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } };
     let saved = ""; try { saved = localStorage.getItem(CAM_KEY) || ""; } catch { /* 없음 */ }
-    try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: saved ? { ...base, deviceId: { exact: saved } } : { ...base, facingMode: { ideal: "environment" } } });
-    } catch (e) {
-      if (!saved || e?.name === "NotAllowedError") throw e;
-      try { localStorage.removeItem(CAM_KEY); } catch { /* 없음 */ }
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...base, facingMode: { ideal: "environment" } } });
+    // v538b: 기억한 카메라가 안 열리거나(갤럭시에서 멈춤) 3초 안에 화면이 안 나오면 기억을 지우고 원래 뒤 카메라로
+    const dflt = { ...base, facingMode: { ideal: "environment" } };
+    const forget = () => { try { localStorage.removeItem(CAM_KEY); } catch { /* 없음 */ } };
+    if (saved) {
+      try {
+        this.stream = await withTimeout(navigator.mediaDevices.getUserMedia({ audio: false, video: { ...base, deviceId: { exact: saved } } }), 3000, (late) => late.getTracks().forEach((t) => t.stop()));
+        this.video.srcObject = this.stream;
+        await withTimeout(this.video.play(), 2000).catch(() => {});
+        if (!(await waitFrame(this.video, 3000))) throw new Error("no frame");
+      } catch (e) {
+        if (e?.name === "NotAllowedError") throw e;
+        forget(); this.release(); this.stream = null;
+      }
+    }
+    if (!this.stream) {
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: dflt });
+      this.video.srcObject = this.stream;
+      await withTimeout(this.video.play(), 2000).catch(() => {});
     }
     this.track = this.stream.getVideoTracks()[0];
-    await this.listCams();
-    this.video.srcObject = this.stream;
-    await this.video.play().catch(() => {});
+    await withTimeout(this.listCams(), 1500).catch(() => {});
 
     this.caps = this.track.getCapabilities ? this.track.getCapabilities() : {};
     const adv = {};
@@ -97,7 +123,7 @@ export class Scanner {
     let zs = NaN; try { zs = Number(localStorage.getItem(ZOOM_KEY)); } catch { /* 없음 */ }
     if (this.caps.zoom) adv.zoom = Math.min(this.caps.zoom.max, Math.max(this.caps.zoom.min, zs > 0 ? zs : 1.6));
     if (Object.keys(adv).length) {
-      try { await this.track.applyConstraints({ advanced: [adv] }); } catch { /* 무시 */ }
+      try { await withTimeout(this.track.applyConstraints({ advanced: [adv] }), 1500); } catch { /* 무시 */ }
     }
 
     this.running = true;
