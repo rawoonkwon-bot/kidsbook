@@ -143,8 +143,10 @@ function enEst(title, again) {
 function koKeys(title, series) {
   const t = String(title || ""), a = nT(t), m = a.match(/^([^0-9]{4,})[0-9]/);
   // v521: 숫자 없는 제목(「건방이의 건방진 수련기」)도 시리즈 줄로 · 책 시리즈 이름(「우리 반」)으로도
-  const s = series ? nT(String(series).replace(/\s*[0-9]+\s*(권|편)?\s*$/, "").replace(/\s*시리즈\s*$/, "")) : "";
-  return [...new Set([a, nT(t.split(/\s*[:：]\s*/)[0]), m ? "s:" + m[1] : a.length >= 4 ? "s:" + a : "", s.length >= 2 ? "s:" + s : "", s.length >= 2 ? s + "시리즈" : ""].filter(Boolean))];
+  // v528: 제목 끝 괄호 속 시리즈(「크리스마스 선물(네버랜드 세계의 걸작 그림책 74)」)도 시리즈로 · 시리즈를 알면 시리즈 수준을 제목보다 먼저 (같은 제목 다른 책 수준이 붙지 않게)
+  const pm = t.match(/\(([^()]*\D)\s*#?\s*\d+\s*(?:권|편)?\s*\)\s*$/), s0 = series ? String(series) : pm ? pm[1] : "";
+  const s = s0 ? nT(s0.replace(/\s*#?\s*[0-9]+\s*(권|편)?\s*$/, "").replace(/\s*시리즈\s*$/, "")) : "";
+  return [...new Set([s.length >= 4 ? "s:" + s : "", a, nT(t.split(/\s*[:：]\s*/)[0]), m ? "s:" + m[1] : a.length >= 4 ? "s:" + a : "", s.length >= 2 ? "s:" + s : "", s.length >= 2 ? s + "시리즈" : ""].filter(Boolean))];
 }
 function koEst(title, again, series) {
   const t = String(title || ""), keys = koKeys(t, series), mk = "ko:" + keys.join("|");
