@@ -5391,8 +5391,9 @@ dialog.sheet:not([open]) { display: none; }
 #recordPage .min-row input { width: 64px; font-size: 16px; padding: 7px 4px; }
 #recordPage .min-row span { font-size: 14px; }
 #recordPage .t-add { margin-top: 2px; }
-#recordPage #rMemo { height: 40px; min-height: 0; }
-#recordPage #rMemo:focus { height: 84px; }
+#recordPage #rMemo { height: 104px; min-height: 0; max-height: 40vh; line-height: 1.5; overflow-y: auto; } /* v534: 메모 칸 크게 (네 줄쯤) · 쓰면 더 늘어남 */
+#recordPage #rMemo:focus { min-height: 150px; }
+#recordPage #rmWrap > .rm-ph { align-self: start; }
 #recordPage .rm-hint { font-size: 11px; }
 #recordPage .r-save2 { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 5; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); }
 /* v511: 읽은 기록 날짜 알약 */
@@ -5756,3 +5757,7 @@ html:has(#caDialog[open]), html:has(#caDialog[open]) body { overflow: hidden; }
 /* v526: 잠수네 단계 고치기 */
 .jk-ed { margin-left: 6px; border: 0; background: none; padding: 2px 4px; font: inherit; font-size: 12px; font-weight: 700; color: var(--forest); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 #vJk { margin-left: 6px; font: inherit; font-size: 13px; padding: 3px 6px; border-radius: 8px; border: 1px solid #D9D2C3; background: #fff; }
+
+/* v534: 창 오른쪽 위 작은 ✕ */
+dialog > .dlg-x { position: absolute; top: 10px; right: 10px; z-index: 5; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(30,36,32,.07); color: #4A4D57; font-size: 15px; line-height: 32px; padding: 0; cursor: pointer; }
+dialog > .dlg-x:hover { background: rgba(30,36,32,.14); }

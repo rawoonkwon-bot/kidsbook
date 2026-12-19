@@ -12051,12 +12051,13 @@ $("focusRow").insertAdjacentHTML("afterend", `<div class="field" id="rmWrap"><sp
   w.insertAdjacentHTML("beforeend", `<span class="cv-cam" id="rmCam">${ico("camera")}표지 사진</span><input type="file" id="rmCovIn" accept="image/*" hidden>`);
   w.addEventListener("click", (e) => { if (PEEK || e.target.tagName === "INPUT") return; $("rmCovIn").click(); });
 })();
+$("rMemo").addEventListener("input", (e) => { const t = e.target; t.style.height = "auto"; t.style.height = Math.max(104, t.scrollHeight + 2) + "px"; }); // v534: 쓰는 만큼 늘어나요
 function rmCovUI() { const s = $("rCover").getAttribute("src") || ""; $("rmCam").hidden = !!s && !s.startsWith("data:image/gif"); } // 빈 표지(투명 그림)일 때만 「표지 사진」
 function rmReset() {
   if (!RM) return; // 첫 화면 준비 전
   RM.files.forEach((f) => f.url && URL.revokeObjectURL(f.url));
   RM = { files: [], cover: null, auto: null };
-  $("rMemo").value = ""; rmPaint(); setTimeout(rmCovUI, 0);
+  $("rMemo").value = ""; $("rMemo").style.height = ""; rmPaint(); setTimeout(rmCovUI, 0);
 }
 function rmPaint() {
   $("rmPh").innerHTML = RM.files.map((f, i) => `<span class="rm-th" style="background-image:url(${f.url})"><button type="button" data-rmx="${i}" aria-label="사진 빼기">✕</button></span>`).join("")
@@ -12268,3 +12269,10 @@ function fmtUnder(root) {
   return !!el && root.contains(el) && !!el.closest(".fu-1");
 }
 $("bCnNote").addEventListener("click", (e) => { const b = e.target.closest("[data-cn]"); if (b) { sync.pickLogAdd("sar_" + b.dataset.cn); openCorner(b.dataset.cn); } });
+
+// v534: 포트폴리오에서 띄우는 창마다 오른쪽 위에 작은 ✕ (맨 아래 「취소」까지 안 내려가도 되게)
+for (const id of ["entryDialog", "titleDialog", "manualDialog", "mbDialog", "pdfDialog", "folioDialog", "kidPick", "finishSheet"]) {
+  const d = $(id); if (!d || d.querySelector(":scope > .dlg-x")) continue;
+  const x = document.createElement("button"); x.type = "button"; x.className = "dlg-x"; x.setAttribute("aria-label", "닫기"); x.textContent = "✕";
+  x.addEventListener("click", () => d.close("")); d.prepend(x); d.classList.add("has-x");
+}
