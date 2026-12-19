@@ -1645,9 +1645,10 @@ function arRef0(title, authors) {
   if (!AR_REF || !title) return null;
   let au = (Array.isArray(authors) ? authors.join(" ") : authors || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const auKo = !!au.trim() && !/[a-z]/.test(au); if (auKo) au = "";
-  const pick = (list, needAuthor) => {
+  // v536: 기록의 글쓴이 칸에 출판사 이름이 들어가 작가가 안 맞아도, 열쇠가 15글자 이상이고 그 제목 책이 하나뿐이면 그 값을 써요
+  const pick = (list, needAuthor, key) => {
     if (!list) return null;
-    if (au.trim()) { const hit = list.find(([, ln]) => ln.split("|").some((x) => x && au.includes(x))); return hit ? hit[0] : null; }
+    if (au.trim()) { const hit = list.find(([, ln]) => ln.split("|").some((x) => x && au.includes(x))); return hit ? hit[0] : (key && key.length >= 15 && list.length === 1 ? list[0][0] : null); }
     // 작가 이름이 한글뿐(카카오: "재레드 다이아몬드")이면 비교할 수 없으니 제목에 책이 하나뿐일 때만
     if (auKo) return list.length === 1 ? list[0][0] : null;
     return !needAuthor && list.length === 1 ? list[0][0] : null;
@@ -1666,7 +1667,7 @@ function arRef0(title, authors) {
   if (/\([^)]*\)\s*\S/.test(t)) { const v = pick(AR_REF[arNormFull(t.replace(/\s*\([^)]*\)/g, ""))], true); if (v != null) return v; }
   // 시리즈 책("Dog Man: Fetch-22")은 콜론 뒤 부제로 먼저 찾기 — 작가가 맞을 때만
   if (i > 0) { const v = pick(AR_REF[arNorm(t.slice(i + 1))], true); if (v != null) return v; }
-  return pick(AR_REF[arNorm(t)], false);
+  return pick(AR_REF[arNorm(t)], false, arNorm(t));
 }
 const arFindUrl = (isbn, title, authors) => {
   const q = /^97[89]\d{10}$/.test(isbn || "") && !/^(97911|97889)/.test(isbn) ? isbn : [jamOff(title), String(authors || "").split(",")[0]].filter(Boolean).join(" ");

@@ -64,6 +64,7 @@ export function makeRich(root, { placeholder = "", max = 10, onChange = () => {}
   const textBox = (v = "") => {
     const ta = document.createElement("textarea");
     ta.className = "rt-ta"; ta.rows = 1; ta.value = v; ta.maxLength = 20000;
+    ta.placeholder = " "; // v535: 비어 있는지 CSS로 알 수 있게 (사진 사이 빈 칸을 얇게)
     ta.addEventListener("input", () => { grow(ta); onChange(); });
     const mark = () => { last = ta; lastPos = ta.selectionStart ?? ta.value.length; };
     ta.addEventListener("focus", mark); ta.addEventListener("keyup", mark); ta.addEventListener("click", mark); ta.addEventListener("blur", mark);
@@ -86,7 +87,7 @@ export function makeRich(root, { placeholder = "", max = 10, onChange = () => {}
   const blocks = () => [...root.children];
   const photos = () => blocks().filter((b) => b.tagName === "FIGURE").map((b) => b._p);
   const books = () => blocks().filter((b) => b.tagName === "ASIDE").map((b) => b._b);
-  const placeholders = () => { const tas = blocks().filter((b) => b.tagName === "TEXTAREA"); tas.forEach((t, k) => (t.placeholder = k === 0 && tas.length === 1 && !photos().length && !books().length ? placeholder : "")); };
+  const placeholders = () => { const tas = blocks().filter((b) => b.tagName === "TEXTAREA"); tas.forEach((t, k) => (t.placeholder = k === 0 && tas.length === 1 && !photos().length && !books().length ? placeholder : " ")); }; // v535: 빈 칸도 " " (사진 사이 빈 칸 CSS)
   // 사진 앞뒤에는 항상 글칸이 있게, 붙은 글칸은 합침
   function tidy() {
     let bs = blocks();

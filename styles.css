@@ -5761,3 +5761,10 @@ html:has(#caDialog[open]), html:has(#caDialog[open]) body { overflow: hidden; }
 /* v534: 창 오른쪽 위 작은 ✕ */
 dialog > .dlg-x { position: absolute; top: 10px; right: 10px; z-index: 5; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(30,36,32,.07); color: #4A4D57; font-size: 15px; line-height: 32px; padding: 0; cursor: pointer; }
 dialog > .dlg-x:hover { background: rgba(30,36,32,.14); }
+
+/* v535: 사진 사이 간격 줄이기 — 사진 두 장 사이 빈 줄은 얇게 (누르면 다시 한 줄로 커져요) */
+.rt-ph + .rt-ta:placeholder-shown:not(:focus):has(+ .rt-ph) { min-height: 0 !important; height: 12px !important; padding: 0 !important; }
+.rt.ce > .rt-ph + div:has(> br:only-child):has(+ .rt-ph) { min-height: 0; height: 12px; line-height: 12px; font-size: 12px; overflow: hidden; }
+.rt.ce > .rt-ph + div:has(> br:only-child):has(+ .rt-ph):focus-within { height: auto; min-height: 1.7em; line-height: inherit; font-size: inherit; }
+.rt-ph, .rt.ce .rt-ph { margin-top: 4px; margin-bottom: 4px; }
+.ph-row.inl { gap: 6px; margin: 4px 0 8px; } /* 글 보기: 사진 묶음 사이 */
