@@ -5742,3 +5742,8 @@ html:has(#caDialog[open]), html:has(#caDialog[open]) body { overflow: hidden; }
 .fo-day > .fo.fo-memo { background: #FFF8E8; }
 .ce > aside.rt-fo > .fo-day { margin: 0; padding-right: 10px; }
 .ce > aside.rt-fo > .fo-day .fo-dh { padding-right: 44px; }
+/* v525: 영어책 인기책 AR 띠 — 휴대폰은 옆으로 밀기, PC는 한 줄 */
+.h5d-band.h5d-ar { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.h5d-band.h5d-ar::-webkit-scrollbar { display: none; }
+.h5d-band.h5d-ar button { flex: none; padding: 6px 12px; white-space: nowrap; }
+@media (min-width: 900px) { .h5d-band.h5d-ar button { flex: 1; } }

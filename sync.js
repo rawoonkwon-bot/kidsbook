@@ -1788,6 +1788,13 @@ export async function homeTopBand(ko, days = 60, band = "all") {
   if (error) throw error;
   return data || [];
 }
+// v525: 영어책 인기책을 AR 띠로 (a1~a6 · none)
+export async function homeTopAr(days = 60, band = "all") {
+  const c = await client();
+  const { data, error } = await c.rpc("home_top_ar", { p_days: days, p_top: 50, p_band: band });
+  if (error) throw error;
+  return data || [];
+}
 // v414: 리포트 — 회원들이 채운 AR을 ISBN 여러 개로 한 번에 (최대 300개씩)
 export async function bookArMany(isbns) {
   const c = await client(), out = new Map(), list = [...new Set(isbns.filter((x) => /^\d{10,13}$/.test(x || "")))];
