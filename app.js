@@ -2741,10 +2741,12 @@ function fillView(r) {
   paintMid("vMid", r.title, r.authors, r.isbn, r.publisher);
   { const jl = r.srcLevel || jamLevel(r.title); // v414: 내 책장에서는 단계를 직접 고를 수 있어요
     // v486: 고르는 칸은 뺐어요 (대장님 12/17). 내 잠수네 기록 단계가 있으면 그대로, 없으면 우리 DB 단계를 글씨로만
-    $("vLevel").innerHTML = PEEK ? "" : jl ? `<span class="jk-pick">잠수네 단계 <b>${esc(jl)}</b></span> <span class="only-me">(나만 보여요)</span>` : `<span class="lv-db" id="vLvDb"></span>`;
+    // v526: 다시 「고치기」로 내 책 단계를 직접 고를 수 있게 (회원 요청 · 나만 보여요)
+    const pick = `<button type="button" class="jk-ed" id="vJkEd">${jl ? "고치기" : "단계 적기"}</button><select id="vJk" hidden aria-label="잠수네 단계"><option value="">${jl ? "단계 지우기" : "단계 고르기"}</option>${jkOpts(r).map((o) => `<option${o === r.srcLevel ? " selected" : ""}>${o}</option>`).join("")}</select>`;
+    $("vLevel").innerHTML = PEEK ? "" : (jl ? `<span class="jk-pick">잠수네 단계 <b>${esc(jl)}</b></span> <span class="only-me">(나만 보여요)</span>` : `<span class="lv-db" id="vLvDb"></span>`) + pick;
     if (!PEEK && !jl) { const paintDb = () => { const el = $("vLvDb"); if (!el || viewing?.id !== r.id) return; el.textContent = lvDbTxt(r).replace(/^ · /, ""); }; paintDb(); loadLvEst([r]).then(paintDb).catch(() => {}); } } // 내 책장에서만 (계정의 비공개 칸에 보관)
-  // v522: 책 정보는 같은 모양 꼬리표 한 줄 (책장 · 쪽수 · 시간 · 점수 · 단계 · 우리 집 책)
-  $("vMeta").innerHTML = [SHELVES[shelfOf(r)], r.totalPages && `${r.totalPages}쪽`, (minsOf(r) + bookMins(r)) && fmtMin(minsOf(r) + bookMins(r)), !isFo(r) && `${pointsOf(r)}점`].filter(Boolean).map((x) => `<span class="v-chip">${esc(x)}</span>`).join("");
+  // v522: 책 정보는 같은 모양 꼬리표 한 줄 (책장 · 쪽수 · 시간 · 단계 · 우리 집 책) — v526: 독서 포인트는 뺌 (쪽수와 헷갈려요 · 통계에 합계가 있어요)
+  $("vMeta").innerHTML = [SHELVES[shelfOf(r)], r.totalPages && `${r.totalPages}쪽`, (minsOf(r) + bookMins(r)) && fmtMin(minsOf(r) + bookMins(r))].filter(Boolean).map((x) => `<span class="v-chip">${esc(x)}</span>`).join("");
   $("vMeta").append(V_LEVEL, V_HOME);
   { // v522: 진행은 얇은 한 줄 — 「✅ 다 들었어요 ━ 1번 들음」 / 「🎧 120 / 256쪽 ━ 47%」
     const fo = isFo(r), ic = fo ? "🎧" : "📖", to = readTo(r), nth = roundOf(r) > 1 && !r.done ? `${roundOf(r)}번째 · ` : "";
@@ -2765,10 +2767,14 @@ function fillView(r) {
   const nDay = new Set(ses.map(({ s }) => s.day)).size, many = nDay > 2;
   const pg = (s) => (s.from && s.to ? `${s.from}~${s.to}쪽` : s.to ? `~${s.to}쪽` : "") + (s.minutes ? `${s.from || s.to ? " · " : ""}${fmtMin(s.minutes)}` : "");
   { const t = $("vsToday"); t.hidden = !!PEEK || hasTd; t.dataset.add = td; } // v522c: ＋ 오늘 메모는 제목 줄 오른쪽
-  $("vSessions").innerHTML = ses.map(({ s, i }, k) => `<li data-si="${i}" class="${k >= 2 ? "vs-x" : ""}"><span class="tl-d">${shortDay(s.day)}</span><span class="tl-p">${esc(pg(s))}</span>${s.memo || s.photos?.length ? '<i class="vs-m">✎ 메모</i>' : ""}</li>`).join("")
-    + bt.map((x) => `<li class="vs-t${many ? " vs-x" : ""}"><span class="tl-d">${shortDay(x.day)}</span><span class="tl-p">${ico("clock")} ${fmtMin(x.minutes)}</span></li>`).join("")
+  // v526: 「읽은 시간 적기」로 넣은 시간은 같은 날 쪽수 줄에 붙여요 (그날 쪽수 기록이 없을 때만 따로 한 줄)
+  const btDay = new Map(); for (const x of bt) btDay.set(x.day, (btDay.get(x.day) || 0) + (x.minutes || 0));
+  const sesDays = new Set(ses.map(({ s }) => s.day)), firstOf = new Set();
+  const pgT = (s) => { let m = s.minutes || 0; if (btDay.has(s.day) && !firstOf.has(s.day)) { firstOf.add(s.day); m += btDay.get(s.day); } const p = (s.from && s.to ? `${s.from}~${s.to}쪽` : s.to ? `~${s.to}쪽` : ""); return p + (m ? `${p ? " · " : ""}${fmtMin(m)}` : ""); };
+  $("vSessions").innerHTML = ses.map(({ s, i }, k) => `<li data-si="${i}" class="${k >= 2 ? "vs-x" : ""}"><span class="tl-d">${shortDay(s.day)}</span><span class="tl-p">${esc(pgT(s))}</span>${s.memo || s.photos?.length ? '<i class="vs-m">✎ 메모</i>' : ""}</li>`).join("")
+    + bt.filter((x) => !sesDays.has(x.day)).map((x) => `<li class="vs-t${many ? " vs-x" : ""}"><span class="tl-d">${shortDay(x.day)}</span><span class="tl-p">${ico("clock")} ${fmtMin(x.minutes)}</span></li>`).join("")
     + (!PEEK ? `<li class="vs-add vs-other${many ? " vs-x" : ""}" data-add="pick">＋ 다른 날 메모</li>` : "");
-  { const all = $("vsAll"); if (all) { all.hidden = !many; all.dataset.n = nDay; all.textContent = "모두 ›"; } $("vSessCnt") && ($("vSessCnt").textContent = nDay ? `${nDay}일` : ""); }
+  { const all = $("vsAll"); if (all) { all.hidden = !many; all.dataset.n = nDay; all.textContent = "모두 ›"; } { const nAll = new Set([...ses.map(({ s }) => s.day), ...bt.map((x) => x.day)]).size; $("vSessCnt") && ($("vSessCnt").textContent = nAll ? `${nAll}일` : ""); } }
   $("vStars").innerHTML = r.score ? starsHtml(r.score) : "";
   $("vHome").checked = !!r.home; $("vHome").disabled = !!PEEK;
   // 다른 집 책장 구경 중에는 우리 집 책장 체크·책장 바꾸기를 안 보여 줌
@@ -2870,11 +2876,12 @@ const hasJamRecs = () => { try { return allRecords.some((x) => isJamRec(x)); } c
 // v486: 한글책은 잠수네 JK1~JK10만, 영어책은 J0~J10만 (잠수네는 한글책을 모두 JK로 매겨요)
 const jkOpts = (r) => (isKoTitle(r.title) || shelfOf(r) === "ko" ? Array.from({ length: 10 }, (_, i) => `JK${i + 1}`) : Array.from({ length: 11 }, (_, i) => `J${i}`));
 const JK_OPTS = [...Array.from({ length: 9 }, (_, i) => `J${i + 1}`), ...Array.from({ length: 9 }, (_, i) => `JK${i + 1}`)];
+$("vLevel").addEventListener("click", (e) => { if (!e.target.closest("#vJkEd")) return; const sel = $("vJk"); e.target.hidden = true; sel.hidden = false; try { sel.showPicker?.(); } catch { sel.focus(); } });
 $("vLevel").addEventListener("change", (e) => {
   if (e.target.id !== "vJk" || !viewing || PEEK) return;
   const v = e.target.value;
   if (v) viewing.srcLevel = v; else delete viewing.srcLevel;
-  saveRecords(); toast(v ? `잠수네 단계 ${v}로 적었어요 (나만 보여요)` : "잠수네 단계를 지웠어요");
+  saveRecords(); fillView(viewing); toast(v ? `잠수네 단계 ${v}로 적었어요 (나만 보여요)` : "잠수네 단계를 지웠어요");
 });
 $("vCat").addEventListener("change", () => { if (!viewing) return; viewing.category = $("vCat").value; saveRecords(); render(); toast("분야를 바꿨어요"); });
 $("vTotalSave").addEventListener("click", () => {

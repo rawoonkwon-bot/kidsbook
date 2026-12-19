@@ -5591,7 +5591,7 @@ li > .who-bub.ch-who { margin: 6px 0 2px; }
 #vMeta { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
 #vMeta .v-chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: #ECE6DA; color: #4b4b4b; white-space: nowrap; line-height: 1.4; }
 #vMeta #vLevel { margin: 0; display: inline-flex; }
-#vMeta #vLevel:empty, #vMeta #vLevel:has(.lv-db:empty) { display: none; }
+#vMeta #vLevel:empty { display: none; } #vMeta #vLevel .lv-db:empty { display: none; } /* v526: 단계 없어도 「단계 적기」는 보여요 */
 #vMeta #vLevel .lv-db, #vMeta #vLevel .jk-pick { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: #E3EEDF; color: #2F5A2A; font-weight: 700; white-space: nowrap; line-height: 1.4; }
 #vMeta #vLevel .only-me { display: none; }
 #vMeta .v-home { position: relative; margin: 0; display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #F1ECE2; color: #9A9385; cursor: pointer; white-space: nowrap; line-height: 1.4; }
@@ -5747,3 +5747,6 @@ html:has(#caDialog[open]), html:has(#caDialog[open]) body { overflow: hidden; }
 .h5d-band.h5d-ar::-webkit-scrollbar { display: none; }
 .h5d-band.h5d-ar button { flex: none; padding: 6px 12px; white-space: nowrap; }
 @media (min-width: 900px) { .h5d-band.h5d-ar button { flex: 1; } }
+/* v526: 잠수네 단계 고치기 */
+.jk-ed { margin-left: 6px; border: 0; background: none; padding: 2px 4px; font: inherit; font-size: 12px; font-weight: 700; color: var(--forest); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+#vJk { margin-left: 6px; font: inherit; font-size: 13px; padding: 3px 6px; border-radius: 8px; border: 1px solid #D9D2C3; background: #fff; }
