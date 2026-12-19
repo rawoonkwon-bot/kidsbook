@@ -5473,12 +5473,12 @@ dialog.sheet:not([open]) { display: none; }
 
 /* v515: PC에서 인기책 더 보기 · 친구들이 보는 영상 더 보기 넓게 */
 @media (min-width: 1000px) {
-  #h5Dialog .page-in, #vidsDialog .page-in { max-width: 1140px; }
-  #h5Dialog .momg { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+  #h5Dialog .page-in, #vidsDialog .page-in, #momsDialog .page-in { max-width: 1140px; } /* v535: 엄마책장 더 보기도 */
+  #h5Dialog .momg, #momsGrid { grid-template-columns: repeat(10, minmax(0, 1fr)); }
 }
 @media (min-width: 1300px) {
-  #h5Dialog .page-in, #vidsDialog .page-in { max-width: 1280px; }
-  #h5Dialog .momg { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  #h5Dialog .page-in, #vidsDialog .page-in, #momsDialog .page-in { max-width: 1280px; }
+  #h5Dialog .momg, #momsGrid { grid-template-columns: repeat(12, minmax(0, 1fr)); }
 }
 @media (min-width: 1000px) {
   #vidsDialog .h5-row { grid-auto-columns: 108px; gap: 14px; } /* v515: 넓어진 만큼 카드는 그대로, 한 줄에 더 많이 */

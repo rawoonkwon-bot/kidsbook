@@ -6676,7 +6676,7 @@ $("vidsGrid").addEventListener("click", (e) => {
   openVidPage(v);
 });
 // v495: 엄마책장 더 보기 — 표지 격자(휴대폰 4권 · 컴퓨터 8권), 표지 옆 세로 별, 쪽 넘기기(24권)
-const MOMS_PS = 24; let momsPgNo = 1, momsList = [], momsStarN = 0;
+const MOMS_PS = innerWidth >= 1300 ? 36 : innerWidth >= 1000 ? 30 : 24; /* v535: 컴퓨터는 넓어진 칸만큼 한 쪽에 더 (3줄) */ let momsPgNo = 1, momsList = [], momsStarN = 0;
 const MOMS_STAR = "M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.8-6.2 3.8 1.6-7L2 9.2l7.1-.6z";
 function momsStar(k) {
   if (k === 1) return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MOMS_STAR}" fill="#F2B705"/></svg>`;
