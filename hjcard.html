@@ -96,6 +96,7 @@ main{max-width:560px;margin:0 auto;padding:14px 16px 40px}
 .fin b{font-size:21px;display:block}.fin p{margin:6px 0 14px;color:var(--muted);font-size:14px}
 .fin .go{border:0;border-radius:14px;background:var(--hn);color:#FFF4CC;font-weight:800;font-size:16px;min-height:52px;width:100%;margin-top:6px}
 .fin .go2{border:0;border-radius:14px;background:#fff;font-weight:700;min-height:46px;width:100%;margin-top:8px;box-shadow:var(--raise)}
+.pfb{background:#fff;border-radius:14px;padding:12px;margin:0 0 10px;text-align:left;box-shadow:var(--raise)}.pfb b{font-size:15px;display:block}.pfb label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted);margin:8px 0 0}.pfb input{width:80px;min-height:40px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;font-size:16px}.pfb .go2{margin-top:8px}.pfd{margin:0;font-weight:700;color:var(--hn);font-size:14px}
 .keys{text-align:center;font-size:12px;color:var(--muted);margin:6px 0 0}
 @media (hover:none){.keys{display:none}}
 </style>
@@ -228,7 +229,9 @@ function finish(){
   const fresh=!days.has(dkey());days.add(dkey());sv("hjCardDays",[...days]);
   $("sess").hidden=true;$("finv").hidden=false;
   $("finv").innerHTML=`<div class="fin"><div class="stamp">${BAN}<span>참<br>잘했어요</span></div><b>오늘의 ${T.list.length}자 끝!</b><p>${fresh?"이번 주 달력에 바나나 도장을 찍었어요":"오늘 도장은 이미 받았어요"} · 외운 카드 ${known.size}/50</p>
+   ${EMB?`<div class="pfb" id="pfb">${M.pfDay===dkey()?`<p class="pfd">✓ 오늘 포트폴리오 「한자」에 적었어요</p>`:`<b>포트폴리오에 적기</b><label>한 시간 <input id="pfMin" type="number" inputmode="numeric" min="0" max="600" placeholder="분"> 분</label><button class="go2" id="pfGo">字 포트폴리오 「한자」에 적기</button>`}</div>`:""}
    <button class="go" id="fGame">🍌 바나나 받기로 확인하기</button><button class="go2" id="fMore">${goal}자 더 하기</button><button class="go2" id="fFree">50자 자유롭게 넘기기</button></div>`;
+  $("pfGo")?.addEventListener("click",()=>{const m=Math.round(+$("pfMin").value||0);$("pfGo").disabled=true;parent.postMessage({t:"hc-pf",kid:KID,what:`오늘의 ${T.list.length}자 ${T.list.map((i)=>CARDS[i].c).join(" ")}`,minutes:m,text:G&&G.sc?`바나나 받기 ${G.sc}점`:""},location.origin)});
   $("fGame").addEventListener("click",()=>{tab("game");gStart(T.list)});
   $("fMore").addEventListener("click",()=>{makeToday();pos=0;show()});
   $("fFree").addEventListener("click",()=>{free=true;pos=0;show()});
@@ -381,6 +384,7 @@ $("kids").addEventListener("click",(e)=>{const b=e.target.closest("[data-k]");if
 if(EMB){$("hx").hidden=false;$("hx").addEventListener("click",()=>parent.postMessage({t:"hc-close"},location.origin));
   addEventListener("message",(e)=>{if(e.origin!==location.origin)return;const d=e.data||{};
     if(d.t==="hc-init"){KIDS=d.kids||[];STS=d.states||{};useKid(d.kid,STS[d.kid])}
+    if(d.t==="hc-pf-done"){if(d.ok){M.pfDay=dkey();push();if($("pfb"))$("pfb").innerHTML=`<p class="pfd">✓ 오늘 포트폴리오 「한자」에 적었어요</p>`}else if($("pfGo"))$("pfGo").disabled=false}
     if(d.t==="hc-state"&&d.kid===KID&&(d.v?.at||0)>(M.at||0)){STS[KID]=d.v;useKid(KID,d.v)}});
   parent.postMessage({t:"hc-ready"},location.origin)}
 fetch("/hjstroke.json").then((r)=>r.json()).then((j)=>{for(const x of CARDS)if(j[x.c])STROKES[x.c]=j[x.c];const s=$("bk").querySelector(".so svg"),i=deck()[pos];if(s&&i!=null)s.outerHTML=strokeSvg(CARDS[i].c)}).catch(()=>{});

@@ -3147,7 +3147,7 @@ const LEGACY_CATS = [
 ];
 const PH = { ko: "예: 고민해결사무소", en: "예: Magic Tree House 1권", listen: "예: Peppa Pig 3화", focus: "예: Magic Tree House 1권", math: "예: 연산 문제집 12~15쪽", etc: "예: 피아노 연습" };
 // 카테고리마다 아이콘 색
-const CAT_COLOR = { ko: "#2F5D3A", en: "#6F9F97", listen: "#C89B3C", focus: "#D4537E", memo: "#534AB7", math: "#185FA5", etc: "#BA7517", secret: "#5F5E5A" };
+const CAT_COLOR = { hanja: "#B9862E", ko: "#2F5D3A", en: "#6F9F97", listen: "#C89B3C", focus: "#D4537E", memo: "#534AB7", math: "#185FA5", etc: "#BA7517", secret: "#5F5E5A" };
 function decorate(c) {
   const d = { ...c, icon: toIcon(c.icon), color: CAT_COLOR[c.key] || "#2F5D3A" };
   d.svg = ico(d.icon, "", d.color);
@@ -9039,12 +9039,13 @@ $("wsRe").addEventListener("click", async () => {
 });
 // v489: 메뉴·공유로 인쇄해도 세요 (문제지가 열려 있을 때 인쇄 창이 뜨면 · 단추로 누른 것과 겹치면 한 번만)
 let wsPrintAt = 0;
-addEventListener("beforeprint", () => { if ($("wsPrev")?.open) hjCommit(); if (Date.now() - wsPrintAt < 3000) return; if ($("wsPrev")?.open && AUTH.user && !PEEK && wsCur) { wsPrintAt = Date.now(); sync.wsLogAdd("print", wsCur.id, wsCur.n); } });
+addEventListener("beforeprint", () => { if ($("wsPrev")?.open) { hjCommit(); hjPfPrint(); } if (Date.now() - wsPrintAt < 3000) return; if ($("wsPrev")?.open && AUTH.user && !PEEK && wsCur) { wsPrintAt = Date.now(); sync.wsLogAdd("print", wsCur.id, wsCur.n); } });
 $("wsPrint").addEventListener("click", () => {
   document.body.classList.add("printing-ws");
   wsPrintAt = Date.now();
   if (AUTH.user && !PEEK && wsCur) sync.wsLogAdd("print", wsCur.id, wsCur.n);
   hjCommit(); // v539: 한자 이어서 뽑기 진도
+  hjPfPrint(); // v549: 한자 포트폴리오
   window.print(); // 누른 순간 바로 불러야 아이폰이 "자동 프린트 차단"을 띄우지 않아요
   const c = wsCur; // v431: 인쇄할 때 바나나 -1 (뽑은 묶음마다 한 번 · 번호로 연 문제지는 무료)
   if (c && !c.free && !c.paid && AUTH.user && !PEEK) {
@@ -9146,6 +9147,26 @@ async function openHj() {
 }
 const hjCodes = (o) => Array.from({ length: HJM.typeOf(o.type).all ? 1 : o.count }, () => HJM.makeCode(o.lv, o.range, o.type));
 // 인쇄하면 진도를 저장 (뽑기만 하고 인쇄 안 하면 그대로)
+// v549: 한자 포트폴리오 — 신문처럼 처음 쓸 때 '한자' 칸을 만들고, 아이별로 기록 한 줄
+function hjEnsureCat() {
+  if (catList.some((c) => c.key === "hanja")) return;
+  const at = catList.findIndex((c) => c.kind === "note");
+  catList.splice(at < 0 ? catList.length : at, 0, { key: "hanja", icon: "language", name: "한자", kind: "time" });
+  saveCats(); refreshCats();
+}
+function hjPfAdd(kid, what, minutes, text) {
+  if (!kid || kid === "-") return false;
+  hjEnsureCat();
+  allJournal.push({ id: uid(), day: localDay(), cat: "hanja", kid, what: String(what).slice(0, 80), minutes: minutes || null, text: text || "" });
+  store.setItem(JOURNAL_KEY, JSON.stringify(allJournal)); viewJournal(); render();
+  return true;
+}
+// 한자 학습지를 인쇄하면 그 아이 포트폴리오에 한 줄 (시간은 포트폴리오에서 직접 적어요)
+function hjPfPrint() {
+  const c = wsCur; if (!c || c.kind !== "한자 학습지" || c.pf || PEEK) return; c.pf = true;
+  const kn = kids.find((k) => k.id === hjKid)?.nick || "";
+  if (hjPfAdd(hjKid, `${c.label.replace(/^한자 /, "")}${c.n > 1 ? ` ${c.n}장` : ""}`, null, "한자 학습지")) toast(`字 ${esc(kn)} 포트폴리오 「한자」에 적었어요 · 시간은 포트폴리오에서 적어 주세요`, 3200);
+}
 function hjCommit() {
   const a = wsCur?.adv; if (!a || a.saved) return; a.saved = true;
   hjProg[a.key] = a.next; hjpSave();
@@ -9194,7 +9215,14 @@ addEventListener("message", (e) => {
   else if (d.t === "hc-kid") hcKid = d.kid;
   else if (d.t === "hc-save" && d.kid) { hcSt[d.kid] = d.v; hcSave(); if (AUTH.user && !PEEK && d.kid !== "-") sync.hjProgPut(d.kid, "card", d.v); }
   else if (d.t === "hc-close") $("hcPage").close();
+  else if (d.t === "hc-pf" && d.kid) { // v549: 오늘의 한자 끝 → 포트폴리오 '한자' 칸
+    const kn = kids.find((k) => k.id === d.kid)?.nick || "";
+    const ok = !PEEK && hcPfOk(d) && hjPfAdd(d.kid, d.what, Math.max(0, Math.min(600, Math.round(+d.minutes || 0))), d.text || "");
+    hcSend({ t: "hc-pf-done", ok });
+    if (ok) toast(`字 ${esc(kn)} 포트폴리오 「한자」에 적었어요`, 2600);
+  }
 });
+const hcPfOk = (d) => typeof d.what === "string" && d.what.length <= 80 && kids.some((k) => k.id === d.kid);
 $("hcOpen").addEventListener("click", openHc);
 
 $("hjClose").addEventListener("click", () => $("hjPage").close());
