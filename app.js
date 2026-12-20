@@ -5890,6 +5890,8 @@ const HEART_SVG = `<svg class="ic-heart" viewBox="0 0 24 24" width="1em" height=
 const TETRIS_SVG = `<svg class="ic-tetris" viewBox="0 0 48 48" width="1.15em" height="1.15em" stroke="#5A4300" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path fill="#7FC8E8" d="M17.5 13.2l12.6-.4.3 12.4-12.7.3z"/><path fill="#F4A9C0" d="M5.3 26.4l12.4-.5.2 12.3-12.3.4z"/><path fill="#FAC775" d="M17.9 25.9l12.5.2-.3 12.5-12.3-.3z"/><path fill="#97C459" d="M30.4 26.1l12.3-.4.4 12.6-12.6.2z"/></svg>`; // v436: 테트리스 몰데
 const icHtml = (ic) => (ic === "heart" ? HEART_SVG : ic === "tetris" ? TETRIS_SVG : esc(ic || "📌"));
 const icTxt = (ic) => (ic === "heart" ? "♡" : ic === "tetris" ? "🧱" : ic || "📌");
+// v558: 홈 게시판 「팀방·코너」 꼬리표는 짧게 한 줄 — 신문 · 글방 · 몰데 · 팀방
+const cnTag = (p) => { const k = p.topic?.corner || "", nm = sync.cornerInfo(k)?.name || ""; return p.topic?.team ? "👥 팀방" : k === "news" ? "📰 신문" : k === "gb" ? "✏️ 글방" : /몰데|몰입데이/.test(nm) ? `${icTxt(sync.cornerInfo(k)?.icon || "🧱")} 몰데` : `${icTxt(sync.cornerInfo(k)?.icon || "📌")} ${nm.replace(/^\[[^\]]*\]\s*/, "").slice(0, 3)}`; };
 const cnKo = (c) => (c === "gb" ? "✏️ 글방쪽지" : c === "news" ? "📰 신문" : (({ icon, name }) => `${icTxt(icon)} ${name}`)(sync.cornerInfo(c) || { icon: "📌", name: c }));
 const cnLong = (c) => (c === "gb" ? "📮 글방쪽지" : c === "news" ? "📰 신문 읽어주는 엄마" : cnKo(c));
 const cnColor = (c) => (/^#[0-9a-f]{6}$/i.test(sync.cornerInfo(c)?.color || "") ? sync.cornerInfo(c).color : "#7A5A2F");
@@ -6560,7 +6562,7 @@ const NT_LOAD = {
   hb: { new: () => sync.listNewBlogs(5), pop: () => sync.listPopularBlogs(5) },
 };
 const ntRow = {
-  pop: (p, i, isNew) => `<li><button type="button" data-id="${p.id}"><span class="pl-n">${i + 1}</span>${p.topic?.corner ? `<i class="pl-tg team">${esc(cnKo(p.topic.corner).replace(/^\[[^\]]*\]\s*/, "").slice(0, 7))}</i>` : `<i class="pl-tg ${esc(p.board || "")}">${esc(BOARDS[p.board] || "글")}</i>`}<span class="pl-t">${esc(p.title)}</span><small>${isNew ? `${ago(p.created_at)} · ` : ""}${ico("message")}${p.nComments || 0}</small></button></li>`,
+  pop: (p, i, isNew) => `<li><button type="button" data-id="${p.id}"><span class="pl-n">${i + 1}</span>${p.topic?.corner ? `<i class="pl-tg team">${esc(cnTag(p))}</i>` : `<i class="pl-tg ${esc(p.board || "")}">${esc(BOARDS[p.board] || "글")}</i>`}<span class="pl-t">${esc(p.title)}</span><small>${isNew ? `${ago(p.created_at)} · ` : ""}${ico("message")}${p.nComments || 0}</small></button></li>`,
   hb: (b, i, isNew) => `<li><button type="button" data-id="${b.id}"><span class="pl-n">${i + 1}</span><span class="hb-tx"><span class="pl-t">${esc(b.title)}</span><small>${esc(b.nick)}${isNew ? ` · ${ago(b.created_at)}` : ""}${b.nLikes ? ` · ♥${b.nLikes}` : ""}${isNew ? "" : ` · 조회 ${b.views || 0}`}</small></span>${b.photos?.length || b.topic?.title ? blogThumb(b, "hb-th") : ""}</button></li>`,
 };
 async function paintNt(k) {

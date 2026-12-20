@@ -1324,9 +1324,9 @@ export async function listPopular(n = 6) {
   if (error) throw error;
   // v557: 인기글은 게시판 글만 — 팀방·코너 글은 「팀방·코너」 탭(listPopularCorner)으로
   const byScore = (a, b) => b.score - a.score || b.created_at.localeCompare(a.created_at);
-  const all = (data || []).filter((p) => !p.topic?.corner)
+  const all = (data || []).filter((p) => !p.topic?.corner && p.board !== "qna") // v558: 질문 글은 빼요 (새글 탭에서 보여요)
     .map((p) => ({ ...p, nick: p.profiles?.nick || "(알 수 없음)", face: p.profiles?.face || null, nComments: cnt(p.comments), nLikes: nLike(p) }))
-    .map((p) => ({ ...p, score: p.nLikes * 3 + p.nComments * 2 + (p.views || 0) }))
+    .map((p) => ({ ...p, score: hotOf(p.nLikes * 3 + p.nComments * 2 + (p.views || 0), p.created_at) }))
     .filter((p) => p.score > 0).sort(byScore);
   return all.slice(0, n);
 }
@@ -1343,7 +1343,9 @@ export async function listPopularCorner(n = 5) {
   return (data || []).filter(ok)
     .map((p) => ({ ...p, nick: p.profiles?.nick || "(알 수 없음)", face: p.profiles?.face || null, nComments: cnt(p.comments), nLikes: nLike(p) }))
     .map((p) => ({ ...p, score: p.nLikes * 3 + p.nComments * 2 + (p.views || 0) }))
-    .sort((a, b) => b.score - a.score || b.created_at.localeCompare(a.created_at)).slice(0, n);
+    // v558: 오래된 글이 계속 위에 있지 않게 — 하루 지날 때마다 점수를 조금씩 낮춰 새 글과 섞어요 (이틀 지나면 절반쯤)
+    .map((p) => ({ ...p, hot: p.score / (1 + Math.max(0, Date.now() - Date.parse(p.created_at)) / 86400000 / 2) }))
+    .sort((a, b) => b.hot - a.hot || b.created_at.localeCompare(a.created_at)).slice(0, n);
 }
 // v298: 홈 게시판·블로그 「새글」 탭 — 최신순 n개 (블로그는 공개 글만, 바나나그램 빼고)
 export async function listNewPosts(n = 5) {
@@ -1366,6 +1368,8 @@ export async function listNewBlogs(n = 5) {
     .map((b) => ({ ...b, nick: b.profiles?.nick || "(알 수 없음)", face: b.profiles?.face || null, nComments: cnt(b.blog_comments), nLikes: cnt(b.blog_likes) }));
 }
 // 홈 블로그 인기글: 모든 회원의 공개 블로그 글 (최근 2주, 바나나그램 빼고) — 게시판 인기글과 같은 점수
+// v558: 인기 점수는 하루 지날 때마다 조금씩 낮춰 새 글과 섞어요 (이틀 지나면 절반)
+const hotOf = (score, at) => score / (1 + Math.max(0, Date.now() - Date.parse(at)) / 86400000 / 2);
 export async function listPopularBlogs(n = 5) {
   const c = await client();
   const since = new Date(Date.now() - 14 * 86400000).toISOString();
@@ -1375,7 +1379,7 @@ export async function listPopularBlogs(n = 5) {
   if (error) throw error;
   return (data || []).filter((b) => !b.topic?.short)
     .map((b) => ({ ...b, nick: b.profiles?.nick || "(알 수 없음)", face: b.profiles?.face || null, nComments: cnt(b.blog_comments), nLikes: cnt(b.blog_likes) }))
-    .map((b) => ({ ...b, score: b.nLikes * 3 + b.nComments * 2 + (b.views || 0) }))
+    .map((b) => ({ ...b, score: hotOf(b.nLikes * 3 + b.nComments * 2 + (b.views || 0), b.created_at) }))
     .filter((b) => b.score > 0)
     .sort((a, b) => b.score - a.score || b.created_at.localeCompare(a.created_at)).slice(0, n);
 }
