@@ -5889,3 +5889,7 @@ dialog.cl-dlg .page-in { max-width: 560px; padding-top: 6px; }
 .bl-full-pill .ico { width: 17px; height: 17px; }
 .bl-sum-h { align-items: center; }
 .bl-back { display: block; width: fit-content; margin: 0 auto 10px 0; text-align: left; font-size: 14px; font-weight: 700; }
+
+/* v548: 한자 그림 카드 & 한자 게임 */
+dialog.hc-page { padding: 0; background: #F3EFE6; }
+.hc-page iframe { display: block; width: 100%; height: 100%; border: 0; }

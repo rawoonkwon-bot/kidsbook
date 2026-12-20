@@ -9167,6 +9167,36 @@ async function hjShow(codes, withAns, free = false, adv = null) {
   wsScale();
 }
 $("hjOpen").addEventListener("click", openHj);
+// ---------- v548: 한자 그림 카드 & 한자 게임 — hjcard.html을 창에 띄우고, 아이별 기록은 hj_progress(k="card")에 ----------
+const HC_KEY = "kbc:hcard";
+let hcSt = {}, hcKid = null;
+try { hcSt = JSON.parse(localStore.getItem(HC_KEY) || "{}") || {}; } catch { hcSt = {}; }
+const hcSave = () => { try { localStore.setItem(HC_KEY, JSON.stringify(hcSt)); } catch {} };
+const hcSend = (m) => $("hcFrame").contentWindow?.postMessage(m, location.origin);
+function hcKids() { return kids.filter((k) => !k.adult).map((k) => ({ id: k.id, nick: k.nick })); }
+async function hcPull() {
+  const rows = await sync.hjProgGet(); if (!rows) return;
+  for (const r of rows) { if (r.k !== "card") continue; const a = hcSt[r.kid_id]; if (!a || (r.v?.at || 0) > (a.at || 0)) { hcSt[r.kid_id] = r.v; if (r.kid_id === hcKid) hcSend({ t: "hc-state", kid: hcKid, v: r.v }); } }
+  hcSave();
+}
+function openHc() {
+  const ks = hcKids();
+  if (!ks.some((k) => k.id === hcKid)) hcKid = (ks.find((k) => k.id === activeKid) || ks[0])?.id || "-";
+  const f = $("hcFrame");
+  if (!f.src.includes("/hjcard.html")) f.src = "/hjcard.html"; else hcSend({ t: "hc-init", kids: ks, kid: hcKid, states: hcSt });
+  $("hcPage").showModal();
+  if (AUTH.user && !PEEK) hcPull();
+}
+addEventListener("message", (e) => {
+  if (e.origin !== location.origin || e.source !== $("hcFrame").contentWindow) return;
+  const d = e.data || {};
+  if (d.t === "hc-ready") { hcSend({ t: "hc-init", kids: hcKids(), kid: hcKid, states: hcSt }); if (AUTH.user && !PEEK) hcPull(); }
+  else if (d.t === "hc-kid") hcKid = d.kid;
+  else if (d.t === "hc-save" && d.kid) { hcSt[d.kid] = d.v; hcSave(); if (AUTH.user && !PEEK && d.kid !== "-") sync.hjProgPut(d.kid, "card", d.v); }
+  else if (d.t === "hc-close") $("hcPage").close();
+});
+$("hcOpen").addEventListener("click", openHc);
+
 $("hjClose").addEventListener("click", () => $("hjPage").close());
 $("hjLv").addEventListener("click", (e) => { const b = e.target.closest("[data-lv]"); if (!b || b.dataset.lv === hjSel.lv) return; hjSel.lv = b.dataset.lv; hjSel.range = "N"; hjSave(); paintHj(); });
 $("hjRange").addEventListener("click", (e) => { const b = e.target.closest("[data-r]"); if (!b) return; hjSel.range = b.dataset.r; hjSave(); paintHj(); });
