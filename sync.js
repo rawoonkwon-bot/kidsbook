@@ -965,7 +965,7 @@ const bmTry = () => boardMini().catch(() => null); // 서버 함수가 없거나
 export async function listPosts(board) {
   const c = await client();
   const { data, error } = await withLikes((lc) => c.from("posts")
-    .select(`id, board, title, body, photos, pinned, views, topic, created_at, user_id, profiles(nick, face), comments(count), ${lc}`)
+    .select(`id, board, title, body, photos, pinned, views, topic, created_at, publish_at, user_id, profiles(nick, face), comments(count), ${lc}`)
     .eq("board", board).is("topic->>corner", null).order("pinned", { ascending: false }).order("created_at", { ascending: false }).limit(300));
   if (error) throw error;
   return (data || []).map((p) => ({ ...p, nick: p.profiles?.nick || "(알 수 없음)", face: p.profiles?.face || null, nComments: cnt(p.comments), nLikes: nLike(p) }));
@@ -1428,7 +1428,7 @@ export async function setFollow(target, on) {
 // 한 엄마가 쓴 글 (글감 포함)
 export async function postsBy(uid) {
   const c = await client();
-  const { data, error } = await c.from("posts").select("id, board, title, topic, views, pinned, created_at, user_id")
+  const { data, error } = await c.from("posts").select("id, board, title, topic, views, pinned, created_at, publish_at, user_id")
     .eq("user_id", uid).order("created_at", { ascending: false }).limit(300);
   if (error) throw error;
   return data || [];

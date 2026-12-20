@@ -6786,10 +6786,10 @@ $("h5Tabs").addEventListener("click", (e) => {
   h5Lang = b.dataset.l; try { localStorage.setItem(H5_KEY, h5Lang); } catch { /* 기억 못 해도 괜찮아요 */ }
   paintH5();
 });
-const hrLi = (n, i) => `<li><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${imgOr(n.cover, n.title, "hr-cv", n.isbn, n.authors)}</button>
+const hrLi = (n, i) => { const tt = jamOff(n.title) || n.title; return `<li><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(tt)} 책 정보">${imgOr(n.cover, tt, "hr-cv", n.isbn, n.authors)}</button>
     <div class="hr-tx"><button type="button" class="hr-q" data-k="${i}">“${esc(String(n.note || "").replace(/\s+/g, " "))}”</button>
-    <small><span class="hr-bt">${esc(n.title)}</span>${Number(n.score) > 0 ? starsHtml(Number(n.score)) : ""}</small>
-    <small><button type="button" class="hr-who" data-u="${esc(n.uid)}" data-kid="${esc(n.kid || "")}">${avatar(n.nick, n.face, "av xs")}${esc(n.nick || "")}</button>${n.grade ? ` · <span class="hr-gr">${esc(n.grade)}</span>` : ""} · ${hrAgo(n.at)}${nhBtn(n)}</small></div></li>`;
+    <small><span class="hr-bt">${esc(tt)}</span>${Number(n.score) > 0 ? starsHtml(Number(n.score)) : ""}</small>
+    <small><button type="button" class="hr-who" data-u="${esc(n.uid)}" data-kid="${esc(n.kid || "")}">${avatar(n.nick, n.face, "av xs")}${esc(n.nick || "")}</button>${n.grade ? ` · <span class="hr-gr">${esc(n.grade)}</span>` : ""} · ${hrAgo(n.at)}${nhBtn(n)}</small></div></li>`; }; // v544: 한줄평 제목에서 잠수네 단계 [J1] 떼기
 function paintHr() {
   const show = hrAll.slice(0, hrOpen ? 10 : 3);
   $("hrWrap").hidden = !show.length;
@@ -10226,7 +10226,7 @@ document.addEventListener("click", (e) => {
 }, true);
 // v323: 코너 화면 — 코너 글 목록 · 코너장은 글쓰기와 통계
 let cnNow = "";
-const nwSchTag = (p) => { const t = Date.parse(p.created_at); if (!(t > Date.now())) return ""; const d = new Date(t); // v360: 예약 글 (글쓴이·관리자만 보여요)
+const nwSchTag = (p) => { const t = Date.parse(p.publish_at || p.created_at); if (!(t > Date.now() + (p.publish_at ? 0 : 3 * 60e3))) return ""; // v544: 방금 쓴 글은 폰 시계가 조금 늦어도 「예약」으로 안 보이게 const d = new Date(t); // v360: 예약 글 (글쓴이·관리자만 보여요)
   return `<span class="sch-tag">⏰ ${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")} 예약</span>`; };
 // v392: 코너 글 목록 한 칸 — 번호 · 제목(두 줄까지) · 글쓴이 · 날짜 · 💬 댓글 수 (글방쪽지 · 엄마 칼럼 · 새 코너 공통)
 const cnFresh = (p) => { const t = Date.parse(p.created_at); return t <= Date.now() && Date.now() - t < CN_DOT_KEEP; };
