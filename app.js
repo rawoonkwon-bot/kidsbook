@@ -9048,7 +9048,10 @@ $("wsPrint").addEventListener("click", () => {
   hjPfPrint(); // v549: 한자 포트폴리오
   window.print(); // 누른 순간 바로 불러야 아이폰이 "자동 프린트 차단"을 띄우지 않아요
   const c = wsCur; // v431: 인쇄할 때 바나나 -1 (뽑은 묶음마다 한 번 · 번호로 연 문제지는 무료)
-  if (c && !c.free && !c.paid && AUTH.user && !PEEK) {
+  if (c && !c.free && !c.paid && AUTH.user && !PEEK && c.kind === "한자 학습지") { // v550: 한자 학습지는 하루에 1개만
+    c.paid = true;
+    sync.hjCharge("print").then((r) => { if (r?.paid) { toast(`<span class="bn-toast">${BN_SVG}−1 · 한자 학습지 · 오늘은 더 안 빠져요</span>`, 2600, true); bnLoad(); } }).catch(() => { c.paid = false; });
+  } else if (c && !c.free && !c.paid && AUTH.user && !PEEK) {
     c.paid = true;
     sync.wsCharge(c.tok, `${c.label}${c.n > 1 ? ` ${c.n}장` : ""}`).then((r) => { if (r?.paid) { toast(`<span class="bn-toast">${BN_SVG}−1 · ${c.kind || "연산 학습지"}</span>`, 2600, true); bnLoad(); } }).catch(() => { c.paid = false; });
   }
@@ -9200,7 +9203,13 @@ async function hcPull() {
   for (const r of rows) { if (r.k !== "card") continue; const a = hcSt[r.kid_id]; if (!a || (r.v?.at || 0) > (a.at || 0)) { hcSt[r.kid_id] = r.v; if (r.kid_id === hcKid) hcSend({ t: "hc-state", kid: hcKid, v: r.v }); } }
   hcSave();
 }
-function openHc() {
+async function openHc() {
+  if (!AUTH.user || AUTH.offline) { toast("한자 그림 카드는 로그인하고 인터넷에 연결돼 있을 때 할 수 있어요", 3000); return; }
+  if (!PEEK) { // v550: 계정마다 하루 1개 (처음 열 때)
+    let r = null; try { r = await sync.hjCharge("card"); } catch { r = null; }
+    if (r && r.ok === false) { bnNeed(r.need || 1, r.total, "한자 그림 카드 & 게임을 하려면"); return; }
+    if (r?.paid) { toast(`<span class="bn-toast">${BN_SVG}−1 · 한자 그림 카드 & 게임 · 오늘은 더 안 빠져요</span>`, 2600, true); bnLoad(); }
+  }
   const ks = hcKids();
   if (!ks.some((k) => k.id === hcKid)) hcKid = (ks.find((k) => k.id === activeKid) || ks[0])?.id || "-";
   const f = $("hcFrame");
@@ -12169,7 +12178,7 @@ async function bnLoad(announce = false) {
 }
 // v431: 바나나 모으는 법 · 쓰는 곳
 const BN_HOW = `<div class="bn-rule"><b>모으는 법</b><br>책장 첫 책 +10 <small>(아이마다)</small> · 게시판 글 +5 · 블로그 글 +3 <small>(200자 이상, 질문 게시판은 빼고)</small><br>바나나그램 +1 · 한줄평 +1 <small>(20자 이상)</small> · 포트폴리오 기록한 날 +1 · AR·렉사일 처음 넣기 +1<br>팀방 참가 +10 · 팀방 끝까지 마치면 +10 · 팀장: 팀방 열면 +50, 끝까지 마치면 +100</div>
-    <div class="bn-rule use"><b>쓰는 곳</b><br>신문 PDF 보기 −2 <small>(한 호에 한 번, 다시 보면 무료)</small> · 연산 학습지 인쇄 −1 <small>(한 번 뽑을 때마다)</small></div>`;
+    <div class="bn-rule use"><b>쓰는 곳</b><br>신문 PDF 보기 −2 <small>(한 호에 한 번, 다시 보면 무료)</small> · 연산 학습지 인쇄 −1 <small>(한 번 뽑을 때마다)</small><br>한자 학습지 인쇄 −1 · 한자 그림 카드 &amp; 게임 −1 <small>(각각 하루에 한 번)</small></div>`;
 // v431: 바나나가 모자랄 때 — 모으는 법 안내
 function bnNeed(need, have, what) {
   let d = $("bnNeedDlg");

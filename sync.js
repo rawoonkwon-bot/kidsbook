@@ -1539,6 +1539,13 @@ export async function wsCharge(tok, label) {
   if (error) throw error;
   return data;
 }
+// v550: 한자 그림 카드(처음 열 때) · 한자 학습지(인쇄) — 계정마다 하루 1개
+export async function hjCharge(kind) {
+  const c = await client();
+  const { data, error } = await c.rpc("hj_charge", { p_kind: kind });
+  if (error) throw error;
+  return data;
+}
 // v539: 한자 「매일 이어서 뽑기」 진도 — 아이별 (표가 없거나 못 받으면 null → 앱은 이 기기 기억만 씀)
 export async function hjProgGet() {
   try { const c = await client(); if (!user) return null; const { data, error } = await c.from("hj_progress").select("kid_id, k, v").eq("user_id", user.id); return error ? null : data; } catch { return null; }
