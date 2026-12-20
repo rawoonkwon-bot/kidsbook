@@ -912,6 +912,9 @@ body.peek .tabbar [data-go="blog"] { display: none; }
 .bl-cats button.on { background: var(--forest); color: #F3EFE6; box-shadow: none; }
 .bl-cats button.on small { color: var(--sage-l); }
 .pop-head .link-btn .ico { width: 15px; height: 15px; vertical-align: -2px; }
+.gb-sec .pop-head .link-btn { padding: 8px 14px; margin: -4px -6px -4px 0; border-radius: 999px; background: #EEF5EA; min-height: 36px; } /* v557: 방명록 남기기·전체보기 누르기 쉽게 */
+.gb-first { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 52px; margin-top: 6px; border: 1.5px dashed #BFD3B4; border-radius: 14px; background: #F7FAF4; font: inherit; font-size: 15px; font-weight: 700; color: var(--forest); cursor: pointer; }
+.gb-first .ico { width: 16px; height: 16px; }
 .bl-msg.sm { font-size: 13px; margin: 0; }
 .bc-list { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-direction: column; gap: 8px; }
 .bc-list li { display: flex; gap: 6px; align-items: center; background: var(--card); box-shadow: var(--raise-s); border-radius: 14px; padding: 6px 8px 6px 12px; }

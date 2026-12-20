@@ -72,7 +72,8 @@ button.gbx-chip{border:0;font-family:inherit;cursor:pointer}button.gbx-chip.on{o
 .gbx-cell .oc{position:absolute;left:4px;top:4px;z-index:4;font-style:normal;font-size:10px;font-weight:800;background:rgba(255,255,255,.92);color:#2F5D3A;border-radius:6px;padding:1px 5px}
 .gbx-pcs{display:flex;gap:6px;padding:10px 14px 0}.gbx-pcs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid #E2DCCF;background:#fff;border-radius:16px;padding:8px 4px;font:inherit;font-size:13px;font-weight:700;color:#55605A;cursor:pointer;line-height:1.2}.gbx-pcs button small{display:block;font-size:11px;font-weight:600;opacity:.75}.gbx-pcs .bnn{box-sizing:border-box;width:46px;height:46px;padding:5px 8px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(60,50,30,.08);border:2px solid transparent}.gbx-pcs button.on{background:var(--gs);border-color:var(--gf);color:var(--gf)}.gbx-pcs button.on .bnn{border-color:var(--gf)}
 .gbx-pcs.pub{flex-wrap:wrap}.gbx-pcs.pub button{flex:1 1 18%;min-width:60px;padding:9px 2px;border-radius:12px}.gbx-pcs.pub button span{display:flex;flex-direction:column;align-items:center;gap:3px}.gbx-pcs.pub button small{font-size:10.5px;font-weight:600;color:#8A8F88}.gbx-pcs.pub button.on{border-color:var(--c);box-shadow:inset 0 0 0 1.5px var(--c);color:var(--c);background:#fff}
-.gbx-pfull{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#55605A;margin:10px 0 8px}.gbx-pfull i{width:10px;height:10px;border-radius:3px}.gbx-pq{width:100%;box-sizing:border-box;height:40px;border:1px solid #E2DCCF;border-radius:12px;padding:0 12px;font:inherit;font-size:15px;margin-bottom:10px;background:#fff}.gbx-pl .bk.num button i{font-style:normal;font-size:11px;color:#9AA096;margin-right:5px;font-weight:700}.gbx-pnone{font-size:13px;color:#8A8F88;text-align:center;padding:16px 0}
+.gbx-pfull{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#55605A;margin:10px 0 8px}.gbx-pfull i{width:10px;height:10px;border-radius:3px}.gbx-pq{width:100%;box-sizing:border-box;height:40px;border:1px solid #E2DCCF;border-radius:12px;padding:0 12px;font:inherit;font-size:15px;margin-bottom:10px;background:#fff}.gbx-pl .bk.num button i{font-style:normal;font-size:11px;color:#9AA096;margin-right:5px;font-weight:700}.gbx-pnote{font-size:12px;color:#7A6A3A;background:#FFF6DC;border-radius:10px;padding:6px 10px;margin:0 0 8px;line-height:1.45}.gbx-pl .bk.num button.re{border-style:dashed;color:#6B6B5E}
+.gbx-pnone{font-size:13px;color:#8A8F88;text-align:center;padding:16px 0}
 .gbx-pcn{margin:8px 16px 0;font-size:12.5px;color:#2F5D3A;background:#EEF3E8;border-radius:10px;padding:6px 10px}
 .gbx-act .recn{background:#EEF3E8;border-radius:12px;padding:10px 12px;line-height:1.5}
 .gbx-fin{margin:12px 2px 0;background:#FFF7E6;border:1px solid #F0D28E;border-radius:14px;padding:12px;display:grid;gap:6px}.gbx-fin b{color:#8A5A00}.gbx-fin span{font-size:14px;color:#5B5340}
@@ -158,11 +159,17 @@ function current(k, c) {
 const usedBefore = (k, c, round) => new Set(boardsOf(k, c).filter((b) => b.round < round).flatMap((b) => b.cells.filter((t) => t && t !== "__free").map(tOf)));
 
 // 책장 완독 기록과 맞추기: 이 코스 판의 바코드가 같거나, 제목이 같으면 (앞부분 같음 · 시리즈 제목 안에 들어 있음)
-function recFor(c, v, doneOnly) {
+// v557: 전에 한 판에서 읽은 제목을 다시 넣으면 칸 값 앞에 "@날짜:" 표시를 marks에 남겨요 — 그 날짜부터 새로 다 읽어야 도장
+const sinceOf = (b, v) => { const m = (b.marks || []).find((x) => typeof x === "string" && x.startsWith("@") && x.slice(12) === v); return m ? m.slice(1, 11) : ""; };
+const markCell = (m) => String(m).replace(/^@\d{4}-\d{2}-\d{2}:/, "").replace(/^!/, "");
+const finDay = (r) => [r.doneDay, ...(r.finishes || []).map((f) => f.day)].filter(Boolean).sort().pop() || "";
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+function recFor(c, v, doneOnly, since) {
   const t = tOf(v), e = String(v || "").split("|")[1], b = (PUBS[e] && PB[e].get(t)) || (COURSES[e] && BOOK[e].get(t)) || bookOf(c, t) || { t }, n = norm(t), rs = ctx.records();
   let hit = null;
   for (const r of rs) {
     if (doneOnly && !r.done) continue;
+    if (since && finDay(r) < since) continue;
     if (b.i && r.isbn === b.i) return r;
     if (!hit && n.length > 1) { const m = norm(r.title); if (m === n || (m.startsWith(n) && m.length - n.length < 12) || (n.length >= 4 && m.includes(n))) hit = r; }
   }
@@ -170,7 +177,7 @@ function recFor(c, v, doneOnly) {
 }
 function stampOf(b) {
   const out = [];
-  b.cells.forEach((t, i) => { if (t === "__free" || (t && !b.marks.includes("!" + t) && (b.marks.includes(t) || recFor(b.course, t, true)))) out.push(i); });
+  b.cells.forEach((t, i) => { if (t === "__free" || (t && !b.marks.includes("!" + t) && (b.marks.includes(t) || recFor(b.course, t, true, sinceOf(b, t))))) out.push(i); });
   return out;
 }
 const linesOf = (st) => LN.filter((l) => l.every((i) => st.includes(i))).length;
@@ -206,7 +213,7 @@ function cellHtml(b, t, i, on, drop) {
   if (!t) return `<button type="button" class="gbx-cell empty" data-i="${i}"><span>＋</span><small>책 고르기</small></button>`;
   const tt = tOf(t), bk = bkOf(b, t) || { t: tt, col: "#7E8780" }, r = b.stamped.includes(i);
   // v555: 다른 출판사 판을 읽었으면 칸에 읽은 판 표지·출판사를 보여요
-  const rec = r ? recFor(b.course, t, true) : null, other = rec && rec.cover && (!bk.i || rec.isbn !== bk.i) && pubShort(rec.publisher) !== pubShort(bk.p);
+  const rec = r ? recFor(b.course, t, true, sinceOf(b, t)) : null, other = rec && rec.cover && (!bk.i || rec.isbn !== bk.i) && pubShort(rec.publisher) !== pubShort(bk.p);
   const cv = other ? rec.cover : bk.c ? coverUrl(bk.c) : "", pn = other ? pubShort(rec.publisher) : pubShort(bk.p);
   return `<button type="button" class="gbx-cell full${r ? " read" : ""}${cl}" data-i="${i}" style="--c:${bk.col}" aria-label="${esc(tt)}${pn ? ` · ${esc(pn)}` : ""}${r ? " · 도장" : ""}"><b>${esc(tt)}</b>${pn ? `<i class="oc">${esc(pn)}</i>` : ""}${cv ? `<img src="${esc(cv)}" alt="" loading="lazy" onerror="this.remove()">` : ""}${r ? STAMP(drop === i) : ""}</button>`;
 }
@@ -268,7 +275,7 @@ function pickList(b, pc, q) {
   const used = new Set(b.cells.filter((v) => v && v !== "__free").map((v) => norm(tOf(v)))), done = new Set([...usedBefore(k, b.course, b.round)].map(norm));
   const tabs = `<div class="gbx-pcs pub">${PK.map((x) => `<button type="button" data-pc="${x}" class="${x === c ? "on" : ""}" style="--c:${PUBS[x].col}"><span>${esc(PUBS[x].nm)}<small>${PUBS[x].b.length}권</small></span></button>`).join("")}</div>`;
   const P = PUBS[c];
-  openSheet("빙고판에 넣을 책 고르기", tabs + `<div class="gbx-pl"><p class="gbx-pfull"><i style="background:${P.col}"></i>${esc(P.full)} · ${P.b.length}권</p><input type="search" class="gbx-pq" placeholder="${esc(P.nm)} 책 제목 찾기" value="${esc(q || "")}" autocomplete="off"><div class="bk num">${P.b.map(([n, t]) => { const x = norm(t), u = used.has(x), d = done.has(x); return `<button type="button" data-t="${esc(t)}" data-q="${esc(x)}" ${u || d ? "disabled" : ""}><i>${n}</i>${d ? "✓ " : ""}${esc(t)}</button>`; }).join("")}</div><p class="gbx-pnone" hidden>찾는 책이 없어요. 다른 출판사 탭도 봐 주세요.</p></div>`);
+  openSheet("빙고판에 넣을 책 고르기", tabs + `<div class="gbx-pl"><p class="gbx-pfull"><i style="background:${P.col}"></i>${esc(P.full)} · ${P.b.length}권</p>${done.size ? `<p class="gbx-pnote">✓ 전에 한 판에서 읽은 책 · 다시 넣으면 새로 읽어야 도장 · 흐린 책은 지금 판에 이미 있어요</p>` : ""}<input type="search" class="gbx-pq" placeholder="${esc(P.nm)} 책 제목 찾기" value="${esc(q || "")}" autocomplete="off"><div class="bk num">${P.b.map(([n, t]) => { const x = norm(t), u = used.has(x), d = done.has(x); return `<button type="button" data-t="${esc(t)}" data-q="${esc(x)}" ${u ? "disabled" : ""}${d && !u ? ' class="re"' : ""}><i>${n}</i>${d ? "✓ " : ""}${esc(t)}</button>`; }).join("")}</div><p class="gbx-pnone" hidden>찾는 책이 없어요. 다른 출판사 탭도 봐 주세요.</p></div>`);
   pickFilter();
 }
 function pickFilter() {
@@ -283,8 +290,8 @@ function cellMenu(b, i, ro) {
   if (t === "__free") { openSheet("⭐ 자유 고전", `<div class="gbx-act"><p>이 칸은 처음부터 도장이 찍혀 있어요. 따로 채우지 않아도 돼요.<br>목록에 없는 고전을 읽었다면 책장에 기록해 보세요!</p><button type="button" class="p" data-a="free">📖 목록 밖 고전 기록하기</button><button type="button" class="g" data-a="x">닫기</button></div>`); return; }
   if (!t) { if (b.done || ro) return; pickList(b); return; }
   if (ro) { const bk = bkOf(b, t) || { t: tOf(t) }, rec = recFor(b.course, t, false); openSheet(tOf(t), `<div class="gbx-act"><p>${esc(bk.p || "")}${bk.a ? ` · ${esc(bk.a)}` : ""}</p>${b.stamped.includes(i) ? `<p class="recn">🏅 ${b.round}번째 판에서 도장을 받은 책이에요</p>` : ""}${rec ? `<button type="button" class="p" data-a="rec">📚 책장 기록 보기</button>` : ""}<button type="button" class="g" data-a="x">닫기</button></div>`); return; }
-  const bk = bkOf(b, t) || { t: tOf(t) }, r = b.stamped.includes(i), byMark = b.marks.includes(t), rec = recFor(b.course, t, true), skip = b.marks.includes("!" + t);
-  const info = `${esc(PUBS[bk.pk]?.full || bk.p || "")}${bk.n ? ` ${bk.n}` : ""}${bk.a ? ` · ${esc(bk.a)}` : ""}`, rinfo = rec ? `${esc(rec.title || tOf(t))}${rec.publisher ? ` · ${esc(rec.publisher)}` : ""}` : "";
+  const bk = bkOf(b, t) || { t: tOf(t) }, r = b.stamped.includes(i), byMark = b.marks.includes(t), rec = recFor(b.course, t, true, sinceOf(b, t)), skip = b.marks.includes("!" + t);
+  const info = `${esc(PUBS[bk.pk]?.full || bk.p || "")}${bk.n ? ` ${bk.n}` : ""}${bk.a ? ` · ${esc(bk.a)}` : ""}${sinceOf(b, t) ? `<br><small>🔁 전에 읽은 책 · ${sinceOf(b, t).slice(5).replace("-", "/")}부터 새로 다 읽으면 도장</small>` : ""}`, rinfo = rec ? `${esc(rec.title || tOf(t))}${rec.publisher ? ` · ${esc(rec.publisher)}` : ""}` : "";
   openSheet(tOf(t), `<div class="gbx-act"><p>${info}</p>${r
     ? (rec && !byMark ? `<p class="recn">📚 책장에 완독 기록이 있어서 도장이 찍혔어요<br><small>${rinfo}</small></p>` : "") + (byMark ? `<button type="button" class="g" data-a="unmark">도장 지우기</button>` : "") + (rec ? `<button type="button" class="g" data-a="rec">책장 기록 보기</button>` : `<button type="button" class="p" data-a="rec">📖 책장에도 기록하기</button>`) + (rec && !byMark && !b.done ? `<button type="button" class="g" data-a="skip">이 판에서 도장 빼기</button>` : "")
     : skip ? `<p class="recn">📚 책장 기록(${rinfo})이 있지만 이 판에서는 도장을 뺐어요</p><button type="button" class="p" data-a="unskip">도장 다시 찍기</button><button type="button" class="g" data-a="mark">이 책 다 읽었어요 · 도장 꽝!</button>`
@@ -299,8 +306,8 @@ async function onSheet(e) {
   if (x.dataset.a === "free") { sheet.close(); ctx.findBook?.(); return; }
   const run = async (fn, drop) => { busy = true; try { fn(); b._dirty = true; await settle(b, drop); } catch { alert("저장하지 못했어요. 인터넷 연결을 확인해 주세요."); } busy = false; sheet.close(); await paintBingo(drop); };
   if (x.dataset.pc) { pickList(b, x.dataset.pc, sheet.querySelector(".gbx-pq")?.value || ""); return; }
-  if (x.dataset.t) { const v = `${x.dataset.t}|${PUBS[pickC] ? pickC : TRK[b.course] || "is"}`; await run(() => { b.cells[sheetI] = v; }); return; }
-  const a = x.dataset.a, drop = (m) => m !== t && m !== "!" + t;
+  if (x.dataset.t) { const v = `${x.dataset.t}|${PUBS[pickC] ? pickC : TRK[b.course] || "is"}`, again = [...usedBefore(k, b.course, b.round)].some((y) => norm(y) === norm(x.dataset.t)); await run(() => { b.cells[sheetI] = v; if (again) { b.marks = b.marks.filter((m) => markCell(m) !== v); b.marks.push(`@${today()}:${v}`); } }); if (again) ctx.toast?.("전에 읽은 책이라 이번 판에서 다시 다 읽으면 도장이 찍혀요"); return; }
+  const a = x.dataset.a, drop = (m) => markCell(m) !== t;
   if (a === "mark") await run(() => { b.marks = b.marks.filter(drop); b.marks.push(t); }, sheetI);
   else if (a === "unmark") await run(() => { b.marks = b.marks.filter((m) => m !== t); });
   else if (a === "skip") { await run(() => { b.marks = b.marks.filter(drop); b.marks.push("!" + t); }); ctx.toast?.("이 판에서만 도장을 뺐어요 · 책장 기록은 그대로예요"); }
@@ -338,7 +345,7 @@ async function onRoot(e) {
   }
   if (a === "clear") {
     if (!clr) { clr = 1; x.textContent = "한 번 더 누르면 안 읽은 칸이 비워져요"; x.classList.add("warn"); setTimeout(() => { clr = 0; if (x.isConnected) { x.textContent = "안 읽은 칸 비우기"; x.classList.remove("warn"); } }, 3000); return; }
-    clr = 0; busy = true; b.cells = b.cells.map((t, i) => t === "__free" || b.stamped.includes(i) ? t : null); { const keep = new Set(b.cells.filter(Boolean)); b.marks = b.marks.filter((m) => keep.has(String(m).replace(/^!/, ""))); } b._dirty = true;
+    clr = 0; busy = true; b.cells = b.cells.map((t, i) => t === "__free" || b.stamped.includes(i) ? t : null); { const keep = new Set(b.cells.filter(Boolean)); b.marks = b.marks.filter((m) => keep.has(markCell(m))); } b._dirty = true;
     try { await settle(b); } catch {} busy = false; await paintBingo(); return;
   }
   if (a === "next") {

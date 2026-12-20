@@ -1322,15 +1322,28 @@ export async function listPopular(n = 6) {
     .select(`id, board, title, body, photos, topic, views, created_at, user_id, profiles(nick, face), comments(count), ${lc}`)
     .gte("created_at", since).lte("created_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(500));
   if (error) throw error;
-  // v550: 팀방 글(진행글·대문글)도 인기글에 — 다른 코너 글(신문·글방쪽지 등)과 팀방 공지는 빼고
+  // v557: 인기글은 게시판 글만 — 팀방·코너 글은 「팀방·코너」 탭(listPopularCorner)으로
   const byScore = (a, b) => b.score - a.score || b.created_at.localeCompare(a.created_at);
-  const all = (data || []).filter((p) => !p.topic?.corner || (p.topic?.team && p.topic.team !== "notice"))
+  const all = (data || []).filter((p) => !p.topic?.corner)
     .map((p) => ({ ...p, nick: p.profiles?.nick || "(알 수 없음)", face: p.profiles?.face || null, nComments: cnt(p.comments), nLikes: nLike(p) }))
     .map((p) => ({ ...p, score: p.nLikes * 3 + p.nComments * 2 + (p.views || 0) }))
     .filter((p) => p.score > 0).sort(byScore);
-  // v550: 팀방 글은 조회가 적어 밀리기 쉬워서, 팀방 인기글 2자리를 따로 두고 나머지를 게시판 글로 채움
-  const tm = all.filter((p) => p.topic?.team).slice(0, 2), bd = all.filter((p) => !p.topic?.team).slice(0, n - tm.length);
-  return [...bd, ...tm].sort(byScore);
+  return all.slice(0, n);
+}
+// v557: 홈 게시판 「팀방·코너」 탭 — 최근 2주 팀방 진행글·대문글(공지 빼고) + 코너장이 쓴 코너 글(신문 코너도 허드슨님 글만 · 회원 글은 빼고)
+export async function listPopularCorner(n = 5) {
+  const c = await client();
+  const since = new Date(Date.now() - 14 * 86400000).toISOString();
+  const { data, error } = await withLikes((lc) => c.from("posts")
+    .select(`id, board, title, body, photos, topic, views, created_at, user_id, profiles(nick, face), comments(count), ${lc}`)
+    .not("topic->>corner", "is", null).gte("created_at", since).lte("created_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(300));
+  if (error) throw error;
+  if (!heads.size) await loadCornerHeads().catch(() => {});
+  const ok = (p) => { const k = p.topic?.corner; if (p.topic?.team) return p.topic.team !== "notice"; return cornerOf(p.user_id).includes(k); };
+  return (data || []).filter(ok)
+    .map((p) => ({ ...p, nick: p.profiles?.nick || "(알 수 없음)", face: p.profiles?.face || null, nComments: cnt(p.comments), nLikes: nLike(p) }))
+    .map((p) => ({ ...p, score: p.nLikes * 3 + p.nComments * 2 + (p.views || 0) }))
+    .sort((a, b) => b.score - a.score || b.created_at.localeCompare(a.created_at)).slice(0, n);
 }
 // v298: 홈 게시판·블로그 「새글」 탭 — 최신순 n개 (블로그는 공개 글만, 바나나그램 빼고)
 export async function listNewPosts(n = 5) {

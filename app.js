@@ -6025,7 +6025,7 @@ function paintMeta() {
 function paintPost() {
   const p = postNow, mine = p.user_id === sync.myId(), adm = sync.amAdmin();
   $("pBoard").textContent = p.topic?.corner ? `${cnKo(p.topic.corner)} 코너 글` : `${BOARDS[p.board] || ""}${p.pinned ? " · 공지" : ""}`;
-  if (p.topic?.team && p.topic?.corner) $("pBoard").innerHTML = `<button type="button" class="pb-team" data-cn="${esc(p.topic.corner)}">${esc(cnKo(p.topic.corner))} 팀방 구경 가기 ›</button>`; // v551: 팀방 글이면 그 팀방으로 // v343: 코너 글은 '자유 ·' 없이
+  if (p.topic?.corner) $("pBoard").innerHTML = `<button type="button" class="pb-team" data-cn="${esc(p.topic.corner)}">${esc(cnKo(p.topic.corner))} ${p.topic.team ? "팀방" : "코너"} 구경 가기 ›</button>`; /* v557: 코너 글도 그 코너로 */ // v551: 팀방 글이면 그 팀방으로 // v343: 코너 글은 '자유 ·' 없이
   $("pTitle").textContent = p.title;
   paintMeta();
   $("pTopic").innerHTML = p.topic?.title ? topicCardHtml(p.topic) : "";
@@ -6556,11 +6556,11 @@ async function renderPopular(force = false) {
 $("pBoard").addEventListener("click", (e) => { const b = e.target.closest(".pb-team"); if (!b) return; $("postView").close(); openCorner(b.dataset.cn); });
 // v298: 홈 게시판·블로그 칸 — [새글 | 인기글] 탭, 처음엔 새글 (각 5개)
 const NT_LOAD = {
-  pop: { new: () => sync.listNewPosts(5), pop: () => sync.listPopular(5) },
+  pop: { new: () => sync.listNewPosts(5), pop: () => sync.listPopular(5), cn: () => sync.listPopularCorner(5) }, // v557: 팀방·코너 탭
   hb: { new: () => sync.listNewBlogs(5), pop: () => sync.listPopularBlogs(5) },
 };
 const ntRow = {
-  pop: (p, i, isNew) => `<li><button type="button" data-id="${p.id}"><span class="pl-n">${i + 1}</span>${p.topic?.team ? `<i class="pl-tg team">팀방</i>` : `<i class="pl-tg ${esc(p.board || "")}">${esc(BOARDS[p.board] || "글")}</i>`}<span class="pl-t">${esc(p.title)}</span><small>${isNew ? `${ago(p.created_at)} · ` : ""}${ico("message")}${p.nComments || 0}</small></button></li>`,
+  pop: (p, i, isNew) => `<li><button type="button" data-id="${p.id}"><span class="pl-n">${i + 1}</span>${p.topic?.corner ? `<i class="pl-tg team">${esc(cnKo(p.topic.corner).replace(/^\[[^\]]*\]\s*/, "").slice(0, 7))}</i>` : `<i class="pl-tg ${esc(p.board || "")}">${esc(BOARDS[p.board] || "글")}</i>`}<span class="pl-t">${esc(p.title)}</span><small>${isNew ? `${ago(p.created_at)} · ` : ""}${ico("message")}${p.nComments || 0}</small></button></li>`,
   hb: (b, i, isNew) => `<li><button type="button" data-id="${b.id}"><span class="pl-n">${i + 1}</span><span class="hb-tx"><span class="pl-t">${esc(b.title)}</span><small>${esc(b.nick)}${isNew ? ` · ${ago(b.created_at)}` : ""}${b.nLikes ? ` · ♥${b.nLikes}` : ""}${isNew ? "" : ` · 조회 ${b.views || 0}`}</small></span>${b.photos?.length || b.topic?.title ? blogThumb(b, "hb-th") : ""}</button></li>`,
 };
 async function paintNt(k) {
@@ -6571,7 +6571,7 @@ async function paintNt(k) {
   if (ntTab[k] !== t) return;
   if (list == null) { wrap.hidden = true; return; }
   wrap.hidden = false;
-  row.innerHTML = list.length ? list.map((x, i) => ntRow[k](x, i, t === "new")).join("") : `<li class="nt-none muted">${t === "new" ? "아직 새 글이 없어요" : "요즘 인기글이 아직 없어요"}</li>`;
+  row.innerHTML = list.length ? list.map((x, i) => ntRow[k](x, i, t === "new")).join("") : `<li class="nt-none muted">${t === "new" ? "아직 새 글이 없어요" : t === "cn" ? "요즘 팀방·코너 글이 아직 없어요" : "요즘 인기글이 아직 없어요"}</li>`;
   if (k === "hb") fillTopicImgs(row);
 }
 for (const k of ["pop", "hb"]) $(k + "Tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (!b || b.dataset.t === ntTab[k]) return; ntTab[k] = b.dataset.t; paintNt(k); });
@@ -7610,7 +7610,7 @@ function gbPreview(st, n = st.me || st.full ? 2 : 10) { // v556: 남의 집 「�
   const top = (st.gb || []).filter((g) => !g.parent_id), mine = st.me || st.full;
   const head = `<div class="pop-head"><h3 class="sec-title">방명록 ${st.gb ? `<small class="muted">${top.length}</small>` : ""}</h3><button type="button" class="link-btn" data-act="guest">${mine ? (st.me || top.length ? "전체보기 ›" : `${ico("pencil")} 남기기`) : `${ico("pencil")} 남기기`}</button></div>`;
   if (!st.gb) return head + `<p class="muted bl-msg sm">불러오는 중…</p>`;
-  if (!top.length) return head + `<p class="muted bl-msg sm">${st.me ? "아직 방명록이 없어요. 이웃이 인사를 남기면 여기에 보여요." : "첫 인사를 남겨 보세요 😊"}</p>`;
+  if (!top.length) return head + (st.me ? `<p class="muted bl-msg sm">아직 방명록이 없어요. 이웃이 인사를 남기면 여기에 보여요.</p>` : `<button type="button" class="gb-first" data-act="guest">${ico("pencil")} 첫 인사를 남겨 보세요 😊</button>`); // v557: 빈 방명록은 큰 단추로 (작은 「남기기」가 잘 안 눌려서)
   return head + `<ul class="gb-mini">${top.slice(0, n).map((g) => `<li><button type="button" data-act="guest">${avatar(g.nick, g.face, "av sm")}<span><b>${esc(g.nick)}</b>${g.secret ? `<i class="lk">${ico("lock")}</i>` : ""}<em>${esc(g.body.length > 50 ? g.body.slice(0, 50) + "…" : g.body)}</em></span></button></li>`).join("")}</ul>`;
 }
 let gbNow = null, gbReply = null;
@@ -7618,7 +7618,7 @@ async function openGuest(st) {
   gbNow = st; gbReply = null;
   $("gbHead").textContent = st.me ? "내 방명록" : `${st.nick}님의 방명록`;
   $("gbForm").hidden = !!st.me; $("gbIn").value = ""; $("gbSecret").checked = false;
-  paintGuest(); $("gbPage").showModal();
+  paintGuest(); if ($("gbPage").open) $("gbPage").close(); $("gbPage").showModal(); /* v557: 뒤에 열려 있던 방명록 창이면 닫고 다시 열어 맨 위로 (남기기를 눌러도 안 보이던 것) */
   await loadGuest(st); if (gbNow === st) paintGuest();
 }
 function paintGuest() {
@@ -10813,7 +10813,7 @@ $("cnBoard").addEventListener("click", async (e) => {
 // v389: 글방쪽지 세 탭 — 고전 빙고 · 같이 하기는 gbx.js 가 그려요
 let cnHead = false;
 const gbDate = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
-const gbMod = () => import("./gbx.js?v554");
+const gbMod = () => import("./gbx.js?v557");
 const gbRpc = (n, a) => sync.sbClient().then((c) => c.rpc(n, a)); // v401: sbClient()는 Promise
 const gbCtx = () => ({ kids: () => kids, activeKid: () => activeKid, setKid: (id) => { if (id && id !== activeKid) setKid(id); }, records: () => records, gradeOf, openRecord, findBook: () => openTitle(), toast });
 function gbTab(t) {
