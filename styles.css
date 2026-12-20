@@ -5848,3 +5848,44 @@ dialog > .dlg-x:hover { background: rgba(30,36,32,.14); }
   .tab[data-tab="stats"]:has(> #wkWrap:not([hidden])) > #wkWrap > .wk-body { flex: 1; }
   .tab[data-tab="stats"]:has(> #wkWrap:not([hidden])) > #browseWrap #momMain .sec-card:last-child { margin-bottom: 0; }
 }
+/* v535: 블로그 카테고리 — 휴대폰은 한 줄 단추 → 전체 화면 목록 · 하위 카테고리 */
+/* v535·v539: 블로그 카테고리 — 휴대폰은 글 목록 제목이 단추(「☰ 전체글 11 ▾」) → 전체 화면 목록 · 하위 카테고리 */
+.bl-catbar { display: none; }
+@media (max-width: 899px) {
+  .sec-title.has-cb .cs-pc { display: none; }
+  .bl-catbar { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 4px 2px; font: inherit; color: var(--ink); cursor: pointer; text-align: left; }
+  .bl-catbar .ico, .bl-catbar svg { width: 18px; height: 18px; flex: none; }
+  .bl-catbar b { font-size: inherit; font-weight: 800; }
+  .bl-catbar small { color: var(--muted); font-size: 14px; font-weight: 600; }
+  .bl-catbar i { display: flex; color: var(--muted); }
+  .bl-catbar i svg { width: 16px; height: 16px; }
+  .bl-catsec, .bl-pane .bl-cats { display: none; }
+}
+.bl-cats button.sub .cs-sub { color: var(--muted); font-style: normal; margin-right: 3px; font-weight: 600; }
+.bl-side .bl-cats button.sub { padding-left: 18px; font-weight: 600; color: #6F6A60; }
+.bl-cats button .cs-nm { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+dialog.cl-dlg .page-in { max-width: 560px; padding-top: 6px; }
+.cl-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 14px 48px 12px 4px; background: var(--bg); border-bottom: 1px solid #E5DECF; }
+.cl-head b { font-size: 19px; font-weight: 800; }
+.cl-head .dlg-x { position: absolute; top: 10px; right: 4px; }
+.cl-list { list-style: none; margin: 0; padding: 0; }
+.cl-list button { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 0; border-bottom: 1px solid #ECE6D8; background: none; padding: 16px 6px; font: inherit; font-size: 16px; color: var(--ink); text-align: left; cursor: pointer; }
+.cl-list button span { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cl-list button small { color: var(--ink); font-size: 15px; }
+.cl-list button.sub { padding-left: 14px; color: #8A8478; }
+.cl-list button.sub small { color: #8A8478; }
+.cl-list button.sub i { font-style: normal; color: #B5AE9F; }
+.cl-list button.on, .cl-list button.on small { color: #2F8A3E; font-weight: 800; }
+.cl-n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #E0453A; color: #fff; font-size: 11px; font-style: normal; font-weight: 800; }
+.bc-list li.bc-sub { padding-left: 18px; }
+.bc-list li .bc-l { color: var(--muted); font-style: normal; margin-right: 2px; }
+.bc-list .bc-in { font-size: 15px; font-weight: 800; }
+
+/* v547: 남의 집 블로그 탭(짧게) · 자세히 보기 */
+.bl-sum-h { margin-top: 2px; }
+.bl-full-btn { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: 14px 0 4px; min-height: 54px; border: 0; border-radius: 16px; background: var(--forest, #2F5D3A); font: inherit; font-size: 16px; font-weight: 800; color: #fff; cursor: pointer; box-shadow: 0 6px 16px rgba(47, 93, 58, .28); }
+.bl-full-btn small { font-weight: 600; color: rgba(255, 255, 255, .8); font-size: 13px; }
+.bl-full-pill { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid #E9C75A; border-radius: 999px; padding: 7px 15px; background: #FFF4C9; color: #5A4300; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; box-shadow: 0 2px 8px rgba(201, 150, 0, .15); }
+.bl-full-pill .ico { width: 17px; height: 17px; }
+.bl-sum-h { align-items: center; }
+.bl-back { display: block; width: fit-content; margin: 0 auto 10px 0; text-align: left; font-size: 14px; font-weight: 700; }
