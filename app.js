@@ -647,6 +647,24 @@ function go(tab) {
   history.replaceState(null, "", location.pathname + location.search + (tab === "home" ? "" : `#${tab}`));
 }
 document.querySelectorAll(".tabbar button").forEach((b) => b.addEventListener("click", () => go(b.dataset.go)));
+// v551: 포트폴리오 「1년 기록표 · 참가한 팀방」 한 줄 단추 — 하나를 열면 다른 하나는 닫혀요
+{
+  const fb = $("pfFolds"), tb = $("pfTeamBtn"), mt = $("myTeams");
+  const sync1 = () => { for (const b of fb.querySelectorAll("[data-fold]")) { const d = $(b.dataset.fold), on = !!d?.open && d.parentNode === fb.parentNode; b.classList.toggle("on", on); b.setAttribute("aria-expanded", on); } };
+  fb.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-fold]"); if (!b) return;
+    const d = $(b.dataset.fold); if (!d) return;
+    const op = !d.open;
+    for (const x of fb.querySelectorAll("[data-fold]")) { const y = $(x.dataset.fold); if (y && y !== d && y.parentNode === fb.parentNode) y.open = false; }
+    d.open = op; if (op && d.id === "yearTable") setTimeout(() => renderYearTable());
+    sync1();
+  });
+  for (const id of ["yearTable", "myTeams"]) $(id)?.addEventListener("toggle", sync1);
+  // 참가한 팀방 단추는 상자가 보일 때만 · 개수와 NEW 표시도 같이
+  const mirror = () => { tb.hidden = mt.hidden; $("mtCnt2").textContent = ($("mtCnt").textContent || "").trim(); $("mtNew2").hidden = $("mtNew").hidden; sync1(); };
+  new MutationObserver(mirror).observe(mt, { attributes: true, attributeFilter: ["hidden"], subtree: true, childList: true, characterData: true });
+  mirror();
+}
 // v469: 포트폴리오의 「1년 기록표」를 컴퓨터 소식 탭에서는 수학 공부 시간 옆에 펼쳐 보여 줘요 (같은 표를 옮겨 와요)
 const ytHome = { p: null, n: null, open: false };
 function placeYt(tab) {
@@ -6003,7 +6021,8 @@ function paintMeta() {
 }
 function paintPost() {
   const p = postNow, mine = p.user_id === sync.myId(), adm = sync.amAdmin();
-  $("pBoard").textContent = p.topic?.corner ? `${cnKo(p.topic.corner)} 코너 글` : `${BOARDS[p.board] || ""}${p.pinned ? " · 공지" : ""}`; // v343: 코너 글은 '자유 ·' 없이
+  $("pBoard").textContent = p.topic?.corner ? `${cnKo(p.topic.corner)} 코너 글` : `${BOARDS[p.board] || ""}${p.pinned ? " · 공지" : ""}`;
+  if (p.topic?.team && p.topic?.corner) $("pBoard").innerHTML = `<button type="button" class="pb-team" data-cn="${esc(p.topic.corner)}">${esc(cnKo(p.topic.corner))} 팀방 구경 가기 ›</button>`; // v551: 팀방 글이면 그 팀방으로 // v343: 코너 글은 '자유 ·' 없이
   $("pTitle").textContent = p.title;
   paintMeta();
   $("pTopic").innerHTML = p.topic?.title ? topicCardHtml(p.topic) : "";
@@ -6530,13 +6549,15 @@ async function renderPopular(force = false) {
   ntCache.pop = {}; ntCache.hb = {}; // 다시 그릴 때는 새로 받아요
   paintNt("pop"); paintNt("hb");
 }
+// v551: 글 보기에서 「팀방 구경 가기」 — 글 창을 닫고 그 팀방을 열어요
+$("pBoard").addEventListener("click", (e) => { const b = e.target.closest(".pb-team"); if (!b) return; $("postView").close(); openCorner(b.dataset.cn); });
 // v298: 홈 게시판·블로그 칸 — [새글 | 인기글] 탭, 처음엔 새글 (각 5개)
 const NT_LOAD = {
   pop: { new: () => sync.listNewPosts(5), pop: () => sync.listPopular(5) },
   hb: { new: () => sync.listNewBlogs(5), pop: () => sync.listPopularBlogs(5) },
 };
 const ntRow = {
-  pop: (p, i, isNew) => `<li><button type="button" data-id="${p.id}"><span class="pl-n">${i + 1}</span><i class="pl-tg ${esc(p.board || "")}">${esc(BOARDS[p.board] || "글")}</i><span class="pl-t">${esc(p.title)}</span><small>${isNew ? `${ago(p.created_at)} · ` : ""}${ico("message")}${p.nComments || 0}</small></button></li>`,
+  pop: (p, i, isNew) => `<li><button type="button" data-id="${p.id}"><span class="pl-n">${i + 1}</span>${p.topic?.team ? `<i class="pl-tg team">팀방</i>` : `<i class="pl-tg ${esc(p.board || "")}">${esc(BOARDS[p.board] || "글")}</i>`}<span class="pl-t">${esc(p.title)}</span><small>${isNew ? `${ago(p.created_at)} · ` : ""}${ico("message")}${p.nComments || 0}</small></button></li>`,
   hb: (b, i, isNew) => `<li><button type="button" data-id="${b.id}"><span class="pl-n">${i + 1}</span><span class="hb-tx"><span class="pl-t">${esc(b.title)}</span><small>${esc(b.nick)}${isNew ? ` · ${ago(b.created_at)}` : ""}${b.nLikes ? ` · ♥${b.nLikes}` : ""}${isNew ? "" : ` · 조회 ${b.views || 0}`}</small></span>${b.photos?.length || b.topic?.title ? blogThumb(b, "hb-th") : ""}</button></li>`,
 };
 async function paintNt(k) {
@@ -12283,7 +12304,12 @@ function mtLoad(open) {
 function mtPaint() {
   const box = $("myTeams"); if (!box || !MT) return;
   const kn = kidNow()?.nick, MK = kn && MT.some((x) => x.kid_nick === kn) ? MT.filter((x) => x.kid_nick === kn) : kn ? [] : MT; // v531: 고른 아이가 신청한 팀방만
-  box.hidden = !MK.length || PEEK; if (box.hidden) return;
+  box.hidden = !!PEEK; if (box.hidden) return;
+  if (!MK.length) { // v551: 참가한 팀방이 없어도 단추는 두고, 열면 안내
+    $("mtCnt").textContent = ""; $("mtNew").hidden = true;
+    $("mtList").innerHTML = `<p class="myt-empty">아직 참가한 팀방이 없어요. 홈의 「바나나 팀방」에서 마음에 드는 팀방에 참가해 보세요!</p>`;
+    return;
+  }
   const t = localDay(), md = (d) => d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : "";
   const by = new Map(); for (const x of MK) { const g = by.get(x.corner) || { ...x, kids: [] }; g.kids.push(x.kid_nick + (x.out ? "(그만둠)" : "")); by.set(x.corner, g); }
   const L = [...by.values()].sort((a, b) => (b.start || "").localeCompare(a.start || ""));

@@ -184,6 +184,10 @@
         <button type="button" class="btn dark" id="diAdd">＋ 이 날 기록 더하기</button>
       </section>
       </div>
+      <div class="pf-folds" id="pfFolds"><!-- v551: 1년 기록표 · 참가한 팀방 한 줄 (누르면 아래로 펼침) -->
+        <button type="button" class="pf-fold" data-fold="yearTable" aria-expanded="false"><span class="pf-ic" data-ico="chart-bar"></span><span class="pf-tx"><b>1년 기록표</b></span><i class="pf-ar" aria-hidden="true">›</i></button>
+        <button type="button" class="pf-fold tm" data-fold="myTeams" id="pfTeamBtn" aria-expanded="false" hidden><span class="pf-ic" aria-hidden="true">🏁</span><span class="pf-tx"><b>참가한 팀방<i class="myt-new" id="mtNew2" hidden>NEW</i></b><small id="mtCnt2"></small></span><i class="pf-ar" aria-hidden="true">›</i></button>
+      </div>
       <details class="yrt" id="yearTable">
         <summary><span class="yrt-ic" data-ico="chart-bar"></span>1년 기록표<small>하루 평균 · 총시간</small></summary>
         <div class="yrt-body">
