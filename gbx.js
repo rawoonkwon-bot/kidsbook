@@ -24,7 +24,7 @@ const edOf = (b, v) => { const e = String(v || "").split("|")[1]; return COURSES
 const bkOf = (b, v) => { const e = edOf(b, v); return (e && BOOK[e].get(tOf(v))) || null; };
 const ago = (t) => { const s = (Date.now() - Date.parse(t)) / 1000; if (s < 60) return "방금"; if (s < 3600) return `${Math.floor(s / 60)}분 전`; if (s < 86400) return `${Math.floor(s / 3600)}시간 전`; if (s < 172800) return "어제"; const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
 
-let ctx = null, root = null, mine = [], loaded = false, fr = null, frAt = 0, frOpen = false, prevLines = -1, prevKey = "", busy = false;
+let ctx = null, root = null, mine = [], loaded = false, fr = null, frAt = 0, frOpen = false, frPage = 0, prevLines = -1, prevKey = "", busy = false;
 let cl = null; const db = () => cl; // v401: sbClient()는 Promise — 들어올 때 한 번 받아 둬요
 
 function css() {
@@ -80,9 +80,10 @@ button.gbx-chip{border:0;font-family:inherit;cursor:pointer}button.gbx-chip.on{o
 .gbx-fc .who{display:flex;align-items:flex-start;gap:4px;flex-wrap:wrap;font-size:13px;font-weight:700;line-height:1.3}.gbx-fc .who small{width:100%;font-weight:400;color:var(--gm);font-size:11.5px}.gbx-fc .bnn{width:16px;height:24px;vertical-align:-6px}
 .gbx-mg{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin:8px 0}
 .gbx-mg i{aspect-ratio:1;border-radius:4px;background:#EEE9DD;display:grid;place-items:center;font-style:normal}
-.gbx-mg i.r{background:var(--c)}.gbx-mg i.r::after{content:"꽝";font-weight:900;font-size:10px;color:#fff}.gbx-mg i.f{background:#FBE7B5}.gbx-mg i.f::after{content:"⭐";font-size:10px}.gbx-mg i.p{background:#D9D2C3}
+.gbx-mg i.r{background:var(--c)}.gbx-mg i.r::after{content:"";width:64%;height:64%;border:2px solid rgba(255,255,255,.92);border-radius:50%;box-sizing:border-box;transform:rotate(-12deg);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/62% no-repeat}.gbx-mg i.f{background:#FBE7B5}.gbx-mg i.f::after{content:"⭐";font-size:10px}.gbx-mg i.p{background:#D9D2C3}
 .gbx-fc .meta{font-size:12px;color:#4B544D}.gbx-fc .meta b{color:var(--gp)}
 .gbx-heart{margin-top:6px;border:1px solid var(--gl);background:#fff;border-radius:20px;padding:3px 10px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--ink)}.gbx-heart.on{background:#F7E4EE;border-color:#E8B6CF;color:var(--gp);font-weight:700}
+.gbx-pg{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:12px}.gbx-pg span{font-size:14px;font-weight:700;color:var(--gf);min-width:48px;text-align:center}.gbx-pg button{min-height:40px;padding:0 16px;border-radius:12px;border:1px solid var(--gl);background:#fff;font:inherit;font-size:14px;font-weight:700;color:var(--gf);cursor:pointer}.gbx-pg button:disabled{opacity:.35;cursor:default}
 .gbx-more{display:block;width:100%;margin-top:10px;min-height:42px;border-radius:12px;border:1px solid var(--gl);background:#fff;font:inherit;font-size:14px;font-weight:700;color:var(--gf);cursor:pointer}
 .gbx-vis{display:flex;align-items:center;gap:10px;margin:14px 2px 0;font-size:14px}.gbx-vis label{flex:1}.gbx-vis small{color:var(--gm)}
 .gbx-sw{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:14px;background:#CFC7B6;position:relative;cursor:pointer;transition:.2s;flex:none;margin:0}.gbx-sw::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s}.gbx-sw:checked{background:var(--gf)}.gbx-sw:checked::after{left:21px}
@@ -226,7 +227,7 @@ ${filled || vb ? "" : `<p class="gbx-hint">칸을 눌러 읽고 싶은 책을 �
 <div class="gbx-chips">${lines.length ? lines.map((l) => `<span class="gbx-chip">🎉 ${l}</span>`).join("") : `<span class="gbx-chip off">아직 빙고 줄이 없어요</span>`}</div>
 ${b.done && !vb ? `<div class="gbx-fin"><b>🏅 한 판 완주!</b><span>9칸을 다 채웠어요. 안 읽은 책으로 다음 판을 만들어 볼까요?</span><button type="button" class="gbx-btn" data-a="next">다음 판 만들기 ›</button></div>` : ""}
 <div class="gbx-chips">${doneRounds.map((r) => `<button type="button" class="gbx-chip${view === r ? " on" : ""}" data-pv="${r}">🏅 ${r}판 완주 · 보기</button>`).join("")}${cur.done ? "" : `<button type="button" class="gbx-chip now${vb ? "" : " on"}" data-pv="0">✏️ ${cur.round}판 하는 중</button>`}${others.map((c) => `<button type="button" class="gbx-chip old" data-oc="${c}">${c === main ? "↩︎ 우리 판으로" : `📂 전에 만든 ${CN[c]} 판`}</button>`).join("")}</div>
-${b.done || vb ? "" : `<div class="gbx-bar" style="margin-top:12px"><button type="button" class="gbx-mini" data-a="auto">🎲 빈칸 자동으로 채우기</button><button type="button" class="gbx-mini" data-a="clear">판 비우기</button></div>`}
+${b.done || vb ? "" : `<div class="gbx-bar" style="margin-top:12px"><button type="button" class="gbx-mini" data-a="auto">🎲 빈칸 자동으로 채우기</button>${b.cells.some((t, i) => t && t !== "__free" && !b.stamped.includes(i)) ? `<button type="button" class="gbx-mini" data-a="clear">안 읽은 칸 비우기</button>` : ""}</div>`}
 <h3 class="gbx-sec">같이 하기</h3><div class="gbx-frwrap">${fr ? "" : `<p class="gbx-msg">친구들 판을 불러오는 중…</p>`}</div>`;
   if (fr) paintFriends();
   prevLines = b.lines;
@@ -255,10 +256,12 @@ function pickList(b, pc) {
   const tabs = `<div class="gbx-pcs">${Object.keys(COURSES).map((x) => `<button type="button" data-pc="${x}" class="${x === c ? "on" : ""}">${BN[x]}<span>${CN[x]}${x === gc && ctx.gradeOf(k) ? `<small>${esc(ctx.gradeOf(k))}</small>` : ""}</span></button>`).join("")}</div>${c !== b.course ? `<p class="gbx-pcn">${CN[c]} 책도 이 판에 섞어 넣을 수 있어요</p>` : ""}`;
   openSheet("빙고판에 넣을 책 고르기", tabs + `<div class="gbx-pl">${COURSES[c].legs.map(([nm, col, bs]) => `<h3><i style="background:${col}"></i>${esc(nm)}</h3><div class="bk">${bs.map((x) => `<button type="button" data-t="${esc(x.t)}" ${used.has(x.t) || done.has(x.t) ? "disabled" : ""}>${done.has(x.t) ? "✓ " : ""}${esc(x.t)}</button>`).join("")}</div>`).join("")}</div>`);
 }
-function cellMenu(b, i) {
-  const t = b.cells[i];
-  if (t === "__free") { openSheet("⭐ 자유 고전", `<div class="gbx-act"><p>이 칸은 처음부터 채워져 있어요. 목록 밖 고전 한 권을 읽고 자랑해 보세요!</p><button type="button" class="g" data-a="x">닫기</button></div>`); return; }
-  if (!t) { if (b.done) return; pickList(b); return; }
+let sheetB = null;
+function cellMenu(b, i, ro) {
+  const t = b.cells[i]; sheetB = b;
+  if (t === "__free") { openSheet("⭐ 자유 고전", `<div class="gbx-act"><p>이 칸은 처음부터 도장이 찍혀 있어요. 따로 채우지 않아도 돼요.<br>목록에 없는 고전을 읽었다면 책장에 기록해 보세요!</p><button type="button" class="p" data-a="free">📖 목록 밖 고전 기록하기</button><button type="button" class="g" data-a="x">닫기</button></div>`); return; }
+  if (!t) { if (b.done || ro) return; pickList(b); return; }
+  if (ro) { const bk = bkOf(b, t) || { t: tOf(t) }, rec = recFor(b.course, t, false); openSheet(tOf(t), `<div class="gbx-act"><p>${esc(bk.p || "")}${bk.a ? ` · ${esc(bk.a)}` : ""}</p>${b.stamped.includes(i) ? `<p class="recn">🏅 ${b.round}번째 판에서 도장을 받은 책이에요</p>` : ""}${rec ? `<button type="button" class="p" data-a="rec">📚 책장 기록 보기</button>` : ""}<button type="button" class="g" data-a="x">닫기</button></div>`); return; }
   const bk = bkOf(b, t) || { t: tOf(t) }, r = b.stamped.includes(i), byMark = b.marks.includes(t), rec = recFor(b.course, t, true), skip = b.marks.includes("!" + t);
   const info = `${esc(bk.p || "")}${bk.a ? ` · ${esc(bk.a)}` : ""}${edOf(b, t) && edOf(b, t) !== b.course ? ` · ${CN[edOf(b, t)]} 목록` : ""}`, rinfo = rec ? `${esc(rec.title || tOf(t))}${rec.publisher ? ` · ${esc(rec.publisher)}` : ""}` : "";
   openSheet(tOf(t), `<div class="gbx-act"><p>${info}</p>${r
@@ -270,8 +273,9 @@ ${b.done ? "" : `<button type="button" class="g" data-a="change">다른 책으�
 async function onSheet(e) {
   const x = e.target.closest("button"); if (!x || busy) return;
   const k = curKid(); if (!k) return;
-  const b = current(k, course), t = b.cells[sheetI];
+  const b = sheetB || current(k, course), t = b.cells[sheetI];
   if (x.dataset.a === "x") { sheet.close(); return; }
+  if (x.dataset.a === "free") { sheet.close(); ctx.findBook?.(); return; }
   const run = async (fn, drop) => { busy = true; try { fn(); b._dirty = true; await settle(b, drop); } catch { alert("저장하지 못했어요. 인터넷 연결을 확인해 주세요."); } busy = false; sheet.close(); await paintBingo(drop); };
   if (x.dataset.pc) { pickList(b, x.dataset.pc); return; }
   if (x.dataset.t) { const v = pickC && pickC !== b.course ? `${x.dataset.t}|${pickC}` : x.dataset.t; await run(() => { b.cells[sheetI] = v; }); return; }
@@ -296,11 +300,12 @@ async function onRoot(e) {
   if (x.dataset.k) { ctx.setKid(x.dataset.k); course = ""; await paintBingo(); return; }
   if (x.dataset.oc) { course = x.dataset.oc; view = 0; prevLines = -1; await paintBingo(); return; }
   if (x.dataset.pv != null) { view = +x.dataset.pv; await paintBingo(); return; }
-  if (x.dataset.i != null && x.classList.contains("gbx-cell")) { if (view) return; const k = curKid(); sheetI = +x.dataset.i; cellMenu(current(k, course), sheetI); return; }
+  if (x.dataset.i != null && x.classList.contains("gbx-cell")) { const k = curKid(); sheetI = +x.dataset.i; const pb = view ? boardsOf(k, course).find((y) => y.round === view) : null; cellMenu(pb || current(k, course), sheetI, !!pb); return; }
   if (x.dataset.h) { await heart(x); return; }
   const a = x.dataset.a, k = curKid();
   if (a === "gok") { LS.set("gbxGuide", true); x.closest(".gbx-guide").remove(); return; }
-  if (a === "more") { frOpen = !frOpen; paintFriends(); return; }
+  if (a === "more") { frOpen = !frOpen; frPage = 0; paintFriends(); return; }
+  if (a === "fpg") { frPage += Number(x.dataset.d) || 0; paintFriends(); root.querySelector(".gbx-frh")?.scrollIntoView({ block: "start", behavior: "smooth" }); return; }
   if (a === "start") { root.closest("dialog")?.scrollTo({ top: 0, behavior: "smooth" }); return; }
   if (!k) return;
   const b = current(k, course);
@@ -311,8 +316,8 @@ async function onRoot(e) {
     b._dirty = true; try { await settle(b); } catch { alert("저장하지 못했어요. 인터넷 연결을 확인해 주세요."); } busy = false; await paintBingo(); return;
   }
   if (a === "clear") {
-    if (!clr) { clr = 1; x.textContent = "한 번 더 누르면 비워져요"; x.classList.add("warn"); setTimeout(() => { clr = 0; if (x.isConnected) { x.textContent = "판 비우기"; x.classList.remove("warn"); } }, 3000); return; }
-    clr = 0; busy = true; b.cells = b.cells.map((t) => t === "__free" ? t : null); b.marks = []; b._dirty = true;
+    if (!clr) { clr = 1; x.textContent = "한 번 더 누르면 안 읽은 칸이 비워져요"; x.classList.add("warn"); setTimeout(() => { clr = 0; if (x.isConnected) { x.textContent = "안 읽은 칸 비우기"; x.classList.remove("warn"); } }, 3000); return; }
+    clr = 0; busy = true; b.cells = b.cells.map((t, i) => t === "__free" || b.stamped.includes(i) ? t : null); { const keep = new Set(b.cells.filter(Boolean)); b.marks = b.marks.filter((m) => keep.has(String(m).replace(/^!/, ""))); } b._dirty = true;
     try { await settle(b); } catch {} busy = false; await paintBingo(); return;
   }
   if (a === "next") {
@@ -338,13 +343,14 @@ function paintFriends() {
     box.innerHTML = `<div class="gbx-empty">${BN.high}<b>아직 함께하는 친구가 없어요</b><p>우리 아이가 첫 번째로 시작해 볼까요?<br>우리 아이가 도장을 찍으면 여기에 제일 먼저 보여요.</p><button type="button" class="gbx-btn" data-a="start" style="width:100%">위 빙고판에서 책 고르기</button></div>${vis}`;
     return;
   }
-  const L = frOpen ? all : all.slice(0, 4);
+  const FPG = 8, pages = Math.max(1, Math.ceil(all.length / FPG)); frPage = Math.min(Math.max(frPage, 0), pages - 1);
+  const L = frOpen ? all.slice(frPage * FPG, frPage * FPG + FPG) : all.slice(0, 4);
   box.innerHTML = `<div class="gbx-box"><div class="gbx-frh"><b>고전 빙고 친구들</b><small>${all.length}명</small></div>
 ${feed.length ? `<ul class="gbx-feed">${feed.slice(0, 5).map((e) => `<li>${feedLine(e)}<small>${ago(e.created_at)}</small></li>`).join("")}</ul>` : ""}
 ${all.length ? `<div class="gbx-fr">${L.map((f) => {
     const st = new Set(f.stamped || []);
     return `<div class="gbx-fc"><div class="who"><span>${BN[f.course] || ""}</span>${esc(f.nick || "친구")} · ${esc(f.kid_name || "")}<small>${CN[f.course] || ""}${f.grade ? ` · ${esc(f.grade)}` : ""} · ${f.round}번째 판</small></div><div class="gbx-mg">${(f.cells || []).concat(Array(9).fill(null)).slice(0, 9).map((t, j) => t === "__free" ? `<i class="f"></i>` : st.has(j) ? `<i class="r" style="--c:${(BOOK[f.course]?.get(tOf(t)) || bookOf(f.course, tOf(t)) || {}).col || "#7E8780"}"></i>` : t ? `<i class="p" title="${esc(tOf(t))}"></i>` : `<i></i>`).join("")}</div><div class="meta">도장 ${[...st].filter((j) => f.cells[j] !== "__free").length} · 빙고 <b>${f.lines}줄</b>${f.finished ? ` · 🏅${f.finished}` : ""}</div><button type="button" class="gbx-heart${f.liked ? " on" : ""}" data-h="${f.id}">${f.liked ? "♥" : "♡"} 응원 ${f.hearts}</button></div>`;
-  }).join("")}</div>${all.length > 4 ? `<button type="button" class="gbx-more" data-a="more">${frOpen ? "접기 ▲" : `친구들 더 보기 (${all.length - 4}명) ▼`}</button>` : ""}` : `<p class="gbx-msg">친구들 판이 곧 여기에 보여요.</p>`}</div>${vis}`;
+  }).join("")}</div>${frOpen && pages > 1 ? `<div class="gbx-pg"><button type="button" data-a="fpg" data-d="-1"${frPage ? "" : " disabled"}>‹ 이전</button><span>${frPage + 1} / ${pages}</span><button type="button" data-a="fpg" data-d="1"${frPage < pages - 1 ? "" : " disabled"}>다음 ›</button></div>` : ""}${all.length > 4 ? `<button type="button" class="gbx-more" data-a="more">${frOpen ? "접기 ▲" : `친구들 더 보기 (${all.length - 4}명) ▼`}</button>` : ""}` : `<p class="gbx-msg">친구들 판이 곧 여기에 보여요.</p>`}</div>${vis}`;
 }
 async function onVis(e) {
   if (e.target.id !== "gbxVis") return;
