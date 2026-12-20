@@ -6166,6 +6166,7 @@ function openWrite(p = null) {
     $("peSch").checked = !!sch;
     const t = sch ? new Date(p.created_at) : (() => { const d = new Date(Date.now() + 864e5); d.setHours(7, 0, 0, 0); return d; })();
     $("peSchAt").value = new Date(t.getTime() - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+    $("peSchAt").min = ""; $("peSchAt").max = "";
     peSchPaint();
   }
   if (p?.photos?.length) sync.photoUrls(p.photos).then((urls) => { const m = new Map(p.photos.map((pa, i) => [pa, urls[i]])); items.forEach((x) => { if (x.path) x.url = m.get(x.path) || ""; }); pRich.refresh(); });
@@ -6187,7 +6188,9 @@ function openWrite(p = null) {
       // v514: 대문글은 예약 가능 (앞날 차례 · 새 글이나 아직 안 올라간 예약 글) — 기본은 그 전날 밤 9시
       const gSch = wTeam.kind === "gate" && wTeam.day > localDay() && (!p || Date.parse(p.created_at) > Date.now());
       wSchOk = gSch;
-      if (gSch && !p) { const z = new Date(wTeam.day + "T21:00:00"); z.setDate(z.getDate() - 1); const t0 = z.getTime() < Date.now() + 3e5 ? new Date(Date.now() + 3e5) : z;
+      // v545: 대문글 예약은 그 차례 날 안에서만 (대장님) — 기본은 그날 0시
+      if (gSch) { $("peSchAt").min = wTeam.day + "T00:00"; $("peSchAt").max = wTeam.day + "T23:59"; }
+      if (gSch && !p) { const z = new Date(wTeam.day + "T00:00:00"); const t0 = z.getTime() < Date.now() + 3e5 ? new Date(Date.now() + 3e5) : z;
         $("peSch").checked = false; $("peSchAt").value = new Date(t0.getTime() - t0.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); }
       peSchPaint();
       if (!p) { const nm = sync.cornerInfo(wTeam.k)?.name || "팀방", x = `${nm} ${wTeam.kind === "notice" ? "공지" : `${tmMd(wTeam.day)} ${wTeam.kind === "gate" ? "대문글" : "진행글"}`}`;
@@ -6359,7 +6362,8 @@ $("peSave").addEventListener("click", async () => {
     if (wTeam) topic = { ...(topic || {}), corner: wTeam.k, team: wTeam.kind, day: wTeam.day, ...(wTeam.kind === "notice" ? { pin: wTeam.pin ?? true, pinAt: wTeam.pinAt ?? Date.now() } : {}) }; // v423: 팀방 대문글·진행글 · v455: 공지(고정)
     let publish; // v360: 예약 — 켜면 그 시각, 예약 글에서 끄면 지금 올리기
     if (!$("peSchRow").hidden) {
-      if ($("peSch").checked) { const t = new Date($("peSchAt").value); if (isNaN(t) || t.getTime() < Date.now() + 120000) { throw Object.assign(new Error("예약 시간은 지금보다 2분 뒤 이후로 골라 주세요"), { sch: 1 }); } publish = t.toISOString(); }
+      if ($("peSch").checked) { const t = new Date($("peSchAt").value); if (isNaN(t) || t.getTime() < Date.now() + 120000) { throw Object.assign(new Error("예약 시간은 지금보다 2분 뒤 이후로 골라 주세요"), { sch: 1 }); }
+        if (wTeam?.kind === "gate" && wTeam.day && localDay(t) !== wTeam.day) { throw Object.assign(new Error(`대문글은 차례인 날(${tmMd(wTeam.day)}) 안에서만 예약할 수 있어요`), { sch: 1 }); } publish = t.toISOString(); }
       else if (writing) publish = null;
     }
     const id = await sync.savePost({ id: writing?.id, board: bd, title, body, photos: paths, topic, publish });
@@ -10516,7 +10520,7 @@ const CA_MODE = { link: "신청 링크로", checkin: "날짜별 인증", special
 const CA_ST = { wait: "기다리는 중", open: "열렸어요 🎉", hold: "보류", no: "이번엔 어려워요" };
 let caMode = "checkin";
 let caGate = "rot"; // v514: 대문글 — rot 돌아가며 · head 팀장 혼자
-const CA_GDESC = { rot: "팀장부터 들어온 순서대로 하루씩 대문글을 열어요.", head: "팀장이 날마다 대문글을 열어요. 팀원은 진행글만 써요." };
+const CA_GDESC = { rot: "팀장이 먼저, 그다음 늦게 들어온 분부터 하루씩 대문글을 열어요.", head: "팀장이 날마다 대문글을 열어요. 팀원은 진행글만 써요." };
 const CA_MAX_DAYS = 31; // v416: 코너 기간 최대 한 달
 // v420: 참가할 학년 — 팀장이 마음대로 켜고 끄기 (고른 학년 아이만 참가)
 const CA_GR = [["유아", ["5세", "6세", "7세"]], ["초등", ["초1", "초2", "초3", "초4", "초5", "초6"]], ["중등", ["중1", "중2", "중3"]], ["고등", ["고1", "고2", "고3"]]];

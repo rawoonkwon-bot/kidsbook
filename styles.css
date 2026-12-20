@@ -5837,3 +5837,14 @@ dialog > .dlg-x:hover { background: rgba(30,36,32,.14); }
   #hjPage .page-in { max-width: 980px; }
   #hjPage .hj-types { grid-template-columns: repeat(4, 1fr); }
 }
+
+/* v545: 책 소개 한줄평 — 날짜를 하트 바로 옆 오른쪽 끝으로 (하트도 margin-left:auto라 날짜가 가운데 떠 있었음) */
+.sr-who .bp-day + .nh { margin-left: 2px; }
+@media (min-width: 900px) {
+  /* v545: 컴퓨터에서 그날 기록 창을 화면 가운데에 (아래에 붙어 보이던 것) */
+  dialog#dayDialog.bottom, dialog#viewDialog.bottom { margin: auto; border-radius: 24px; max-height: 88vh; padding-bottom: 0; }
+  /* v545: 소식 탭 — 「이번 주 · 이번 달」 상자를 오른쪽 「친구들 책장 구경」 높이에 맞춤 */
+  .tab[data-tab="stats"]:has(> #wkWrap:not([hidden])) > #wkWrap { align-self: stretch; display: flex; flex-direction: column; }
+  .tab[data-tab="stats"]:has(> #wkWrap:not([hidden])) > #wkWrap > .wk-body { flex: 1; }
+  .tab[data-tab="stats"]:has(> #wkWrap:not([hidden])) > #browseWrap #momMain .sec-card:last-child { margin-bottom: 0; }
+}
