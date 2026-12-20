@@ -2090,7 +2090,10 @@ $("rFindList").addEventListener("click", (e) => {
     toast("표지를 채웠어요 · 쪽수 찾는 중…", 2000); el.placeholder = "쪽수 찾는 중…";
     fetch(`/api/book?isbn=${isb}`).then((r) => (r.ok ? r.json() : null)).then((x) => {
       if (rec !== mine) return;
-      const pg = Number(x?.pages) || 0;
+      return Number(x?.pages) || sync.sharedBook(isb).then((sb) => Number(sb?.pages) || 0).catch(() => 0); // v555: 바코드처럼 회원이 적어 둔 쪽수도
+    }).then((pg0) => {
+      if (rec !== mine) return;
+      const pg = Number(pg0) || 0;
       if (pg && !el.value) { el.value = pg; syncDone(); if ($("rDone").checked) $("rTo").value = pg; toast(`쪽수(${pg}쪽)도 채웠어요`); }
       else if (!pg && !el.value) toast("이 책은 쪽수를 찾지 못했어요. 직접 적어 주세요", 3000);
     }).catch(() => {}).finally(() => { el.placeholder = ph; });
@@ -2959,7 +2962,7 @@ $("viewDialog").addEventListener("close", () => {
     returnDay = null; entryBook = r.id;
     $("eWhat").value = r.title;
   }
-  else if (v === "delete" && confirm(`'${r.title}' 기록을 모두 지울까요?${journal.some((j) => j.book === r.id) ? "\n포트폴리오에 적힌 이 책의 읽은 시간도 함께 지워져요." : ""}`)) {
+  else if (v === "delete" && confirm(`'${r.title}' 기록을 모두 지울까요?${(r.sessions || []).length > 1 ? `\n읽은 날 ${new Set(r.sessions.map((s) => s.day)).size}일(${[...new Set(r.sessions.map((s) => s.day))].slice(-3).map(shortDay).join(", ")}) 기록이 모두 지워져요.\n하루만 지우려면 취소하고 날짜를 눌러 주세요.` : ""}${journal.some((j) => j.book === r.id) ? "\n포트폴리오에 적힌 이 책의 읽은 시간도 함께 지워져요." : ""}`)) {
     records = records.filter((x) => x.id !== r.id);
     const jn = journal.length; journal = journal.filter((j) => j.book !== r.id); if (journal.length !== jn) saveJournal(); // v513: 그날 읽은 시간도 같이 (한 번 더 안 지워도 되게)
     saveRecords(); render();
@@ -12482,6 +12485,7 @@ document.body.insertAdjacentHTML("beforeend", `<dialog id="vsEdit" class="vs-edi
   <h3 id="vsEditT"></h3>
   <label class="field"><span>오늘의 메모 (선택)</span><textarea id="vsMemoIn" class="rm-ta" maxlength="300" rows="3" placeholder="그날 읽으며 든 생각, 아이가 한 말을 짧게"></textarea></label>
   <div class="rm-ph" id="vsPh"></div><input type="file" id="vsIn" accept="image/*" multiple hidden>
+  <div class="vs-day" id="vsDayRow"><span>읽은 날</span><input type="date" id="vsDayIn"><button type="button" class="vs-del" id="vsDel">이 날 지우기</button></div>
   <div class="vs-btns"><button type="button" class="btn ghost" id="vsCancel">취소</button><button type="button" class="btn dark" id="vsSave">저장</button></div>
 </form></dialog>`);
 function phPick(items, root, addId) { // 사진 칸 그리기 (예전 사진은 주소를 받아 와서)
@@ -12497,6 +12501,7 @@ function vsOpen(r, si, newDay) {
   VS = { r, s, items: (s.photos || []).map((path) => ({ path, url: "" })), add: !!newDay };
   $("vsEditT").textContent = newDay ? `${prettyDay(s.day)} · 메모·사진` : `${prettyDay(s.day)} · ${sessionText(s)}`;
   $("vsMemoIn").value = s.memo || "";
+  $("vsDayRow").hidden = !!newDay; $("vsDayIn").value = s.day || ""; $("vsDayIn").max = localDay(); // v555: 그날만 지우기 · 날짜 바꾸기
   const paint = () => phPick(VS.items, $("vsPh"), "vsAdd"); paint(); phUrls(VS.items, paint);
   $("vsEdit").showModal();
 }
@@ -12524,12 +12529,47 @@ $("vsSave").addEventListener("click", async () => {
     fresh.forEach((p) => URL.revokeObjectURL(p.url));
   }
   if (paths.length) s.photos = paths; else delete s.photos;
+  const nd = $("vsDayIn").value;
+  if (!VS.add && /^\d{4}-\d{2}-\d{2}$/.test(nd) && nd !== s.day && nd <= localDay()) vsMoveDay(r, s, nd); // v555
   if (VS.add) { if (!s.memo && !s.photos) { $("vsSave").disabled = false; $("vsEdit").close(); return; } (r.sessions ||= []).push(s); VS.add = false; } // v522: 새 날짜 메모는 저장할 때 기록에 더해요
   if (gone.length) sync.deletePhotos(gone);
   if (!r.cover && paths.length && fresh[0]) { try { r.cover = await tinyCover(fresh[0].file); } catch {} }
   saveRecords(); render(); $("vsSave").disabled = false; $("vsEdit").close();
   if ($("viewPage")?.open || document.querySelector("dialog[open] #vSessions")) fillView(r);
   toast("메모를 저장했어요");
+});
+// v555: 책 기록 하루치만 고치기 — 날짜 옮기기 / 그날만 지우기 (그 회차를 다 읽은 날 · 포트폴리오에 적힌 그날 읽은 시간도 같이)
+function vsDoneSync(r) {
+  const f = (r.finishes || []).slice().sort((a, b) => (a.at || 0) - (b.at || 0));
+  const last = f[f.length - 1];
+  r.done = f.some((x) => (x.round || 1) === roundOf(r));
+  if (last) { r.doneDay = last.day; r.doneAt = last.at; } else { delete r.doneDay; delete r.doneAt; }
+}
+function vsMoveDay(r, s, nd) {
+  const od = s.day, rd = s.round || 1;
+  const alone = !r.sessions.some((x) => x !== s && x.day === od); // 같은 날 다른 기록이 없을 때만 그날 시간도 옮김
+  s.day = nd;
+  for (const f of r.finishes || []) if ((f.round || 1) === rd && f.day === od) f.day = nd;
+  if (alone) { let n = 0; for (const j of journal) if (j.book === r.id && j.day === od) { j.day = nd; n++; } if (n) saveJournal(); }
+  r.sessions.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  vsDoneSync(r);
+}
+$("vsDel").addEventListener("click", () => {
+  const { r, s } = VS || {}; if (!r || !s || VS.add) return;
+  if (r.sessions.length <= 1) { toast("읽은 날이 하루뿐이에요. 책 기록 아래 「지우기」로 지워 주세요", 3200); return; }
+  if (!confirm(`${prettyDay(s.day)} 기록만 지울까요?\n다른 날 기록은 그대로 남아요.`)) return;
+  const od = s.day, rd = s.round || 1;
+  r.sessions = r.sessions.filter((x) => x !== s);
+  if (!r.sessions.some((x) => (x.round || 1) === rd)) {
+    r.finishes = (r.finishes || []).filter((f) => (f.round || 1) !== rd);
+    if (rd === roundOf(r) && r.round > 1) r.round -= 1;
+  }
+  if (s.photos?.length) sync.deletePhotos(s.photos);
+  if (!r.sessions.some((x) => x.day === od)) { const jn = journal.length; journal = journal.filter((j) => !(j.book === r.id && j.day === od)); if (journal.length !== jn) saveJournal(); }
+  vsDoneSync(r);
+  saveRecords(); render(); $("vsEdit").close();
+  if ($("viewPage")?.open || document.querySelector("dialog[open] #vSessions")) fillView(r);
+  toast(`${prettyDay(od)} 기록을 지웠어요`);
 });
 // 흘려듣기 · 수학 등 (일기가 아닌 칸): 한 줄 메모 아래 사진
 var EJ = [];
