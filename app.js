@@ -7606,9 +7606,9 @@ async function loadGuest(st) {
   try { st.gbLikes = await sync.guestLikes(st.uid); } catch { st.gbLikes = st.gbLikes || {}; } // v296: 방명록 하트
   return st.gb;
 }
-function gbPreview(st, n = st.me ? 2 : 10) {
-  const top = (st.gb || []).filter((g) => !g.parent_id);
-  const head = `<div class="pop-head"><h3 class="sec-title">방명록 ${st.gb ? `<small class="muted">${top.length}</small>` : ""}</h3><button type="button" class="link-btn" data-act="guest">${st.me ? "전체보기 ›" : `${ico("pencil")} 남기기`}</button></div>`;
+function gbPreview(st, n = st.me || st.full ? 2 : 10) { // v556: 남의 집 「블로그 자세히 보기」도 우리 블로그처럼 2개 + 전체보기
+  const top = (st.gb || []).filter((g) => !g.parent_id), mine = st.me || st.full;
+  const head = `<div class="pop-head"><h3 class="sec-title">방명록 ${st.gb ? `<small class="muted">${top.length}</small>` : ""}</h3><button type="button" class="link-btn" data-act="guest">${mine ? (st.me || top.length ? "전체보기 ›" : `${ico("pencil")} 남기기`) : `${ico("pencil")} 남기기`}</button></div>`;
   if (!st.gb) return head + `<p class="muted bl-msg sm">불러오는 중…</p>`;
   if (!top.length) return head + `<p class="muted bl-msg sm">${st.me ? "아직 방명록이 없어요. 이웃이 인사를 남기면 여기에 보여요." : "첫 인사를 남겨 보세요 😊"}</p>`;
   return head + `<ul class="gb-mini">${top.slice(0, n).map((g) => `<li><button type="button" data-act="guest">${avatar(g.nick, g.face, "av sm")}<span><b>${esc(g.nick)}</b>${g.secret ? `<i class="lk">${ico("lock")}</i>` : ""}<em>${esc(g.body.length > 50 ? g.body.slice(0, 50) + "…" : g.body)}</em></span></button></li>`).join("")}</ul>`;
