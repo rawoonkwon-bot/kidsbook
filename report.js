@@ -12,7 +12,25 @@ const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
 // recs: 이 아이 기록 전부 · shelfOf(r) → ko/en/focus · arOf(r) → AR 숫자 또는 null · today 'YYYY-MM-DD'
 // v497: year — 없으면 최근 12달, "2025"처럼 주면 그해 1~12월만 세요
 // v499: year "all" = 지금까지 전부 (막대·표는 해마다). 최근 12달·그해·전부 — 표·막대·비율 모두 고른 기간만 세요
-function build(recs, shelfOf, kidName, today, arOf, year0) {
+// v574: 같은 책은 한 권 — 잠수네에서 가져온 기록은 한 권을 여러 날 읽으면 날마다 「다 읽음」 줄이 따로 생겨서 (해리포터 52일 → 52권),
+// 책장(한글·영어·집듣)마다 ISBN(없으면 제목)이 같은 기록을 한 권으로 묶어요. 다 읽은 날은 그 기간의 마지막 날 하나만 셈
+const bkKey = (r, sh) => sh + "|" + (String(r.isbn || "").trim() || String(r.title || "").toLowerCase().replace(/^\[[^\]]*\]\s*/, "").replace(/\s+/g, ""));
+function mergeBooks(recs, shelfOf) {
+  const g = new Map(), out = [];
+  for (const r of recs) {
+    const sh = shelfOf(r), k = bkKey(r, sh), m = g.get(k);
+    if (!m) { const c = { ...r, _sh: sh, finishes: [...(r.finishes || [])], sessions: [...(r.sessions || [])] }; g.set(k, c); out.push(c); continue; }
+    m.finishes.push(...(r.finishes || [])); m.sessions.push(...(r.sessions || []));
+    if (r.score === 5) m.score = 5;
+    for (const f of ["ar", "authors", "series", "isbn"]) if (!m[f] && r[f]) m[f] = r[f];
+    (m._more ||= []).push(r);
+  }
+  for (const m of out) m.finishes.sort((a, b) => String(a.day || "").localeCompare(String(b.day || "")));
+  return out;
+}
+function build(recs0, shelfOf0, kidName, today, arOf0, year0) {
+  const recs = mergeBooks(recs0, shelfOf0), shelfOf = (r) => r._sh;
+  const arOf = (r) => arOf0(r) || (r._more || []).reduce((a, x) => a || arOf0(x), null);
   const ALL = year0 === "all", year = ALL ? "" : year0;
   const ym = year ? (today.startsWith(year) ? today.slice(0, 7) : `${year}-12`) : today.slice(0, 7), yr = year || today.slice(0, 4);
   const yAll = [...new Set(recs.flatMap((r) => (r.finishes || []).map((f) => f.day?.slice(0, 4)).filter(Boolean)))].sort();
@@ -25,7 +43,7 @@ function build(recs, shelfOf, kidName, today, arOf, year0) {
   const cnt = { ko: 0, en: 0, focus: 0 }, au = new Map(), se = new Map();
   let mBooks = 0, yBooks = 0, mMin = 0, yMin = 0, all = 0; const mDays = new Set(), yDays = new Set(), stars = [], band = BANDS.map(() => 0), unk = []; let enAll = 0;
   for (const r of recs) {
-    const sh = shelfOf(r), fin = (r.finishes || []).filter((f) => f.day && inP(f.day));
+    const sh = shelfOf(r), fin0 = (r.finishes || []).filter((f) => f.day && inP(f.day)), fin = fin0.length ? [fin0[fin0.length - 1]] : []; /* v574: 한 권은 그 기간 마지막 다 읽은 날 한 번 */
     if (!fin.length && !(r.sessions || []).some((x) => x.day && inP(x.day))) continue;
     if (fin.length) { cnt[sh] = (cnt[sh] || 0) + 1; all++; }
     for (const f of fin) {
@@ -62,7 +80,7 @@ function build(recs, shelfOf, kidName, today, arOf, year0) {
     const bmax = Math.max(1, ...band); // v497: 막대는 AR 아는 책끼리 견줘요 (모름이 많아도 막대가 안 작아지게)
     // 달마다 AR 단계별 권수 표 (잠수네식) — 그달 가장 많이 읽은 단계에 표시
     const mRows = months.filter((k) => arM.get(k).some(Boolean)), cols = AH.map((_, i) => i).filter((i) => mRows.some((k) => arM.get(k)[i]));
-    const arTbl = mRows.length ? `<div class="rp-arm"><table><thead><tr><th class="c0">AR</th>${cols.map((i) => `<th>${AH[i]}</th>`).join("")}</tr></thead><tbody>${mRows.map((k) => { const v = arM.get(k), top = Math.max(...v); return `<tr${k === (ALL ? today.slice(0, 4) : ym) ? ' class="now"' : ""}><td>${ALL ? `${k}년` : `${k.slice(2, 4)}.${+k.slice(5)}월`}</td>${cols.map((i) => `<td${v[i] === top ? ' class="mx"' : ""}>${v[i] || ""}</td>`).join("")}</tr>`; }).join("")}</tbody></table><p>숫자는 ${ALL ? "그해" : "그달"} 다 읽은 영어책 권수예요 (집중듣기는 빼요). 칸 위 숫자는 AR 점대(3 = AR 3.0~3.9)이고, 초록 칸이 ${ALL ? "그해" : "그달"} 가장 많이 읽은 단계예요. 다시 읽은 책도 세요. AR이 없고 렉사일만 있는 책은 렉사일을 AR로 대략 바꿔서 넣었어요.</p></div>` : "";
+    const arTbl = mRows.length ? `<div class="rp-arm"><table><thead><tr><th class="c0">AR</th>${cols.map((i) => `<th>${AH[i]}</th>`).join("")}</tr></thead><tbody>${mRows.map((k) => { const v = arM.get(k), top = Math.max(...v); return `<tr${k === (ALL ? today.slice(0, 4) : ym) ? ' class="now"' : ""}><td>${ALL ? `${k}년` : `${k.slice(2, 4)}.${+k.slice(5)}월`}</td>${cols.map((i) => `<td${v[i] === top ? ' class="mx"' : ""}>${v[i] || ""}</td>`).join("")}</tr>`; }).join("")}</tbody></table><p>숫자는 ${ALL ? "그해" : "그달"} 다 읽은 영어책 권수예요 (집중듣기는 빼요). 칸 위 숫자는 AR 점대(3 = AR 3.0~3.9)이고, 초록 칸이 ${ALL ? "그해" : "그달"} 가장 많이 읽은 단계예요. 같은 책은 여러 날 읽어도 마지막 다 읽은 달에 한 권으로 세요. AR이 없고 렉사일만 있는 책은 렉사일을 AR로 대략 바꿔서 넣었어요.</p></div>` : "";
     const rows = band.map((n, i) => (n ? `<div class="rp-lv"><span>${BANDS[i]}</span><i><em style="width:${(n / bmax) * 100}%;background:${BC[i]}"></em></i><b>${n.toLocaleString()}권</b></div>` : "")).join("");
     arHtml = `<h4 class="rp-h rp-arh">영어책 AR 단계 <small>${ALL ? "지금까지" : year ? `${year}년` : "최근 12달"} 다 읽은 영어책 ${enAll.toLocaleString()}권</small>%%YD%%</h4>
   ${arTbl}
