@@ -43,7 +43,15 @@ export function richHtml(body, photos = [], rowCls = "ph-row", textCls = "rt-p",
   const lines = String(body || "").split("\n");
   const out = []; let text = [], pics = [], ws = [], i = 0, j = 0, q = 0;
   const wOf = (k) => { const w = Number(Array.isArray(widths) ? widths[k] : 0); return w >= 20 && w < 100 ? Math.round(w) : 0; }; // v495: 사진 크기 (%)
-  const flushText = () => { const t = text.join("\n").trim(); if (stripTok(t).trim()) { out.push(`<p class="${textCls}">${linkHtml(tokHtml(esc(t)))}</p>`); out.push(...ytCards(t)); } text = []; };
+  // v573: 고치기 화면에서 사진·책 앞뒤에 둔 빈 줄을 올라간 글에서도 그대로 띄움 (전에는 trim으로 붙어 버림)
+  const gap = (n) => (n > 1 ? `<div class="rt-gap" style="height:${(Math.min(n, 9) - 1) * 1.6}em" aria-hidden="true"></div>` : ""); /* 빈 줄 하나는 원래 간격, 둘부터 한 줄씩 더 */
+  const flushText = (end = false) => {
+    let a = 0, z = text.length; while (a < z && !text[a].trim()) a++; while (z > a && !text[z - 1].trim()) z--;
+    const t = text.slice(a, z).join("\n"), before = out.length ? a : 0, after = end ? 0 : text.length - z;
+    if (stripTok(t).trim()) { out.push(gap(before), `<p class="${textCls}">${linkHtml(tokHtml(esc(t)))}</p>`); out.push(...ytCards(t)); out.push(gap(after)); }
+    else if (out.length && !end) out.push(gap(text.length)); /* 사진과 사진 사이 빈 줄만 있을 때 */
+    text = [];
+  };
   const flushPics = () => { if (pics.length) out.push(`<div class="${rowCls}" data-paths="${esc(pics.join("|"))}"${ws.some(Boolean) ? ` data-w="${ws.join("|")}"` : ""}></div>`); pics = []; ws = []; };
   for (const l of lines) {
     if (l.trim() === MARK) { flushText(); if (i < photos.length) { ws.push(wOf(i)); pics.push(photos[i++]); } }
@@ -51,7 +59,7 @@ export function richHtml(body, photos = [], rowCls = "ph-row", textCls = "rt-p",
     else if (l.trim() === FMARK) { flushText(); flushPics(); if (q < folios.length) out.push(folioHtml(folios[q], q)); q++; }
     else { flushPics(); text.push(l); }
   }
-  flushText(); flushPics();
+  flushText(true); flushPics();
   if (i < photos.length) out.push(`<div class="${rowCls}" data-paths="${esc(photos.slice(i).join("|"))}"></div>`);
   return out.join("");
 }
