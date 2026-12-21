@@ -601,6 +601,15 @@ export async function bookEst(kind, keys) { // kind "ko" → "초중" 같은 글
 }
 // v521: 영어 시리즈(ORT 단계 등) 같은 책들의 AR 범위 — en_series_ar (매일 새로 맞춤)
 const esMem = new Map();
+// v576: 책 분류(도서관 분류를 쉬운 말로 묶은 장르) — [[isbn, 제목열쇠], …] 순서대로 장르(없으면 null)
+export async function bookGenres(pairs) {
+  if (!pairs?.length) return [];
+  try {
+    const c = await client(), { data, error } = await withTimeout(c.rpc("book_genre_get", { p: pairs.slice(0, 200) }), 8000);
+    if (error) return null;
+    return Array.isArray(data) ? data : null;
+  } catch { return null; }
+}
 export async function enSeriesAr(keys) {
   keys = [...new Set((keys || []).filter((k) => k && k.length >= 4))]; if (!keys.length) return null;
   const mk = keys.join("|"); if (esMem.has(mk)) return esMem.get(mk);

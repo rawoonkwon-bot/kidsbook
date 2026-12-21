@@ -2927,6 +2927,9 @@ div.hr-cv { display: flex; align-items: center; justify-content: center; padding
 .tb-old summary { font-size: 13px; font-weight: 700; color: var(--muted); cursor: pointer; padding: 6px 2px; }
 .tb-old[open] summary { margin-bottom: 8px; }
 .cb-rd { font-style: normal; color: #2F7A45; font-weight: 800; }
+.bi-gen { display: inline-block; background: #E7F0E5; color: #2F5D3A; border-radius: 999px; padding: 1px 10px; font-weight: 700; font-size: .92em; } /* v576: 책 분류 */
+.gn-t { display: inline-block; background: #E7F0E5; color: #2F5D3A; border-radius: 6px; padding: 0 6px; font-style: normal; font-weight: 700; font-size: 11px; line-height: 17px; margin-left: 6px; vertical-align: 1px; }
+.gn-t:empty { display: none; }
 .bi-lvest { font-weight: 700; } /* v444: 한글 수준 추정 */
 .bi-find, .bi-put { display: inline-block; border: 1px solid #B3C5E6; border-radius: 999px; padding: 2px 10px; background: #DFE8F7; color: #1F3A6E; font: inherit; font-size: 12.5px; font-weight: 700; text-decoration: none; cursor: pointer; }
 .bi-put { background: transparent; border-color: rgba(0, 0, 0, .15); color: var(--ink); }

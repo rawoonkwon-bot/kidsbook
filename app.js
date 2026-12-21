@@ -99,6 +99,32 @@ function arInline(e, p, repaint) {
   if (t.closest("[data-arcancel]")) { repaint(); return true; }
   return false;
 }
+// v576: 책 분류(그림책·동화·소설·과학…) — 국립중앙도서관 부가기호·KDC, 영어책은 Open Library 주제를 묶은 것(DB book_meta.genre). 여러 책을 모아서 한 번에 물어봐요
+const GEN = new Map(), genCb = new Map(), genQ = new Set(); let genT = 0;
+const genKey = (isbn, title) => `${/^\d{10,13}$/.test(String(isbn || "")) ? isbn : ""}|${nT(title)}`;
+function genreOf(isbn, title, again) {
+  const k = genKey(isbn, title); if (k === "|") return null;
+  const g = GEN.get(k); if (g !== undefined) return g;
+  if (again) { if (!genCb.has(k)) genCb.set(k, []); genCb.get(k).push(again); }
+  if (!GEN.has(k)) { genQ.add(k); clearTimeout(genT); genT = setTimeout(genAsk, 40); }
+  return null;
+}
+function genAsk() {
+  const ks = [...genQ].slice(0, 200); if (!ks.length) return;
+  ks.forEach((k) => { genQ.delete(k); GEN.set(k, undefined); });
+  sync.bookGenres(ks.map((k) => k.split("|"))).then((v) => {
+    if (!v) { ks.forEach((k) => GEN.delete(k)); return; }
+    const fs = new Set();
+    ks.forEach((k, i) => { GEN.set(k, v[i] || ""); (genCb.get(k) || []).forEach((f) => fs.add(f)); genCb.delete(k); });
+    fs.forEach((f) => { try { f(); } catch { /* 창이 닫힘 */ } });
+  });
+  if (genQ.size) genT = setTimeout(genAsk, 40);
+}
+function paintGenTags(root) {
+  const els = root?.querySelectorAll("[data-gk]:not([data-gd])"); if (!els?.length) return;
+  const again = () => paintGenTags(root);
+  els.forEach((el) => { const [i, ...t] = el.dataset.gk.split("|"); const g = genreOf(i, t.join("|"), again); if (g === null) return; el.dataset.gd = "1"; if (g) el.textContent = g; else el.remove(); });
+}
 // 항목 줄 HTML: 책 정보 창과 상세보기가 같이 써요. ar = { show, has, val, nu, find, put }
 function infoRowsHtml(x, ar, extra = []) {
   const { title, authors, isbn, publisher } = x, en = !isKoTitle(title), rows = [];
@@ -111,6 +137,7 @@ function infoRowsHtml(x, ar, extra = []) {
   const lx = en ? lvLine(title, authors) : "";
   if (!(en && ar.has) && (lv || lx)) rows.push(["수준", [lv, lx].filter(Boolean).map(esc).join(" · ")]); // 영어책은 AR이 있으면 수준 줄은 빼요
   else if (!en && !lv) { const k = koEst(title, ar.again, x.series); if (k) rows.push(["수준", `<b class="bi-lvest">${esc(k)}</b><small class="bi-ref">추정</small>`]); } // v444: 한글책 수준 추정(잠수네 JK 단계)
+  { const g = genreOf(isbn, title, ar.again); if (g) rows.push(["분류", `<span class="bi-gen">${esc(g)}</span><small class="bi-ref">도서관 분류</small>`]); } // v576
   const bf = en ? bftLine(title, authors).split(" · ") : [];
   if (bf[0]) rows.push(["분야", esc(bf[0])]);
   if (bf[1]) rows.push(["연령", esc(bf[1])]);
@@ -866,8 +893,9 @@ function paintShelfPage() {
   [...$("spView").children].forEach((b) => { b.classList.toggle("on", b.dataset.v === v); b.setAttribute("aria-pressed", String(b.dataset.v === v)); });
   $("spList").className = v === "l" ? "sp-list" : "shelf sp-grid";
   $("spList").innerHTML = v === "l"
-    ? part.map((r) => `<li data-id="${r.id}" tabindex="0" role="button">${isImp(r) ? "" : imgOr(r.cover, r.title, "sp-cv", r.isbn, r.authors)}<span class="sp-t"><b>${esc(spTitle(r))}</b><small>${esc(spStatus(r))}</small></span>${r.score ? `<span class="sp-st" aria-label="별점 ${r.score}점">${"★".repeat(r.score)}</span>` : ""}</li>`).join("")
+    ? part.map((r) => `<li data-id="${r.id}" tabindex="0" role="button">${isImp(r) ? "" : imgOr(r.cover, r.title, "sp-cv", r.isbn, r.authors)}<span class="sp-t"><b>${esc(spTitle(r))}<i class="gn-t" data-gk="${esc(genKey(r.isbn, r.title))}"></i></b><small>${esc(spStatus(r))}</small></span>${r.score ? `<span class="sp-st" aria-label="별점 ${r.score}점">${"★".repeat(r.score)}</span>` : ""}</li>`).join("")
     : part.map(cardHtml).join("");
+  if (v === "l") paintGenTags($("spList")); // v576: 목록 보기 제목 옆 작은 분류
   // 페이지 번호: 처음 · 지금 앞뒤 · 끝 (사이는 …)
   const show = [...new Set([1, spPageNo - 1, spPageNo, spPageNo + 1, pages])].filter((x) => x >= 1 && x <= pages).sort((a, b) => a - b);
   let h = "", last = 0;
