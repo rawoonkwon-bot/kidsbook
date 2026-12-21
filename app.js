@@ -6674,7 +6674,7 @@ const NT_LOAD = {
 };
 const ntRow = {
   pop: (p, i, isNew) => `<li><button type="button" data-id="${p.id}"><span class="pl-n">${i + 1}</span>${p.topic?.corner ? `<i class="pl-tg team">${esc(cnTag(p))}</i>` : `<i class="pl-tg ${esc(p.board || "")}">${esc(BOARDS[p.board] || "글")}</i>`}<span class="pl-t">${esc(p.title)}</span><small>${isNew ? `${ago(p.created_at)} · ` : ""}${ico("message")}${p.nComments || 0}</small></button></li>`,
-  hb: (b, i, isNew) => `<li><button type="button" data-id="${b.id}"><span class="pl-n">${i + 1}</span><span class="hb-tx"><span class="pl-t">${esc(b.title)}</span><small>${esc(b.nick)}${isNew ? ` · ${ago(b.created_at)}` : ""}${b.nLikes ? ` · ♥${b.nLikes}` : ""}${isNew ? "" : ` · 조회 ${b.views || 0}`}</small></span>${isNew && b.more ? `<i class="hb-more" role="button" tabindex="0" data-mu="${esc(b.user_id)}" aria-label="${esc(b.nick)}님 글 ${b.more}개 더 · 블로그로">+${b.more}개</i>` : ""}${b.photos?.length || b.topic?.title ? blogThumb(b, "hb-th") : ""}</button></li>`,
+  hb: (b, i, isNew) => `<li><button type="button" data-id="${b.id}"><span class="pl-n">${i + 1}</span><span class="hb-tx"><span class="pl-t">${esc(b.title)}</span><small>${esc(b.nick)}${isNew ? ` · ${ago(b.created_at)}` : ""}${b.nLikes ? ` · ♥${b.nLikes}` : ""}${isNew ? "" : ` · 조회 ${b.views || 0}`}</small></span>${b.photos?.length || b.topic?.title ? blogThumb(b, "hb-th") : ""}</button></li>`,
 };
 async function paintNt(k) {
   const t = ntTab[k], wrap = $(k === "pop" ? "popWrap" : "hbWrap"), row = $(k === "pop" ? "popRow" : "hbRow");
