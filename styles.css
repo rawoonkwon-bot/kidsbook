@@ -5889,7 +5889,7 @@ dialog.cl-dlg .page-in { max-width: 560px; padding-top: 6px; }
 .cl-n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #E0453A; color: #fff; font-size: 11px; font-style: normal; font-weight: 800; }
 .bc-list li.bc-sub { padding-left: 18px; }
 .bc-list li .bc-l { color: var(--muted); font-style: normal; margin-right: 2px; }
-.bc-list .bc-in { font-size: 15px; font-weight: 800; }
+.bc-list .bc-in { width: auto; min-width: 54px; padding: 0 10px; font-size: 13px; font-weight: 700; white-space: nowrap; } /* v561 */
 
 /* v547: 남의 집 블로그 탭(짧게) · 자세히 보기 */
 .bl-sum-h { margin-top: 2px; }
@@ -5957,3 +5957,39 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .cmt-shut { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: #f1ede2; color: #5b5a4c; font-size: 14px; }
 .cmt-shut[hidden], .comment-new[hidden], .cne-dates[hidden], #cnPast[hidden] { display: none; }
 .cne-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .cne-dates .cne-help { grid-column: 1 / -1; margin: 0; }
+/* v561: 카테고리 설정 — 한 줄 「이름 (글 수) ⋮」 · 아래에서 올라오는 메뉴 */
+.bc-tops { display: inline-flex; align-items: center; gap: 8px; }
+.bc-plus { width: 42px; height: 42px; border-radius: 50%; border: 0; background: var(--card); box-shadow: var(--raise-s); font-size: 24px; line-height: 1; color: var(--forest); cursor: pointer; }
+.bc-plus[hidden] { display: none; }
+.bc-list2 { gap: 0; background: var(--card); border-radius: 16px; overflow: hidden; box-shadow: var(--raise-s); padding: 0; }
+.bc-list2 li.bc-row { display: flex; align-items: center; gap: 8px; padding: 0 6px 0 16px; min-height: 52px; border-bottom: 1px solid #ece6d6; background: none; box-shadow: none; border-radius: 0; margin: 0; }
+.bc-list2 li.bc-row:last-child { border-bottom: 0; }
+.bc-list2 li.bc-sub { padding-left: 32px; }
+.bc-nm { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bc-nm small { font-weight: 400; color: #a39c8c; font-size: 14px; }
+.bc-fix .bc-nm { color: #6f6a5d; }
+.bc-dots { width: 44px; height: 44px; border: 0; background: none; font-size: 22px; font-weight: 900; color: #8a8478; cursor: pointer; border-radius: 50%; }
+.bc-dots:hover { background: #f1ede2; }
+.bc-lock { width: 44px; text-align: center; font-size: 15px; opacity: .6; }
+.bc-sheet { padding: 0; }
+.bc-sh { display: flex; flex-direction: column; padding: 16px 18px 18px; gap: 2px; }
+.bc-sh-t { margin: 0 0 8px; font-weight: 800; font-size: 17px; }
+.bc-mi { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 4px; border: 0; border-top: 1px solid #ece6d6; background: none; font: inherit; font-size: 16px; text-align: left; color: var(--ink); cursor: pointer; }
+.bc-mi.del { color: #b3261e; }
+.bc-mic { width: 22px; display: inline-grid; place-items: center; font-style: normal; font-size: 18px; color: #6f6a5d; }
+.bc-mi.del .bc-mic { color: #b3261e; }
+.bc-sh-x { margin-top: 10px; }
+.bc-in2 { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1.5px solid #d9d2bf; border-radius: 12px; font: inherit; font-size: 16px; background: #fff; }
+.bc-where { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; font-size: 14px; color: #6f6a5d; }
+.bc-where select { padding: 11px 12px; border: 1.5px solid #d9d2bf; border-radius: 12px; font: inherit; font-size: 16px; background: #fff; }
+.bc-sh-b { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.bc-mi:focus:not(:focus-visible) { outline: none; }
+.bc-mi small { color: #a39c8c; font-weight: 400; }
+.bc-all { display: flex; align-items: center; gap: 8px; padding: 6px 2px 10px; font-weight: 700; font-size: 15px; border-bottom: 1px solid #ece6d6; }
+.bc-all small { font-weight: 400; color: #a39c8c; }
+.bc-posts { max-height: 42vh; overflow-y: auto; }
+.bc-post { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px dashed #ece6d6; font-size: 15px; }
+.bc-post span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bc-post small { color: #a39c8c; font-size: 13px; }
+.bc-all input, .bc-post input { width: 20px; height: 20px; accent-color: #1f3b2a; flex: none; }
+#caGateBox[hidden], #caCapL[hidden] { display: none; }

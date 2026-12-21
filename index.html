@@ -1783,13 +1783,15 @@
   <!-- 블로그 카테고리 편집 -->
   <dialog id="bcEdit" class="page">
     <div class="page-in">
-      <div class="page-top"><button type="button" class="x-btn" id="bcClose" aria-label="닫기">✕</button><button type="button" class="pill-btn" id="bcSave">저장</button></div>
-      <h2 class="page-title">카테고리 편집 <small class="muted" id="bcCnt"></small></h2>
-      <p class="muted adm-sub">아이 진행글은 아이를 등록하면 저절로 생기고, 바꾸거나 지울 수 없어요. 나머지는 이름을 눌러 바꾸고, 화살표로 순서를 바꿔요. ↳ 를 누르면 바로 위 카테고리의 하위로 들어가요(↰ 로 다시 빼요). 지운 카테고리의 글은 미분류로 옮겨져요.</p>
-      <ul class="bc-list" id="bcList"></ul>
-      <div class="bc-add" id="bcAddRow"><input id="bcNew" maxlength="20" placeholder="새 카테고리 이름 (예: 그림책)" /><button type="button" class="btn dark" id="bcAdd">추가</button></div>
+      <div class="page-top"><button type="button" class="x-btn" id="bcClose" aria-label="닫기">✕</button><span class="bc-tops"><button type="button" class="bc-plus" id="bcPlus" aria-label="새 카테고리">＋</button><button type="button" class="pill-btn" id="bcSave">저장</button></span></div>
+      <h2 class="page-title">카테고리 설정 <small class="muted" id="bcCnt"></small></h2>
+      <p class="muted adm-sub">⋮를 눌러 이름·순서·하위 카테고리를 바꾸고, 다 고치면 「저장」을 눌러요. 🔒 아이 진행글은 바꿀 수 없어요. 지운 카테고리의 글은 미분류로 옮겨져요.</p>
+      <ul class="bc-list bc-list2" id="bcList"></ul>
     </div>
   </dialog>
+
+  <!-- v561: 카테고리 ⋮ 메뉴 · 새 카테고리 · 이름 바꾸기 -->
+  <dialog id="bcSheet" class="bottom bc-sheet"><div class="bc-sh" id="bcSh"></div></dialog>
 
   <!-- 블로그 글쓰기 -->
   <dialog id="blogEdit" class="page">
@@ -2034,13 +2036,13 @@
       <label>한 줄 소개 (회원들에게 보여요)<input id="caIntro" maxlength="100" placeholder="예: 하루 한 장씩, 엄마들과 같이 읽어요" /></label>
       <label>관리자에게 설명 (어떤 코너인지 · 다른 회원에겐 안 보여요)<textarea id="caExplain" rows="4" maxlength="1000" placeholder="누구와, 무엇을, 어떻게 하고 싶은지 적어 주세요"></textarea></label>
       <div class="cne-2"><label>시작 날짜<input id="caStart" type="date" /></label><label>끝 날짜 (최대 한 달)<input id="caEnd" type="date" /></label></div>
-      <label>인원 (10~30명)<input id="caCap" type="number" inputmode="numeric" min="10" max="30" step="1" value="15" /></label>
+      <label id="caCapL">인원 (10~30명)<input id="caCap" type="number" inputmode="numeric" min="10" max="30" step="1" value="15" /></label>
       <div class="lb-like">진행 방식</div>
       <div class="ca-modes" id="caModes"><button type="button" data-m="link">신청 링크로</button><button type="button" data-m="checkin" class="on">날짜별 인증</button><button type="button" data-m="special">특별한 코너 (관리자와 상의)</button></div>
       <p class="ca-mdesc" id="caMDesc">기존 잠수네 팀방 방식이에요. 날짜마다 글을 올려 인증해요.</p>
-      <div class="lb-like">대문글 쓰는 사람</div>
+      <div id="caGateBox"><div class="lb-like">대문글 쓰는 사람</div>
       <div class="ca-modes" id="caGates"><button type="button" data-g="rot" class="on">돌아가며 (들어온 순서)</button><button type="button" data-g="head">팀장 혼자</button></div>
-      <p class="ca-mdesc" id="caGDesc">팀장부터 들어온 순서대로 하루씩 대문글을 열어요.</p>
+      <p class="ca-mdesc" id="caGDesc">팀장부터 들어온 순서대로 하루씩 대문글을 열어요.</p></div>
       <div class="lb-like">참가할 학년 <button type="button" class="ca-gl" data-ga="all">전체</button><button type="button" class="ca-gl" data-ga="none">모두 끄기</button></div>
       <div class="ca-grades" id="caGrades"></div>
       <p class="ca-mdesc" id="caWho"></p>

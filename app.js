@@ -5891,7 +5891,7 @@ const TETRIS_SVG = `<svg class="ic-tetris" viewBox="0 0 48 48" width="1.15em" he
 const icHtml = (ic) => (ic === "heart" ? HEART_SVG : ic === "tetris" ? TETRIS_SVG : esc(ic || "📌"));
 const icTxt = (ic) => (ic === "heart" ? "♡" : ic === "tetris" ? "🧱" : ic || "📌");
 // v558: 홈 게시판 「팀방·코너」 꼬리표는 짧게 한 줄 — 신문 · 글방 · 몰데 · 팀방
-const cnTag = (p) => { const k = p.topic?.corner || "", nm = sync.cornerInfo(k)?.name || ""; return p.topic?.team ? "👥 팀방" : k === "news" ? "📰 신문" : k === "gb" ? "✏️ 글방" : /몰데|몰입데이/.test(nm) ? `${icTxt(sync.cornerInfo(k)?.icon || "🧱")} 몰데` : `${icTxt(sync.cornerInfo(k)?.icon || "📌")} ${nm.replace(/^\[[^\]]*\]\s*/, "").slice(0, 3)}`; };
+const cnTag = (p) => { const k = p.topic?.corner || "", nm = sync.cornerInfo(k)?.name || ""; return p.topic?.team ? "👥 팀방" : k === "news" ? "📰 신문" : k === "gb" ? "✏️ 글방" : sync.cornerInfo(k)?.icon === "🎉" ? "🎉 몰데" : /몰데|몰입데이/.test(nm) ? `${icTxt(sync.cornerInfo(k)?.icon || "🧱")} 몰데` : `${icTxt(sync.cornerInfo(k)?.icon || "📌")} ${nm.replace(/^\[[^\]]*\]\s*/, "").slice(0, 3)}`; };
 const cnKo = (c) => (c === "gb" ? "✏️ 글방쪽지" : c === "news" ? "📰 신문" : (({ icon, name }) => `${icTxt(icon)} ${name}`)(sync.cornerInfo(c) || { icon: "📌", name: c }));
 const cnLong = (c) => (c === "gb" ? "📮 글방쪽지" : c === "news" ? "📰 신문 읽어주는 엄마" : cnKo(c));
 const cnColor = (c) => (/^#[0-9a-f]{6}$/i.test(sync.cornerInfo(c)?.color || "") ? sync.cornerInfo(c).color : "#7A5A2F");
@@ -7874,64 +7874,110 @@ const bcTop = (c) => catTop(bcDraft, c);
 const bcSort = () => { bcDraft = catOrder(bcDraft); };
 function paintBcEdit() {
   bcSort();
-  $("bcList").innerHTML = bcDraft.map((c, i) => {
-    const sub = !bcTop(c), prevTop = bcDraft.slice(0, i).reverse().find((x) => bcTop(x)), hasKids = bcDraft.some((x) => x.parent === c.id);
-    const canSub = !c.fixed && !sub && !!prevTop && !hasKids;
-    const sib = (dir) => { if (sub) { const k = i + dir; return bcDraft[k] && bcDraft[k].parent === c.parent && !bcTop(bcDraft[k]); } const tops = bcDraft.filter(bcTop), t = tops.indexOf(c) + dir; return !c.fixed && tops[t] && !tops[t].fixed; };
-    return `<li data-i="${i}" class="${sub ? "bc-sub" : ""}">${sub ? '<i class="bc-l" aria-hidden="true">ㄴ</i>' : ""}<input class="bc-name" maxlength="20" value="${esc(c.name)}" aria-label="카테고리 이름"${c.fixed ? ` disabled title="아이 진행글은 바꿀 수 없어요"` : ""} />
-    <button type="button" class="ic-sm bc-in" data-sub title="${sub ? "하위에서 빼기" : "바로 위 카테고리의 하위로"}" aria-label="${sub ? "하위에서 빼기" : "하위로"}"${sub || canSub ? "" : " disabled"}>${sub ? "↰" : "↳"}</button><button type="button" class="ic-sm" data-mv="-1" title="위로" aria-label="위로"${sib(-1) ? "" : " disabled"}>${ico("chevron-up")}</button><button type="button" class="ic-sm" data-mv="1" title="아래로" aria-label="아래로"${sib(1) ? "" : " disabled"}>${ico("chevron-down")}</button>${c.fixed ? `<span class="ic-sm" style="visibility:hidden"></span>` : `<button type="button" class="ic-sm del" data-rm title="지우기" aria-label="지우기">${ico("trash")}</button>`}</li>`;
-  }).join("") || `<li class="muted bc-empty">아직 카테고리가 없어요</li>`;
+  const n = new Map(); for (const b of myBlog?.list || []) { const k = bcCatOf(b); if (k) n.set(k, (n.get(k) || 0) + 1); }
+  $("bcList").innerHTML = bcDraft.map((c, i) => { const sub = !bcTop(c); // v561: 네이버 모바일처럼 「이름 (글 수) ⋮」 한 줄 · 나머지는 ⋮ 메뉴로
+    return `<li data-i="${i}" class="bc-row${sub ? " bc-sub" : ""}${c.fixed ? " bc-fix" : ""}"><span class="bc-nm">${sub ? '<i class="bc-l" aria-hidden="true">ㄴ</i>' : ""}${esc(c.name)} <small>(${n.get(c.id) || 0})</small></span>${c.fixed ? `<span class="bc-lock" title="아이 진행글은 바꿀 수 없어요" aria-label="바꿀 수 없음">🔒</span>` : `<button type="button" class="bc-dots" data-menu aria-label="${esc(c.name)} 메뉴">⋮</button>`}</li>`;
+  }).join("") || `<li class="muted bc-empty">아직 카테고리가 없어요 · 오른쪽 위 ＋로 만들어 보세요</li>`;
   $("bcCnt").textContent = `${bcDraft.length}/${MAX_BCATS}`;
-  $("bcAddRow").hidden = bcDraft.length >= MAX_BCATS;
+  $("bcPlus").hidden = bcDraft.length >= MAX_BCATS;
 }
+let bcMoves = new Map(); // v561: 글 옮기기 (저장할 때 한꺼번에) — 글 id → 옮겨 갈 카테고리 id ("" = 미분류)
+const bcCatOf = (b) => (bcMoves.has(b.id) ? bcMoves.get(b.id) : b.cat || "");
+const bcPosts = (id) => (myBlog?.list || []).filter((b) => bcCatOf(b) === id);
 function openBcEdit() {
   bcDraft = jinCats().map((c) => ({ ...c, fixed: !!c.kid })); // 아이 진행글은 고정
-  $("bcNew").value = "";
+  bcMoves = new Map();
   paintBcEdit();
   $("bcEdit").showModal();
 }
-const bcSync = () => [...$("bcList").querySelectorAll("li[data-i]")].forEach((li) => { bcDraft[Number(li.dataset.i)].name = li.querySelector("input").value; });
-function bcAdd() {
-  const name = $("bcNew").value.trim().slice(0, 20); if (!name) { $("bcNew").focus(); return; }
-  bcSync();
-  if (bcDraft.some((c) => c.name.trim() === name)) { toast("같은 이름의 카테고리가 있어요"); return; }
-  bcDraft.push({ id: Math.random().toString(36).slice(2, 10), name });
-  $("bcNew").value = ""; paintBcEdit(); $("bcNew").focus();
+const bcId = () => Math.random().toString(36).slice(2, 10);
+function bcCan(i) { // 이 줄에서 할 수 있는 일
+  const c = bcDraft[i], sub = !bcTop(c), prevTop = bcDraft.slice(0, i).reverse().find((x) => bcTop(x)), hasKids = bcDraft.some((x) => x.parent === c.id);
+  const sib = (dir) => { if (sub) { const k = i + dir; return !!(bcDraft[k] && bcDraft[k].parent === c.parent && !bcTop(bcDraft[k])); } const tops = bcDraft.filter(bcTop), t = tops.indexOf(c) + dir; return !c.fixed && !!tops[t] && !tops[t].fixed; };
+  return { c, sub, up: sib(-1), down: sib(1), into: !c.fixed && !sub && !!prevTop && !hasKids ? prevTop : null, child: !sub && bcDraft.length < MAX_BCATS };
 }
-$("bcAdd").addEventListener("click", bcAdd);
-$("bcNew").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); bcAdd(); } });
-$("bcList").addEventListener("click", (e) => {
-  const li = e.target.closest("li[data-i]"), b = e.target.closest("button"); if (!li || !b || b.disabled) return;
-  bcSync();
-  const i = Number(li.dataset.i), c = bcDraft[i];
-  if (b.hasAttribute("data-sub")) {
-    if (!bcTop(c)) { // 빼기: 위 카테고리 묶음 바로 뒤로
-      const par = c.parent; delete c.parent; bcDraft.splice(i, 1);
-      const end = bcDraft.reduce((k, x, n) => (x.id === par || x.parent === par ? n : k), -1); bcDraft.splice(end + 1, 0, c);
-    } else { const t = bcDraft.slice(0, i).reverse().find((x) => bcTop(x)); if (t) c.parent = t.id; }
-  } else if (b.dataset.mv) {
-    const dir = Number(b.dataset.mv);
-    if (!bcTop(c)) { const j = i + dir; [bcDraft[i], bcDraft[j]] = [bcDraft[j], bcDraft[i]]; }
-    else { // 위 카테고리는 하위와 한 묶음으로 옮겨요
-      const blocks = []; for (const x of bcDraft) { if (bcTop(x)) blocks.push([x]); else blocks.at(-1).push(x); }
-      const k = blocks.findIndex((bl) => bl[0] === c), j = k + dir; [blocks[k], blocks[j]] = [blocks[j], blocks[k]]; bcDraft = blocks.flat();
-    }
-  } else if (b.hasAttribute("data-rm")) {
+function bcMenu(i) {
+  const k = bcCan(i), c = k.c, it = (a, ic, tx, cls = "") => `<button type="button" class="bc-mi ${cls}" data-bm="${a}"><i class="bc-mic">${ic.length > 2 ? ico(ic) : ic}</i><span>${tx}</span></button>`;
+  $("bcSh").innerHTML = `<p class="bc-sh-t">${esc(c.name)}</p>` + it("ren", "pencil", "이름 바꾸기") + (k.up ? it("up", "chevron-up", "위로") : "") + (k.down ? it("down", "chevron-down", "아래로") : "")
+    + (bcPosts(c.id).length ? it("move", "↪", `글 옮기기 <small>(${bcPosts(c.id).length})</small>`) : "")
+    + (k.child ? it("child", "plus", "이 밑에 새 카테고리") : "") + (k.into ? it("into", "↳", `「${esc(k.into.name)}」 밑으로 넣기`) : "") + (k.sub ? it("out", "↰", "밖으로 빼기") : "")
+    + it("rm", "trash", "지우기", "del") + `<button type="button" class="btn ghost bc-sh-x" data-bm="x">닫기</button>`;
+  $("bcSh").dataset.i = String(i); $("bcSh").dataset.mode = "menu";
+  if (!$("bcSheet").open) $("bcSheet").showModal();
+}
+function bcForm(mode, i) { // mode: add · child · ren
+  const c = i != null ? bcDraft[i] : null, tops = bcDraft.filter((x) => bcTop(x));
+  const t = mode === "ren" ? "이름 바꾸기" : mode === "child" ? `「${esc(c.name)}」 밑에 새 카테고리` : "새 카테고리";
+  $("bcSh").innerHTML = `<p class="bc-sh-t">${t}</p><input class="bc-in2" id="bcNm" maxlength="20" placeholder="카테고리 이름 (예: 그림책)" value="${mode === "ren" ? esc(c.name) : ""}" />`
+    + (mode === "add" ? `<label class="bc-where">넣을 곳<select id="bcWhere"><option value="">맨 위 칸</option>${tops.map((x) => `<option value="${esc(x.id)}">「${esc(x.name)}」 밑</option>`).join("")}</select></label>` : "")
+    + `<div class="bc-sh-b"><button type="button" class="btn ghost" data-bm="x">취소</button><button type="button" class="btn dark" data-bm="ok">확인</button></div>`;
+  $("bcSh").dataset.mode = mode; $("bcSh").dataset.i = i != null ? String(i) : "";
+  if (!$("bcSheet").open) $("bcSheet").showModal();
+  setTimeout(() => $("bcNm")?.focus(), 60);
+}
+function bcMoveForm(i) { // v561: 이 카테고리 글을 골라서 다른 카테고리로
+  const c = bcDraft[i], ps = bcPosts(c.id), md = (s) => { const d = new Date(s); return `${d.getMonth() + 1}/${d.getDate()}`; };
+  $("bcSh").innerHTML = `<p class="bc-sh-t">「${esc(c.name)}」 글 옮기기</p>
+    <label class="bc-all"><input type="checkbox" id="bcAll" /> 전체 고르기 <small>(${ps.length}개)</small></label>
+    <div class="bc-posts">${ps.map((b) => `<label class="bc-post"><input type="checkbox" value="${esc(b.id)}" /><span>${esc(b.title || "(제목 없음)")}</span><small>${md(b.created_at)}</small></label>`).join("")}</div>
+    <label class="bc-where">옮겨 갈 곳<select id="bcTo">${bcDraft.filter((x) => x.id !== c.id).map((x) => `<option value="${esc(x.id)}">${bcTop(x) ? "" : "ㄴ "}${esc(x.name)}</option>`).join("")}<option value="">미분류</option></select></label>
+    <div class="bc-sh-b"><button type="button" class="btn ghost" data-bm="x">취소</button><button type="button" class="btn dark" data-bm="mvok">옮기기</button></div>`;
+  { const nx = bcDraft.find((x) => x.parent === c.id); if (nx) $("bcTo").value = nx.id; } // 하위 카테고리가 있으면 그걸 먼저
+  $("bcSh").dataset.mode = "move"; $("bcSh").dataset.i = String(i);
+  $("bcAll").addEventListener("change", (e) => $("bcSh").querySelectorAll(".bc-posts input").forEach((x) => { x.checked = e.target.checked; }));
+  if (!$("bcSheet").open) $("bcSheet").showModal();
+}
+function bcMove(i, dir) {
+  const c = bcDraft[i];
+  if (!bcTop(c)) { const j = i + dir; [bcDraft[i], bcDraft[j]] = [bcDraft[j], bcDraft[i]]; return; }
+  const blocks = []; for (const x of bcDraft) { if (bcTop(x)) blocks.push([x]); else blocks.at(-1).push(x); } // 위 카테고리는 하위와 한 묶음으로 옮겨요
+  const k = blocks.findIndex((bl) => bl[0] === c), j = k + dir; [blocks[k], blocks[j]] = [blocks[j], blocks[k]]; bcDraft = blocks.flat();
+}
+function bcOk() {
+  const mode = $("bcSh").dataset.mode, i = $("bcSh").dataset.i === "" ? null : Number($("bcSh").dataset.i);
+  const name = ($("bcNm")?.value || "").trim().slice(0, 20); if (!name) { $("bcNm")?.focus(); return; }
+  if (bcDraft.some((c, k) => c.name.trim() === name && !(mode === "ren" && k === i))) { toast("같은 이름의 카테고리가 있어요"); return; }
+  if (mode === "ren") bcDraft[i].name = name;
+  else { const par = mode === "child" ? bcDraft[i].id : $("bcWhere")?.value || ""; bcDraft.push({ id: bcId(), name, ...(par ? { parent: par } : {}) }); }
+  $("bcSheet").close(); paintBcEdit();
+}
+$("bcPlus").addEventListener("click", () => bcForm("add"));
+$("bcList").addEventListener("click", (e) => { const li = e.target.closest("li[data-i]"); if (li && e.target.closest("[data-menu]")) bcMenu(Number(li.dataset.i)); });
+$("bcSheet").addEventListener("click", (e) => { if (e.target === $("bcSheet")) $("bcSheet").close(); });
+$("bcSh").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "bcNm") { e.preventDefault(); bcOk(); } });
+$("bcSh").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-bm]"); if (!b) return; const a = b.dataset.bm, i = Number($("bcSh").dataset.i);
+  if (a === "x") { $("bcSheet").close(); return; }
+  if (a === "ok") { bcOk(); return; }
+  if (a === "ren" || a === "child") { bcForm(a, i); return; }
+  if (a === "move") { bcMoveForm(i); return; }
+  if (a === "mvok") { const ids = [...$("bcSh").querySelectorAll(".bc-posts input:checked")].map((x) => x.value); if (!ids.length) { toast("옮길 글을 골라 주세요"); return; }
+    const to = $("bcTo").value; for (const id of ids) bcMoves.set(id, to); $("bcSheet").close(); paintBcEdit();
+    const nm = to ? bcDraft.find((x) => x.id === to)?.name : "미분류"; toast(`글 ${ids.length}개를 「${nm}」(으)로 옮겼어요 · 「저장」을 눌러야 저장돼요`); return; }
+  const c = bcDraft[i];
+  if (a === "up" || a === "down") bcMove(i, a === "up" ? -1 : 1);
+  else if (a === "into") { const t = bcDraft.slice(0, i).reverse().find((x) => bcTop(x)); if (t) c.parent = t.id; }
+  else if (a === "out") { const par = c.parent; delete c.parent; bcDraft.splice(i, 1); const end = bcDraft.reduce((k, x, n) => (x.id === par || x.parent === par ? n : k), -1); bcDraft.splice(end + 1, 0, c); }
+  else if (a === "rm") {
     const n = (myBlog?.list || []).filter((x) => x.cat === c.id).length, kidsN = bcDraft.filter((x) => x.parent === c.id).length;
     if ((n || kidsN) && !confirm(`"${c.name}" 카테고리를 지울까요?${n ? `\n안에 있는 글 ${n}개는 지워지지 않고 미분류로 옮겨져요.` : ""}${kidsN ? `\n하위 카테고리 ${kidsN}개는 위 칸으로 올라와요.` : ""}`)) return;
     bcDraft.splice(i, 1); for (const x of bcDraft) if (x.parent === c.id) delete x.parent;
   }
-  paintBcEdit();
+  $("bcSheet").close(); paintBcEdit();
+  if (a === "up" || a === "down") { const k = bcDraft.indexOf(c); if (k >= 0) bcMenu(k); } // 여러 칸 옮길 때 메뉴가 그대로 열려 있게
 });
 $("bcClose").addEventListener("click", () => $("bcEdit").close());
 $("bcSave").addEventListener("click", async () => {
-  bcSync();
   bcSort();
   const list = bcDraft.map((c) => ({ id: c.id, name: c.fixed ? c.name : c.name.trim().slice(0, 20), ...(c.kid ? { kid: c.kid } : {}), ...(!c.kid && c.parent && !catTop(bcDraft, c) ? { parent: c.parent } : {}) })).filter((c) => c.name);
   if (new Set(list.map((c) => c.name)).size !== list.length) { toast("같은 이름의 카테고리가 있어요"); return; }
   $("bcSave").disabled = true;
   try {
     await sync.setBlogCats(list);
+    { const ok = new Set(list.map((c) => c.id)), by = new Map(); // v561: 글 옮기기
+      for (const [id, to] of bcMoves) { const b = myBlog?.list.find((x) => x.id === id); const t = ok.has(to) ? to : ""; if (!b || (b.cat || "") === t) continue; if (!by.has(t)) by.set(t, []); by.get(t).push(id); }
+      for (const [t, ids] of by) { await sync.setBlogCatMany(ids, t); for (const b of myBlog.list) if (ids.includes(b.id)) b.cat = t || null; }
+      bcMoves = new Map(); }
     if (myBlog) { myBlog.cats = list; paintBlog($("myBlog"), myBlog); }
     $("bcEdit").close(); toast("카테고리를 저장했어요");
   } catch { toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요"); }
@@ -10429,8 +10475,8 @@ async function openCorner(cn) {
   const ck = !old && info?.mode === "checkin"; $("cnBoard").hidden = !ck; // v398: 날짜별 인증 코너
   if (ck) { if (!list.length) $("cnList").innerHTML = ""; cnbLoad(cn, head); }
   $("cnLinkNote").textContent = !old ? info?.link_note || "" : ""; $("cnLinkNote").hidden = !$("cnLinkNote").textContent; // v395: 링크 아래 안내 글
-  { const pe = !old && info?.end_day && TM_ST?.[cn] === "old"; $("cnPast").hidden = !pe; /* v559: 끝난 신청 링크 코너 = 지난 팀방 (신청 단추는 닫기) */
-    if (pe) { $("cnLink").hidden = true; $("cnKidNick").hidden = true; $("cnPast").innerHTML = `🏁 ${info.start_day ? `${pastMD(info.start_day)}~` : ""}${pastMD(info.end_day)} 끝난 몰데예요 · <b>「지난 팀방」</b>에 보관돼요`; } }
+  { const ed = info?.end_day || TM_END[cn], pe = !old && ed && TM_ST?.[cn] === "old"; $("cnPast").hidden = !pe; /* v559: 끝난 신청 링크 코너 = 지난 팀방 (신청 단추는 닫기) · v561: 신청 링크 팀방도 */
+    if (pe) { $("cnLink").hidden = true; $("cnKidNick").hidden = true; $("cnPast").innerHTML = `🏁 ${info?.start_day ? `${pastMD(info.start_day)}~` : ""}${pastMD(ed)} 끝난 몰데예요 · <b>「지난 팀방」</b>에 보관돼요`; } }
   $("cnTeam").hidden = true; $("cnTeamBoard").hidden = true; $("cornerPage").classList.remove("is-team"); tm.posts = list;
   if (!old) tmLoad(cn).then((t) => { if (!t) return; $("cnBoard").hidden = true; $("cnList").hidden = true; $("cnWrite").hidden = true; $("cornerPage").classList.add("is-team"); tbLoad(cn); }); // v422: 팀방이면 모집·참가 신청 · v423: 팀방 보드
   if (!$("cornerPage").open) $("cornerPage").showModal();
@@ -10690,12 +10736,13 @@ function caPaintGr() {
   $("caWho").textContent = !sel.length ? "참가할 학년을 하나 이상 눌러 주세요" : sel.length === CA_GALL.length ? "전체 학년 — 누구나 참가할 수 있어요" : `${sel.join(" · ")} 아이만 참가할 수 있어요`;
 }
 const caTarget = () => { const sel = CA_GALL.filter((g) => caOn.has(g)); return sel.length === CA_GALL.length ? "전체" : sel.join("·"); };
-const CA_MDESC = { link: "몰입데이처럼 짧은 이벤트예요. 신청 링크로 사람을 모아요.", checkin: "기존 잠수네 팀방 방식이에요. 날짜마다 글을 올려 인증해요.", special: "한 권 깊이 읽기처럼 다양한 아이디어예요. 방법은 관리자와 상의해요." };
+const CA_MDESC = { link: "🎉 몰입데이처럼 짧은 이벤트예요. 신청 링크로 사람을 모아요. 대문글 순서·인증·결석은 없고, 승인되면 「안내 고치기」에서 신청 링크와 안내 글을 적어요.", checkin: "기존 잠수네 팀방 방식이에요. 날짜마다 글을 올려 인증해요.", special: "한 권 깊이 읽기처럼 다양한 아이디어예요. 방법은 관리자와 상의해요." };
 async function openCa() {
   const t = localDay(); $("caStart").min = caAdd(t, 1); $("caStart").max = caAdd(t, 14); if (!$("caStart").value || $("caStart").value < caAdd(t, 1) || $("caStart").value > caAdd(t, 14)) $("caStart").value = caAdd(t, 10);
   caEndRange();
   caPaintGr();
   caGate = "rot"; $("caGates").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.g === "rot")); $("caGDesc").textContent = CA_GDESC.rot;
+  caModeUi();
   $("caMine").innerHTML = "";
   $("caDialog").showModal(); $("caDialog").scrollTop = 0; $("caX").focus({ preventScroll: true }); // v524: 열 때 맨 위부터 (입력칸으로 저절로 내려가지 않게)
   try {
@@ -10712,7 +10759,8 @@ $("caStart").addEventListener("change", caEndRange);
 $("caGrades").addEventListener("click", (e) => { const b = e.target.closest("[data-g]"); if (!b) return; const g = b.dataset.g; caOn.has(g) ? caOn.delete(g) : caOn.add(g); caPaintGr(); });
 document.querySelectorAll("#caDialog .ca-gl").forEach((b) => b.addEventListener("click", () => { if (b.dataset.ga === "all") CA_GALL.forEach((g) => caOn.add(g)); else caOn.clear(); caPaintGr(); }));
 $("caGates").addEventListener("click", (e) => { const b = e.target.closest("[data-g]"); if (!b) return; caGate = b.dataset.g; $("caGates").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); $("caGDesc").textContent = CA_GDESC[caGate]; });
-$("caModes").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (!b) return; caMode = b.dataset.m; $("caModes").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); $("caMDesc").textContent = CA_MDESC[caMode] || ""; });
+const caModeUi = () => { const lk = caMode === "link"; $("caGateBox").hidden = lk; $("caCapL").hidden = lk; }; // v561: 신청 링크(몰데)는 대문글·인원 칸 없이
+$("caModes").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (!b) return; caMode = b.dataset.m; $("caModes").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); $("caMDesc").textContent = CA_MDESC[caMode] || ""; caModeUi(); });
 $("caMine").addEventListener("click", async (e) => { const b = e.target.closest("[data-cadel]"); if (!b || !confirm("이 신청을 취소할까요?")) return; try { await sync.cornerAppCancel(b.dataset.cadel); toast("신청을 취소했어요"); openCa(); } catch { toast("취소하지 못했어요"); } });
 $("caSend").addEventListener("click", async () => {
   const name = $("caName").value.trim(), st = $("caStart").value, en = $("caEnd").value, t = localDay();
@@ -10724,10 +10772,10 @@ $("caSend").addEventListener("click", async () => {
   if (en > caAdd(st, CA_MAX_DAYS - 1)) { toast("코너 기간은 최대 한 달이에요"); $("caEnd").focus(); return; }
   const cap = Number($("caCap").value); // v418: 인원 10~30명
   if (!caOn.size) { toast("참가할 학년을 하나 이상 눌러 주세요"); return; }
-  if (!Number.isInteger(cap) || cap < 10 || cap > 30) { toast("인원은 10명부터 30명까지 정할 수 있어요"); $("caCap").focus(); return; }
+  if (caMode !== "link" && (!Number.isInteger(cap) || cap < 10 || cap > 30)) { toast("인원은 10명부터 30명까지 정할 수 있어요"); $("caCap").focus(); return; }
   $("caSend").disabled = true;
   try {
-    await sync.cornerAppAdd({ name, intro: $("caIntro").value.trim(), explain: $("caExplain").value.trim(), start_day: st, end_day: en, cap, mode: caMode, target: caTarget(), ...(caMode === "checkin" ? { gate: caGate } : {}) });
+    await sync.cornerAppAdd({ name, intro: $("caIntro").value.trim(), explain: $("caExplain").value.trim(), start_day: st, end_day: en, cap: caMode === "link" ? null : cap, mode: caMode, target: caTarget(), ...(caMode === "checkin" ? { gate: caGate } : {}) });
     ["caName", "caIntro", "caExplain", "caEnd"].forEach((id) => { $(id).value = ""; }); caOn.clear();
     $("caDialog").close(); toast("신청했어요! 관리자가 보고 알려 드릴게요");
   } catch { toast("신청하지 못했어요 (기다리는 신청은 3개까지예요)"); } finally { $("caSend").disabled = false; }

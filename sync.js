@@ -1606,6 +1606,12 @@ export async function neighborNews(days = 7) {
   if (error) throw error;
   return data || [];
 }
+export async function setBlogCatMany(ids, cat) { // v561: 블로그 글 여러 개 카테고리 한꺼번에 옮기기 (고친 날짜는 그대로)
+  if (!ids.length) return;
+  const c = await client();
+  const { error } = await c.from("blogs").update({ cat: cat || null }).in("id", ids).eq("user_id", user.id);
+  if (error) throw error;
+}
 export async function setBlogPublic(id, v) {
   const c = await client();
   const { error } = await c.from("blogs").update({ is_public: !!v }).eq("id", id);
