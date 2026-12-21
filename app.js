@@ -7,7 +7,7 @@ import { jamItem } from "./jam.js"; // v443: 가져온 잠수네 기록 알아�
 import { ico, toIcon, ICON_EMOJI, PICK } from "./icons.js";
 import { faceSvg, validFace, FACE_COLORS, FACE_COUNT } from "./faces.js";
 import { makeRich, makeRichCE, richHtml, plainText, folioHtml, folioSig, linkHtml, MARK } from "./rich.js";
-import { editPhoto } from "./photoedit.js?v564";
+import { editPhoto } from "./photoedit.js?v565";
 // v564: 사진 꾸미기 — 이미 올린 사진이면 받아 와서 고쳐요
 async function peEdit(p) { try { let f = p.file; if (!f) { const b = await (await fetch(p.url)).blob(); f = new File([b], "photo.jpg", { type: b.type || "image/jpeg" }); } return await editPhoto(f); } catch { toast("이 사진은 꾸미지 못했어요"); return null; } }
 import { TEXTBOOK, MID_TB } from "./textbook.js";

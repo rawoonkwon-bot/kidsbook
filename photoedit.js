@@ -32,12 +32,16 @@ function build() {
   D.addEventListener("cancel", (e) => { e.preventDefault(); finish(null); });
   D.addEventListener("click", onClick);
   const L = D.querySelector("#peLayer"); L.addEventListener("pointerdown", stDown);
+  L.addEventListener("wheel", (e) => { // v565: 컴퓨터 — 스티커 위에서 휠로 크기
+    const el = e.target.closest(".pe-st"); if (!el || !S) return; const i = +el.dataset.i, t = S.sts[i]; if (!t) return;
+    e.preventDefault(); S.sel = i; t.w = Math.min(1.5, Math.max(0.04, t.w * Math.exp(-e.deltaY * 0.0015))); paintSt();
+  }, { passive: false });
   D.querySelector("#peCrop").addEventListener("pointerdown", cropDown);
   addEventListener("resize", () => { if (D.open) { fit(); paintSt(); if (S.tab === "crop") paintCrop(); } });
 }
 function tray() {
   const T = D.querySelector("#peTray");
-  if (S.tab === "st") T.innerHTML = `<div class="pe-row">${S.chars.map((u, i) => `<button type="button" class="pe-s" data-add="c${i}"><img src="${u}" alt="캐릭터"></button>`).join("")}${EMOJI.map((e) => `<button type="button" class="pe-s" data-add="e${e}">${e}</button>`).join("")}</div><p class="pe-tip">스티커를 누르면 붙어요 · 끌어서 옮기고, 모서리 ⤡ 로 크기·방향 · 두 손가락으로도 돼요</p>`;
+  if (S.tab === "st") T.innerHTML = `<div class="pe-row">${S.chars.map((u, i) => `<button type="button" class="pe-s" data-add="c${i}"><img src="${u}" alt="캐릭터"></button>`).join("")}${EMOJI.map((e) => `<button type="button" class="pe-s" data-add="e${e}">${e}</button>`).join("")}</div><p class="pe-tip">스티커를 누르면 붙어요 · 끌어서 옮기고, 모서리 ⤡ 로 크기·방향 · 두 손가락이나 마우스 휠로도 돼요</p>`;
   else if (S.tab === "rot") T.innerHTML = `<div class="pe-row pe-big"><button type="button" data-rot="-90">↺ 왼쪽으로</button><button type="button" data-rot="90">↻ 오른쪽으로</button><button type="button" data-flip="1">⇋ 좌우 뒤집기</button></div>`;
   else T.innerHTML = `<div class="pe-row pe-big"><button type="button" data-ar="0" class="${S.ar === 0 ? "on" : ""}">자유</button><button type="button" data-ar="1" class="${S.ar === 1 ? "on" : ""}">1:1</button><button type="button" data-ar="1.3333" class="${S.ar === 1.3333 ? "on" : ""}">4:3</button><button type="button" data-ar="0.75" class="${S.ar === 0.75 ? "on" : ""}">3:4</button><button type="button" class="pe-apply" data-crop="go">자르기</button></div><p class="pe-tip">네모 안을 끌어서 옮기고, 모서리를 끌어서 크기를 바꿔요</p>`;
 }
