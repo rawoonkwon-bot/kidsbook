@@ -177,7 +177,7 @@ export function makeRich(root, { placeholder = "", max = 10, onChange = () => {}
 
 // ---------- 블로그용: 글씨 크기·색까지 되는 편집기 (contenteditable) ----------
 // 같은 저장 모양(사진 자리 표시 + 꾸밈 표시)을 쓰고, 화면에는 정해진 class 의 span 만 둠
-export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => {} } = {}) {
+export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => {}, onEdit = null } = {}) { // v564: onEdit(p) → 고친 File (사진 꾸미기)
   root.contentEditable = "true";
   root.classList.add("ce");
   root.dataset.ph = placeholder;
@@ -192,13 +192,19 @@ export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => 
   const photoBox = (p) => {
     const f = document.createElement("figure");
     f.className = "rt-ph"; f.contentEditable = "false"; f._p = p;
-    f.innerHTML = `<span class="rt-im"><img alt="" src="${esc(p.url || "")}"><span class="rt-hd" title="끌어서 크기 바꾸기" aria-hidden="true">↘</span></span><button type="button" class="rt-x" aria-label="사진 빼기">✕</button><span class="rt-sz"><button type="button" data-w="33">작게</button><button type="button" data-w="50">중간</button><button type="button" data-w="100">크게</button></span>`;
+    f.innerHTML = `<span class="rt-im"><img alt="" src="${esc(p.url || "")}"><span class="rt-hd" title="끌어서 크기 바꾸기" aria-hidden="true">↘</span></span><button type="button" class="rt-x" aria-label="사진 빼기">✕</button><span class="rt-sz"><button type="button" data-w="33">작게</button><button type="button" data-w="50">중간</button><button type="button" data-w="100">크게</button>${onEdit ? `<button type="button" class="rt-ed" data-ed="1">🎨 꾸미기</button>` : ""}</span>`;
     f.querySelector(".rt-x").addEventListener("click", () => { f.remove(); tidy(); changed(); });
     // v495: 사진 크기 — 사진을 누르면 단추와 모서리 손잡이가 나와요 (글 폭에 대한 % · 20~100)
     const setW = (w) => { w = Math.max(20, Math.min(100, Math.round(w / 5) * 5)); p.w = w >= 100 ? 0 : w; f.style.width = p.w ? p.w + "%" : ""; f.querySelectorAll(".rt-sz button").forEach((b) => b.classList.toggle("on", +b.dataset.w === (p.w || 100))); };
     setW(p.w || 100);
     f.querySelector("img").addEventListener("click", () => { for (const o of root.querySelectorAll(".rt-ph.sel")) if (o !== f) o.classList.remove("sel"); f.classList.toggle("sel"); });
-    f.querySelector(".rt-sz").addEventListener("click", (e) => { const b = e.target.closest("[data-w]"); if (!b) return; setW(+b.dataset.w); changed(); });
+    f.querySelector(".rt-sz").addEventListener("click", async (e) => {
+      if (e.target.closest("[data-ed]") && onEdit) { // v564: 사진 꾸미기 → 고친 사진으로 바꿔 끼움 (예전에 올린 사진이면 새로 올려요)
+        const nf = await onEdit(p); if (!nf) return;
+        if (p.file && p.url?.startsWith("blob:")) URL.revokeObjectURL(p.url);
+        p.file = nf; delete p.path; p.url = URL.createObjectURL(nf); f.querySelector("img").src = p.url; f.classList.remove("sel"); changed(); return;
+      }
+      const b = e.target.closest("[data-w]"); if (!b) return; setW(+b.dataset.w); changed(); });
     const hd = f.querySelector(".rt-hd");
     hd.addEventListener("pointerdown", (e) => {
       e.preventDefault(); hd.setPointerCapture(e.pointerId);

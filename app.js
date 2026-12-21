@@ -7,6 +7,9 @@ import { jamItem } from "./jam.js"; // v443: 가져온 잠수네 기록 알아�
 import { ico, toIcon, ICON_EMOJI, PICK } from "./icons.js";
 import { faceSvg, validFace, FACE_COLORS, FACE_COUNT } from "./faces.js";
 import { makeRich, makeRichCE, richHtml, plainText, folioHtml, folioSig, linkHtml, MARK } from "./rich.js";
+import { editPhoto } from "./photoedit.js?v564";
+// v564: 사진 꾸미기 — 이미 올린 사진이면 받아 와서 고쳐요
+async function peEdit(p) { try { let f = p.file; if (!f) { const b = await (await fetch(p.url)).blob(); f = new File([b], "photo.jpg", { type: b.type || "image/jpeg" }); } return await editPhoto(f); } catch { toast("이 사진은 꾸미지 못했어요"); return null; } }
 import { TEXTBOOK, MID_TB } from "./textbook.js";
 import { MID, MID_LABELS } from "./mid.js";
 import { EN, EN_LABELS } from "./enrec.js";
@@ -6133,7 +6136,7 @@ function actBtn(a, icon, label, on = false) { return `<button type="button" clas
 let writing = null;
 let wTeam = null, wTeamPre = null, foTeam = false; // v423: 팀방 글쓰기
 const MAX_POST_BOOKS = 20; // 글 하나에 넣는 책 카드 수
-const pRich = makeRichCE($("peRich"), { placeholder: "내용을 적어 주세요", max: MAX_PHOTOS, onChange: (gone) => { if (gone?.file) URL.revokeObjectURL(gone.url); paintWPhotos(); } });
+const pRich = makeRichCE($("peRich"), { placeholder: "내용을 적어 주세요", max: MAX_PHOTOS, onEdit: peEdit, onChange: (gone) => { if (gone?.file) URL.revokeObjectURL(gone.url); paintWPhotos(); } });
 function paintWPhotos() {
   const n = pRich.photos().length;
   $("pePhotoCount").textContent = `${n}/${MAX_PHOTOS}`;
@@ -7141,7 +7144,7 @@ function seSave(manual = false) {
 }
 let seT; const seLater = () => { clearTimeout(seT); seT = setTimeout(() => seSave(), 2000); };
 function paintSePics() {
-  $("sePics").innerHTML = sePics.map((p, i) => `<span class="se-pic"><img src="${p.url}" alt=""><button type="button" data-rm="${i}" aria-label="사진 빼기">✕</button></span>`).join("")
+  $("sePics").innerHTML = sePics.map((p, i) => `<span class="se-pic"><img src="${p.url}" alt=""><button type="button" data-rm="${i}" aria-label="사진 빼기">✕</button><button type="button" class="se-ed" data-ped="${i}" aria-label="사진 꾸미기">🎨</button></span>`).join("")
     + (sePics.length < SHORT_PICS ? `<button type="button" class="se-add" id="seAddPic" aria-label="사진 고르기">${ico("camera")}<small>${sePics.length}/${SHORT_PICS}</small></button>` : "");
 }
 function openShortEdit() {
@@ -7169,7 +7172,8 @@ $("snAdd").addEventListener("click", openShortEdit);
 $("snpAdd").addEventListener("click", openShortEdit);
 $("seClose").addEventListener("click", () => { clearTimeout(seT); seSave(); if ($("seText").value.trim() || sePics.length) toast("쓰던 글은 임시저장했어요"); seLoaded = false; $("shortEdit").close(); });
 $("seDraft").addEventListener("click", () => { clearTimeout(seT); seSave(true); });
-$("sePics").addEventListener("click", (e) => {
+$("sePics").addEventListener("click", async (e) => {
+  const ed = e.target.closest("[data-ped]"); if (ed) { const p = sePics[Number(ed.dataset.ped)]; if (!p) return; const nf = await peEdit(p); if (!nf) return; URL.revokeObjectURL(p.url); p.file = nf; p.url = URL.createObjectURL(nf); paintSePics(); seLater(); return; } // v564
   const rm = e.target.closest("[data-rm]"); if (rm) { const [p] = sePics.splice(Number(rm.dataset.rm), 1); URL.revokeObjectURL(p.url); paintSePics(); seLater(); return; }
   if (e.target.closest("#seAddPic")) $("seFile").click();
 });
@@ -8206,7 +8210,7 @@ const blCnt = (b) => (b.like_count ? `<span class="bl-cnt hb">${ico("heart")}${b
 var scN = new Map(), scNAt = 0;
 // 블로그 글쓰기 · 고치기
 let bEditing = null, bTags = [];
-const bRich = makeRichCE($("beRich"), { placeholder: "오늘 이야기를 적어 보세요", max: BLOG_MAX_PHOTOS, onChange: (gone) => { if (gone?.file) URL.revokeObjectURL(gone.url); paintBPhotos(); } });
+const bRich = makeRichCE($("beRich"), { placeholder: "오늘 이야기를 적어 보세요", max: BLOG_MAX_PHOTOS, onEdit: peEdit, onChange: (gone) => { if (gone?.file) URL.revokeObjectURL(gone.url); paintBPhotos(); } });
 const MAX_TAGS = 10;
 // 아이 진행글 카테고리를 골랐을 때만 포트폴리오 칸(컴퓨터)·단추(휴대폰)를 보여 주고, 그 아이 기록으로 맞춤
 const beJin = () => {
