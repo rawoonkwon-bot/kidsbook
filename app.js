@@ -7248,17 +7248,40 @@ const NOCAT = "_none";
 // 아이 진행글에는 kid(아이 id)가 붙어 있고, 글쓰기에서 이 카테고리를 고르면 옆에 그 아이 포트폴리오가 보임
 const jinName = (k) => `${k.nick} 진행글`;
 function jinCats() {
-  const stored = sync.myBlogCats(), used = new Set();
+  // v562: 아이마다 「아이 이름」 칸(처음 한 번만 만들어 줌 · 그 뒤로는 자유롭게) 밑에 「○○ 진행글」(고정) · 엄마 별명 칸도 처음 한 번
+  // 진행글에 sd:1 = 아이 이름 칸을 이미 만들어 줬음, ms:1 = 엄마 칸을 이미 만들어 줬음 (지우거나 바꿔도 다시 안 생겨요) · 하위(parent)는 그대로 지켜요
+  const stored = sync.myBlogCats(), used = new Set(), out = [], firstBlog = !stored.length;
+  const keep = (c) => ({ id: c.id, name: c.name, ...(c.kid ? { kid: c.kid } : {}), ...(c.parent ? { parent: c.parent } : {}), ...(c.sd ? { sd: 1 } : {}), ...(c.ms ? { ms: 1 } : {}) });
+  const momDone = stored.some((c) => c.ms), mom = sync.myNick();
   const mine = kids.filter((k) => !k.adult).map((k) => { // v284: 엄마(어른)는 진행글 칸을 저절로 만들지 않아요
     const old = stored.find((c) => c.kid === k.id) || stored.find((c) => !c.kid && c.name === jinName(k)); // 전에 직접 만든 같은 이름이 있으면 그걸 씀
     if (old) used.add(old.id);
-    return { id: old?.id || `jin-${k.id}`, name: jinName(k), kid: k.id };
+    const j = { id: old?.id || `jin-${k.id}`, name: jinName(k), kid: k.id, sd: 1, ...(old?.parent ? { parent: old.parent } : {}) };
+    let top = null;
+    if (!old?.sd) { // 처음: 같은 이름 칸이 있으면 그걸, 없으면 새로
+      top = stored.find((c) => !c.kid && !used.has(c.id) && c.name.trim() === k.nick.trim()) || { id: `kn-${k.id}`, name: k.nick };
+      used.add(top.id); j.parent = top.id;
+    }
+    return { j, top };
   });
+  let momCat = null;
+  if (!momDone && mom) { momCat = stored.find((c) => !c.kid && !used.has(c.id) && c.name.trim() === mom.trim()) || { id: "mom-cat", name: mom }; used.add(momCat.id); }
+  const ms = momDone || !!momCat;
   // 이미 생긴 엄마 진행글처럼 지금 아이와 안 맞는 칸은 보통 카테고리로 남겨서(글이 있으면 그대로) 직접 지우거나 이름을 바꿀 수 있게
   // v291: 예전에 저절로 생긴 엄마(어른) 진행글 칸("jin-어른id")은 이제 지워요 (지금까지 그 칸에 쓴 글은 없었어요)
   const adultJin = new Set(kids.filter((k) => k.adult).flatMap((k) => [`jin-${k.id}`, jinName(k)]));
-  const rest = stored.filter((c) => !used.has(c.id) && !(c.kid && mine.some((m) => m.kid === c.kid)) && !(String(c.id).startsWith("jin-") && (adultJin.has(c.id) || adultJin.has(c.name) || (c.kid && kids.some((k) => k.adult && k.id === c.kid))))).map((c) => ({ id: c.id, name: c.name }));
-  return [...mine, ...(stored.length ? rest : [{ id: "daily", name: "일상" }])];
+  const rest = stored.filter((c) => !used.has(c.id) && !(c.kid && mine.some((m) => m.j.kid === c.kid)) && !(String(c.id).startsWith("jin-") && (adultJin.has(c.id) || adultJin.has(c.name) || (c.kid && kids.some((k) => k.adult && k.id === c.kid))))).map(keep);
+  const jins = mine.map((m) => (ms ? { ...m.j, ms: 1 } : m.j));
+  if (mine.some((m) => m.top) || momCat) { // 처음 만들어 줄 때: 아이 이름 칸 → 그 밑 진행글 → 엄마 칸 → 나머지
+    mine.forEach((m, i) => { if (m.top) out.push(keep(m.top)); out.push(jins[i]); });
+    if (momCat) out.push({ ...keep(momCat), ms: 1 });
+    return [...out, ...rest, ...(firstBlog ? [{ id: "daily", name: "일상" }] : [])];
+  }
+  // 이미 만들어 줬으면 저장된 순서 그대로 (진행글 이름·아이만 맞춰요)
+  const byId = new Map(jins.map((x) => [x.id, x])), seen = new Set();
+  for (const c of stored) { if (byId.has(c.id)) { out.push(byId.get(c.id)); seen.add(c.id); } else { const r = rest.find((x) => x.id === c.id); if (r) out.push(r); } }
+  for (const x of jins) if (!seen.has(x.id)) out.unshift(x);
+  return out.length ? out : [{ id: "daily", name: "일상" }];
 }
 // 바뀐 게 있으면 저장해 둠 (다른 회원도 카테고리 이름을 볼 수 있게)
 async function ensureJinCats() {
@@ -7886,7 +7909,7 @@ const bcCatOf = (b) => (bcMoves.has(b.id) ? bcMoves.get(b.id) : b.cat || "");
 const bcPosts = (id) => (myBlog?.list || []).filter((b) => bcCatOf(b) === id);
 function openBcEdit() {
   bcDraft = jinCats().map((c) => ({ ...c, fixed: !!c.kid })); // 아이 진행글은 고정
-  bcMoves = new Map();
+  bcMoves = new Map(); bcMvC = null; $("bcMv").hidden = true;
   paintBcEdit();
   $("bcEdit").showModal();
 }
@@ -7898,7 +7921,7 @@ function bcCan(i) { // 이 줄에서 할 수 있는 일
 }
 function bcMenu(i) {
   const k = bcCan(i), c = k.c, it = (a, ic, tx, cls = "") => `<button type="button" class="bc-mi ${cls}" data-bm="${a}"><i class="bc-mic">${ic.length > 2 ? ico(ic) : ic}</i><span>${tx}</span></button>`;
-  $("bcSh").innerHTML = `<p class="bc-sh-t">${esc(c.name)}</p>` + it("ren", "pencil", "이름 바꾸기") + (k.up ? it("up", "chevron-up", "위로") : "") + (k.down ? it("down", "chevron-down", "아래로") : "")
+  $("bcSh").innerHTML = `<p class="bc-sh-t">${esc(c.name)}</p>` + it("ren", "pencil", "이름 바꾸기") + (k.up || k.down ? it("order", "↕", "순서 바꾸기") : "")
     + (bcPosts(c.id).length ? it("move", "↪", `글 옮기기 <small>(${bcPosts(c.id).length})</small>`) : "")
     + (k.child ? it("child", "plus", "이 밑에 새 카테고리") : "") + (k.into ? it("into", "↳", `「${esc(k.into.name)}」 밑으로 넣기`) : "") + (k.sub ? it("out", "↰", "밖으로 빼기") : "")
     + it("rm", "trash", "지우기", "del") + `<button type="button" class="btn ghost bc-sh-x" data-bm="x">닫기</button>`;
@@ -7941,8 +7964,19 @@ function bcOk() {
   else { const par = mode === "child" ? bcDraft[i].id : $("bcWhere")?.value || ""; bcDraft.push({ id: bcId(), name, ...(par ? { parent: par } : {}) }); }
   $("bcSheet").close(); paintBcEdit();
 }
+// v562: 순서 바꾸기 — 메뉴를 닫고 목록이 보이는 채로 아래 막대 ▲▼ (옮기는 줄은 노랗게)
+let bcMvC = null;
+function bcMvPaint() {
+  const c = bcMvC; if (!c) return; paintBcEdit(); const i = bcDraft.indexOf(c); if (i < 0) { bcMvOff(); return; }
+  const k = bcCan(i), li = $("bcList").querySelector(`li[data-i="${i}"]`); li?.classList.add("bc-moving");
+  $("bcMvT").innerHTML = `<b>${esc(c.name)}</b> 옮기는 중`; $("bcMv").querySelector('[data-mv="-1"]').disabled = !k.up; $("bcMv").querySelector('[data-mv="1"]').disabled = !k.down;
+  li?.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+function bcMvOn(c) { bcMvC = c; $("bcMv").hidden = false; bcMvPaint(); }
+function bcMvOff() { bcMvC = null; $("bcMv").hidden = true; paintBcEdit(); }
+$("bcMv").addEventListener("click", (e) => { const b = e.target.closest("[data-mv]"); if (!b || b.disabled || !bcMvC) return; const d = Number(b.dataset.mv); if (!d) { bcMvOff(); return; } const i = bcDraft.indexOf(bcMvC); if (i >= 0) bcMove(i, d); bcMvPaint(); });
 $("bcPlus").addEventListener("click", () => bcForm("add"));
-$("bcList").addEventListener("click", (e) => { const li = e.target.closest("li[data-i]"); if (li && e.target.closest("[data-menu]")) bcMenu(Number(li.dataset.i)); });
+$("bcList").addEventListener("click", (e) => { const li = e.target.closest("li[data-i]"); if (li && e.target.closest("[data-menu]")) { if (bcMvC) bcMvOff(); bcMenu(Number(li.dataset.i)); } });
 $("bcSheet").addEventListener("click", (e) => { if (e.target === $("bcSheet")) $("bcSheet").close(); });
 $("bcSh").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "bcNm") { e.preventDefault(); bcOk(); } });
 $("bcSh").addEventListener("click", (e) => {
@@ -7951,6 +7985,7 @@ $("bcSh").addEventListener("click", (e) => {
   if (a === "ok") { bcOk(); return; }
   if (a === "ren" || a === "child") { bcForm(a, i); return; }
   if (a === "move") { bcMoveForm(i); return; }
+  if (a === "order") { $("bcSheet").close(); bcMvOn(bcDraft[i]); return; }
   if (a === "mvok") { const ids = [...$("bcSh").querySelectorAll(".bc-posts input:checked")].map((x) => x.value); if (!ids.length) { toast("옮길 글을 골라 주세요"); return; }
     const to = $("bcTo").value; for (const id of ids) bcMoves.set(id, to); $("bcSheet").close(); paintBcEdit();
     const nm = to ? bcDraft.find((x) => x.id === to)?.name : "미분류"; toast(`글 ${ids.length}개를 「${nm}」(으)로 옮겼어요 · 「저장」을 눌러야 저장돼요`); return; }
@@ -7964,12 +7999,11 @@ $("bcSh").addEventListener("click", (e) => {
     bcDraft.splice(i, 1); for (const x of bcDraft) if (x.parent === c.id) delete x.parent;
   }
   $("bcSheet").close(); paintBcEdit();
-  if (a === "up" || a === "down") { const k = bcDraft.indexOf(c); if (k >= 0) bcMenu(k); } // 여러 칸 옮길 때 메뉴가 그대로 열려 있게
 });
 $("bcClose").addEventListener("click", () => $("bcEdit").close());
 $("bcSave").addEventListener("click", async () => {
   bcSort();
-  const list = bcDraft.map((c) => ({ id: c.id, name: c.fixed ? c.name : c.name.trim().slice(0, 20), ...(c.kid ? { kid: c.kid } : {}), ...(!c.kid && c.parent && !catTop(bcDraft, c) ? { parent: c.parent } : {}) })).filter((c) => c.name);
+  const list = bcDraft.map((c) => ({ id: c.id, name: c.fixed ? c.name : c.name.trim().slice(0, 20), ...(c.kid ? { kid: c.kid } : {}), ...(c.parent && !catTop(bcDraft, c) ? { parent: c.parent } : {}), ...(c.sd ? { sd: 1 } : {}), ...(c.ms ? { ms: 1 } : {}) })).filter((c) => c.name); // v562: 하위(진행글 포함)·처음 만들어 준 표시 지키기
   if (new Set(list.map((c) => c.name)).size !== list.length) { toast("같은 이름의 카테고리가 있어요"); return; }
   $("bcSave").disabled = true;
   try {
@@ -9271,7 +9305,7 @@ let hcSt = {}, hcKid = null;
 try { hcSt = JSON.parse(localStore.getItem(HC_KEY) || "{}") || {}; } catch { hcSt = {}; }
 const hcSave = () => { try { localStore.setItem(HC_KEY, JSON.stringify(hcSt)); } catch {} };
 const hcSend = (m) => $("hcFrame").contentWindow?.postMessage(m, location.origin);
-function hcKids() { return kids.filter((k) => !k.adult).map((k) => ({ id: k.id, nick: k.nick })); }
+function hcKids() { return [...kids.filter((k) => !k.adult), ...kids.filter((k) => k.adult)].map((k) => ({ id: k.id, nick: k.nick })); } // v562: 엄마도 고를 수 있게 (아이 다음)
 async function hcPull() {
   const rows = await sync.hjProgGet(); if (!rows) return;
   for (const r of rows) { if (r.k !== "card") continue; const a = hcSt[r.kid_id]; if (!a || (r.v?.at || 0) > (a.at || 0)) { hcSt[r.kid_id] = r.v; if (r.kid_id === hcKid) hcSend({ t: "hc-state", kid: hcKid, v: r.v }); } }
