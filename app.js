@@ -12688,7 +12688,7 @@ function pastCmtGate(p) {
   pastLoad().then((L) => { if (postNow !== p) return; const x = L.find((y) => y.corner === k); if (!x) return;
     const ok = !!x.mem && !pastShut(x.end); nw.hidden = !ok; sh.hidden = ok; if (!ok) sh.textContent = `🗂 지난 팀방이에요 · ${pastCmtTxt(x.end, x.mem)}`; });
 }
-function pastBtn() { const b = $("pastOpen"); if (!b) return; if (!AUTH.user || AUTH.offline || PEEK) { b.hidden = true; return; } pastLoad().then((L) => { b.hidden = !L.length; $("pastN").textContent = L.length ? `${L.length.toLocaleString()}개` : ""; const tw = $("sarTeam"); if (tw && L.length) tw.hidden = false; }); }
+function pastBtn() { const b = $("pastOpen"); if (!b) return; if (!AUTH.user || AUTH.offline || PEEK) { b.hidden = true; return; } pastLoad().then((L) => { b.hidden = !L.length; $("pastN").textContent = L.length ? L.length.toLocaleString() : ""; const tw = $("sarTeam"); if (tw && L.length) tw.hidden = false; }); }
 function pastOpen() { pastLoad(true).then(() => { const g = $("pastGr"); if (g.options.length < 2) g.insertAdjacentHTML("beforeend", ["초1", "초2", "초3", "초4", "초5", "초6", "중1", "중2", "중3"].map((x) => `<option>${x}</option>`).join("")); pastPaint(); }); if (!$("pastPage").open) $("pastPage").showModal(); }
 function pastPaint() {
   const L = PAST || [], q = past.q.trim().toLowerCase();
