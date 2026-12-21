@@ -1494,7 +1494,7 @@ const paintShelf = () => {
   // v375: 한글책·영어책도 「읽은 시간」(적고 싶을 때만) + 시간 단추 — 포트폴리오 그날 그 책 시간으로 저장 (집중듣기는 그대로 꼭 적기)
   const fo = chosenShelf === "focus";
   $("focusRow").hidden = false;
-  $("timeLabel").textContent = "시간"; $("timeOpt").hidden = fo; $("timeIco").innerHTML = ico(fo ? "ear" : "clock"); // v511: 이름은 「시간」
+  $("timeLabel").textContent = "시간"; $("timeOpt").hidden = false; /* v567: 집중듣기도 적고 싶을 때만 */ $("timeIco").innerHTML = ico(fo ? "ear" : "clock"); // v511: 이름은 「시간」
   if ($("rState")) paintState();
   $("rDone").nextElementSibling.textContent = chosenShelf === "focus" ? "다 들음" : "완독";
 };
@@ -2129,7 +2129,7 @@ function saveRecord() {
   if (from < 1 || from > to) { toast(`시작 쪽(${from}쪽)이 끝 쪽(${to}쪽)보다 클 수 없어요`); $("rFrom").focus(); return; }
 
   const minutes = chosenShelf === "focus" ? ((parseInt($("rHour").value, 10) || 0) * 60 + (parseInt($("rMin").value, 10) || 0)) || null : null;
-  if (chosenShelf === "focus" && !minutes) { toast("집중듣기 시간을 적어 주세요"); $("rMin").focus(); return; }
+  // v567: 집중듣기도 시간 없이 책만 먼저 적을 수 있어요 (그날 전체 들은 시간은 포트폴리오 제목 줄에)
   if (rDay > localDay()) { rDay = localDay(); paintDate(); toast("오늘 이후 날짜는 고를 수 없어요"); return; }
   const arIn = $("rAr").value.trim(), ar = chosenShelf === "ko" ? null : arNum(arIn);
   if (chosenShelf !== "ko" && arIn && !ar) { toast("AR 지수는 0.1부터 14.9까지 숫자로 적어 주세요"); $("rAr").focus(); return; }
@@ -3184,7 +3184,8 @@ function decorate(c) {
   }
   // 한글책·영어책: 그날 전체 시간은 포트폴리오 제목 줄에서 바로 적음
   // v285: 흘려듣기는 집중듣기처럼 영상마다 시간을 적어요 (제목 줄 전체 시간 칸 없앰. 예전에 적은 전체 시간은 줄로 그대로 보여요)
-  if (c.kind === "book") d.tot = true;
+  // v567: 집중듣기·흘려듣기·수학 등 시간 기록도 제목 줄에서 그날 전체 시간을 적어요 (하트민트님 건의)
+  if (c.kind === "book" || c.kind === "focus" || c.kind === "time") d.tot = true;
   if (c.kind === "note") Object.assign(d, { text: c.key === "memo" ? "메모 · 일기" : c.key === "secret" ? "나만 보는 비밀 메모" : "내용", textPh: c.key === "secret" ? "여기 쓴 글과 사진은 나만 볼 수 있어요. 친구들은 책장을 구경해도 못 봐요." : "오늘 있었던 일, 느낀 점, 칭찬할 점을 일기처럼 자유롭게 적어요" });
   return d;
 }
@@ -3388,7 +3389,7 @@ function saveTotal(box, quiet) {
   if (quiet) { if (changed) box.dataset.dirty = "1"; return; }
   if (!changed && !box.dataset.dirty) return; // 바뀐 게 없으면 그대로
   delete box.dataset.dirty;
-  toast(minutes ? `✓ ${CAT[cat].name} ${fmtMin(minutes)} 저장했어요` : `${CAT[cat].name} 읽은 시간을 지웠어요`);
+  toast(minutes ? `✓ ${CAT[cat].name} ${fmtMin(minutes)} 저장했어요` : `${CAT[cat].name} 전체 시간을 지웠어요`);
   render(); if (openDayKey && $("dayDialog").open) fillDay(openDayKey);
 }
 let totTimer = null;
@@ -3511,17 +3512,17 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
         // 박스 제목에 종류 이름·아이콘이 있으니, 기록에는 내용만
         const mins = j.minutes ? fmtMin(j.minutes) : "";
         const note = c.kind === "note" && !j.what;
-        const main = j.total ? `${c.key === "listen" ? "전체 들은 시간" : "전체 읽은 시간"} ${mins}` : j.what || mins || c.name;
+        const main = j.total ? `${c.key === "listen" || c.kind === "focus" ? "전체 들은 시간" : c.kind === "book" ? "전체 읽은 시간" : "전체 한 시간"} ${mins}` : j.what || mins || c.name;
         const sub = j.total ? j.text || "" : j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
         rows += `<div class="day-item link" data-edit="${j.id}">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}
           <div class="grow">${note ? richHtml(j.text, j.photos || [], "ph-row", "dn-text") + docsHtml(j.files) : `<b>${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${j.photos?.length ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}`}</div>
           <button type="button" class="x" data-del="${j.id}" aria-label="지우기">✕</button></div>`;
       }
     }
-    if (c.tot) { // 한글책·영어책·흘려듣기: 제목 줄에서 그날 전체 시간을 바로 적기 (기록이 없는 날도 칸은 보여요)
+    if (c.tot) { // 한글책·영어책·집중듣기·흘려듣기·수학(v567): 제목 줄에서 그날 전체 시간을 바로 적기 (기록이 없는 날도 칸은 보여요)
       const m = journalOn(day, c.key).find((j) => j.total)?.minutes || 0;
       // v389: 책마다 적은 시간이 있고 하루 전체 시간은 안 적은 날 → 빈칸 대신 책 시간 합계만 글자로 (또 적으라는 것처럼 보이지 않게)
-      const bm = m ? 0 : journalOn(day, c.key).reduce((a, j) => a + (!j.total && j.book && j.minutes > 0 ? j.minutes : 0), 0);
+      const bm = m ? 0 : journalOn(day, c.key).reduce((a, j) => a + (!j.total && (j.book || !c.book) && j.minutes > 0 ? j.minutes : 0), 0) + (c.hybrid ? booksOn(day, c.key).reduce((a, x) => a + (x.s.minutes || 0), 0) : 0); // v567: 집중듣기는 책마다 적은 시간 + 직접 적은 시간, 흘려듣기·수학은 하나씩 적은 시간 합
       // v449: 책 시간 합계가 있는 날도 칸에 미리 채워 두고 바로 고칠 수 있게 (그대로 두면 저장 안 함 · 책 시간 고치면 따라 바뀜)
       const tm = m || bm;
       const tot = PEEK ? (tm ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(tm)}</span>` : "")
