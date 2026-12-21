@@ -6134,3 +6134,26 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .rt-sz .rt-ed { background: #fff3c4; }
 .se-pic { position: relative; }
 .se-pic .se-ed { position: absolute; left: 4px; bottom: 4px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: rgba(255,255,255,.92); font-size: 15px; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+/* v566: 새 소식 창 · 방명록 사진 */
+.np-dlg { width: min(360px, 92vw); border-radius: 22px; padding: 0; }
+.np-in { padding: 20px 18px 16px; display: flex; flex-direction: column; gap: 10px; }
+.np-t { margin: 0 0 2px; font-size: 18px; font-weight: 800; color: #1f3b2a; }
+.np-r { margin: 0; padding: 10px 12px; border-radius: 14px; background: #f6f2e8; font-size: 15px; }
+.np-r b { color: #D9433B; }
+.np-r small { display: block; margin-top: 2px; font-size: 12.5px; color: #7a7a6a; }
+.np-bell { margin: 2px 0 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: #5b5a4c; line-height: 1.45; }
+.np-bi { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #fff3c4; display: grid; place-items: center; }
+.np-bi .ico { width: 17px; height: 17px; }
+.np-b { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.np-b .btn { flex: 1; min-width: 120px; }
+.np-later { width: 100%; text-align: center; color: #7a7a6a; }
+.bell.np-hint { animation: npPulse 1s ease-in-out 5; border-radius: 50%; }
+@keyframes npPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(245,215,110,0); } 50% { box-shadow: 0 0 0 8px rgba(245,215,110,.9); } }
+.gb-cam { border: 1px solid #d9d2bf; background: #fff; border-radius: 999px; padding: 5px 10px; font-size: 15px; cursor: pointer; }
+.gb-cam small { font-size: 12px; color: #6f6a5d; }
+.gb-cam[hidden], .gb-pv[hidden] { display: none; }
+.gb-pv { position: relative; display: inline-flex; align-items: center; gap: 4px; }
+.gb-pv img { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; }
+.gb-pv button { width: 24px; height: 24px; border: 0; border-radius: 50%; background: #f1ede2; font-size: 12px; cursor: pointer; }
+.gb-ph { display: block; margin: 6px 0 0; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.gb-ph img { width: 96px; height: 96px; object-fit: cover; border-radius: 12px; background: #eee; display: block; }

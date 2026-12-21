@@ -7642,13 +7642,13 @@ function gbPreview(st, n = st.me || st.full ? 2 : 10) { // v556: 남의 집 「�
   const head = `<div class="pop-head"><h3 class="sec-title">방명록 ${st.gb ? `<small class="muted">${top.length}</small>` : ""}</h3><button type="button" class="link-btn" data-act="guest">${mine ? (st.me || top.length ? "전체보기 ›" : `${ico("pencil")} 남기기`) : `${ico("pencil")} 남기기`}</button></div>`;
   if (!st.gb) return head + `<p class="muted bl-msg sm">불러오는 중…</p>`;
   if (!top.length) return head + (st.me ? `<p class="muted bl-msg sm">아직 방명록이 없어요. 이웃이 인사를 남기면 여기에 보여요.</p>` : `<button type="button" class="gb-first" data-act="guest">${ico("pencil")} 첫 인사를 남겨 보세요 😊</button>`); // v557: 빈 방명록은 큰 단추로 (작은 「남기기」가 잘 안 눌려서)
-  return head + `<ul class="gb-mini">${top.slice(0, n).map((g) => `<li><button type="button" data-act="guest">${avatar(g.nick, g.face, "av sm")}<span><b>${esc(g.nick)}</b>${g.secret ? `<i class="lk">${ico("lock")}</i>` : ""}<em>${esc(g.body.length > 50 ? g.body.slice(0, 50) + "…" : g.body)}</em></span></button></li>`).join("")}</ul>`;
+  return head + `<ul class="gb-mini">${top.slice(0, n).map((g) => `<li><button type="button" data-act="guest">${avatar(g.nick, g.face, "av sm")}<span><b>${esc(g.nick)}</b>${g.secret ? `<i class="lk">${ico("lock")}</i>` : ""}<em>${g.photo ? "📷 " : ""}${esc(g.body.length > 50 ? g.body.slice(0, 50) + "…" : g.body)}</em></span></button></li>`).join("")}</ul>`;
 }
 let gbNow = null, gbReply = null;
 async function openGuest(st) {
   gbNow = st; gbReply = null;
   $("gbHead").textContent = st.me ? "내 방명록" : `${st.nick}님의 방명록`;
-  $("gbForm").hidden = !!st.me; $("gbIn").value = ""; $("gbSecret").checked = false;
+  $("gbForm").hidden = !!st.me; $("gbIn").value = ""; $("gbSecret").checked = false; gbPicSet(null);
   paintGuest(); if ($("gbPage").open) $("gbPage").close(); $("gbPage").showModal(); /* v557: 뒤에 열려 있던 방명록 창이면 닫고 다시 열어 맨 위로 (남기기를 눌러도 안 보이던 것) */
   await loadGuest(st); if (gbNow === st) paintGuest();
 }
@@ -7663,12 +7663,19 @@ function paintGuest() {
   const row = (g, sub) => `<li class="gb-item${sub ? " sub" : ""}">
       <div class="gb-top"><button type="button" class="who" data-u="${esc(g.user_id)}">${avatar(g.nick, g.face, "av sm")}<b>${esc(g.nick)}</b></button>${g.secret ? `<span class="gb-lock" title="비밀글" aria-label="비밀글">${ico("lock")}</span>` : ""}<small>${ago(g.created_at)}</small>${edMark(g)}
         <span class="gb-acts">${me ? heart(g) : ""}${edBtn(g, "guestbook", 300)}${canReply(g) ? `<button type="button" class="link-btn" data-g="reply" data-id="${g.id}">답글</button>` : ""}${g.user_id === me || st.me ? `<button type="button" class="icon-btn" data-g="del" data-id="${g.id}" aria-label="지우기" title="지우기">${ico("trash")}</button>` : `<button type="button" class="icon-btn" data-g="flag" data-id="${g.id}" aria-label="신고" title="신고">${ico("flag")}</button>`}</span></div>
-      <p data-bd="${esc(g.id)}">${linkHtml(esc(g.body))}</p>
+      <p data-bd="${esc(g.id)}">${linkHtml(esc(g.body))}</p>${g.photo ? `<button type="button" class="gb-ph" data-g="ph" data-p="${esc(g.photo)}" aria-label="사진 크게 보기"><img data-gph="${esc(g.photo)}" alt=""></button>` : ""}
       ${gbReply === g.id ? `<div class="gb-rbox"><textarea id="gbRIn" maxlength="300" rows="2" placeholder="답글을 남겨요 (엔터는 줄 바꿈)"></textarea><button type="button" class="pill-btn" data-g="send" data-id="${g.id}">남기기</button></div>` : ""}</li>`;
   $("gbList").innerHTML = top.length ? top.map((g) => row(g) + [...all].filter((x) => x.parent_id === g.id).reverse().map((x) => row(x, true)).join("")).join("")
     : `<li class="muted">${st.me ? "아직 방명록이 없어요" : "첫 인사를 남겨 보세요 😊"}</li>`;
   if (gbReply) setTimeout(() => $("gbRIn")?.focus(), 30);
+  { const ims = [...$("gbList").querySelectorAll("img[data-gph]")]; if (ims.length) sync.thumbUrls(ims.map((x) => x.dataset.gph)).then((u) => ims.forEach((x, i) => { if (u[i]) x.src = u[i]; })).catch(() => {}); } // v566
 }
+// v566: 방명록 사진 한 장 (작게) — 고른 사진은 🎨로 꾸밀 수도 있어요
+let gbPic = null;
+function gbPicSet(p) { if (gbPic?.url) URL.revokeObjectURL(gbPic.url); gbPic = p; const v = $("gbPv"); v.hidden = !p; v.innerHTML = p ? `<img src="${p.url}" alt=""><button type="button" data-pv="ed" aria-label="사진 꾸미기">🎨</button><button type="button" data-pv="x" aria-label="사진 빼기">✕</button>` : ""; $("gbCam").hidden = !!p; }
+$("gbCam").addEventListener("click", () => $("gbFile").click());
+$("gbFile").addEventListener("change", () => { const f = pickImages($("gbFile"))[0]; $("gbFile").value = ""; if (f) gbPicSet({ file: f, url: URL.createObjectURL(f) }); });
+$("gbPv").addEventListener("click", async (e) => { const b = e.target.closest("[data-pv]"); if (!b || !gbPic) return; if (b.dataset.pv === "x") { gbPicSet(null); return; } const nf = await peEdit(gbPic); if (nf) gbPicSet({ file: nf, url: URL.createObjectURL(nf) }); });
 $("gbClose").addEventListener("click", () => $("gbPage").close());
 $("gbPage").addEventListener("close", () => { if (gbNow) for (const r of [$("myBlog"), $("momBlog")]) { for (const s of r.querySelectorAll(".gb-sec")) if (gbNow === myBlog || gbNow === momNow) s.innerHTML = gbPreview(gbNow, s.classList.contains("gb-pc") ? 3 : undefined); } });
 $("gbForm").addEventListener("submit", async (e) => {
@@ -7676,7 +7683,9 @@ $("gbForm").addEventListener("submit", async (e) => {
   const body = $("gbIn").value.trim(); if (!body || !gbNow) return;
   if (!sync.myNick()) { toast("방명록을 남기려면 엄마 별명을 먼저 정해 주세요"); openNick(false); return; }
   $("gbSend").disabled = true;
-  try { await sync.addGuest(gbNow.uid, body, $("gbSecret").checked); $("gbIn").value = ""; $("gbSecret").checked = false; await loadGuest(gbNow); paintGuest(); toast("방명록을 남겼어요"); }
+  try {
+    let photo = null; if (gbPic) { toast("사진 올리는 중…", 30000); try { photo = await upPhoto(gbPic.file, "gb"); } catch { toast("사진을 올리지 못했어요. 글만 남길까요? 다시 눌러 주세요"); gbPicSet(null); $("gbSend").disabled = false; return; } }
+    await sync.addGuest(gbNow.uid, body, $("gbSecret").checked, null, photo); $("gbIn").value = ""; $("gbSecret").checked = false; gbPicSet(null); await loadGuest(gbNow); paintGuest(); toast("방명록을 남겼어요"); }
   catch (err) { toast(/ban/i.test(String(err?.message)) ? BAN_MSG : "남기지 못했어요. 인터넷 연결을 확인해 주세요"); }
   $("gbSend").disabled = false;
 });
@@ -7694,8 +7703,9 @@ $("gbList").addEventListener("click", async (e) => {
     catch { toast("남기지 못했어요. 인터넷 연결을 확인해 주세요"); b.disabled = false; }
   } else if (g === "del") {
     if (!confirm("이 방명록 글을 지울까요?")) return;
-    try { await sync.deleteGuest(id); await loadGuest(gbNow); paintGuest(); } catch { toast("지우지 못했어요"); }
-  } else if (g === "flag") reportIt("guest", id);
+    try { await sync.deleteGuest(id, gbNow.gb.find((x) => x.id === id)?.photo || null); await loadGuest(gbNow); paintGuest(); } catch { toast("지우지 못했어요"); }
+  } else if (g === "ph") { try { const [u] = await sync.photoUrls([b.dataset.p]); if (u) avPop(u); } catch { /* 없음 */ } } // v566
+  else if (g === "flag") reportIt("guest", id);
   else if (g === "who") { // v519: 내 방명록 글 하트 ▾ → 누른 사람
     e.stopPropagation(); const li = b.closest("li"); let box = li?.querySelector(":scope > .who-bub.gb-who");
     if (li && !box) { box = Object.assign(document.createElement("div"), { className: "who-bub gb-who", hidden: true }); li.appendChild(box); }
@@ -9441,7 +9451,32 @@ async function checkAlerts(full = false) {
     alRead = new Set([...loc, ...srvRead]);
     paintBell();
     if ($("alertPage").open) paintAlerts();
+    if (!npTried) { npTried = true; setTimeout(() => newsPop(0), 2500); } // v566
   } catch { /* 조용히 넘어가요 */ }
+}
+// v566: 종(🔔)을 한 번도 안 눌러 본 분께 — 확인 안 한 방명록 · 이웃 추가 · 댓글이 있으면 하루 한 번 「새 소식」 창
+let npTried = false;
+const NP_CMT = new Set(["post", "blog", "rcmt", "ccmt"]);
+function newsPop(tries) {
+  const uid = sync.myId(); if (!uid || PEEK || AUTH.offline || alSeen) return; // 종을 한 번이라도 눌렀으면 안 띄워요
+  const key = `kbc:np:${uid}`, today = localDay(); if (localStorage.getItem(key) === today) return;
+  if (document.querySelector("dialog[open]")) { if (tries < 8) setTimeout(() => newsPop(tries + 1), 8000); return; } // 다른 창이 떠 있으면 조금 뒤에
+  const nw = alerts.filter(alNew), gb = nw.filter((a) => a.src === "guest"), fo = nw.filter((a) => a.src === "follow"), cm = nw.filter((a) => NP_CMT.has(a.src));
+  if (!gb.length && !fo.length && !cm.length) return;
+  const who = (l) => { const ns = [...new Set(l.map((a) => a.nick).filter(Boolean))]; return ns.length ? `${esc(ns[0])}님${ns.length > 1 ? ` 외 ${ns.length - 1}명` : ""}` : ""; };
+  let d = $("newsPop");
+  if (!d) { d = document.createElement("dialog"); d.id = "newsPop"; d.className = "np-dlg"; document.body.append(d);
+    d.addEventListener("click", (e) => { const b = e.target.closest("[data-np]"); if (!b) return; localStorage.setItem(key, localDay()); d.close();
+      if (b.dataset.np === "gb") openGuest({ uid: sync.myId(), me: true, nick: sync.myNick(), face: sync.myFace?.() || null });
+      else if (b.dataset.np === "al") $("bellBtn").click();
+      if (b.dataset.np !== "al") { const bb = $("bellBtn"); bb.classList.add("np-hint"); setTimeout(() => bb.classList.remove("np-hint"), 6000); } }); }
+  d.innerHTML = `<div class="np-in"><p class="np-t">🔔 확인 안 한 소식이 있어요</p>
+    ${gb.length ? `<p class="np-r">📖 방명록에 새 글 <b>${gb.length}개</b><small>${who(gb)}</small></p>` : ""}
+    ${fo.length ? `<p class="np-r">💛 나를 이웃으로 추가한 분 <b>${fo.length}명</b><small>${who(fo)} · 서로 이웃을 맺어 보세요</small></p>` : ""}
+    ${cm.length ? `<p class="np-r">💬 내 글에 새 댓글 <b>${cm.length}개</b><small>${who(cm)}</small></p>` : ""}
+    <p class="np-bell"><span class="np-bi">${ico("bell")}</span><span>앞으로는 화면 오른쪽 위 <b>종(🔔)</b>을 누르면 새 소식을 언제든 볼 수 있어요</span></p>
+    <div class="np-b">${gb.length ? `<button type="button" class="btn dark" data-np="gb">방명록 보기</button>` : ""}<button type="button" class="btn ${gb.length ? "" : "dark"}" data-np="al">알림 모두 보기</button><button type="button" class="link-btn np-later" data-np="later">다음에</button></div></div>`;
+  d.showModal();
 }
 // "day:아이id:2026-12-08" → "12월 8일 호수"
 const alDayTxt = (ref) => { const [, kid, d] = String(ref).split(":"); const kn = kids.find((k) => k.id === kid)?.nick; return d ? `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일${kn ? " " + kn : ""}` : "내"; };

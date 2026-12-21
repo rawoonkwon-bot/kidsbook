@@ -1664,13 +1664,13 @@ export async function blogCount(uid) {
 }
 export async function guestbook(owner) {
   const c = await client();
-  const { data, error } = await c.from("guestbook").select("id, owner, parent_id, body, secret, created_at, edited_at, user_id, profiles!guestbook_user_id_fkey(nick, face)").eq("owner", owner).order("created_at", { ascending: false }).limit(200);
+  const { data, error } = await c.from("guestbook").select("id, owner, parent_id, body, secret, photo, created_at, edited_at, user_id, profiles!guestbook_user_id_fkey(nick, face)").eq("owner", owner).order("created_at", { ascending: false }).limit(200);
   if (error) throw error;
   return (data || []).map((x) => ({ ...x, nick: x.profiles?.nick || "(알 수 없음)", face: x.profiles?.face || null }));
 }
-export async function addGuest(owner, body, secret = false, parentId = null) {
+export async function addGuest(owner, body, secret = false, parentId = null, photo = null) { // v566: 사진 한 장 (photo = 올린 사진 경로)
   const c = await client();
-  const { error } = await c.from("guestbook").insert({ owner, body, secret, parent_id: parentId });
+  const { error } = await c.from("guestbook").insert({ owner, body, secret, parent_id: parentId, ...(photo ? { photo } : {}) });
   if (error) throw error;
 }
 // v296: 방명록 하트 — { 글 id: { n, mine } }
@@ -1687,10 +1687,11 @@ export async function toggleGuestLike(id) {
   if (error) throw error;
   return data ? { n: data.n || 0, mine: !!data.mine } : null;
 }
-export async function deleteGuest(id) {
+export async function deleteGuest(id, photo = null) {
   const c = await client();
   const { error } = await c.from("guestbook").delete().eq("id", id);
   if (error) throw error;
+  if (photo) { try { await c.storage.from(BUCKET).remove(withThumbs([photo])); } catch { /* 무시 */ } } // v566
 }
 // ---------- 책 응원 (다른 집 아이 책 기록에 👏 + 짧은 한 줄) ----------
 export async function cheers(owner, recId) {
