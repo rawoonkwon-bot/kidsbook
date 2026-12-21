@@ -7895,8 +7895,11 @@ let bcDraft = [];
 // v535: 하위 카테고리 — 「↳」로 바로 위 카테고리 밑에 넣고, 「↰」로 다시 빼요 (한 단계만). 위 카테고리를 옮기면 하위도 같이 가요
 const bcTop = (c) => catTop(bcDraft, c);
 const bcSort = () => { bcDraft = catOrder(bcDraft); };
+let bcSig0 = "";
+const bcSig = () => JSON.stringify(bcDraft.map((c) => [c.id, c.name, c.parent || ""])) + "|" + JSON.stringify([...bcMoves]);
 function paintBcEdit() {
   bcSort();
+  $("bcSave").classList.toggle("dirty", !!bcSig0 && bcSig() !== bcSig0); // v563: 바꾼 게 있으면 「저장」에 빨간 별표
   const n = new Map(); for (const b of myBlog?.list || []) { const k = bcCatOf(b); if (k) n.set(k, (n.get(k) || 0) + 1); }
   $("bcList").innerHTML = bcDraft.map((c, i) => { const sub = !bcTop(c); // v561: 네이버 모바일처럼 「이름 (글 수) ⋮」 한 줄 · 나머지는 ⋮ 메뉴로
     return `<li data-i="${i}" class="bc-row${sub ? " bc-sub" : ""}${c.fixed ? " bc-fix" : ""}"><span class="bc-nm">${sub ? '<i class="bc-l" aria-hidden="true">ㄴ</i>' : ""}${esc(c.name)} <small>(${n.get(c.id) || 0})</small></span>${c.fixed ? `<span class="bc-lock" title="아이 진행글은 바꿀 수 없어요" aria-label="바꿀 수 없음">🔒</span>` : `<button type="button" class="bc-dots" data-menu aria-label="${esc(c.name)} 메뉴">⋮</button>`}</li>`;
@@ -7910,6 +7913,7 @@ const bcPosts = (id) => (myBlog?.list || []).filter((b) => bcCatOf(b) === id);
 function openBcEdit() {
   bcDraft = jinCats().map((c) => ({ ...c, fixed: !!c.kid })); // 아이 진행글은 고정
   bcMoves = new Map(); bcMvC = null; $("bcMv").hidden = true;
+  bcSig0 = ""; bcSort(); bcSig0 = bcSig();
   paintBcEdit();
   $("bcEdit").showModal();
 }

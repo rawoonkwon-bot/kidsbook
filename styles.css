@@ -4786,10 +4786,10 @@ body.peek #qrOpen { display: none; }
   .bg-sq { width: 108px; height: 108px; }
   .bl-side .bl-cats-w { flex-direction: column; border-bottom: 0; margin: 2px 0 0; padding-left: 0; }
   .bl-side .bl-cats-w .cat-more { display: none; }
-  .bl-side .bl-cats-w:not([data-n="1"]):not([data-n="2"]):not([data-n="3"]):not([data-n="4"]):not([data-n="5"]):not([data-n="6"]) .cat-more { display: flex; width: auto; gap: 4px; align-items: center; justify-content: center; padding: 8px 0 2px; font: inherit; font-size: 13px; font-weight: 700; }
+  .bl-side .bl-cats-w:not([data-n="1"]):not([data-n="2"]):not([data-n="3"]):not([data-n="4"]):not([data-n="5"]):not([data-n="6"]):not([data-n="7"]):not([data-n="8"]):not([data-n="9"]):not([data-n="10"]):not([data-n="11"]):not([data-n="12"]):not([data-n="13"]):not([data-n="14"]):not([data-n="15"]) .cat-more { display: flex; width: auto; gap: 4px; align-items: center; justify-content: center; padding: 8px 0 2px; font: inherit; font-size: 13px; font-weight: 700; }
   .bl-side .bl-cats-w .cat-more .cm-pc { display: inline; }
   .bl-side .bl-cats-w.open .cat-more .ico { transform: rotate(180deg); }
-  .bl-side .bl-cats-w:not(.open) .bl-cats button:nth-child(n+7):not(.on) { display: none; }
+  .bl-side .bl-cats-w:not(.open) .bl-cats button:nth-child(n+16):not(.on) { display: none; } /* v563: 15줄까지 한 번에 */
 }
 .bg-back { font-weight: 700; }
 .tp-grid.bg-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
@@ -6001,3 +6001,98 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .bc-mv button:disabled { opacity: .35; cursor: default; }
 .bc-mv .bc-mv-ok { width: auto; padding: 0 14px; font-size: 14px; font-weight: 800; background: #f5d76e; }
 .bc-list2 li.bc-moving { background: #fff3c4; transition: background .2s; }
+/* v563: 카테고리 바꾼 게 있으면 저장 단추에 빨간 별표 */
+#bcSave { position: relative; }
+#bcSave.dirty::after { content: "✱"; position: absolute; top: -6px; right: -4px; color: #E0453A; font-size: 18px; font-weight: 900; line-height: 1; }
+
+/* v563: 컴퓨터 블로그 옆 칸 카테고리 간격 좁게 · 15줄까지 접지 않고 한 눈에 */
+@media (min-width: 900px) {
+  .bl-catsec .bl-cats { gap: 0; }
+  .bl-catsec .bl-cats button { padding: 5px 10px; font-size: 14px; line-height: 1.35; }
+  .bl-catsec .bl-cats button.sub { padding-left: 16px; font-size: 13.5px; font-weight: 600; color: #6f6a5d; }
+  .bl-catsec .bl-cats button.sub.on { color: #F3EFE6; }
+  .bl-catsec .pop-head { margin-bottom: 4px; }
+}
+/* v563: 컴퓨터 블로그 옆 칸 — 글감·태그 글씨·단추 작게 */
+@media (min-width: 900px) {
+  .bl-side section .sec-title { font-size: 15px; }
+  .bl-side section .pop-head .link-btn { font-size: 12.5px; }
+  .bl-side .tchips { gap: 5px; }
+  .bl-side .tchip { padding: 4px 10px; gap: 4px; font-size: 13px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .bl-side .tchip .ico { width: 14px; height: 14px; }
+  .bl-side .tchip span { font-size: 12px; }
+  .bl-side .bl-tags.sm button { padding: 2px 7px; font-size: 11.5px; }
+}
+/* v563: 컴퓨터 블로그 옆 칸 전체를 촘촘하게 — 프로필 한 줄 · 단추 작게 · 제목 작게 */
+@media (min-width: 900px) {
+  .bl-side { padding: 14px 14px 16px; gap: 2px; border-radius: 18px; }
+  .bl-side .bl-head { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 8px; }
+  .bl-side .bl-head .av.big { width: 46px; height: 46px; font-size: 18px; flex: none; }
+  .bl-side .bl-head .grow { min-width: 0; flex: 1; }
+  .bl-side .bl-head h2 { font-size: 16px; margin: 0; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bl-side .bl-head p { font-size: 11.5px; margin: 2px 0 0; }
+  .bl-side .bl-head .follow-btn { flex-basis: 100%; padding: 7px 0; font-size: 13px; }
+  .bl-side .bl-pills { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 2px; }
+  .bl-side .bl-pill { justify-content: center; padding: 7px 8px; font-size: 13px; gap: 4px; min-height: 0; }
+  .bl-side .bl-pill .ico { width: 15px; height: 15px; }
+  .bl-side section { margin-top: 10px; }
+  .bl-side .bl-catsec { margin-top: 0; }
+  .bl-side > section:empty, .bl-side > div:empty { display: none; }
+  .bl-side .pop-head { margin-bottom: 4px; align-items: center; }
+  .bl-side .sec-title { font-size: 14px; }
+  .bl-side .ed-pill.sm { padding: 2px 8px; font-size: 11.5px; }
+  .bl-side .ed-pill.sm .ico { width: 12px; height: 12px; }
+  .bl-side .bl-cats-w .cat-more { padding: 4px 0 0; font-size: 12px; }
+}
+@media (min-width: 900px) { .bl-side .gb-m, .bl-side .bg-m { margin: 0; } }
+@media (min-width: 900px) { .bl-side .sec-title { margin: 0; } .bl-side section .sec-title + * { margin-top: 6px; } }
+/* v563: 카테고리 목록 — 네이버 모바일처럼 얇은 줄 · 고른 칸은 초록 글씨 · 위 칸 굵게, 하위 보통 */
+@media (min-width: 900px) {
+  .bl-side .bl-catsec .bl-cats button { border-radius: 0; padding: 7px 2px; border-bottom: 1px solid #ece6d6; font-weight: 700; color: var(--ink); }
+  .bl-side .bl-catsec .bl-cats button:hover { background: #f6f2e8; }
+  .bl-side .bl-catsec .bl-cats button:first-child { border-bottom: 1.5px solid #cfc7b2; }
+  .bl-side .bl-catsec .bl-cats button small { font-weight: 600; color: #8a8478; }
+  .bl-side .bl-catsec .bl-cats button.sub { padding-left: 14px; font-weight: 500; color: #4a463d; }
+  .bl-side .bl-catsec .bl-cats button.sub .cs-sub { display: inline; font-style: normal; color: #a39c8c; font-size: 13px; margin-right: 3px; }
+  .bl-side .bl-catsec .bl-cats button.on, .bl-side .bl-catsec .bl-cats button.sub.on { background: none; color: #2F8A3E; font-weight: 800; }
+  .bl-side .bl-catsec .bl-cats button.on small { color: #2F8A3E; }
+}
+.cl-list button { padding: 12px 4px; font-size: 15px; font-weight: 700; }
+.cl-list button:first-child { border-bottom: 1.5px solid #cfc7b2; }
+.cl-list button.sub { padding-left: 18px; font-weight: 500; color: #4a463d; }
+.cl-list button.sub small { color: #8a8478; }
+.cl-list button.sub i { display: inline; font-style: normal; color: #a39c8c; font-size: 14px; margin-right: 3px; }
+.cl-list button small { font-weight: 600; color: #8a8478; }
+.cl-list button.on, .cl-list button.on small { color: #2F8A3E; font-weight: 800; }
+/* v563: 블로그 옆 칸 글감 단추도 태그만큼 작게 */
+.bl-side .tchips { gap: 4px; }
+.bl-side .tchip { padding: 2px 8px; gap: 3px; font-size: 11.5px; font-weight: 700; box-shadow: none; border: 1px solid #ddd5c2; background: #fff; }
+.bl-side .tchip .ico { width: 12px; height: 12px; }
+.bl-side .tchip span { font-size: 11px; }
+/* v563: 카테고리 N 표시 작게 */
+.cl-n { width: 14px; height: 14px; font-size: 9px; font-weight: 800; vertical-align: 2px; margin-left: 2px; }
+/* v563: 네이버 모바일과 같게 — 위 칸 보통 글씨 · 하위는 연한 글씨, 맨 앞에 연한 ㄴ */
+.cl-list button { font-weight: 500; color: #222; }
+.cl-list button small { font-weight: 500; color: #222; }
+.cl-list button.sub { padding-left: 4px; font-weight: 400; color: #a39c8c; }
+.cl-list button.sub small { color: #a39c8c; font-weight: 400; }
+.cl-list button.sub i { display: inline-block; width: 22px; color: #cfc7b2; font-size: 13px; margin: 0; }
+.cl-list button.on, .cl-list button.on small, .cl-list button.sub.on, .cl-list button.sub.on small { color: #2F8A3E; font-weight: 800; }
+@media (min-width: 900px) {
+  .bl-side .bl-catsec .bl-cats button { font-weight: 500; color: #222; }
+  .bl-side .bl-catsec .bl-cats button small { font-weight: 500; color: #222; }
+  .bl-side .bl-catsec .bl-cats button.sub { padding-left: 2px; font-weight: 400; color: #a39c8c; }
+  .bl-side .bl-catsec .bl-cats button.sub small { color: #a39c8c; font-weight: 400; }
+  .bl-side .bl-catsec .bl-cats button.sub .cs-sub { display: inline-block; width: 18px; margin: 0; color: #cfc7b2; font-size: 12px; }
+  .bl-side .bl-catsec .bl-cats button.on, .bl-side .bl-catsec .bl-cats button.on small, .bl-side .bl-catsec .bl-cats button.sub.on, .bl-side .bl-catsec .bl-cats button.sub.on small { color: #2F8A3E; font-weight: 800; }
+}
+/* v563: 카테고리 목록 글씨 한 단계 작게 */
+.cl-list button { font-size: 14px; padding: 11px 4px; }
+.cl-list button small { font-size: 13px; }
+.cl-list button.sub { font-size: 13.5px; }
+.cl-head b { font-size: 18px; }
+@media (min-width: 900px) {
+  .bl-side .bl-catsec .bl-cats button { font-size: 13px; padding: 6px 2px; }
+  .bl-side .bl-catsec .bl-cats button small { font-size: 12px; }
+  .bl-side .bl-catsec .bl-cats button.sub { font-size: 12.5px; }
+}
