@@ -8680,6 +8680,7 @@ function foLevel(r) { // → [단계 글씨, 어림인지]
   { const sa = r.isbn && !arNum(r.ar) && !isKoTitle(r.title) ? arSrvMap().get(r.isbn) : null; if (sa) r = { ...r, ar: sa }; } // v477: 다른 회원이 적은 AR
   // v476: 영어책은 AR 점수부터 · v478: 그다음 렉사일(목록 · 회원이 적은 것)을 AR로 바꿔서 · 그다음 잠수네 어림(점선) · 없을 때만 추천 목록 수준(초중 등)
   if (!isKoTitle(r.title)) { // v472: 영어책은 짧게 「AR2」
+    { const a = arNum(r.ar) ?? arNum(arRef(r.title, r.authors)); if (a != null) return [arHalf(a), false]; } // v575: 진짜 AR이 있으면 잠수네 어림(점선)보다 먼저 (Number the Stars AR 4.5인데 점선 AR4로 나오던 것)
     let est = null;
     try { const x = recLevel(shelfOf(r) === "en" ? r : { ...r, shelf: "en" }); if (x.sh === "en" && x.g) { const l = "AR" + (x.g === "K" ? "0" : x.g.replace(/학년\+?/, "")); if (!x.est) { const a = arNum(r.ar) ?? arNum(arRef(r.title, r.authors)); return [a != null ? arHalf(a) : l, false]; } est = l; } } catch { /* 없음 */ }
     try { const i = usHit(r.isbn, r.title, r.authors); const m = i >= 0 && /^(?:HL|AD|GN|BR)?(-?\d+)L?$/.exec(US_LEX[i] || ""); if (m) return [lexAr(/^BR/.test(US_LEX[i]) ? -1 : Number(m[1])), false]; } catch { /* 없음 */ }
