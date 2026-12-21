@@ -6157,3 +6157,10 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .gb-pv button { width: 24px; height: 24px; border: 0; border-radius: 50%; background: #f1ede2; font-size: 12px; cursor: pointer; }
 .gb-ph { display: block; margin: 6px 0 0; padding: 0; border: 0; background: none; cursor: zoom-in; }
 .gb-ph img { width: 96px; height: 96px; object-fit: cover; border-radius: 12px; background: #eee; display: block; }
+
+/* v568: 별점 안내 한 줄 */
+.st-wrap { display: flex; flex-direction: column; gap: 4px; }
+.st-hint { display: block; font-size: 11.5px; color: #a39c8c; margin-top: 4px; }
+/* v568: 게시판 댓글 사진 한 장 */
+.cm-cam { align-self: center; padding: 6px 10px; }
+.cm-ph img { width: 96px; height: 96px; }

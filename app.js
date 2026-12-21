@@ -2268,7 +2268,7 @@ $("finishSheet").addEventListener("close", () => {
 let act = null; // { r, pages, fromFlow }
 let stars = 0;
 const STAR = `<svg viewBox="0 0 24 24"><path d="M12 2.2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.4l7.1-.6z"/></svg>`;
-// 별점 (반쪽 가능): 별의 왼쪽 절반을 누르면 0.5, 오른쪽을 누르면 1개. 같은 점수를 다시 누르면 지워요
+// 별점 (반쪽 가능, v568): 누르면 별 한 개씩, 같은 별을 한 번 더 누르면 반 개, 또 누르면 지워요
 function starWidget(el, onChange) {
   let v = 0;
   el.innerHTML = [1, 2, 3, 4, 5].map((n) => `<button type="button" role="radio" aria-label="${n}점" data-n="${n}"><span class="sb">${STAR}</span><span class="sf">${STAR}</span></button>`).join("");
@@ -2279,9 +2279,8 @@ function starWidget(el, onChange) {
   });
   el.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
-    const rc = b.getBoundingClientRect(), n = Number(b.dataset.n);
-    const nv = e.clientX && e.clientX < rc.left + rc.width / 2 ? n - 0.5 : n;
-    v = v === nv ? 0 : nv; paint(); onChange?.(v);
+    const n = Number(b.dataset.n); // v568: 누르면 한 개 → 같은 별 한 번 더 누르면 반 개(5 → 4.5) → 한 번 더 누르면 지움
+    v = v === n ? n - 0.5 : v === n - 0.5 ? 0 : n; paint(); onChange?.(v);
   });
   return { get: () => v, set: (x) => { v = Number(x) || 0; paint(); } };
 }
@@ -6055,6 +6054,7 @@ function paintPost() {
   $("pCnt").textContent = p.comments.length || "";
   $("pComments").innerHTML = cmtTree(p.comments, (c) => c.user_id === sync.myId() || adm || cnMine(p), !adm && !cnMine(p), "comments");
   fillCh($("pComments"));
+  { const ims = [...$("pComments").querySelectorAll("img[data-gph]")]; if (ims.length) sync.thumbUrls(ims.map((x) => x.dataset.gph)).then((u) => ims.forEach((x, i) => { if (u[i]) x.src = u[i]; })).catch(() => {}); } // v568: 댓글 사진
   setReTo("p", null);
 }
 // 댓글 + 답글 (한 단계) — 답글의 답글도 같은 댓글 아래에 붙어요
@@ -6066,7 +6066,7 @@ function cmtTree(list, canDel, canReport = true, tb = "comments") {
   const ids = new Set(list.map((c) => c.id));
   const top = list.filter((c) => !c.parent_id || !ids.has(c.parent_id));
   const row = (c, root) => `<li${root !== c.id ? ` class="re"` : ""}><div>${root !== c.id ? `<span class="re-mark">↳</span>` : ""}<button type="button" class="who" data-u="${esc(c.user_id)}">${avatar(c.nick, c.face, "av xs")}<b>${esc(c.nick)}</b></button>${(tb === "blog_comments" ? "" : cBadge(c.user_id, postNow?.topic?.corner || postNow?.topic?.corner_op || ""))}<small>${ago(c.created_at)}</small>${edMark(c)}${c.is_secret ? `<i class="sec-tag" title="비밀 댓글">🔒</i>` : ""}
-      ${sync.myId() && !AUTH.offline ? `<button type="button" class="nh ch" data-ch="${esc(c.id)}" data-tb="${tb}" data-n="0" data-m="0"${c.user_id && c.user_id === sync.myId() ? ` data-own="1"` : ""} aria-label="댓글 좋아요">${HEART_()}</button>` : ""}${sync.myId() ? `<button type="button" class="re-btn" data-r="${root}" data-n="${esc(c.nick)}">답글</button>` : ""}${edBtn(c, tb, 1000)}${canDel(c) ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : canReport && sync.myId() ? `<button type="button" class="rp-btn" data-rp="${c.id}">신고</button>` : ""}</div>${c.is_secret && c.body == null ? `<p class="sec-hid">🔒 비밀 댓글이에요</p>` : `<p data-bd="${esc(c.id)}">${linkHtml(esc(c.body))}</p>`}</li>`;
+      ${sync.myId() && !AUTH.offline ? `<button type="button" class="nh ch" data-ch="${esc(c.id)}" data-tb="${tb}" data-n="0" data-m="0"${c.user_id && c.user_id === sync.myId() ? ` data-own="1"` : ""} aria-label="댓글 좋아요">${HEART_()}</button>` : ""}${sync.myId() ? `<button type="button" class="re-btn" data-r="${root}" data-n="${esc(c.nick)}">답글</button>` : ""}${edBtn(c, tb, 1000)}${canDel(c) ? `<button type="button" class="x" data-c="${c.id}" aria-label="댓글 지우기">✕</button>` : canReport && sync.myId() ? `<button type="button" class="rp-btn" data-rp="${c.id}">신고</button>` : ""}</div>${c.is_secret && c.body == null ? `<p class="sec-hid">🔒 비밀 댓글이에요</p>` : `<p data-bd="${esc(c.id)}">${linkHtml(esc(c.body))}</p>${c.photo ? `<button type="button" class="gb-ph cm-ph" data-cph="${esc(c.photo)}" aria-label="사진 크게 보기"><img data-gph="${esc(c.photo)}" alt=""></button>` : ""}`}</li>`;
   return top.map((c) => row(c, c.id) + list.filter((r) => r.parent_id === c.id).map((r) => row(r, c.id)).join("")).join("")
     || `<li class="muted">첫 댓글을 남겨 보세요</li>`;
 }
@@ -6116,17 +6116,28 @@ $("pActions").addEventListener("click", async (e) => {
 $("pComments").addEventListener("click", async (e) => {
   { const w = e.target.closest(".who[data-u]"); if (w) { openMom(w.dataset.u); return; } }
   const rp = e.target.closest("[data-rp]"); if (rp) { reportIt("comment", rp.dataset.rp); return; }
+  { const ph = e.target.closest("[data-cph]"); if (ph) { try { const [u] = await sync.photoUrls([ph.dataset.cph]); if (u) avPop(u); } catch { /* 없음 */ } return; } } // v568
   const r = e.target.closest("[data-r]"); if (r) { setReTo("p", { id: r.dataset.r, nick: r.dataset.n }); return; }
   const b = e.target.closest("[data-c]"); if (!b || !postNow) return;
   if (!confirm("이 댓글을 지울까요?")) return;
-  try { await sync.deleteComment(b.dataset.c); boardLoaded = ""; openPost(postNow.id); }
+  try { await sync.deleteComment(b.dataset.c, postNow.comments.find((x) => x.id === b.dataset.c)?.photo || null); boardLoaded = ""; openPost(postNow.id); }
   catch { toast("지우지 못했어요"); }
 });
+// v568: 게시판 댓글에도 사진 한 장 (방명록과 같은 모양)
+let pcPic = null;
+function pcPicSet(p) { if (pcPic?.url) URL.revokeObjectURL(pcPic.url); pcPic = p; const v = $("pCPv"); v.hidden = !p; v.innerHTML = p ? `<img src="${p.url}" alt=""><button type="button" data-pv="ed" aria-label="사진 꾸미기">🎨</button><button type="button" data-pv="x" aria-label="사진 빼기">✕</button>` : ""; $("pCCam").hidden = !!p; }
+$("pCCam").addEventListener("click", () => { if (!sync.myId()) return; $("pCFile").click(); });
+$("pCFile").addEventListener("change", () => { const f = pickImages($("pCFile"))[0]; $("pCFile").value = ""; if (f) pcPicSet({ file: f, url: URL.createObjectURL(f) }); });
+$("pCPv").addEventListener("click", async (e) => { const b = e.target.closest("[data-pv]"); if (!b || !pcPic) return; if (b.dataset.pv === "x") { pcPicSet(null); return; } const nf = await peEdit(pcPic); if (nf) pcPicSet({ file: nf, url: URL.createObjectURL(nf) }); });
+$("postView").addEventListener("close", () => pcPicSet(null));
 $("pCSend").addEventListener("click", async () => {
-  const v = $("pCIn").value.trim(); if (!v || !postNow) return;
+  let v = $("pCIn").value.trim(); if ((!v && !pcPic) || !postNow) return;
   if (!sync.myNick()) { openNick(false); return; }
+  if (!v) v = "📷"; // 사진만 올릴 때
   $("pCSend").disabled = true;
-  try { await sync.addComment(postNow.id, v, reTo.p?.id || null); $("pCIn").value = ""; boardLoaded = ""; await openPost(postNow.id); }
+  let photo = null;
+  if (pcPic) { toast("사진 올리는 중…", 30000); try { photo = await upPhoto(pcPic.file, "board"); } catch { toast("사진을 올리지 못했어요. 다시 눌러 주세요"); $("pCSend").disabled = false; return; } }
+  try { await sync.addComment(postNow.id, v, reTo.p?.id || null, photo); $("pCIn").value = ""; pcPicSet(null); boardLoaded = ""; await openPost(postNow.id); toast("댓글을 올렸어요"); }
   catch (e) { toast(sync.isBanErr(e) ? BAN_MSG : "댓글을 올리지 못했어요. 인터넷 연결을 확인해 주세요", 3500); }
   $("pCSend").disabled = false;
 });

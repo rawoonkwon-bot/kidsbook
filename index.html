@@ -483,7 +483,7 @@
       </div>
       <div class="field">
         <span>별점</span>
-        <div class="stars half" id="rStars" role="radiogroup" aria-label="평점"></div>
+        <div class="st-wrap"><div class="stars half" id="rStars" role="radiogroup" aria-label="평점"></div><small class="st-hint">같은 별을 한 번 더 누르면 반 개 (★5 → 4.5)</small></div>
       </div>
       <div class="field" id="focusRow" hidden>
         <span><span id="timeIco" data-ico="ear"></span><span id="timeLabel">집중듣기 시간</span> <small id="timeOpt" hidden>(적고 싶을 때만)</small></span>
@@ -544,6 +544,7 @@
       <h3 class="act-title" id="aTitle"></h3>
       <p class="act-q">하나. 책 별점 주기</p>
       <div class="stars" id="stars" role="radiogroup" aria-label="별점"></div>
+      <small class="st-hint">같은 별을 한 번 더 누르면 반 개 (★5 → 4.5)</small>
       <p class="act-q">둘. 내 생각 간단히 적기 ✏️</p>
       <textarea id="aText" rows="6" maxlength="250" placeholder="이 책을 읽고 생각한 것을 자유롭게 적어 보세요.&#10;예) 가장 기억에 남는 장면, 주인공에게 해 주고 싶은 말"></textarea>
       <p class="count"><span id="aCount">0</span>/250자</p>
@@ -1644,6 +1645,7 @@
       <p class="cmt-shut" id="pCShut" hidden></p>
       <div class="comment-new" id="pCNew">
         <textarea id="pCIn" rows="2" maxlength="1000" placeholder="댓글을 적어 주세요"></textarea>
+        <button type="button" class="gb-cam cm-cam" id="pCCam" aria-label="사진 한 장 넣기">📷</button><span class="gb-pv" id="pCPv" hidden></span><input type="file" id="pCFile" accept="image/*" hidden />
         <button type="button" class="btn dark" id="pCSend">등록</button>
       </div>
       <button type="button" class="btn ghost to-list" data-close="postView">목록으로</button>

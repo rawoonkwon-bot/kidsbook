@@ -1116,7 +1116,7 @@ export async function getPost(id) {
   const c = await client();
   const [{ data: post, error }, { data: comments }, { data: mine }] = await Promise.all([
     withLikes((lc) => c.from("posts").select(`id, board, title, body, photos, pinned, popup, views, topic, created_at, publish_at, updated_at, user_id, profiles(nick, face), ${lc}`).eq("id", id).maybeSingle()),
-    c.from("comments").select("id, parent_id, body, created_at, edited_at, user_id, profiles(nick, face)").eq("post_id", id).order("created_at"),
+    c.from("comments").select("id, parent_id, body, photo, created_at, edited_at, user_id, profiles(nick, face)").eq("post_id", id).order("created_at"),
     c.from("likes").select("post_id").eq("post_id", id).eq("user_id", user.id).maybeSingle(),
   ]);
   if (error) throw error;
@@ -1185,15 +1185,16 @@ export async function toggleLike(id, on) {
   const { error } = on ? await c.from("likes").insert({ post_id: id }) : await c.from("likes").delete().eq("post_id", id).eq("user_id", user.id);
   if (error && error.code !== "23505") throw error;
 }
-export async function addComment(postId, body, parentId = null) {
+export async function addComment(postId, body, parentId = null, photo = null) {
   const c = await client();
-  const { error } = await c.from("comments").insert({ post_id: postId, body, parent_id: parentId });
+  const { error } = await c.from("comments").insert({ post_id: postId, body, parent_id: parentId, ...(photo ? { photo } : {}) }); // v568: 사진 한 장
   if (error) throw error;
 }
-export async function deleteComment(id) {
+export async function deleteComment(id, photo = null) {
   const c = await client();
   const { error } = await c.from("comments").delete().eq("id", id);
   if (error) throw error;
+  if (photo) { try { await c.storage.from(BUCKET).remove(withThumbs([photo])); } catch { /* 무시 */ } } // v568
 }
 
 // ---------- 조회수 · 인기글 · 엄마 페이지 ----------
