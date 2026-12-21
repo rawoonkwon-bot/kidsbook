@@ -6192,3 +6192,19 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 #recordPage #rState [data-s="home"][aria-pressed="true"] .ico { color: #D0567E; }
 #recordPage #datePickBtn { display: inline-flex; align-items: center; gap: 4px; }
 #recordPage #datePickBtn .ico { width: 18px; height: 18px; }
+/* v570: 방명록·댓글 사진 단추 — 그림 기호로 깔끔하게 (기록 창 사진 단추와 같은 모양) */
+.gb-cam { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 40px; min-width: 40px; padding: 0 10px; box-sizing: border-box; border-radius: 12px; border: 1.5px dashed #BFB6A2; background: var(--card, #FBF9F4); color: #7A7468; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.gb-cam .ico, .gb-cam svg { width: 19px; height: 19px; }
+.gb-cam small { font-size: 12px; color: inherit; }
+.gb-cam:hover { border-color: #8f8774; color: #4f4a3f; }
+.cm-cam { width: 44px; height: 44px; padding: 0; align-self: center; flex: none; }
+/* v570: 사진 꾸미기 — 아이폰처럼 기호 단추 (글씨 설명 없음) */
+.pe-tabs { background: transparent; }
+.pe-tabs button { display: flex; flex-direction: column; align-items: center; gap: 3px; background: transparent; color: #9a9a9a; padding: 6px 0 4px; }
+.pe-tabs button small { font-size: 11.5px; font-weight: 600; }
+.pe-tabs button.on { background: transparent; color: #fff; }
+.pe-tabs button.on svg { color: #f5d76e; }
+.pe-ic { justify-content: center; gap: 22px; padding: 6px 0 2px; }
+.pe-ic button { width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid #555; background: #222; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.pe-ic button:active { background: #333; }
+.pe-big .pe-apply { display: flex; align-items: center; justify-content: center; width: 48px; padding: 0; }

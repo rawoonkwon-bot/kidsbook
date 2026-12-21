@@ -20,13 +20,24 @@ function toCanvas(img) {
 }
 const loadImg = (src) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
 
+// v570: 아이폰 사진 앱처럼 기호로 (글씨 설명 없이)
+const SV = (d) => `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const IC = {
+  st: SV('<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.3 2.2 2 3.5 2s2.5-.7 3.5-2"/><path d="M9 9.5v.5M15 9.5v.5"/>'),
+  rot: SV('<rect x="3.5" y="10" width="10.5" height="10.5" rx="1.5"/><path d="M19.5 14v-2.5a5 5 0 0 0-5-5H9"/><path d="M11.5 4 9 6.5 11.5 9"/>'),
+  crop: SV('<path d="M6 2.5V16a2 2 0 0 0 2 2h13.5"/><path d="M2.5 6H16a2 2 0 0 1 2 2v13.5"/>'),
+  rl: SV('<rect x="3.5" y="10" width="10.5" height="10.5" rx="1.5"/><path d="M19.5 14v-2.5a5 5 0 0 0-5-5H9"/><path d="M11.5 4 9 6.5 11.5 9"/>'),
+  rr: SV('<rect x="10" y="10" width="10.5" height="10.5" rx="1.5"/><path d="M4.5 14v-2.5a5 5 0 0 1 5-5H15"/><path d="M12.5 4 15 6.5 12.5 9"/>'),
+  flip: SV('<path d="M10 9 4 20h6z"/><path d="M14 9l6 11h-6z"/><path d="M5 5h14M7.5 2.8 5 5l2.5 2.2M16.5 2.8 19 5l-2.5 2.2"/>'),
+  ok: SV('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+};
 function build() {
   D = document.createElement("dialog"); D.className = "page pe-dlg"; D.id = "photoEdit";
   D.innerHTML = `<div class="pe-in">
     <div class="pe-top"><button type="button" class="pe-x" data-pe="cancel">취소</button><b>사진 꾸미기</b><button type="button" class="pe-ok" data-pe="done">다 됐어요</button></div>
     <div class="pe-stage" id="peStage"><div class="pe-box" id="peBox"><canvas id="peCv"></canvas><div class="pe-layer" id="peLayer"></div><div class="pe-crop" id="peCrop" hidden><span class="pe-ch tl" data-h="tl"></span><span class="pe-ch tr" data-h="tr"></span><span class="pe-ch bl" data-h="bl"></span><span class="pe-ch br" data-h="br"></span></div></div></div>
     <div class="pe-tray" id="peTray"></div>
-    <div class="pe-tabs"><button type="button" data-tab="st" class="on">😊 스티커</button><button type="button" data-tab="rot">↻ 돌리기</button><button type="button" data-tab="crop">✂ 자르기</button></div>
+    <div class="pe-tabs"><button type="button" data-tab="st" class="on">${IC.st}<small>스티커</small></button><button type="button" data-tab="rot">${IC.rot}<small>돌리기</small></button><button type="button" data-tab="crop">${IC.crop}<small>자르기</small></button></div>
   </div>`;
   document.body.append(D);
   D.addEventListener("cancel", (e) => { e.preventDefault(); finish(null); });
@@ -41,9 +52,9 @@ function build() {
 }
 function tray() {
   const T = D.querySelector("#peTray");
-  if (S.tab === "st") T.innerHTML = `<div class="pe-row">${S.chars.map((u, i) => `<button type="button" class="pe-s" data-add="c${i}"><img src="${u}" alt="캐릭터"></button>`).join("")}${EMOJI.map((e) => `<button type="button" class="pe-s" data-add="e${e}">${e}</button>`).join("")}</div><p class="pe-tip">스티커를 누르면 붙어요 · 끌어서 옮기고, 모서리 ⤡ 로 크기·방향 · 두 손가락이나 마우스 휠로도 돼요</p>`;
-  else if (S.tab === "rot") T.innerHTML = `<div class="pe-row pe-big"><button type="button" data-rot="-90">↺ 왼쪽으로</button><button type="button" data-rot="90">↻ 오른쪽으로</button><button type="button" data-flip="1">⇋ 좌우 뒤집기</button></div>`;
-  else T.innerHTML = `<div class="pe-row pe-big"><button type="button" data-ar="0" class="${S.ar === 0 ? "on" : ""}">자유</button><button type="button" data-ar="1" class="${S.ar === 1 ? "on" : ""}">1:1</button><button type="button" data-ar="1.3333" class="${S.ar === 1.3333 ? "on" : ""}">4:3</button><button type="button" data-ar="0.75" class="${S.ar === 0.75 ? "on" : ""}">3:4</button><button type="button" class="pe-apply" data-crop="go">자르기</button></div><p class="pe-tip">네모 안을 끌어서 옮기고, 모서리를 끌어서 크기를 바꿔요</p>`;
+  if (S.tab === "st") T.innerHTML = `<div class="pe-row">${S.chars.map((u, i) => `<button type="button" class="pe-s" data-add="c${i}"><img src="${u}" alt="캐릭터"></button>`).join("")}${EMOJI.map((e) => `<button type="button" class="pe-s" data-add="e${e}">${e}</button>`).join("")}</div>`;
+  else if (S.tab === "rot") T.innerHTML = `<div class="pe-row pe-ic"><button type="button" data-rot="-90" aria-label="왼쪽으로 돌리기" title="왼쪽으로 돌리기">${IC.rl}</button><button type="button" data-flip="1" aria-label="좌우 뒤집기" title="좌우 뒤집기">${IC.flip}</button><button type="button" data-rot="90" aria-label="오른쪽으로 돌리기" title="오른쪽으로 돌리기">${IC.rr}</button></div>`;
+  else T.innerHTML = `<div class="pe-row pe-big"><button type="button" data-ar="0" class="${S.ar === 0 ? "on" : ""}">자유</button><button type="button" data-ar="1" class="${S.ar === 1 ? "on" : ""}">1:1</button><button type="button" data-ar="1.3333" class="${S.ar === 1.3333 ? "on" : ""}">4:3</button><button type="button" data-ar="0.75" class="${S.ar === 0.75 ? "on" : ""}">3:4</button><button type="button" class="pe-apply" data-crop="go" aria-label="자르기" title="자르기">${IC.ok}</button></div>`;
 }
 function fit() { // 사진을 화면 안에 맞춤
   const st = D.querySelector("#peStage"), cv = D.querySelector("#peCv"), box = D.querySelector("#peBox");

@@ -1645,7 +1645,7 @@
       <p class="cmt-shut" id="pCShut" hidden></p>
       <div class="comment-new" id="pCNew">
         <textarea id="pCIn" rows="2" maxlength="1000" placeholder="댓글을 적어 주세요"></textarea>
-        <button type="button" class="gb-cam cm-cam" id="pCCam" aria-label="사진 한 장 넣기">📷</button><span class="gb-pv" id="pCPv" hidden></span><input type="file" id="pCFile" accept="image/*" hidden />
+        <button type="button" class="gb-cam cm-cam" id="pCCam" aria-label="사진 한 장 넣기" title="사진 한 장 넣기"><span data-ico="camera"></span></button><span class="gb-pv" id="pCPv" hidden></span><input type="file" id="pCFile" accept="image/*" hidden />
         <button type="button" class="btn dark" id="pCSend">등록</button>
       </div>
       <button type="button" class="btn ghost to-list" data-close="postView">목록으로</button>
@@ -1762,7 +1762,7 @@
       <h2 class="page-title" id="gbHead">방명록</h2>
       <form class="gb-form" id="gbForm">
         <textarea id="gbIn" maxlength="300" rows="3" placeholder="따뜻한 인사를 남겨 주세요 (300자까지)"></textarea>
-        <div class="gb-fr"><label class="gb-sec-chk" title="비밀글 (주인만 봐요)"><input type="checkbox" id="gbSecret" aria-label="비밀글 (주인만 봐요)" /><span class="gs-off" data-ico="lock-open"></span><span class="gs-on" data-ico="lock"></span></label><button type="button" class="gb-cam" id="gbCam" aria-label="사진 한 장 넣기">📷 <small>사진</small></button><span class="gb-pv" id="gbPv" hidden></span><input type="file" id="gbFile" accept="image/*" hidden /><button class="btn dark" id="gbSend">남기기</button></div>
+        <div class="gb-fr"><label class="gb-sec-chk" title="비밀글 (주인만 봐요)"><input type="checkbox" id="gbSecret" aria-label="비밀글 (주인만 봐요)" /><span class="gs-off" data-ico="lock-open"></span><span class="gs-on" data-ico="lock"></span></label><button type="button" class="gb-cam" id="gbCam" aria-label="사진 한 장 넣기" title="사진 한 장 넣기"><span data-ico="camera"></span><small>사진</small></button><span class="gb-pv" id="gbPv" hidden></span><input type="file" id="gbFile" accept="image/*" hidden /><button class="btn dark" id="gbSend">남기기</button></div>
       </form>
       <ul class="gb-list" id="gbList"></ul>
     </div>
