@@ -6164,3 +6164,31 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 /* v568: 게시판 댓글 사진 한 장 */
 .cm-cam { align-self: center; padding: 6px 10px; }
 .cm-ph img { width: 96px; height: 96px; }
+/* v569: 기록 창 맨 아래 읽는 중 / 다 읽음 (상태는 이 단추로 정해요) */
+.r-save2w { display: flex; gap: 10px; }
+.r-save2w .r-save2 { flex: 1; margin: 0; }
+.r-sv-r { background: #fff; border: 1.5px solid #1f3d2a; color: #1f3d2a; }
+#rState [data-s="done"], #rState [data-s="reading"] { display: none; }
+#recordPage .r-save2w { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 5; margin: 8px 0 6px; }
+#recordPage .r-save2w .r-save2 { position: static; }
+#recordPage .r-sv-r { background: #fff; color: #3B2F0B; border: 1.5px solid #E7CF6A; }
+/* v569: 맨 위 「기록」 단추 뺌 (맨 아래 읽는 중 / 다 읽음으로 저장) */
+#recordPage #rSave { display: none; }
+/* v569: 쪽·시간 칸 손가락 들어가게 (높이 44px) */
+#recordPage .pages-pair.three input, #recordPage .min-row input { min-height: 44px; font-size: 17px; padding: 6px 4px; border-radius: 12px; }
+#recordPage .pp-b input { width: 70px; }
+#recordPage .min-row input { width: 50px; }
+#recordPage .t-add button { padding: 3px 6px; }
+/* v569: 날짜 · 우리 집 책장도 책장 단추(한글책)와 같은 네모 상자 · 우리 집 책장은 누르면 분홍 */
+#recordPage #dateChips { display: flex; gap: 6px; }
+#recordPage #dateChips .pick-wrap { display: inline-block; }
+#recordPage #dateChips button { height: 34px; padding: 0 13px; border-radius: 10px; font-size: 14px; }
+#recordPage #rState { display: flex; gap: 6px; }
+#recordPage #rState [data-s="home"] { flex-direction: row; justify-content: center; height: 34px; padding: 0 13px; border-radius: 10px; gap: 5px; }
+#recordPage #rState [data-s="home"] small { display: none; }
+#recordPage #rState [data-s="home"] .ico { width: 16px; height: 16px; margin: 0; }
+#recordPage #rState [data-s="home"] b { font-size: 14px; }
+#recordPage #rState [data-s="home"][aria-pressed="true"] { background: #FFE4EC; border: 1.5px solid #F2A3B9; color: #A8345A; }
+#recordPage #rState [data-s="home"][aria-pressed="true"] .ico { color: #D0567E; }
+#recordPage #datePickBtn { display: inline-flex; align-items: center; gap: 4px; }
+#recordPage #datePickBtn .ico { width: 18px; height: 18px; }

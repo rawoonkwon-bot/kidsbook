@@ -1738,7 +1738,7 @@ function paintDate() {
   const which = rDay === t ? "today" : rDay === y ? "yesterday" : "pick";
   [...$("dateChips").querySelectorAll("button")].forEach((b) => b.classList.toggle("on", b.dataset.d === which));
   const [, m, d] = rDay.split("-").map(Number);
-  $("datePickBtn").textContent = which === "pick" ? `${m}월 ${d}일` : "날짜 고르기";
+  $("datePickBtn").innerHTML = which === "pick" ? `${ico("calendar")}<span>${m}월 ${d}일</span>` : ico("calendar"); $("datePickBtn").setAttribute("aria-label", which === "pick" ? `${m}월 ${d}일 · 날짜 고르기` : "날짜 고르기"); // v569: 달력 그림 (고른 날은 날짜 같이)
   $("dateSay").textContent = `${prettyDay(rDay)}에 읽었어요`;
   $("rDate").max = t; $("rDate").value = rDay;
 }
@@ -1773,7 +1773,7 @@ $("rDate").addEventListener("change", () => {
 function ppPaint(reset) {
   const pp = $("rFrom").parentElement; if (reset) pp.classList.remove("ef", "et");
   const ef = pp.classList.contains("ef"), f = $("rFrom").value || "1";
-  $("rFromTxt").textContent = `${f}쪽부터`; $("rFromTxt").hidden = ef; $("rFrom").hidden = !ef;
+  $("rFromTxt").textContent = `${f} ~`; /* v569: 「1 ~ [몇] 쪽까지」 */ $("rFromTxt").hidden = ef; $("rFrom").hidden = !ef;
   const t = $("rTotal").value;
   const et = pp.classList.contains("et") || !t || document.activeElement === $("rTotal");
   $("rTotTxt").textContent = `· 전체 ${t}쪽`; $("rTotTxt").hidden = et;
@@ -1791,6 +1791,7 @@ function paintState() {
   const fo = chosenShelf === "focus";
   $("stDoneB").textContent = fo ? "다 들은 책" : "다 읽은 책"; $("stDoneS").textContent = fo ? "끝까지 들었어요" : "끝까지 읽었어요";
   $("stReadB").textContent = fo ? "듣고 있는 책" : "읽고 있는 책"; $("stReadS").textContent = fo ? "지금 듣는 중" : "지금 읽는 중";
+  $("rSvR").textContent = fo ? "듣는 중" : "읽는 중"; $("rSvD").textContent = fo ? "다 들음" : "다 읽음"; // v569
   const on = { done: $("rDone").checked, reading: !$("rDone").checked, home: $("rHome").checked };
   [...$("rState").children].forEach((b) => b.setAttribute("aria-pressed", String(!!on[b.dataset.s])));
 }
@@ -2242,7 +2243,8 @@ function saveRecord() {
 }
 $("rSave").type = "button";
 $("rSave").addEventListener("click", saveRecord);
-$("rSave2").addEventListener("click", saveRecord); // 맨 아래 기록하기 (내용을 다 적고 바로 누르게)
+// v569: 맨 아래 「읽는 중 / 다 읽음」 — 누르면 상태도 정하고 바로 저장 (잠수네처럼, 회원 건의)
+for (const id of ["rSave2", "rSave3"]) $(id).addEventListener("click", () => { $("rDone").checked = $(id).dataset.sv === "done"; $("rDone").dispatchEvent(new Event("change")); paintState(); saveRecord(); });
 // v355: 시간 칸 "+5분·+10분·+30분·+1시간" — 지금 적힌 시간에 더하고, 분이 60을 넘으면 시간으로 넘김
 const tPair = (h, m) => (parseInt($(h).value, 10) || 0) * 60 + (parseInt($(m).value, 10) || 0);
 const tSet = (h, m, t) => { $(h).value = Math.floor(t / 60) || ""; $(m).value = t % 60 || ""; };

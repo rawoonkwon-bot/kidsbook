@@ -490,7 +490,7 @@
         <div class="min-row"><input id="rHour" type="number" inputmode="numeric" min="0" placeholder="0" aria-label="시간" /><span>시간</span><input id="rMin" type="number" inputmode="numeric" min="0" max="59" placeholder="0" aria-label="분" /><span>분</span></div>
         <div class="t-add" data-h="rHour" data-m="rMin"><button type="button" data-add="5">+5분</button><button type="button" data-add="10">+10분</button><button type="button" data-add="30">+30분</button><button type="button" data-add="60">+1시간</button></div>
       </div>
-      <button type="button" class="btn dark big r-save2" id="rSave2">기록하기</button>
+      <div class="r-save2w"><button type="button" class="btn big r-save2 r-sv-r" id="rSave2" data-sv="reading"><span id="rSvR">읽는 중</span></button><button type="button" class="btn dark big r-save2 r-sv-d" id="rSave3" data-sv="done"><span id="rSvD">다 읽음</span></button></div>
       <p class="timing" id="rTiming"></p>
     </form>
   </dialog>
