@@ -6208,3 +6208,23 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .pe-ic button { width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid #555; background: #222; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .pe-ic button:active { background: #333; }
 .pe-big .pe-apply { display: flex; align-items: center; justify-content: center; width: 48px; padding: 0; }
+
+/* v498: 개근 도장 */
+.att-stamp { position: absolute; right: 16px; bottom: 44px; width: 96px; height: 96px; border: 3px solid #C8372D; border-radius: 50%; transform: rotate(-14deg); display: flex; flex-direction: column; align-items: center; justify-content: center; color: #C8372D; box-shadow: inset 0 0 0 4px var(--card, #FBF9F4), inset 0 0 0 5.5px #C8372D; opacity: .92; pointer-events: none; z-index: 2; }
+.att-stamp span { font-size: 11px; font-weight: 800; letter-spacing: 1px; }
+.att-stamp b { font-size: 23px; font-weight: 900; line-height: 1.1; letter-spacing: 2px; }
+.att-stamp small { font-size: 9.5px; font-weight: 700; }
+.att-stamp.att-new { animation: attBang .55s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes attBang { 0% { transform: rotate(-14deg) scale(2.6); opacity: 0; } 60% { transform: rotate(-14deg) scale(.92); opacity: 1; } 100% { transform: rotate(-14deg) scale(1); opacity: .92; } }
+.att-go { color: #3B6D11; font-weight: 700; }
+.att-ok { color: #C8372D; }
+.att-badge { display: inline-block; font-size: 10.5px; font-weight: 800; line-height: 1; padding: 3px 6px; border-radius: 999px; background: #C8372D; color: #fff; vertical-align: 1px; margin-left: 2px; letter-spacing: -.2px; }
+/* v571: 아이 이름 밑 개근 표시 */
+.kid:has(.att-sub) { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; padding-top: 5px; padding-bottom: 5px; }
+.att-sub { display: block; font-size: 10.5px; font-weight: 800; color: #C8372D; letter-spacing: -.2px; margin-top: 1px; cursor: pointer; }
+.kid.on .att-sub { color: #FFD7D2; }
+
+/* v571: 시작 쪽 연필 · 블로그 새 글 +N개 */
+#recordPage .pp-txt .pp-pen { display: inline-flex; vertical-align: -2px; margin-left: 2px; color: #8A7F68; }
+#recordPage .pp-txt .pp-pen svg { width: 14px; height: 14px; }
+.hb-more { font-style: normal; display: inline-block; flex: none; align-self: center; margin-left: 6px; white-space: nowrap; padding: 1px 7px; border-radius: 9px; background: #FBEAF0; color: #8A2E52; font-size: 11.5px; font-weight: 700; cursor: pointer; }

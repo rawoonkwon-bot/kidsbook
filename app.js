@@ -344,6 +344,12 @@ const readRecs = () => tickGet("rr", () => records.filter((r) => !isFo(r)));
 const pointsOf = (r) => isFo(r) ? 0 : pagesOf(r) + BONUS * (r.bonusRounds || (r.bonus ? [1] : [])).length;
 const totalPoints = () => records.reduce((a, r) => a + pointsOf(r), 0);
 const pct = (r) => (r.totalPages ? Math.min(100, Math.round((readTo(r) / r.totalPages) * 100)) : 0);
+// v571: 읽던 책을 중간에 한 챕터만 들은 기록 (1쪽부터가 아닌 들은 기록) — 진도 막대 대신 「들은 쪽 16쪽 · 30분」
+const readIsbns = () => tickGet("ri", () => new Set(records.filter((x) => x.isbn && !isFo(x)).map((x) => x.isbn)));
+const partFo = (r) => { if (!isFo(r) || r.done || !r.isbn || !readIsbns().has(r.isbn)) return false; /* 읽은 기록이 있는 책만 — 듣기만 한 책은 늘 진도 막대 */ const ss = roundSessions(r).filter((x) => x.to); return ss.length > 0 && Math.min(...ss.map((x) => x.from || 1)) > 1; };
+const heardPg = (r) => roundSessions(r).reduce((a, x) => a + (x.to ? Math.max(0, x.to - (x.from || 1) + 1) : 0), 0);
+const heardMin = (r) => roundSessions(r).reduce((a, x) => a + (x.minutes || 0), 0);
+const partTxt = (r) => `들은 쪽 ${heardPg(r)}쪽${heardMin(r) ? ` · ${fmtMin(heardMin(r))}` : ""}`;
 // 같은 날 같은 책을 여러 번 적었을 때: 이어진 쪽은 한 구간으로, 시간은 더해서 한 줄로
 function sessionsText(ss) {
   if (ss.length === 1) return sessionText(ss[0]);
@@ -377,6 +383,7 @@ function progressText(r) {
   const v = isFo(r) ? "듣" : "읽";
   const nth = roundOf(r) > 1 ? `${roundOf(r)}번째 ${v}는 중 · ` : "";
   if (!to) return nth ? `${roundOf(r)}번째 ${v}기 시작` : "";
+  if (partFo(r)) return nth + partTxt(r);
   return nth + (r.totalPages ? `진도율 ${pct(r)}% (${to} / ${r.totalPages}쪽)` : `${to}쪽까지 읽었어요`);
 }
 const hasHangul = (t) => /[가-힣]/.test(t || "");
@@ -699,7 +706,7 @@ function tallySvg(n) {
 const cardHtml = (r) => `
     <li data-id="${r.id}" tabindex="0" role="button" aria-label="${esc(r.title)} 기록 보기${timesRead(r) ? ` · ${timesRead(r)}번 읽음` : ""}" title="${esc(r.title)}">
       ${imgOr(r.cover, r.title, "cover", r.isbn, r.authors)}
-      ${r.done || timesRead(r) ? "" : r.totalPages ? `<div class="pbar"><i style="width:${pct(r)}%"></i></div>` : ""}
+      ${r.done || timesRead(r) || partFo(r) ? "" : r.totalPages ? `<div class="pbar"><i style="width:${pct(r)}%"></i></div>` : ""}
       ${timesRead(r) ? `<i class="sib-n rd-n ${rdKind(r)}" title="${timesRead(r)}번 ${isFo(r) ? "들음" : "읽음"}">${timesRead(r)}</i>` : ""}
       ${(() => { const u = usHit(r.isbn, r.title, r.authors); return u >= 0 ? `<span class="us-badge" aria-label="${usMarkName(u)}">${usMark(u, 18)}</span>` : ""; })()}
       ${kbHit(r.isbn, r.title) ? `<span class="kb-badge">${kbMark(r.isbn, r.title)}</span>` : ""}
@@ -736,8 +743,8 @@ function render() {
         <b>${esc(r.title)}${kbMark(r.isbn, r.title)}</b>
         <p>#${shelfName(shelfOf(r))}${r.category ? ` #${esc(r.category)}` : ""}</p>
         <p>${dayDiff(firstDay(r), localDay()) + 1}일 째 읽는 중</p>
-        <p>${r.totalPages ? `진도율 : ${pct(r)}% (${readTo(r)} / ${r.totalPages})` : `${readTo(r)}쪽까지 읽었어요`}</p>
-        ${r.totalPages ? `<div class="bar"><i style="width:${pct(r)}%"></i></div>` : ""}
+        <p>${partFo(r) ? esc(partTxt(r)) : r.totalPages ? `진도율 : ${pct(r)}% (${readTo(r)} / ${r.totalPages})` : `${readTo(r)}쪽까지 읽었어요`}</p>
+        ${r.totalPages && !partFo(r) ? `<div class="bar"><i style="width:${pct(r)}%"></i></div>` : ""}
       </div>
       ${imgOr(r.cover, r.title, "rc-cover", r.isbn, r.authors)}
     </button>`).join("");
@@ -846,7 +853,7 @@ function spSorted() {
 }
 const spStatus = (r) => {
   const fo = isFo(r), d = lastDay(r);
-  const st = r.done ? `다 ${fo ? "들음" : "읽음"}${timesRead(r) > 1 ? ` · ${timesRead(r)}번` : ""}` : r.totalPages ? `${fo ? "듣는" : "읽는"} 중 · ${pct(r)}%` : `${fo ? "듣는" : "읽는"} 중`;
+  const st = r.done ? `다 ${fo ? "들음" : "읽음"}${timesRead(r) > 1 ? ` · ${timesRead(r)}번` : ""}` : r.totalPages && !partFo(r) ? `${fo ? "듣는" : "읽는"} 중 · ${pct(r)}%` : `${fo ? "듣는" : "읽는"} 중`;
   return d ? `${st} · ${isImp(r) ? `${d.slice(0, 4)}년 ` : ""}${shortDay(d)}` : st; // 잠수네 기록은 언제 읽었는지 알 수 있게 해까지
 };
 function paintShelfPage() {
@@ -1341,7 +1348,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   // v297: 들은 기록이나 읽은(영어책) 기록이 있으면 「집듣 ○번 · 영어책 ○번」을 보여 주고, 어느 쪽으로 기록할지 버튼 두 개
   if (!PEEK && (foRec || (existing && shelfOf(existing) !== "ko"))) {
     const rdName = existing && shelfOf(existing) === "ko" ? "한글책" : "영어책";
-    const st = (r, name, ing) => !r ? `${name} 아직` : r.done ? `${name} ${timesRead(r)}번` : `${name} ${ing}${r.totalPages ? ` ${pct(r)}%` : ""}`;
+    const st = (r, name, ing) => !r ? `${name} 아직` : r.done ? `${name} ${timesRead(r)}번` : `${name} ${ing}${partFo(r) ? ` ${heardPg(r)}쪽` : r.totalPages ? ` ${pct(r)}%` : ""}`;
     $("sMine").hidden = false; $("sMine").classList.remove("prog", "link");
     $("sMine").textContent = `${st(foRec, "집듣", "듣는 중")} · ${st(existing, rdName, "읽는 중")}`;
     const lab = (r, name) => !r ? `${name}으로 기록` : r.done ? `${name} ${roundOf(r) + 1}번째` : `${name} 이어서`;
@@ -1446,6 +1453,7 @@ function sibHtml(isbn, title) {
 // 진도 막대 (v243): 책 정보 창·상세보기
 function progHtml(r) {
   const p = pct(r), to = readTo(r), fo = isFo(r);
+  if (partFo(r)) return `<span class="sm-t"><b>${esc(partTxt(r))}</b></span>`;
   return `<span class="sm-bar${fo ? " fo" : ""}" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p}%"></i></span><span class="sm-t">${r.totalPages ? `<b>${p}%</b> ${to} / ${r.totalPages}쪽` : "쪽수 기록 없음"}</span>`;
 }
 $("sDesc").addEventListener("click", () => $("sDesc").classList.toggle("open"));
@@ -1773,7 +1781,7 @@ $("rDate").addEventListener("change", () => {
 function ppPaint(reset) {
   const pp = $("rFrom").parentElement; if (reset) pp.classList.remove("ef", "et");
   const ef = pp.classList.contains("ef"), f = $("rFrom").value || "1";
-  $("rFromTxt").textContent = `${f} ~`; /* v569: 「1 ~ [몇] 쪽까지」 */ $("rFromTxt").hidden = ef; $("rFrom").hidden = !ef;
+  $("rFromTxt").innerHTML = `${esc(f)} ~ <span class="pp-pen" aria-hidden="true">${ico("pencil")}</span>`; $("rFromTxt").setAttribute("aria-label", `시작 쪽 ${f}쪽 · 눌러서 고치기`); /* v569: 「1 ~ [몇] 쪽까지」 */ $("rFromTxt").hidden = ef; $("rFrom").hidden = !ef;
   const t = $("rTotal").value;
   const et = pp.classList.contains("et") || !t || document.activeElement === $("rTotal");
   $("rTotTxt").textContent = `· 전체 ${t}쪽`; $("rTotTxt").hidden = et;
@@ -1847,10 +1855,15 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
   paintShelf();
   rDay = returnDay || (rDayStick && rDayStick.on === localDay() ? rDayStick.day : localDay()); paintDate(); // v511
 
-  const prev = existing && !reread ? readTo(existing) : 0;
+  let prev = existing && !reread ? readTo(existing) : 0, sibTxt = "";
+  { // v571: 같은 책의 읽은 기록 · 들은 기록은 따로 두되, 중간에 한 챕터만 들었으면 (새로 적는 기록은 원래대로 1쪽부터) 다음 시작 쪽은 둘 중 더 뒤 쪽 다음부터
+    const sib = rec.isbn ? recsOf(rec.isbn) : null, foNow = existing ? isFo(existing) : chosenShelf === "focus";
+    const other = sib && (foNow ? sib.read : sib.fo);
+    if (other && !other.done && !reread && existing && (foNow ? partFo(existing) : partFo(other)) && readTo(other) > prev) { prev = readTo(other); sibTxt = `${foNow ? "읽은" : "들은"} 기록 ${prev}쪽까지`; }
+  }
   $("soFar").hidden = !prev && !reread;
   $("soFar").textContent = reread ? `${roundOf(existing) + 1}번째 ${isFo(existing) ? "듣기" : "읽기"} 시작` // v511: 짧게 (쪽 줄 옆에)
-    : prev ? `지난번 ${prev}쪽까지` : "";
+    : sibTxt || (prev ? `지난번 ${prev}쪽까지` : "");
   $("rTotal").value = total || "";
   $("rFrom").value = prev + 1; // 다음 기록은 지난번 다음 쪽부터 (고칠 수 있어요)
   $("rTo").value = ""; $("rMin").value = ""; $("rHour").value = "";
@@ -2810,6 +2823,7 @@ function fillView(r) {
     const fo = isFo(r), ic = fo ? "🎧" : "📖", to = readTo(r), nth = roundOf(r) > 1 && !r.done ? `${roundOf(r)}번째 · ` : "";
     const days = new Set((r.sessions || []).map((s) => s.day).filter(Boolean)).size;
     const [lab, w, tail] = r.done ? [`✅ 다 ${fo ? "들었어요" : "읽었어요"}`, 100, `${Math.max(1, timesRead(r))}번 ${fo ? "들음" : "읽음"}`]
+      : partFo(r) ? [`${ic} 들은 쪽 ${heardPg(r)}쪽`, null, `${nth}${heardMin(r) ? fmtMin(heardMin(r)) : ""}`.replace(/ · $/, "")]
       : to && r.totalPages ? [`${ic} ${to} / ${r.totalPages}쪽`, pct(r), `${nth}${pct(r)}%`]
       : to ? [`${ic} ${to}쪽까지`, null, nth.replace(/ · $/, "")]
       : [`${ic} ${fo ? "듣는" : "읽는"} 중`, null, days ? `${days}일째` : ""];
@@ -3276,6 +3290,75 @@ async function loadCalCheer(y, m) {
     if (calCheer.set.size) renderCalendar();
   } catch { /* 다음에 */ }
 }
+// ---------- v498: 개근 도장 — 한 달을 다 채우면 (다음 달 5일까지 채울 수 있어요 · 6일 0시에 서버가 판정, 바나나 +3 · 1년 개근 +50) ----------
+let attMap = null, attOwner = null, attBusy = false;
+const ATT_SEEN = "kbc-att-seen";
+function attLoad() {
+  const owner = PEEK ? PEEK_UID : sync.myId(); if (!owner || attBusy || (attMap && attOwner === owner)) return;
+  attBusy = true;
+  sync.attStamps(owner).then((rows) => { attMap = new Set(rows.map((r) => `${r.kid}|${r.ym}|${r.kind}`)); attOwner = owner; attBusy = false; try { renderCalendar(); } catch { /* 달력 아님 */ } if (rows.length) try { renderKids(); } catch { /* 없음 */ } }).catch(() => { attBusy = false; });
+}
+// v499: 다른 집 개근 도장·뱃지 (집마다 한 번 받아 두고, 오면 다시 그려요)
+const attOther = new Map();
+function attOtherSet(uid) {
+  if (!uid) return null;
+  if (uid === sync.myId() && attMap && attOwner === uid) return attMap;
+  const v = attOther.get(uid); if (v) return v === "busy" ? null : v;
+  attOther.set(uid, "busy");
+  sync.attStamps(uid).then((rows) => { attOther.set(uid, new Set(rows.map((r) => `${r.kid}|${r.ym}|${r.kind}`))); if (rows.length && momNow?.uid === uid) { try { paintBlog($("momBlog"), momNow); } catch { /* 없음 */ } } }).catch(() => attOther.delete(uid));
+  return null;
+}
+const attOtherHas = (uid, key) => !!attOtherSet(uid)?.has(key);
+const attYearOf = (uid, kid) => { const y = new Date().getFullYear(); return attOtherHas(uid, `${kid}|${y - 1}|year`) ? String(y - 1) : attOtherHas(uid, `${kid}|${y}|year`) ? String(y) : ""; };
+// v571: 아이 이름 밑 「개근 N년」(1년 개근이 있으면) 또는 「개근 N달」 — 누르면 개근한 해·달 목록
+function attSum(set, kid) {
+  if (!set) return null; const ys = [], ms = [];
+  for (const k of set) { const [kd, ym, kind] = k.split("|"); if (kd !== kid) continue; if (kind === "year") ys.push(ym); else if (kind === "month") ms.push(ym); }
+  if (!ys.length && !ms.length) return null;
+  return { ys: ys.sort(), ms: ms.sort(), text: ys.length ? `${ys.length}년` : `${ms.length}달` };
+}
+const attSub = (set, kid) => { const a = attSum(set, kid); return a ? `<small class="att-sub" data-att="${esc(kid)}">🏅 ${a.text}</small>` : ""; };
+function attPop(set, kid, nick) {
+  const a = attSum(set, kid); if (!a) return;
+  const yl = a.ys.length ? `1년 개근: ${a.ys.map((y) => y + "년").join(" · ")}\n` : "";
+  const byY = {}; for (const ym of a.ms) { const [y, m] = ym.split("-"); (byY[y] ||= []).push(+m); }
+  const ml = Object.keys(byY).sort().map((y) => `${y}년 ${byY[y].map((m) => m + "월").join(" ")}`).join("\n");
+  alert(`🏅 ${nick} 개근\n\n${yl}한 달 개근 ${a.ms.length}번\n${ml}`);
+}
+// 1년 개근 뱃지: 지난해(또는 올해) 1년 도장이 있으면 아이 이름 옆에 🏅 (1년 동안)
+const attYear = (kid) => { if (!attMap) return ""; const y = new Date().getFullYear(); return attMap.has(`${kid}|${y - 1}|year`) ? String(y - 1) : attMap.has(`${kid}|${y}|year`) ? String(y) : ""; };
+function attLine(y, m, count) {
+  const today = localDay(), ym = `${y}-${String(m).padStart(2, "0")}`, last = new Date(y, m, 0).getDate();
+  if (attMap?.has(`${activeKid}|${ym}|month`)) return ` · <b class="att-ok">🎉 개근!</b>`;
+  if (today.slice(0, 7) === ym) { // 이번 달: 지금까지 하루도 안 빠졌을 때만
+    const d = Number(today.slice(8, 10)), upto = count - (catsOn(today).length ? 1 : 0);
+    if (upto >= d - 1 && d < last) return `<br><small class="att-go">개근까지 ${last - d + (catsOn(today).length ? 0 : 1)}일 남았어요</small>`;
+    return "";
+  }
+  const nx = new Date(y, m, 1), nxYm = localDay(nx).slice(0, 7);
+  if (today.slice(0, 7) === nxYm && Number(today.slice(8, 10)) <= 5) { // 지난달: 다음 달 5일까지 채울 수 있어요
+    const miss = last - count;
+    return miss > 0 ? `<br><small class="att-go">빈 날 ${miss}일 · ${nx.getMonth() + 1}월 5일까지 채우면 개근</small>` : `<br><small class="att-go">다 채웠어요! ${nx.getMonth() + 1}월 6일에 개근 도장이 찍혀요</small>`;
+  }
+  return "";
+}
+function paintAttStamp(y, m) {
+  attLoad();
+  const box = $("calGrid").closest(".port-cal") || $("calGrid").parentElement, ym = `${y}-${String(m).padStart(2, "0")}`;
+  box.querySelector(".att-stamp")?.remove();
+  if (!attMap?.has(`${activeKid}|${ym}|month`)) return;
+  const key = `${attOwner}|${activeKid}|${ym}`;
+  let seen = []; try { seen = JSON.parse(localStorage.getItem(ATT_SEEN) || "[]"); } catch { /* 없음 */ }
+  const fresh = !PEEK && !seen.includes(key);
+  const el = document.createElement("div");
+  el.className = "att-stamp" + (fresh ? " att-new" : "");
+  el.innerHTML = `<span>${m}월</span><b>개근</b><small>${new Date(y, m, 0).getDate()}일 모두 기록</small>`;
+  box.style.position = box.style.position || "relative"; box.appendChild(el);
+  if (fresh) {
+    try { localStorage.setItem(ATT_SEEN, JSON.stringify([...seen, key].slice(-200))); } catch { /* 기억만 못 함 */ }
+    setTimeout(() => toast(`${m}월 개근! 바나나 +3 🍌`, 3500), 700);
+  }
+}
 function renderCalendar() {
   const [y, m] = calYM.split("-").map(Number);
   $("calTitle").textContent = `${y}년 ${m}월`;
@@ -3303,7 +3386,8 @@ function renderCalendar() {
   }
   $("calGrid").innerHTML = html;
   loadCalCheer(y, m);
-  $("calLegend").innerHTML = count ? `이번 달 <b>${count}</b>일 기록했어요` : "이 달에는 아직 기록이 없어요";
+  $("calLegend").innerHTML = (count ? `이번 달 <b>${count}</b>일 기록했어요` : "이 달에는 아직 기록이 없어요") + attLine(y, m, count);
+  paintAttStamp(y, m);
   renderDayInline();
   renderYearTable();
 }
@@ -4455,9 +4539,10 @@ function gradeOf(k) { const i = gradeIdx(k); return i < 0 ? "" : GRADES[i]; }
 
 // ---------- 자녀 바 ----------
 function renderKids() {
+  attLoad(); // v571: 아이 이름 밑 개근 표시
   if (!PEEK && sync.myNick()) { let ch = false; for (const k of kids) if (k.adult && k.nick !== sync.myNick()) { k.nick = sync.myNick(); ch = true; } if (ch) saveKids(); } // v244: 엄마 별명을 바꾸면 엄마 이름 줄도 따라가요
   $("kidBar").hidden = !kids.length;
-  $("kidBar").innerHTML = kids.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("") +
+  $("kidBar").innerHTML = kids.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}${attSub(attMap, k.id)}</button>`).join("") +
     `<button type="button" class="kid add" data-kid="+" aria-label="자녀 추가·관리">＋</button>`;
 }
 function setKid(id) {
@@ -4470,6 +4555,13 @@ function setKid(id) {
 $("statKids").addEventListener("click", (e) => {
   const b = e.target.closest("[data-kid]"); if (b && b.dataset.kid !== activeKid) setKid(b.dataset.kid);
 });
+// v571: 「🏅 개근 N달」을 누르면 개근한 해·달 목록 (내 집 · 다른 집)
+document.addEventListener("click", (e) => {
+  const s = e.target.closest?.(".att-sub[data-att]"); if (!s) return;
+  e.preventDefault(); e.stopPropagation();
+  const mine = !!s.closest("#kidBar"), nick = (s.closest("button")?.childNodes[0]?.textContent || "").trim();
+  attPop(mine ? attMap : attOtherSet(momNow?.uid), s.dataset.att, nick);
+}, true);
 $("kidBar").addEventListener("click", (e) => {
   const b = e.target.closest("[data-kid]"); if (!b) return;
   if (b.dataset.kid === "+") openKids(false);
@@ -6582,7 +6674,7 @@ const NT_LOAD = {
 };
 const ntRow = {
   pop: (p, i, isNew) => `<li><button type="button" data-id="${p.id}"><span class="pl-n">${i + 1}</span>${p.topic?.corner ? `<i class="pl-tg team">${esc(cnTag(p))}</i>` : `<i class="pl-tg ${esc(p.board || "")}">${esc(BOARDS[p.board] || "글")}</i>`}<span class="pl-t">${esc(p.title)}</span><small>${isNew ? `${ago(p.created_at)} · ` : ""}${ico("message")}${p.nComments || 0}</small></button></li>`,
-  hb: (b, i, isNew) => `<li><button type="button" data-id="${b.id}"><span class="pl-n">${i + 1}</span><span class="hb-tx"><span class="pl-t">${esc(b.title)}</span><small>${esc(b.nick)}${isNew ? ` · ${ago(b.created_at)}` : ""}${b.nLikes ? ` · ♥${b.nLikes}` : ""}${isNew ? "" : ` · 조회 ${b.views || 0}`}</small></span>${b.photos?.length || b.topic?.title ? blogThumb(b, "hb-th") : ""}</button></li>`,
+  hb: (b, i, isNew) => `<li><button type="button" data-id="${b.id}"><span class="pl-n">${i + 1}</span><span class="hb-tx"><span class="pl-t">${esc(b.title)}</span><small>${esc(b.nick)}${isNew ? ` · ${ago(b.created_at)}` : ""}${b.nLikes ? ` · ♥${b.nLikes}` : ""}${isNew ? "" : ` · 조회 ${b.views || 0}`}</small></span>${isNew && b.more ? `<i class="hb-more" role="button" tabindex="0" data-mu="${esc(b.user_id)}" aria-label="${esc(b.nick)}님 글 ${b.more}개 더 · 블로그로">+${b.more}개</i>` : ""}${b.photos?.length || b.topic?.title ? blogThumb(b, "hb-th") : ""}</button></li>`,
 };
 async function paintNt(k) {
   const t = ntTab[k], wrap = $(k === "pop" ? "popWrap" : "hbWrap"), row = $(k === "pop" ? "popRow" : "hbRow");
@@ -6596,7 +6688,7 @@ async function paintNt(k) {
   if (k === "hb") fillTopicImgs(row);
 }
 for (const k of ["pop", "hb"]) $(k + "Tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (!b || b.dataset.t === ntTab[k]) return; ntTab[k] = b.dataset.t; paintNt(k); });
-$("hbRow").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) openBlogPost(b.dataset.id); });
+$("hbRow").addEventListener("click", (e) => { const m = e.target.closest("[data-mu]"); if (m) { e.stopPropagation(); openMom(m.dataset.mu, { tab: "bl" }); return; } /* v571: 「+N개」는 그 사람 블로그로 */ const b = e.target.closest("[data-id]"); if (b) openBlogPost(b.dataset.id); });
 // 홈: 방금 올라온 한줄평 (공개 책장의 한 줄 생각, 한 집에 하나씩) · 요즘 별 다섯 개 인기책
 let hrAll = [], hrOpen = false, h5Top = [];
 const auStr = (a) => (Array.isArray(a) ? a.join(", ") : String(a || ""));
@@ -7577,7 +7669,8 @@ function pfPane(st, kl, kid) {
       const main = j.what || mins || c.name, sub = j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
       return `<div class="day-item">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(j.text || "")}</small>` : `<b>${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}`}${j.photos?.length ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}${docsHtml(j.files)}</div></div>`;
     }).join("")}</section>`).join("") : "";
-  return `<div class="port-wrap pf-nb"><div class="port-cal">
+  const attHtml = attOtherHas(st.uid, `${kid}|${st.pm}|month`) ? `<div class="att-stamp"><span>${m}월</span><b>개근</b><small>${new Date(y, m, 0).getDate()}일 모두 기록</small></div>` : ""; // v570: 다른 집 달력에도 개근 도장
+  return `<div class="port-wrap pf-nb"><div class="port-cal" style="position:relative">${attHtml}
     <div class="cal-head"><button type="button" class="cal-nav" data-act="pmon" data-m="${prevM}" ${prevM < firstM ? "disabled" : ""} aria-label="이전 달">‹</button><b>${y}년 ${m}월</b><button type="button" class="cal-nav" data-act="pmon" data-m="${nextM}" ${nextM > now.slice(0, 7) ? "disabled" : ""} aria-label="다음 달">›</button></div>
     <div class="cal-week"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
     <div class="cal-grid">${cells}</div>
@@ -7616,7 +7709,7 @@ function paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n) {
   if (!st.tab) st.tab = blTabDefault(st, kl);
   const t = st.tab, gbN = st.gb ? st.gb.filter((g) => !g.parent_id).length : "";
   const tab = (k, icon, label, c = "") => `<button type="button" role="tab" data-act="btab" data-t="${k}" aria-selected="${t === k}" class="${t === k ? "on" : ""}">${k === "sh" ? BOOKS_IC : ico(icon)}<span>${label}${c !== "" ? ` <small>${c}</small>` : ""}</span></button>`;
-  const kids = kl.length ? `<div class="browse">${kl.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === kidSel ? " on" : ""}" data-act="kidpick" data-k="${esc(k.id)}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("")}</div>` : "";
+  const kids = kl.length ? `<div class="browse">${kl.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === kidSel ? " on" : ""}" data-act="kidpick" data-k="${esc(k.id)}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}${attSub(attOtherSet(st.uid), k.id)}</button>`).join("")}</div>` : "";
   const locked = `<p class="muted bl-msg">${st.data ? "아직 등록한 아이가 없어요." : "책장을 나만 보기로 해 둔 집이에요."}</p>`;
   let pane = "";
   if (t === "gb") pane = `<section class="gb-sec">${gbPreview(st)}</section>${st.gb && st.gb.filter((g) => !g.parent_id).length > 10 ? `<button type="button" class="link-btn kb-all" data-act="guest">방명록 전체 보기 ›</button>` : ""}`;
@@ -9530,11 +9623,12 @@ function paintAlerts() {
   // v451: 읽은 알림은 최근 것 15개까지만 펼쳐 둠 (관리자처럼 알림이 많은 집)
   const wk = Date.now() - 7 * 864e5, keep = new Set(alerts.filter((a) => alDone(a) && Date.parse(a.created_at) >= wk).sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at)).slice(0, 15));
   const alFold = (a) => alDone(a) && !keep.has(a);
+  const AL_TEAM = new Set(["tg8", "tg10", "tstart1", "tstart0", "tsched", "tabs2", "tabs2h", "tj", "tq", "tqd", "tnote"]); // v571: 팀방 알림은 윗줄에 이름·날짜가 다 있어서 아랫줄은 시간만
   const nDone = alerts.filter(alFold).length, shown = alShowRead ? alerts : alerts.filter((a) => !alFold(a));
   $("alList").innerHTML = shown.map((a) => `<li><button type="button" class="al-row${alNew(a) ? " new" : " read"}" data-src="${a.src}" data-ref="${esc(a.ref)}" data-k="${esc(alKey(a))}">
       <span class="al-ic${AL_QUIET.has(a.src) ? " heart" : a.src === "join" || a.src === "nick" ? " join" : ""}">${ico({ blog: "notebook", guest: "book", cheer: "thumb-up", rcmt: "message-circle", follow: "heart", arty: "thumb-up", lpost: "heart", lblog: "heart", bnew: "notebook", lrec: "heart", lday: "heart", join: "user-plus", nick: "pencil", nwread: "news", cnew: "news", gbw: "pencil" }[a.src] || "message-circle")}</span>
       <span class="al-tx">${alText(a)}
-        <small>${a.title ? `「${esc(a.title)}」 · ` : ""}${ago(a.created_at)}</small>${a.body && a.src !== "cnew" && a.src !== "gbw" ? `<em>${esc(a.body.length > 60 ? a.body.slice(0, 60) + "…" : a.body)}</em>` : ""}</span></button>${a.src === "follow" ? `<button type="button" class="al-fb${follows.has(a.ref) ? " on" : ""}" data-fb="${esc(a.ref)}" data-n="${esc(a.nick || "")}"${follows.has(a.ref) ? " disabled" : ""}>${follows.has(a.ref) ? "♥ 서로 이웃" : "＋ 서로 이웃 추가"}</button>` : ""}</li>`).join("")
+        <small>${a.title && !AL_TEAM.has(a.src) ? `「${esc(a.title)}」 · ` : ""}${ago(a.created_at)}</small>${a.body && a.src !== "cnew" && a.src !== "gbw" && !AL_TEAM.has(a.src) ? `<em>${esc(a.body.length > 60 ? a.body.slice(0, 60) + "…" : a.body)}</em>` : ""}</span></button>${a.src === "follow" ? `<button type="button" class="al-fb${follows.has(a.ref) ? " on" : ""}" data-fb="${esc(a.ref)}" data-n="${esc(a.nick || "")}"${follows.has(a.ref) ? " disabled" : ""}>${follows.has(a.ref) ? "♥ 서로 이웃" : "＋ 서로 이웃 추가"}</button>` : ""}</li>`).join("")
     || `<li class="muted">${nDone ? "최근 7일 동안 새 소식이 없어요" : "최근 30일 동안 새 소식이 없어요"}</li>`;
   if (nDone) $("alList").insertAdjacentHTML("beforeend", `<li class="al-more"><button type="button" class="link-btn" id="alReadTog">${alShowRead ? "지난 알림 접기" : `지난 알림 ${nDone}개 보기`}</button></li>`);
 }

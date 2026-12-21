@@ -777,6 +777,13 @@ export async function arThanks(isbn) {
 export async function lexLinePut(k, au, lex) { // v500: 렉사일을 제목 + 작가 성으로도 (book_lv 줄)
   const c = await client(); const { data, error } = await c.rpc("lex_line_put", { p_k: k, p_au: au || "", p_lex: lex }); if (error) throw error; return data;
 }
+export async function attStamps(uid) { // v498: 개근 도장 (한 달 · 1년) — 누구나 볼 수 있어요
+  if (!uid) return [];
+  const c = await client();
+  const { data, error } = await c.from("att_stamps").select("kid,ym,kind,days").eq("user_id", uid);
+  if (error) throw error;
+  return data || [];
+}
 export async function arRefPut(k, au, ar) { // v497: 바코드 없는 책 AR — 제목 열쇠 + 작가 성으로 (AR 목록에 새 줄)
   const c = await client();
   const { error } = await c.rpc("ar_ref_put", { p_k: k, p_au: au, p_ar: ar });
@@ -1365,9 +1372,12 @@ export async function listNewBlogs(n = 5) {
   const c = await client();
   const { data, error } = await c.from("blogs")
     .select("id, title, photos, topic, views, created_at, user_id, profiles(nick, face), blog_comments(count), blog_likes(count)")
-    .eq("is_public", true).order("created_at", { ascending: false }).limit(n * 4);
+    .eq("is_public", true).order("created_at", { ascending: false }).limit(n * 15);
   if (error) throw error;
-  return (data || []).filter((b) => !b.topic?.short).slice(0, n)
+  // v571: 한 사람이 한꺼번에 많이 올려도 새 글 칸을 다 덮지 않게 — 한 사람당 한 줄(가장 최근 글), 나머지는 「+N개」
+  const all = (data || []).filter((b) => !b.topic?.short), more = new Map(), top = [];
+  for (const b of all) { if (more.has(b.user_id)) more.set(b.user_id, more.get(b.user_id) + 1); else { more.set(b.user_id, 0); top.push(b); } }
+  return top.slice(0, n).map((b) => ({ ...b, more: more.get(b.user_id) || 0 }))
     .map((b) => ({ ...b, nick: b.profiles?.nick || "(알 수 없음)", face: b.profiles?.face || null, nComments: cnt(b.blog_comments), nLikes: cnt(b.blog_likes) }));
 }
 // 홈 블로그 인기글: 모든 회원의 공개 블로그 글 (최근 2주, 바나나그램 빼고) — 게시판 인기글과 같은 점수
