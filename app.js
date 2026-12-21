@@ -6029,6 +6029,7 @@ function paintPost() {
   $("pBoard").textContent = p.topic?.corner ? `${cnKo(p.topic.corner)} 코너 글` : `${BOARDS[p.board] || ""}${p.pinned ? " · 공지" : ""}`;
   if (p.topic?.corner) $("pBoard").innerHTML = `<button type="button" class="pb-team" data-cn="${esc(p.topic.corner)}">${esc(cnKo(p.topic.corner))} ${p.topic.team ? "팀방" : "코너"} 구경 가기 ›</button>`; /* v557: 코너 글도 그 코너로 */ // v551: 팀방 글이면 그 팀방으로 // v343: 코너 글은 '자유 ·' 없이
   $("pTitle").textContent = p.title;
+  pastCmtGate(p); // v559: 지난 팀방 댓글은 팀원만 3일
   paintMeta();
   $("pTopic").innerHTML = p.topic?.title ? topicCardHtml(p.topic) : "";
   fillTopicImgs($("pTopic"));
@@ -6086,6 +6087,7 @@ $("pLike").addEventListener("click", async () => {
   try { await sync.toggleLike(p.id, on); boardLoaded = ""; }
   catch { p.liked = !on; p.nLikes += on ? -1 : 1; paintPost(); toast("인터넷 연결을 확인해 주세요"); }
 });
+$("cnKidNick").addEventListener("click", async (e) => { const b = e.target.closest("[data-kn]"); if (!b) return; try { await navigator.clipboard.writeText(b.dataset.kn); toast(`「${b.dataset.kn}」 복사했어요 · 신청 칸에 붙여 넣으세요`); } catch { toast(`별명: ${b.dataset.kn}`); } }); // v559
 $("pActions").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-a]"); const p = postNow; if (!b || !p) return;
   if (b.dataset.a === "report") { reportIt("post", p.id); return; }
@@ -9371,6 +9373,8 @@ function alText(a) {
   if (a.src === "tstart1") return `<span>내일(${esc(a.body || "")}) <b>${esc(a.title || "팀방")}</b> 팀방이 시작돼요. 내일 만나요!</span>`;
   if (a.src === "tstart0") return `<span>오늘 <b>${esc(a.title || "팀방")}</b> 팀방이 시작했어요! 대문글을 열어 보세요</span>`;
   if (a.src === "tsched") return `<span><b>${esc(a.title || "팀방")}</b> 일정이 바뀌었어요 · ${esc(a.body || "")}</span>`;
+  if (a.src === "tabs2") return `<span>⚠️ <b>${esc(a.title || "팀방")}</b> 인증을 2번 빠졌어요 (${esc(a.body || "")}). 한 번 더 빠지면 팀방에서 빠져요 · 못 하는 날은 결석 신청을 미리 해 주세요</span>`; // v559
+  if (a.src === "tabs2h") { const [kn, d] = String(a.body || "").split("|"); return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님${kn ? `(${esc(kn)})` : ""}이 <b>${esc(a.title || "팀방")}</b> 인증을 2번 빠졌어요 (${esc(d || "")})</span>`; } // v559: 팀장에게
   if (a.src === "tnote") return `<span>📌 <b>${esc(a.body || "팀방")}</b> 공지가 올라왔어요 · ${esc(a.title || "")}</span>`; // v455
   if (a.src === "tgate") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 대문글을 열었어요 · ${esc(a.title || "")}</span>`;
   if (a.src === "qna") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 질문 게시판에 글을 올렸어요 · ${esc(a.title || "")}</span>`; // v538: 관리자만
@@ -9461,7 +9465,7 @@ $("alList").addEventListener("click", async (e) => {
   else if (src === "join" || src === "nick") openMom(ref);
   else if (src === "fb") { openAdmin(); setTimeout(() => $("admFbH")?.scrollIntoView({ block: "start" }), 600); } // v414
   else if (src === "ca") { openAdmin(); setTimeout(() => $("admCaH")?.scrollIntoView({ block: "start" }), 600); } // v421
-  else if (["tg8", "tg10", "tstart1", "tstart0", "tsched", "tq", "tqd", "tj"].includes(src)) openCorner(ref); // v423: 팀방으로
+  else if (["tg8", "tg10", "tstart1", "tstart0", "tsched", "tq", "tqd", "tj", "tabs2", "tabs2h"].includes(src)) openCorner(ref); // v423: 팀방으로
   else if (src === "tgate" || src === "tnote" || src === "qna") openPost(ref);
   else if (src === "nwread") { // v374: 그 호의 같이 읽기(식탁 이야기)로
     openCorner("news").then((ok) => {
@@ -10419,10 +10423,14 @@ async function openCorner(cn) {
   cnHead = head;
   const lk = !old && /^https:\/\/\S+$/.test(info?.link || "") ? info.link : ""; // v356: 새 코너 신청 링크 (안내 바로 아래, 새 창)
   $("cnLink").hidden = !lk; if (lk) { $("cnLink").href = lk; $("cnLink").textContent = `📝 ${info.link_label || "신청하기"} ›`; }
+  { const kn = kids.filter((k) => !k.adult && k.nick); $("cnKidNick").hidden = !lk || PEEK || !kn.length; /* v559: 바깥 신청 링크 위에 우리 아이 별명 (눌러서 복사) */
+    if (lk && kn.length) $("cnKidNick").innerHTML = `<p>신청할 때 <b>바나나북코드 아이 별명 그대로</b> 적어 주세요</p><div>${kn.map((k) => `<button type="button" class="cn-kn-b" data-kn="${esc(k.nick)}">${esc(k.nick)} <small>복사</small></button>`).join("")}</div>`; }
   $("cnEditBtn").hidden = !head || old; // v395: 코너장·관리자는 코너 화면에서 안내·링크 고치기
   const ck = !old && info?.mode === "checkin"; $("cnBoard").hidden = !ck; // v398: 날짜별 인증 코너
   if (ck) { if (!list.length) $("cnList").innerHTML = ""; cnbLoad(cn, head); }
   $("cnLinkNote").textContent = !old ? info?.link_note || "" : ""; $("cnLinkNote").hidden = !$("cnLinkNote").textContent; // v395: 링크 아래 안내 글
+  { const pe = !old && info?.end_day && TM_ST?.[cn] === "old"; $("cnPast").hidden = !pe; /* v559: 끝난 신청 링크 코너 = 지난 팀방 (신청 단추는 닫기) */
+    if (pe) { $("cnLink").hidden = true; $("cnKidNick").hidden = true; $("cnPast").innerHTML = `🏁 ${info.start_day ? `${pastMD(info.start_day)}~` : ""}${pastMD(info.end_day)} 끝난 몰데예요 · <b>「지난 팀방」</b>에 보관돼요`; } }
   $("cnTeam").hidden = true; $("cnTeamBoard").hidden = true; $("cornerPage").classList.remove("is-team"); tm.posts = list;
   if (!old) tmLoad(cn).then((t) => { if (!t) return; $("cnBoard").hidden = true; $("cnList").hidden = true; $("cnWrite").hidden = true; $("cornerPage").classList.add("is-team"); tbLoad(cn); }); // v422: 팀방이면 모집·참가 신청 · v423: 팀방 보드
   if (!$("cornerPage").open) $("cornerPage").showModal();
@@ -10451,7 +10459,7 @@ function tmPaint() {
   const ks = kids.filter((k) => !k.adult || !tg);
   const qOf = (id) => (i.members || []).find((m) => m.mine && m.kid_id === id)?.q || null; // v514: 내 아이 취소 쪽지
   let h = `<div class="tm-sum"><span class="tm-st ${i.end && t > i.end ? "end" : !open ? "go" : full ? "full" : "on"}">${i.end && t > i.end ? "끝남" : !open ? "진행 중" : full ? "마감" : "모집 중"}</span>${i.lead_nick ? `<span class="tm-lead-n">팀장 <b>${esc(i.lead_nick)}</b></span>` : ""}<span><b>${i.n}</b> / ${i.cap || "-"}명</span><span>${tg ? esc(tg.join("·")) : "전체 학년"}</span><span>${tmMd(i.start)} ~ ${tmMd(i.end)}</span></div>`;
-  if (i.end && t > i.end) { const e = new Date(i.end + "T00:00:00"); e.setDate(e.getDate() + 3); h += `<p class="tm-ended">🏁 끝난 팀방이에요 · ${e.getMonth() + 1}월 ${e.getDate()}일${t > localDay(e) ? "부터" : "에"} 홈 목록에서 빠지고, <b>포폴 「참가한 팀방」</b>에서 계속 볼 수 있어요</p>`; } // v523
+  if (i.end && t > i.end) h += `<p class="tm-ended">🏁 끝난 팀방이에요 · <b>「지난 팀방」</b>에 보관돼요 · ${pastCmtTxt(i.end, (i.members || []).some((m) => m.mine && !m.out))}</p>`; // v559
   if (i.cap) h += `<div class="tm-bar"><i style="width:${Math.min(100, (i.n / i.cap) * 100)}%"></i></div>`;
   if (open && AUTH.user && !PEEK) {
     h += `<p class="tm-h">${full ? "자리가 다 찼어요" : "어느 아이로 참가할까요? <small>선착순이에요</small>"}</p><div class="tm-kids">${ks.map((k) => { const m = mine.has(k.id), ok = can(k);
@@ -10998,6 +11006,7 @@ function openCnEdit(k, head = false) {
   $("cneNote").value = x?.note || ""; $("cneIntro").value = x?.intro || ""; $("cneLink").value = x?.link || ""; $("cneLinkLabel").value = x?.link_label || ""; $("cneLinkNote").value = x?.link_note || "";
   $("cneHidden").checked = !!x?.hidden; $("cneOld").hidden = !(k === "gb" || k === "news");
   $("cneMode").value = x?.mode || "link"; cnePaintPick();
+  { const team = !!(k && TM_ST && TM_ST[k] && !x?.end_day && TM_ST[k] !== "old"); $("cneDates").hidden = !k || team || k === "gb" || k === "news"; $("cneStart").value = x?.start_day || ""; $("cneEnd").value = x?.end_day || ""; } // v559
   $("cnEdit").showModal();
 }
 $("admCnMng").addEventListener("click", (e) => { const b = e.target.closest("[data-cne]"); if (b) openCnEdit(b.dataset.cne); });
@@ -11012,6 +11021,7 @@ $("cneSave").addEventListener("click", async () => {
   try {
     if (cneHead) await sync.cornerHeadSave({ key: cneKey, note: o.note, intro: o.intro, link: o.link, link_label: o.link_label, link_note: o.link_note });
     else await sync.adminCornerSave(o);
+    if (cneKey && !$("cneDates").hidden) { const x = sync.cornerInfo(cneKey), s = $("cneStart").value, en = $("cneEnd").value; if (s !== (x?.start_day || "") || en !== (x?.end_day || "")) { await sync.cornerDatesSave(cneKey, s, en); tmStLoad(); } } // v559
     await sync.loadCorners(); $("cnEdit").close(); toast(cneKey ? "코너를 고쳤어요" : "새 코너를 만들었어요"); paintAdmCnMng(); paintSarRows(); sarDots(true);
     if ($("cornerPage").open && cnNow === cneKey) openCorner(cnNow);
   }
@@ -12284,6 +12294,7 @@ function paintSarRows() {
     for (const r of rows) { const st = TM_ST[r.dataset.sar]; if (st === "old") r.remove(); else if (st === "end") { r.classList.add("is-end"); const so = r.querySelector(".sar-soon"); if (so) so.textContent = "끝남 · 포폴에 보관"; } } // v523: 끝나고 3일 지난 팀방은 홈에서 빼고 포폴 「참가한 팀방」으로
     rows.filter((r) => r.isConnected).map((r, i) => [r, rk[TM_ST[r.dataset.sar]] ?? 3, i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).forEach(([r]) => tbx.appendChild(r));
   }
+  pastBtn(); // v559
   { // v516 · v523: 팀방이 많으면 휴대폰 5개 · PC 3줄(9개)만 보이고 「더 보기」
     const tw = $("sarTeam"), n = tbx?.querySelectorAll(".sar-row[data-sar]").length || 0;
     let mb = $("sarTeamMore");
@@ -12340,7 +12351,8 @@ document.addEventListener("click", (e) => { if (e.target.closest("#mtAll")) mtAl
 document.addEventListener("click", async (e) => { const b = e.target.closest("#mtList [data-mt], #mtDlg [data-mt]"); if (!b) return; if (b.closest("#mtDlg")) $("mtDlg").close(); try { localStorage.setItem("kbc:mtSeen:" + b.dataset.mt, "1"); } catch {} b.querySelector(".myt-new")?.remove(); mtPaint(); await openCorner(b.dataset.mt); });
 setTimeout(() => mtLoad(), 2500);
 var TM_ST = null; // v523: { 코너키: "on"(모집 중) | "full"(마감) | "go"(진행 중) }
-function tmStLoad() { if (!AUTH.user || AUTH.offline) return; sync.teamStatus().then((d) => { if (!Array.isArray(d)) return; const m = {}; for (const x of d) m[x.corner] = x.st; const ch = JSON.stringify(m) !== JSON.stringify(TM_ST); TM_ST = m; if (ch) paintSarRows(); }).catch(() => {}); }
+var TM_END = {}; // v559: 코너키 → 끝나는 날
+function tmStLoad() { if (!AUTH.user || AUTH.offline) return; sync.teamStatus().then((d) => { if (!Array.isArray(d)) return; const m = {}; for (const x of d) { m[x.corner] = x.st; if (x.end) TM_END[x.corner] = x.end; } const ch = JSON.stringify(m) !== JSON.stringify(TM_ST); TM_ST = m; if (ch) paintSarRows(); else pastBtn(); }).catch(() => {}); }
 setTimeout(tmStLoad, 1500); addEventListener("kbc:corners", () => setTimeout(tmStLoad, 300));
 paintSarRows();
 matchMedia("(min-width: 900px)").addEventListener?.("change", () => paintSarMore());
@@ -12662,3 +12674,45 @@ for (const id of ["entryDialog", "titleDialog", "manualDialog", "mbDialog", "pdf
   const x = document.createElement("button"); x.type = "button"; x.className = "dlg-x"; x.setAttribute("aria-label", "닫기"); x.textContent = "✕";
   x.addEventListener("click", () => d.close("")); d.prepend(x); d.classList.add("has-x");
 }
+
+// ===== v559: 지난 팀방 — 끝난 다음 날 0:05부터 · 팀원은 끝나고 3일 동안 댓글 · 한 달씩 접어서 10개씩 =====
+var PAST = null, pastLoading = null; var past = { q: "", kind: "", gr: "", sort: "new", mine: false, open: {}, more: {} };
+function pastShut(end) { return Date.now() >= Date.parse(end + "T00:00:00+09:00") + 4 * 86400000; } // 끝난 날 + 3일 밤 12시
+function pastMD(d) { return d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : ""; }
+function pastCmtTxt(end, mem) { const e = new Date(end + "T00:00:00+09:00"); e.setDate(e.getDate() + 3); return pastShut(end) ? "댓글은 닫혔어요" : mem ? `팀원은 ${e.getMonth() + 1}/${e.getDate()}까지 댓글을 쓸 수 있어요` : "팀원만 댓글을 쓸 수 있어요"; }
+function pastLoad(force) { if (!AUTH.user || AUTH.offline) return Promise.resolve([]); if (PAST && !force) return Promise.resolve(PAST); return (pastLoading ||= sync.pastTeams().then((d) => { PAST = Array.isArray(d) ? d : []; return PAST; }).catch(() => PAST || []).finally(() => { pastLoading = null; })); }
+function pastCmtGate(p) {
+  const k = p.topic?.corner, sh = $("pCShut"), nw = $("pCNew"); if (!sh || !nw) return;
+  const old = k && k !== "news" && k !== "gb" && TM_ST?.[k] === "old" && !sync.amAdmin();
+  sh.hidden = true; nw.hidden = false; if (!old) return;
+  pastLoad().then((L) => { if (postNow !== p) return; const x = L.find((y) => y.corner === k); if (!x) return;
+    const ok = !!x.mem && !pastShut(x.end); nw.hidden = !ok; sh.hidden = ok; if (!ok) sh.textContent = `🗂 지난 팀방이에요 · ${pastCmtTxt(x.end, x.mem)}`; });
+}
+function pastBtn() { const b = $("pastOpen"); if (!b) return; if (!AUTH.user || AUTH.offline || PEEK) { b.hidden = true; return; } pastLoad().then((L) => { b.hidden = !L.length; $("pastN").textContent = L.length ? `${L.length.toLocaleString()}개` : ""; const tw = $("sarTeam"); if (tw && L.length) tw.hidden = false; }); }
+function pastOpen() { pastLoad(true).then(() => { const g = $("pastGr"); if (g.options.length < 2) g.insertAdjacentHTML("beforeend", ["초1", "초2", "초3", "초4", "초5", "초6", "중1", "중2", "중3"].map((x) => `<option>${x}</option>`).join("")); pastPaint(); }); if (!$("pastPage").open) $("pastPage").showModal(); }
+function pastPaint() {
+  const L = PAST || [], q = past.q.trim().toLowerCase();
+  let r = L.filter((x) => (!past.kind || x.kind === past.kind) && (!past.mine || x.mine) && (!past.gr || !x.target || x.target === "전체" || String(x.target).split("·").includes(past.gr))
+    && (!q || `${x.name || ""} ${x.lead || ""}`.toLowerCase().includes(q)));
+  if (past.sort === "n") r = [...r].sort((a, b) => (b.n || 0) - (a.n || 0) || String(b.end).localeCompare(String(a.end)));
+  const box = $("pastList");
+  if (!r.length) { box.innerHTML = `<p class="muted past-none">${L.length ? "찾는 팀방이 없어요" : "아직 끝난 팀방이 없어요"}</p>`; return; }
+  const row = (x) => `<button type="button" class="past-row" data-pc="${esc(x.corner)}"><span class="past-t"><i class="past-k ${x.kind === "link" ? "pk-l" : "pk-t"}">${x.kind === "link" ? "몰데" : "팀방"}</i><b>${esc(x.name || "")}</b>${x.mine ? `<em>참가</em>` : ""}</span><small>${x.start ? `${pastMD(x.start)}~` : ""}${pastMD(x.end)}${x.n ? ` · ${x.n}명` : ""}${x.lead ? ` · ${esc(x.lead)}` : ""}</small></button>`;
+  if (past.sort === "n" || q) { const m = past.more.all || 20; box.innerHTML = r.slice(0, m).map(row).join("") + (r.length > m ? `<button type="button" class="link-btn past-more" data-pm="all">더 보기 (${r.length - m}개)</button>` : ""); return; }
+  const G = new Map(); for (const x of r) { const k = String(x.end).slice(0, 7); if (!G.has(k)) G.set(k, []); G.get(k).push(x); }
+  const ks = [...G.keys()], first = ks[0]; let h = "";
+  ks.forEach((k, i) => { if (i >= 6 && !past.open.__old) return; const xs = G.get(k), op = past.open[k] ?? k === first, m = past.more[k] || 10;
+    h += `<div class="past-g"><button type="button" class="past-gh" data-pg="${k}" aria-expanded="${op}"><b>${k.slice(0, 4)}년 ${+k.slice(5)}월 · ${xs.length}개</b><i>${op ? "▴" : "▾"}</i></button>${op ? xs.slice(0, m).map(row).join("") + (xs.length > m ? `<button type="button" class="link-btn past-more" data-pm="${k}">이 달 더 보기 (${xs.length - m}개)</button>` : "") : ""}</div>`; });
+  if (ks.length > 6 && !past.open.__old) h += `<button type="button" class="past-gh past-oldb" data-pg="__old"><b>더 지난 달 보기</b><i>▾</i></button>`;
+  box.innerHTML = h;
+}
+$("pastOpen").addEventListener("click", pastOpen);
+$("pastClose").addEventListener("click", () => $("pastPage").close());
+$("pastQ").addEventListener("input", (e) => { past.q = e.target.value; past.more = {}; pastPaint(); });
+for (const [id, key] of [["pastKind", "kind"], ["pastGr", "gr"], ["pastSort", "sort"]]) $(id).addEventListener("change", (e) => { past[key] = e.target.value; past.more = {}; pastPaint(); });
+$("pastMine").addEventListener("click", (e) => { past.mine = !past.mine; e.currentTarget.setAttribute("aria-pressed", String(past.mine)); e.currentTarget.classList.toggle("on", past.mine); pastPaint(); });
+$("pastList").addEventListener("click", (e) => {
+  const g = e.target.closest("[data-pg]"); if (g) { const k = g.dataset.pg, first = $("pastList").querySelector("[data-pg]")?.dataset.pg; past.open[k] = k === "__old" ? true : !(past.open[k] ?? k === first); pastPaint(); return; }
+  const m = e.target.closest("[data-pm]"); if (m) { const k = m.dataset.pm; past.more[k] = (past.more[k] || (k === "all" ? 20 : 10)) + (k === "all" ? 20 : 10); pastPaint(); return; }
+  const b = e.target.closest("[data-pc]"); if (b) openCorner(b.dataset.pc);
+});
