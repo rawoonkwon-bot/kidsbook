@@ -1486,7 +1486,7 @@ export async function postsBy(uid) {
 }
 
 // ---------- 엄마 블로그 ----------
-const BLOG_COLS = "id, title, body, photos, topic, tags, cat, is_public, views, created_at, updated_at, user_id, like_count, cmt_count"; // v279: 목록에 하트·댓글 수
+const BLOG_COLS = "id, title, body, photos, topic, tags, cat, is_public, nb, views, created_at, updated_at, user_id, like_count, cmt_count"; // v279: 목록에 하트·댓글 수
 // 한 엄마의 블로그 글 (남의 블로그는 공개 글만 — 서버가 걸러 줌)
 // v363: 목록은 본문 앞 300자만 (body_pv) — 글을 열 때 getBlog가 본문 전체를 받아요. full: 내보내기·가져오기처럼 본문 전체가 필요할 때
 export async function blogList(uid, full = false) {
@@ -1554,12 +1554,12 @@ export async function likeBlog(id, on) {
   const { error } = on ? await c.from("blog_likes").insert({ blog_id: id, user_id: user.id }) : await c.from("blog_likes").delete().eq("blog_id", id).eq("user_id", user.id);
   if (error && error.code !== "23505") throw error;
 }
-export async function saveBlog({ id, title, body, photos, topic = null, tags = [], cat = null, is_public = true }) {
+export async function saveBlog({ id, title, body, photos, topic = null, tags = [], cat = null, is_public = true, nb = false }) {
   const c = await client();
   // v316: PDF 등에서 섞여 들어온 보이지 않는 특수 문자(널 문자 등)는 데이터베이스가 받지 않으므로 지움
   const clean = (t) => String(t ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "").replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
   title = clean(title); body = clean(body);
-  const row = { title, body, photos, topic, tags, cat, is_public };
+  const row = { title, body, photos, topic, tags, cat, is_public, nb };
   if (id) {
     const { error } = await c.from("blogs").update(row).eq("id", id);
     if (error) throw error;
@@ -1639,9 +1639,9 @@ export async function setBlogCatMany(ids, cat) { // v561: 블로그 글 여러 �
   const { error } = await c.from("blogs").update({ cat: cat || null }).in("id", ids).eq("user_id", user.id);
   if (error) throw error;
 }
-export async function setBlogPublic(id, v) {
+export async function setBlogSee(id, cols) { // { is_public, nb }
   const c = await client();
-  const { error } = await c.from("blogs").update({ is_public: !!v }).eq("id", id);
+  const { error } = await c.from("blogs").update(cols).eq("id", id);
   if (error) throw error;
 }
 export async function deleteBlog(b) {

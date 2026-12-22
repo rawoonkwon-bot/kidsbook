@@ -840,7 +840,7 @@
 
   <dialog id="nbPage" class="page">
     <div class="page-in nbp-in">
-      <div class="page-top"><button type="button" class="x-btn" id="nbpClose" aria-label="닫기">‹</button><b id="nbpHead">내 이웃</b><span></span></div>
+      <div class="page-top"><button type="button" class="x-btn" id="nbpClose" aria-label="닫기">‹</button><b id="nbpHead">내 이웃</b><button type="button" class="link-btn" id="nbpEd">편집</button></div>
       <input id="nbpQ" class="sub-input mom-q" type="search" placeholder="별명으로 찾기" autocomplete="off" autocapitalize="off" />
       <div class="seg small nbp-seg" id="nbpSeg" role="radiogroup" aria-label="이웃 고르기"><button type="button" role="radio" data-f="all" aria-checked="true">전체</button><button type="button" role="radio" data-f="mu" aria-checked="false">♥ 서로 이웃</button></div>
       <ul class="mom-list nbp-grid" id="nbpList"></ul>
@@ -1728,6 +1728,7 @@
   <dialog id="blogView" class="page">
     <div class="page-in">
       <div class="page-top"><button type="button" class="x-btn" id="bvClose" aria-label="닫기">✕</button><span class="post-actions" id="bvActions"></span></div>
+      <div id="bvSeeBox" hidden><div class="seg see-seg" id="bvSee" role="radiogroup" aria-label="누가 볼까요?"><button type="button" role="radio" data-v="all" aria-checked="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>회원 모두</button><button type="button" role="radio" data-v="nb" aria-checked="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12.6L12 20l-7.5-7.4A5 5 0 1 1 12 6a5 5 0 1 1 7.5 6.6"/></svg>서로 이웃만</button><button type="button" role="radio" data-v="me" aria-checked="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>나만</button></div><p class="see-p" id="bvSeeP"></p></div>
       <article class="post">
         <p class="post-meta" id="bvMeta"></p>
         <h2 id="bvTitle"></h2>
@@ -1821,13 +1822,13 @@
         <input type="file" id="beFile" accept=".pdf,.xlsx,.xls,.docx,.doc,.pptx,.ppt,.hwp,.hwpx,.txt,.csv" multiple hidden />
       </div>
       <ul class="file-list" id="beFiles"></ul>
-      <p class="file-note" id="beFileNote" hidden>문서 파일만, 하나에 10MB · 3개까지 붙일 수 있어요. 공개 글이면 회원이 내려받을 수 있고, 나만 보기 글이면 나만 받을 수 있어요.</p>
+      <p class="file-note" id="beFileNote" hidden>문서 파일만, 하나에 10MB · 3개까지 붙일 수 있어요. 글을 볼 수 있는 사람만 내려받을 수 있어요.</p>
       <div class="field">
         <span>태그 <small>최대 10개 · 적고 엔터</small></span>
         <div class="bl-tags edit" id="beTags"></div>
         <input id="beTagIn" class="sub-input" maxlength="20" placeholder="#그림책" autocomplete="off" autocapitalize="off" />
       </div>
-      <label class="check be-pub"><input type="checkbox" id="bePublic" checked /><span>공개 <small>(끄면 나만 보기)</small></span></label>
+      <div class="be-pub"><span class="see-t">누가 볼까요?</span><div class="seg see-seg" id="beSee" role="radiogroup" aria-label="누가 볼까요?"><button type="button" role="radio" data-v="all" aria-checked="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>회원 모두</button><button type="button" role="radio" data-v="nb" aria-checked="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12.6L12 20l-7.5-7.4A5 5 0 1 1 12 6a5 5 0 1 1 7.5 6.6"/></svg>서로 이웃만</button><button type="button" role="radio" data-v="me" aria-checked="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>나만</button></div><p class="see-p" id="beSeeP"></p></div>
       <aside class="be-fo" id="beFolio"></aside>
     </div>
   </dialog>
@@ -2154,7 +2155,8 @@
       <div class="se-pics" id="sePics"></div>
       <input type="file" id="seFile" accept="image/*" multiple hidden />
       <textarea id="seText" maxlength="300" rows="4" placeholder="오늘 있었던 일을 짧게 남겨요"></textarea>
-      <div class="se-foot"><div class="seg small" id="sePub" role="radiogroup" aria-label="공개 범위"><button type="button" role="radio" data-v="1" aria-checked="true">공개</button><button type="button" role="radio" data-v="0" aria-checked="false">나만 보기</button></div><small id="seCnt">0/300</small><button type="submit" class="btn dark" id="seSend">올리기</button></div>
+      <div class="seg see-seg" id="sePub" role="radiogroup" aria-label="누가 볼까요?"><button type="button" role="radio" data-v="all" aria-checked="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>회원 모두</button><button type="button" role="radio" data-v="nb" aria-checked="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12.6L12 20l-7.5-7.4A5 5 0 1 1 12 6a5 5 0 1 1 7.5 6.6"/></svg>서로 이웃만</button><button type="button" role="radio" data-v="me" aria-checked="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>나만</button></div><p class="see-p" id="sePubP"></p>
+      <div class="se-foot"><small id="seCnt">0/300</small><button type="submit" class="btn dark" id="seSend">올리기</button></div>
     </form>
   </dialog>
 
