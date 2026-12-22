@@ -6327,3 +6327,5 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 /* v584: 홈 팀방 상태 */
 .sar-team .sar-row .sar-soon { flex: none; font-weight: 700; } .sar-team .sar-row .sar-t { flex: 0 1 auto; max-width: none; }
 .sar-team .sar-row.is-go .sar-soon { background: #FBEBB0; color: #6B5210; } .sar-team .sar-row.is-on .sar-soon { background: #FBDCD6; color: #9C3A2C; } .sar-team .sar-row.is-full .sar-soon { background: #fff; color: #5F6B58; box-shadow: inset 0 0 0 1px #C6DDB8; }
+/* v585 */
+.ca-nm { display: block; margin-top: 5px; font-size: 12px; font-weight: 500; color: #9C5A2C; } .ca-nm.ok { color: #2F5D3A; }

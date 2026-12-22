@@ -11067,12 +11067,19 @@ $("caStart").addEventListener("change", caEndRange);
 $("caGrades").addEventListener("click", (e) => { const b = e.target.closest("[data-g]"); if (!b) return; const g = b.dataset.g; caOn.has(g) ? caOn.delete(g) : caOn.add(g); caPaintGr(); });
 document.querySelectorAll("#caDialog .ca-gl").forEach((b) => b.addEventListener("click", () => { if (b.dataset.ga === "all") CA_GALL.forEach((g) => caOn.add(g)); else caOn.clear(); caPaintGr(); }));
 $("caGates").addEventListener("click", (e) => { const b = e.target.closest("[data-g]"); if (!b) return; caGate = b.dataset.g; $("caGates").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); $("caGDesc").textContent = CA_GDESC[caGate]; });
-const caModeUi = () => { const lk = caMode === "link"; $("caGateBox").hidden = lk; $("caCapL").hidden = lk; }; // v561: 신청 링크(몰데)는 대문글·인원 칸 없이
+const caName = () => $("caName").value.normalize("NFC").trim();
+const caTail = () => $("caTail").value.normalize("NFC").replace(/[\[\]]/g, "").replace(/\s+/g, " ").trim(); // 이름 뒤에 붙이는 말 (안 써도 돼요)
+const CA_NM3 = /^[가-힣A-Za-z0-9]{3}$/; // v585: 날짜별 인증 팀방 이름은 딱 3글자 · 1년 안에 같은 이름 안 됨 (서버도 확인)
+const caNmUi = () => { const ck = caMode === "checkin", v = caName(), h = $("caNmHint"); h.hidden = !ck; if (!ck) return; const ok = CA_NM3.test(v), n = [...v].length;
+  const tl = caTail(); h.classList.toggle("ok", ok); h.textContent = ok ? `이렇게 보여요: [${v}]${tl ? ` ${tl}` : ""}` : !n ? "딱 3글자로 지어 주세요 · 1년 안에 쓴 이름은 안 돼요" : n === 3 ? "띄어쓰기·기호·그림 없이 글자로만 3글자예요" : `지금 ${n}글자예요 · 딱 3글자로 지어 주세요`; };
+$("caName").addEventListener("input", caNmUi); $("caTail").addEventListener("input", caNmUi);
+const caModeUi = () => { const lk = caMode === "link"; $("caGateBox").hidden = lk; $("caCapL").hidden = lk; $("caTailL").hidden = caMode !== "checkin"; $("caName").placeholder = caMode === "checkin" ? "예: 아침방" : "예: 테트리스 몰데"; caNmUi(); }; // v561: 신청 링크(몰데)는 대문글·인원 칸 없이
 $("caModes").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (!b) return; caMode = b.dataset.m; $("caModes").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); $("caMDesc").textContent = CA_MDESC[caMode] || ""; caModeUi(); });
 $("caMine").addEventListener("click", async (e) => { const b = e.target.closest("[data-cadel]"); if (!b || !confirm("이 신청을 취소할까요?")) return; try { await sync.cornerAppCancel(b.dataset.cadel); toast("신청을 취소했어요"); openCa(); } catch { toast("취소하지 못했어요"); } });
 $("caSend").addEventListener("click", async () => {
-  const name = $("caName").value.trim(), st = $("caStart").value, en = $("caEnd").value, t = localDay();
+  const name = caName(), st = $("caStart").value, en = $("caEnd").value, t = localDay();
   if (!name) { toast("팀방 이름을 적어 주세요"); $("caName").focus(); return; }
+  if (caMode === "checkin" && !CA_NM3.test(name)) { toast("팀방 이름은 띄어쓰기 없이 딱 3글자예요"); $("caName").focus(); return; }
   if (!$("caExplain").value.trim()) { toast("관리자에게 어떤 코너인지 설명해 주세요"); $("caExplain").focus(); return; }
   if (!st || st < caAdd(t, 1) || st > caAdd(t, 14)) { toast("시작 날짜는 내일부터 2주 뒤 사이로 골라 주세요"); $("caStart").focus(); return; }
   if (!en) { toast("끝 날짜를 골라 주세요 (최대 한 달)"); $("caEnd").focus(); return; }
@@ -11083,10 +11090,10 @@ $("caSend").addEventListener("click", async () => {
   if (caMode !== "link" && (!Number.isInteger(cap) || cap < 10 || cap > 30)) { toast("인원은 10명부터 30명까지 정할 수 있어요"); $("caCap").focus(); return; }
   $("caSend").disabled = true;
   try {
-    await sync.cornerAppAdd({ name, intro: $("caIntro").value.trim(), explain: $("caExplain").value.trim(), start_day: st, end_day: en, cap: caMode === "link" ? null : cap, mode: caMode, target: caTarget(), ...(caMode === "checkin" ? { gate: caGate } : {}) });
-    ["caName", "caIntro", "caExplain", "caEnd"].forEach((id) => { $(id).value = ""; }); caOn.clear();
+    await sync.cornerAppAdd({ name: caMode === "checkin" ? `[${name}]${caTail() ? ` ${caTail()}` : ""}` : name, intro: $("caIntro").value.trim(), explain: $("caExplain").value.trim(), start_day: st, end_day: en, cap: caMode === "link" ? null : cap, mode: caMode, target: caTarget(), ...(caMode === "checkin" ? { gate: caGate } : {}) });
+    ["caName", "caTail", "caIntro", "caExplain", "caEnd"].forEach((id) => { $(id).value = ""; }); caOn.clear();
     $("caDialog").close(); toast("신청했어요! 관리자가 보고 알려 드릴게요");
-  } catch { toast("신청하지 못했어요 (기다리는 신청은 3개까지예요)"); } finally { $("caSend").disabled = false; }
+  } catch (err) { const m = String(err?.message || ""); if (/ca name/.test(m)) { toast(/dup/.test(m) ? `「${name}」은 1년 안에 쓴 이름이에요. 다른 이름으로 지어 주세요` : "팀방 이름은 띄어쓰기 없이 딱 3글자예요", 3500); $("caName").focus(); } else toast("신청하지 못했어요 (기다리는 신청은 3개까지예요)"); } finally { $("caSend").disabled = false; }
 });
 async function paintAdmCnApps() {
   const box = $("admCnApps"); if (!box) return;
