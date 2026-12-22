@@ -5855,7 +5855,6 @@ renderKids();
 render();
 go(["port", "stats", "board", "blog", "shelf"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home");
 warmUpDetector();
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 // v364: 서비스워커가 "우리 보관함에 없는 표지"를 알려 주면, 로그인한 폰이 작게 줄여(200px webp) 한 번만 올려 둠 → 다음부터 모두 빨리
 const coverQ = [], coverSeen = new Set(); let coverBusy = 0, coverDone = 0;
 function coverFill() {
@@ -5879,27 +5878,53 @@ navigator.serviceWorker?.addEventListener?.("message", (e) => {
 });
 // 새 버전 알림 (v237): 앱이 다시 화면에 나올 때 서버 버전(sw.js의 kbc-v○○○)을 확인
 // 적는 중(열린 창·입력 중)이 아니고 10분 넘게 안 봤으면 조용히 새로고침, 아니면 아래 띠만 띄움
-let appVer = null, hiddenAt = 0, verBusy = false;
+let appVer = null, hiddenAt = 0, verBusy = false, verAt = Date.now();
 const serverVer = () => fetch(`/sw.js?v=${Date.now()}`, { cache: "no-store" }).then((r) => (r.ok ? r.text() : "")).then((t) => (t.match(/kbc-v\d+/) || [])[0] || null).catch(() => null);
-serverVer().then((v) => { appVer = v; });
+// v580: 화면 파일을 기기 것부터 쓰므로, 지금 버전은 서비스워커에게 물어봄 (예전 서비스워커면 답이 없어 서버 것으로)
+const swVer = () => new Promise((ok) => {
+  const w = navigator.serviceWorker?.controller; if (!w) { ok(null); return; }
+  const ch = new MessageChannel(); ch.port1.onmessage = (e) => ok(e.data || null); w.postMessage({ type: "ver" }, [ch.port2]); setTimeout(() => ok(null), 1500);
+});
+const hadSw = !!navigator.serviceWorker?.controller; let touched = false;
+for (const t of ["pointerdown", "keydown"]) addEventListener(t, () => { touched = true; }, { once: true, capture: true });
+const swReady = (w) => new Promise((ok) => { if (!w || w.state === "activated") { ok(true); return; } w.addEventListener("statechange", () => { if (w.state === "activated") ok(true); else if (w.state === "redundant") ok(false); }); setTimeout(() => ok(false), 20000); });
+// 새 버전 파일이 다 준비된 뒤 새로 열기. 준비가 안 되면 기기에 둔 앱 파일을 비워 서버에서 받게 함 (기록은 건드리지 않음)
+async function toNewVer(quiet) {
+  try {
+    const r = await navigator.serviceWorker?.getRegistration?.();
+    if (r) { await r.update(); await swReady(r.installing || r.waiting); if (appVer && (await swVer()) === appVer) for (const k of await caches.keys()) if (/^kbc-v\d+$/.test(k)) await caches.delete(k); }
+  } catch { /* 그냥 새로 열기 */ }
+  if (quiet && writingNow()) { showUpdBar(); return; }
+  location.reload();
+}
+swVer().then((v) => v || serverVer()).then((v) => { appVer = v; });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").then((r) => {
+  if (!hadSw) return;
+  const onNew = async () => {
+    if (!(await swReady(r.installing || r.waiting))) return;
+    let last = 0; try { last = +sessionStorage.getItem("kbc:autoRe") || 0; } catch { /* 없음 */ }
+    // 막 열어서 아직 아무것도 안 눌렀으면 조용히 새 버전으로, 아니면 아래 띠만
+    if (!touched && !writingNow() && performance.now() < 20000 && Date.now() - last > 60000) { try { sessionStorage.setItem("kbc:autoRe", Date.now()); } catch { /* 없음 */ } location.reload(); } else showUpdBar();
+  };
+  if (r.installing || r.waiting) onNew(); else r.addEventListener("updatefound", onNew, { once: true });
+}).catch(() => {});
 const writingNow = () => !!document.querySelector("dialog[open]") || !$("scanner").hidden || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "") || !!document.activeElement?.isContentEditable;
 function showUpdBar() {
   let el = $("updBar");
   if (!el) {
     el = document.createElement("button"); el.type = "button"; el.id = "updBar"; el.className = "upd-bar";
     el.innerHTML = `<b>새 버전이 나왔어요</b><span>눌러서 업데이트 ›</span>`;
-    el.addEventListener("click", () => location.reload());
+    el.addEventListener("click", () => { el.disabled = true; el.innerHTML = "<b>새 버전을 받는 중…</b>"; toNewVer(); });
     document.body.append(el);
   }
   el.hidden = false;
 }
 async function checkVer(away) {
-  if (verBusy || !appVer || !navigator.onLine) return;
+  if (verBusy || !appVer || !navigator.onLine || Date.now() - verAt < 5 * 60 * 1000) return; // v580: 5분에 한 번만 물어봄
   verBusy = true;
-  const v = await serverVer(); verBusy = false;
+  const v = await serverVer(); verBusy = false; verAt = Date.now();
   if (!v || v === appVer) return;
-  navigator.serviceWorker?.getRegistration?.().then((r) => r?.update()).catch(() => {});
-  if (away > 10 * 60 * 1000 && !writingNow()) location.reload(); else showUpdBar();
+  if (away > 10 * 60 * 1000 && !writingNow()) toNewVer(true); else showUpdBar();
 }
 // 앱으로 돌아올 때도 새 공지 팝업 확인 (v237): 적는 중이면 다 적고 나서
 let newsPending = false;
@@ -9037,7 +9062,7 @@ $("newsMore").addEventListener("click", () => { const id = newsNow?.id; newsDone
 $("newsDialog").addEventListener("cancel", (e) => { e.preventDefault(); newsDone(); });
 
 // ---------- 서버 사용량 알림 (관리자만) ----------
-const usePct = (n, max) => Math.round((100 * (+n || 0)) / (+max || 1));
+const usePct = (n, max) => Math.round((1000 * (+n || 0)) / (+max || 1)) / 10; /* 소수점 한 자리 */
 async function checkUsage() {
   let u; try { u = await sync.adminUsage(); } catch { return; }
   try { localStorage.setItem("kbc:usageDay", localDay()); } catch {}
@@ -10575,7 +10600,7 @@ async function openAdmin() {
     paintAdmCorner();
     paintAdmWs(); paintAdmFlow(); // v489
     // 관리 도구: 저장 공간
-    try { const u = await sync.adminUsage(); if (u) $("admStore").innerHTML = [[`${usePct(u.files, u.files_max)}%`, `사진 공간 (${fmtSize(u.files)} / ${gbTxt(u.files_max)})`], [`${usePct(u.db, u.db_max)}%`, `기록 공간 (${fmtSize(u.db)} / ${gbTxt(u.db_max)})`]].map(([n, t]) => `<div><b>${n}</b><small>${t}</small></div>`).join(""); } catch { /* 숫자 없이 */ }
+    try { const u = await sync.adminUsage(); if (u) $("admStore").innerHTML = [[`${usePct(u.files, u.files_max).toFixed(1)}%`, `사진 공간 (${fmtSize(u.files)} / ${gbTxt(u.files_max)})`], [`${usePct(u.db, u.db_max).toFixed(1)}%`, `기록 공간 (${fmtSize(u.db)} / ${gbTxt(u.db_max)})`]].map(([n, t]) => `<div><b>${n}</b><small>${t}</small></div>`).join(""); } catch { /* 숫자 없이 */ }
     // 할 일: 아직 ISBN을 안 찾아본 책 (잠수네 기록이 새로 올라오면 늘어나요)
     try { const t = await sync.adminIsbnTodo(); $("admIsbn").hidden = !t?.untried; if (t?.untried) $("admIsbn").innerHTML = `📚 ISBN 안 찾아본 책 <b>${t.untried}권</b>${(t.members || []).length ? ` <small>${t.members.slice(0, 3).map((m) => `${esc(m.nick)} ${m.n}`).join(" · ")}</small>` : ""}`; } catch { $("admIsbn").hidden = true; }
   } catch { $("admList").innerHTML = `<li class="muted">불러오지 못했어요. 관리자만 볼 수 있어요.</li>`; }
