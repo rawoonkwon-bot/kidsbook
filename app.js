@@ -6373,11 +6373,11 @@ function openWrite(p = null) {
     $("peBoard").hidden = !!wTeam; $("peTeamFo").hidden = !wTeam || !["prog", "gate"].includes(wTeam.kind); // v452: 대문글에도 포트폴리오
     if (wTeam) {
       $("peCornerRow").hidden = true; $("peDraft").hidden = !!p || !["prog", "gate"].includes(wTeam.kind); // v581: 팀방 글도 임시저장
-      // v581: 대문글(전날 16시~그날 낮 12시) · 출석글(그날 안) 모두 예약 가능
+      // v581: 대문글(전날 16시~22시) · 출석글(그날 안) 모두 예약 가능
       const win = tmWin(wTeam), gSch = !!win && (!p || Date.parse(p.created_at) > Date.now());
       wSchOk = gSch; const isoL = (z) => new Date(z.getTime() - z.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
       $("peSchAt").min = win ? isoL(win.from) : ""; $("peSchAt").max = win ? isoL(win.to) : "";
-      if (gSch && !p) { const d0 = new Date(wTeam.day + "T00:00:00"), n5 = new Date(Date.now() + 36e5), t0 = d0 > new Date() ? d0 : n5 < win.to ? n5 : new Date(Date.now() + 3e5);
+      if (gSch && !p) { const d0 = new Date(wTeam.day + "T00:00:00"), n5 = new Date(Date.now() + 36e5), t0 = wTeam.kind === "gate" && win.from > new Date() ? win.from : wTeam.kind !== "gate" && d0 > new Date() ? d0 : n5 < win.to ? n5 : new Date(Date.now() + 3e5);
         $("peSch").checked = win.from.getTime() > Date.now(); $("peSchAt").value = isoL(t0); }
       peSchPaint();
       if (!p) { const nm = sync.cornerInfo(wTeam.k)?.name || "팀방", x = `${nm} ${wTeam.kind === "notice" ? "공지" : `${tmMd(wTeam.day)} ${wTeam.kind === "gate" ? "대문글" : "진행글"}`}`;
@@ -6557,7 +6557,7 @@ $("peSave").addEventListener("click", async () => {
     }
     { const win = wTeam && tmWin(wTeam); // v581: 팀방 글이 올라가는 시각 확인
       if (win && (!writing || Date.parse(writing.created_at) > Date.now())) { const at = publish ? new Date(publish) : new Date();
-        if (at < win.from || at > win.to) throw Object.assign(new Error(wTeam.kind === "gate" ? `${tmMd(wTeam.day)} 대문글은 전날 오후 4시부터 그날 낮 12시 사이에 올라가야 해요${at < win.from ? " · 예약 올리기를 켜 주세요" : ""}` : `${tmMd(wTeam.day)} 출석글은 그날 밤 12시 전까지만 돼요`), { sch: 1 }); } }
+        if (at < win.from || at > win.to) throw Object.assign(new Error(wTeam.kind === "gate" ? `${tmMd(wTeam.day)} 대문글은 전날 오후 4시 ~ 밤 10시 사이에 올라가야 해요${at < win.from ? " · 예약 올리기를 켜 주세요" : ""}` : `${tmMd(wTeam.day)} 출석글은 그날 밤 12시 전까지만 돼요`), { sch: 1 }); } }
     const id = await sync.savePost({ id: writing?.id, board: bd, title, body, photos: paths, topic, publish });
     if (publish) toast(`⏰ ${new Date(publish).getMonth() + 1}/${new Date(publish).getDate()} ${String(new Date(publish).getHours()).padStart(2, "0")}:${String(new Date(publish).getMinutes()).padStart(2, "0")}에 올라가요`, 3500);
     // 관리자: 앱 켤 때 팝업으로 알리기 (체크를 바꿨을 때만)
@@ -9657,9 +9657,9 @@ function alText(a) {
   if (a.src === "tj") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 <b>${esc(a.title || "팀방")}</b>에 참가 신청했어요 · ${esc(a.body || "")}</span>`; // v515: 팀장에게
   if (a.src === "tq") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 <b>${esc(a.title || "팀방")}</b> 그만두기 쪽지를 보냈어요 · ${esc(a.body || "")}</span>`; // v514
   if (a.src === "tqd") { const [kn, st] = String(a.body || "").split("|"); return `<span><b>${esc(a.title || "팀방")}</b> 팀장이 ${esc(kn)} 그만두기를 ${st === "ok" ? "받아 줬어요" : "「다음에」라고 했어요"}</span>`; }
-  if (a.src === "tg8") return `<span>내일(${esc(a.body || "")}) <b>${esc(a.title || "팀방")}</b> 대문글 차례예요. 내일 낮 12시까지 열어 주세요</span>`; // v423
-  if (a.src === "tg10") return `<span><b>${esc(a.title || "팀방")}</b> 내일(${esc(a.body || "")}) 대문글이 아직 없어요${a.nick ? ` · ${esc(a.nick)}님 차례` : ""}. 낮 12시까지 안 올라오면 모두 결석이에요 · 못 쓰게 되면 팀장님이 순서를 바꿔 주세요</span>`;
-  if (a.src === "tg9") return `<span>⚠️ <b>${esc(a.title || "팀방")}</b> 오늘 대문글이 아직 없어요${a.nick ? ` · ${esc(a.nick)}님 차례` : ""}. 낮 12시까지 안 올라오면 오늘은 모두 결석이에요</span>`; // v581 // 당사자와 팀장만
+  if (a.src === "tg8") return `<span>내일(${esc(a.body || "")}) <b>${esc(a.title || "팀방")}</b> 대문글 차례예요. 오늘 밤 10시까지 올려 주세요</span>`; // v423
+  if (a.src === "tg10") return `<span><b>${esc(a.title || "팀방")}</b> 내일(${esc(a.body || "")}) 대문글이 아직 없어요${a.nick ? ` · ${esc(a.nick)}님 차례` : ""}. 오늘 밤 10시까지 안 올라오면 내일은 모두 결석이에요 · 못 쓰게 되면 팀장님이 순서를 바꿔 주세요</span>`;
+  if (a.src === "tg9") return `<span>⚠️ <b>${esc(a.title || "팀방")}</b> ${esc(a.body || "")} 대문글이 올라오지 않았어요${a.nick ? ` · ${esc(a.nick)}님 차례` : ""}</span>`; // v581 // 당사자와 팀장만
   if (a.src === "tstart1") return `<span>내일(${esc(a.body || "")}) <b>${esc(a.title || "팀방")}</b> 팀방이 시작돼요. 내일 만나요!</span>`;
   if (a.src === "tstart0") return `<span>오늘 <b>${esc(a.title || "팀방")}</b> 팀방이 시작했어요! 대문글을 열어 보세요</span>`;
   if (a.src === "tsched") return `<span><b>${esc(a.title || "팀방")}</b> 일정이 바뀌었어요 · ${esc(a.body || "")}</span>`;
@@ -10758,7 +10758,15 @@ function tmPaint() {
   } else if (!open) h += `<p class="tm-h">모집이 끝났어요${mine.size ? " · 참가 중이에요" : ""}</p>`;
   const ms = i.members || [];
   h += `<details class="tm-ms"${ms.length && ms.length <= 12 ? " open" : ""}><summary>참가자 ${ms.length}명</summary>${ms.length ? `<ol>${ms.map((m) => `<li${m.mine ? ' class="me"' : ""}><b>${esc(m.nick || "?")}</b>${m.lead ? ` <span class="tm-lead">팀장</span>` : ""} <small>${esc(m.kid || "")} · ${esc(m.grade || "")}</small></li>`).join("")}</ol>` : `<p class="muted">아직 아무도 없어요. 첫 참가자가 되어 보세요!</p>`}</details>`;
-  $("cnTeam").innerHTML = h;
+  // v582: 자리가 다 찼거나 모집이 끝나면 한 줄로 접어요 — 누르면 원래 내용(참가자 · 참가 취소)이 펴져요
+  const box = $("cnTeam"), end = i.end && t > i.end, fold = !end && (full || !open);
+  box.classList.toggle("fold", fold);
+  if (fold) {
+    const was = box.dataset.k === String(tm.k) && !!box.querySelector(".tm-fold")?.open;
+    const my = [...new Set(ms.filter((m) => m.mine && !m.out).map((m) => m.kid).filter(Boolean))];
+    h = `<details class="tm-fold"${was ? " open" : ""}><summary><span class="tm-st ${!open ? "go" : "full"}">${!open ? "진행 중" : "마감"}</span><span><b>${i.n}</b>명</span><span>${tmMd(i.start)} ~ ${tmMd(i.end)}</span>${my.length ? `<span class="tm-my">${esc(my.join("·"))} 참가 중</span>` : ""}</summary><div class="tm-fold-in">${h}</div></details>`;
+  }
+  box.dataset.k = String(tm.k); box.innerHTML = h;
 }
 $("cnTeam").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-tk]"); if (!b || b.disabled) return;
@@ -10785,11 +10793,11 @@ $("cnTeam").addEventListener("click", async (e) => {
   await tmLoad(tm.k); tbLoad(tm.k);
 });
 // ===== v423: 팀방 보드 — 그날 대문글 + 진행글 · 순서 달력 · 출석부 · 예약결석 · 순서 바꾸기(팀장) =====
-// v581: 글이 올라갈 수 있는 시간 — 대문글 전날 16시 ~ 그날 낮 12시 · 출석글은 대문글이 올라오면 바로(전날부터 미리) ~ 그날 밤 12시 (공지는 없음)
+// v581: 글이 올라갈 수 있는 시간 — 대문글 전날 16시 ~ 전날 밤 22시(v582) · 출석글은 대문글이 올라오면 바로(전날부터 미리) ~ 그날 밤 12시 (공지는 없음)
 function tmWin(w) {
   if (!w?.day || !["gate", "prog"].includes(w.kind)) return null;
   const y = +w.day.slice(0, 4), m = +w.day.slice(5, 7) - 1, d = +w.day.slice(8, 10);
-  return w.kind === "gate" ? { from: new Date(y, m, d - 1, 16), to: new Date(y, m, d, 12) } : { from: new Date(y, m, d - 1, 16), to: new Date(y, m, d, 23, 59, 59) };
+  return w.kind === "gate" ? { from: new Date(y, m, d - 1, 16), to: new Date(y, m, d - 1, 22) } : { from: new Date(y, m, d - 1, 16), to: new Date(y, m, d, 23, 59, 59) };
 }
 const TB_DOW = ["일", "월", "화", "수", "목", "금", "토"];
 const tbDow = (d) => TB_DOW[new Date(d + "T00:00:00").getDay()];
@@ -10842,13 +10850,14 @@ function tbPaint() {
   const mineOn = (day) => posts.some((p) => p.topic.team === "prog" && p.topic.day === day && p.user_id === me);
   const wDays = [tRow && live(t) && !(mineOn(t) && nxG) ? t : "", nxG ? nxG.day : ""].filter(Boolean); // 대문글이 올라온 날: 오늘 · 다음 날(미리)
   const hasDraft = (k, day) => { try { return !!localStorage.getItem(PD_KEY({ k: tm.k, kind: k, day })); } catch { return false; } };
-  const noon = tRow && !live(t) ? now.getHours() >= 12 : false;
-  const why = tRow && !live(t) ? (noon ? "오늘은 대문글이 없어서 출석글을 쓸 수 없어요" : `${tRow.nick || "주자"}님이 대문글을 열면 쓸 수 있어요`) : "다음 대문글이 올라오면 쓸 수 있어요";
+  const nRow = days.find((x) => x.day === tom && !gateOf(tom)), nw = nRow && tmWin({ kind: "gate", day: tom }); // v582: 내일 대문글은 오늘 밤 10시까지
+  const why = tRow && !live(t) ? "오늘은 대문글이 없어서 출석글을 쓸 수 없어요" : "다음 대문글이 올라오면 쓸 수 있어요";
   let L = `<div class="tb-acts">${amIn && myG ? `<button type="button" class="tb-gw${gOpen ? "" : " wait"}" data-tbw="gate" data-d="${myG.day}">${dW(myG.day)} 대문글 ${gOpen ? "쓰기" : "예약"}</button>` : ""}`
     + (!amIn ? "" : wDays.length ? wDays.map((x) => `<button type="button" class="tb-pw" data-tbw="prog" data-d="${x}">${dW(x)} 글쓰기</button>`).join("") : `<button type="button" class="tb-pw off" data-tbwhy="${esc(why)}">글쓰기</button>`)
     + (amIn && myG && hasDraft("gate", myG.day) ? `<button type="button" class="tb-dr" data-tbw="gate" data-d="${myG.day}"><i>!</i> 임시대문글 있음</button>` : "") + `${NW}</div>`
-    + (amIn && myG ? `<p class="tb-hint">대문글은 전날 오후 4시부터 그날 낮 12시까지 올릴 수 있어요 · 미리 써서 예약해도 돼요</p>` : "");
-  if (tRow && !live(t)) L += `<div class="tb-miss"><p>${noon ? `오늘은 대문글이 올라오지 않아 출석이 없어요 · 모두 결석이에요` : `<b>오늘 대문글이 아직 없어요</b> · ${esc(tRow.nick || "?")}님 차례 (낮 12시까지)`}</p></div>`;
+    + (amIn && myG ? `<p class="tb-hint">대문글은 전날 오후 4시 ~ 밤 10시에 올라가야 해요 · 미리 써서 예약해도 돼요</p>` : "");
+  if (tRow && !live(t)) L += `<div class="tb-miss"><p>오늘은 대문글이 올라오지 않아 출석이 없어요 · 모두 결석이에요</p></div>`;
+  if (nRow && nowT >= nw.from) L += `<div class="tb-miss"><p>${nowT > nw.to ? `내일(${dW(tom)})은 대문글이 올라오지 않아 출석이 없어요 · 모두 결석이에요` : `<b>내일(${dW(tom)}) 대문글이 아직 없어요</b> · ${esc(nRow.nick || "?")}님 차례 (오늘 밤 10시까지)`}</p></div>`;
   if (restM.has(t)) L += `<div class="tb-rest"><b>오늘은 쉬는 날</b><p>${esc(restM.get(t))}이라 대문글·출석글이 없고 결석으로 세지 않아요</p></div>`;
   tm.open ||= new Set(); tm.full ||= new Set();
   const nDid = (day) => new Set(posts.filter((p) => ["prog", "gate"].includes(p.topic.team) && p.topic.day === day && !isFut(p)).map((p) => p.user_id)).size;
