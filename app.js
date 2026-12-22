@@ -10722,7 +10722,7 @@ async function openCorner(cn) {
   $("cnLinkNote").textContent = !old ? info?.link_note || "" : ""; $("cnLinkNote").hidden = !$("cnLinkNote").textContent; // v395: 링크 아래 안내 글
   { const ed = info?.end_day || TM_END[cn], pe = !old && ed && TM_ST?.[cn] === "old"; $("cnPast").hidden = !pe; /* v559: 끝난 신청 링크 코너 = 지난 팀방 (신청 단추는 닫기) · v561: 신청 링크 팀방도 */
     if (pe) { $("cnLink").hidden = true; $("cnKidNick").hidden = true; $("cnPast").innerHTML = `🏁 ${info?.start_day ? `${pastMD(info.start_day)}~` : ""}${pastMD(ed)} 끝난 몰데예요 · <b>「지난 팀방」</b>에 보관돼요`; } }
-  $("cnTeam").hidden = true; $("cnTeamBoard").hidden = true; $("cornerPage").classList.remove("is-team"); tm.posts = list;
+  $("cnTeam").hidden = true; $("cnTeamBoard").hidden = true; $("cornerPage").classList.remove("is-team", "tm-shut", "tm-in"); tm.posts = list;
   if (!old) tmLoad(cn).then((t) => { if (!t) return; $("cnBoard").hidden = true; $("cnList").hidden = true; $("cnWrite").hidden = true; $("cornerPage").classList.add("is-team"); tbLoad(cn); }); // v422: 팀방이면 모집·참가 신청 · v423: 팀방 보드
   if (!$("cornerPage").open) $("cornerPage").showModal();
   return true;
@@ -10761,6 +10761,7 @@ function tmPaint() {
   // v582: 자리가 다 찼거나 모집이 끝나면 한 줄로 접어요 — 누르면 원래 내용(참가자 · 참가 취소)이 펴져요
   const box = $("cnTeam"), end = i.end && t > i.end, fold = !end && (full || !open);
   box.classList.toggle("fold", fold);
+  $("cornerPage").classList.toggle("tm-shut", fold); $("cornerPage").classList.toggle("tm-in", fold && ms.some((m) => m.mine && !m.out)); // v583: 마감·진행 중이면 모바일에서 팀소개를 빼고, 참가 중인 분은 마감 줄도 빼요
   if (fold) {
     const was = box.dataset.k === String(tm.k) && !!box.querySelector(".tm-fold")?.open;
     const my = [...new Set(ms.filter((m) => m.mine && !m.out).map((m) => m.kid).filter(Boolean))];

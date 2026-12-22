@@ -6272,3 +6272,5 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .tm-my { color: var(--forest, #2F5D3A); font-weight: 700; }
 .tm-fold-in { padding: 2px 14px 14px; }
 .tm-fold-in .tm-sum .tm-st { display: none; }
+/* v583: 모바일 — 마감·진행 중 팀방은 팀소개를 빼고, 참가 중이면 마감 줄도 빼요 */
+@media (max-width: 899px) { #cornerPage.tm-shut .cn-intro, #cornerPage.tm-in #cnTeam { display: none; } }
