@@ -6231,3 +6231,10 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 #recordPage .pp-txt .pp-pen { display: inline-flex; vertical-align: -2px; margin-left: 2px; color: #8A7F68; }
 #recordPage .pp-txt .pp-pen svg { width: 14px; height: 14px; }
 .hb-more { font-style: normal; display: inline-block; flex: none; align-self: center; margin-left: 6px; white-space: nowrap; padding: 1px 7px; border-radius: 9px; background: #FBEAF0; color: #8A2E52; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+
+/* v578: 컴퓨터 블로그 옆 칸 — 프로필·글쓰기 단추·카테고리 사이 위아래 여백 */
+@media (min-width: 1000px) {
+  .bl-side { padding-top: 22px; }
+  .bl-side .bl-head { margin-bottom: 18px; }
+  .bl-side .bl-pills { margin-bottom: 62px; }
+}

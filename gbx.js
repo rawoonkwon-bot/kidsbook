@@ -30,7 +30,9 @@ const edOf = (b, v) => { const e = String(v || "").split("|")[1]; return PUBS[e]
 const bkOf = (b, v) => { const e = edOf(b, v); return (e && (PUBS[e] ? PB[e] : BOOK[e]).get(tOf(v))) || null; };
 const ago = (t) => { const s = (Date.now() - Date.parse(t)) / 1000; if (s < 60) return "방금"; if (s < 3600) return `${Math.floor(s / 60)}분 전`; if (s < 86400) return `${Math.floor(s / 3600)}시간 전`; if (s < 172800) return "어제"; const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
 
-let ctx = null, root = null, mine = [], loaded = false, fr = null, frAt = 0, frOpen = false, frPage = 0, prevLines = -1, prevKey = "", busy = false;
+const PC3 = matchMedia("(min-width: 1100px)"); /* PC 친구판 한 줄 3명 */
+PC3.addEventListener?.("change", () => { if (root && fr) paintFriends(); });
+let ctx = null, root = null, mine = [], loaded = false, fr = null, frAt = 0, frOpen = false, frPage = 0, fdOpen = false, fdPage = 0, prevLines = -1, prevKey = "", busy = false;
 let cl = null; const db = () => cl; // v401: sbClient()는 Promise — 들어올 때 한 번 받아 둬요
 
 function css() {
@@ -83,7 +85,7 @@ button.gbx-chip{border:0;font-family:inherit;cursor:pointer}button.gbx-chip.on{o
 .gbx-teaser{display:block;width:100%;text-align:left;margin-top:14px;background:#fff;border:0;border-radius:16px;padding:12px 14px;font:inherit;font-size:14px;color:var(--ink);cursor:pointer;box-shadow:0 2px 10px rgba(60,50,30,.06)}.gbx-teaser small{color:var(--gm)}.gbx-teaser i{font-style:normal;color:var(--gf);font-weight:700;float:right}
 .gbx-box{background:#fff;border-radius:22px;padding:14px;box-shadow:0 2px 10px rgba(60,50,30,.06)}
 .gbx-frh{display:flex;align-items:baseline;gap:8px}.gbx-frh b{flex:1;font-size:15px}.gbx-frh small{color:var(--gm);font-size:12px}
-.gbx-feed{list-style:none;padding:0;margin:8px 0 4px}.gbx-feed li{font-size:13.5px;padding:7px 10px;background:#FBF9F4;border:1px solid var(--gl);border-radius:10px;margin-bottom:6px}.gbx-feed li small{color:var(--gm);margin-left:6px}
+.gbx-feed{list-style:none;padding:0;margin:8px 0 4px}.gbx-feed li{font-size:13.5px;padding:7px 10px;background:#FBF9F4;border:1px solid var(--gl);border-radius:10px;margin-bottom:6px}.gbx-feed li small{color:var(--gm);margin-left:6px;white-space:nowrap}.gbx-fdmore{display:block;margin:0 0 10px auto;padding:6px 4px;border:0;background:none;color:#2F5D3F;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .gbx-fr{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .gbx-fc{background:#FBF9F4;border:1px solid var(--gl);border-radius:14px;padding:10px}
 .gbx-fc .who{display:flex;align-items:flex-start;gap:4px;flex-wrap:wrap;font-size:13px;font-weight:700;line-height:1.3}.gbx-fc .who small{width:100%;font-weight:400;color:var(--gm);font-size:11.5px}.gbx-fc .bnn{width:16px;height:24px;vertical-align:-6px}
@@ -333,6 +335,8 @@ async function onRoot(e) {
   const a = x.dataset.a, k = curKid();
   if (a === "gok") { LS.set("gbxGuide", true); x.closest(".gbx-guide").remove(); return; }
   if (a === "more") { frOpen = !frOpen; frPage = 0; paintFriends(); return; }
+  if (a === "fdmore") { fdOpen = !fdOpen; fdPage = 0; paintFriends(); return; }
+  if (a === "fdpg") { fdPage += Number(x.dataset.d) || 0; paintFriends(); return; }
   if (a === "fpg") { frPage += Number(x.dataset.d) || 0; paintFriends(); root.querySelector(".gbx-frh")?.scrollIntoView({ block: "start", behavior: "smooth" }); return; }
   if (a === "start") { root.closest("dialog")?.scrollTo({ top: 0, behavior: "smooth" }); return; }
   if (!k) return;
@@ -371,14 +375,16 @@ function paintFriends() {
     box.innerHTML = `<div class="gbx-empty">${BN.high}<b>아직 함께하는 친구가 없어요</b><p>우리 아이가 첫 번째로 시작해 볼까요?<br>우리 아이가 도장을 찍으면 여기에 제일 먼저 보여요.</p><button type="button" class="gbx-btn" data-a="start" style="width:100%">위 빙고판에서 책 고르기</button></div>${vis}`;
     return;
   }
-  const FPG = 8, pages = Math.max(1, Math.ceil(all.length / FPG)); frPage = Math.min(Math.max(frPage, 0), pages - 1);
-  const L = frOpen ? all.slice(frPage * FPG, frPage * FPG + FPG) : all.slice(0, 4);
+  const pc3 = PC3.matches, FIRST = pc3 ? 6 : 4, FPG = pc3 ? 9 : 8, pages = Math.max(1, Math.ceil(all.length / FPG)); frPage = Math.min(Math.max(frPage, 0), pages - 1);
+  const L = frOpen ? all.slice(frPage * FPG, frPage * FPG + FPG) : all.slice(0, FIRST);
+  const FD = 5, fdPages = Math.max(1, Math.ceil(feed.length / FD)); fdPage = Math.min(Math.max(fdPage, 0), fdPages - 1);
+  const FL = fdOpen ? feed.slice(fdPage * FD, fdPage * FD + FD) : feed.slice(0, 3);
   box.innerHTML = `<div class="gbx-box"><div class="gbx-frh"><b>고전 빙고 친구들</b><small>${all.length}명</small></div>
-${feed.length ? `<ul class="gbx-feed">${feed.slice(0, 5).map((e) => `<li>${feedLine(e)}<small>${ago(e.created_at)}</small></li>`).join("")}</ul>` : ""}
+${feed.length ? `<ul class="gbx-feed">${FL.map((e) => `<li>${feedLine(e)}<small>${ago(e.created_at)}</small></li>`).join("")}</ul>${fdOpen && fdPages > 1 ? `<div class="gbx-pg"><button type="button" data-a="fdpg" data-d="-1"${fdPage ? "" : " disabled"}>‹ 이전</button><span>${fdPage + 1} / ${fdPages}</span><button type="button" data-a="fdpg" data-d="1"${fdPage < fdPages - 1 ? "" : " disabled"}>다음 ›</button></div>` : ""}${feed.length > 3 ? `<button type="button" class="gbx-fdmore" data-a="fdmore">${fdOpen ? "소식 접기 ▲" : "소식 더 보기 ▼"}</button>` : ""}` : ""}
 ${all.length ? `<div class="gbx-fr">${L.map((f) => {
     const st = new Set(f.stamped || []);
     return `<div class="gbx-fc"><div class="who"><span>${BN[f.course] || ""}</span>${esc(f.nick || "친구")} · ${esc(f.kid_name || "")}<small>${f.grade ? `${esc(f.grade)} · ` : ""}${f.round}번째 판</small></div><div class="gbx-mg">${(f.cells || []).concat(Array(9).fill(null)).slice(0, 9).map((t, j) => t === "__free" ? `<i class="f"></i>` : st.has(j) ? `<i class="r" style="--c:${(BOOK[f.course]?.get(tOf(t)) || bookOf(f.course, tOf(t)) || {}).col || "#7E8780"}"></i>` : t ? `<i class="p" title="${esc(tOf(t))}"></i>` : `<i></i>`).join("")}</div><div class="meta">도장 ${[...st].filter((j) => f.cells[j] !== "__free").length} · 빙고 <b>${f.lines}줄</b>${f.finished ? ` · 🏅${f.finished}` : ""}</div><button type="button" class="gbx-heart${f.liked ? " on" : ""}" data-h="${f.id}">${f.liked ? "♥" : "♡"} 응원 ${f.hearts}</button></div>`;
-  }).join("")}</div>${frOpen && pages > 1 ? `<div class="gbx-pg"><button type="button" data-a="fpg" data-d="-1"${frPage ? "" : " disabled"}>‹ 이전</button><span>${frPage + 1} / ${pages}</span><button type="button" data-a="fpg" data-d="1"${frPage < pages - 1 ? "" : " disabled"}>다음 ›</button></div>` : ""}${all.length > 4 ? `<button type="button" class="gbx-more" data-a="more">${frOpen ? "접기 ▲" : `친구들 더 보기 (${all.length - 4}명) ▼`}</button>` : ""}` : `<p class="gbx-msg">친구들 판이 곧 여기에 보여요.</p>`}</div>${vis}`;
+  }).join("")}</div>${frOpen && pages > 1 ? `<div class="gbx-pg"><button type="button" data-a="fpg" data-d="-1"${frPage ? "" : " disabled"}>‹ 이전</button><span>${frPage + 1} / ${pages}</span><button type="button" data-a="fpg" data-d="1"${frPage < pages - 1 ? "" : " disabled"}>다음 ›</button></div>` : ""}${all.length > FIRST ? `<button type="button" class="gbx-more" data-a="more">${frOpen ? "접기 ▲" : `친구들 더 보기 (${all.length - FIRST}명) ▼`}</button>` : ""}` : `<p class="gbx-msg">친구들 판이 곧 여기에 보여요.</p>`}</div>${vis}`;
 }
 async function onVis(e) {
   if (e.target.id !== "gbxVis") return;
@@ -400,7 +406,7 @@ export async function gbPane(el, c) {
   if (!myId()) { el.innerHTML = `<p class="gbx-msg">로그인하면 고전 빙고에 함께할 수 있어요.</p>`; return; }
   el.innerHTML = `<p class="gbx-msg">불러오는 중…</p>`;
   try { await loadMine(); } catch { el.innerHTML = `<p class="gbx-msg">불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>`; return; }
-  frOpen = false;
+  frOpen = false; fdOpen = false; fdPage = 0;
   await paintBingo();
   loadFriends(true).then(() => { const top = (fr.feed || []).find((e) => !e.mine); if (top) LS.set("gbxSeen", top.created_at); paintFriends(); }).catch(() => { const b = root.querySelector(".gbx-frwrap"); if (b) b.innerHTML = `<p class="gbx-msg">친구들 판을 불러오지 못했어요.</p>`; });
 }
