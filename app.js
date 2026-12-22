@@ -6307,7 +6307,7 @@ $("pActions").addEventListener("click", async (e) => {
 $("pComments").addEventListener("click", async (e) => {
   { const w = e.target.closest(".who[data-u]"); if (w) { openMom(w.dataset.u); return; } }
   const rp = e.target.closest("[data-rp]"); if (rp) { reportIt("comment", rp.dataset.rp); return; }
-  { const ph = e.target.closest("[data-cph]"); if (ph) { try { const [u] = await sync.photoUrls([ph.dataset.cph]); if (u) avPop(u); } catch { /* 없음 */ } return; } } // v568
+  { const ph = e.target.closest("[data-cph]"); if (ph) { try { const [u] = await sync.photoUrls([ph.dataset.cph]); if (u) openPhoto([u], 0); } catch { /* 없음 */ } return; } } // v568
   const r = e.target.closest("[data-r]"); if (r) { setReTo("p", { id: r.dataset.r, nick: r.dataset.n }); return; }
   const b = e.target.closest("[data-c]"); if (!b || !postNow) return;
   if (!confirm("이 댓글을 지울까요?")) return;
@@ -7928,7 +7928,7 @@ $("gbList").addEventListener("click", async (e) => {
   } else if (g === "del") {
     if (!confirm("이 방명록 글을 지울까요?")) return;
     try { await sync.deleteGuest(id, gbNow.gb.find((x) => x.id === id)?.photo || null); await loadGuest(gbNow); paintGuest(); } catch { toast("지우지 못했어요"); }
-  } else if (g === "ph") { try { const [u] = await sync.photoUrls([b.dataset.p]); if (u) avPop(u); } catch { /* 없음 */ } } // v566
+  } else if (g === "ph") { try { const [u] = await sync.photoUrls([b.dataset.p]); if (u) openPhoto([u], 0); } catch { /* 없음 */ } } // v566
   else if (g === "flag") reportIt("guest", id);
   else if (g === "who") { // v519: 내 방명록 글 하트 ▾ → 누른 사람
     e.stopPropagation(); const li = b.closest("li"); let box = li?.querySelector(":scope > .who-bub.gb-who");
