@@ -3600,6 +3600,32 @@ function dayLv(r) {
   let lv = "", e = false; try { [lv, e] = foLevel(r); } catch { /* 목록 아직 */ }
   return lv ? `<span class="fo-lv day-lv${e ? " fo-e" : ""}"${e ? ' title="자료를 찾아 어림한 단계"' : ""}>${esc(lv)}</span>` : "";
 }
+// 그날이 몇 번째 읽기였는지 — 잠수네에서 옮긴 같은 제목 기록까지 날짜 순서로 이어 세요 (읽은 것과 들은 것은 따로)
+// 두꺼운 책(J6 이상, 집중듣기는 J5부터)은 한 권을 여러 날 나눠 적은 줄이 날마다 있어서, 3일 안에 이어진 잠수네 줄은 한 번으로 봐요
+const nkMemo = new Map();
+const nthKey = (t) => { t = String(t || ""); let k = nkMemo.get(t); if (k === undefined) { k = jamKey(t.replace(/\(\s*(\d+\s*권?|상|중|하)\s*\)/g, " $1 ")).replace(/:/g, ""); if (nkMemo.size > 20000) nkMemo.clear(); nkMemo.set(t, k); } return k; };
+const nthLong = (r) => { const m = /^JK?(\d+)$/i.exec(String(r.srcLevel || jamLevel(r.title) || "")); return !!m && !/^JK/i.test(m[0]) && Number(m[1]) >= (isFo(r) ? 5 : 6); };
+function nthIndex(list) {
+  const imps = new Map(), by = new Map(), out = new Map(), day0 = (d) => Date.parse(d + "T00:00:00Z") / 864e5;
+  const add = (m, k, r) => { const g = m.get(k); if (g) g.push(r); else m.set(k, [r]); };
+  for (const r of list) if (isImp(r)) add(imps, `${isFo(r)}|${nthKey(r.title)}`, r);
+  const count = (rs) => {
+    const ev = [];
+    for (const r of rs) {
+      const rd = new Map(); for (const s of r.sessions || []) { const n = s.round || 1; if (s.day && !(rd.get(n)?.a <= s.day)) rd.set(n, { a: s.day }); }
+      for (const [n, x] of rd) ev.push({ r, n, a: x.a, imp: isImp(r) });
+    }
+    ev.sort((x, y) => (x.a < y.a ? -1 : x.a > y.a ? 1 : x.n - y.n));
+    let c = 0, p = null; const last = new Map(); // 회차 기록이 중간에 빠졌어도 적힌 회차만큼 건너뛰어 세요
+    for (const e of ev) { if (!(p && e.imp && p.imp && (nthLong(e.r) || nthLong(p.r)) && day0(e.a) - day0(p.a) <= 3)) { c += Math.max(1, e.n - (last.get(e.r) || 0)); last.set(e.r, e.n); } p = e; out.set(`${e.r.id}|${e.n}`, c); }
+  };
+  for (const r of list) if (!isImp(r)) add(by, `${isFo(r)}|${r.isbn || r.id}`, r);
+  for (const g of imps.values()) count(g);
+  for (const [, g] of by) { const k = `${isFo(g[0])}|${nthKey(g[0].title)}`; count([...(nthKey(g[0].title).length >= 2 ? imps.get(k) || [] : []), ...g]); }
+  return out;
+}
+// 제목 뒤 숫자 동그라미 (책장과 같은 모양)
+const dayNth = (r, ss, ix) => { const n = Math.max(1, ...ss.map((x) => ix.get(`${r.id}|${x.round || 1}`) || x.round || 1)); return `<i class="sib-n di-n ${rdKind(r)}" title="${n}번째 ${isFo(r) ? "듣기" : "읽기"}">${n}</i>`; };
 function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기" 창 (기록이 없어도 시간 줄을 보여 줌)
   let html = "";
   for (const c of CATS) {
@@ -3614,7 +3640,7 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
         const chips = tj.map((j) => `<button type="button" class="t-chip" data-edit="${j.id}" aria-label="읽은 시간 고치기">${fmtMin(j.minutes)}</button>`).join("");
         rows += `<div class="day-item link" data-view="${r.id}">
           ${r.cover ? `<img ${cvAttr(r.cover, r.isbn)} alt="">` : isImp(r) ? "" : `<span class="noc"></span>`}
-          <div class="grow"><b>${dayLv(r)}${esc(r.title)}${kbMark(r.isbn, r.title)}</b><small>${sessionsText(ss)}${chips}</small>${rmDayHtml(ss)}</div></div>`; // v290: 잠수네에서 옮긴 기록은 표지 네모 없이 글자만
+          <div class="grow"><span class="di-t"><b>${dayLv(r)}${esc(r.title)}${kbMark(r.isbn, r.title)}</b>${dayNth(r, ss, tickGet("nth", () => nthIndex(records)))}</span><small>${sessionsText(ss)}${chips}</small>${rmDayHtml(ss)}</div></div>`; // v290: 잠수네에서 옮긴 기록은 표지 네모 없이 글자만
       }
     }
     {
@@ -7753,7 +7779,7 @@ function pfPane(st, kl, kid) {
   }
   const pdm = st.pday ? pfDayMins(groups(st.pday)) : { all: 0, by: [] };
   const dayHtml = st.pday ? groups(st.pday).map(({ c, rows, tot }) => `<section class="day-group"><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(tot)}</span>` : ""}${rows.length ? `<small>${rows.length}</small>` : ""}</h4>${rows.map((x) => {
-      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img ${cvAttr(x.r.cover, x.r.isbn)} alt="">` : isImp(x.r) ? "" : `<span class="noc"></span>`}<div class="grow"><b>${dayLv(x.r)}${esc(x.r.title)}</b><small>${sessionsText(x.ss)}${byBookMins(x)}</small></div></div>`;
+      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img ${cvAttr(x.r.cover, x.r.isbn)} alt="">` : isImp(x.r) ? "" : `<span class="noc"></span>`}<div class="grow"><span class="di-t"><b>${dayLv(x.r)}${esc(x.r.title)}</b>${dayNth(x.r, x.ss, tickGet("nth|" + st.uid + "|" + kid, () => nthIndex(kidRecs(st, kl, kid))))}</span><small>${sessionsText(x.ss)}${byBookMins(x)}</small></div></div>`;
       const j = x.j, mins = j.minutes ? fmtMin(j.minutes) : "", note = c.kind === "note" && !j.what;
       const main = j.what || mins || c.name, sub = j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
       return `<div class="day-item">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(j.text || "")}</small>` : `<b>${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}`}${j.photos?.length ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}${docsHtml(j.files)}</div></div>`;

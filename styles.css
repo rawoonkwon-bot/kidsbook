@@ -6343,3 +6343,9 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .see-tag { display: inline-flex; align-items: center; gap: 3px; border-radius: 99px; padding: 1px 8px; font-style: normal; font-size: 12px; font-weight: 700; background: #ECE7DB; color: #5C5F58; vertical-align: 1px; white-space: nowrap; }
 .see-tag svg { width: 12px; height: 12px; } .see-tag.nb { background: #F7D9DD; color: #8E2F48; } i.lk.nb { color: #B4405E; }
 .nb-x { display: block; margin: 6px auto 0; border: 1px solid #E9A9B4; border-radius: 99px; background: #fff; color: #B0344F; font: inherit; font-size: 12px; font-weight: 700; padding: 5px 9px; white-space: nowrap; cursor: pointer; }
+
+/* 그날 기록: 제목 뒤 몇 번째 읽기 (책장과 같은 숫자 동그라미) */
+.di-t { display: flex; align-items: center; gap: 5px; min-width: 0; } .di-t > b { min-width: 0; }
+.di-n { flex: none; min-width: 14px; height: 14px; box-sizing: border-box; padding: 1px 3px 0; font-size: 9px; line-height: 13px; }
+.sib-n.di-n.fo { padding: 1px 3px 0; }
+@supports (text-box: trim-both cap alphabetic) { .sib-n.di-n, .sib-n.di-n.fo { display: inline-block; height: auto; padding: 3.75px 3px; line-height: 1; text-align: center; text-box: trim-both cap alphabetic; } }
