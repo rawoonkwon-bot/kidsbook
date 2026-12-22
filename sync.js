@@ -1085,6 +1085,13 @@ export async function cornerLatest() {
   }
   return out;
 }
+export async function listTeamPosts(corner) { // v581: 팀방 글 전부 — 본문 없이 가볍게 (목록·출석부)
+  const c = await client();
+  const { data, error } = await c.from("posts").select("id, title, created_at, publish_at, user_id, team:topic->>team, day:topic->>day, pin:topic->pin, pinAt:topic->pinAt, profiles(nick), comments(count)")
+    .eq("topic->>corner", corner).not("topic->>team", "is", null).order("created_at", { ascending: false }).limit(1000);
+  if (error) throw error;
+  return (data || []).map((p) => ({ ...p, topic: { corner, team: p.team, day: p.day, ...(p.pin != null ? { pin: p.pin } : {}), ...(p.pinAt != null ? { pinAt: p.pinAt } : {}) }, nick: p.profiles?.nick || "(알 수 없음)", nComments: cnt(p.comments) }));
+}
 export async function listCornerPosts(corner) {
   const c = await client();
   const { data, error } = await withLikes((lc) => c.from("posts").select(`id, title, body, photos, views, created_at, publish_at, user_id, topic, profiles(nick), comments(count), ${lc}`)
