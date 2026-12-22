@@ -6274,3 +6274,56 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .tm-fold-in .tm-sum .tm-st { display: none; }
 /* v583: 모바일 — 마감·진행 중 팀방은 팀소개를 빼고, 참가 중이면 마감 줄도 빼요 */
 @media (max-width: 899px) { #cornerPage.tm-shut .cn-intro, #cornerPage.tm-in #cnTeam { display: none; } }
+/* v584: 모바일 팀방 — 단추 셋(대문글·글쓰기·공지 쓰기)을 한 줄에 */
+@media (max-width: 899px) { .tb-wd { display: none; } .tb-acts { gap: 6px; } .tb-acts .tb-gw, .tb-acts .tb-pw { padding: 9px 12px; font-size: 14px; white-space: nowrap; } .tb-acts .tb-note-w { padding: 6px 2px; font-size: 13px; white-space: nowrap; } .tb-hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+/* v584: 팀방 먹색 옷 — 색은 먹색·모래색·갈색 하나로 (신문·글방쪽지는 그대로) */
+#cornerPage.tmx{ --t1:#2B2A27;--t2:#5F5B53;--t3:#77726A;--cd:#FCFAF6;--ln:#E6E0D5;--ln2:#C9C1B3;--b1:#2F2E2B;--b1t:#FBF8F1;--g1:#8A5A44;--g1t:#fff;--off:#E6E0D5;--row:#F5F0E6;--dt:#8A5A44;--mine:#F8F5EE;--tg:#2F2E2B;--tgt:#FBF8F1;--tn:#EAE3D6;--tnt:#5F5B53;--ti:transparent;--tit:#77726A }
+#cornerPage.tmx .page-title{ font-size:22px;font-weight:700;letter-spacing:-.6px;color:var(--t1);margin:14px 0 14px }
+#cornerPage.tmx .x-btn{ box-shadow:none;border:1px solid var(--ln);background:var(--cd);color:var(--t1) }
+#cornerPage.tmx .link-btn{ color:var(--t2);font-weight:600 }
+#cornerPage.tmx .tb-gw,#cornerPage.tmx .tb-pw{ border-radius:10px;font-weight:600;letter-spacing:-.2px }
+#cornerPage.tmx .tb-pw{ background:var(--b1);color:var(--b1t) }
+#cornerPage.tmx .tb-pw.off{ background:var(--off);color:var(--t3) }
+#cornerPage.tmx .tb-gw{ background:var(--g1);color:var(--g1t);box-shadow:none }
+#cornerPage.tmx .tb-gw.wait{ background:var(--cd);color:var(--t1);box-shadow:inset 0 0 0 1px var(--ln2) }
+#cornerPage.tmx .tb-hint{ color:var(--t3);font-size:12px }
+#cornerPage.tmx .tb-list,#cornerPage.tmx .tb-box{ box-shadow:none;border:1px solid var(--ln);background:var(--cd);border-radius:14px }
+#cornerPage.tmx .tb-l,#cornerPage.tmx .tb-nr,#cornerPage.tmx .tb-more{ border-top-color:var(--ln) }
+#cornerPage.tmx .tb-l{ color:var(--t1);padding-top:12px;padding-bottom:12px }
+#cornerPage.tmx .tb-l>small{ color:var(--t3);font-size:12px }
+#cornerPage.tmx .tb-l.gate{ background:var(--row) }
+#cornerPage.tmx .tb-l.gate>b{ font-weight:600 }
+#cornerPage.tmx .tb-dt{ color:var(--dt) }
+#cornerPage.tmx .tb-l.mine{ background:var(--mine) }
+#cornerPage.tmx .tb-ar{ color:var(--ln2) }
+#cornerPage.tmx .tb-tag{ border-radius:6px;font-weight:600;font-size:11px;padding:3px 7px }
+#cornerPage.tmx .tb-tag.gate{ background:var(--tg);color:var(--tgt) }
+#cornerPage.tmx .tb-tag.note{ background:var(--tn);color:var(--tnt) }
+#cornerPage.tmx .tb-tag.in{ background:var(--ti);color:var(--tit) }
+#cornerPage.tmx .tb-more{ color:var(--t2) }
+#cornerPage.tmx .tb-box summary{ color:var(--t1);font-weight:700 }
+#cornerPage.tmx .tb-box summary small{ color:var(--t3) }
+#cornerPage.tmx .tb-solo{ color:var(--t2) }
+#cornerPage.tmx .tb-cm{ filter:grayscale(1);opacity:.75 }
+#cornerPage.tmx, #tbAttDlg { --forest: #2F2E2B; --forest-d: #2B2A27; --ink: #2B2A27; --muted: #77726A; --card: #FCFAF6; --line: #E6E0D5; }
+#cornerPage.tmx .page-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#cornerPage.tmx .tmx-ic { flex: none; } #cornerPage.tmx .tmx-ic svg { display: block; }
+#cornerPage.tmx .tmx-nm { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.35; }
+#cornerPage.tmx .page-title.full .tmx-nm { white-space: normal; }
+#cornerPage.tmx #cnTeam { box-shadow: none; border: 1px solid var(--ln); background: var(--cd); border-radius: 14px; }
+#cornerPage.tmx .tm-st { background: #2F2E2B; border-radius: 6px; font-weight: 600; } #cornerPage.tmx .tm-st.full, #cornerPage.tmx .tm-st.end { background: #EAE3D6; color: #5F5B53; } #cornerPage.tmx .tm-st.go { background: #8A5A44; }
+#cornerPage.tmx .tm-kid.in { background: #F5F0E6; } #cornerPage.tmx .tm-lead { background: #8A5A44; } #cornerPage.tmx .tm-lead-n b { color: #8A5A44; }
+#cornerPage.tmx .tb-miss { border: 1px solid #DDC8B8; background: #FBF4EC; }
+#cornerPage.tmx .tb-cd { background: #F1ECE2; } #cornerPage.tmx .tb-cd.today { background: #EBDDCB; } #cornerPage.tmx .tb-cd i, #cornerPage.tmx .tb-cd.me b { color: #8A5A44; } #cornerPage.tmx .tb-cd.sel { outline-color: #2F2E2B; } #cornerPage.tmx .tb-cd.ab { background: #F6E3DC; } #cornerPage.tmx .tb-cd.pick { background: #F3E6D8; outline-color: #8A5A44; }
+#cornerPage.tmx .tb-rest { background: #F5F0E6; border-color: #D6CBB8; } #cornerPage.tmx .tb-rest b { color: #2B2A27; } #cornerPage.tmx .tb-rest p { color: #5F5B53; }
+#cornerPage.tmx .tb-att td.ok, #tbAttDlg .tb-att td.ok, #cornerPage.tmx .tb-att tr.lead th .nk, #tbAttDlg .tb-att tr.lead th .nk { color: #2B2A27; } #cornerPage.tmx .tb-att th.td, #cornerPage.tmx .tb-att td.td, #tbAttDlg .tb-att th.td, #tbAttDlg .tb-att td.td { background: #F3E9DA; }
+@media (hover: hover) { #cornerPage.tmx button.tb-l:hover, #cornerPage.tmx .tb-more:hover { background: #F1ECE2; } }
+#cornerPage.tmx .ad-row.lead .ad-nk { color: #8A5A44; }
+#cornerPage.tmx .cn-lnote { border: 1px solid var(--ln); background: var(--cd); margin: 0 0 14px; } #cornerPage.tmx .cn-lnote.st { padding: 9px 14px; font-size: 14px; font-weight: 600; color: var(--t2); background: var(--row); }
+/* 페이지 칸 사이 기본 14px에서 덜어 냄 · 시작 날짜는 마감 줄이 보이면 그 안에만 */
+#cornerPage.tmx .page-title { margin: 6px 0 0; } #cornerPage.tmx .cn-intro { margin: -9px 0 -2px; font-size: 13.5px; } #cornerPage.tmx .cn-lnote { margin: 0 0 -5px; } #cornerPage.tmx #cnTeam { margin: 0; } #cornerPage.tmx #cnTeamBoard { margin: 0; } #cornerPage.tmx .tb-empty { margin: 0; padding: 0 2px; font-size: 13.5px; }
+#cornerPage.tmx .tm-sd { color: var(--t1); font-weight: 600; } #cornerPage.tmx.tm-shut:not(.tm-in) .cn-lnote.st { display: none; }
+@media (min-width: 900px) { #cornerPage.tmx .cn-lnote.st { display: none; } }
+/* v584: 홈 팀방 상태 */
+.sar-team .sar-row .sar-soon { flex: none; font-weight: 700; } .sar-team .sar-row .sar-t { flex: 0 1 auto; max-width: none; }
+.sar-team .sar-row.is-go .sar-soon { background: #FBEBB0; color: #6B5210; } .sar-team .sar-row.is-on .sar-soon { background: #FBDCD6; color: #9C3A2C; } .sar-team .sar-row.is-full .sar-soon { background: #fff; color: #5F6B58; box-shadow: inset 0 0 0 1px #C6DDB8; }

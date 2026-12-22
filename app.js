@@ -5906,7 +5906,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").the
     // 막 열어서 아직 아무것도 안 눌렀으면 조용히 새 버전으로, 아니면 아래 띠만
     if (!touched && !writingNow() && performance.now() < 20000 && Date.now() - last > 60000) { try { sessionStorage.setItem("kbc:autoRe", Date.now()); } catch { /* 없음 */ } location.reload(); } else showUpdBar();
   };
-  if (r.installing || r.waiting) onNew(); else r.addEventListener("updatefound", onNew, { once: true });
+  if (r.installing || r.waiting) onNew(); else { r.addEventListener("updatefound", onNew, { once: true }); r.update().catch(() => {}); } // v584: 열 때 바로 새 버전을 물어봄 (아이폰은 늦게 물어봄)
 }).catch(() => {});
 const writingNow = () => !!document.querySelector("dialog[open]") || !$("scanner").hidden || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "") || !!document.activeElement?.isContentEditable;
 function showUpdBar() {
@@ -5915,12 +5915,20 @@ function showUpdBar() {
     el = document.createElement("button"); el.type = "button"; el.id = "updBar"; el.className = "upd-bar";
     el.innerHTML = `<b>새 버전이 나왔어요</b><span>눌러서 업데이트 ›</span>`;
     el.addEventListener("click", () => { el.disabled = true; el.innerHTML = "<b>새 버전을 받는 중…</b>"; toNewVer(); });
-    document.body.append(el);
+    document.body.append(el); setInterval(updPlace, 1000);
   }
-  el.hidden = false;
+  el.hidden = false; updPlace();
+}
+// v584: 팀방·블로그처럼 보는 창이 열려 있으면 띠가 창 뒤에 숨어 안 보였음 — 그 창 안에 띄움 (글을 적는 창이거나 적던 글이 있으면 빼고)
+const UPD_IN = new Set(["cornerPage", "blogView", "momPage", "postView", "alertPage", "bookPage", "gbPage", "pastPage"]);
+function updPlace() {
+  const el = $("updBar"); if (!el || el.disabled) return;
+  const d = [...document.querySelectorAll("dialog[open]")].pop();
+  const host = d && UPD_IN.has(d.id) && ![...d.querySelectorAll("textarea")].some((x) => x.value.trim()) ? d : document.body;
+  if (el.parentNode !== host) host.append(el);
 }
 async function checkVer(away) {
-  if (verBusy || !appVer || !navigator.onLine || Date.now() - verAt < 5 * 60 * 1000) return; // v580: 5분에 한 번만 물어봄
+  if (verBusy || !appVer || !navigator.onLine || Date.now() - verAt < 2 * 60 * 1000) return; // v584: 2분에 한 번만 물어봄 (v580은 5분)
   verBusy = true;
   const v = await serverVer(); verBusy = false; verAt = Date.now();
   if (!v || v === appVer) return;
@@ -10690,6 +10698,14 @@ function dropCornerPost(id) {
   if (tm.posts) tm.posts = tm.posts.filter((x) => x.id !== id);
   if ((had || $("cornerPage").open) && cnNow) openCorner(cnNow);
 }
+// v584: 팀방 이름은 늘 한 줄 — 길면 글씨를 조금씩 줄이고(22→17px), 그래도 길면 끝을 … 으로 (누르면 다 보여요)
+function tmFit() {
+  const h = $("cnTitle"), n = h.querySelector(".tmx-nm"); if (!n || !$("cornerPage").classList.contains("tmx")) return;
+  h.style.fontSize = ""; if (h.classList.contains("full")) return;
+  for (let z = 21; z >= 17 && n.scrollWidth > n.clientWidth; z--) h.style.fontSize = `${z}px`;
+}
+$("cnTitle").addEventListener("click", () => { const h = $("cnTitle"), n = h.querySelector(".tmx-nm"); if (n && (h.classList.contains("full") || n.scrollWidth > n.clientWidth)) { h.classList.toggle("full"); tmFit(); } });
+addEventListener("resize", () => { if ($("cornerPage").open) tmFit(); });
 async function openCorner(cn) {
   const head = sync.amAdmin() || sync.myCorners().includes(cn);
   let list = [];
@@ -10697,7 +10713,8 @@ async function openCorner(cn) {
   const old = cn === "gb" || cn === "news", info = sync.cornerInfo(cn); // v356: 새 코너는 글이 없어도 열려요 (안내 · 신청 링크)
   if (!list.length && !head && old) return false;
   cnNow = cn;
-  $("cnTitle").innerHTML = cn === "gb" ? `${GB_LOGO}글방쪽지` : cn === "news" ? "📰 신문 읽어주는 엄마" : `${icHtml(info?.icon)} ${esc(info?.name || "")}`; // v325: 강변글방 로고
+  $("cnTitle").innerHTML = cn === "gb" ? `${GB_LOGO}글방쪽지` : cn === "news" ? "📰 신문 읽어주는 엄마" : `<span class="tmx-ic">${icHtml(info?.icon)}</span><span class="tmx-nm">${esc(info?.name || "")}</span>`; // v325: 강변글방 로고
+  $("cornerPage").classList.toggle("tmx", !old); $("cnTitle").title = old ? "" : info?.name || ""; $("cnTitle").classList.remove("full"); // v584: 팀방 먹색 옷
   $("cnIntro").textContent = old ? "" : info?.intro || ""; $("cnIntro").hidden = !$("cnIntro").textContent;
   $("cnNews").hidden = cn !== "news"; $("cnList").hidden = cn === "news"; $("cornerPage").classList.toggle("is-news", cn === "news"); // v352: 신문 코너는 세 탭
   if (cn === "news") nwOpen(list);
@@ -10719,16 +10736,18 @@ async function openCorner(cn) {
   $("cnEditBtn").hidden = !head || old; // v395: 코너장·관리자는 코너 화면에서 안내·링크 고치기
   const ck = !old && info?.mode === "checkin"; $("cnBoard").hidden = !ck; // v398: 날짜별 인증 코너
   if (ck) { if (!list.length) $("cnList").innerHTML = ""; cnbLoad(cn, head); }
-  $("cnLinkNote").textContent = !old ? info?.link_note || "" : ""; $("cnLinkNote").hidden = !$("cnLinkNote").textContent; // v395: 링크 아래 안내 글
+  $("cnLinkNote").classList.remove("st"); $("cnLinkNote").textContent = !old && !(["full", "go"].includes(TM_ST?.[cn]) && !lk) ? info?.link_note || "" : ""; $("cnLinkNote").hidden = !$("cnLinkNote").textContent; // v395: 링크 아래 안내 글
   { const ed = info?.end_day || TM_END[cn], pe = !old && ed && TM_ST?.[cn] === "old"; $("cnPast").hidden = !pe; /* v559: 끝난 신청 링크 코너 = 지난 팀방 (신청 단추는 닫기) · v561: 신청 링크 팀방도 */
     if (pe) { $("cnLink").hidden = true; $("cnKidNick").hidden = true; $("cnPast").innerHTML = `🏁 ${info?.start_day ? `${pastMD(info.start_day)}~` : ""}${pastMD(ed)} 끝난 몰데예요 · <b>「지난 팀방」</b>에 보관돼요`; } }
   $("cnTeam").hidden = true; $("cnTeamBoard").hidden = true; $("cornerPage").classList.remove("is-team", "tm-shut", "tm-in"); tm.posts = list;
   if (!old) tmLoad(cn).then((t) => { if (!t) return; $("cnBoard").hidden = true; $("cnList").hidden = true; $("cnWrite").hidden = true; $("cornerPage").classList.add("is-team"); tbLoad(cn); }); // v422: 팀방이면 모집·참가 신청 · v423: 팀방 보드
   if (!$("cornerPage").open) $("cornerPage").showModal();
+  tmFit();
   return true;
 }
 // ===== v422: 팀방 — 모집·참가 신청 (선착순 · 고른 학년만 · 인원까지 · 시작 날까지) =====
 const tm = { k: "", info: null, posts: [], board: null, sel: "", swap: false, swapA: null };
+const tmSd = (d) => `${+d.slice(5, 7)}월 ${+d.slice(8, 10)}일(${tbDow(d)})에 시작해요`; // v584
 const tmMd = (d) => (d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : "");
 async function tmLoad(cn) {
   tm.k = cn; let info = null;
@@ -10765,9 +10784,11 @@ function tmPaint() {
   if (fold) {
     const was = box.dataset.k === String(tm.k) && !!box.querySelector(".tm-fold")?.open;
     const my = [...new Set(ms.filter((m) => m.mine && !m.out).map((m) => m.kid).filter(Boolean))];
-    h = `<details class="tm-fold"${was ? " open" : ""}><summary><span class="tm-st ${!open ? "go" : "full"}">${!open ? "진행 중" : "마감"}</span><span><b>${i.n}</b>명</span><span>${tmMd(i.start)} ~ ${tmMd(i.end)}</span>${my.length ? `<span class="tm-my">${esc(my.join("·"))} 참가 중</span>` : ""}</summary><div class="tm-fold-in">${h}</div></details>`;
+    h = `<details class="tm-fold"${was ? " open" : ""}><summary><span class="tm-st ${t >= i.start ? "go" : "full"}">${t >= i.start ? "진행 중" : "마감"}</span><span><b>${i.n}</b>명</span>${i.start && t < i.start ? `<span class="tm-sd">${tmSd(i.start)}</span>` : `<span>${tmMd(i.start)} ~ ${tmMd(i.end)}</span>`}${my.length ? `<span class="tm-my">${esc(my.join("·"))} 참가 중</span>` : ""}</summary><div class="tm-fold-in">${h}</div></details>`;
   }
   box.dataset.k = String(tm.k); box.innerHTML = h;
+  // v584: 마감되면 「신청 받는 중」 안내 대신 시작하는 날만, 시작하면 그것도 빼요 (모집 중이면 적어 둔 안내 그대로)
+  if (fold) { const ln = $("cnLinkNote"), pre = !!i.start && t < i.start; ln.hidden = !pre; ln.classList.toggle("st", pre); ln.textContent = pre ? tmSd(i.start) : ""; }
 }
 $("cnTeam").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-tk]"); if (!b || b.disabled) return;
@@ -10841,9 +10862,9 @@ function tbPaint() {
   // v443: 모집 중에는 순서가 계속 바뀌니 모집 마지막 날(시작 전날)부터 보여 줌 · 팀장·관리자는 늘 보임
   const d0 = days[0].day, open0 = localDay(new Date(+d0.slice(0, 4), +d0.slice(5, 7) - 1, +d0.slice(8, 10) - 1));
   const early = t < open0;
-  if (early && !B.head && !sync.amAdmin()) { $("cnTeamBoard").innerHTML = `<div class="tb-main">${NW}${N ? `<div class="tb-list">${N}</div>` : ""}<p class="muted tb-empty">대문글 순서는 모집이 끝나는 ${tmMd(open0)}에 보여요.</p></div>`; return; }
+  if (early && !B.head && !sync.amAdmin()) { $("cnTeamBoard").innerHTML = `<div class="tb-main">${NW}${N ? `<div class="tb-list">${N}</div>` : ""}<p class="muted tb-empty">대문글 순서는 시작 전날(${tmMd(open0)})에 보여요.</p></div>`; return; }
   // 왼쪽 — v581: 잠수네처럼 대문글 아래에 출석글이 붙는 목록 (대문글이 있어야 출석글)
-  const solo = B.gate === "head", nowT = Date.now(), dW = (x) => `${tmMd(x)}(${tbDow(x)})`;
+  const solo = B.gate === "head", nowT = Date.now(), dW = (x) => `${tmMd(x)}(${tbDow(x)})`, dB = (x) => `${tmMd(x)}<span class="tb-wd">(${tbDow(x)})</span>`; // v584: 단추의 요일은 모바일에서 빼요
   const live = (day) => { const g = gateOf(day); return g && !isFut(g) ? g : null; };
   const myG = days.find((x) => x.u === me && !gateOf(x.day) && tmWin({ kind: "gate", day: x.day }).to.getTime() > nowT);
   const gOpen = myG && tmWin({ kind: "gate", day: myG.day }).from.getTime() <= nowT;
@@ -10853,10 +10874,10 @@ function tbPaint() {
   const hasDraft = (k, day) => { try { return !!localStorage.getItem(PD_KEY({ k: tm.k, kind: k, day })); } catch { return false; } };
   const nRow = days.find((x) => x.day === tom && !gateOf(tom)), nw = nRow && tmWin({ kind: "gate", day: tom }); // v582: 내일 대문글은 오늘 밤 10시까지
   const why = tRow && !live(t) ? "오늘은 대문글이 없어서 출석글을 쓸 수 없어요" : "다음 대문글이 올라오면 쓸 수 있어요";
-  let L = `<div class="tb-acts">${amIn && myG ? `<button type="button" class="tb-gw${gOpen ? "" : " wait"}" data-tbw="gate" data-d="${myG.day}">${dW(myG.day)} 대문글 ${gOpen ? "쓰기" : "예약"}</button>` : ""}`
-    + (!amIn ? "" : wDays.length ? wDays.map((x) => `<button type="button" class="tb-pw" data-tbw="prog" data-d="${x}">${dW(x)} 글쓰기</button>`).join("") : `<button type="button" class="tb-pw off" data-tbwhy="${esc(why)}">글쓰기</button>`)
+  let L = `<div class="tb-acts">${amIn && myG ? `<button type="button" class="tb-gw${gOpen ? "" : " wait"}" data-tbw="gate" data-d="${myG.day}">${dB(myG.day)} 대문글 ${gOpen ? "쓰기" : "예약"}</button>` : ""}`
+    + (!amIn ? "" : wDays.length ? wDays.map((x) => `<button type="button" class="tb-pw" data-tbw="prog" data-d="${x}">${dB(x)} 글쓰기</button>`).join("") : `<button type="button" class="tb-pw off" data-tbwhy="${esc(why)}">글쓰기</button>`)
     + (amIn && myG && hasDraft("gate", myG.day) ? `<button type="button" class="tb-dr" data-tbw="gate" data-d="${myG.day}"><i>!</i> 임시대문글 있음</button>` : "") + `${NW}</div>`
-    + (amIn && myG ? `<p class="tb-hint">대문글은 전날 오후 4시 ~ 밤 10시에 올라가야 해요 · 미리 써서 예약해도 돼요</p>` : "");
+    + (amIn && myG ? `<p class="tb-hint">대문글은 전날 오후 4시~밤 10시 · 예약도 돼요</p>` : "");
   if (tRow && !live(t)) L += `<div class="tb-miss"><p>오늘은 대문글이 올라오지 않아 출석이 없어요 · 모두 결석이에요</p></div>`;
   if (nRow && nowT >= nw.from) L += `<div class="tb-miss"><p>${nowT > nw.to ? `내일(${dW(tom)})은 대문글이 올라오지 않아 출석이 없어요 · 모두 결석이에요` : `<b>내일(${dW(tom)}) 대문글이 아직 없어요</b> · ${esc(nRow.nick || "?")}님 차례 (오늘 밤 10시까지)`}</p></div>`;
   if (restM.has(t)) L += `<div class="tb-rest"><b>오늘은 쉬는 날</b><p>${esc(restM.get(t))}이라 대문글·출석글이 없고 결석으로 세지 않아요</p></div>`;
@@ -12612,6 +12633,9 @@ const GB_LOGO = `<span class="gb-logo" role="img" aria-label="강변글방"></sp
 // v356: 사랑방 코너 줄은 서버 코너 목록으로 그림 (숨긴 코너는 빼고, 「함께하기 미션」 줄은 맨 아래 그대로)
 // v356: 숨긴 코너(준비 중)는 관리자와 그 코너 코너장에게만 보여요 — 미리 글을 올려 두고 열 수 있게
 const sarList = () => sync.cornersAll().filter((x) => !x.hidden || sync.amAdmin() || sync.myCorners().includes(x.key));
+// v584: 팀방 줄 오른쪽은 늘 상태만 — 진행 중 / 모집 중 / 마감 · 언제 시작 (새 글은 그림 위 빨간 점으로만)
+const tmBadge = (x) => { const st = TM_ST?.[x.key], bg = TM_BEG?.[x.key];
+  return st === "go" ? "진행 중" : st === "on" ? "모집 중" : st === "full" ? (bg ? `마감 · ${tmMd(bg)} 시작` : "마감") : st === "end" ? "끝남 · 포폴에 보관" : esc(x.note || ""); };
 function paintSarRows() {
   const box = document.querySelector("#sarWrap .sar-rows"); if (!box) return;
   const ap = $("sarApply"); if (ap) ap.hidden = !AUTH.user || PEEK || AUTH.offline; // v398: 코너 신청서
@@ -12621,13 +12645,13 @@ function paintSarRows() {
   for (const x of sarList()) {
     const rec = !x.hidden && x.key !== "gb" && x.key !== "news" && /^https:\/\//.test(x.link || "") && x.note; // v395: 신청 받는 새 코너는 다른 코너 새 글처럼 분홍 줄 + NEW
     const main = x.key === "news" || x.key === "gb";
-    (main ? box : tbx).insertBefore(Object.assign(document.createElement("div"), { innerHTML: `<button type="button" class="sar-row${x.hidden ? " is-prep" : rec ? " is-new" : ""}" data-sar="${esc(x.key)}"><span class="sar-ic${x.icon === "heart" ? " is-heart" : ""}" aria-hidden="true">${x.key === "gb" ? GB_LOGO : icHtml(x.icon)}</span><span class="sar-t">${esc(x.name)}</span><span class="sar-soon">${x.hidden ? "준비 중 · 회원에겐 안 보여요" : rec ? `NEW · ${esc(x.note)}` : esc(x.note || "")}</span></button>` }).firstChild, main ? ms : null);
+    (main ? box : tbx).insertBefore(Object.assign(document.createElement("div"), { innerHTML: `<button type="button" class="sar-row${x.hidden ? " is-prep" : rec && main ? " is-new" : ""}" data-sar="${esc(x.key)}"><span class="sar-ic${x.icon === "heart" ? " is-heart" : ""}" aria-hidden="true">${x.key === "gb" ? GB_LOGO : icHtml(x.icon)}</span><span class="sar-t">${esc(x.name)}</span><span class="sar-soon">${x.hidden ? "준비 중 · 회원에겐 안 보여요" : main ? esc(x.note || "") : TM_ST || !AUTH.user ? tmBadge(x) : ""}</span></button>` }).firstChild, main ? ms : null);
   }
   { const tw = $("sarTeam"); if (tw) tw.hidden = !tbx?.children.length && (!ap || ap.hidden); } // v456
-  if (tbx && TM_ST) { // v523: 모집 중인 팀방 먼저 → 마감 → 진행 중 → 그 밖의 코너 (같으면 원래 순서)
-    const rk = { on: 0, full: 1, go: 2, end: 4 }, rows = [...tbx.querySelectorAll(".sar-row[data-sar]")];
-    for (const r of rows) { const st = TM_ST[r.dataset.sar]; if (st === "old") r.remove(); else if (st === "end") { r.classList.add("is-end"); const so = r.querySelector(".sar-soon"); if (so) so.textContent = "끝남 · 포폴에 보관"; } } // v523: 끝나고 3일 지난 팀방은 홈에서 빼고 포폴 「참가한 팀방」으로
-    rows.filter((r) => r.isConnected).map((r, i) => [r, rk[TM_ST[r.dataset.sar]] ?? 3, i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).forEach(([r]) => tbx.appendChild(r));
+  if (tbx && TM_ST) { // v584: 늘 진행 중 → 모집 중 → 마감(시작 기다림) → 그 밖 → 끝남 (같으면 빨리 시작하는 방부터)
+    const rk = { go: 0, on: 1, full: 2, end: 4 }, rows = [...tbx.querySelectorAll(".sar-row[data-sar]")];
+    for (const r of rows) { const st = TM_ST[r.dataset.sar]; if (st === "old") r.remove(); else if (st && !r.classList.contains("is-prep")) r.classList.add(`is-${st}`); } // v523: 끝나고 3일 지난 팀방은 홈에서 빼고 포폴 「참가한 팀방」으로
+    rows.filter((r) => r.isConnected).map((r, i) => [r, rk[TM_ST[r.dataset.sar]] ?? 3, TM_BEG[r.dataset.sar] || "9", i]).sort((a, b) => a[1] - b[1] || a[2].localeCompare(b[2]) || a[3] - b[3]).forEach(([r]) => tbx.appendChild(r));
   }
   pastBtn(); // v559
   { // v516 · v523: 팀방이 많으면 휴대폰 5개 · PC 3줄(9개)만 보이고 「더 보기」
@@ -12686,8 +12710,9 @@ document.addEventListener("click", (e) => { if (e.target.closest("#mtAll")) mtAl
 document.addEventListener("click", async (e) => { const b = e.target.closest("#mtList [data-mt], #mtDlg [data-mt]"); if (!b) return; if (b.closest("#mtDlg")) $("mtDlg").close(); try { localStorage.setItem("kbc:mtSeen:" + b.dataset.mt, "1"); } catch {} b.querySelector(".myt-new")?.remove(); mtPaint(); await openCorner(b.dataset.mt); });
 setTimeout(() => mtLoad(), 2500);
 var TM_ST = null; // v523: { 코너키: "on"(모집 중) | "full"(마감) | "go"(진행 중) }
+var TM_BEG = {}; // v584: 코너키 → 시작하는 날
 var TM_END = {}; // v559: 코너키 → 끝나는 날
-function tmStLoad() { if (!AUTH.user || AUTH.offline) return; sync.teamStatus().then((d) => { if (!Array.isArray(d)) return; const m = {}; for (const x of d) { m[x.corner] = x.st; if (x.end) TM_END[x.corner] = x.end; } const ch = JSON.stringify(m) !== JSON.stringify(TM_ST); TM_ST = m; if (ch) paintSarRows(); else pastBtn(); }).catch(() => {}); }
+function tmStLoad() { if (!AUTH.user || AUTH.offline) return; sync.teamStatus().then((d) => { if (!Array.isArray(d)) return; const m = {}; for (const x of d) { m[x.corner] = x.st === "full" && x.start && x.start <= localDay() ? "go" : x.st; /* v584: 마감된 방은 시작하는 날부터 진행 중 */ if (x.end) TM_END[x.corner] = x.end; if (x.start) TM_BEG[x.corner] = x.start; } const ch = JSON.stringify(m) !== JSON.stringify(TM_ST); TM_ST = m; if (ch) paintSarRows(); else pastBtn(); }).catch(() => {}); }
 setTimeout(tmStLoad, 1500); addEventListener("kbc:corners", () => setTimeout(tmStLoad, 300));
 paintSarRows();
 matchMedia("(min-width: 900px)").addEventListener?.("change", () => paintSarMore());
@@ -12704,8 +12729,8 @@ async function sarDots(cached = false) {
       const t = Date.parse(last); row.dataset.last = String(t);
       let seen = 0; try { seen = Number(localStorage.getItem("kbc_cn_" + cn)) || 0; } catch {}
       row.querySelector(".sar-ic")?.classList.toggle("has-dot", t > seen || Date.now() - t < CN_DOT_KEEP); // v341: 새 글은 3일 동안 점 유지
-      const fresh = Date.now() - t < CN_DOT_KEEP; row.classList.toggle("is-new", fresh); // v344: 새 글 3일 동안 줄을 분홍으로 + 새 글 제목
-      const s = row.querySelector(".sar-soon"); if (s) s.textContent = fresh ? `NEW · ${l[0].title}` : `새 글 · ${new Date(t).getMonth() + 1}월 ${new Date(t).getDate()}일`;
+      const fresh = Date.now() - t < CN_DOT_KEEP; const tmR = !!row.closest("#sarTeam"); row.classList.toggle("is-new", fresh && !tmR); // v584: 팀방은 상태만 · v344: 새 글 3일 동안 줄을 분홍으로 + 새 글 제목
+      const s = row.querySelector(".sar-soon"); if (s && !tmR) s.textContent = fresh ? `NEW · ${l[0].title}` : `새 글 · ${new Date(t).getMonth() + 1}월 ${new Date(t).getDate()}일`;
       const col = cn === "news" && l[0] && !l[0].nw && fresh && t > seen; // v456: 신문 코너에 칼럼(호가 아닌 글)이 새로 올라오면 안 열어 본 집에는 그게 먼저
       const ni = cn === "news" && !col ? lat.newsIssue : null; // v352: 오늘 어린이판이 나왔으면 「오늘의 신문 제N호」 (보라 글씨) · 우리 아이가 다 읽으면 「읽음 ✓」
       row.classList.toggle("nw-today", !!(ni && ni.nw?.day === localDay()));
