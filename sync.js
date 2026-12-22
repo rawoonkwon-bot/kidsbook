@@ -485,8 +485,10 @@ export async function signOut() {
 export const currentEmail = () => user?.email || ls.getItem(EMAIL) || "";
 // v359: 예전 계정과 합치기 — 카카오로 처음 들어와 새로 생긴 빈 계정만 스스로 지우고(서버가 별명·아이·기록·글이 없을 때만 지움) 이 휴대폰에서 로그아웃
 export const myProviders = () => user?.app_metadata?.providers || [user?.app_metadata?.provider].filter(Boolean);
-export async function deleteMeIfEmpty() {
-  await rpc("delete_me_if_empty");
+export const deleteMeIfEmpty = () => goneBy("delete_me_if_empty");
+export const deleteMe = (nick) => goneBy("delete_me", { p_confirm: nick }); // 회원 탈퇴 (서버가 별명을 다시 확인)
+async function goneBy(fn, args) {
+  await rpc(fn, args);
   const c = await client();
   await c.auth.signOut({ scope: "local" }).catch(() => {});
   for (const k of [...SYNCED, SUSER, SAT, DIRTY, EMAIL, SNAP, JAMV, PURL, PSNAP, "kbc:activeKid"]) ls.removeItem(k);

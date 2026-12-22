@@ -6330,6 +6330,18 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 /* v585 */
 .ca-nm { display: block; margin-top: 5px; font-size: 12px; font-weight: 500; color: #9C5A2C; } .ca-nm.ok { color: #2F5D3A; }
 
+/* 회원 탈퇴 */
+.set-leave { display: block; margin: 6px auto 0; padding: 12px 16px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.lv-box { background: #FDF1F0; border-radius: 14px; padding: 12px 14px; margin: 10px 0 0; font-size: 14px; }
+.lv-box.keep { background: #EEF5EC; }
+.lv-box b { display: block; font-size: 14px; margin-bottom: 4px; }
+.lv-box ul { margin: 0; padding-left: 18px; line-height: 1.6; color: #4A4D57; }
+.lv-save { width: 100%; margin: 14px 0 0; background: #F6E3A1; color: var(--ink); }
+.lv-lab { display: block; margin: 18px 0 6px; font-size: 14px; line-height: 1.5; }
+.lv-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.lv-btns .btn:first-child { background: var(--soft); }
+.lv-btns .btn:disabled { opacity: .45; cursor: default; }
+.lv-ask { margin: 12px 2px 0; font-size: 13px; line-height: 1.6; color: var(--muted); } .lv-ask button, .lv-ask a { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: #2F5D3A; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 /* 누가 볼까요: 모두 · 서로 이웃만 · 나만 */
 .see-t { display: block; font-size: 14px; font-weight: 700; margin: 16px 0 8px; }
 .seg.see-seg { gap: 6px; margin: 0; }

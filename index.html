@@ -1204,6 +1204,24 @@
       <button type="button" class="set-row" id="setMail" hidden><span class="si" data-ico="mail"></span><span class="st"><b>이메일로도 로그인하기</b><small>카카오로 가입했어도 이메일·비밀번호로 같은 계정에 들어와요</small></span><span class="kko-go" style="color:#2F5D3A">켜기 ›</span></button>
       <button type="button" class="set-row" id="setShare"><span class="si" data-ico="share"></span><span class="st"><b>친구에게 알리기</b><small>카톡·문자로 바나나북코드 주소를 보내요</small></span><span>›</span></button>
       <button type="button" class="set-row" id="setLogout"><span class="si" data-ico="logout"></span><span class="st"><b>로그아웃</b><small>기록은 계정에 남아 있어요</small></span><span>›</span></button>
+      <button type="button" class="set-leave" id="setLeave">회원 탈퇴</button>
+    </form>
+  </dialog>
+  <!-- 회원 탈퇴 -->
+  <dialog id="leaveDialog">
+    <form method="dialog" class="sheet lv-sheet">
+      <h3>정말 탈퇴하시겠어요?</h3>
+      <p class="k-help">탈퇴하면 바로 지워지고, 되살릴 수 없어요.</p>
+      <div class="lv-box"><b>지워져요</b>
+        <ul><li>아이 정보와 독서 기록, 포트폴리오</li><li>별점 · 한줄평 · 스탬프 · 바나나</li><li>내가 쓴 글 · 댓글 · 방명록과 올린 사진</li><li>내 글에 달린 다른 분들의 댓글</li></ul></div>
+      <div class="lv-box keep"><b>이름 없이 남아요</b>
+        <ul><li>책 제목 · 표지 같은 책 정보와 적어 주신 AR</li><li>「읽은 친구 ○명」 숫자 (누구인지는 지워져요)</li></ul></div>
+      <p class="lv-ask">궁금한 점은 <button type="button" id="lvQna">질문 게시판</button>이나 <a href="mailto:bananabookcode@gmail.com">bananabookcode@gmail.com</a>으로 남겨 주세요.</p>
+      <button type="button" class="btn lv-save" id="lvSave">먼저 내 기록 내려받기</button>
+      <label class="lv-lab" for="lvIn">탈퇴하려면 내 별명 <b id="lvNick"></b> 을(를) 똑같이 적어 주세요</label>
+      <input id="lvIn" class="sub-input" maxlength="20" autocomplete="off" autocapitalize="off" />
+      <p class="err" id="lvErr" role="alert"></p>
+      <div class="lv-btns"><button type="button" class="btn" id="lvNo">그만두기</button><button type="button" class="btn danger" id="lvGo" disabled>탈퇴하기</button></div>
     </form>
   </dialog>
   <input type="file" id="importFile" accept=".zip,.json,application/zip,application/json" hidden />

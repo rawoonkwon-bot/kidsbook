@@ -5000,6 +5000,28 @@ $("setLogout").addEventListener("click", async () => {
   catch (err) { toast(err.message === "unsynced" ? "아직 계정에 올라가지 않은 기록이 있어요. 인터넷에 연결한 뒤 다시 해 주세요" : "로그아웃하지 못했어요. 인터넷 연결을 확인해 주세요", 4000); }
 });
 
+// 회원 탈퇴: 별명을 똑같이 적어야 단추가 켜짐
+const lvKey = () => sync.myNick() || "탈퇴";
+$("setLeave").addEventListener("click", () => {
+  if (PEEK || !sync.myId()) return;
+  $("lvNick").textContent = `「${lvKey()}」`; $("lvIn").value = ""; $("lvIn").placeholder = lvKey(); $("lvErr").textContent = ""; $("lvGo").disabled = true; $("lvGo").textContent = "탈퇴하기";
+  $("leaveDialog").showModal(); $("leaveDialog").scrollTop = 0; $("lvIn").blur();
+});
+$("lvNo").addEventListener("click", () => $("leaveDialog").close());
+$("lvSave").addEventListener("click", () => exportAll());
+$("lvQna").addEventListener("click", () => { $("leaveDialog").close(); $("settingsDialog").close("away"); go("board"); document.querySelector('#boardPick [data-b="qna"]')?.click(); });
+$("lvIn").addEventListener("input", () => { $("lvGo").disabled = $("lvIn").value.trim() !== lvKey(); $("lvErr").textContent = ""; });
+$("lvIn").addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
+const LV_ERR = { confirm: "별명이 달라요. 다시 적어 주세요.", admin: "관리자 계정은 탈퇴할 수 없어요.", teacher: "글방에 학생이 있어서 바로 탈퇴할 수 없어요. 질문 게시판이나 메일로 알려 주시면 도와드릴게요.", head: "진행 중인 팀방·코너를 맡고 계세요. 끝난 뒤에 탈퇴하거나 질문 게시판이나 메일로 알려 주세요." };
+$("lvGo").addEventListener("click", async () => {
+  if ($("lvGo").disabled || $("lvIn").value.trim() !== lvKey()) return;
+  if (!confirm("마지막으로 확인할게요.\n모든 기록이 지워지고 되살릴 수 없어요. 탈퇴할까요?")) return;
+  $("lvGo").disabled = true; $("lvGo").textContent = "지우는 중…";
+  try { await sync.deleteMe($("lvIn").value.trim()); }
+  catch (e) { const k = Object.keys(LV_ERR).find((x) => new RegExp(`\\b${x}\\b`).test(String(e?.message || ""))); $("lvErr").textContent = LV_ERR[k] || "탈퇴하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요."; $("lvGo").disabled = false; $("lvGo").textContent = "탈퇴하기"; return; }
+  alert("탈퇴가 끝났어요. 그동안 함께해 주셔서 고맙습니다 🍌"); location.replace(location.pathname);
+});
+
 // ---------- 둘러보기 (공개한 다른 집 책장) ----------
 let browseLoaded = false;
 const peekCache = new Map(); // 친구 기록을 미리 받아 두기 → 누르면 바로 보임
