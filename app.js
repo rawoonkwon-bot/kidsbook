@@ -3613,11 +3613,12 @@ function nthIndex(list) {
     const ev = [];
     for (const r of rs) {
       const rd = new Map(); for (const s of r.sessions || []) { const n = s.round || 1; if (s.day && !(rd.get(n)?.a <= s.day)) rd.set(n, { a: s.day }); }
-      for (const [n, x] of rd) ev.push({ r, n, a: x.a, imp: isImp(r) });
+      const ns = [...rd.keys()].sort((x, y) => x - y); // 날짜를 거꾸로 적은 책: 회차는 날짜 순서로 다시 맞춰요
+      [...rd].sort((x, y) => (x[1].a < y[1].a ? -1 : x[1].a > y[1].a ? 1 : x[0] - y[0])).forEach(([n, x], i) => ev.push({ r, id: n, n: ns[i], a: x.a, imp: isImp(r) }));
     }
     ev.sort((x, y) => (x.a < y.a ? -1 : x.a > y.a ? 1 : x.n - y.n));
     let c = 0, p = null; const last = new Map(); // 회차 기록이 중간에 빠졌어도 적힌 회차만큼 건너뛰어 세요
-    for (const e of ev) { if (!(p && e.imp && p.imp && (nthLong(e.r) || nthLong(p.r)) && day0(e.a) - day0(p.a) <= 3)) { c += Math.max(1, e.n - (last.get(e.r) || 0)); last.set(e.r, e.n); } p = e; out.set(`${e.r.id}|${e.n}`, c); }
+    for (const e of ev) { if (!(p && e.imp && p.imp && (nthLong(e.r) || nthLong(p.r)) && day0(e.a) - day0(p.a) <= 3)) { c += Math.max(1, e.n - (last.get(e.r) || 0)); last.set(e.r, e.n); } p = e; out.set(`${e.r.id}|${e.id}`, c); }
   };
   for (const r of list) if (!isImp(r)) add(by, `${isFo(r)}|${r.isbn || r.id}`, r);
   for (const g of imps.values()) count(g);
