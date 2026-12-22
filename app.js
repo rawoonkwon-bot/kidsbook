@@ -10853,6 +10853,7 @@ function tbPaint() {
   const nm = sync.cornerInfo(tm.k)?.name || "";
   // 목록 제목: 팀방 이름·날짜 머리말은 빼고 부제만 (한 줄에 다 보이게)
   const tT = (p, w) => { let x = String(p.title || "").trim(); if (nm && x.startsWith(nm)) x = x.slice(nm.length).trim(); else if (nm && x.startsWith(`[${nm}`)) x = x.slice(nm.length + 1).replace("]", " ·").trim();
+    const bk = (nm.match(/^\[[^\]]+\]/) || [])[0]; if (bk && w !== "공지" && x.startsWith(bk)) x = x.slice(bk.length).trim(); // v586: 앞을 [아잠인증방] 만 쓴 제목도 떼고 보여 줌
     return x.replace(new RegExp(`^(\\d+/\\d+\\s*)?${w}\\s*[·:\\-]?\\s*`), "").trim(); };
   const line = (p, tag, cls, tx, sub = "") => `<button type="button" class="tb-l ${cls}" data-pid="${p.id}">${cls.includes("prog") ? `<span class="tb-ar" aria-hidden="true">↳</span>` : ""}${tag}${nwSchTag(p)}<b>${tx}</b><small>${sub}${p.nComments ? ` <span class="tb-cm">💬 ${p.nComments}</span>` : ""}</small></button>`;
   const noteL = (p) => `<div class="tb-nr">${line(p, `<span class="tb-tag note">공지</span>`, "note", esc(tT(p, "공지") || p.title), `${esc(p.nick)}`)}${canNote && p.user_id === me ? `<button type="button" class="link-btn" data-tbpin="${p.id}" data-on="${pins.includes(p) ? 0 : 1}">${pins.includes(p) ? "고정 풀기" : "다시 고정"}</button>` : ""}</div>`;
@@ -10886,7 +10887,7 @@ function tbPaint() {
   const shown = days.filter((x) => gateOf(x.day) || progOf(x.day).length || x.day < t).map((x) => x.day).reverse();
   const top = shown.find((x) => live(x)) || shown[0], fut = shown.filter((x) => x > t && !live(x)).length, dn = (tm.dn || 3) + fut; // 최근 3일만 (내 예약 대문글은 따로)
   const block = (day) => { const g = gateOf(day), pr = progOf(day), row = days.find((x) => x.day === day), isTop = day === top || day === t || tm.open.has(day);
-    const h = g ? line(g, `<span class="tb-tag gate">대문글</span>`, "gate", `<span class="tb-dt">${dW(day)}</span> ${esc(tT(g, "대문글"))}`, esc(g.nick)) : `<div class="tb-l gate none"><span class="tb-tag gate">대문글</span><b><span class="tb-dt">${dW(day)}</span> 대문글 없음</b><small>${esc(row?.nick || "")}</small></div>`;
+    const h = g ? line(g, `<span class="tb-tag gate">대문글</span>`, "gate", `<span class="tb-dt">${dB(day)}</span> ${esc(tT(g, "대문글"))}`, esc(g.nick)) : `<div class="tb-l gate none"><span class="tb-tag gate">대문글</span><b><span class="tb-dt">${dB(day)}</span> 대문글 없음</b><small>${esc(row?.nick || "")}</small></div>`;
     const pl = (p) => line(p, `<span class="tb-tag in">출석</span>`, `prog${p.user_id === me ? " mine" : ""}`, esc(tT(p, "진행글") || "진행글"), `${esc(p.nick)}${kidsOf(p.user_id) ? `<span class="tb-kd"> · ${esc(kidsOf(p.user_id))}</span>` : ""}`);
     const lim = isTop ? (tm.full.has(day) ? pr.length : 10) : 0;
     let vis = pr.slice(0, lim); const mine = pr.filter((p) => p.user_id === me && !vis.includes(p)); vis = vis.concat(mine);
