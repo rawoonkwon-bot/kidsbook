@@ -1583,6 +1583,11 @@ export async function setScrapIn(kind, id, folders) {
   const { error } = await c.from("scraps").update({ folders }).eq("user_id", user.id).eq("kind", kind).eq("target", id);
   if (error) throw error;
 }
+export async function setScrapTags(kind, id, tags) { // v606: 스크랩 태그 (나만)
+  const c = await client();
+  const { error } = await c.from("scraps").update({ tags }).eq("user_id", user.id).eq("kind", kind).eq("target", id);
+  if (error) throw error;
+}
 export async function myScrapCounts() { // v488: 내 블로그 글별 스크랩 수 (나만)
   const c = await client();
   const { data, error } = await c.rpc("my_scrap_counts");
@@ -1591,7 +1596,7 @@ export async function myScrapCounts() { // v488: 내 블로그 글별 스크랩 
 }
 export async function myScraps() {
   const c = await client();
-  const { data, error } = await c.rpc("my_scraps");
+  const { data, error } = await c.rpc("my_scraps_v2");
   if (error) throw error;
   return data || [];
 }

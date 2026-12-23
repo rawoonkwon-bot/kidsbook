@@ -6605,3 +6605,17 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .bl-x { font-size: 11.5px; line-height: 1.35; color: #8A8170; overflow: hidden; text-overflow: ellipsis; } .bl-grid.lbx-list .bl-x { order: 6; flex: 1 0 100%; white-space: nowrap; }
 #blGrid li.loading { opacity: .5; }
 .bl-ask { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--forest); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+/* v606: 스크랩 태그 · 찾기 */
+.sc-lab { margin: 0 0 6px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.sc-tin { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; padding: 7px 9px; } .sc-tin:focus-within { border-color: var(--forest); }
+.sc-tin input { flex: 1 1 90px; min-width: 90px; width: 90px; border: 0; outline: 0; background: none; box-shadow: none; padding: 4px 2px; margin: 0; font: inherit; font-size: 16px; min-height: 0; } .sc-tin input::placeholder { font-size: 14.5px; }
+.sc-tg { border: 0; border-radius: 8px; background: #E4EFE3; color: var(--forest); font: inherit; font-size: 13.5px; font-weight: 700; padding: 5px 9px; cursor: pointer; } .sc-tg i { font-style: normal; font-weight: 500; opacity: .55; margin-left: 2px; }
+.sc-sug { display: flex; flex-wrap: wrap; gap: 6px; } .sc-sug button { border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 13.5px; padding: 6px 10px; cursor: pointer; }
+.sc-fo { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: none; font: inherit; font-size: 15px; color: var(--ink); padding: 12px 2px; cursor: pointer; } .sc-fo span { flex: none; } .sc-fo small { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-out { color: #B0503C; }
+.sc-q { display: flex; align-items: center; gap: 8px; height: 40px; box-sizing: border-box; border: 1px solid #E6DFD0; border-radius: 999px; background: #fff; padding: 0 14px; margin: 0 0 10px; color: var(--muted); } .sc-q svg { flex: none; }
+.sc-q input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; box-shadow: none; padding: 0; margin: 0; height: 100%; min-height: 0; font: inherit; font-size: 16px; color: var(--ink); } .sc-q input::placeholder { font-size: 14px; } .sc-q:focus-within { border-color: var(--forest); }
+.sc-row { flex-wrap: wrap; row-gap: 4px; } .sc-row .sc-x { font-size: 18px; line-height: 1; padding: 8px; }
+.sc-tags { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 2px 8px; padding-left: 64px; margin-top: -6px; } .sc-tags button { border: 0; background: none; padding: 3px 0; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--forest); cursor: pointer; } .sc-tags .add { color: var(--muted); font-weight: 500; }
+.sc-sh-head b { outline: 0; }
+.sc-fl li:first-child { display: block; padding: 0; }

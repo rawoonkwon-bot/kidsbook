@@ -8128,11 +8128,13 @@ async function blogAct(e, st, root) {
   if (a === "write") openBlogEdit(null);
   else if (a === "short") openShortEdit();
   else if (a === "post") openBlogPost(b.dataset.id, st);
-  else if (a === "scf") { scF = b.dataset.f || ""; paintBlog(root, st); }
+  else if (a === "scall") { scF = scT = ""; paintBlog(root, st); }
+  else if (a === "scf") { scF = scF === b.dataset.f ? "" : b.dataset.f || ""; paintBlog(root, st); }
+  else if (a === "sct") { scT = scT === b.dataset.t && b.closest(".sc-chips") ? "" : b.dataset.t; paintBlog(root, st); }
+  else if (a === "sctmore") { scMoreT = true; paintBlog(root, st); }
   else if (a === "scfnew") { const f = await scNewFolder(); if (f) { scF = f.id; paintBlog(root, st); } }
-  else if (a === "scfmv") openScSheet(b.dataset.k, b.dataset.id);
+  else if (a === "scfmv") openScSheet(b.dataset.k, b.dataset.id, true);
   else if (a === "scrapopen") { if (b.dataset.k === "post") openPost(b.dataset.id); else openBlogPost(b.dataset.id); }
-  else if (a === "scrapx") { try { await sync.setScrap(b.dataset.k, b.dataset.id, false); scr.set.delete(scrKey(b.dataset.k, b.dataset.id)); await loadScraps(true); if (!scr.list.length) st.cat = ""; paintBlog(root, st); } catch { toast("인터넷 연결을 확인해 주세요"); } }
   else if (a === "view") { st.view = b.dataset.v; paintBlog(root, st); }
   else if (a === "cat") { st.cat = st.cat === b.dataset.c ? "" : b.dataset.c; st.catOpen = false; paintBlog(root, st); if (bgOn(st)) { root.querySelector(".bg-gridv")?.closest("section")?.scrollIntoView({ block: "start", behavior: "smooth" }); } root.querySelector(".bl-cats button.on")?.scrollIntoView({ inline: "center", block: "nearest" }); }
   else if (a === "catmore") { st.catOpen = !st.catOpen; paintBlog(root, st); }
@@ -10349,18 +10351,44 @@ async function scrapClick(btn, who) {
 // v488: 스크랩 담기 창 (인스타 컬렉션처럼) — 전체에는 늘 담기고, 폴더는 골라서 · ＋ 새 폴더
 let scSheetIt = null, scF = "";
 const scFolders = () => scr.folders || [];
+/* v606: 태그 (나만 보는 #태그) — 스크랩할 때 붙이고, 스크랩 칸에서 태그·제목·글쓴이로 찾기 */
+let scT = "", scQ = "", scMoreT = false;
+const scTagN = () => { const m = new Map(); for (const x of scr.list || []) for (const t of x.tags || []) m.set(t, (m.get(t) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ko")); };
+const scRow = (it) => (scr.list || []).find((x) => x.kind === it.kind && x.target === it.id);
+const SC_TAG0 = ["책추천", "흘려듣기", "글쓰기", "수학", "한자", "학습법"];
 function paintScSheet() {
   const it = scSheetIt; if (!it) return;
-  const row = (scr.list || []).find((x) => x.kind === it.kind && x.target === it.id), inF = new Set(row?.folders || it.folders || []);
-  it.folders = [...inF];
-  $("scSheetIn").innerHTML = `<div class="sc-sh-head"><b>어디에 담을까요?</b><button type="button" class="link-btn" data-sc="new">＋ 새 폴더</button></div>
-    <ul class="sc-fl"><li><span>🔖 전체</span><small>기본</small><i class="sc-ck on" aria-hidden="true">✓</i></li>
-    ${scFolders().map((f) => `<li><button type="button" data-sc="tog" data-f="${esc(f.id)}"><span>${esc(f.name)}</span><small>${(scr.list || []).filter((x) => x.folders?.includes(f.id)).length}</small><i class="sc-ck${inF.has(f.id) ? " on" : ""}" aria-hidden="true">${inF.has(f.id) ? "✓" : ""}</i></button></li>`).join("")}</ul>
-    ${scFolders().length ? "" : `<p class="muted sc-tip">폴더를 만들면 스크랩을 나눠 볼 수 있어요. 안 고르면 전체에만 담겨요.</p>`}
-    <button type="button" class="btn sc-done" data-sc="done">완료</button><small class="muted sc-tip">담은 글은 나만 보여요</small>`;
+  const row = scRow(it), inF = new Set(row?.folders || it.folders || []), tags = row?.tags || it.tags || [];
+  it.folders = [...inF]; it.tags = [...tags];
+  const mine = scTagN().map((x) => x[0]), sug = (mine.length ? mine : SC_TAG0).filter((t) => !tags.includes(t)).slice(0, 12), fn = scFolders().filter((f) => inF.has(f.id)).map((f) => f.name).join(", ");
+  $("scSheetIn").innerHTML = `<div class="sc-sh-head"><b tabindex="-1" autofocus>🔖 ${it.edit ? "스크랩 정리" : "스크랩했어요"}</b>${it.edit ? `<button type="button" class="link-btn sc-out" data-sc="out">스크랩에서 빼기</button>` : ""}</div>
+    <div><p class="sc-lab">태그 붙이기</p><div class="sc-tin">${tags.map((t) => `<button type="button" class="sc-tg" data-sc="tdel" data-t="${esc(t)}" aria-label="${esc(t)} 태그 빼기">#${esc(t)} <i aria-hidden="true">✕</i></button>`).join("")}<input id="scTagIn" type="text" maxlength="40" enterkeyhint="done" autocomplete="off" autocapitalize="off" placeholder="${tags.length ? "더 쓰기" : "태그 쓰고 엔터"}" aria-label="태그 쓰기"></div></div>
+    ${sug.length ? `<div><p class="sc-lab">${mine.length ? "내가 쓴 태그 (눌러서 붙이기)" : "이런 태그는 어때요?"}</p><div class="sc-sug">${sug.map((t) => `<button type="button" data-sc="tadd" data-t="${esc(t)}">#${esc(t)}</button>`).join("")}</div></div>` : ""}
+    <button type="button" class="sc-fo" data-sc="fo" aria-expanded="${!!it.fo}"><span>📁 폴더에도 담기</span><small>${esc(fn || "고르기")} ${it.fo ? "▴" : "▾"}</small></button>
+    ${it.fo ? `<ul class="sc-fl">${scFolders().map((f) => `<li><button type="button" data-sc="tog" data-f="${esc(f.id)}"><span>${esc(f.name)}</span><small>${(scr.list || []).filter((x) => x.folders?.includes(f.id)).length}</small><i class="sc-ck${inF.has(f.id) ? " on" : ""}" aria-hidden="true">${inF.has(f.id) ? "✓" : ""}</i></button></li>`).join("")}<li><button type="button" data-sc="new"><span>＋ 새 폴더</span></button></li></ul>` : ""}
+    <button type="button" class="btn dark sc-done" data-sc="done">완료</button><small class="muted sc-tip">태그와 폴더는 나만 보여요</small>`;
 }
-async function openScSheet(kind, id) {
-  scSheetIt = { kind, id, folders: [] };
+const scTagClean = (s) => String(s || "").split(/[\s,#]+/).map((t) => t.trim().slice(0, 15)).filter(Boolean);
+async function scTagSave(arr) {
+  const it = scSheetIt; if (!it) return false;
+  const seen = new Set(), out = arr.filter((t) => { const k = t.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+  if (out.length > 10) { toast("태그는 10개까지 붙일 수 있어요"); return false; }
+  try { await sync.setScrapTags(it.kind, it.id, out); it.tags = out; const row = scRow(it); if (row) row.tags = out; return true; }
+  catch { toast("인터넷 연결을 확인해 주세요"); return false; }
+}
+async function scTagEnter() { /* 쓰던 글자를 태그로 */
+  const el = $("scTagIn"), it = scSheetIt; if (!el || !it) return true;
+  const add = scTagClean(el.value); if (!add.length) return true;
+  const have = scTagN().map((x) => x[0]);
+  const ok = await scTagSave([...it.tags, ...add.map((t) => have.find((h) => h.toLowerCase() === t.toLowerCase()) || t)]);
+  if (ok) el.value = ""; return ok;
+}
+$("scSheet").addEventListener("keydown", async (e) => {
+  if (e.target.id !== "scTagIn" || e.isComposing || e.keyCode === 229) return;
+  if (e.key === "Enter" || e.key === ",") { e.preventDefault(); if (await scTagEnter()) { paintScSheet(); $("scTagIn")?.focus(); } }
+});
+async function openScSheet(kind, id, edit = false) {
+  scSheetIt = { kind, id, folders: [], tags: [], edit };
   await loadScraps(true); paintScSheet();
   if (!$("scSheet").open) $("scSheet").showModal();
 }
@@ -10374,7 +10402,11 @@ $("scSheet").addEventListener("click", async (e) => {
   if (e.target === $("scSheet")) { $("scSheet").close(); return; }
   const b = e.target.closest("[data-sc]"); if (!b || !scSheetIt) return;
   const it = scSheetIt, a = b.dataset.sc;
-  if (a === "done") { $("scSheet").close(); return; }
+  if (a === "done") { if (await scTagEnter()) $("scSheet").close(); return; }
+  if (a === "out") { try { await sync.setScrap(it.kind, it.id, false); scr.set.delete(scrKey(it.kind, it.id)); await loadScraps(true); $("scSheet").close(); toast("스크랩에서 뺐어요"); } catch { toast("인터넷 연결을 확인해 주세요"); } return; }
+  if (!await scTagEnter()) return;
+  if (a === "fo") { it.fo = !it.fo; paintScSheet(); return; }
+  if (a === "tadd" || a === "tdel") { const t = b.dataset.t; await scTagSave(a === "tadd" ? [...it.tags, t] : it.tags.filter((x) => x !== t)); paintScSheet(); return; }
   let fs = new Set(it.folders);
   if (a === "new") { const f = await scNewFolder(); if (!f) return; fs.add(f.id); }
   else if (a === "tog") { const f = b.dataset.f; if (fs.has(f)) fs.delete(f); else fs.add(f); }
@@ -10383,19 +10415,31 @@ $("scSheet").addEventListener("click", async (e) => {
   catch { toast("인터넷 연결을 확인해 주세요"); }
   paintScSheet();
 });
-$("scSheet").addEventListener("close", () => { scSheetIt = null; if (myBlog && $("myBlog").isConnected && myBlog.cat === SCRAP) paintBlog($("myBlog"), myBlog); });
-function scrapPaneHtml() {
-  const all = scr.list || [], fl = scFolders();
-  if (scF && !fl.some((f) => f.id === scF)) scF = "";
-  const list = scF ? all.filter((x) => x.folders?.includes(scF)) : all;
-  return `<section><div class="pop-head"><h3 class="sec-title">🔖 스크랩 <small class="muted">${all.length}</small></h3><small class="muted">나만 보여요</small></div>
-    <div class="sc-chips"><button type="button" class="${scF ? "" : "on"}" data-act="scf" data-f="">전체 <small>${all.length}</small></button>${fl.map((f) => `<button type="button" class="${scF === f.id ? "on" : ""}" data-act="scf" data-f="${esc(f.id)}">${esc(f.name)} <small>${all.filter((x) => x.folders?.includes(f.id)).length}</small></button>`).join("")}<button type="button" class="sc-add" data-act="scfnew">＋ 새 폴더</button></div>
-    ${list.length ? `<ul class="sc-list">${list.map((x) => `<li class="sc-row${x.ok ? "" : " gone"}"><button type="button" class="sc-open" data-act="scrapopen" data-k="${esc(x.kind)}" data-id="${esc(x.target)}"${x.ok ? "" : " disabled"}>
+$("scSheet").addEventListener("close", () => { scSheetIt = null; if (myBlog && $("myBlog").isConnected && myBlog.cat === SCRAP) { if (!scr.list?.length) myBlog.cat = ""; paintBlog($("myBlog"), myBlog); } });
+function scListHtml() {
+  const q = scQ.toLowerCase().split(/[\s#]+/).filter(Boolean);
+  const list = (scr.list || []).filter((x) => (!scF || x.folders?.includes(scF)) && (!scT || (scT === " " ? !x.tags?.length : x.tags?.includes(scT))) && q.every((w) => `${x.ok ? `${x.title || ""} ${x.nick || ""}` : ""} ${(x.tags || []).join(" ")}`.toLowerCase().includes(w)));
+  if (!list.length) return `<p class="muted bl-msg">${(scr.list || []).length ? "맞는 스크랩이 없어요." : "다른 집 블로그 글이나 게시판 글에서 책갈피를 누르면 여기에 모여요."}</p>`;
+  return `<ul class="sc-list">${list.map((x) => { const k = `data-k="${esc(x.kind)}" data-id="${esc(x.target)}"`; return `<li class="sc-row${x.ok ? "" : " gone"}"><button type="button" class="sc-open" data-act="scrapopen" ${k}${x.ok ? "" : " disabled"}>
       ${x.ok && x.photo ? `<img class="sc-th" data-sp="${esc(x.photo)}" alt="">` : `<span class="sc-th">🔖</span>`}
       <span><b>${x.ok ? esc(x.title || "") : "볼 수 없는 글"}</b><small>${x.kind === "post" ? "게시판" : "블로그"}${x.ok && x.nick ? ` · ${esc(x.nick)}` : ""}${x.ok ? "" : " · 지워졌거나 나만 보기로 바뀌었어요"}</small></span></button>
-      <button type="button" class="sc-x" data-act="scfmv" data-k="${esc(x.kind)}" data-id="${esc(x.target)}" aria-label="담을 폴더 고르기">폴더</button><button type="button" class="sc-x" data-act="scrapx" data-k="${esc(x.kind)}" data-id="${esc(x.target)}" aria-label="스크랩에서 빼기">빼기</button></li>`).join("")}</ul>`
-      : `<p class="muted bl-msg">다른 집 블로그 글이나 게시판 글에서 책갈피를 누르면 여기에 모여요.</p>`}</section>`;
+      <button type="button" class="sc-x" data-act="scfmv" ${k} aria-label="태그 · 폴더 고치기">⋯</button>
+      <span class="sc-tags">${(x.tags || []).map((t) => `<button type="button" data-act="sct" data-t="${esc(t)}">#${esc(t)}</button>`).join("") || `<button type="button" class="add" data-act="scfmv" ${k}>＋ 태그</button>`}</span></li>`; }).join("")}</ul>`;
 }
+function scrapPaneHtml() {
+  const all = scr.list || [], fl = scFolders(), tg = scTagN();
+  if (scF && !fl.some((f) => f.id === scF)) scF = "";
+  const no = tg.length ? all.filter((x) => !x.tags?.length).length : 0; /* 「태그 없음」(scT = 빈칸 하나): 태그를 써 본 사람에게만 */
+  if (scT && !(scT === " " ? no : tg.some((t) => t[0] === scT))) scT = "";
+  const cut = tg.length > 9 && !scMoreT, show = cut ? tg.slice(0, 8) : tg; if (cut && scT.trim() && !show.some((t) => t[0] === scT)) show.push(tg.find((t) => t[0] === scT));
+  const chip = (act, k, v, lab, n, on) => `<button type="button" class="${on ? "on" : ""}" data-act="${act}" data-${k}="${esc(v)}" aria-pressed="${on}">${lab} <small>${n}</small></button>`;
+  return `<section><div class="pop-head"><h3 class="sec-title">🔖 스크랩 <small class="muted">${all.length}</small></h3><small class="muted">나만 보여요</small></div>
+    <label class="sc-q"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5l5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input id="scQ" type="search" value="${esc(scQ)}" placeholder="제목 · 글쓴이 · 태그로 찾기" autocomplete="off" autocapitalize="off" aria-label="스크랩 찾기"></label>
+    <div class="sc-chips">${chip("scall", "f", "", "전체", all.length, !scF && !scT)}${show.map(([t, n]) => chip("sct", "t", t, `#${esc(t)}`, n, scT === t)).join("")}${cut ? `<button type="button" class="sc-add" data-act="sctmore">더 보기 ▾</button>` : ""}${no ? chip("sct", "t", " ", "태그 없음", no, scT === " ") : ""}</div>
+    <div class="sc-chips">${fl.map((f) => chip("scf", "f", f.id, `📁 ${esc(f.name)}`, all.filter((x) => x.folders?.includes(f.id)).length, scF === f.id)).join("")}<button type="button" class="sc-add" data-act="scfnew">＋ 새 폴더</button></div>
+    <div id="scBox">${scListHtml()}</div></section>`;
+}
+{ let t; document.addEventListener("input", (e) => { if (e.target.id !== "scQ") return; clearTimeout(t); t = setTimeout(() => { scQ = e.target.value.trim(); const b = $("scBox"); if (b) { b.innerHTML = scListHtml(); fillSnImgs(b); } }, 200); }); }
 // 한줄평 하트 (v201): 기록 하나의 한줄평에 따로 누르는 하트 — rec_likes 에 rec_id "note:기록번호" 로 저장
 // (포트폴리오 날짜 하트 "day:…" 와는 따로 셉니다). 내 한줄평이면 누른 사람 보기
 // 누른 하트는 NH 에 기억해 두어, 한줄평 더 보기·접기처럼 목록을 다시 그려도 그대로 보여요 (v202)
