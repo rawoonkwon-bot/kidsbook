@@ -3207,6 +3207,17 @@ async function libAlts(w, own) {
   const v = [...new Set(L.filter((x) => /^97[89]\d{10}$/.test(x.isbn || "") && !/audio|unabridged|playscript|guide|workbook|\d\s*cds?\b/i.test(x.title) && [x.title, x.title.split(":")[0]].some((y) => isbnNm(y) === t) && (long || ws((x.authors || []).join(" ")).some((y) => au.has(y)))).map((x) => x.isbn))].slice(0, 9);
   c[k] = { v, at: Date.now() }; libSave(); return v.filter((n) => n !== own);
 }
+// v616: 「지금 확인」 — 도서관 누리집에서 그 책을 찾은 화면을 바로 열어요 (지금 이 순간의 대출 상태는 누리집만 알아요)
+const LIB_MAPO = new Set("111469,111104,111105,711596,111086,111514,111346,111467,111462,111374,111106,111258,111171,711140,111257".split(","));
+const LIB_BUSAN = Object.fromEntries("BQ:강서기적의도서관 AR:강서도서관 CB:지사도서관 KF:금샘도서관 AP:금정도서관 AF:서동도서관 BZ:고촌어울림도서관 KP:교리도서관 AX:기장도서관 CA:내리새라도서관 BJ:정관도서관 BG:정관에듀파크어린이도서관 AQ:남구도서관 JT:분포도서관 CG:우암도서관 AS:동구도서관 BT:동구어린이영어도서관 AH:중앙도서관수정분관 BK:동래읍성도서관 AN:명장도서관 BP:안락누리도서관 BA:부산영어도서관 CD:부산진구기적의도서관 CH:부산진구당감도서관 BL:부산진구어린이청소년도서관 AD:부전도서관 AG:시민도서관 AB:구포도서관 BN:금곡도서관 CJ:덕천도서관 AU:만덕도서관 BE:화명도서관 BS:부산도서관 AW:사상도서관 CF:주례열린도서관 BC:다대도서관 AE:사하도서관 CE:하단도서관 AA:구덕도서관 CK:서구아미드림도서관 AY:망미도서관 AV:수영구도서관 AO:수영구어린이도서관 AJ:연산도서관 BH:연제도서관 CC:연제만화도서관 AM:영도도서관 BB:영도도서관남항분관 AK:중앙도서관 AC:반송도서관 AT:반여도서관 AZ:재송어린이도서관 BD:해운대도서관 AL:해운대도서관우동분관 BR:해운대인문학도서관".split(" ").map((x) => x.split(":").reverse()));
+function libNow(l, title) {
+  const t0 = String(title || ""), t = t0.replace(/\([^)]*\)|\[[^\]]*\]|#\d+/g, " ").split(/\s*[:=]\s/)[0].replace(/[?!]+/g, " ").replace(/\s+/g, " ").trim() || t0;
+  if (LIB_MAPO.has(l.code)) return `https://mplib.mapo.go.kr/mcl/PGM3007/plusSearchResultList.do?searchKey=ALL&searchKeyword=${encodeURIComponent(t)}`;
+  if (/^서울특별시교육청/.test(l.name)) return `https://lib.sen.go.kr/lib/intro/search/index.do?menu_idx=40&locExquery=${l.code}&editMode=normal&search_type=titlecollquery&officeNm=${encodeURIComponent("전체")}&mainSearchType=on&search_text=${encodeURIComponent(t.replace(/['’`]\w*/g, "") || t)}`; /* 교육청 누리집은 's가 있으면 못 찾아요 */
+  const bs = /^부산/.test(l.name) && LIB_BUSAN[l.name.replace(/^부산광역시립?|\s/g, "")];
+  return bs ? `https://library.busan.go.kr/portal/intro/search/indexForAllDetail.do?menu_idx=93&booktype=BOOKANDNONBOOK&mode=tBookList&page_id=result&viewPage=1&libraryCodes=${bs}&title=${encodeURIComponent(t)}` : "";
+}
+const nowBtn = (l, b) => { const u = libNow(l, b.w.title); return u ? `<a class="lb-now" href="${esc(u)}" target="_blank" rel="noopener">지금 확인 ›</a>` : ""; };
 let libKid = "", libRegionLibs = null, libEdit = false, libSeq = 0, libDel = null; // libDel: 「책 빼기」에서 고른 책 열쇠들 (null이면 보통 화면)
 function libOpen() { libKid = ""; libDel = null; libEdit = !libCfg().libs.length; $("libDialog").showModal(); $("libDialog").scrollTop = 0; paintLib(); const r = libCfg().region; if (libEdit && r && !libRegionLibs) libLoadRegion(r); } // v523: 시·도만 골라 둔 채 열면 멈추던 것
 $("libStrip").addEventListener("click", libOpen);
@@ -3278,7 +3289,7 @@ async function paintLib() {
   if (!books.length) { body.innerHTML = `<p class="muted lb-none">아직 빌릴 책이 없어요. 책 페이지에서 「📚 도서관에서 빌릴 책」을 눌러 담아 보세요</p>`; return; }
   const good = (n) => /^\d{10,13}$/.test(n || ""); for (const b of books) b.n = good(b.w.isbn) ? b.w.isbn : ""; // b.n: 도서관에 물어볼 바코드 번호
   // v595: 들고 가서 바로 찾게 — 청구기호를 크게, 제목은 두 줄까지
-  const rowC = (b, cs, kd, st) => `<li class="lb-li lb-c"><button type="button" class="lb-bk" data-libb="${esc(b.w.id)}">${imgOr(b.w.cover, b.w.title, "lb-cv", b.w.isbn, b.w.authors)}<span class="lb-tx"><strong class="lb-call">${esc(cs.length ? callTx(cs[0]) : kd || "번호 모름")}</strong><b>${esc(b.w.title)}</b><small>${[st, cs[0]?.book ? "" : "자세한 번호는 도서관 검색대에서", cs[0] && CALL_SHUT.test(cs[0].room + cs[0].sep) ? "직원에게 물어보세요" : "", who(b)].filter(Boolean).map(esc).join(" · ")}</small>${cs.slice(1).map((c) => `<small>또 있는 곳: ${esc([c.room, callTx(c)].filter(Boolean).join(" "))}</small>`).join("")}</span></button><button type="button" class="lb-got" data-lib="got" data-w="${esc(b.w.id)}">빌렸어요</button></li>`;
+  const rowC = (l, b, cs, kd, st) => `<li class="lb-li lb-c"><button type="button" class="lb-bk" data-libb="${esc(b.w.id)}">${imgOr(b.w.cover, b.w.title, "lb-cv", b.w.isbn, b.w.authors)}<span class="lb-tx"><strong class="lb-call">${esc(cs.length ? callTx(cs[0]) : kd || "번호 모름")}</strong><b>${esc(b.w.title)}</b><small>${[st, cs[0]?.book ? "" : "자세한 번호는 도서관 검색대에서", cs[0] && CALL_SHUT.test(cs[0].room + cs[0].sep) ? "직원에게 물어보세요" : "", who(b)].filter(Boolean).map(esc).join(" · ")}</small>${cs.slice(1).map((c) => `<small>또 있는 곳: ${esc([c.room, callTx(c)].filter(Boolean).join(" "))}</small>`).join("")}</span></button><span class="lb-side"><button type="button" class="lb-got" data-lib="got" data-w="${esc(b.w.id)}">빌렸어요</button>${nowBtn(l, b)}</span></li>`;
   const plain = () => `<section class="lb-sec"><h4 class="lb-h">담은 책</h4><ul class="lb-list">${books.map((b) => row(b, "", "")).join("")}</ul></section>`;
   if (!c.libs.length || libEdit) { body.innerHTML = (c.libs.length ? "" : `<p class="muted lb-none">우리 동네 도서관을 고르면, 도서관마다 있는 책을 서가 순서로 보여 줘요</p>`) + plain(); return; }
   body.innerHTML = `<p class="muted lb-none">도서관에 물어보는 중…</p>` + plain();
@@ -3302,6 +3313,9 @@ async function paintLib() {
     if (seq !== libSeq) return;
   }
   if (noKey) { body.innerHTML = `<p class="muted lb-none">도서관 연결을 준비하고 있어요. 곧 도서관마다 있는 책과 빌릴 수 있는지가 보여요</p>` + plain(); return; }
+  const homes = new Map(); // v616: 바로 찾는 주소를 모르는 도서관은 누리집 첫 화면
+  if (c.region && c.libs.some((l) => !libNow(l, "가"))) try { for (const x of (await libApi({ a: "libs", region: c.region, v: 2 }, 7 * 864e5)).libs || []) if (x.url) homes.set(x.code, x.url); } catch { /* 누리집 단추만 안 나와요 */ }
+  if (seq !== libSeq) return;
   const found = new Set();
   const secs = c.libs.map((l) => {
     const hit = withIsbn.filter((b) => has.get(`${l.code}|${b.n}`)?.has);
@@ -3310,14 +3324,14 @@ async function paintLib() {
     const altTx = (b) => has.get(`${l.code}|${b.n}`)?.alt ? "다른 판이라 표지가 다를 수 있어요" : "";
     const loan = (b) => has.get(`${l.code}|${b.n}`)?.loan, isOk = (b) => loan(b) !== false, unk = hit.filter((b) => loan(b) == null).length, ok = hit.filter(isOk).sort((x, y) => callCmp(first(x), first(y))), out = hit.filter((b) => !isOk(b)).sort((x, y) => callCmp(first(x), first(y)));
     const rooms = new Map(); for (const b of ok) { const r = first(b).room || "", k = first(b).book && !first(b).cls ? "분류번호 없는 책 · 글자 순" : kdcArea(first(b).cls || kd(b)); if (!rooms.has(r)) rooms.set(r, new Map()); const m = rooms.get(r); if (!m.has(k)) m.set(k, []); m.get(k).push(b); }
-    return `<details class="lb-lib"${hit.length ? " open" : ""}><summary><b>${esc(l.name)}</b><small>${hit.length ? `${hit.length}권 있음 · ${unk === hit.length ? "빌릴 수 있는지는 지금 몰라요" : `빌릴 수 있는 책 ${ok.length - unk}권`}` : "담은 책이 없어요"}</small></summary>${[...rooms].map(([r, m]) => `${r || rooms.size > 1 ? `<p class="lb-room">📍 ${esc(r || "자료실 이름이 안 적힌 책")} <small>${[...m.values()].flat().length}권</small></p>` : ""}${[...m].map(([k, list]) => `<p class="lb-area">${esc(k)}</p><ul class="lb-list">${list.map((b) => rowC(b, ca(b), kd(b), [loan(b) == null ? "대출 여부 모름" : "", altTx(b)].filter(Boolean).join(" · "))).join("")}</ul>`).join("")}`).join("")}${out.length ? `<p class="lb-room lb-outh">대출 중 <small>${out.length}권 · 지금은 못 빌려요</small></p><ul class="lb-list lb-out">${out.map((b) => rowC(b, ca(b), kd(b), [first(b).room, altTx(b)].filter(Boolean).join(" · "))).join("")}</ul>` : ""}</details>`;
+    return `<details class="lb-lib"${hit.length ? " open" : ""}><summary><b>${esc(l.name)}</b><small>${hit.length ? `${hit.length}권 있음 · ${unk === hit.length ? "빌릴 수 있는지는 지금 몰라요" : `빌릴 수 있는 책 ${ok.length - unk}권`}` : "담은 책이 없어요"}</small></summary>${[...rooms].map(([r, m]) => `${r || rooms.size > 1 ? `<p class="lb-room">📍 ${esc(r || "자료실 이름이 안 적힌 책")} <small>${[...m.values()].flat().length}권</small></p>` : ""}${[...m].map(([k, list]) => `<p class="lb-area">${esc(k)}</p><ul class="lb-list">${list.map((b) => rowC(l, b, ca(b), kd(b), [loan(b) == null ? "대출 여부 모름" : "", altTx(b)].filter(Boolean).join(" · "))).join("")}</ul>`).join("")}`).join("")}${out.length ? `<p class="lb-room lb-outh">대출 중 <small>${out.length}권 · 지금은 못 빌려요</small></p><ul class="lb-list lb-out">${out.map((b) => rowC(l, b, ca(b), kd(b), [first(b).room, altTx(b)].filter(Boolean).join(" · "))).join("")}</ul>` : ""}${hit.length && !libNow(l, "가") && homes.get(l.code) ? `<a class="lb-home" href="${esc(homes.get(l.code))}" target="_blank" rel="noopener">지금 대출 상태는 도서관 누리집에서 확인 ›</a>` : ""}</details>`;
   }).join("");
   const fail = withIsbn.filter((b) => !found.has(b.n) && c.libs.some((l) => has.get(`${l.code}|${b.n}`)?.error)), miss = withIsbn.filter((b) => !found.has(b.n) && !fail.includes(b)); // 답을 못 받은 책을 「없는 책」이라고 하지 않아요
   body.innerHTML = secs
     + (fail.length ? `<details class="lb-lib" open><summary><b>지금 답을 못 받은 책</b><small>${fail.length}권 · 잠시 뒤 다시 열어 주세요</small></summary><ul class="lb-list">${fail.map((b) => row(b, "", "")).join("")}</ul></details>` : "")
     + (miss.length ? `<details class="lb-lib"><summary><b>고른 도서관에 없는 책</b><small>${miss.length}권</small></summary><ul class="lb-list">${miss.map((b) => row(b, "", "")).join("")}</ul></details>` : "")
     + (noIsbn.length ? `<details class="lb-lib"><summary><b>바코드 번호가 없어 찾을 수 없는 책</b><small>${noIsbn.length}권</small></summary><ul class="lb-list">${noIsbn.map((b) => row(b, "", "")).join("")}</ul></details>` : "")
-    + `<p class="muted lb-foot">도서관 정보나루 자료예요. 빌릴 수 있는지는 하루쯤 늦을 수 있어요. 꼭 필요한 책은 가기 전에 도서관 누리집에서 한 번 더 확인해 주세요</p>`;
+    + `<p class="muted lb-foot">도서관 정보나루 자료예요. 빌릴 수 있는지는 하루쯤 늦을 수 있어요. 꼭 필요한 책은 가기 전에 「지금 확인」이나 도서관 누리집에서 한 번 더 봐 주세요</p>`;
 }
 let allJournal = readJSON(JOURNAL_KEY, []);
 let journal = [];
