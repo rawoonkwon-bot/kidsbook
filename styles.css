@@ -1893,7 +1893,6 @@ body.peek .ed-pill.own { display: none !important; }
 
 /* 컴퓨터 화면: 교과서·서울대·미국 학교 추천 목록을 넓게 (표지 한 줄 8권) */
 @media (min-width: 900px) {
-  #tbPage .page-in { max-width: 900px; }
   #tbList.shelf { grid-template-columns: repeat(8, 1fr); }
 }
 
@@ -6595,3 +6594,14 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 /* v604: 미국 학교 추천 · 서울대 추천도서를 도서관 모양으로 */
 .bl-aw.bl-rd { background: #E4EFE3; color: var(--forest); }
 #blGrid li[data-li] { cursor: pointer; } #blNote { margin-top: 18px; }
+/* v605: 교과서·교과연계 · 논술학원 */
+.bl-grid li.bl-sec { grid-column: 1 / -1; cursor: default; display: block; min-height: 0 !important; padding: 18px 2px 7px !important; border-bottom: 1px solid var(--line); }
+.bl-grid li.bl-sec:first-child { padding-top: 6px !important; }
+.bl-sec > div, .bl-sec summary { display: flex; align-items: center; gap: 7px; list-style: none; } .bl-sec summary { cursor: pointer; } .bl-sec summary::-webkit-details-marker { display: none; }
+.bl-sec i { flex: none; font-style: normal; font-size: 11.5px; font-weight: 800; color: var(--forest); background: #E4EFE3; border-radius: 6px; padding: 2px 7px; }
+.bl-sec b { font-size: 14px; line-height: 1.35; min-width: 0; } .bl-sec small { flex: none; color: var(--muted); font-size: 12px; }
+.bl-sec-g { flex: none; margin-left: auto; font-size: 11.5px; color: var(--muted); } .bl-sec-g::after { content: " ▾"; } .bl-sec details[open] .bl-sec-g::after { content: " ▴"; }
+.bl-sec p { margin: 7px 0 2px; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+.bl-x { font-size: 11.5px; line-height: 1.35; color: #8A8170; overflow: hidden; text-overflow: ellipsis; } .bl-grid.lbx-list .bl-x { order: 6; flex: 1 0 100%; white-space: nowrap; }
+#blGrid li.loading { opacity: .5; }
+.bl-ask { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--forest); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }

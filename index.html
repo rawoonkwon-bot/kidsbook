@@ -679,37 +679,6 @@
     </div>
   </dialog>
 
-  <!-- v379: 논술학원 선정도서 (학원 탭 · 학년 칩 · 월/호별 목록, 작은 표지) -->
-  <dialog id="nslPage" class="page">
-    <div class="page-in">
-      <div class="page-top"><button type="button" class="x-btn" id="nslClose" aria-label="닫기">✕</button></div>
-      <h2 class="page-title">논술학원 선정도서</h2>
-      <button type="button" class="nsl-ask" id="nslAsk">틀린 곳이 있으면 <b>알려주세요</b>🧡</button>
-      <div class="nsl-tabs" id="nslTabs" role="tablist" aria-label="학원"></div>
-      <div class="nsl-chips" id="nslGrades" aria-label="학년·반"></div>
-      <div class="nsl-chips nsl-yrs" id="nslYears" aria-label="연도"></div>
-      <div id="nslBody"><p class="muted">불러오는 중…</p></div>
-      <p class="tmdb-note">각 학원이 공개한 선정도서 목록을 모았어요. 표지는 책 검색으로 찾은 것이라 판이 다를 수 있어요.</p>
-    </div>
-  </dialog>
-
-  <!-- 교과서 수록도서 목록 -->
-  <dialog id="tbPage" class="page">
-    <div class="page-in">
-      <div class="page-top"><button type="button" class="x-btn" id="tbClose" aria-label="닫기">✕</button></div>
-      <div class="cb-hd"><h2 class="page-title"><span class="pt-ic" data-ico="book"></span> 교과서·교과연계</h2><select id="cbSel" class="cb-sel" aria-label="학년·학기" hidden></select></div>
-      <div class="cb-mode" id="tbMode" role="tablist" aria-label="목록"><button type="button" role="tab" data-m="tb" aria-selected="true">교과서 수록</button><button type="button" role="tab" data-m="cb" aria-selected="false">수업 연계</button></div>
-      <div id="cbBody" hidden></div>
-      
-      <div class="tb-tabs" id="tbTabs" role="tablist" aria-label="학년" hidden></div>
-      <input type="search" class="rec-q" id="tbQ" placeholder="제목·지은이로 찾기" aria-label="제목·지은이로 찾기" autocomplete="off" />
-      <div class="tb-tools"><span id="tbCount"></span></div>
-      <div id="tbList"></div>
-      <nav class="sp-pg" id="tbPg" aria-label="쪽 넘기기"></nav>
-      <p class="tmdb-note" id="tbSrc"></p>
-    </div>
-  </dialog>
-
   <!-- 원서 주제별 목록 (해외 추천 사이트 링크) -->
   <dialog id="osPage" class="page">
     <div class="page-in">
