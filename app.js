@@ -3199,12 +3199,12 @@ async function libFindIsbn(w) {
 // v614: 영어책은 판마다 바코드 번호가 달라요 — 제목과 지은이가 같은 다른 판의 번호들 (오디오·활동책은 빼고)
 async function libAlts(w, own) {
   const t = isbnNm(w.title); if (/[가-힣]/.test(w.title) || t.length < 4) return [];
-  const c = libCache(), k = `E|${wishKey("", w.title)}|${isbnNm(w.authors)}`, h = c[k];
+  const c = libCache(), k = `F|${wishKey("", w.title)}|${isbnNm(w.authors)}`, h = c[k];
   if (h && Date.now() - h.at < 7 * 864e5) return h.v.filter((n) => n !== own);
   let L; try { L = (await fetch(`/api/search?src=kakao&q=${encodeURIComponent(w.title)}`).then((r) => r.json())).results; } catch { return []; }
   if (!Array.isArray(L)) return [];
-  const ws = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/[a-z]{3,}/g) || [], au = new Set(ws(w.authors)); if (!au.size) return [];
-  const v = [...new Set(L.filter((x) => /^97[89]\d{10}$/.test(x.isbn || "") && !/audio|unabridged|playscript|guide|workbook|\d\s*cds?\b/i.test(x.title) && [x.title, x.title.split(":")[0]].some((y) => isbnNm(y) === t) && ws((x.authors || []).join(" ")).some((y) => au.has(y))).map((x) => x.isbn))].slice(0, 9);
+  const ws = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/[a-z]{3,}/g) || [], au = new Set(ws(w.authors)), long = t.length >= 14 && w.title.trim().split(/\s+/).length >= 4; /* v615: 제목이 길어 헷갈릴 일이 없으면 지은이가 비었거나 다르게 적힌 판도 */ if (!au.size && !long) return [];
+  const v = [...new Set(L.filter((x) => /^97[89]\d{10}$/.test(x.isbn || "") && !/audio|unabridged|playscript|guide|workbook|\d\s*cds?\b/i.test(x.title) && [x.title, x.title.split(":")[0]].some((y) => isbnNm(y) === t) && (long || ws((x.authors || []).join(" ")).some((y) => au.has(y)))).map((x) => x.isbn))].slice(0, 9);
   c[k] = { v, at: Date.now() }; libSave(); return v.filter((n) => n !== own);
 }
 let libKid = "", libRegionLibs = null, libEdit = false, libSeq = 0, libDel = null; // libDel: 「책 빼기」에서 고른 책 열쇠들 (null이면 보통 화면)
