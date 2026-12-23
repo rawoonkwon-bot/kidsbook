@@ -1090,6 +1090,7 @@ export const cornerBoard = (k) => rpc("corner_board", { p_corner: k });
 // v422: 팀방 — 모집 정보·참가자 · 참가 신청(선착순) · 참가 취소
 export const cornerJoinInfo = (k) => rpc("corner_join_info", { p_corner: k });
 export const teamStatus = () => rpc("team_status", {});
+export const myTeamMiss = () => rpc("my_team_miss", {}); // v610: 내가 결석한 날 (매일 팀방)
 export const myTeams = () => rpc("my_teams", {}); // v523: 우리 집 아이가 참가한 팀방 (끝난 것 포함) // v523: 팀방 모집 중·마감·진행 중 (코너 이름순 정렬용)
 export const cornerJoin = (k, kid, nick, grade) => rpc("corner_join", { p_corner: k, p_kid_id: kid, p_kid_nick: nick, p_grade: grade });
 export const cornerLeave = (k, kid) => rpc("corner_leave", { p_corner: k, p_kid_id: kid });

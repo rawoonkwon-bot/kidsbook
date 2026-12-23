@@ -1247,7 +1247,9 @@
       <div class="sj-step"><b class="sj-n">2</b><span>파일</span></div>
       <label class="suju-pick sj-file" for="sujuFile"><span data-ico="upload"></span><span class="sj-ft"><b id="sujuFileName">파일 고르기</b><small>엑셀(.xlsx) · PDF</small></span></label>
       <input type="file" id="sujuFile" accept=".xlsx,.xls,.pdf,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
-      <div class="sj-step"><b class="sj-n">3</b><span>가져올 기간</span></div>
+      <div class="sj-step"><b class="sj-n">3</b><span>어떤 기록인가요?</span></div>
+      <div class="suju-span" id="sujuKind" role="group" aria-label="어떤 기록인가요?"><button type="button" data-kind="" aria-pressed="true">한글책 · 영어책</button><button type="button" data-kind="focus" aria-pressed="false">집중듣기</button></div>
+      <div class="sj-step"><b class="sj-n">4</b><span>가져올 기간</span></div>
       <div class="suju-span" id="sujuSpan" role="group" aria-label="가져올 기간"><button type="button" data-span="0" aria-pressed="true">전체</button><button type="button" data-span="12" aria-pressed="false">최근 1년</button><button type="button" data-span="6" aria-pressed="false">최근 6개월</button></div>
       <p class="k-help sj-prev" id="sujuPreview"></p>
       <details class="k-help sj-more">
@@ -1255,7 +1257,7 @@
         <ul style="margin:6px 0 0;padding-left:22px;line-height:1.6">
           <li>읽은 날짜, 쪽수, 횟수, 시리즈가 그대로 들어와요.</li>
           <li>평가는 별점으로 바뀌어요. 아주 재미있다 5 · 재미있다 4 · 보통이다 3 · 재미없다 2</li>
-          <li>같은 책·같은 날짜는 건너뛰어서, 다시 올려도 겹치지 않아요.</li>
+          <li>같은 책·같은 날짜는 건너뛰어서, 다시 올려도 겹치지 않아요. 집중듣기와 영어책은 따로 세요.</li>
           <li>표지는 처음엔 비어 있어요.</li>
           <li>PDF는 분야·횟수·시리즈가 없어서 비워 두고, 분홍 집 그림이 있는 책은 '우리 집 책장에 있는 책'으로 넣어요. 평가는 5점만 별 5개로 넣어요.</li>
         </ul>

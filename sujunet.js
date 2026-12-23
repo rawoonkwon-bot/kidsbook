@@ -80,11 +80,13 @@ export function splitStage(title) {
 }
 
 // 엑셀 행 → 앱 기록 모양. existing: 이 자녀의 기존 기록들
-export function buildSujuNetRecords(rows, kidId, existing) {
-  const seen = new Map(); // "제목|날짜" → 이미 있는 기록 (이번 엑셀 안에서 겹친 줄은 null)
+// allFocus: 가져오기 창에서 「집중듣기」를 고르면 모든 줄을 집중듣기로 (영어책으로 읽은 같은 날 기록과는 따로 봐요)
+export function buildSujuNetRecords(rows, kidId, existing, allFocus = false) {
+  const seen = new Map(); // "제목|날짜|집중듣기인지" → 이미 있는 기록 (이번 엑셀 안에서 겹친 줄은 null)
   for (const r of existing) {
-    for (const f of r.finishes || []) seen.set(`${r.title}|${f.day}`, r);
-    for (const s of r.sessions || []) seen.set(`${r.title}|${s.day}`, r);
+    const fo = r.shelf === "focus" ? 1 : 0;
+    for (const f of r.finishes || []) seen.set(`${r.title}|${f.day}|${fo}`, r);
+    for (const s of r.sessions || []) seen.set(`${r.title}|${s.day}|${fo}`, r);
   }
   const toAdd = [], skipped = [], fills = []; // fills: 이미 있는 책에 빠진 단계만 채워 넣기 { id, jk }
   const inFile = new Map(); let merged = 0; // v414: 같은 엑셀 안 같은 책·같은 날 줄은 건너뛰지 않고 읽은 횟수로 더해요 (반복횟수 모두 표기 엑셀)
@@ -95,18 +97,20 @@ export function buildSujuNetRecords(rows, kidId, existing) {
     const reads = Math.max(1, parseInt(row["횟수"], 10) || 1);
     if (!title) continue;
     if (!day) { skipped.push({ title, why: "읽은 날짜 없음" }); continue; }
-    const fr = inFile.get(`${title}|${day}`);
+    const focus = allFocus || /집중\s*듣기/.test(String(row["기록 칸"] || "")); // v493: 포트폴리오 PDF로 만든 엑셀의 「기록 칸」(영어 > 집중듣기)
+    const key = `${title}|${day}|${focus ? 1 : 0}`;
+    const fr = inFile.get(key);
     if (fr) {
       const at = Date.parse(`${day}T12:00:00+09:00`) || 0;
       for (let k = 0; k < reads; k++) { const n = fr.finishes.length + 1; fr.sessions.push({ from: 1, to: fr.totalPages || null, day, round: n }); fr.finishes.push({ round: n, day, at }); }
       fr.round = fr.finishes.length; merged++; continue;
     }
-    if (seen.has(`${title}|${day}`)) {
-      const had = seen.get(`${title}|${day}`);
+    if (seen.has(key)) {
+      const had = seen.get(key);
       if (had && jk && !had.srcLevel && !fills.some((f) => f.id === had.id)) fills.push({ id: had.id, jk });
       skipped.push({ title, why: "이미 있는 기록" }); continue;
     }
-    seen.set(`${title}|${day}`, null);
+    seen.set(key, null);
 
     const sessions = [], finishes = [];
     for (let k = 1; k <= reads; k++) {
@@ -139,8 +143,8 @@ export function buildSujuNetRecords(rows, kidId, existing) {
       date: `${day}T12:00:00+09:00`,
     };
     if (jk) rec.srcLevel = jk; // 숨은 칸: 화면·백업·계정 업로드에서 뺌
-    if (/집중\s*듣기/.test(String(row["기록 칸"] || ""))) rec.shelf = "focus"; // v493: 포트폴리오 PDF로 만든 엑셀의 「기록 칸」(영어 > 집중듣기)
-    toAdd.push(rec); inFile.set(`${title}|${day}`, rec);
+    if (focus) rec.shelf = "focus";
+    toAdd.push(rec); inFile.set(key, rec);
   }
   return { toAdd, skipped, fills, merged };
 }
