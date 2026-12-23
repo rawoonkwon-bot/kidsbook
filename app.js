@@ -9138,6 +9138,33 @@ $("auSns").addEventListener("click", async (e) => {
 });
 $("auForgot").addEventListener("click", () => showAuth("reset"));
 
+// v600: 보호자 확인 · 개인정보 동의 — 계정마다 한 번. 새로 가입한 분은 꼭, 쓰시던 분은 「다음에」(하루 뒤 다시)
+const GD_VER = "2026-12-30";
+async function askGuard(must) {
+  const uid = sync.myId(); if (!uid || PEEK || AUTH.offline) return;
+  const ok = `kbc:gd:${uid}`, late = `kbc:gdL:${uid}`, get = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch { /* 기억만 못 함 */ } };
+  if (get(ok) === GD_VER || (!must && get(late) === localDay())) return;
+  try { if (await sync.guardianOk()) { put(ok, GD_VER); return; } } catch { return; } // 서버에 못 물어보면 막지 않아요
+  for (let i = 0; document.querySelector("dialog[open]"); i++) { if (i > 60) return; await new Promise((r) => setTimeout(r, 2000)); } // 다른 창이 닫힌 뒤에
+  const d = $("guardDialog"), a = $("gdA"), b = $("gdB"), go = $("gdOk"), no = $("gdLater");
+  a.checked = b.checked = false; go.disabled = true; $("gdErr").textContent = ""; no.textContent = must ? "동의하지 않고 로그아웃" : "다음에";
+  a.onchange = b.onchange = () => { go.disabled = !(a.checked && b.checked); };
+  await new Promise((done) => {
+    d.oncancel = (e) => { if (must) e.preventDefault(); else put(late, localDay()); };
+    d.onclose = done;
+    no.onclick = async () => {
+      if (!must) { put(late, localDay()); d.close(); return; }
+      no.disabled = true; try { await sync.signOut(); location.reload(); } catch { no.disabled = false; $("gdErr").textContent = "로그아웃하지 못했어요. 인터넷 연결을 확인해 주세요."; }
+    };
+    go.onclick = async () => {
+      go.disabled = true; $("gdErr").textContent = "";
+      try { await sync.guardianAgree(GD_VER); put(ok, GD_VER); d.close(); toast("고맙습니다. 동의한 날짜를 남겼어요"); }
+      catch { go.disabled = false; $("gdErr").textContent = "저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요."; }
+    };
+    d.showModal(); d.scrollTop = 0;
+  });
+}
+
 if (PEEK) {
   document.body.classList.add("peek");
   $("peekBar").hidden = false;
@@ -9151,10 +9178,10 @@ if (PEEK) {
     setTimeout(async () => { hideWelcome(); if (confirm("예전 계정으로 들어왔어요 🙂\n이제 카카오를 이 계정에 연결할까요?\n(카카오로 잠깐 갔다가 돌아와요)")) { try { await sync.linkWith("kakao"); } catch { toast("연결하지 못했어요. 설정 → 카카오 계정 연결에서 다시 해 주세요", 4000); } } }, 900);
   }
   else if (sync.RECOVERY) showAuth("newpw");
-  else if (PROFILE === null) setTimeout(() => { hideWelcome(); openTutorial(() => openNick(true)); }, 900); // 처음 가입: 사용법 → 엄마 별명 → 아이 등록
-  else if (!kids.length) setTimeout(() => { hideWelcome(); openKids(true); }, 900);
-  else if (PROFILE && PROFILE.tu_seen === false) setTimeout(() => { hideWelcome(); openTutorial(); }, 900); // 이미 가입한 회원: 사용법 한 번
-  else { welcome.addEventListener("click", hideWelcome); setTimeout(hideWelcome, 1300); setTimeout(() => maybeNews().finally(() => setTimeout(() => maybeA2(), 400)), 1500); }
+  else if (PROFILE === null) setTimeout(async () => { hideWelcome(); await askGuard(true); openTutorial(() => openNick(true)); }, 900); // 처음 가입: 사용법 → 엄마 별명 → 아이 등록
+  else if (!kids.length) setTimeout(async () => { hideWelcome(); await askGuard(true); openKids(true); }, 900);
+  else if (PROFILE && PROFILE.tu_seen === false) setTimeout(async () => { hideWelcome(); await askGuard(false); openTutorial(); }, 900); // 이미 가입한 회원: 사용법 한 번
+  else { welcome.addEventListener("click", hideWelcome); setTimeout(hideWelcome, 1300); setTimeout(() => maybeNews().finally(() => askGuard(false).finally(() => setTimeout(() => maybeA2(), 400))), 1500); }
   if (AUTH.user && sync.amAdmin() && (() => { try { return localStorage.getItem("kbc:usageDay") !== localDay(); } catch { return true; } })()) setTimeout(checkUsage, 2500); // v358: 저장 공간 확인은 하루 한 번
 }
 

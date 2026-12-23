@@ -6541,6 +6541,16 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 #listsPage .page-top { align-items: center; justify-content: flex-start; } #listsPage .page-top .x-btn, #listsPage .page-top .lbx-back { margin: 0; height: 36px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; line-height: 1; } #listsPage .page-top .lbx-back[hidden] { display: none; }
 @media (max-width: 599px) { #listsPage[data-zone="lib"] .lbx-view button span { display: none; } #listsPage[data-zone="lib"] .lbx-view button { font-size: 16px; line-height: 1; } #listsPage[data-zone="lib"] .bl-bar { flex-wrap: nowrap; } #listsPage[data-zone="lib"] .bl-sort button { white-space: nowrap; } }
 @media (max-width: 379px) { #listsPage[data-zone="lib"] .bl-bar { flex-wrap: wrap; } }
+/* v600: 개인정보 동의 창 */
+.gd-sheet { gap: 10px; } .gd-sheet h3 { margin: 0; font-size: 20px; }
+.gd-box { background: #EEF5EC; border-radius: 14px; padding: 11px 14px; font-size: 13.5px; line-height: 1.5; }
+.gd-box p { display: grid; grid-template-columns: 66px 1fr; gap: 6px; margin: 0; padding: 3px 0; }
+.gd-ck { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; font-weight: 600; line-height: 1.45; padding: 9px 2px; cursor: pointer; }
+.gd-ck input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: #2F5D3A; }
+.gd-link { color: #2F5D3A; font-size: 14px; font-weight: 700; text-underline-offset: 3px; padding: 4px 2px; align-self: flex-start; }
+.gd-no { margin: 0; font-size: 12.5px; color: var(--muted); }
+#gdOk:disabled { opacity: .45; cursor: default; }
+.gd-later { border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; padding: 10px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 /* 회원 탈퇴 */
 .set-leave { display: block; margin: 6px auto 0; padding: 12px 16px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .lv-box { background: #FDF1F0; border-radius: 14px; padding: 12px 14px; margin: 10px 0 0; font-size: 14px; }
