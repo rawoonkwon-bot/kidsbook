@@ -6505,8 +6505,8 @@ function openWrite(p = null) {
         $("peSch").checked = win.from.getTime() > Date.now(); $("peSchAt").value = isoL(t0); }
       peSchPaint();
       // 출석글(진행글)은 머리말을 안 채워요 — 채워 두니 다들 제목을 안 적어서. 팀방·날짜는 topic에 따로 있고 목록·글 위에 보여요
-      if (wTeam.kind === "prog") $("peTitle").placeholder = "오늘의 제목을 적어 주세요";
-      else if (!p) { const nm = sync.cornerInfo(wTeam.k)?.name || "팀방", x = `${nm} ${wTeam.kind === "notice" ? "공지" : `${tmMd(wTeam.day)} 대문글`}`;
+      if (["prog", "gate"].includes(wTeam.kind)) $("peTitle").placeholder = "오늘의 제목을 적어 주세요"; // v608: 대문글도 빈칸으로
+      else if (!p) { const nm = sync.cornerInfo(wTeam.k)?.name || "팀방", x = `${nm} 공지`;
         $("peTitle").value = /^\s*\[/.test(nm) ? `${x} · ` : `[${x}] `; } // v473: 이름에 이미 [ ]가 있으면 괄호를 또 씌우지 않음 // v455: 팀방 공지
     }
   }
@@ -10745,7 +10745,8 @@ async function openCorner(cn) {
   const lk = !old && /^https:\/\/\S+$/.test(info?.link || "") ? info.link : ""; // v356: 새 코너 신청 링크 (안내 바로 아래, 새 창)
   $("cnLink").hidden = !lk; if (lk) { $("cnLink").href = lk; $("cnLink").textContent = `📝 ${info.link_label || "신청하기"} ›`; }
   { const kn = kids.filter((k) => !k.adult && k.nick); $("cnKidNick").hidden = !lk || PEEK || !kn.length; /* v559: 바깥 신청 링크 위에 우리 아이 별명 (눌러서 복사) */
-    if (lk && kn.length) $("cnKidNick").innerHTML = `<p>신청할 때 <b>바나나북코드 아이 별명 그대로</b> 적어 주세요</p><div>${kn.map((k) => `<button type="button" class="cn-kn-b" data-kn="${esc(k.nick)}">${esc(k.nick)} <small>복사</small></button>`).join("")}</div>`; }
+    if (lk && kn.length) { const mn = sync.myNick(), v = (k) => (mn ? `${k.nick} · ${mn}` : k.nick); /* v609: 같은 별명 아이가 있어 엄마 별명도 같이 복사 */
+      $("cnKidNick").innerHTML = `<p>아이 이름 칸에 <b>엄마 별명까지</b> 같이 적어 주세요</p><div>${kn.map((k) => `<button type="button" class="cn-kn-b" data-kn="${esc(v(k))}">${esc(v(k))} <small>복사</small></button>`).join("")}</div>`; } }
   $("cnEditBtn").hidden = !head || old; // v395: 코너장·관리자는 코너 화면에서 안내·링크 고치기
   const ck = !old && info?.mode === "checkin"; $("cnBoard").hidden = !ck; // v398: 날짜별 인증 코너
   if (ck) { if (!list.length) $("cnList").innerHTML = ""; cnbLoad(cn, head); }
