@@ -4561,8 +4561,9 @@ async function tSearch() {
   if (tMode === "media" && isYtUrl(q)) return ytLookup(q, my);
   $("tFound").innerHTML = `<small>찾는 중…</small>`;
   try {
-    const r = await fetch(`/api/${tMode === "media" ? "media" : "search"}?q=${encodeURIComponent(q)}`);
-    const list = r.ok ? (await r.json()).results || [] : [];
+    const [r] = await Promise.all([fetch(`/api/${tMode === "media" ? "media" : "search"}?q=${encodeURIComponent(q)}`), tMode === "media" ? vAliasPull() : null]);
+    let list = r.ok ? (await r.json()).results || [] : [];
+    if (tMode === "media") list = vMerge(q, list); /* v602 */
     if (my !== tSeq) return; // 그 사이 다시 친 글자가 있으면 버림
     tFoundList = list;
     const media = tMode === "media";
@@ -6914,7 +6915,7 @@ function paintVidRow() {
 }
 async function paintVids() {
   if (Date.now() - vidAt < 10 * 60e3 && vidTop.length) return;
-  vHidePull();
+  vHidePull(); vAliasPull();
   let list; try { list = await sync.homeVideos(30, 10); } catch { list = null; }
   if (!list) return; vidAt = Date.now(); vidTop = list;
   for (const v of list) if (!v.cover) { const c = chCover(v.title); if (c) v.cover = c; } // v494: 그림 없는 영상은 유튜브 채널 대표 사진
@@ -7713,13 +7714,33 @@ function nbShelfPane(st, kl, kid) {
 let vHide = (() => { try { return JSON.parse(localStorage.getItem("kbc-vhide") || "[]"); } catch { return []; } })();
 const vHid = (k) => vHide.some((h) => h && k.includes(h));
 function vHidePull() { sync.videoHide().then((l) => { vHide = l; try { localStorage.setItem("kbc-vhide", JSON.stringify(l)); } catch { /* 기억만 못 함 */ } }).catch(() => {}); }
+// v602: 같은 영상 짝 — 영어로 찾아도 한글로 찾아도 하나로 (표 video_alias, 폰에 하루 기억)
+let vAl = (() => { try { return JSON.parse(localStorage.getItem("kbc-valias") || "null"); } catch { return null; } })() || { d: "", l: [] };
+let vAlMap = null, vAlWait = null;
+const vKey = (t) => { const k = String(t || "").toLowerCase().replace(/[^0-9a-z가-힣]/g, ""), s = k.replace(/시리즈.*$/, ""); return s.length >= 2 ? s : k; };
+function vAlias(t) { /* 이름 → 대표 영상 {k, title, en, cover} (짝이 없으면 null) */
+  if (!vAlMap) { const mains = new Map(vAl.l.filter((x) => x.k === x.main).map((x) => [x.k, x])); vAlMap = new Map(vAl.l.map((x) => [x.k, mains.get(x.main)]).filter((x) => x[1])); }
+  return vAlMap.get(vKey(t)) || null;
+}
+function vAliasPull() {
+  if (vAl.d === localDay() || PEEK) return vAlWait || Promise.resolve();
+  return vAlWait || (vAlWait = sync.videoAliases().then((l) => { if (l.length) { vAl = { d: localDay(), l }; vAlMap = null; try { localStorage.setItem("kbc-valias", JSON.stringify(vAl)); } catch { /* 기억만 못 함 */ } } }).catch(() => {}).finally(() => { vAlWait = null; }));
+}
+function vMerge(q, list) { /* 찾은 영상에서 같은 것은 하나로, 짝 이름으로 찾은 것은 맨 위로 */
+  const out = [], seen = new Set(), key = vKey(q);
+  const put = (a, b) => { if (!seen.has(a.k)) { seen.add(a.k); out.push({ kind: b?.kind || "", year: b?.year || "", title: a.title, original: a.en || "", cover: a.cover || b?.cover || "" }); } };
+  const hits = key.length < 2 ? [] : [...new Set([...(vAlMap || (vAlias(""), vAlMap))].filter(([k]) => k === key || (key.length >= 3 && k.startsWith(key))).sort((x, y) => (y[0] === key) - (x[0] === key)).map((x) => x[1]))].slice(0, 4);
+  for (const a of hits) put(a, list.find((b) => vAlias(b.title)?.k === a.k));
+  for (const b of list) { const a = vAlias(b.title); if (a) put(a, b); else out.push(b); } /* 이름이 다른 극장판·단편은 따로 */
+  return out;
+}
 function nbListen(jn, all) {
   const m = new Map();
   for (const j of jn) {
     if (j.cat !== "listen" || !String(j.what || "").trim()) continue;
-    const k = String(j.what).toLowerCase().replace(/[^0-9a-z가-힣]/g, ""); if (k.length < 2 || vHid(k)) continue;
-    const o = m.get(k) || { t: String(j.what).trim(), c: "", n: 0, d: "" };
-    o.n++; if ((j.day || "") > o.d) { o.d = j.day || ""; o.t = String(j.what).trim(); } if (!o.c && j.cover) o.c = j.cover;
+    const al = vAlias(j.what), k = al ? "m:" + al.k : String(j.what).toLowerCase().replace(/[^0-9a-z가-힣]/g, ""); if (k.length < 2 || vHid(k)) continue;
+    const o = m.get(k) || { t: al ? al.title : String(j.what).trim(), c: al?.cover || "", n: 0, d: "" };
+    o.n++; if ((j.day || "") > o.d) { o.d = j.day || ""; if (!al) o.t = String(j.what).trim(); } if (!o.c && j.cover) o.c = j.cover;
     m.set(k, o);
   }
   const list = [...m.values()].sort((x, y) => y.d.localeCompare(x.d)).slice(0, all ? 60 : 20);
@@ -12690,7 +12711,7 @@ $("blSide").addEventListener("click", (e) => {
 });
 $("blView").addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (!b) return; bl.view = b.dataset.v; try { localStorage.setItem("kbc_bl_view", bl.view); } catch {} blTabs(); });
 $("blSort").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (!b) return; bl.sort = b.dataset.s; blGo(); });
-{ let t; $("blQ").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { bl.q = $("blQ").value.trim(); bl.ser = ""; blGo(); }, 350); }); }
+{ let t; $("blQ").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { const had = bl.q; bl.q = $("blQ").value.trim(); bl.ser = ""; if (bl.q && (!had || bl.menu !== "all")) { bl.menu = "all"; bl.shelf = bl.sub = bl.grade = bl.award = bl.tag = ""; bl.medal = false; bl.ar = []; } /* v602: 찾기는 BEST·수상작·분야를 보던 중이어도 늘 전체에서 */ blGo(); }, 350); }); }
 $("blMore").addEventListener("click", () => blLoad(true));
 $("blGrid").addEventListener("click", (e) => {
   const li = e.target.closest("li[data-k]"); if (!li) return;
