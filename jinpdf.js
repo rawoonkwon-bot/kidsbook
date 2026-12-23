@@ -33,8 +33,55 @@ function snap(bm) {
   return { width: c.width, height: c.height, canvas: c, fp: `${c.width}x${c.height}:${Array.from(y.getImageData(0, 0, 8, 8).data).filter((v, i) => i % 4 !== 3).join(".")}` };
 }
 
+// v606: 숫자 표(학습노트 시간표 · 책 단계표)는 PDF에 글자로 들어 있어 칸이 풀어짐 → 자리를 찾아 그 부분만 사진으로
+// 찾는 법: 한 줄에 칸이 4개 넘고 거의 숫자인 줄이 3줄 넘게 이어지는 곳. 위의 「초1 》 2023년 3월 ~」 제목 줄과 아래 점수 줄도 함께
+const T_NUM = /^(?:[-–—.·:]+|\(?\d[\d,.]*\s*(?:%|일|월|년|h|m|권|쪽|점)?\)?(?:\s*[~\d][\d,.]*\s*(?:%|일|월|년|h|m|권|쪽|점)?)*|\d+월\s*~\s*\d+월)$/;
+const T_HEAD = /》.*20\d\d\s*년|학습노트|책벌레|^\s*20\d\d년(\s+20\d\d년)?\s*(구분)?$|^(연간|구분|\(총기록일\)|\s)+$|^(한글책|영어책)$/;
+const T_LAB = /^(기록일수|DVD\s*흘려듣기|흘려듣기|집중듣기|영어책\s*읽기|한글책\s*읽기|메인교재.*|수학|감사일기|총\s*시간|총\s*쪽수|영어\s*소계|.{0,16}기타|영어교실|수학교실|한글책|영어책|:|JK?\d{0,2}-?|(적응|발전|심화|고수)\s*\d?|[-–\d.,%:\s]+)+$/;
+const T_KEY = /^(기록일수|DVD\s*흘려듣기|흘려듣기|집중듣기|영어책\s*읽기|한글책\s*읽기|메인교재.*|총\s*시간|총\s*쪽수|영어\s*소계|JK?\d{1,2})$/;
+export function findTables(chunks) {
+  const cs = chunks.filter((c) => c.t.trim()).map((c) => ({ ...c, mid: (c.top + c.bot) / 2 })).sort((a, b) => a.mid - b.mid);
+  const rows = [];
+  for (const c of cs) { const l = rows[rows.length - 1]; if (l && c.mid - l.mid < 5) { l.cs.push(c); l.top = Math.min(l.top, c.top); l.bot = Math.max(l.bot, c.bot); } else rows.push({ mid: c.mid, top: c.top, bot: c.bot, cs: [c] }); }
+  for (const w of rows) {
+    const cells = [];
+    for (const c of w.cs.sort((a, b) => a.x0 - b.x0)) { const l = cells[cells.length - 1]; if (l && c.x0 - l.x1 < 5) { l.t += (c.x0 - l.x1 > 1.5 ? " " : "") + c.t; l.x1 = Math.max(l.x1, c.x1); } else cells.push({ t: c.t, x0: c.x0, x1: c.x1 }); }
+    w.x0 = Math.min(...cells.map((c) => c.x0)); w.x1 = Math.max(...cells.map((c) => c.x1)); w.t = cells.map((c) => c.t.trim()).join(" ");
+    const num = cells.filter((c) => T_NUM.test(c.t.trim())).length;
+    w.tiny = cells.every((c) => c.t.trim().length <= 12); // 칸이 좁아 꺾인 글자 조각만 있는 줄
+    w.tab = cells.length >= 4 && num / cells.length >= 0.6;
+    w.lab = num >= 1 && cells.some((c) => T_KEY.test(c.t.trim())); // 「집중듣기 | 3m | 2m」처럼 이름이 있는 표 줄 (쪽이 나뉘어 달 이름 줄이 앞쪽에 남은 표)
+    w.soft = w.tab || (num >= 1 && cells.length >= 2 && num >= cells.length - 1) || T_LAB.test(w.t); // 달이 아직 적어 칸이 빈 줄 · 이름만 떨어진 줄
+  }
+  const out = [];
+  for (let i = 0; i < rows.length; i++) {
+    if (!rows[i].tab && !rows[i].lab) continue;
+    let a = i, z = i;
+    for (let j = i + 1; j < rows.length && rows[j].top - rows[z].bot < 34 && rows[j].soft; j++) z = j;
+    while (a > 0 && rows[a].top - rows[a - 1].bot < 34 && (rows[a - 1].soft || T_HEAD.test(rows[a - 1].t))) a--;
+    { let q = a; while (q > 0 && a - q < 12 && rows[a].top - rows[q - 1].bot < 110 && (rows[q - 1].tiny || rows[q - 1].soft)) q--; /* 달 이름이 꺾여도 「초1 》 2023년 ~」 제목 줄까지 */
+      if (q > 0 && /》.*20\d\d\s*년/.test(rows[q - 1].t) && rows[a].top - rows[q - 1].bot < 130) a = q - 1; }
+    const g = rows.slice(a, z + 1), n = g.filter((w) => w.tab).length, lab = g.filter((w) => w.lab).length;
+    if (n >= 3 || lab >= 3 || (n + lab >= 1 && g.some((w) => /》.*20\d\d\s*년/.test(w.t)))) out.push({ a, z, top: rows[a].top, bot: rows[z].bot, x0: Math.min(...rows.slice(a, z + 1).map((w) => w.x0)), x1: Math.max(...rows.slice(a, z + 1).map((w) => w.x1)) });
+    i = z;
+  }
+  // 표 가운데 이름이 두 줄로 꺾여 끊긴 곳은 이어 붙임
+  for (let i = 0; i + 1 < out.length; i++) {
+    const p = out[i], q = out[i + 1], mid = rows.slice(p.z + 1, q.a);
+    if (q.a > p.z && (q.top - p.bot > 45 || mid.length > 3 || !mid.every((w) => w.tiny) || /》.*20\d\d\s*년/.test(rows[q.a].t))) continue;
+    out[i] = { a: Math.min(p.a, q.a), z: Math.max(p.z, q.z), top: Math.min(p.top, q.top), bot: Math.max(p.bot, q.bot), x0: Math.min(p.x0, q.x0), x1: Math.max(p.x1, q.x1) }; out.splice(i + 1, 1); i--;
+  }
+  return out;
+}
+async function tableShot(page, b) {
+  const P = 7, w = b.x1 - b.x0, h = b.bot - b.top + P * 2, k = Math.min(3, 1280 / Math.max(w, h));
+  const c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  await page.render({ canvasContext: c.getContext("2d"), viewport: page.getViewport({ scale: k, offsetX: -b.x0 * k, offsetY: -(b.top - P) * k }), background: "#fff" }).promise;
+  return { shot: true, width: c.width, height: c.height, canvas: c, fp: `t${Math.round(b.top)}:${c.width}x${c.height}:${Math.random()}` };
+}
+
 // 한 쪽에서 글줄과 그림을 자리와 함께 꺼냄
-async function pageItems(page, pi, OPS) {
+async function pageItems(page, pi, OPS, ext = null) {
   const vp = page.getViewport({ scale: 1 }); const H = vp.height; const out = [];
   const tc = await page.getTextContent();
   const lines = [];
@@ -46,7 +93,18 @@ async function pageItems(page, pi, OPS) {
     if (last && Math.abs(last.base - base) < 2 && x >= last.x1 - 2) { last.t += (x - last.x1 > 1.5 || last.sp ? " " : "") + it.str; last.x1 = Math.max(last.x1, x1); last.sp = false; }
     else lines.push({ t: it.str, x0: x, x1, top, bot: top + h, base, sp: false });
   }
-  for (const l of lines) out.push({ pi, top: l.top, bot: l.bot, x0: l.x0, x1: l.x1, kind: "txt", t: l.t });
+  let tabs = [];
+  if (typeof document !== "undefined") {
+    const ch = tc.items.filter((it) => it.str && it.str.trim()).map((it) => { const hh = it.height || Math.abs(it.transform[3]) || 10; return { t: it.str, x0: it.transform[4], x1: it.transform[4] + (it.width || 0), top: H - it.transform[5] - hh, bot: H - it.transform[5] }; });
+    // 문서 전체의 글 너비로 찍어야 칸 끝이 안 잘리고, 쪽이 나뉜 표도 크기가 같아요
+    const X0 = Math.max(0, Math.min(ext?.x0 ?? 1e9, ...ch.map((c) => c.x0)) - 14), X1 = Math.min(vp.width, Math.max(ext?.x1 ?? 0, ...ch.map((c) => c.x1)) + 14);
+    for (const t of findTables(ch)) { const b = { ...t, x0: X0, x1: X1 };
+      try { tabs.push({ ...b, img: await tableShot(page, b) }); } catch { /* 사진으로 못 만들면 예전처럼 글자로 */ }
+    }
+  }
+  const inTab = (t, b) => tabs.some((x) => (t + b) / 2 >= x.top - 1 && (t + b) / 2 <= x.bot + 1);
+  for (const t of tabs) out.push({ pi, top: t.top, bot: t.bot, x0: t.x0, x1: t.x1, kind: "tab", img: t.img });
+  for (const l of lines) if (!inTab(l.top, l.bot)) out.push({ pi, top: l.top, bot: l.bot, x0: l.x0, x1: l.x1, kind: "txt", t: l.t });
   const ops = await page.getOperatorList();
   let ctm = [1, 0, 0, 1, 0, 0]; const st = [];
   const want = [];
@@ -99,9 +157,11 @@ export async function parsePdf(data, { maxPics = 15 } = {}) {
   const L = await loadLib();
   const pdf = await L.getDocument({ data, useSystemFonts: true, isEvalSupported: false, cMapUrl: CMAPS, cMapPacked: true }).promise;
   let rows = []; const seen = new Set();
+  const ext = { x0: 1e9, x1: 0 };
+  for (let p = 1; p <= pdf.numPages; p++) for (const it of (await (await pdf.getPage(p)).getTextContent()).items) if (it.str && it.str.trim() && !FOOT.test(it.str)) { ext.x0 = Math.min(ext.x0, it.transform[4]); ext.x1 = Math.max(ext.x1, it.transform[4] + (it.width || 0)); }
   for (let p = 1; p <= pdf.numPages; p++) {
     const page = await pdf.getPage(p);
-    for (const it of await pageItems(page, p - 1, L.OPS)) {
+    for (const it of await pageItems(page, p - 1, L.OPS, ext)) {
       if (it.kind === "txt" && FOOT.test(it.t)) continue;
       if (it.kind === "big" || it.kind === "tab") { const f = finger(it.img); if (seen.has(f)) continue; seen.add(f); }
       rows.push(it);
@@ -109,6 +169,14 @@ export async function parsePdf(data, { maxPics = 15 } = {}) {
     page.cleanup?.();
   }
   rows.sort((a, b) => a.pi - b.pi || Math.round(a.top) - Math.round(b.top) || a.x0 - b.x0);
+  // 쪽이 바뀌며 둘로 나뉜 표는 한 장으로 붙임
+  for (let i = 0; i + 1 < rows.length; i++) {
+    const a = rows[i], b = rows[i + 1];
+    if (!a.img?.shot || !b.img?.shot || b.pi !== (a.pe ?? a.pi) + 1 || a.img.height + b.img.height > 2600) continue;
+    const c = document.createElement("canvas"), k = a.img.width / b.img.width, h2 = Math.round(b.img.height * k); c.width = a.img.width; c.height = a.img.height + h2;
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(a.img.canvas, 0, 0); x.drawImage(b.img.canvas, 0, a.img.height, c.width, h2);
+    rows[i] = { ...a, pe: b.pi, img: { shot: true, width: c.width, height: c.height, canvas: c, fp: a.img.fp } }; rows.splice(i + 1, 1); i--;
+  }
   const txt = rows.filter((r) => r.kind === "txt");
   if (!txt.length) throw new Error("no-text");
   const maxx = Math.max(...txt.map((r) => r.x1));

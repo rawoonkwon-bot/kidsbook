@@ -6619,3 +6619,13 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .sc-tags { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 2px 8px; padding-left: 64px; margin-top: -6px; } .sc-tags button { border: 0; background: none; padding: 3px 0; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--forest); cursor: pointer; } .sc-tags .add { color: var(--muted); font-weight: 500; }
 .sc-sh-head b { outline: 0; }
 .sc-fl li:first-child { display: block; padding: 0; }
+/* 잠수네 진행글에서 옮긴 표: 볼 때만 표로 */
+.jt{overflow-x:auto;margin:14px 0 4px;-webkit-overflow-scrolling:touch}
+.jt table{border-collapse:collapse;font-size:12px;line-height:1.35;min-width:100%;background:#fff;color:#333}
+.jt caption{text-align:left;font-weight:700;font-size:13px;padding:0 0 6px}
+.jt th,.jt td{border:1px solid #ddd;padding:5px 6px;text-align:center;white-space:nowrap;font-weight:400}
+.jt thead th,.jt tbody th{background:#f6f6f2}
+.jt tbody th{position:sticky;left:0}
+.jt small{color:#999;font-size:10.5px}
+.jt .jt-w{text-align:left}.jt-w span{margin-right:12px}
+.jt-n{font-size:11.5px;color:#999;margin:0 0 12px}

@@ -1,5 +1,6 @@
 // 사진이 글 사이에 들어가는 글쓰기 (블로그 · 메모 같이 씀)
 // 저장 모양: 글(body) 안에서 사진 자리는 한 줄짜리 "￼" 표시, 사진 경로는 photos 배열에 같은 순서로
+import { jinTables } from "./jintab.js";
 export const MARK = "￼";
 // 글 사이에 넣는 책 카드 자리 표시 (책 정보는 글의 topic.books 에 같은 순서로)
 export const BMARK = "\uE003";
@@ -53,7 +54,10 @@ export function richHtml(body, photos = [], rowCls = "ph-row", textCls = "rt-p",
     text = [];
   };
   const flushPics = () => { if (pics.length) out.push(`<div class="${rowCls}" data-paths="${esc(pics.join("|"))}"${ws.some(Boolean) ? ` data-w="${ws.join("|")}"` : ""}></div>`); pics = []; ws = []; };
-  for (const l of lines) {
+  let tabs = null; try { tabs = jinTables(lines); } catch { /* 못 읽으면 글자 그대로 */ }
+  for (let n = 0; n < lines.length; n++) {
+    const l = lines[n];
+    if (tabs?.[n]) { flushText(); flushPics(); out.push(tabs[n].html); n = tabs[n].end - 1; continue; }
     if (l.trim() === MARK) { flushText(); if (i < photos.length) { ws.push(wOf(i)); pics.push(photos[i++]); } }
     else if (l.trim() === BMARK) { flushText(); flushPics(); if (j < books.length) { out.push(bookCardHtml(books[j], j)); j++; } }
     else if (l.trim() === FMARK) { flushText(); flushPics(); if (q < folios.length) out.push(folioHtml(folios[q], q)); q++; }
