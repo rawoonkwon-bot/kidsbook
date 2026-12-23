@@ -284,11 +284,28 @@ const dayDiff = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
 const roundOf = (r) => r.round || 1;
 const roundSessions = (r, n = roundOf(r)) => r.sessions.filter((s) => (s.round || 1) === n);
 const readTo = (r) => Math.max(0, ...roundSessions(r).map((s) => s.to || 0));
-const timesRead = (r) => (r.finishes || []).length;
+// v613: 횟수 = 앱에서 「다 읽었어요 · 다 들었어요」 한 것 + 잠수네에서 옮긴 것. 옮긴 줄은 「그날 읽었다」는 뜻이라, 긴 책을 여러 날 나눠 읽은 줄은 묶어서 1번으로 세요
+const IMP_GAP = 14; // 이만큼(날) 안에 이어 읽었으면 같은 번 읽기
+const dayNo = (d) => Date.parse(d + "T00:00:00Z") / 864e5;
+const impLong = (r) => { // 여러 날 나눠 읽을 책인지: true 긴 책 · false 짧은 책 · null 모름
+  const m = /^J(K?)(\d+)$/i.exec(String(r.srcLevel || jamLevel(r.title) || "")), n = m ? Number(m[2]) : 0;
+  if (m ? n >= (m[1] ? 7 : isFo(r) ? 5 : 6) : r.totalPages >= 150) return true;
+  return m && n && n <= 3 ? false : null; };
+// 날짜 순서로 놓은 옮긴 줄 [{ r, a: 날 }] → 앞줄에 이어 읽은 것(새로 세지 않을 것)의 모음. 길이를 모르는 책은 2주 안쪽으로 네 날 넘게 이어질 때만 긴 책으로 봐요
+function impJoined(ev) {
+  const out = new Set(); let run = [];
+  const end = () => { const ds = new Set(run.map((e) => e.a)).size, ls = run.map((e) => impLong(e.r)); if (ds > 1 && (ls.includes(true) || (ds >= 4 && !ls.includes(false)))) run.slice(1).forEach((e) => out.add(e)); run = []; };
+  for (const e of ev) { if (run.length && dayNo(e.a) - dayNo(run.at(-1).a) > IMP_GAP) end(); run.push(e); }
+  end(); return out;
+}
+const timesOf = (rs) => { const ev = rs.flatMap((r) => (r.finishes || []).filter((f) => fromFile(f) && f.day).map((f) => ({ r, a: f.day }))).sort((x, y) => (x.a < y.a ? -1 : x.a > y.a ? 1 : 0)); return rs.reduce((n, r) => n + (r.finishes || []).length, 0) - impJoined(ev).size; };
+const timesRead = (r) => ((r.finishes || []).length > 1 ? timesOf([r]) : (r.finishes || []).length);
+const nthOf = (r) => timesRead(r) + 1; /* 다음(지금) 몇 번째 */
+const impPart = (r) => !!r.done && (r.finishes || []).length === 1 && !stampFins(r).length && impLong(r) === true; /* 옮긴 긴 책의 하루치 줄 — 다 읽었다고 말하지 않아요 */
 // v250: 읽은 횟수 동그라미 색 = 책장 색 (한글책 초록 · 영어책 청록 · 집중듣기 금빛)
 const rdKind = (r) => (isFo(r) ? "fo" : shelfOf(r) === "en" ? "en" : "ko");
 const MAX_READS_PER_YEAR = 20;
-const readsThisYear = (r) => (r.finishes || []).filter((f) => (f.day || "").startsWith(localDay().slice(0, 4))).length;
+const readsThisYear = (r) => stampFins(r).filter((f) => (f.day || "").startsWith(localDay().slice(0, 4))).length;
 function migrate(r) {
   if (!r.sessions) {
     const day = r.date ? localDay(new Date(r.date)) : localDay();
@@ -407,10 +424,11 @@ const byLastDay = (a, b) => (lastDay(b) || "").localeCompare(lastDay(a) || "");
 const sortByLastDay = (arr) => arr.map((r, i) => [lastDay0(r) || "", i, r]).sort((a, b) => (a[0] === b[0] ? a[1] - b[1] : a[0] < b[0] ? 1 : -1)).map((x) => x[2]);
 function progressText(r) {
   const to = readTo(r);
+  if (impPart(r)) return `${isFo(r) ? "🎧 이날 들었어요" : "📖 이날 읽었어요"}`;
   if (r.done) return `✅ 다 ${isFo(r) ? "들었어요" : "읽었어요"}!${r.totalPages ? ` (${r.totalPages}쪽)` : ""}${timesRead(r) > 1 ? ` · ${timesRead(r)}번 ${isFo(r) ? "들음" : "읽음"}` : ""}`;
   const v = isFo(r) ? "듣" : "읽";
-  const nth = roundOf(r) > 1 ? `${roundOf(r)}번째 ${v}는 중 · ` : "";
-  if (!to) return nth ? `${roundOf(r)}번째 ${v}기 시작` : "";
+  const nth = nthOf(r) > 1 ? `${nthOf(r)}번째 ${v}는 중 · ` : "";
+  if (!to) return nth ? `${nthOf(r)}번째 ${v}기 시작` : "";
   if (partFo(r)) return nth + partTxt(r);
   return nth + (r.totalPages ? `진도율 ${pct(r)}% (${to} / ${r.totalPages}쪽)` : `${to}쪽까지 읽었어요`);
 }
@@ -882,7 +900,7 @@ function spSorted() {
 }
 const spStatus = (r) => {
   const fo = isFo(r), d = lastDay(r);
-  const st = r.done ? `다 ${fo ? "들음" : "읽음"}${timesRead(r) > 1 ? ` · ${timesRead(r)}번` : ""}` : r.totalPages && !partFo(r) ? `${fo ? "듣는" : "읽는"} 중 · ${pct(r)}%` : `${fo ? "듣는" : "읽는"} 중`;
+  const st = impPart(r) ? (fo ? "들음" : "읽음") : r.done ? `다 ${fo ? "들음" : "읽음"}${timesRead(r) > 1 ? ` · ${timesRead(r)}번` : ""}` : r.totalPages && !partFo(r) ? `${fo ? "듣는" : "읽는"} 중 · ${pct(r)}%` : `${fo ? "듣는" : "읽는"} 중`;
   return d ? `${st} · ${isImp(r) ? `${d.slice(0, 4)}년 ` : ""}${shortDay(d)}` : st; // 잠수네 기록은 언제 읽었는지 알 수 있게 해까지
 };
 function paintShelfPage() {
@@ -1375,12 +1393,12 @@ async function openSheet(isbn, scanInfo, opts = {}) {
       $("sMine").innerHTML = progHtml(existing);
     }
     $("sMine").classList.toggle("link", !!existing.done); $("sMine").classList.toggle("prog", !existing.done);
-    $("sOk").textContent = existing.done ? `다시 ${fo ? "듣기" : "읽기"} (${roundOf(existing) + 1}번째)` : "이어서 기록하기";
+    $("sOk").textContent = existing.done ? `다시 ${fo ? "듣기" : "읽기"} (${nthOf(existing)}번째)` : "이어서 기록하기";
   } else if (foRec) { // 집중듣기만 한 책: 들은 기록은 따로 두고, 읽은 책으로 새로 기록
     $("sMine").hidden = false;
     $("sMine").textContent = foRec.done ? `${timesRead(foRec)}번 다 들은 책이에요 · 들은 기록 보기 ›` : `듣고 있는 책이에요 · 들은 기록 보기 ›`;
     $("sMine").classList.add("link");
-    $("sOk").textContent = foRec.done ? `다시 듣기 (${roundOf(foRec) + 1}번째)` : "이어서 듣기"; // v223: 들은 책은 다시 듣기가 먼저
+    $("sOk").textContent = foRec.done ? `다시 듣기 (${nthOf(foRec)}번째)` : "이어서 듣기"; // v223: 들은 책은 다시 듣기가 먼저
     $("sRead").hidden = !!PEEK;
   }
   // v297: 들은 기록이나 읽은(영어책) 기록이 있으면 「집듣 ○번 · 영어책 ○번」을 보여 주고, 어느 쪽으로 기록할지 버튼 두 개
@@ -1389,7 +1407,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
     const st = (r, name, ing) => !r ? `${name} 아직` : r.done ? `${name} ${timesRead(r)}번` : `${name} ${ing}${partFo(r) ? ` ${heardPg(r)}쪽` : r.totalPages ? ` ${pct(r)}%` : ""}`;
     $("sMine").hidden = false; $("sMine").classList.remove("prog", "link");
     $("sMine").textContent = `${st(foRec, "집듣", "듣는 중")} · ${st(existing, rdName, "읽는 중")}`;
-    const lab = (r, name) => !r ? `${name}으로 기록` : r.done ? `${name} ${roundOf(r) + 1}번째` : `${name} 이어서`;
+    const lab = (r, name) => !r ? `${name}으로 기록` : r.done ? `${name} ${nthOf(r)}번째` : `${name} 이어서`;
     $("sKFo").textContent = lab(foRec, "집듣"); $("sKRead").textContent = lab(existing, rdName);
     const want = preferShelf === "focus" ? "fo" : preferShelf === "ko" || preferShelf === "en" ? "read" : existing ? "read" : "fo";
     $("sKFo").classList.toggle("on", want === "fo"); $("sKRead").classList.toggle("on", want === "read");
@@ -1418,10 +1436,10 @@ function paintJam(isbn, b) {
   const { hits, exact } = jamFind(b?.title); jamHit = hits[0] || null; jamSame = exact ? hits : jamHit ? [jamHit] : [];
   $("sJam").hidden = !jamHit; if (!jamHit) return;
   // 같은 책을 잠수네에서 여러 번 적었으면(줄이 여러 개거나 한 줄에 여러 번) 모두 더해서 "○번 읽음"
-  const d = lastDay(jamHit) || "", n = exact ? hits.reduce((a, r) => a + Math.max(1, timesRead(r)), 0) : Math.max(1, timesRead(jamHit));
+  const d = lastDay(jamHit) || "", n = Math.max(1, timesOf(exact ? hits : [jamHit]));
   const when = d ? `${n > 1 ? "마지막 " : ""}${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월` : "";
   if (exact) { // v533: 똑같은 제목이면 한 줄로 (제목은 위에 있으니 다시 안 써요) · 읽음·들음 따로 세요
-    const c = (fo) => hits.filter((x) => isFo(x) === fo).reduce((a, r) => a + Math.max(1, timesRead(r)), 0), nr = c(false), nf = c(true);
+    const c = (fo) => timesOf(hits.filter((x) => isFo(x) === fo)), nr = c(false), nf = c(true);
     const d1 = hits.map((x) => lastDay(x) || "").sort().at(-1) || "", w1 = d1 ? `${d1.slice(0, 4)}년 ${Number(d1.slice(5, 7))}월` : ""; // 가장 최근 날짜만
     const chip = (fo, k, m) => `<i class="sib-n sib-ic ${k}" title="${m}번 ${fo ? "들음" : "읽음"}" aria-label="${m}번 ${fo ? "들음" : "읽음"}">${fo ? IC_EAR : IC_BOOK}${m}</i>`;
     $("sJamT").innerHTML = `📋 <b>잠수네 기록</b> ${nr ? chip(false, rdKind(hits.find((x) => !isFo(x))), nr) : ""}${nf ? chip(true, "fo", nf) : ""}${w1 ? ` · ${w1}` : ""}`;
@@ -1429,7 +1447,7 @@ function paintJam(isbn, b) {
   $("sJamGo").hidden = !!PEEK;
   // v533: 똑같은 제목이면 단추는 아래에만. 집중듣기 기록이면 다시 들을 땐 「집듣 ○번째」(잠수네 기록에 이어서), 읽을 땐 읽은 기록으로 (들은 책은 읽은 책이 아니니까)
   if (exact && !PEEK && sheet && !$("sOk").hidden) {
-    const cnt = (fo) => hits.filter((x) => isFo(x) === fo).reduce((a, r) => a + Math.max(1, timesRead(r)), 0);
+    const cnt = (fo) => timesOf(hits.filter((x) => isFo(x) === fo));
     const nF = cnt(true), nR = cnt(false), rdName = shelfOf(hits.find((x) => !isFo(x)) || {}) === "ko" || isKoTitle(b?.title) ? "한글책" : "영어책";
     sheet.jam = true; sheet.jamFo = nF > 0; sheet.jamRd = nR > 0; $("sJamGo").hidden = true;
     if (nF) {
@@ -1482,7 +1500,7 @@ function sibHtml(isbn, title) {
     const ts = [];
     for (const fo of [false, true]) {
       const rs = by.get(kd.id).filter((r) => isFo(r) === fo); if (!rs.length) continue;
-      const n = rs.reduce((a, r) => a + timesRead(r), 0), k = fo ? "fo" : rdKind(rs[0]);
+      const n = timesOf(rs), k = fo ? "fo" : rdKind(rs[0]);
       ts.push(n ? `<i class="sib-n sib-ic ${k}" title="${n}번 ${fo ? "들음" : "읽음"}" aria-label="${n}번 ${fo ? "들음" : "읽음"}">${fo ? IC_EAR : IC_BOOK}${n}</i>` : `<span class="sib-t"><small>${fo ? "듣는" : "읽는"} 중</small></span>`); // v533: 숫자만 · 책(읽음)/헤드폰(들음) 그림
     }
     return `<span class="sib-k"><b>${esc(kd.nick)}</b> ${ts.length ? ts.join(" ") : `<small>안 읽음</small>`}</span>`;
@@ -1912,7 +1930,7 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
     if (other && !other.done && !reread && existing && (foNow ? partFo(existing) : partFo(other)) && readTo(other) > prev) { prev = readTo(other); sibTxt = `${foNow ? "읽은" : "들은"} 기록 ${prev}쪽까지`; }
   }
   $("soFar").hidden = !prev && !reread;
-  $("soFar").textContent = reread ? `${roundOf(existing) + 1}번째 ${isFo(existing) ? "듣기" : "읽기"} 시작` // v511: 짧게 (쪽 줄 옆에)
+  $("soFar").textContent = reread ? `${nthOf(existing)}번째 ${isFo(existing) ? "듣기" : "읽기"} 시작` // v511: 짧게 (쪽 줄 옆에)
     : sibTxt || (prev ? `지난번 ${prev}쪽까지` : "");
   $("rTotal").value = total || "";
   $("rFrom").value = prev + 1; // 다음 기록은 지난번 다음 쪽부터 (고칠 수 있어요)
@@ -2207,7 +2225,7 @@ function saveRecord() {
     openRecord({ existing: twin, reread: again });
     rDay = d; paintDate(); $("rHour").value = hh; $("rMin").value = mm;
     if (again) { $("rTo").value = tv; $("rDone").checked = dn; } // 다음 회차는 1쪽부터라 적은 쪽수를 그대로 둠
-    toast(`이미 ${fo ? "들은" : "읽은"} 책이라 ${again ? `${roundOf(twin) + 1}번째 ${fo ? "듣기" : "읽기"}로` : "그 기록에 이어서"} 적어요. 쪽수를 확인하고 저장해 주세요`, 4500);
+    toast(`이미 ${fo ? "들은" : "읽은"} 책이라 ${again ? `${nthOf(twin)}번째 ${fo ? "듣기" : "읽기"}로` : "그 기록에 이어서"} 적어요. 쪽수를 확인하고 저장해 주세요`, 4500);
     return;
   }
   // v496: 바코드가 없거나 판이 달라도 제목이 같은 책을 전에 적었으면 (다른 날이어도) 이어 적을지 물어봐요
@@ -2226,7 +2244,7 @@ function saveRecord() {
         openRecord({ existing: tw2, reread: again });
         rDay = d; paintDate(); $("rHour").value = hh; $("rMin").value = mm;
         if (again) { $("rTo").value = tv; $("rDone").checked = dn; }
-        toast(`${again ? `${roundOf(tw2) + 1}번째 ${fo ? "듣기" : "읽기"}로` : "그 기록에 이어서"} 적어요. 쪽수를 확인하고 저장해 주세요`, 4500);
+        toast(`${again ? `${nthOf(tw2)}번째 ${fo ? "듣기" : "읽기"}로` : "그 기록에 이어서"} 적어요. 쪽수를 확인하고 저장해 주세요`, 4500);
         return;
       }
     }
@@ -2732,7 +2750,7 @@ async function openBookPage(isbn, opts = {}) {
   $("bpPeek").hidden = !r;
   if (r) {
     const k = kids.find((x) => x.id === r.kid), g = opts.peekGrade != null ? opts.peekGrade : k ? gradeOf(k) : "";
-    const st = r.done ? `${isFo(r) ? "다 들었어요" : "다 읽었어요"}${timesRead(r) > 1 ? ` · ${timesRead(r)}번` : ""}` : `${isFo(r) ? "듣는 중" : "읽는 중"}${readTo(r) ? ` · ${readTo(r)}쪽까지` : ""}`;
+    const st = impPart(r) ? (isFo(r) ? "이날 들었어요" : "이날 읽었어요") : r.done ? `${isFo(r) ? "다 들었어요" : "다 읽었어요"}${timesRead(r) > 1 ? ` · ${timesRead(r)}번` : ""}` : `${isFo(r) ? "듣는 중" : "읽는 중"}${readTo(r) ? ` · ${readTo(r)}쪽까지` : ""}`;
     $("bpPeek").innerHTML = `<h4>이 집 아이 기록${g ? ` <small>${esc(g)}</small>` : ""}</h4><p class="bp-pk">${st}${r.score ? ` · ${starsHtml(Number(r.score))}` : ""}</p>${r.note ? `<p class="bp-pk-n">“${esc(plainText(r.note))}”</p>` : ""}`;
   }
   $("bpList").hidden = true;
@@ -2870,9 +2888,9 @@ function fillView(r) {
   $("vMeta").innerHTML = [SHELVES[shelfOf(r)], r.totalPages && `${r.totalPages}쪽`, (minsOf(r) + bookMins(r)) && fmtMin(minsOf(r) + bookMins(r))].filter(Boolean).map((x) => `<span class="v-chip">${esc(x)}</span>`).join("");
   $("vMeta").append(V_LEVEL, V_HOME);
   { // v522: 진행은 얇은 한 줄 — 「✅ 다 들었어요 ━ 1번 들음」 / 「🎧 120 / 256쪽 ━ 47%」
-    const fo = isFo(r), ic = fo ? "🎧" : "📖", to = readTo(r), nth = roundOf(r) > 1 && !r.done ? `${roundOf(r)}번째 · ` : "";
+    const fo = isFo(r), ic = fo ? "🎧" : "📖", to = readTo(r), nth = nthOf(r) > 1 && !r.done ? `${nthOf(r)}번째 · ` : "";
     const days = new Set((r.sessions || []).map((s) => s.day).filter(Boolean)).size;
-    const [lab, w, tail] = r.done ? [`✅ 다 ${fo ? "들었어요" : "읽었어요"}`, 100, `${Math.max(1, timesRead(r))}번 ${fo ? "들음" : "읽음"}`]
+    const [lab, w, tail] = impPart(r) ? [`${ic} 이날 ${fo ? "들었어요" : "읽었어요"}`, null, ""] : r.done ? [`✅ 다 ${fo ? "들었어요" : "읽었어요"}`, 100, `${Math.max(1, timesRead(r))}번 ${fo ? "들음" : "읽음"}`]
       : partFo(r) ? [`${ic} 들은 쪽 ${heardPg(r)}쪽`, null, `${nth}${heardMin(r) ? fmtMin(heardMin(r)) : ""}`.replace(/ · $/, "")]
       : to && r.totalPages ? [`${ic} ${to} / ${r.totalPages}쪽`, pct(r), `${nth}${pct(r)}%`]
       : to ? [`${ic} ${to}쪽까지`, null, nth.replace(/ · $/, "")]
@@ -2905,7 +2923,7 @@ function fillView(r) {
   $("vTimes").innerHTML = ""; // v522: 몇 번 읽었는지는 진행 줄 끝에
   $("vMore").hidden = false;
   $("vTime").hidden = true; // 읽은 시간은 책마다 적지 않고 포트폴리오에서 그날 한글책·영어책 전체로 적어요
-  $("vMore").textContent = r.done ? `다시 ${isFo(r) ? "듣기" : "읽기"} (${rounds + 1}번째)` : "이어서 기록하기";
+  $("vMore").textContent = r.done ? `다시 ${isFo(r) ? "듣기" : "읽기"} (${nthOf(r)}번째)` : "이어서 기록하기";
   $("vSessH").textContent = isFo(r) ? "🎧 들은 기록" : "📖 읽은 기록"; VS_REC = r; vsFold(); // v330: 최근 3개만
   $("vActivity").hidden = isFo(r) || !(r.done && !(r.bonusRounds || []).includes(rounds));
   $("vScore").innerHTML = r.score ? `${starsHtml(r.score)} ${r.score}점` : "주지 않았어요";
@@ -3702,21 +3720,21 @@ function dayLv(r) {
 // 두꺼운 책(J6 이상, 집중듣기는 J5부터)은 한 권을 여러 날 나눠 적은 줄이 날마다 있어서, 3일 안에 이어진 잠수네 줄은 한 번으로 봐요
 const nkMemo = new Map();
 const nthKey = (t) => { t = String(t || ""); let k = nkMemo.get(t); if (k === undefined) { k = jamKey(t.replace(/\(\s*(\d+\s*권?|상|중|하)\s*\)/g, " $1 ")).replace(/:/g, ""); if (nkMemo.size > 20000) nkMemo.clear(); nkMemo.set(t, k); } return k; };
-const nthLong = (r) => { const m = /^JK?(\d+)$/i.exec(String(r.srcLevel || jamLevel(r.title) || "")); return !!m && !/^JK/i.test(m[0]) && Number(m[1]) >= (isFo(r) ? 5 : 6); };
 function nthIndex(list) {
-  const imps = new Map(), by = new Map(), out = new Map(), day0 = (d) => Date.parse(d + "T00:00:00Z") / 864e5;
+  const imps = new Map(), by = new Map(), out = new Map();
   const add = (m, k, r) => { const g = m.get(k); if (g) g.push(r); else m.set(k, [r]); };
   for (const r of list) if (isImp(r)) add(imps, `${isFo(r)}|${nthKey(r.title)}`, r);
   const count = (rs) => {
     const ev = [];
     for (const r of rs) {
+      const old = new Set((r.finishes || []).filter(fromFile).map((f) => f.round || 1)); // 옮겨 온 줄을 이어 붙인 책은 그 회차도 옮긴 줄로
       const rd = new Map(); for (const s of r.sessions || []) { const n = s.round || 1; if (s.day && !(rd.get(n)?.a <= s.day)) rd.set(n, { a: s.day }); }
       const ns = [...rd.keys()].sort((x, y) => x - y); // 날짜를 거꾸로 적은 책: 회차는 날짜 순서로 다시 맞춰요
-      [...rd].sort((x, y) => (x[1].a < y[1].a ? -1 : x[1].a > y[1].a ? 1 : x[0] - y[0])).forEach(([n, x], i) => ev.push({ r, id: n, n: ns[i], a: x.a, imp: isImp(r) }));
+      [...rd].sort((x, y) => (x[1].a < y[1].a ? -1 : x[1].a > y[1].a ? 1 : x[0] - y[0])).forEach(([n, x], i) => ev.push({ r, id: n, n: ns[i], a: x.a, imp: isImp(r) || old.has(n) }));
     }
     ev.sort((x, y) => (x.a < y.a ? -1 : x.a > y.a ? 1 : x.n - y.n));
-    let c = 0, p = null; const last = new Map(); // 회차 기록이 중간에 빠졌어도 적힌 회차만큼 건너뛰어 세요
-    for (const e of ev) { if (!(p && e.imp && p.imp && (nthLong(e.r) || nthLong(p.r)) && day0(e.a) - day0(p.a) <= 3)) { c += Math.max(1, e.n - (last.get(e.r) || 0)); last.set(e.r, e.n); } p = e; out.set(`${e.r.id}|${e.id}`, c); }
+    const join = impJoined(ev.filter((e) => e.imp)); let c = 0; const last = new Map(); // 회차 기록이 중간에 빠졌어도 적힌 회차만큼 건너뛰어 세요
+    for (const e of ev) { if (!join.has(e)) c += Math.max(1, e.n - (last.get(e.r) || 0)); last.set(e.r, e.n); out.set(`${e.r.id}|${e.id}`, c); }
   };
   for (const r of list) if (!isImp(r)) add(by, `${isFo(r)}|${r.isbn || r.id}`, r);
   for (const g of imps.values()) count(g);
