@@ -1698,14 +1698,26 @@ function arRef(title, authors) {
   } catch { /* 표를 아직 못 읽음 */ }
   return v;
 }
+const AR_AU_PUB = /publish|press|books|prints|\bhouse\b|harper|scholastic|disney|usborne|penguin|puffin|random|collins|macmillan|simon|oxford|\bdk\b|entertainment|\binc\b|\bltd\b/;
+const AR_CHAR = /^(flatstanley|curiousgeorge|sweetdreamscuriousgeorge|fancynancy|biscuit|barbie|icanbea|miaandthe|ameliabedelia|caillou|froggy|charlieis|therewasanoldladywho|iamgoingtosave|ireally|helpireally|haroldhog|princesspolly|rainbowfish)/;
+const arAu = (a) => (Array.isArray(a) ? a.join(" ") : a || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const arAuHit = (au, ln) => { const a2 = au.replace(/['’]/g, ""); return ln.split("|").some((x) => x && (au.includes(x) || a2.includes(x))); };
+const arLoose = (au, key, ln) => !ln || AR_AU_PUB.test(au) || AR_CHAR.test(key); // 작가가 안 맞아도 그 값을 써도 되는지
+// 예전에 제목만 같은 다른 책 값이 기록에 저장된 것인지 (기록은 안 고치고 보여 줄 때만 빼요)
+function arWrong(r) {
+  const a = arNum(r?.ar), au = arAu(r?.authors); if (!a || !AR_REF || !/[a-z]/.test(au)) return false;
+  const key = arNorm(r.title), l = key.length >= 15 ? AR_REF[key] : null;
+  return !!l && l.length === 1 && l[0][0] === a && !arAuHit(au, l[0][1]) && !arLoose(au, key, l[0][1]);
+}
 function arRef0(title, authors) {
   if (!AR_REF || !title) return null;
-  let au = (Array.isArray(authors) ? authors.join(" ") : authors || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  let au = arAu(authors);
   const auKo = !!au.trim() && !/[a-z]/.test(au); if (auKo) au = "";
   // v536: 기록의 글쓴이 칸에 출판사 이름이 들어가 작가가 안 맞아도, 열쇠가 15글자 이상이고 그 제목 책이 하나뿐이면 그 값을 써요
+  // v592: 단, 글쓴이 칸이 다른 사람이면 제목만 같은 다른 책일 수 있어 안 써요 (손바닥책 Birthday Surprise에 레고 프렌즈 책 3.2가 붙던 것). 캐릭터 시리즈는 작가 표기가 제각각이라 그대로 써요
   const pick = (list, needAuthor, key) => {
     if (!list) return null;
-    if (au.trim()) { const hit = list.find(([, ln]) => ln.split("|").some((x) => x && au.includes(x))); return hit ? hit[0] : (key && key.length >= 15 && list.length === 1 ? list[0][0] : null); }
+    if (au.trim()) { const hit = list.find(([, ln]) => arAuHit(au, ln)); return hit ? hit[0] : (key && key.length >= 15 && list.length === 1 && arLoose(au, key, list[0][1]) ? list[0][0] : null); }
     // 작가 이름이 한글뿐(카카오: "재레드 다이아몬드")이면 비교할 수 없으니 제목에 책이 하나뿐일 때만
     if (auKo) return list.length === 1 ? list[0][0] : null;
     return !needAuthor && list.length === 1 ? list[0][0] : null;
@@ -2908,9 +2920,9 @@ function fillView(r) {
   if (arOn) {
     $("vAr").value = r.ar || ""; $("vArSay").hidden = true;
     $("vArFind").href = arFindUrl(r.isbn, r.title, r.authors);
-    vArShow(r.ar);
-    if (!r.ar && r.isbn) sync.bookAr(r.isbn).then((ar) => {
-      if (viewing !== r || r.ar || ar == null) return;
+    vArShow(arWrong(r) ? null : r.ar);
+    if (r.isbn) sync.bookAr(r.isbn).then((ar) => {
+      if (viewing !== r || ar == null || Number(ar) === Number(r.ar)) return;
       vArShow(ar); // v243: 다른 회원이 적은 값이 있으면 값만 보여요
     });
   }
@@ -3561,10 +3573,13 @@ function arSrvMap() {
   if (!arSrv) { arSrv = new Map(); try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(AR_SRV_KEY) || "{}"))) if (arNum(v)) arSrv.set(k, arNum(v)); } catch { /* 처음 */ } }
   return arSrv;
 }
+const arShared = (r) => (r?.isbn && !isKoTitle(r.title) ? arSrvMap().get(r.isbn) || null : null); // 함께 쓰는 AR (이 기기가 아는 것)
+const arMine = (r) => arShared(r) || (arWrong(r) ? null : arNum(r.ar)); // 보여 줄 AR: 함께 쓰는 값 → 기록에 적힌 값(잘못 붙은 값은 빼고)
 // 모아 두었다가 한 번에 물어봄 · 새 AR을 찾으면 cb()로 다시 그림
-function arPull(isbns, cb) {
+// fresh: 이미 아는 값도 앱을 켤 때마다 한 번은 다시 확인 (관리자가 고친 AR이 옛 값 대신 보이게)
+function arPull(isbns, cb, fresh = false) {
   const m = arSrvMap();
-  for (const i of isbns) if (/^97[89]\d{10}$/.test(i || "") && !m.has(i) && !lxSrvMap().has(i) && !arSrvAsked.has(i)) arQ.add(i);
+  for (const i of isbns) if (/^97[89]\d{10}$/.test(i || "") && (fresh || (!m.has(i) && !lxSrvMap().has(i))) && !arSrvAsked.has(i)) arQ.add(i);
   if (!arQ.size || !AUTH.user || AUTH.offline) return;
   if (cb) arQCb.push(cb);
   clearTimeout(arQT);
@@ -3596,7 +3611,7 @@ function dayLv(r) {
   if (!dayLvSeen.has(r.id)) { dayLvSeen.add(r.id); dayLvQ.push(r); if (dayLvQ.length === 1) setTimeout(() => { const q = dayLvQ.splice(0); loadLvEst(q).then(() => { try { renderDayInline(); } catch { /* 달력 아님 */ } lvMomRepaint(); }).catch(() => {}); }, 0); }
   if (!dayLvAsked) { dayLvAsked = true;
     arPull(allRecords.filter((x) => !isFo(x) && !arNum(x.ar) && !isKoTitle(x.title)).map((x) => x.isbn), () => renderDayInline()); } // v477
-  if (r.isbn && !arNum(r.ar)) arPull([r.isbn], () => { try { renderDayInline(); } catch { /* 달력 아님 */ } lvMomRepaint(); }); // v477 · v489: 다른 집 그날 기록도 AR이 오면 바로 다시 그려요
+  if (r.isbn && !isKoTitle(r.title)) arPull([r.isbn], () => { try { renderDayInline(); } catch { /* 달력 아님 */ } lvMomRepaint(); }, true); // v477 · v489: 다른 집 그날 기록도 AR이 오면 바로 다시 그려요
   let lv = "", e = false; try { [lv, e] = foLevel(r); } catch { /* 목록 아직 */ }
   return lv ? `<span class="fo-lv day-lv${e ? " fo-e" : ""}"${e ? ' title="자료를 찾아 어림한 단계"' : ""}>${esc(lv)}</span>` : "";
 }
@@ -4188,7 +4203,7 @@ const lvEst = { en: new Map(), ko: new Map() }, lvAsked = new Set(); let lvJam =
 function recLevel(r) { // → { sh, g, est }
   const s0 = shelfOf(r), sh = s0 === "en" || (s0 !== "ko" && !isKoTitle(r.title)) ? "en" : "ko", /* v483: 집중듣기 영어책도 영어 단계로 */ src = String(r.srcLevel || jamLevel(r.title) || "").toUpperCase();
   if (sh === "en") {
-    const a = arNum(r.ar) || arNum(arRef(r.title, r.authors));
+    const a = arMine(r) || arNum(arRef(r.title, r.authors));
     if (a) return { sh, g: arGrade(a), est: false };
     let j = /^J\d+$/.test(src) ? Number(src.slice(1)) : null;
     if (j == null) j = lvEst.en.get(arNorm(r.title)) ?? lvEst.en.get(arNormFull(r.title)) ?? lvEst.en.get(arNormLast(r.title)) ?? null;
@@ -8713,7 +8728,7 @@ async function rpOpen() {
     if (need2.length && AUTH.user && !AUTH.offline) srvLex = await sync.bookLexMany(need2);
   } catch { /* 못 찾아도 리포트는 보여요 */ }
   const usLex = (r) => { try { const i = usHit(r.isbn, r.title, r.authors); const m = i >= 0 && /^(?:HL|AD|GN)?(-?\d+)$/.exec(US_LEX[i] || ""); return m ? Number(m[1]) : null; } catch { return null; } };
-  const arOf = (r) => arNum(r.ar) || arNum(arRef(r.title, r.authors)) || arNum(srvAr.get(r.isbn)) || lexToAr(srvLex.get(r.isbn) ?? usLex(r));
+  const arOf = (r) => arMine(r) || arNum(arRef(r.title, r.authors)) || arNum(srvAr.get(r.isbn)) || lexToAr(srvLex.get(r.isbn) ?? usLex(r));
   try { const { reportHtml } = await import("./report.js"); rpArgs = [reportHtml, kn, arOf]; $("rpBody").innerHTML = reportHtml(records, shelfOf, kn, localDay(), arOf); }
   catch { toast("리포트를 열지 못했어요. 인터넷 연결을 확인해 주세요"); return; }
   if (!$("rpDialog").open) $("rpDialog").showModal();
@@ -8822,7 +8837,7 @@ function lvLexN(r) {
 // v499: 꽉 찬 AR 칸은 앞·뒤 반으로 — 3.0~3.4는 「AR3」, 3.5~3.9는 「AR3+」 (어림한 점선 칸은 그대로 정수)
 const arHalf = (a) => { const f = Math.floor(a); return `AR${f}${a - f >= 0.5 - 1e-9 ? "+" : ""}`; };
 function foLevel(r) { // → [단계 글씨, 어림인지]
-  { const sa = r.isbn && !arNum(r.ar) && !isKoTitle(r.title) ? arSrvMap().get(r.isbn) : null; if (sa) r = { ...r, ar: sa }; } // v477: 다른 회원이 적은 AR
+  if (r.ar || arShared(r)) r = { ...r, ar: arMine(r) }; // v477: 다른 회원이 적은 AR · 기록에 옛 값이 있어도 함께 쓰는 값(관리자가 고친 값)이 먼저
   // v476: 영어책은 AR 점수부터 · v478: 그다음 렉사일(목록 · 회원이 적은 것)을 AR로 바꿔서 · 그다음 잠수네 어림(점선) · 없을 때만 추천 목록 수준(초중 등)
   if (!isKoTitle(r.title)) { // v472: 영어책은 짧게 「AR2」
     { const a = arNum(r.ar) ?? arNum(arRef(r.title, r.authors)); if (a != null) return [arHalf(a), false]; } // v575: 진짜 AR이 있으면 잠수네 어림(점선)보다 먼저 (Number the Stars AR 4.5인데 점선 AR4로 나오던 것)
