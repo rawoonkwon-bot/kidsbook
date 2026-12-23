@@ -81,6 +81,7 @@ async function fromNL(isbn, key) {
 }
 
 export default async function handler(req, res) {
+  if (req.query.vmeta) return videoRun(req, res); // v602: 같은 영상 짝(한글·영어 이름) 매일 늘리기
   if (req.query.meta) return metaRun(req, res); // v507: 책방 둘러보기용 분류·출간일 채우기 (서버 예약 작업이 부름)
   const isbn = String(req.query.isbn || "").replace(/[^0-9X]/gi, "");
   if (!/^(\d{9}[\dX]|\d{13})$/i.test(isbn)) return res.status(400).json({ error: "bad isbn" });
@@ -210,4 +211,34 @@ async function metaRun(req, res) {
   }));
   let put = 0; try { put = await rpc("meta_put", { p_tok: tok, p_rows: out }); } catch { /* 다음에 */ }
   return res.status(200).json({ done: put, ok: out.filter((x) => x.state === "ok").length, unsure: out.filter((x) => x.state === "unsure").length, none: out.filter((x) => x.state === "none").length, err: out.filter((x) => x.state === "err").length, quota });
+}
+
+// v602: 회원들이 흘려듣기에 적은 영상 이름을 TMDB에서 찾아 한글 이름·영어 이름을 짝지음 (매일 새벽 DB 예약 작업 video_kick이 부름)
+// 이름이 똑같은 것만 짝지음. 한글 이름이 둘 이상이면(극장판과 TV 등) 짓지 않고 'check'로 남김
+const vk = (s) => String(s || "").toLowerCase().replace(/[^0-9a-z가-힣]/g, "");
+export function videoPair(title, results) {
+  const k = vk(title), hits = (results || []).filter((x) => (x.media_type === "tv" || x.media_type === "movie") && !x.adult)
+    .map((x) => ({ id: `${x.media_type}:${x.id}`, ko: x.title || x.name || "", en: x.original_title || x.original_name || "", cover: x.poster_path ? "https://image.tmdb.org/t/p/w185" + x.poster_path : "" }))
+    .filter((x) => vk(x.ko) === k || vk(x.en) === k);
+  const good = hits.filter((x) => /[가-힣]/.test(x.ko) && /[a-z]/i.test(x.en) && !/[^\u0000-\u024f\u2010-\u2027]/.test(x.en) && vk(x.ko) !== vk(x.en) && vk(x.en).length >= 3);
+  if (!good.length) return { state: "none" };
+  if (new Set(good.map((x) => vk(x.ko))).size > 1 || new Set(good.map((x) => vk(x.en))).size > 1) return { state: "check", cand: good.slice(0, 4) };
+  const g = good.find((x) => x.cover) || good[0];
+  return { state: "ok", ko: g.ko, en: g.en, cover: g.cover, tmdb: g.id };
+}
+async function videoRun(req, res) {
+  res.setHeader("Cache-Control", "private, no-store");
+  const tok = String(req.headers["x-meta-token"] || ""), url = (process.env.SUPABASE_URL || "").trim(), pk = (process.env.SUPABASE_PUBLISHABLE_KEY || "").trim(), tm = (process.env.TMDB_TOKEN || "").trim();
+  if (!tok || !url || !pk || !tm) return res.status(200).json({ error: "off" });
+  const rpc = async (fn, body) => { const r = await fetch(`${url}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: pk, "Content-Type": "application/json" }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(fn + r.status); return r.json(); };
+  let list; try { list = await rpc("video_next", { p_tok: tok, p_n: Math.min(Number(req.query.n) || 40, 60) }); } catch { return res.status(200).json({ error: "next" }); }
+  const out = [], one = async (v) => {
+    try {
+      const r = await fetch(`https://api.themoviedb.org/3/search/multi?query=${encodeURIComponent(v.title)}&language=ko-KR&include_adult=false&page=1`, { headers: { Authorization: `Bearer ${tm}`, accept: "application/json" } });
+      out.push({ k: v.k, title: v.title, ...(r.ok ? videoPair(v.title, (await r.json()).results) : { state: "err" }) });
+    } catch { out.push({ k: v.k, title: v.title, state: "err" }); }
+  };
+  for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map(one));
+  let put = 0; try { put = out.length ? await rpc("video_put", { p_tok: tok, p_rows: out }) : 0; } catch { return res.status(200).json({ error: "put", n: out.length }); }
+  return res.status(200).json({ n: out.length, put });
 }
