@@ -12594,7 +12594,7 @@ function blTabs() {
   $("blMenu").querySelectorAll("[data-m]").forEach((b) => b.setAttribute("aria-selected", b.dataset.m === (bl.menu === "tag" ? "pick" : bl.menu)));
   $("blSort").querySelectorAll("[data-s]").forEach((b) => { b.setAttribute("aria-pressed", b.dataset.s === bl.sort); if (b.dataset.s === "pop") b.textContent = bl.menu === "best" && bl.shelf !== BL_SER ? "추천순" : "많이 읽은"; });
   $("blView").querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === bl.view));
-  $("blGrid").classList.toggle("bl-list", bl.view === "list");
+  $("blGrid").classList.toggle("lbx-list", bl.view === "list");
   blSidePaint();
 }
 const blGo = () => { blTabs(); blLoad(); $("listsPage").scrollTop = 0; };
