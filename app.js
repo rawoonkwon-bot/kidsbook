@@ -3177,8 +3177,8 @@ async function libFindIsbn(w) {
   const x = (id && ok.find((y) => cvId(y.cover) === id)) || (au.length > 1 && ok.find((y) => isbnNm(y.title) === t && (y.authors || []).some((a) => isbnNm(a).includes(au) || au.includes(isbnNm(a) || "\0")))) || null;
   c[k] = { v: x?.isbn || "", at: Date.now() }; libSave(); return c[k].v;
 }
-let libKid = "", libRegionLibs = null, libEdit = false, libSeq = 0;
-function libOpen() { libKid = ""; libEdit = !libCfg().libs.length; $("libDialog").showModal(); $("libDialog").scrollTop = 0; paintLib(); const r = libCfg().region; if (libEdit && r && !libRegionLibs) libLoadRegion(r); } // v523: 시·도만 골라 둔 채 열면 멈추던 것
+let libKid = "", libRegionLibs = null, libEdit = false, libSeq = 0, libDel = null; // libDel: 「책 빼기」에서 고른 책 열쇠들 (null이면 보통 화면)
+function libOpen() { libKid = ""; libDel = null; libEdit = !libCfg().libs.length; $("libDialog").showModal(); $("libDialog").scrollTop = 0; paintLib(); const r = libCfg().region; if (libEdit && r && !libRegionLibs) libLoadRegion(r); } // v523: 시·도만 골라 둔 채 열면 멈추던 것
 $("libStrip").addEventListener("click", libOpen);
 $("libClose").addEventListener("click", () => $("libDialog").close());
 function paintLibMine() {
@@ -3205,15 +3205,31 @@ async function libLoadRegion(region) {
 $("libDialog").addEventListener("change", (e) => { if (e.target.id === "libRegion") { libCfgSet({ ...libCfg(), region: e.target.value, libs: [] }); if (e.target.value) libLoadRegion(e.target.value); else paintLibMine(); } });
 $("libDialog").addEventListener("input", (e) => { if (e.target.id === "libQ") paintLibList(); });
 $("libDialog").addEventListener("click", (e) => {
-  const k = e.target.closest("[data-libk]"); if (k) { libKid = k.dataset.libk; paintLib(); return; }
+  const k = e.target.closest("[data-libk]"); if (k) { libKid = k.dataset.libk; if (libDel) libDel = new Set(); paintLib(); return; }
+  const dk = e.target.closest("[data-libd]"); if (dk) { const v = dk.dataset.libd; if (!libDel.delete(v)) libDel.add(v); paintLibDel(); return; }
   const b = e.target.closest("[data-lib]");
   if (b?.dataset.lib === "edit") { libEdit = true; const r = libCfg().region; if (r && !libRegionLibs) libLoadRegion(r); else paintLibMine(); return; }
+  if (b?.dataset.lib === "pick") { libDel = libDel ? null : new Set(); libEdit = false; paintLib(); $("libDialog").scrollTop = 0; return; }
+  if (b?.dataset.lib === "all") { const ks = libUniq().map((x) => x.k); libDel = new Set(ks.every((x) => libDel.has(x)) ? [] : ks); paintLibDel(); return; }
+  if (b?.dataset.lib === "del") { // 고른 책을 목록에서 빼기 (아이를 골라 두었으면 그 아이 것만)
+    const n = libDel.size, who = libKid ? kids.find((x) => x.id === libKid)?.nick || "" : ""; if (!n) return;
+    if (!confirm(`${who ? `${who}의 ` : ""}빌릴 책 ${n === libUniq().length ? `${n}권을 모두` : `${n}권을`} 목록에서 뺄까요?\n\n책장 기록은 그대로 남아요.`)) return;
+    store.setItem(WISH_KEY, JSON.stringify(wishAll().filter((w) => !(w.t === "lib" && (!libKid || w.kid === libKid) && libDel.has(wishKey(w.isbn, w.title))))));
+    libDel = null; toast(`${n}권을 목록에서 뺐어요`); render(); paintLib(); $("libDialog").scrollTop = 0; return; }
   if (b?.dataset.lib === "done") { libEdit = false; paintLib(); return; }
   if (b?.dataset.lib === "got") { const w = wishAll().find((x) => x.id === b.dataset.w); if (w) { wishSet(w, "lib", []); toast(`「${w.title}」 빌렸어요 · 목록에서 뺐어요`); render(); b.closest("li")?.remove(); setTimeout(paintLib, 400); } return; }
   const l = e.target.closest("[data-libc]");
   if (l) { const c = libCfg(), has = c.libs.some((x) => x.code === l.dataset.libc); if (!has && c.libs.length >= 8) { toast("도서관은 8곳까지 고를 수 있어요"); return; } libCfgSet({ ...c, libs: has ? c.libs.filter((x) => x.code !== l.dataset.libc) : [...c.libs, { code: l.dataset.libc, name: l.dataset.libn }] }); paintLibList(); return; }
   const bk = e.target.closest("[data-libb]"); if (bk) { const w = wishAll().find((x) => x.id === bk.dataset.libb); if (w) openBookInfo(w.isbn, w.title, w.authors, w.cover); }
 });
+const IC_BIN = `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7M10.3 11v5M13.7 11v5"/></svg>`;
+const libUniq = () => { const m = new Map(); for (const w of libItems(libKid)) { const k = wishKey(w.isbn, w.title), o = m.get(k); if (o) o.kids.push(w.kid); else m.set(k, { k, w, kids: [w.kid] }); } return [...m.values()]; };
+function paintLibDel() { // v612: 책 빼기 — 골라서 빼거나 모두 빼기
+  const L = libUniq(), n = libDel.size, all = L.length && n === L.length;
+  $("libBody").innerHTML = `<div class="ld-all"><button type="button" class="ld-row" data-lib="all" aria-pressed="${!!all}"><i class="ld-ck${all ? " on" : ""}" aria-hidden="true"></i><b>모두 고르기</b><small>${L.length}권</small></button></div>
+    <ul class="lb-list ld-list">${L.map((x) => `<li><button type="button" class="ld-row" data-libd="${esc(x.k)}" aria-pressed="${libDel.has(x.k)}"><i class="ld-ck${libDel.has(x.k) ? " on" : ""}" aria-hidden="true"></i>${imgOr(x.w.cover, x.w.title, "lb-cv", x.w.isbn, x.w.authors)}<span class="lb-tx"><b>${esc(x.w.title)}</b><small>${esc(kids.length < 2 ? "" : x.kids.map((id) => kids.find((k) => k.id === id)?.nick || "").filter(Boolean).join(" · "))}</small></span></button></li>`).join("")}</ul>
+    <div class="ld-bar"><button type="button" class="btn ghost" data-lib="pick">취소</button><button type="button" class="btn dark" data-lib="del"${n ? "" : " disabled"}>${n ? `${n}권 빼기` : "뺄 책을 골라 주세요"}</button></div>`;
+}
 async function paintLib() {
   const seq = ++libSeq, items0 = libItems(libKid), byKey = new Map();
   for (const w of items0) { const k = wishKey(w.isbn, w.title), o = byKey.get(k); if (o) o.kids.push(w.kid); else byKey.set(k, { w, kids: [w.kid] }); }
@@ -3221,6 +3237,9 @@ async function paintLib() {
   $("libTotal").textContent = books.length ? `${books.length}권` : "";
   $("libKids").hidden = kids.length < 2; // v504: 담을 땐 아이마다, 도서관 화면은 「모두」로 함께 (아이 이름이 책마다 붙어요)
   $("libKids").innerHTML = [["", "모두", new Set(all.map((w) => wishKey(w.isbn, w.title))).size], ...kids.map((k) => [k.id, k.nick, libItems(k.id).length])].map(([id, t, n]) => `<button type="button" data-libk="${esc(id)}" aria-selected="${id === libKid}">${esc(t)} ${n}</button>`).join("");
+  if (!all.length) libDel = null;
+  $("libPick").hidden = !books.length && !libDel; $("libPick").classList.toggle("on", !!libDel); $("libPick").innerHTML = libDel ? "취소" : IC_BIN; $("libPick").setAttribute("aria-label", libDel ? "취소" : "빌릴 책 빼기"); $("libMine").hidden = !!libDel;
+  if (libDel) { paintLibDel(); return; }
   paintLibMine();
   const body = $("libBody"), c = libCfg();
   const who = (b) => kids.length < 2 ? "" : b.kids.map((id) => kids.find((k) => k.id === id)?.nick || "").filter(Boolean).join(" · ");
