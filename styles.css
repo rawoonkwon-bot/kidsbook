@@ -6588,3 +6588,6 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .lh-new { display: inline-block; margin-left: 8px; padding: 3px 7px 2px; border-radius: 999px; background: #E5484D; color: #fff; font-size: 10.5px; font-weight: 800; font-style: normal; letter-spacing: .04em; line-height: 1; vertical-align: 4px; } .lh-new[hidden] { display: none; }
 #blPick[data-l="ko"] .lp-row[data-lg="en"], #blPick[data-l="en"] .lp-row[data-lg="ko"] { display: none !important; }
 @media (min-width: 1000px) { .lbx-side { background: var(--card); box-shadow: var(--raise-s); border-radius: 18px; padding: 22px 14px 16px; } }
+/* v600: 바나나 학습지 칸 색 */
+.bl-small { background: #E9F4E3; box-shadow: var(--raise-s), inset 0 0 0 1.5px #BBD9AC; padding: 14px 16px; }
+.bl-sm-ch { display: flex; gap: 6px; margin-top: 8px; } .bl-sm-ch i { padding: 3px 10px; border-radius: 999px; font-style: normal; font-size: 12.5px; font-weight: 700; line-height: 1.4; background: #FFE58A; color: #6B4A00; } .bl-sm-ch i:nth-child(2) { background: #FBD0BE; color: #8A3B1C; } .bl-sm-ch i:nth-child(3) { background: #CFE3F2; color: #24506E; }

@@ -138,7 +138,7 @@ main{max-width:560px;margin:0 auto;padding:14px 16px 40px}
 .gover{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:rgba(255,247,217,.94);padding:16px}
 .gover[hidden]{display:none}.gover{z-index:3}.gover b{font-size:22px;display:block}.gover p{margin:6px 0 12px;color:var(--muted);font-size:14px}
 .gover button{border:0;border-radius:14px;background:var(--hn);color:#FFF4CC;font-weight:800;font-size:16px;min-height:52px;padding:0 28px}
-.gover .gs{display:flex;gap:6px;justify-content:center;margin-bottom:12px}
+.gover .gs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:12px}.gover .gs button{white-space:nowrap}.gover #gGo{position:relative}
 .gover .gs button{background:#fff;color:var(--muted);min-height:38px;padding:0 14px;font-size:14px;border:1.5px solid var(--line)}
 .gover .gs button[aria-pressed=true]{background:var(--y);color:var(--hi);border-color:var(--yb)}
 .miss{margin-top:10px;font-size:14px;color:var(--muted)}.miss .hz{font-size:20px;color:var(--ink);margin-right:4px}
@@ -317,6 +317,9 @@ $("pnew").addEventListener("click",newPair);
 
 // ── 바나나 받기
 let G=null, gBest=ld(sk("hjCardBest"),0), gScope="today";
+// v601: 바닥까지 떨어지는 시간(초) [처음, 가장 빠를 때, 한 글자마다 줄어드는 시간] — 예전은 2.7초에서 0.9초까지였음. 아이별로 기억
+const GSPD={slow:["🐢 천천히",9,6,.1],mid:["🐥 보통",6,3.5,.1],fast:["🐇 빠르게",4,1.8,.1]};
+const gSpd=()=>{const v=ld("hjCardSpd","slow");return GSPD[v]?v:"slow"};
 $("gbest").textContent=gBest;
 function gPool(){const k=CARDS.map((x,i)=>i).filter((i)=>known.has(CARDS[i].c));
   if(gScope==="all")return CARDS.map((x,i)=>i);
@@ -327,8 +330,9 @@ function gMenu(msg){
   const sc=[["today","오늘 + 외운 글자"],["known","외운 글자만"],["all",`${lvName()} ${CARDS.length}자 모두`]];
   $("gov").hidden=false;$("ans").innerHTML="";
   $("gov").innerHTML=`<div>${msg||`<b>🍌 바나나 받기</b><p>떨어지는 바나나의 한자를 보고<br>알맞은 훈음을 골라 원숭이에게 주세요.<br>바닥에 떨어지거나 틀리면 ♥가 하나 줄어요.</p>`}
-   <div class="gs">${sc.map(([k,t])=>`<button data-s="${k}" aria-pressed="${gScope===k}">${t}</button>`).join("")}</div><button id="gGo">${msg?"다시 하기":"시작"}</button></div>`;
+   <div class="gs">${sc.map(([k,t])=>`<button data-s="${k}" aria-pressed="${gScope===k}">${t}</button>`).join("")}</div><div class="gs" aria-label="빠르기">${Object.entries(GSPD).map(([k,v])=>`<button data-v="${k}" aria-pressed="${gSpd()===k}">${v[0]}</button>`).join("")}</div><button id="gGo">${msg?"다시 하기":"시작"}</button></div>`;
   $("gov").querySelectorAll("[data-s]").forEach((b)=>b.addEventListener("click",()=>{gScope=b.dataset.s;gMenu(msg)}));
+  $("gov").querySelectorAll("[data-v]").forEach((b)=>b.addEventListener("click",()=>{sv("hjCardSpd",b.dataset.v);gMenu(msg)}));
   $("gGo").addEventListener("click",()=>gStart());
 }
 function gStart(list){
@@ -339,7 +343,7 @@ function gStart(list){
 function gNext(){
   const pool=G.pool;let id;do{id=pool[Math.floor(Math.random()*pool.length)]}while(pool.length>1&&id===G.cur);
   G.cur=id;G.y=0;G.busy=false;G.n++;
-  G.speed=Math.min(0.34,0.11+G.n*0.008); // 칸/프레임 비율
+  const sp=GSPD[gSpd()];G.dur=Math.max(sp[2],sp[1]-(G.n-1)*sp[3])*1000; // 바닥까지 걸리는 시간(ms)
   const x=CARDS[id],others=CARDS.filter((y)=>y.c!==x.c).sort(()=>Math.random()-.5).slice(0,3);
   const ch=[x,...others].sort(()=>Math.random()-.5);
   $("fld").querySelector(".fall")?.remove();
@@ -350,7 +354,7 @@ function gNext(){
 }
 function gTick(t){
   if(!G||G.busy)return;if(G.last==null)G.last=t;const dt=Math.min(50,t-G.last);G.last=t;
-  const H=$("fld").clientHeight-150;G.y+=G.speed*dt*H/1000*3.2;G.el.style.transform=`translateY(${G.y}px)`;
+  const H=$("fld").clientHeight-150;G.y+=dt*H/G.dur;G.el.style.transform=`translateY(${G.y}px)`;
   if(G.y>=H){gHit(false,null);return}
   G.raf=requestAnimationFrame(gTick);
 }

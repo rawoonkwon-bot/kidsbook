@@ -636,7 +636,7 @@ export async function libList(o, from = 0, n = 60) { // o: { lang, best, shelf, 
     else if (o.grade) q = q.overlaps("grade", o.grade.startsWith("초") ? [o.grade, "초등"] : [o.grade]);
     const ars = Array.isArray(o.ar) ? o.ar : o.ar != null ? [o.ar] : []; /* v579: AR 여러 칸 (8 = 8 이상) */
     if (ars.length) q = q.or(ars.flatMap((a) => (a >= 8 ? ["and(ser_lo.is.null,ar.gte.8)", "ser_hi.gte.8"] : [`and(ser_lo.is.null,ar.gte.${a},ar.lt.${a + 1})`, `and(ser_lo.lt.${a + 1},ser_hi.gte.${a})`])).join(",")); /* 시리즈는 범위가 겹치면 */
-    if (o.q) q = q.ilike("title", "%" + o.q.replace(/[%_,()]/g, " ").trim() + "%");
+    if (o.q) for (const w of o.q.replace(/[%_,()"\\*]/g, " ").trim().split(/\s+/).filter(Boolean).slice(0, 6)) q = q.or(`title.ilike."%${w}%",author.ilike."%${w}%"`); /* v600: 제목·작가 (낱말마다 둘 중 하나에) */
     if (o.ser) q = q.order("ser_no", { nullsFirst: false }).order("title");
     else if (o.sort === "year") q = q.order("aw_year", { ascending: false, nullsFirst: false }).order("houses", { ascending: false });
     else if (o.sort === "new") q = q.order("pub_date", { ascending: false, nullsFirst: false });
