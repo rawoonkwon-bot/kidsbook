@@ -20,6 +20,7 @@ function callsOf(docs) {
   }
   return list.slice(0, 8);
 }
+const homeOf = (u) => { u = tx(u, 200); if (u && !/^https?:\/\//i.test(u)) u = `http://${u}`; try { return u && /\./.test(new URL(u).hostname) ? u : ""; } catch { return ""; } }; // v616: 도서관 누리집 주소
 const to13 = (n) => { if (n.length !== 10) return n; const b = `978${n.slice(0, 9)}`; return b + ((10 - [...b].reduce((t, c, i) => t + c * (i % 2 ? 3 : 1), 0) % 10) % 10); };
 
 export default async function handler(req, res) {
@@ -49,7 +50,7 @@ export default async function handler(req, res) {
       for (let page = 1; page <= 5; page++) {
         const r = await get("libSrch", { region, pageNo: page, pageSize: 500 });
         const libs = (r.libs || []).map((x) => x.lib || x).filter((x) => x?.libCode);
-        for (const x of libs) out.push({ code: String(x.libCode), name: String(x.libName || "").slice(0, 60), addr: String(x.address || "").slice(0, 120) });
+        for (const x of libs) out.push({ code: String(x.libCode), name: String(x.libName || "").slice(0, 60), addr: String(x.address || "").slice(0, 120), ...(homeOf(x.homepage) ? { url: homeOf(x.homepage) } : {}) });
         if (libs.length < 500) break;
       }
       if (out.length) res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800"); // 빈 답은 기억 안 함
