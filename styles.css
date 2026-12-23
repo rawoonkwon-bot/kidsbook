@@ -3108,7 +3108,7 @@ img.cv-broken { background: var(--soft, #EDE6D6); }
 .nb-say li .nh { margin-top: 10px; }
 /* v250: 읽은 횟수 동그라미 = 책장 색 */
 .sib-n.ko { background: #2F6B3E; }
-.sib-n.en { background: #3E7F77; }
+.sib-n.en { background: #A9DDD8; color: #0F4A45; } /* v617: 영어책 = 바나나 도서관 영어책 민트 (한글책 초록과 구분) */
 .sib-n.fo { background: #B8892E; }
 .bi-wendy { background: #FAEEDA; border-color: #E8C98F; color: #854F0B; }
 /* v252: 기록 화면 AR 줄 — 연필 그림이 "예: 2.6" 글자와 겹쳐서 빼고, 웬디북을 AR 찾기 옆에 */
@@ -6667,3 +6667,11 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .ld-row { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 48px; border: 0; background: none; padding: 7px 0; font: inherit; color: inherit; text-align: left; cursor: pointer; } .ld-list li + li .ld-row { border-top: 1px solid #F3EEE3; } .ld-all b { font-size: 14.5px; } .ld-all small { font-size: 12.5px; color: #9A907E; margin-left: -4px; }
 .ld-ck { flex: none; width: 23px; height: 23px; border-radius: 7px; border: 1.8px solid #CFC6B2; background: #fff; display: grid; place-items: center; } .ld-ck.on { background: #2F5D3A; border-color: #2F5D3A; } .ld-ck.on::after { content: ""; width: 6px; height: 11px; border: solid #fff; border-width: 0 2.4px 2.4px 0; transform: translateY(-1px) rotate(45deg); }
 .ld-bar { position: sticky; bottom: 0; display: flex; gap: 8px; padding: 14px 0 calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--paper, #F3EEE5) 22%); } .ld-bar .dark { flex: 1; } .ld-bar .dark:disabled { opacity: .45; }
+/* v617: 그날 읽는 중 ◐ (다 읽은 날은 숫자) */
+.dm { flex: none; display: inline-block; width: 11px; height: 11px; line-height: 0; }
+.dm svg { display: block; width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.dm path { fill: currentColor; stroke: none; }
+.dm-ko { color: #2F6B3E; } .dm-en { color: #45AFA6; } .dm-fo { color: #B8892E; } /* 숫자 색과 같게 */
+/* v617: 몇 번째 숫자 더 작게 */
+.di-t .sib-n.di-n { min-width: 11px; height: 11px; padding: 0 2px; font-size: 7.5px; line-height: 11px; }
+@supports (text-box: trim-both cap alphabetic) { .di-t .sib-n.di-n { height: auto; padding: 2.8px 2px; line-height: 1; } }

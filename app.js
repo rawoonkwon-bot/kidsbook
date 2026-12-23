@@ -3758,7 +3758,7 @@ function dayLv(r) {
 const nkMemo = new Map();
 const nthKey = (t) => { t = String(t || ""); let k = nkMemo.get(t); if (k === undefined) { k = jamKey(t.replace(/\(\s*(\d+\s*권?|상|중|하)\s*\)/g, " $1 ")).replace(/:/g, ""); if (nkMemo.size > 20000) nkMemo.clear(); nkMemo.set(t, k); } return k; };
 function nthIndex(list) {
-  const imps = new Map(), by = new Map(), out = new Map();
+  const imps = new Map(), by = new Map(), out = new Map(); out.mid = new Set(); // mid: 옮긴 긴 책에서 아직 이어지는 날(마지막 날이 아닌 줄)
   const add = (m, k, r) => { const g = m.get(k); if (g) g.push(r); else m.set(k, [r]); };
   for (const r of list) if (isImp(r)) add(imps, `${isFo(r)}|${nthKey(r.title)}`, r);
   const count = (rs) => {
@@ -3770,7 +3770,7 @@ function nthIndex(list) {
       [...rd].sort((x, y) => (x[1].a < y[1].a ? -1 : x[1].a > y[1].a ? 1 : x[0] - y[0])).forEach(([n, x], i) => ev.push({ r, id: n, n: ns[i], a: x.a, imp: isImp(r) || old.has(n) }));
     }
     ev.sort((x, y) => (x.a < y.a ? -1 : x.a > y.a ? 1 : x.n - y.n));
-    const join = impJoined(ev.filter((e) => e.imp)); let c = 0; const last = new Map(); // 회차 기록이 중간에 빠졌어도 적힌 회차만큼 건너뛰어 세요
+    const ie = ev.filter((e) => e.imp), join = impJoined(ie); ie.forEach((e, i) => { if (join.has(ie[i + 1])) out.mid.add(`${e.r.id}|${e.id}`); }); let c = 0; const last = new Map(); // 회차 기록이 중간에 빠졌어도 적힌 회차만큼 건너뛰어 세요
     for (const e of ev) { if (!join.has(e)) c += Math.max(1, e.n - (last.get(e.r) || 0)); last.set(e.r, e.n); out.set(`${e.r.id}|${e.id}`, c); }
   };
   for (const r of list) if (!isImp(r)) add(by, `${isFo(r)}|${r.isbn || r.id}`, r);
@@ -3779,7 +3779,11 @@ function nthIndex(list) {
   return out;
 }
 // 제목 뒤 숫자 동그라미 (책장과 같은 모양)
-const dayNth = (r, ss, ix) => { const n = Math.max(1, ...ss.map((x) => ix.get(`${r.id}|${x.round || 1}`) || x.round || 1)); return `<i class="sib-n di-n ${rdKind(r)}" title="${n}번째 ${isFo(r) ? "듣기" : "읽기"}">${n}</i>`; };
+// v617: 숫자 = 그날 다 읽었다(몇 번째) · 아직이면 숫자 대신 반달 ◐ (초록 점은 위클리, 노란 B는 교과도서라 다른 모양으로)
+const dayEnd = (r, ss, ix) => ss.some((x) => { const n = x.round || 1; return (r.finishes || []).some((f) => (f.round || 1) === n) && !ix.mid.has(`${r.id}|${n}`) && !(r.sessions || []).some((y) => (y.round || 1) === n && y.day > x.day); });
+const dayNth = (r, ss, ix) => {
+  if (!dayEnd(r, ss, ix)) { const w = isFo(r) ? "듣는 중" : "읽는 중"; return `<i class="dm dm-${rdKind(r)}" role="img" title="${w}" aria-label="${w}"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z"/></svg></i>`; }
+  const n = Math.max(1, ...ss.map((x) => ix.get(`${r.id}|${x.round || 1}`) || x.round || 1)), w = `${n}번째 다 ${isFo(r) ? "들었어요" : "읽었어요"}`; return `<i class="sib-n di-n ${rdKind(r)}" title="${w}">${n}</i>`; };
 function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기" 창 (기록이 없어도 시간 줄을 보여 줌)
   let html = "";
   for (const c of CATS) {
