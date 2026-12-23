@@ -7538,7 +7538,7 @@ const seeNote = (v) => {
   return (!(followsLoaded && followers.size) ? "서로 이웃으로 추가한 회원이 볼 수 있어요." : n ? `♥ 서로 이웃 ${n}명이 볼 수 있어요.` : "아직 서로 이웃이 없어요. 서로 이웃이 생기면 그때부터 볼 수 있어요.") + adm;
 };
 const seeLoad = (paint) => { paint(); if (followsLoaded && followers.size) return; Promise.all([followsLoaded ? null : sync.myFollows(), sync.myFollowers()]).then(([nb, fl]) => { if (nb) { follows = new Map(nb.map((m) => [m.user_id, m])); followsLoaded = true; } followers = new Set(fl); paint(); }).catch(() => {}); };
-const blogCountText = (st) => { const sh = st.list.filter(isShort).length; return st.me ? `글 ${st.list.length - sh}${sh ? ` · 바나나그램 ${sh}` : ""} · 공개 ${st.list.filter((b) => b.is_public).length}` : `글 ${Math.max(st.total || 0, st.list.length)} · 공개 ${st.list.filter((b) => b.is_public).length}`; };
+const blogCountText = (st) => { const sh = st.list.filter(isShort).length; return st.me ? `글 ${st.list.length - sh}${sh ? ` · 바나나그램 ${sh}` : ""} · 공개 ${st.list.filter((b) => b.is_public).length}` : sh && sh >= Math.max(st.total || 0, st.list.length) ? `바나나그램 ${sh}` : `글 ${Math.max(st.total || 0, st.list.length) - sh}${sh ? ` · 바나나그램 ${sh}` : ""} · 공개 ${st.list.filter((b) => b.is_public).length}`; };
 async function loadBlog(uid) {
   const me = uid === sync.myId(), known = momCache.get(uid);
   if (me) ensureJinCats().catch(() => {});
@@ -7814,11 +7814,11 @@ const isBgCat = (c) => !c.kid && c.name === "바나나그램"; // 바나나그�
 const bgSqH = (b) => `<button type="button" class="bg-sq" data-act="post" data-id="${b.id}" aria-label="${esc(b.title)}">${b.photos?.length ? `<img data-sp="${esc(b.photos[0])}" alt="">${b.photos.length > 1 ? MULTI_SVG : ""}` : `<span class="bg-tx">${esc(plainText(b.body).slice(0, 40))}</span>`}</button>`;
 const bgOn = (st) => !!st?.cat && isBgCat(st.cats.find((c) => c.id === st.cat) || {}); // v467: 바나나그램 더 보기 화면 — 늘 사진(바둑판) · 돌아가기 단추
 const MULTI_SVG = `<svg class="bg-multi" viewBox="0 0 16 16" aria-hidden="true"><rect x="4.5" y="1.5" width="10" height="10" rx="2" fill="none" stroke="#fff" stroke-width="1.6"/><rect x="1.5" y="4.5" width="10" height="10" rx="2" fill="#fff" fill-opacity=".9"/></svg>`;
-function bgSecHtml(st) {
+function bgSecHtml(st, more = true) {
   const list = st.list.filter(isShort);
   if (!list.length && !st.me) return "";
   const cat = st.cats.find((c) => !c.kid && c.name === "바나나그램");
-  return `<section class="bg-box bg-blog"><div class="pop-head sn-head"><h3 class="sec-title">바나나그램</h3>${st.me ? `<button type="button" class="sn-plus" data-act="short" aria-label="바나나그램 쓰기" title="바나나그램 쓰기">${ico("camera")}</button>` : ""}<span class="grow"></span>${cat && list.length ? `<button type="button" class="link-btn hn-more" data-act="cat" data-c="${esc(cat.id)}">더 보기 ›</button>` : ""}</div>
+  return `<section class="bg-box bg-blog"><div class="pop-head sn-head"><h3 class="sec-title">바나나그램</h3>${st.me ? `<button type="button" class="sn-plus" data-act="short" aria-label="바나나그램 쓰기" title="바나나그램 쓰기">${ico("camera")}</button>` : ""}<span class="grow"></span>${more && cat && list.length ? `<button type="button" class="link-btn hn-more" data-act="cat" data-c="${esc(cat.id)}">더 보기 ›</button>` : ""}</div>
     ${list.length ? `<div class="bg-row">${list.slice(0, 15).map(bgSqH).join("")}</div>`
       : `<p class="muted sn-empty">사진 한 장과 짧은 글로 첫 바나나그램을 남겨 보세요</p>`}</section>`;
 }
@@ -7936,15 +7936,17 @@ function paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n) {
   else if (t === "sh") { pane = kl.length ? kids + nbShelfPane(st, kl, kidSel) : locked; setTimeout(() => fillNh(root, st.uid), 0); }
   else { // v547: 블로그 탭은 짧게 — 인기글 한 줄 + 최근 글 5개 + 「자세히 보기」 (누르면 우리 블로그와 같은 화면)
     const all = st.list.filter((b) => !isShort(b)), rec = all.slice(0, 5);
-    pane = `<div class="pop-head bl-sum-h"><h3 class="sec-title">블로그 <small class="muted">${all.length}</small></h3>${st.list.length ? `<button type="button" class="bl-full-pill" data-act="full">${ico("notebook")}블로그 자세히 보기 ›</button>` : ""}</div>
+    const sh = st.list.length - all.length; // v603: 바나나그램만 올린 집이 「공개한 글이 없어요」로 보이던 것 — 바나나그램 사진 줄을 같이 보여 줘요
+    pane = `<div class="pop-head bl-sum-h"><h3 class="sec-title">블로그${all.length || !sh ? ` <small class="muted">${all.length}</small>` : ""}</h3>${st.list.length ? `<button type="button" class="bl-full-pill" data-act="full">${ico("notebook")}블로그 자세히 보기 ›</button>` : ""}</div>
+    ${sh ? bgSecHtml(st, false) : ""}
     ${pop.length ? `<section><h3 class="sec-title">인기글</h3><div class="pop-row">${pop.map((b) => `<button type="button" class="pop-card" data-act="post" data-id="${b.id}">
         <span class="pop-im">${blogThumb(b, "pop-img")}</span><b>${esc(b.title)}</b><small>조회 ${b.views}</small></button>`).join("")}</div></section>` : ""}
-    <section><h3 class="sec-title">최근 글</h3>
+    ${all.length || !sh ? `<section><h3 class="sec-title">최근 글</h3>
       ${!rec.length ? `<p class="muted bl-msg">아직 공개한 글이 없어요.</p>`
       : `<ul class="bl-list">${rec.map((b) => `<li><button type="button" class="bl-row" data-act="post" data-id="${b.id}">${blogThumb(b, "bl-th")}<span class="grow"><b>${esc(b.title)}</b><em class="bl-pv">${esc(plainText(b.body || "").replace(/\s+/g, " ").slice(0, 140))}</em>
           <small>${catOf(st, b) !== NOCAT ? `${esc(st.cats.find((c) => c.id === b.cat)?.name || "")} · ` : ""}${ago(b.created_at)} · 조회 ${b.views || 0}${blCnt(b)}</small></span></button></li>`).join("")}</ul>`}
       ${st.list.length ? `<button type="button" class="bl-full-btn" data-act="full">📖 ${esc(st.nick)}님 블로그 자세히 보기 <small>글 ${all.length}개${st.list.some(isShort) ? " · 바나나그램" : ""}</small> ›</button>` : ""}
-    </section>`;
+    </section>` : ""}`;
   }
   root.innerHTML = `<div class="bl-one">
     <div class="bl-head">${avatar(st.nick, st.face, "av big")}<div class="grow"><h2>${esc(st.nick)}님의 집</h2><p>${blogCountText(st)}</p></div>
