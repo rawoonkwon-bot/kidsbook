@@ -12564,7 +12564,7 @@ function blCard(b) {
 async function blLoad(more) {
   const pick = bl.menu === "pick";
   const tg = bl.menu === "tag", sv = !!bl.ser;
-  $("blPick").hidden = !pick; $("blBooks").hidden = pick; $("blLang").hidden = pick || tg || bl.zone !== "lib"; $("blQw").hidden = pick || bl.zone !== "lib"; $("blTop").dataset.l = $("blLang").hidden ? "" : bl.lang;
+  $("blPick").hidden = !pick; $("blBooks").hidden = pick; $("blLang").hidden = bl.zone !== "lib"; $("blPick").dataset.l = bl.lang; /* 추천 목록도 한글책·영어책으로 나눔 (v598) */ $("blQw").hidden = pick || bl.zone !== "lib"; $("blTop").dataset.l = $("blLang").hidden ? "" : bl.lang;
   $("blTagBar").hidden = !tg && !sv; $("blTagBack").textContent = sv ? "‹ 목록" : "‹ 추천 목록"; if (sv) { $("blTagT").textContent = bl.ser; $("blTagS").textContent = bl.serLine ? "같은 단계 책이에요" : "시리즈를 권 순서로 보여 드려요"; } else if (tg) { $("blTagT").textContent = BL_TAG[bl.tag][0]; $("blTagS").textContent = BL_TAG[bl.tag][1]; }
   if (pick) { blPickPaint(); return; }
   const soon = { new: "신간 목록은 곧 채울게요." }[bl.menu];
@@ -12583,7 +12583,7 @@ async function blLoad(more) {
   if (tok !== bl.tok) return;
   $("blMore").disabled = false;
   if (!r) { if (!more) $("blGrid").innerHTML = `<li class="bl-soon muted">불러오지 못했어요. 인터넷 연결을 확인해 주세요.</li>`; return; }
-  if (!more && r.count === 0 && bl.lang === "ko" && bl.grade && bl.shelf && !bl.q && !sv && (bl.menu === "all" || bl.menu === "best")) { bl.shelf = bl.sub = ""; blTabs(); blLoad(); return; } /* 학년과 분야가 겹치는 책이 없으면 그 학년 전체로 */
+  if (!more && r.count === 0 && bl.lang === "ko" && bl.grade && bl.shelf && !bl.q && !sv && (bl.menu === "all" || bl.menu === "best" || bl.menu === "tag")) { bl.shelf = bl.sub = ""; blTabs(); blLoad(); return; } /* 학년과 분야가 겹치는 책이 없으면 그 학년 전체로 */
   bl.rows = bl.rows.concat(r.rows);
   if (!more) { $("blCnt").textContent = r.count != null ? (bl.shelf === BL_SER && !sv && !pz && !tg && !bl.q ? `시리즈 ${blNum(r.count)}개` : `${blNum(r.count)}권`) : ""; bl.total = r.count; }
   $("blGrid").innerHTML = bl.rows.map(blCard).join("") || `<li class="bl-soon muted">맞는 책이 없어요.</li>`;
@@ -12626,7 +12626,7 @@ function blView(v) {
   bl.zone = v;
   $("blTitle").textContent = BL_VIEW[v][0]; $("blSubt").textContent = BL_VIEW[v][1]; $("blSubt").hidden = !BL_VIEW[v][1];
   $("blHub").hidden = v !== "hub"; $("blLib").hidden = v !== "lib"; $("blPrint").hidden = v !== "print"; $("blBack").hidden = v === "hub";
-  $("blLang").hidden = v !== "lib" || bl.menu === "pick" || bl.menu === "tag"; $("blQw").hidden = v !== "lib" || bl.menu === "pick"; $("listsPage").dataset.zone = v;
+  $("blLang").hidden = v !== "lib"; $("blQw").hidden = v !== "lib" || bl.menu === "pick"; $("listsPage").dataset.zone = v;
   $("blPrintDot").hidden = ![...$("blPrint").querySelectorAll(".lp-dot")].some((d) => !d.hidden);
   if (v === "lib") blGo(); else $("listsPage").scrollTop = 0;
   if (v === "hub" && !blBigDone) {
@@ -12638,7 +12638,7 @@ function blView(v) {
 $("blBig").addEventListener("click", () => blView("lib"));
 $("blSmall").addEventListener("click", () => blView("print"));
 $("blBack").addEventListener("click", () => blView("hub"));
-$("blLang").addEventListener("click", (e) => { const b = e.target.closest("[data-l]"); if (!b || b.dataset.l === bl.lang) return; bl.lang = b.dataset.l; bl.ser = ""; bl.shelf = bl.sub = bl.grade = bl.award = ""; bl.medal = false; bl.ar = []; blGo(); });
+$("blLang").addEventListener("click", (e) => { const b = e.target.closest("[data-l]"); if (!b || b.dataset.l === bl.lang) return; bl.lang = b.dataset.l; if (bl.menu === "tag") bl.menu = "pick"; bl.ser = ""; bl.shelf = bl.sub = bl.grade = bl.award = ""; bl.medal = false; bl.ar = []; blGo(); });
 $("blMenu").addEventListener("click", (e) => {
   const b = e.target.closest("[data-m]"); if (!b) return;
   if (bl.menu === "tag") { bl.shelf = bl.sub = bl.grade = ""; }
