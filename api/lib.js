@@ -2,6 +2,7 @@
 // 인증키 LIB_API_KEY는 Vercel 환경변수에만 둬요 (앱에는 안 보임). 같은 질문은 CDN에 기억해 여러 집이 같이 써요.
 //   ?a=libs&region=11            → 그 시·도 공공도서관 목록 { libs:[{code,name,addr}] }   (하루 기억)
 //   ?a=has&lib=111001&isbn=978…   → 그 도서관에 있는지 · 지금 빌릴 수 있는지 { has, loan } (1시간 기억)
+//   ?a=call&lib=111001&isbn=978…  → 그 도서관 청구기호 { list:[{room,sep,cls,book,vol}] } (7일 기억)
 //   ?a=info&isbn=978…             → 분류번호(KDC) { kdc, kdcName }                         (30일 기억)
 const OK_HOST = /(^|\.)bananabookcode\.com$|(^|\.)vercel\.app$|^localhost$/;
 const BASE = "https://data4library.kr/api";
@@ -48,6 +49,22 @@ export default async function handler(req, res) {
       const x = r.result || {};
       res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=21600");
       return res.status(200).json({ has: x.hasBook === "Y", loan: x.loanAvailable === "Y" });
+    }
+    if (a === "call") { // 청구기호 — 정보나루는 완성된 글자가 아니라 조각(별치·분류·도서기호·권)으로 줘요
+      const lib = String(req.query.lib || "").replace(/\D/g, "").slice(0, 12);
+      if (!lib) return res.status(400).json({ error: "lib" });
+      const r = await get("itemSrch", { type: "ALL", libCode: lib, isbn13: isbn, pageNo: 1, pageSize: 10 });
+      const arr = (x) => Array.isArray(x) ? x : x ? [x] : [], tx = (x, n = 30) => typeof x === "string" || typeof x === "number" ? String(x).trim().slice(0, n) : "";
+      const list = [], seen = new Set();
+      for (const d0 of arr(r.docs)) {
+        const d = d0?.doc || d0 || {};
+        for (const c0 of arr(d.callNumbers)) for (const c of arr(c0?.callNumber || c0)) {
+          const o = { room: tx(c.shelf_loc_name, 40), sep: tx(c.separate_shelf_name) || tx(c.separate_shelf_code), cls: tx(d.class_no, 20), book: tx(c.book_code), vol: tx(d.vol, 20) };
+          const k = JSON.stringify(o); if ((o.book || o.room) && !seen.has(k)) { seen.add(k); list.push(o); } // 복본은 한 번만
+        }
+      }
+      res.setHeader("Cache-Control", list.length ? "public, s-maxage=604800, stale-while-revalidate=2592000" : "public, s-maxage=3600");
+      return res.status(200).json({ list: list.slice(0, 8) });
     }
     if (a === "info") {
       const r = await get("srchDtlList", { isbn13: isbn, loaninfoYN: "N" });
