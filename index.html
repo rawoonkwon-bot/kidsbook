@@ -665,6 +665,7 @@
           <div class="bl-bar"><span class="lbx-cnt" id="blCnt"></span><div class="lbx-view" id="blView" role="group" aria-label="보기 방식"><button type="button" data-v="list" aria-pressed="true" aria-label="목록으로 보기">☰<span> 목록</span></button><button type="button" data-v="grid" aria-pressed="false" aria-label="표지로 보기">▦<span> 표지</span></button></div><div class="bl-sort" id="blSort" role="group" aria-label="순서"><button type="button" data-s="year" aria-pressed="false" hidden>수상 연도</button><button type="button" data-s="pop" aria-pressed="true">많이 읽은</button><button type="button" data-s="new" aria-pressed="false">최신순</button><button type="button" data-s="abc" aria-pressed="false">가나다순</button></div></div>
           <ul class="bl-grid" id="blGrid"></ul>
           <button type="button" class="btn ghost bl-more" id="blMore" hidden>더 보기</button>
+          <p class="tmdb-note" id="blNote" hidden></p>
         </div>
       </div>
       </div>
@@ -706,36 +707,6 @@
       <div id="tbList"></div>
       <nav class="sp-pg" id="tbPg" aria-label="쪽 넘기기"></nav>
       <p class="tmdb-note" id="tbSrc"></p>
-    </div>
-  </dialog>
-
-  <!-- 미국 학교 추천 -->
-  <dialog id="usPage" class="page">
-    <div class="page-in">
-      <div class="page-top"><button type="button" class="x-btn" id="usClose" aria-label="닫기">✕</button></div>
-      <h2 class="page-title us-title"><svg class="us-star" viewBox="0 0 20 20" width="28" height="28" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#2F3D7A"/><path d="M10 4.3l1.75 3.6 3.95.55-2.87 2.75.7 3.9L10 13.25 6.47 15.1l.7-3.9L4.3 8.45l3.95-.55z" fill="#fff"/></svg> 미국 학교 추천</h2>
-      
-      <div class="tb-tabs us-tabs" id="usTabs" role="tablist" aria-label="학년"></div>
-      <input type="search" class="rec-q" id="usQ" placeholder="제목·지은이로 찾기" aria-label="제목·지은이로 찾기" autocomplete="off" />
-      <div class="tb-tools"><span id="usCount"></span></div>
-      <ul class="shelf tb-shelf" id="usList"></ul>
-      <nav class="sp-pg" id="usPg" aria-label="쪽 넘기기"></nav>
-      <p class="tmdb-note">출처: ALA(ALSC) Notable Children's Books 2024~2026 (Middle·Older Readers) · 텍사스 도서관협회 Texas Bluebonnet Award 2024-25~2026-27 · 플로리다 Sunshine State Young Readers Award 2024-25~2026-27. Newbery Medal 1922~2026 · Honor 2017~2026. 표지는 판이 다를 수 있어요.</p>
-    </div>
-  </dialog>
-
-  <!-- 서울대 추천도서 -->
-  <dialog id="snuPage" class="page">
-    <div class="page-in">
-      <div class="page-top"><button type="button" class="x-btn" id="snuClose" aria-label="닫기">✕</button></div>
-      <h2 class="page-title us-title"><svg class="snu-mk" viewBox="0 0 30 20" width="36" height="24" aria-hidden="true"><rect width="30" height="20" rx="5" fill="#1F3A6E"/><text x="15" y="14.2" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff" font-family="sans-serif" letter-spacing=".3">SNU</text></svg> 서울대 추천도서</h2>
-      
-      <div class="tb-tabs snu-tabs" id="snuTabs" role="tablist" aria-label="분야"></div>
-      <input type="search" class="rec-q" id="snuQ" placeholder="제목·지은이로 찾기" aria-label="제목·지은이로 찾기" autocomplete="off" />
-      <div class="tb-tools"><span id="snuCount"></span></div>
-      <ul class="shelf tb-shelf" id="snuList"></ul>
-      <nav class="sp-pg" id="snuPg" aria-label="쪽 넘기기"></nav>
-      <p class="tmdb-note">출처: 서울대학교 입학본부 아로리 「신입생의 서재」 2012~2026. 표지는 책 검색으로 찾은 것이라 판이 다를 수 있어요.</p>
     </div>
   </dialog>
 
