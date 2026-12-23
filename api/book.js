@@ -149,14 +149,29 @@ const pdate = (s) => { const t = String(s || "").replace(/[^0-9-]/g, ""); let m;
   if ((m = t.match(/^(\d{4})$/))) return `${m[1]}-01-01`; return ""; };
 async function getJ(u, h) { const r = await fetch(u, { headers: h || {}, signal: AbortSignal.timeout(8000) }); if (r.status === 429) throw new Error("429"); if (!r.ok) throw new Error(`http ${r.status}`); return r.json(); }
 function scoreHit(nq, our, t, au) { const nt = mnorm(t); let sc = nt === nq ? 3 : (nq.length >= 4 && (nt.startsWith(nq) || nq.startsWith(nt)) ? 1 : 0); if (!sc) return 0; if (auHit(our, au)) sc += 2; if (/세트|set|box|전\s?\d+권/i.test(t)) sc -= 1; return sc; }
+// v613: 「몬스터 과학 1: 공주의 뇌를 흔들어라」처럼 시리즈 이름이 붙은 판 — 우리 제목(6글자 이상)이 그대로 들어 있고 지은이가 같을 때만
+function koScore(q, our, t, au) { const nq = mnorm(q), a = scoreHit(nq, our, t, au); if (a >= 5) return a;
+  const nt = mnorm(t); if (/세트|전\s?\d+권/.test(t) || !auHit(String(our || "").replace(/[A-Z]$/, ""), au)) return a;
+  const no = (x) => (String(x).match(/\d+/g) || []).join(); // 권 번호가 서로 다르면 다른 책
+  const [h, ...l] = String(q).split(":"), sub = mnorm(l.join(":")), hd = mnorm(h);
+  if (nq.length >= 6 && nt.includes(nq)) return 5;
+  if (sub.length >= 6 && nt.includes(sub)) return 5;
+  if (!no(q) && !no(t) && hd.length >= 4 && nt === hd) return 5;
+  return a; }
 // 한글책: 카카오(ISBN·출간일) → 국립중앙도서관(KDC·부가기호: 첫 자리 독자대상, 셋째 자리 내용분류)
 async function metaKo(b, kk, nk) {
   let isbn = /^\d{13}$/.test(b.isbn || "") ? b.isbn : "", pub = "", cover = "", at = "", aa = "", sc = isbn ? 9 : 0;
+  const ask = (q, t) => getJ(`https://dapi.kakao.com/v3/search/book?target=${t}&size=20&query=${encodeURIComponent(q.slice(0, 80))}`, { Authorization: `KakaoAK ${kk}` }).then((j) => j.documents || []);
+  const use = (d) => { pub = pdate(String(d.datetime || "").slice(0, 10)); cover = https(d.thumbnail || ""); at = d.title; aa = (d.authors || []).join(", "); };
+  if (isbn && kk) { // v613: 번호를 아는 책도 표지를 받아 와요 (전에는 분류만 받아서 표지가 비었음)
+    const L = (await ask(isbn, "isbn")).filter((x) => String(x.isbn || "").includes(isbn)), d = L.find((x) => x.thumbnail) || L[0]; if (d) use(d);
+  }
   if (!isbn && kk) {
     const q = mtitle(b.title); const nq = mnorm(q); if (nq.length < 2) return { k: b.k, state: "none" };
-    const j = await getJ(`https://dapi.kakao.com/v3/search/book?target=title&size=10&query=${encodeURIComponent(q.slice(0, 80))}`, { Authorization: `KakaoAK ${kk}` });
-    for (const d of j.documents || []) { const s2 = scoreHit(nq, b.author, d.title, (d.authors || []).join(",")); const i13 = String(d.isbn || "").split(" ").find((x) => x.length === 13);
-      if (s2 > sc && i13) { sc = s2; isbn = i13; pub = pdate(String(d.datetime || "").slice(0, 10)); cover = https(d.thumbnail || ""); at = d.title; aa = (d.authors || []).join(", "); } }
+    const [h, ...l] = q.split(":"), qs = [...new Set([q, l.join(":").trim(), h.trim()])].filter((x) => mnorm(x).length >= 2);
+    for (const q1 of qs) { if (sc >= 5) break;
+      for (const d of await ask(q1, "title")) { const s2 = koScore(q, b.author, d.title, (d.authors || []).join(",")); const i13 = String(d.isbn || "").split(" ").find((x) => x.length === 13);
+        if (s2 > sc && i13) { sc = s2; isbn = i13; use(d); } } }
     if (!isbn) return { k: b.k, state: "none" };
   }
   let cat = "";
