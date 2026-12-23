@@ -601,6 +601,50 @@ export async function bookEst(kind, keys) { // kind "ko" → "초중" 같은 글
     return v;
   } catch { return null; }
 }
+// v579: 바나나 도서관 — lib_book (회원 책 전체 + 교보 BEST, 읽은 집 수는 숫자만) · 칸별 권수
+export async function libCounts(lang, best) {
+  try { const c = await client(), { data, error } = await withTimeout(c.rpc("lib_counts", { p_lang: lang, p_best: !!best }), 8000); return error ? null : data; } catch { return null; }
+}
+export async function libCountsTag(tag) {
+  try { const c = await client(), { data, error } = await withTimeout(c.rpc("lib_counts_tag", { p_tag: tag }), 8000); return error ? null : data; } catch { return null; }
+}
+export async function libList(o, from = 0, n = 60) { // o: { lang, best, shelf, sub, grade, ar, q, sort }
+  try {
+    const c = await client();
+    let q = c.from("lib_book").select("k,title,author,isbn,series,cover,pub_date,shelf,sub,grade,ar,best,src,warn,aw,awd,aw_year,tag,ser,ser_n,ser_no,ser_top,ser_kind,ser_lo,ser_hi", from ? {} : { count: "exact" }).eq("lang", o.lang);
+    if (o.ser) q = q.eq("ser", o.ser).eq("ser_dup", false); /* 시리즈 하나 펼쳐 보기 */
+    else if (!o.tag && !o.prize && !o.q) q = q.eq("ser_top", true); /* 목록에서는 시리즈를 한 칸으로 */
+    else if (o.q) q = q.or("ser_top.eq.true,ser.not.is.null"); /* 뺀 책은 찾기에도 안 나오게 */
+    if (o.serOnly) q = o.serKind ? q.eq("ser_kind", o.serKind) : q.not("ser", "is", null);
+    if (o.best) q = q.eq("best", true);
+    if (o.tag) q = q.contains("tag", [o.tag]);
+    if (o.prize) {
+      q = q.not("aw", "is", null);
+      if (o.award && o.medal) q = q.contains("awd", JSON.stringify([{ a: o.award, r: "M" }]));
+      else if (o.award) q = q.contains("aw", [o.award]);
+      else {
+        if (o.awards) q = q.overlaps("aw", o.awards);
+        if (o.medal) q = q.eq("aw_m", true);
+      }
+    }
+    if (o.shelf === "기타") q = q.is("shelf", null); else if (o.shelf) q = q.eq("shelf", o.shelf);
+    if (o.sub) q = q.eq("sub", o.sub);
+    if (o.grade && o.best && o.lang === "ko") q = q.eq("bg", o.grade); /* BEST는 학년마다 100권 묶음 */
+    else if (o.grade) q = q.overlaps("grade", o.grade.startsWith("초") ? [o.grade, "초등"] : [o.grade]);
+    const ars = Array.isArray(o.ar) ? o.ar : o.ar != null ? [o.ar] : []; /* v579: AR 여러 칸 (8 = 8 이상) */
+    if (ars.length) q = q.or(ars.flatMap((a) => (a >= 8 ? ["and(ser_lo.is.null,ar.gte.8)", "ser_hi.gte.8"] : [`and(ser_lo.is.null,ar.gte.${a},ar.lt.${a + 1})`, `and(ser_lo.lt.${a + 1},ser_hi.gte.${a})`])).join(",")); /* 시리즈는 범위가 겹치면 */
+    if (o.q) q = q.ilike("title", "%" + o.q.replace(/[%_,()]/g, " ").trim() + "%");
+    if (o.ser) q = q.order("ser_no", { nullsFirst: false }).order("title");
+    else if (o.sort === "year") q = q.order("aw_year", { ascending: false, nullsFirst: false }).order("houses", { ascending: false });
+    else if (o.sort === "new") q = q.order("pub_date", { ascending: false, nullsFirst: false });
+    else if (o.sort === "abc") q = o.serOnly ? q.order("ser_sort") : q.order("title");
+    else if (o.serOnly) q = q.order("ser_hs", { ascending: false, nullsFirst: false }).order("ser_sort"); /* 시리즈는 많이 읽은 순 */
+    else if (o.best) q = q.order("br");
+    else q = q.order("houses", { ascending: false }).order("pub_date", { ascending: false, nullsFirst: false });
+    const { data, error, count } = await withTimeout(q.order("k").range(from, from + n - 1), 9000);
+    return error ? null : { rows: data || [], count: count ?? null };
+  } catch { return null; }
+}
 // v521: 영어 시리즈(ORT 단계 등) 같은 책들의 AR 범위 — en_series_ar (매일 새로 맞춤)
 const esMem = new Map();
 // v576: 책 분류(도서관 분류를 쉬운 말로 묶은 장르) — [[isbn, 제목열쇠], …] 순서대로 장르(없으면 null)

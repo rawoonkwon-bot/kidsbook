@@ -10775,7 +10775,7 @@ let admMenuDays = 7;
 const MENU_GROUPS = [
   ["아래 메뉴", [["m_home", "홈"], ["m_port", "포트폴리오"], ["m_blog", "블로그"], ["m_board", "게시판"], ["m_stats", "소식"]]],
   ["자주 쓰는 버튼", [["m_scan", "책 스캔"], ["m_short", "바나나그램 쓰기"], ["m_snmore", "바나나그램 더 보기"], ["m_wblog", "블로그 새 글"], ["m_wpost", "게시판 새 글"], ["m_book", "책 페이지 열기"], ["m_mom", "이웃 집 구경"], ["m_bell", "알림 종"], ["m_bn", "바나나 서랍"]]],
-  ["바나나책방 서랍", [["open", "서랍 열기"], ["nsl", "논술학원 선정도서"], ["tb", "교과서 수록도서"], ["snu", "서울대 추천도서"], ["ct", "고전 시간여행"], ["us", "미국 학교 추천"], ["os", "원서 주제별 목록"], ["ws", "연산 학습지 뽑기"]]],
+  ["바나나 도서관", [["open", "도서관 열기"], ["nsl", "논술학원 선정도서"], ["tb", "교과서 수록도서"], ["snu", "서울대 추천도서"], ["ct", "고전 시간여행"], ["us", "미국 학교 추천"], ["os", "원서 주제별 목록"], ["ws", "연산 학습지 뽑기"]]],
   ["바나나 사랑방", [["sar_news", "신문 읽어주는 엄마"], ["sar_gb", "글방쪽지"]]],
 ];
 const MENU_KO = Object.fromEntries(MENU_GROUPS.flatMap(([, xs]) => xs));
@@ -12364,7 +12364,7 @@ const sarClick = async (e) => {
 $("sarWrap").addEventListener("click", sarClick);
 $("sarTeam").addEventListener("click", sarClick); // v456
 // v349: 서랍 빨간 점 — 서랍 안 목록(단추 id) 모음이 마지막으로 열어 본 때와 다르면 켜고, 열면 그 사람에게는 꺼져요
-const LISTS_KEY = "kbc:listsSeen";
+const LISTS_KEY = "kbc:libSeen";
 // v368: 줄에 data-ver가 있으면 그 판까지 셈 → 판이 바뀌면 서랍 빨간 점이 다시 켜짐
 const listsSig = () => [...$("listsPage").querySelectorAll(".lp-row[id]")].map((b) => b.id + (b.dataset.ver ? "@" + b.dataset.ver : "")).sort().join(",");
 const listsDot = () => { let seen = ""; try { seen = localStorage.getItem(LISTS_KEY) || ""; } catch {} $("listsDot").hidden = seen === listsSig(); };
@@ -12375,7 +12375,7 @@ const lpSeen = () => { try { return JSON.parse(localStorage.getItem(LP_SEEN) || 
 const lpDots = () => { const s = lpSeen(); $("listsPage").querySelectorAll(".lp-row[data-ver]").forEach((b) => { const d = b.querySelector(".lp-dot"); if (d) d.hidden = s[b.id] === b.dataset.ver; }); };
 lpDots();
 $("listsPage").addEventListener("click", (e) => { const b = e.target.closest(".lp-row[data-ver]"); if (!b) return; const s = lpSeen(); s[b.id] = b.dataset.ver; try { localStorage.setItem(LP_SEEN, JSON.stringify(s)); } catch {} lpDots(); }, true);
-$("listsOpen").addEventListener("click", () => { $("listsPage").showModal(); $("listsPage").scrollTop = 0; sync.pickLogAdd("open"); try { localStorage.setItem(LISTS_KEY, listsSig()); } catch {} listsDot(); });
+$("listsOpen").addEventListener("click", () => { $("listsPage").showModal(); $("listsPage").scrollTop = 0; blView("hub"); sync.pickLogAdd("open"); try { localStorage.setItem(LISTS_KEY, listsSig()); } catch {} listsDot(); });
 // ---------- v379: 논술학원 선정도서 (서랍 → 학원 탭 · 학년 칩 · 월/호별 목록, 작은 표지) ----------
 // 데이터는 nsl.js (열 때 한 번 불러옴). 맨 앞 탭은 2곳 이상 학원이 고른 책
 let NSL = null, NSL_COVER = {}, nslAc = "공통", nslG = {}, nslY = {};
@@ -12475,6 +12475,168 @@ async function nslFetch() {
   if (a.error || b.error || !a.data?.length) throw new Error("nsl");
   return [...a.data, ...(b.data || [])];
 }
+// ---------- v579: 바나나 도서관 (lib_book: 회원 책 전체 + 교보 BEST · 읽은 집 수만) ----------
+const BL_SHELF = { ko: ["그림책", "동화·명작·고전", "과학·수학·컴퓨터", "사회·역사·철학", "문화·예술·인물", "사전·도감", "학습만화", "청소년·중고등", "기타"],
+  en: ["그림책", "그림책 같은 리더스", "리더스", "챕터북", "소설", "지식책", "사전·만화", "학습서", "기타"] };
+const BL_SUB = { "청소년·중고등": ["소설", "시·에세이", "인문·철학", "사회·시사", "역사", "과학·수학", "진로·자기계발", "예술"],
+  "학습만화": ["한국사", "세계사", "과학", "수학", "동식물·환경", "고전·명작", "교양·경제", "신화·종교"] };
+const BL_AWARD = { en: ["뉴베리", "칼데콧", "가이젤", "카네기", "케이트 그리너웨이"], ko: ["황금도깨비상", "비룡소문학상", "문학동네어린이문학상", "창비 좋은 어린이책", "마해송문학상", "푸른문학상", "눈높이아동문학상", "소천아동문학상", "세종아동문학상", "한국어린이도서상", "보림 창작그림책", "창비청소년문학상", "문학동네청소년문학상", "사계절문학상", "블루픽션상", "뉴베리", "칼데콧", "볼로냐", "케이트 그리너웨이", "카네기", "마이클 프린츠"] };
+const BL_AZ = { kr: ["황금도깨비상", "비룡소문학상", "문학동네어린이문학상", "창비 좋은 어린이책", "마해송문학상", "푸른문학상", "눈높이아동문학상", "소천아동문학상", "세종아동문학상", "한국어린이도서상", "보림 창작그림책", "창비청소년문학상", "문학동네청소년문학상", "사계절문학상", "블루픽션상"], wd: ["뉴베리", "칼데콧", "볼로냐", "케이트 그리너웨이", "카네기", "마이클 프린츠"] }; /* 한글책 수상작: 우리나라 상 / 외국 상 */
+const blAw = (x) => `${x.r === "M" ? "🏅 " : ""}${x.a}${x.r === "H" ? " 아너" : ""}${x.y ? ` ${x.y}` : x.n ? ` ${x.n}회` : ""}`;
+const blAwd = (l) => (bl.menu !== "prize" ? l.slice(0, 1) : bl.award ? l.filter((x) => x.a === bl.award).concat(l.filter((x) => x.a !== bl.award)) : bl.lang === "ko" ? l.filter((x) => BL_AZ[bl.az].includes(x.a)).concat(l.filter((x) => !BL_AZ[bl.az].includes(x.a))) : l).slice(0, 2);
+const blT = (t) => String(t || "").replace(/^\s*\[J[K]?[\d+-]*\]\s*/i, "");
+/* v579: 사람이 고른 목록 꼬리표 */
+const BL_TAG = { "사서추천": ["📖 사서추천도서", "국립어린이청소년도서관 사서가 고른 책 · 2014~2026년"] };
+const BL_GRADE = ["유아", "초1~2", "초3~4", "초5~6", "중등", "고등"];
+const bl = { view: (() => { try { return localStorage.getItem("kbc_bl_view") || "list"; } catch { return "list"; } })(), award: "", az: "kr", medal: false, tag: "", ser: "", serN: 0, zone: "hub", lang: "ko", menu: "best", shelf: "", sub: "", grade: "", ar: [], q: "", sort: "pop", rows: [], done: false, tok: 0, counts: {} };
+const blNum = (n) => (n == null ? "" : Number(n).toLocaleString("ko-KR"));
+const BL_SER = "*시리즈";
+function blSidePaint() {
+  const c = bl.counts[bl.lang + bl.menu] || {}, sh = c.shelf || {}, L = bl.lang;
+  const btn = (k, v, lab, n, on) => `<button type="button" data-${k}="${esc(v)}" aria-pressed="${on}">${esc(lab)}${n ? ` <small>${blNum(n)}</small>` : ""}</button>`;
+  if (bl.menu === "prize") {
+    const aw = c.award || {}, am = c.award_m || {}, ko = L === "ko", list = (ko ? BL_AZ[bl.az] : BL_AWARD[L]).filter((x) => aw[x]);
+    if (!list.length) { $("blSide").innerHTML = `<p class="muted bl-pick-sub">${L === "ko" ? "한글책 수상작 목록은 모으는 중이에요." : "수상작 목록을 불러오는 중이에요."}</p>`; return; }
+    $("blSide").innerHTML = (ko ? `<div class="bl-grp"><b>나라</b>${btn("az", "kr", "우리나라 상", 0, bl.az === "kr")}${btn("az", "wd", "외국 상", 0, bl.az === "wd")}</div>` : "") + `<div class="bl-grp"><b>상</b>${btn("aw", "", "전체", 0, !bl.award)}${list.map((x) => btn("aw", x, x, bl.medal ? am[x] : aw[x], bl.award === x)).join("")}</div>`
+      + (ko && bl.az === "kr" ? "" : `<div class="bl-grp"><b>보기</b>${btn("md", "", "아너 포함", 0, !bl.medal)}${btn("md", "1", "🏅 수상만", 0, bl.medal)}</div>`);
+    blSideOn();
+    return;
+  }
+  let h = `<div class="bl-grp"><b>${L === "ko" ? "분야" : "종류"}</b>${btn("sh", "", "전체", L === "ko" && bl.grade ? 0 : c.total, !bl.shelf)}`; /* 학년과 분야를 같이 고르면 숫자가 안 맞아서 숨김 */
+  if (c.ser) h += btn("sh", BL_SER, "시리즈", L === "ko" && bl.grade ? 0 : c.ser, bl.shelf === BL_SER);
+  for (const x of BL_SHELF[L]) if (sh[x]) h += btn("sh", x, x === "기타" ? "아직 분류 전" : x, L === "ko" && bl.grade ? 0 : sh[x], bl.shelf === x);
+  h += `</div>`;
+  if (bl.shelf === BL_SER && c.ser_line) h += `<div class="bl-grp bl-subs"><b>시리즈</b>${btn("sub", "", "모두", 0, !bl.sub)}${btn("sub", "story", "이야기", c.ser - c.ser_line, bl.sub === "story")}${btn("sub", "line", "단계별 · 파닉스", c.ser_line, bl.sub === "line")}</div>`;
+  if (bl.shelf && BL_SUB[bl.shelf] && L === "ko") h += `<div class="bl-grp bl-subs"><b>${esc(bl.shelf)}</b>${btn("sub", "", "모두", 0, !bl.sub)}${BL_SUB[bl.shelf].map((x) => btn("sub", x, x, 0, bl.sub === x)).join("")}</div>`;
+  if (L === "ko") { const g = c.grade || {}; const gh = `<div class="bl-grp"><b>학년</b>${btn("g", "", "전체", 0, !bl.grade)}${BL_GRADE.map((x) => btn("g", x, x === "고등" ? "고등·성인" : x, bl.shelf ? 0 : g[x] || 0, bl.grade === x)).join("")}</div>`; h = bl.menu === "best" ? gh + h : h + gh; /* BEST는 학년마다 100권이라 학년이 먼저 */ }
+  else { const a = bl.shelf === BL_SER ? (bl.sub ? {} : c.ar_ser || {}) : (bl.shelf && (c.ar_shelf || {})[bl.shelf]) || (bl.shelf ? {} : c.ar || {}); h += `<div class="bl-grp"><b>AR 북레벨 <small class="bl-grp-s">여러 개 골라도 돼요</small></b>${btn("ar", "", "전체", 0, !bl.ar.length)}${[0, 1, 2, 3, 4, 5, 6, 7, 8].map((x) => btn("ar", x, x === 8 ? "AR 8 이상" : `AR ${x}점대`, a[x], bl.ar.includes(x))).join("")}</div>`; }
+  $("blSide").innerHTML = h;
+  blSideOn();
+}
+function blSideOn() { /* 고른 단추가 보이게 옆으로 밀기 */
+  document.querySelectorAll("#blSide .bl-grp").forEach((g) => { const o = g.querySelector("[aria-pressed=true]"); if (o && g.scrollWidth > g.clientWidth) g.scrollLeft = o === g.querySelector("button") ? 0 : o.offsetLeft - g.offsetLeft - 60; });
+}
+function blCard(b) {
+  if (b.ser && b.ser_n > 1 && !bl.ser && !bl.q && (bl.menu === "best" || bl.menu === "all")) { /* 시리즈는 한 칸 */
+    const ar = b.ser_lo == null ? "" : Number(b.ser_lo) === 0 ? "AR 0점대" : `AR ${Number(b.ser_lo).toFixed(1)}${b.ser_hi > b.ser_lo ? `~${Number(b.ser_hi).toFixed(1)}` : ""}`;
+    const m = [b.ser_kind === "line" ? "단계별 읽기책" : b.author, b.ser_kind === "line" ? "" : bl.lang === "ko" ? (b.grade || []).filter((g) => g !== "성인").join("·") : b.shelf, ar].filter(Boolean).join(" · ");
+    return `<li data-k="${esc(b.k)}" data-ser="1"><div class="bl-stack">${b.cover ? `<img class="bl-cv" src="${esc(b.cover)}" alt="" loading="lazy">` : `<div class="bl-cv bl-nocv">${esc(b.ser)}</div>`}</div>`
+      + `<div class="bl-tx"><b class="bl-t">${esc(b.ser)}</b><small class="bl-m">${esc(m)}</small><small class="bl-aw bl-sr">시리즈 ${b.ser_n}권 ›</small>${b.warn ? `<small class="bl-w">⚠ ${esc(b.warn)}</small>` : ""}</div></li>`;
+  }
+  const lab = bl.lang === "ko" ? [b.sub || b.shelf, (b.grade || []).map((g) => (g === "성인" ? "" : g === "고등" ? "고등·성인" : g)).filter(Boolean).join("·")].filter(Boolean).join(" · ")
+    : [b.shelf, b.ar != null ? `AR ${Number(b.ar).toFixed(1)}` : ""].filter(Boolean).join(" · ");
+  return `<li data-k="${esc(b.k)}">${b.cover ? `<img class="bl-cv" src="${esc(b.cover)}" alt="" loading="lazy">` : `<div class="bl-cv bl-nocv">${esc(blT(b.title))}</div>`}`
+    + `<div class="bl-tx">${bl.menu !== "tag" && (b.tag || []).includes("사서추천") ? `<small class="bl-aw bl-tg">📖 사서추천</small>` : ""}${b.awd && b.awd.length ? `<small class="bl-aw">${esc(blAwd(b.awd).map(blAw).join(" · "))}</small>` : ""}<b class="bl-t">${esc(blT(b.title))}</b>${b.author ? `<small class="bl-a">${esc(b.author)}</small>` : ""}${lab ? `<small class="bl-l">${esc(lab)}</small>` : ""}<small class="bl-m">${esc([b.author, lab].filter(Boolean).join(" · "))}</small>`
+    + `${b.warn ? `<small class="bl-w">⚠ ${esc(b.warn)}</small>` : ""}</div></li>`;
+}
+async function blLoad(more) {
+  const pick = bl.menu === "pick";
+  const tg = bl.menu === "tag", sv = !!bl.ser;
+  $("blPick").hidden = !pick; $("blBooks").hidden = pick; $("blLang").hidden = pick || tg || bl.zone !== "lib"; $("blQw").hidden = pick || bl.zone !== "lib"; $("blTop").dataset.l = $("blLang").hidden ? "" : bl.lang;
+  $("blTagBar").hidden = !tg && !sv; $("blTagBack").textContent = sv ? "‹ 목록" : "‹ 추천 목록"; if (sv) { $("blTagT").textContent = bl.ser; $("blTagS").textContent = bl.serLine ? "같은 단계 책이에요" : "시리즈를 권 순서로 보여 드려요"; } else if (tg) { $("blTagT").textContent = BL_TAG[bl.tag][0]; $("blTagS").textContent = BL_TAG[bl.tag][1]; }
+  if (pick) { blPickPaint(); return; }
+  const soon = { new: "신간 목록은 곧 채울게요." }[bl.menu];
+  $("blSide").hidden = $("blSort").hidden = !!soon || sv; if (soon) $("blQw").hidden = true;
+  $("blSort").querySelector('[data-s="year"]').hidden = bl.menu !== "prize";
+  if (bl.menu !== "prize" && bl.sort === "year") bl.sort = "pop";
+  if (soon) { $("blGrid").innerHTML = `<li class="bl-soon muted">${soon}</li>`; $("blCnt").textContent = ""; $("blMore").hidden = true; return; }
+  const tok = ++bl.tok, from = more ? bl.rows.length : 0;
+  if (!more) { bl.rows = []; $("blGrid").innerHTML = `<li class="bl-soon muted">불러오는 중…</li>`; }
+  $("blMore").disabled = true;
+  const ck = bl.lang + bl.menu;
+  if (!bl.counts[ck]) (tg ? sync.libCountsTag(bl.tag) : sync.libCounts(bl.lang, bl.menu === "best")).then((c) => { if (c) { bl.counts[ck] = c; if (bl.lang + bl.menu === ck) blSidePaint(); } });
+  const pz = bl.menu === "prize";
+  const r = await sync.libList({ lang: bl.lang, best: bl.menu === "best" && !sv, tag: tg ? bl.tag : "", prize: pz, award: pz ? bl.award : "", awards: pz && bl.lang === "ko" && !bl.award ? BL_AZ[bl.az] : null, medal: pz && bl.medal, ser: bl.ser, serOnly: !pz && !tg && bl.shelf === BL_SER, serKind: bl.shelf === BL_SER ? bl.sub : "", shelf: pz || sv || bl.shelf === BL_SER ? "" : bl.shelf, sub: pz || sv || bl.shelf === BL_SER ? "" : bl.sub, grade: pz || sv ? "" : bl.grade, ar: pz || sv ? [] : bl.ar, q: bl.q, sort: bl.sort }, from, 60);
+
+  if (tok !== bl.tok) return;
+  $("blMore").disabled = false;
+  if (!r) { if (!more) $("blGrid").innerHTML = `<li class="bl-soon muted">불러오지 못했어요. 인터넷 연결을 확인해 주세요.</li>`; return; }
+  bl.rows = bl.rows.concat(r.rows);
+  if (!more) { $("blCnt").textContent = r.count != null ? (bl.shelf === BL_SER && !sv && !pz && !tg && !bl.q ? `시리즈 ${blNum(r.count)}개` : `${blNum(r.count)}권`) : ""; bl.total = r.count; }
+  $("blGrid").innerHTML = bl.rows.map(blCard).join("") || `<li class="bl-soon muted">맞는 책이 없어요.</li>`;
+  $("blMore").hidden = r.rows.length < 60;
+}
+function blTabs() {
+  $("blLang").querySelectorAll("[data-l]").forEach((b) => b.setAttribute("aria-selected", b.dataset.l === bl.lang));
+  $("blMenu").querySelectorAll("[data-m]").forEach((b) => b.setAttribute("aria-selected", b.dataset.m === (bl.menu === "tag" ? "pick" : bl.menu)));
+  $("blSort").querySelectorAll("[data-s]").forEach((b) => { b.setAttribute("aria-pressed", b.dataset.s === bl.sort); if (b.dataset.s === "pop") b.textContent = bl.menu === "best" && bl.shelf !== BL_SER ? "추천순" : "많이 읽은"; });
+  $("blView").querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === bl.view));
+  $("blGrid").classList.toggle("bl-list", bl.view === "list");
+  blSidePaint();
+}
+const blGo = () => { blTabs(); blLoad(); $("listsPage").scrollTop = 0; };
+const BL_VIEW = { hub: ["바나나 도서관", ""], lib: ["바나나 도서관", ""], print: ["바나나 학습지 · 프린트", "집에서 뽑아 쓰는 연산 · 한자 학습지와 QR"] };
+let blBigDone = false;
+
+/* v579: 추천 목록 = 책 묶음 카드 (표지 몇 개 + 권수) */
+const BL_PICK = { nslOpen: "nsl", tbOpen: "tb", snuOpen: "snu", ctCard: "ct", usOpen: "us" };
+const BL_PICK_CV = {"nsl": [["기억 전달자", "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F7235701%3Ftimestamp%3D20260910122255"], ["크리스마스 캐럴", "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F641937%3Ftimestamp%3D20220613041144"], ["달려", "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F590256%3Ftimestamp%3D20261114110701"], ["보물섬", "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F351183%3Ftimestamp%3D20240702113436"], ["지우개 따먹기 법칙", "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F5829472%3Ftimestamp%3D20260509122348"]], "tb": [["거인의 정원", "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F1203821%3Ftimestamp%3D20261017110712"], ["유진과 유진", "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F5511612%3Ftimestamp%3D20250722135725"], ["박씨전", "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F5321642%3Ftimestamp%3D20230204154959"], ["아빠를 구하라", "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F5077740%3Ftimestamp%3D20260515114155"], ["아홉 살 마음 사전", "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F533056%3Ftimestamp%3D20261009111252"]], "snu": [["멋진 신세계", "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F6768669%3Ftimestamp%3D20261128123341"], ["걸리버 여행기", "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F5056311%3Ftimestamp%3D20260313115958"], ["사피엔스", "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F521598%3Ftimestamp%3D20260113110825"], ["변신", "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F689490%3Ftimestamp%3D20261010110830"], ["공정하다는 착각", "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F5506904%3Ftimestamp%3D20251028141153"]], "us": [["Number the Stars", "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F6169224%3Ftimestamp%3D20260919120735"], ["When You Trap a Tiger", "https://covers.openlibrary.org/b/id/10722869-M.jpg"], ["Scary Stories for Young Foxes", "https://covers.openlibrary.org/b/id/15507627-M.jpg"]], "ct": [["크리스마스 캐럴", "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F641937%3Ftimestamp%3D20220613041144"], ["홍당무", "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F647042%3Ftimestamp%3D20230512152714"], ["왕자와 거지", "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F6445010%3Ftimestamp%3D20261017121522"], ["보물섬", "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F351183%3Ftimestamp%3D20240702113436"], ["리어 왕", "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F540893%3Ftimestamp%3D20261203111045"]]};
+const BL_PICK_N = {"nsl": 1136, "tb": 2122, "snu": 148, "ct": 243, "us": 435};
+function blPickPaint() {
+  document.querySelectorAll("#blPick .lp-row").forEach((r) => {
+    if (r.dataset.pk) return; r.dataset.pk = "1"; r.classList.add("bl-pk");
+    if (r.dataset.tag) {
+      r.insertAdjacentHTML("beforeend", `<span class="bl-pk-row"><span class="bl-pk-cvs"></span><b class="bl-pk-n"></b></span>`);
+      sync.libList({ lang: "ko", tag: r.dataset.tag, sort: "pop" }, 0, 60).then((x) => {
+        if (!x) { delete r.dataset.pk; r.querySelector(".bl-pk-row").remove(); return; }
+        r.querySelector(".bl-pk-n").textContent = `${blNum(x.count)}권`;
+        r.querySelector(".bl-pk-cvs").innerHTML = x.rows.filter((b) => b.cover).slice(0, 5).map((b) => `<img class="bl-pk-cv" src="${esc(b.cover)}" alt="" loading="lazy" title="${esc(b.title)}">`).join("");
+      });
+      return;
+    }
+    const g = BL_PICK[r.id], l = g ? BL_PICK_CV[g] || [] : [];
+    const cvs = g ? l.map(([t, c]) => `<img class="bl-pk-cv" src="${esc(c)}" alt="" loading="lazy" title="${esc(t)}">`).join("") : `<span class="bl-pk-web">🌐 해외 사이트 목록</span>`;
+    r.insertAdjacentHTML("beforeend", `<span class="bl-pk-row">${cvs}${g && BL_PICK_N[g] ? `<b class="bl-pk-n">${BL_PICK_N[g].toLocaleString("ko-KR")}권</b>` : ""}</span>`);
+  });
+}
+function blView(v) {
+  bl.zone = v;
+  $("blTitle").textContent = BL_VIEW[v][0]; $("blSubt").textContent = BL_VIEW[v][1]; $("blSubt").hidden = !BL_VIEW[v][1];
+  $("blHub").hidden = v !== "hub"; $("blLib").hidden = v !== "lib"; $("blPrint").hidden = v !== "print"; $("blBack").hidden = v === "hub";
+  $("blLang").hidden = v !== "lib" || bl.menu === "pick" || bl.menu === "tag"; $("blQw").hidden = v !== "lib" || bl.menu === "pick"; $("listsPage").dataset.zone = v;
+  $("blPrintDot").hidden = ![...$("blPrint").querySelectorAll(".lp-dot")].some((d) => !d.hidden);
+  if (v === "lib") blGo(); else $("listsPage").scrollTop = 0;
+  if (v === "hub" && !blBigDone) {
+    blBigDone = true;
+    sync.libList({ lang: "ko", best: true, sort: "pop" }, 0, 6).then((r) => { if (!r) { blBigDone = false; return; } $("blBigCvs").innerHTML = r.rows.filter((x) => x.cover).slice(0, 5).map((x) => `<img src="${esc(x.cover)}" alt="" loading="lazy">`).join(""); });
+    Promise.all([sync.libCounts("ko", false), sync.libCounts("en", false)]).then(([a, b]) => { if (a && b) $("blBigN").textContent = `${blNum((a.books || a.total) + (b.books || b.total))}권`; });
+  }
+}
+$("blBig").addEventListener("click", () => blView("lib"));
+$("blSmall").addEventListener("click", () => blView("print"));
+$("blBack").addEventListener("click", () => blView("hub"));
+$("blLang").addEventListener("click", (e) => { const b = e.target.closest("[data-l]"); if (!b || b.dataset.l === bl.lang) return; bl.lang = b.dataset.l; bl.ser = ""; bl.shelf = bl.sub = bl.grade = bl.award = ""; bl.medal = false; bl.ar = []; blGo(); });
+$("blMenu").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-m]"); if (!b) return;
+  if (bl.menu === "tag") { bl.shelf = bl.sub = bl.grade = ""; }
+  bl.ser = ""; bl.menu = b.dataset.m; if (bl.menu === "prize") bl.sort = "year"; blGo();
+});
+$("blPick").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tag]"); if (!b) return;
+  bl.lang = "ko"; bl.menu = "tag"; bl.tag = b.dataset.tag; bl.shelf = bl.sub = bl.grade = bl.q = ""; $("blQ").value = ""; bl.ar = []; bl.sort = "pop"; blGo();
+});
+$("blTagBack").addEventListener("click", () => { if (bl.ser) { bl.ser = ""; blGo(); return; } bl.menu = "pick"; bl.shelf = bl.sub = bl.grade = ""; blGo(); });
+$("blSide").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if ("sh" in b.dataset) { bl.shelf = b.dataset.sh; bl.sub = ""; }
+  else if ("sub" in b.dataset) bl.sub = b.dataset.sub;
+  else if ("g" in b.dataset) bl.grade = b.dataset.g;
+  else if ("ar" in b.dataset) { const x = b.dataset.ar === "" ? null : Number(b.dataset.ar); bl.ar = x == null ? [] : bl.ar.includes(x) ? bl.ar.filter((y) => y !== x) : bl.ar.concat(x).sort((p, q) => p - q); }
+  else if ("aw" in b.dataset) bl.award = b.dataset.aw;
+  else if ("az" in b.dataset) { bl.az = b.dataset.az; bl.award = ""; bl.medal = false; }
+  else if ("md" in b.dataset) bl.medal = !!b.dataset.md;
+  blGo();
+});
+$("blView").addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (!b) return; bl.view = b.dataset.v; try { localStorage.setItem("kbc_bl_view", bl.view); } catch {} blTabs(); });
+$("blSort").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (!b) return; bl.sort = b.dataset.s; blGo(); });
+{ let t; $("blQ").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { bl.q = $("blQ").value.trim(); bl.ser = ""; blGo(); }, 350); }); }
+$("blMore").addEventListener("click", () => blLoad(true));
+$("blGrid").addEventListener("click", (e) => {
+  const li = e.target.closest("li[data-k]"); if (!li) return;
+  const b = bl.rows.find((x) => x.k === li.dataset.k); if (!b) return;
+  if (li.dataset.ser) { bl.ser = b.ser; bl.serLine = b.ser_kind === "line"; blGo(); return; }
+  openBookPage(b.isbn || "", { title: b.title, author: b.author || "", cover: b.cover || "" });
+});
 $("nslOpen").addEventListener("click", async () => {
   $("nslPage").showModal(); $("nslPage").scrollTop = 0;
   let saved = "";
