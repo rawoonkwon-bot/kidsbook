@@ -6458,8 +6458,10 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 @media (max-width: 899px) { #cornerPage.tm-shut .cn-intro, #cornerPage.tm-in #cnTeam { display: none; } }
 /* v584: 모바일 팀방 — 단추 셋(대문글·글쓰기·공지 쓰기)을 한 줄에 */
 @media (max-width: 899px) { .tb-wd { display: none; } .tb-acts { gap: 6px; } .tb-acts .tb-gw, .tb-acts .tb-pw { padding: 9px 12px; font-size: 14px; white-space: nowrap; } .tb-acts .tb-note-w { padding: 6px 2px; font-size: 13px; white-space: nowrap; } .tb-hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
-/* v584: 팀방 먹색 옷 — 색은 먹색·모래색·갈색 하나로 (신문·글방쪽지는 그대로) */
-#cornerPage.tmx{ --t1:#2B2A27;--t2:#5F5B53;--t3:#77726A;--cd:#FCFAF6;--ln:#E6E0D5;--ln2:#C9C1B3;--b1:#2F2E2B;--b1t:#FBF8F1;--g1:#8A5A44;--g1t:#fff;--off:#E6E0D5;--row:#F5F0E6;--dt:#8A5A44;--mine:#F8F5EE;--tg:#2F2E2B;--tgt:#FBF8F1;--tn:#EAE3D6;--tnt:#5F5B53;--ti:transparent;--tit:#77726A }
+/* v609: 팀방 색 — 매일은 세이지 그린, 일주일에 한 번은 청회색(.wkly) · 이벤트 팀방은 말린 장미 #94696A가 기본색 (신문·글방쪽지는 그대로) */
+#cornerPage.tmx, #tbAttDlg, .tg-dlg { --mn: #5F7A69; --ac: #4E6A59; --rw: #EEF2EA; --sf: #E3EBE1; }
+#cornerPage.tmx.wkly, #tbAttDlg.wkly, .tg-dlg.wkly { --mn: #5F7383; --ac: #4C6172; --rw: #EBF0F1; --sf: #E1E8EB; }
+#cornerPage.tmx{ --t1:#2B2A27;--t2:#5F5B53;--t3:#77726A;--cd:#FCFAF6;--ln:#E6E0D5;--ln2:#C9C1B3;--b1:var(--mn);--b1t:#fff;--g1:var(--ac);--g1t:#fff;--off:#E6E0D5;--row:var(--rw);--dt:var(--ac);--mine:#F8F5EE;--tg:var(--mn);--tgt:#fff;--tn:var(--sf);--tnt:var(--ac);--ti:transparent;--tit:#77726A }
 #cornerPage.tmx .page-title{ font-size:22px;font-weight:700;letter-spacing:-.6px;color:var(--t1);margin:14px 0 14px }
 #cornerPage.tmx .x-btn{ box-shadow:none;border:1px solid var(--ln);background:var(--cd);color:var(--t1) }
 #cornerPage.tmx .link-btn{ color:var(--t2);font-weight:600 }
@@ -6487,20 +6489,20 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 #cornerPage.tmx .tb-box summary small{ color:var(--t3) }
 #cornerPage.tmx .tb-solo{ color:var(--t2) }
 #cornerPage.tmx .tb-cm{ filter:grayscale(1);opacity:.75 }
-#cornerPage.tmx, #tbAttDlg { --forest: #2F2E2B; --forest-d: #2B2A27; --ink: #2B2A27; --muted: #77726A; --card: #FCFAF6; --line: #E6E0D5; }
+#cornerPage.tmx, #tbAttDlg { --forest: var(--mn); --forest-d: var(--ac); --ink: #2B2A27; --muted: #77726A; --card: #FCFAF6; --line: #E6E0D5; }
 #cornerPage.tmx .page-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 #cornerPage.tmx .tmx-ic { flex: none; } #cornerPage.tmx .tmx-ic svg { display: block; }
 #cornerPage.tmx .tmx-nm { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.35; }
 #cornerPage.tmx .page-title.full .tmx-nm { white-space: normal; }
 #cornerPage.tmx #cnTeam { box-shadow: none; border: 1px solid var(--ln); background: var(--cd); border-radius: 14px; }
-#cornerPage.tmx .tm-st { background: #2F2E2B; border-radius: 6px; font-weight: 600; } #cornerPage.tmx .tm-st.full, #cornerPage.tmx .tm-st.end { background: #EAE3D6; color: #5F5B53; } #cornerPage.tmx .tm-st.go { background: #8A5A44; }
-#cornerPage.tmx .tm-kid.in { background: #F5F0E6; } #cornerPage.tmx .tm-lead { background: #8A5A44; } #cornerPage.tmx .tm-lead-n b { color: #8A5A44; }
+#cornerPage.tmx .tm-st { background: var(--mn); border-radius: 6px; font-weight: 600; } #cornerPage.tmx .tm-st.full, #cornerPage.tmx .tm-st.end { background: var(--sf); color: var(--ac); } #cornerPage.tmx .tm-st.go { background: var(--mn); }
+#cornerPage.tmx .tm-kid.in { background: var(--rw); } #cornerPage.tmx .tm-lead { background: var(--mn); } #cornerPage.tmx .tm-lead-n b { color: var(--ac); }
 #cornerPage.tmx .tb-miss { border: 1px solid #DDC8B8; background: #FBF4EC; }
-#cornerPage.tmx .tb-cd { background: #F1ECE2; } #cornerPage.tmx .tb-cd.today { background: #EBDDCB; } #cornerPage.tmx .tb-cd i, #cornerPage.tmx .tb-cd.me b { color: #8A5A44; } #cornerPage.tmx .tb-cd.sel { outline-color: #2F2E2B; } #cornerPage.tmx .tb-cd.ab { background: #F6E3DC; } #cornerPage.tmx .tb-cd.pick { background: #F3E6D8; outline-color: #8A5A44; }
+#cornerPage.tmx .tb-cd { background: #F1ECE2; } #cornerPage.tmx .tb-cd.today { background: var(--sf); } #cornerPage.tmx .tb-cd i, #cornerPage.tmx .tb-cd.me b { color: var(--ac); } #cornerPage.tmx .tb-cd.sel { outline-color: var(--mn); } #cornerPage.tmx .tb-cd.ab { background: #F6E3DC; } #cornerPage.tmx .tb-cd.pick { background: var(--rw); outline-color: var(--ac); }
 #cornerPage.tmx .tb-rest { background: #F5F0E6; border-color: #D6CBB8; } #cornerPage.tmx .tb-rest b { color: #2B2A27; } #cornerPage.tmx .tb-rest p { color: #5F5B53; }
-#cornerPage.tmx .tb-att td.ok, #tbAttDlg .tb-att td.ok, #cornerPage.tmx .tb-att tr.lead th .nk, #tbAttDlg .tb-att tr.lead th .nk { color: #2B2A27; } #cornerPage.tmx .tb-att th.td, #cornerPage.tmx .tb-att td.td, #tbAttDlg .tb-att th.td, #tbAttDlg .tb-att td.td { background: #F3E9DA; }
+#cornerPage.tmx .tb-att td.ok, #tbAttDlg .tb-att td.ok, #cornerPage.tmx .tb-att tr.lead th .nk, #tbAttDlg .tb-att tr.lead th .nk { color: #2B2A27; } #cornerPage.tmx .tb-att th.td, #cornerPage.tmx .tb-att td.td, #tbAttDlg .tb-att th.td, #tbAttDlg .tb-att td.td { background: var(--rw); }
 @media (hover: hover) { #cornerPage.tmx button.tb-l:hover, #cornerPage.tmx .tb-more:hover { background: #F1ECE2; } }
-#cornerPage.tmx .ad-row.lead .ad-nk { color: #8A5A44; }
+#cornerPage.tmx .ad-row.lead .ad-nk { color: var(--ac); }
 #cornerPage.tmx .cn-lnote { border: 1px solid var(--ln); background: var(--cd); margin: 0 0 14px; } #cornerPage.tmx .cn-lnote.st { padding: 9px 14px; font-size: 14px; font-weight: 600; color: var(--t2); background: var(--row); }
 /* 페이지 칸 사이 기본 14px에서 덜어 냄 · 시작 날짜는 마감 줄이 보이면 그 안에만 */
 #cornerPage.tmx .page-title { margin: 6px 0 0; } #cornerPage.tmx .cn-intro { margin: -9px 0 -2px; font-size: 13.5px; } #cornerPage.tmx .cn-lnote { margin: 0 0 -5px; } #cornerPage.tmx #cnTeam { margin: 0; } #cornerPage.tmx #cnTeamBoard { margin: 0; } #cornerPage.tmx .tb-empty { margin: 0; padding: 0 2px; font-size: 13.5px; }
@@ -6629,3 +6631,21 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .jt small{color:#999;font-size:10.5px}
 .jt .jt-w{text-align:left}.jt-w span{margin-right:12px}
 .jt-n{font-size:11.5px;color:#999;margin:0 0 12px}
+/* v609: 일주일에 한 번 팀방 (차분한 청회색) · 팀방 소개 · 팀장 안내 · 신청서 요일 */
+#cornerPage.tmx.wkly .tb-tag.in { background: var(--sf); color: var(--ac); }
+#cornerPage.tmx.wkly .tb-acts .tb-gw, #cornerPage.tmx.wkly .tb-acts .tb-pw { flex: 1 1 100%; padding: 12px; font-size: 15px; } #cornerPage.tmx.wkly .tb-hint { margin: 6px 0 12px; text-align: center; }
+.wk-st { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 7px; margin: 0 0 12px; }
+.wk-st button { border: 1px solid #CBD6DC; background: #F2F5F6; border-radius: 11px; padding: 8px 2px; font: inherit; color: #5E7280; text-align: center; cursor: pointer; min-width: 0; } .wk-st button > * { display: block; } .wk-st span, .wk-st small { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .wk-st b { font-size: 14.5px; color: #2F3E49; margin: 1px 0; }
+.wk-st .now { background: var(--mn); border-color: var(--mn); color: rgba(255,255,255,.88); } .wk-st .now b { color: #fff; } .wk-st .old { opacity: .75; }
+.wa { margin-top: 6px; } .wa-r { display: grid; grid-template-columns: minmax(0, 1fr) repeat(var(--n), minmax(0, 36px)) 46px; gap: 5px; align-items: center; padding: 5px 0; border-top: 1px solid var(--line); font-size: 13.5px; } .wa-r.h { border: 0; color: var(--muted); font-size: 12px; }
+.wa-r span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; } .wa-r em { font-style: normal; text-align: center; } .wa-r b { text-align: right; font-size: 12.5px; font-weight: 600; } .wa-r.lead span { color: var(--ac); } .wa-r.out { opacity: .5; }
+.wa-r i { font-style: normal; font-weight: 700; font-size: 12.5px; height: 26px; border-radius: 7px; display: grid; place-items: center; background: #F1ECE1; color: var(--muted); } .wa-r i.g { background: #DDEBD9; color: #2F6B3E; } .wa-r i.r { background: #F8DAD5; color: #B0503C; } .wa-r i.y { background: #FFF0B8; }
+.tm-how { margin: 10px 0 4px; padding: 12px 14px; border-radius: 12px; background: var(--rw, #F5F0E6); } .tm-how-t { margin: 0; font-weight: 700; font-size: 15px; color: var(--ink); } #cornerPage .tm-how-t { color: var(--ac, var(--ink)); }
+.tm-about { margin: 7px 0 0; font-size: 14px; line-height: 1.55; white-space: pre-line; color: var(--ink); overflow-wrap: anywhere; } .tm-how dl { margin: 9px 0 0; } .tm-how dl div { display: grid; grid-template-columns: 48px 1fr; gap: 8px; font-size: 13.5px; line-height: 1.5; padding: 2px 0; } .tm-how dt { color: var(--muted); } .tm-how dd { margin: 0; color: var(--ink); }
+.tb-note-w { display: inline-flex; gap: 14px; }
+.ca-wds { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; } .ca-wds button { border: 0; border-radius: 9px; padding: 8px 0; background: #ECE7DC; font: inherit; font-size: 13.5px; color: #444; cursor: pointer; } .ca-wds button.on { background: var(--forest); color: #F3EFE6; font-weight: 700; }
+.tg-dlg { --b1: var(--mn); --b1t: #fff; border: 0; padding: 0; border-radius: 22px; background: #FCFAF6; width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); overflow: auto; } .tg-dlg::backdrop { background: rgba(30, 28, 24, .45); }
+.tg-in { padding: 22px 20px 18px; text-align: center; word-break: keep-all; } .tg-in h3:focus { outline: none; } .tg-e { font-size: 32px; } .tg-in h3 { margin: 4px 0 2px; font-size: 19px; } .tg-s { margin: 0 0 10px; font-size: 13.5px; color: var(--muted); }
+.tg-in ol { list-style: none; margin: 0 0 14px; padding: 0; text-align: left; counter-reset: tg; } .tg-in li { counter-increment: tg; position: relative; padding: 11px 0 11px 38px; border-top: 1px solid #EEE7DA; } .tg-in li::before { content: counter(tg); position: absolute; left: 0; top: 11px; width: 25px; height: 25px; border-radius: 50%; background: var(--b1); color: var(--b1t); display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+.tg-in li b { font-size: 15px; } .tg-in li p { margin: 3px 0 0; font-size: 13.5px; line-height: 1.55; color: #5F5B53; } .tg-go { width: 100%; border: 0; border-radius: 12px; padding: 13px; font: inherit; font-size: 15px; font-weight: 700; background: var(--b1); color: var(--b1t); cursor: pointer; } .tg-in .tg-x { display: block; margin: 10px auto 0; } .tg-in > small { display: block; margin-top: 8px; color: var(--muted); font-size: 12px; }
+#caDaysBox .lb-like, #caGateBox .lb-like { margin: 0 0 7px; } #caWdBox { margin-top: 12px; } #caDaysBox .ca-mdesc { margin-top: 7px; }

@@ -1084,6 +1084,7 @@ export async function cornerAppAdd(o) { const c = await client(); const { error 
 export async function myCornerApps() { if (!user) return []; const c = await client(); const { data, error } = await c.from("corner_apps").select("id, name, start_day, mode, status, memo, corner, created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10); if (error) throw error; return data || []; }
 export async function cornerAppCancel(id) { const c = await client(); const { error } = await c.from("corner_apps").delete().eq("id", id); if (error) throw error; }
 export const adminCornerApps = () => rpc("admin_corner_apps");
+export async function adminCornerAppDays() { const c = await client(); const { data, error } = await c.from("corner_apps").select("id, days, wday, gate").order("created_at", { ascending: false }).limit(100); if (error) throw error; return new Map((data || []).map((x) => [x.id, x])); } // v609
 export const adminCornerAppDecide = (id, status, memo = "") => rpc("admin_corner_app_decide", { p_id: id, p_status: status, p_memo: memo });
 export const cornerBoard = (k) => rpc("corner_board", { p_corner: k });
 // v422: 팀방 — 모집 정보·참가자 · 참가 신청(선착순) · 참가 취소

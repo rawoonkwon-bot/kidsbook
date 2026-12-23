@@ -2042,12 +2042,16 @@
       <label id="caTailL">이름 뒤에 붙이는 말 (안 써도 돼요 · 12글자까지)<input id="caTail" maxlength="12" placeholder="예: 아침을 함께해요" /></label>
       <small class="ca-nm" id="caNmHint">딱 3글자로 지어 주세요 · 1년 안에 쓴 이름은 안 돼요</small>
       <label>한 줄 소개 (회원들에게 보여요)<input id="caIntro" maxlength="100" placeholder="예: 하루 한 장씩, 엄마들과 같이 읽어요" /></label>
-      <label>관리자에게 설명 (어떤 코너인지 · 다른 회원에겐 안 보여요)<textarea id="caExplain" rows="4" maxlength="1000" placeholder="누구와, 무엇을, 어떻게 하고 싶은지 적어 주세요"></textarea></label>
+      <label><span id="caExT">팀방 설명 (신청하는 분들이 보고 정해요)</span><textarea id="caExplain" rows="4" maxlength="1000" placeholder="누구와, 무엇을, 어떻게 하고 싶은지 적어 주세요"></textarea></label>
       <div class="cne-2"><label>시작 날짜<input id="caStart" type="date" /></label><label>끝 날짜 (최대 한 달)<input id="caEnd" type="date" /></label></div>
       <label id="caCapL">인원 (10~30명)<input id="caCap" type="number" inputmode="numeric" min="10" max="30" step="1" value="15" /></label>
       <div class="lb-like">진행 방식</div>
       <div class="ca-modes" id="caModes"><button type="button" data-m="link">신청 링크로</button><button type="button" data-m="checkin" class="on">날짜별 인증</button><button type="button" data-m="special">특별한 코너 (관리자와 상의)</button></div>
       <p class="ca-mdesc" id="caMDesc">기존 잠수네 팀방 방식이에요. 날짜마다 글을 올려 인증해요.</p>
+      <div id="caDaysBox"><div class="lb-like">대문글은 얼마나 자주?</div>
+      <div class="ca-modes" id="caDays"><button type="button" data-d="weekday" class="on">평일마다</button><button type="button" data-d="daily">매일</button><button type="button" data-d="weekly">일주일에 한 번</button></div>
+      <div id="caWdBox" hidden><div class="lb-like">무슨 요일에?</div><div class="ca-wds" id="caWds"></div></div>
+      <p class="ca-mdesc" id="caDDesc"></p></div>
       <div id="caGateBox"><div class="lb-like">대문글 쓰는 사람</div>
       <div class="ca-modes" id="caGates"><button type="button" data-g="rot" class="on">돌아가며 (들어온 순서)</button><button type="button" data-g="head">팀장 혼자</button></div>
       <p class="ca-mdesc" id="caGDesc">팀장부터 들어온 순서대로 하루씩 대문글을 열어요.</p></div>
