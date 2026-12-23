@@ -1188,6 +1188,14 @@ $("lexGoOpen").addEventListener("click", () => setTimeout(() => $("lexGo").close
 $("lexGoX").addEventListener("click", () => $("lexGo").close());
 $("bpLexFind").addEventListener("click", (e) => { e.preventDefault(); lexGoOpen(); });
 document.addEventListener("click", (e) => { const a = e.target.closest?.("a[data-lexfind]"); if (a) { e.preventDefault(); lexGoOpen(a.dataset.t || undefined); } }, true);
+// 컴퓨터에서 AR 찾기 · 웬디북 · 렉사일은 사이트마다 창 하나만 다시 써요 (누를 때마다 새 창이 쌓이던 것). 휴대폰은 그대로
+const ONE_WIN = { "www.arbookfind.com": "kbcAr", "www.wendybook.com": "kbcWendy", "hub.lexile.com": "kbcLex" };
+document.addEventListener("click", (e) => {
+  if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || a2Os() !== "pc" || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return; // 아이패드는 맥으로 보여요
+  const a = e.target.closest?.("a[href]"), n = a && ONE_WIN[a.hostname]; if (!n) return;
+  let w = null; try { w = window.open(a.href, n); } catch { /* 아래에서 원래대로 */ }
+  if (w) { e.preventDefault(); try { w.focus(); } catch { /* 창은 열림 */ } } // 못 열면 원래처럼 새 창
+});
 // 렉사일 저장 (책 페이지·스캔 책 정보 창 같이 씀). 저장되면 true
 // v500: 적은 렉사일을 바로 단계에 붙여요 — 이 책 바코드로(기기에 기억) + 제목·작가 성으로(book_lv 줄, 바코드 없는 잠수네 기록에도)
 function lexSpread(c, n) {
@@ -6442,7 +6450,7 @@ function openWrite(p = null) {
   if (p?.photos?.length) sync.photoUrls(p.photos).then((urls) => { const m = new Map(p.photos.map((pa, i) => [pa, urls[i]])); items.forEach((x) => { if (x.path) x.url = m.get(x.path) || ""; }); pRich.refresh(); });
   const bd = p?.board || board;
   [...$("peBoard").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.b === bd)));
-  $("peTitle").value = p?.title || "";
+  $("peTitle").value = p?.title || ""; $("peTitle").placeholder = "제목";
   $("peSave").textContent = p ? "고치기" : "올리기"; peSchPaint(); // v360: 예약 글이면 「예약 고치기」
   paintWPhotos();
   wFiles = (p?.topic?.files || []).map((f) => ({ ...f })); paintWFiles();
@@ -6462,7 +6470,9 @@ function openWrite(p = null) {
       if (gSch && !p) { const d0 = new Date(wTeam.day + "T00:00:00"), n5 = new Date(Date.now() + 36e5), t0 = wTeam.kind === "gate" && win.from > new Date() ? win.from : wTeam.kind !== "gate" && d0 > new Date() ? d0 : n5 < win.to ? n5 : new Date(Date.now() + 3e5);
         $("peSch").checked = win.from.getTime() > Date.now(); $("peSchAt").value = isoL(t0); }
       peSchPaint();
-      if (!p) { const nm = sync.cornerInfo(wTeam.k)?.name || "팀방", x = `${nm} ${wTeam.kind === "notice" ? "공지" : `${tmMd(wTeam.day)} ${wTeam.kind === "gate" ? "대문글" : "진행글"}`}`;
+      // 출석글(진행글)은 머리말을 안 채워요 — 채워 두니 다들 제목을 안 적어서. 팀방·날짜는 topic에 따로 있고 목록·글 위에 보여요
+      if (wTeam.kind === "prog") $("peTitle").placeholder = "오늘의 제목을 적어 주세요";
+      else if (!p) { const nm = sync.cornerInfo(wTeam.k)?.name || "팀방", x = `${nm} ${wTeam.kind === "notice" ? "공지" : `${tmMd(wTeam.day)} 대문글`}`;
         $("peTitle").value = /^\s*\[/.test(nm) ? `${x} · ` : `[${x}] `; } // v473: 이름에 이미 [ ]가 있으면 괄호를 또 씌우지 않음 // v455: 팀방 공지
     }
   }
