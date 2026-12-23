@@ -12491,6 +12491,36 @@ const BL_GRADE = ["유아", "초1~2", "초3~4", "초5~6", "중등", "고등"];
 const bl = { view: (() => { try { return localStorage.getItem("kbc_bl_view") || "list"; } catch { return "list"; } })(), award: "", az: "kr", medal: false, tag: "", ser: "", serN: 0, zone: "hub", lang: "ko", menu: "best", shelf: "", sub: "", grade: "", ar: [], q: "", sort: "pop", rows: [], done: false, tok: 0, counts: {} };
 const blNum = (n) => (n == null ? "" : Number(n).toLocaleString("ko-KR"));
 const BL_SER = "*시리즈";
+/* v597: 중등·고등 책은 「청소년·중고등」 칸에 모여 있어서, 그 학년을 고르면 분야 줄을 청소년 분야로 바꿈. 학년을 바꿔도 보던 분야를 따라감 */
+const BL_T = "청소년·중고등", BL_TEEN = ["중등", "고등"];
+const BL_TO = { "동화·명작·고전": "소설", "과학·수학·컴퓨터": "과학·수학", "사회·역사·철학": "역사", "문화·예술·인물": "예술" };
+const BL_FROM = { "소설": "동화·명작·고전", "과학·수학": "과학·수학·컴퓨터", "역사": "사회·역사·철학", "사회·시사": "사회·역사·철학", "인문·철학": "사회·역사·철학", "예술": "문화·예술·인물" };
+const blN = (m, k) => (m && m[k]) || 0;
+function blGc(c, g) { /* 고른 학년의 분야별 권수 (초 학년은 「초등」 책도 같이) */
+  if (!c.gs) return null;
+  const o = { ...(c.gs[g] || {}) };
+  if (bl.menu !== "best" && g.startsWith("초")) for (const [k, n] of Object.entries(c.gs["초등"] || {})) o[k] = (o[k] || 0) + n;
+  return o;
+}
+function blGn(c, g) { /* 고른 분야의 학년별 권수 */
+  if (!c.gs || bl.shelf === BL_SER) return 0;
+  if (BL_TEEN.includes(g)) { const t = bl.shelf === BL_T ? bl.sub : BL_TO[bl.shelf]; return t ? blN((c.gsub || {})[g], t) : bl.shelf === BL_T ? blN(c.gs[g], BL_T) : 0; }
+  const from = bl.shelf === BL_T ? BL_FROM[bl.sub] : bl.shelf;
+  return (from !== bl.shelf || !bl.sub) && from ? blN(blGc(c, g), from) : 0;
+}
+function blGrade(g) {
+  const was = bl.grade; bl.grade = g;
+  if (bl.lang !== "ko" || !bl.shelf || bl.shelf === BL_SER) return;
+  const c = bl.counts[bl.lang + bl.menu] || {};
+  if (BL_TEEN.includes(g)) {
+    if (bl.shelf !== BL_T) bl.sub = BL_TO[bl.shelf] || "";
+    bl.shelf = bl.sub ? BL_T : "";
+    if (bl.sub && c.gsub && !blN(c.gsub[g], bl.sub)) bl.shelf = bl.sub = "";
+  } else {
+    if (bl.shelf === BL_T && (g || BL_TEEN.includes(was))) { bl.shelf = BL_FROM[bl.sub] || ""; bl.sub = ""; }
+    if (g && bl.shelf && c.gs && !blN(blGc(c, g), bl.shelf)) bl.shelf = bl.sub = "";
+  }
+}
 function blSidePaint() {
   const c = bl.counts[bl.lang + bl.menu] || {}, sh = c.shelf || {}, L = bl.lang;
   const btn = (k, v, lab, n, on) => `<button type="button" data-${k}="${esc(v)}" aria-pressed="${on}">${esc(lab)}${n ? ` <small>${blNum(n)}</small>` : ""}</button>`;
@@ -12504,11 +12534,13 @@ function blSidePaint() {
   }
   let h = `<div class="bl-grp"><b>${L === "ko" ? "분야" : "종류"}</b>${btn("sh", "", "전체", L === "ko" && bl.grade ? 0 : c.total, !bl.shelf)}`; /* 학년과 분야를 같이 고르면 숫자가 안 맞아서 숨김 */
   if (c.ser) h += btn("sh", BL_SER, "시리즈", L === "ko" && bl.grade ? 0 : c.ser, bl.shelf === BL_SER);
-  for (const x of BL_SHELF[L]) if (sh[x]) h += btn("sh", x, x === "기타" ? "아직 분류 전" : x, L === "ko" && bl.grade ? 0 : sh[x], bl.shelf === x);
+  const teen = L === "ko" && BL_TEEN.includes(bl.grade), gc = L === "ko" && bl.grade ? blGc(c, bl.grade) : null; /* 중등·고등은 청소년 분야로 (v597) */
+  if (teen) for (const x of BL_SUB[BL_T]) { const n = blN((c.gsub || {})[bl.grade], x); if (!c.gsub || n || (bl.shelf === BL_T && bl.sub === x)) h += btn("ts", x, x, n, bl.shelf === BL_T && bl.sub === x); }
+  else for (const x of BL_SHELF[L]) if (sh[x] && (!gc || gc[x] || bl.shelf === x)) h += btn("sh", x, x === "기타" ? "아직 분류 전" : x, gc ? gc[x] : L === "ko" && bl.grade ? 0 : sh[x], bl.shelf === x);
   h += `</div>`;
   if (bl.shelf === BL_SER && c.ser_line) h += `<div class="bl-grp bl-subs"><b>시리즈</b>${btn("sub", "", "모두", 0, !bl.sub)}${btn("sub", "story", "이야기", c.ser - c.ser_line, bl.sub === "story")}${btn("sub", "line", "단계별 · 파닉스", c.ser_line, bl.sub === "line")}</div>`;
-  if (bl.shelf && BL_SUB[bl.shelf] && L === "ko") h += `<div class="bl-grp bl-subs"><b>${esc(bl.shelf)}</b>${btn("sub", "", "모두", 0, !bl.sub)}${BL_SUB[bl.shelf].map((x) => btn("sub", x, x, 0, bl.sub === x)).join("")}</div>`;
-  if (L === "ko") { const g = c.grade || {}; const gh = `<div class="bl-grp"><b>학년</b>${btn("g", "", "전체", 0, !bl.grade)}${BL_GRADE.map((x) => btn("g", x, x === "고등" ? "고등·성인" : x, bl.shelf ? 0 : g[x] || 0, bl.grade === x)).join("")}</div>`; h = bl.menu === "best" ? gh + h : h + gh; /* BEST는 학년마다 100권이라 학년이 먼저 */ }
+  if (bl.shelf && BL_SUB[bl.shelf] && L === "ko" && !teen) h += `<div class="bl-grp bl-subs"><b>${esc(bl.shelf)}</b>${btn("sub", "", "모두", 0, !bl.sub)}${BL_SUB[bl.shelf].map((x) => btn("sub", x, x, 0, bl.sub === x)).join("")}</div>`;
+  if (L === "ko") { const g = c.grade || {}; const gh = `<div class="bl-grp"><b>학년</b>${btn("g", "", "전체", 0, !bl.grade)}${BL_GRADE.map((x) => btn("g", x, x === "고등" ? "고등·성인" : x, bl.shelf ? blGn(c, x) : g[x] || 0, bl.grade === x)).join("")}</div>`; h = bl.menu === "best" ? gh + h : h + gh; /* BEST는 학년마다 100권이라 학년이 먼저 */ }
   else { const a = bl.shelf === BL_SER ? (bl.sub ? {} : c.ar_ser || {}) : (bl.shelf && (c.ar_shelf || {})[bl.shelf]) || (bl.shelf ? {} : c.ar || {}); h += `<div class="bl-grp"><b>AR 북레벨 <small class="bl-grp-s">여러 개 골라도 돼요</small></b>${btn("ar", "", "전체", 0, !bl.ar.length)}${[0, 1, 2, 3, 4, 5, 6, 7, 8].map((x) => btn("ar", x, x === 8 ? "AR 8 이상" : `AR ${x}점대`, a[x], bl.ar.includes(x))).join("")}</div>`; }
   $("blSide").innerHTML = h;
   blSideOn();
@@ -12551,6 +12583,7 @@ async function blLoad(more) {
   if (tok !== bl.tok) return;
   $("blMore").disabled = false;
   if (!r) { if (!more) $("blGrid").innerHTML = `<li class="bl-soon muted">불러오지 못했어요. 인터넷 연결을 확인해 주세요.</li>`; return; }
+  if (!more && r.count === 0 && bl.lang === "ko" && bl.grade && bl.shelf && !bl.q && !sv && (bl.menu === "all" || bl.menu === "best")) { bl.shelf = bl.sub = ""; blTabs(); blLoad(); return; } /* 학년과 분야가 겹치는 책이 없으면 그 학년 전체로 */
   bl.rows = bl.rows.concat(r.rows);
   if (!more) { $("blCnt").textContent = r.count != null ? (bl.shelf === BL_SER && !sv && !pz && !tg && !bl.q ? `시리즈 ${blNum(r.count)}개` : `${blNum(r.count)}권`) : ""; bl.total = r.count; }
   $("blGrid").innerHTML = bl.rows.map(blCard).join("") || `<li class="bl-soon muted">맞는 책이 없어요.</li>`;
@@ -12619,8 +12652,9 @@ $("blTagBack").addEventListener("click", () => { if (bl.ser) { bl.ser = ""; blGo
 $("blSide").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   if ("sh" in b.dataset) { bl.shelf = b.dataset.sh; bl.sub = ""; }
+  else if ("ts" in b.dataset) { bl.shelf = BL_T; bl.sub = b.dataset.ts; }
   else if ("sub" in b.dataset) bl.sub = b.dataset.sub;
-  else if ("g" in b.dataset) bl.grade = b.dataset.g;
+  else if ("g" in b.dataset) blGrade(b.dataset.g);
   else if ("ar" in b.dataset) { const x = b.dataset.ar === "" ? null : Number(b.dataset.ar); bl.ar = x == null ? [] : bl.ar.includes(x) ? bl.ar.filter((y) => y !== x) : bl.ar.concat(x).sort((p, q) => p - q); }
   else if ("aw" in b.dataset) bl.award = b.dataset.aw;
   else if ("az" in b.dataset) { bl.az = b.dataset.az; bl.award = ""; bl.medal = false; }
