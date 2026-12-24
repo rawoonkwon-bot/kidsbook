@@ -611,6 +611,16 @@ export async function libCounts(lang, best) {
 export async function libCountsTag(tag) {
   try { const c = await client(), { data, error } = await withTimeout(c.rpc("lib_counts_tag", { p_tag: tag }), 8000); return error ? null : data; } catch { return null; }
 }
+export async function libCover(k, au) { // v628: 제목 열쇠로 도서관 표지 하나 (지은이를 둘 다 알면 맞아야)
+  if (!k || k.length < 2) return "";
+  try {
+    const c = await client(), { data, error } = await withTimeout(c.from("lib_book").select("k,author,cover").eq("k", k).limit(1), 4000);
+    const b = !error && data?.[0], n = (x) => String(x || "").toLowerCase().replace(/[^0-9a-z가-힣]/g, "");
+    if (!b?.cover) return "";
+    const x = n(au), y = n(b.author);
+    return !x || !y || y.includes(x) || x.includes(y) ? b.cover : "";
+  } catch { return ""; }
+}
 export async function libList(o, from = 0, n = 60) { // o: { lang, best, shelf, sub, grade, ar, q, sort }
   try {
     const c = await client();

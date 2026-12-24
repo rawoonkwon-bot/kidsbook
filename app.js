@@ -638,6 +638,20 @@ function cvqPump() {
     }).catch(() => { /* 다음에 다시 */ }).finally(() => { cvqWait.delete(k); cvqBusy--; setTimeout(cvqPump, 120); });
   }
 }
+// v628: 책 정보 창 — 표지 없는 기록(엑셀로 옮긴 기록 등)은 도서관 표지, 없으면 카카오 표지를 대신 보여 줘요. 끝내 없으면 빈 네모를 숨겨요 (기록은 안 바꿈)
+async function sheetCoverFill(title, authors) {
+  const el = $("sCover"), box = el.closest(".s-book"), mine = sheet;
+  const au = String(Array.isArray(authors) ? authors[0] || "" : authors || "").split(/[,·]/)[0].trim(), k = cvqKey(title, au);
+  setImg(el, ""); box.classList.add("nocv");
+  let url = await sync.libCover(cvqNorm(title), au);
+  if (!url && isKoTitle(title)) {
+    url = cvqMap()[k];
+    if (url === undefined) { try { url = await cvqLookup(title, au); cvqMap()[k] = url; cvqSave(); } catch { url = ""; } }
+  }
+  if (!url || sheet !== mine) return;
+  box.classList.remove("nocv"); setImg(el, url);
+}
+$("scanSheet").addEventListener("close", () => $("sCover").closest(".s-book").classList.remove("nocv"));
 const cvqIO = "IntersectionObserver" in window ? new IntersectionObserver((ents) => {
   for (const e of ents) {
     if (!e.isIntersecting) continue;
@@ -1635,7 +1649,7 @@ document.addEventListener("click", (e) => { const w = e.target.closest?.("a.bi-w
 function auLine(authors) {
   const raw = Array.isArray(authors) ? authors.join(", ") : String(authors || "");
   const s = raw.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  if (!/[a-z]/.test(s)) return raw.trim() ? "👤 작가 이름이 한글이라 확인 못 해요" : "";
+  if (!/[a-z]/.test(s)) return ""; // v628: 한글책에는 이 줄이 필요 없어요
   const hits = [];
   for (const one of s.split(/,|\/|&|\band\b/)) {
     const p = one.replace(/[^a-z' -]/g, " ").split(/\s+/).filter((x) => x && !["jr", "sr", "ii", "iii"].includes(x));
@@ -8418,7 +8432,8 @@ async function blogAct(e, st, root) {
     $("sCat").textContent = "책 정보"; paintMid("sMid", r.title, r.authors); $("sTitle").textContent = r.title; $("sAuthor").textContent = r.authors ? `${r.authors}` : "";
     $("sPages").textContent = ""; $("sDesc").textContent = ""; $("sMine").hidden = true;
     sheetAr("", r.title, r.authors || "", r.ar);
-    setImg($("sCover"), r.cover || ""); $("scanSheet").showModal();
+    if (r.cover) setImg($("sCover"), r.cover); else sheetCoverFill(r.title, r.authors);
+    $("scanSheet").showModal();
     paintRates("", r.title);
   }
   else if (a === "kpg") { // v290: 그 집 잠수네 목록 쪽 넘기기 → 목록 맨 위로
