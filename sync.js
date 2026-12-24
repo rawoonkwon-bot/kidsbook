@@ -963,7 +963,7 @@ export async function uploadFile(file, folder = "board") {
   const ext = fileExt(file.name), type = FILE_TYPES[ext];
   if (!type) throw new Error("type");
   const c = await client();
-  const path = `${user.id}/${["board", "blog", "jr", "private"].includes(folder) ? folder : "board"}/${crypto.randomUUID()}.${ext}`;
+  const path = `${user.id}/${["board", "blog", "jr", "private", "wb"].includes(folder) ? folder : "board"}/${crypto.randomUUID()}.${ext}`;
   const { error } = await c.storage.from(FILES).upload(path, file, { contentType: type, upsert: false });
   if (error) throw error;
   return path;
@@ -1137,6 +1137,16 @@ export async function cornerLatest() {
   }
   return out;
 }
+// 뉴베리방 — 주마다 글(워크북 파일 포함) · 인증글 / 워크북 받기(한 주에 바나나 3개, 다시 받기 무료) / 내가 받은 주
+export async function nbPosts() {
+  const c = await client();
+  const { data, error } = await c.from("posts").select("id, title, created_at, publish_at, user_id, team:topic->>team, day:topic->>day, files:topic->files, profiles(nick), comments(count)")
+    .eq("topic->>corner", "newbery").not("topic->>team", "is", null).order("created_at", { ascending: false }).limit(1000);
+  if (error) throw error;
+  return (data || []).map((p) => ({ ...p, nick: p.profiles?.nick || "(알 수 없음)", nComments: cnt(p.comments) }));
+}
+export const wbOpen = (id) => rpc("wb_open", { p_post: id });
+export const wbMine = () => rpc("wb_mine", {});
 export async function listTeamPosts(corner) { // v581: 팀방 글 전부 — 본문 없이 가볍게 (목록·출석부)
   const c = await client();
   const { data, error } = await c.from("posts").select("id, title, created_at, publish_at, user_id, team:topic->>team, day:topic->>day, pin:topic->pin, pinAt:topic->pinAt, profiles(nick), comments(count)")

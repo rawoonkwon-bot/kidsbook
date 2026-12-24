@@ -6386,10 +6386,10 @@ const BOARDS = { free: "자유", books: "책 추천", qna: "질문" };
 // v434: 팀방 기호 = 하트 (corners.icon "heart" → 선 하트 그림, 글자 자리엔 ♡). 팀방 팀장은 다른 게시판 이름 뒤 기호 안 붙임
 const HEART_SVG = `<svg class="ic-heart" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/></svg>`;
 const TETRIS_SVG = `<svg class="ic-tetris" viewBox="0 0 48 48" width="1.15em" height="1.15em" stroke="#5A4300" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path fill="#7FC8E8" d="M17.5 13.2l12.6-.4.3 12.4-12.7.3z"/><path fill="#F4A9C0" d="M5.3 26.4l12.4-.5.2 12.3-12.3.4z"/><path fill="#FAC775" d="M17.9 25.9l12.5.2-.3 12.5-12.3-.3z"/><path fill="#97C459" d="M30.4 26.1l12.3-.4.4 12.6-12.6.2z"/></svg>`; // v436: 테트리스 몰데
-const icHtml = (ic) => (ic === "heart" ? HEART_SVG : ic === "tetris" ? TETRIS_SVG : esc(ic || "📌"));
-const icTxt = (ic) => (ic === "heart" ? "♡" : ic === "tetris" ? "🧱" : ic || "📌");
+const icHtml = (ic) => (ic === "jnr" ? `<span class="ic-jnr" aria-hidden="true"></span>` : ic === "heart" ? HEART_SVG : ic === "tetris" ? TETRIS_SVG : esc(ic || "📌"));
+const icTxt = (ic) => (ic === "jnr" ? "📖" : ic === "heart" ? "♡" : ic === "tetris" ? "🧱" : ic || "📌");
 // v558: 홈 게시판 「팀방·코너」 꼬리표는 짧게 한 줄 — 신문 · 글방 · 몰데 · 팀방
-const cnTag = (p) => { const k = p.topic?.corner || "", nm = sync.cornerInfo(k)?.name || ""; return p.topic?.team ? "👥 팀방" : k === "news" ? "📰 신문" : k === "gb" ? "✏️ 글방" : sync.cornerInfo(k)?.icon === "🎉" ? "🎉 몰데" : /몰데|몰입데이/.test(nm) ? `${icTxt(sync.cornerInfo(k)?.icon || "🧱")} 몰데` : `${icTxt(sync.cornerInfo(k)?.icon || "📌")} ${nm.replace(/^\[[^\]]*\]\s*/, "").slice(0, 3)}`; };
+const cnTag = (p) => { const k = p.topic?.corner || "", nm = sync.cornerInfo(k)?.name || ""; return k === "newbery" ? "📖 뉴베리" : p.topic?.team ? "👥 팀방" : k === "news" ? "📰 신문" : k === "gb" ? "✏️ 글방" : sync.cornerInfo(k)?.icon === "🎉" ? "🎉 몰데" : /몰데|몰입데이/.test(nm) ? `${icTxt(sync.cornerInfo(k)?.icon || "🧱")} 몰데` : `${icTxt(sync.cornerInfo(k)?.icon || "📌")} ${nm.replace(/^\[[^\]]*\]\s*/, "").slice(0, 3)}`; };
 const cnKo = (c) => (c === "gb" ? "✏️ 글방쪽지" : c === "news" ? "📰 신문" : (({ icon, name }) => `${icTxt(icon)} ${name}`)(sync.cornerInfo(c) || { icon: "📌", name: c }));
 const cnLong = (c) => (c === "gb" ? "📮 글방쪽지" : c === "news" ? "📰 신문 읽어주는 엄마" : cnKo(c));
 const cnColor = (c) => (/^#[0-9a-f]{6}$/i.test(sync.cornerInfo(c)?.color || "") ? sync.cornerInfo(c).color : "#7A5A2F");
@@ -6525,7 +6525,7 @@ function paintMeta() {
 function paintPost() {
   const p = postNow, mine = p.user_id === sync.myId(), adm = sync.amAdmin();
   $("pBoard").textContent = p.topic?.corner ? `${cnKo(p.topic.corner)} 코너 글` : `${BOARDS[p.board] || ""}${p.pinned ? " · 공지" : ""}`;
-  if (p.topic?.corner) $("pBoard").innerHTML = `<button type="button" class="pb-team" data-cn="${esc(p.topic.corner)}">${esc(cnKo(p.topic.corner))} ${p.topic.team ? "팀방" : "코너"} 구경 가기 ›</button>`; /* v557: 코너 글도 그 코너로 */ // v551: 팀방 글이면 그 팀방으로 // v343: 코너 글은 '자유 ·' 없이
+  if (p.topic?.corner) $("pBoard").innerHTML = `<button type="button" class="pb-team" data-cn="${esc(p.topic.corner)}">${esc(cnKo(p.topic.corner))} ${p.topic.corner === "newbery" ? "" : p.topic.team ? "팀방" : "코너"} 구경 가기 ›</button>`; /* v557: 코너 글도 그 코너로 */ // v551: 팀방 글이면 그 팀방으로 // v343: 코너 글은 '자유 ·' 없이
   $("pTitle").textContent = p.title;
   pastCmtGate(p); // v559: 지난 팀방 댓글은 팀원만 3일
   paintMeta();
@@ -6641,6 +6641,7 @@ $("pCSend").addEventListener("click", async () => {
 function actBtn(a, icon, label, on = false) { return `<button type="button" class="act-ic${on ? " on" : ""}" data-a="${a}" title="${label}" aria-label="${label}">${ico(icon)}</button>`; }
 // 글쓰기 · 고치기 — 사진은 글 쓰던 자리에 들어가요 (블로그처럼)
 let writing = null;
+const NB = "newbery"; // 사랑방 코너 「준나린의 뉴베리방」
 let wTeam = null, wTeamPre = null, foTeam = false; // v423: 팀방 글쓰기
 const MAX_POST_BOOKS = 20; // 글 하나에 넣는 책 카드 수
 const pRich = makeRichCE($("peRich"), { placeholder: "내용을 적어 주세요", max: MAX_PHOTOS, onEdit: peEdit, onChange: (gone) => { if (gone?.file) URL.revokeObjectURL(gone.url); paintWPhotos(); } });
@@ -6829,6 +6830,7 @@ $("pFiles").addEventListener("click", async (e) => {
   const f = postNow.topic?.files?.[Number(b.dataset.i)]; if (!f) return;
   if (!sync.myId()) { toast("로그인한 회원만 내려받을 수 있어요"); return; }
   b.disabled = true;
+  if (postNow.topic?.corner === NB && postNow.topic.team === "gate") { await nbGet({ id: postNow.id, wn: postNow.topic.wn, day: postNow.topic.day }, f); b.disabled = false; return; } // 뉴베리 워크북: 바나나 3개
   try { const a = document.createElement("a"); a.href = await sync.fileUrl(f.path, f.name); a.download = f.name; a.rel = "noopener"; document.body.append(a); a.click(); a.remove(); sync.fileDlAdd("post", f.path, `${postNow.title || ""} · ${f.name}`); }
   catch { toast("내려받지 못했어요. 인터넷 연결을 확인해 주세요", 3000); }
   b.disabled = false;
@@ -6857,6 +6859,8 @@ $("peSave").addEventListener("click", async () => {
   const bd = [...$("peBoard").children].find((x) => x.getAttribute("aria-checked") === "true")?.dataset.b || "free";
   if (!title) { toast("제목을 적어 주세요"); $("peTitle").focus(); return; }
   if (rich.text.length > 5000) { toast("내용은 5,000자까지 쓸 수 있어요"); return; }
+  if (wTeam?.k === NB && wTeam.kind === "gate" && !wFiles.length && !confirm("워크북 PDF가 아직 없어요. 파일이 있어야 회원들이 인증글을 쓸 수 있어요. 이대로 올릴까요?")) return;
+  if (wTeam?.k === NB && wTeam.kind === "prog" && !rich.items.length) { toast("워크북 사진을 1장 이상 넣어 주세요"); return; }
   $("peSave").disabled = true;
   try {
     const kept = rich.items.filter((x) => x.path).map((x) => x.path);
@@ -6881,7 +6885,7 @@ $("peSave").addEventListener("click", async () => {
     const docs = []; let docFail = 0;
     for (const f of wFiles.slice(0, MAX_FILES)) {
       if (f.path) { docs.push({ path: f.path, name: f.name, size: f.size }); continue; }
-      try { docs.push({ path: await sync.uploadFile(f.file), name: f.name, size: f.size }); } catch { docFail++; }
+      try { docs.push({ path: await sync.uploadFile(f.file, wTeam?.k === NB && wTeam.kind === "gate" ? "wb" : "board"), name: f.name, size: f.size }); } catch { docFail++; }
     }
     if (docFail) toast(`파일 ${docFail}개는 올리지 못했어요`, 3000);
     if (docs.length) topic = { ...(topic || {}), files: docs };
@@ -10972,8 +10976,8 @@ async function openCorner(cn) {
   $("cnGuide").textContent = "신문 코너 의견 글 보기 ›"; $("cnGuide").hidden = cn !== "news"; // v389: 글방쪽지 안내 보기는 뺐어요
   cnHead = head;
   const lk = !old && /^https:\/\/\S+$/.test(info?.link || "") ? info.link : ""; // v356: 새 코너 신청 링크 (안내 바로 아래, 새 창)
-  $("cnLink").hidden = !lk; if (lk) { $("cnLink").href = lk; $("cnLink").textContent = `📝 ${info.link_label || "신청하기"} ›`; }
-  { const kn = kids.filter((k) => !k.adult && k.nick); $("cnKidNick").hidden = !lk || PEEK || !kn.length; /* v559: 바깥 신청 링크 위에 우리 아이 별명 (눌러서 복사) */
+  $("cnLink").hidden = !lk; if (lk) { $("cnLink").href = lk; $("cnLink").textContent = cn === NB ? `${info.link_label || "블로그 보기"} ›` : `📝 ${info.link_label || "신청하기"} ›`; }
+  { const kn = kids.filter((k) => !k.adult && k.nick); $("cnKidNick").hidden = !lk || cn === NB || PEEK || !kn.length; /* v559: 바깥 신청 링크 위에 우리 아이 별명 (눌러서 복사) */
     if (lk && kn.length) { const mn = sync.myNick(), v = (k) => (mn ? `${k.nick} · ${mn}` : k.nick); /* v609: 같은 별명 아이가 있어 엄마 별명도 같이 복사 */
       $("cnKidNick").innerHTML = `<p>아이 이름 칸에 <b>엄마 별명까지</b> 같이 적어 주세요</p><div>${kn.map((k) => `<button type="button" class="cn-kn-b" data-kn="${esc(v(k))}">${esc(v(k))} <small>복사</small></button>`).join("")}</div>`; } }
   $("cnEditBtn").hidden = !head || old; // v395: 코너장·관리자는 코너 화면에서 안내·링크 고치기
@@ -10983,11 +10987,103 @@ async function openCorner(cn) {
   { const ed = info?.end_day || TM_END[cn], pe = !old && ed && TM_ST?.[cn] === "old"; $("cnPast").hidden = !pe; /* v559: 끝난 신청 링크 코너 = 지난 팀방 (신청 단추는 닫기) · v561: 신청 링크 팀방도 */
     if (pe) { $("cnLink").hidden = true; $("cnKidNick").hidden = true; $("cnPast").innerHTML = `🏁 ${info?.start_day ? `${pastMD(info.start_day)}~` : ""}${pastMD(ed)} 끝난 몰데예요 · <b>「지난 팀방」</b>에 보관돼요`; } }
   $("cnTeam").hidden = true; $("cnTeamBoard").hidden = true; $("cornerPage").classList.remove("is-team", "tm-shut", "tm-in", "wkly"); tm.posts = list;
-  if (!old) tmLoad(cn).then((t) => { if (!t) return; $("cnBoard").hidden = true; $("cnList").hidden = true; $("cnWrite").hidden = true; $("cornerPage").classList.add("is-team"); tbLoad(cn); }); // v422: 팀방이면 모집·참가 신청 · v423: 팀방 보드
+  $("cnNb").hidden = cn !== NB;
+  if (cn === NB) { const tx = info?.link_note || ""; if (tx) { $("cnLinkNote").hidden = false; $("cnLinkNote").innerHTML = `<details${tx.length <= 150 ? " open" : ""}><summary>코너 설명</summary>${esc(tx)}</details>`; } $("cornerPage").classList.add("wkly"); $("cnList").hidden = true; $("cnWrite").hidden = true; $("cnPast").hidden = true; await nbLoad(); }
+  if (!old && cn !== NB) tmLoad(cn).then((t) => { if (!t) return; $("cnBoard").hidden = true; $("cnList").hidden = true; $("cnWrite").hidden = true; $("cornerPage").classList.add("is-team"); tbLoad(cn); }); // v422: 팀방이면 모집·참가 신청 · v423: 팀방 보드
   if (!$("cornerPage").open) $("cornerPage").showModal();
   tmFit();
   return true;
 }
+// ===== 사랑방 코너 「준나린의 뉴베리방」 — 주마다 코너장 글 + 워크북 PDF, 받은 집만 인증글 =====
+const nb = { posts: [], got: new Set(), sel: "", busy: false, ph: [], kid: [], all: new Set() };
+function nbWeeks(info = sync.cornerInfo(NB)) { // 시작 날부터 7일씩
+  const L = []; if (!info?.start_day || !info.end_day) return L;
+  const add = (x, n) => localDay(new Date(+x.slice(0, 4), +x.slice(5, 7) - 1, +x.slice(8, 10) + n));
+  for (let d = info.start_day, n = 1; d <= info.end_day && n < 30; d = add(d, 7), n++) { const e = add(d, 6); L.push({ day: d, wn: n, we: e > info.end_day ? info.end_day : e }); }
+  return L;
+}
+function nbBadge() { // 홈 줄 오른쪽
+  const W = nbWeeks(), t = localDay(); if (!W.length) return "";
+  if (t < W[0].day) return `${tmMd(W[0].day)} 시작`;
+  const w = W.find((x) => x.day <= t && t <= x.we); return w ? `${w.wn}주 진행 중` : "끝났어요";
+}
+const nbHead = () => sync.amAdmin() || sync.myCorners().includes(NB);
+const nbLive = (p) => Date.parse(p.created_at) <= Date.now() + 3 * 60e3;
+const nbGate = (day) => nb.posts.find((p) => p.team === "gate" && p.day === day);
+async function nbLoad() {
+  const W = nbWeeks(), t = localDay();
+  if (!W.some((w) => w.day === nb.sel)) nb.sel = (W.find((w) => w.day <= t && t <= w.we) || (W[0]?.day > t ? W[0] : W[W.length - 1]))?.day || "";
+  try { const [p, g] = await Promise.all([sync.nbPosts(), AUTH.user ? sync.wbMine() : []]); nb.posts = p; nb.got = new Set(g || []); }
+  catch { $("cnNb").innerHTML = `<p class="muted">불러오지 못했어요. 인터넷 연결을 확인해 주세요</p>`; return; }
+  nbPaint();
+}
+function nbPaint() {
+  const W = nbWeeks(), t = localDay(), w = W.find((x) => x.day === nb.sel), head = nbHead(), me = sync.myId(); if (!w) { $("cnNb").innerHTML = ""; return; }
+  const end = W[W.length - 1].we, over = t > end, g = nbGate(w.day), open = g && nbLive(g), got = head || nb.got.has(w.day), files = g?.files || [];
+  let h = `<div class="wk-st" style="--n:${W.length}">${W.map((x) => { const now = x.day <= t && t <= x.we; return `<button type="button" class="${x.day === w.day ? "now" : x.we < t ? "old" : ""}" data-nbw="${x.day}" aria-pressed="${x.day === w.day}"><span>${x.wn}주</span><b>${tmMd(x.day)}</b><small>${now ? "이번 주" : x.we < t ? "지난 주" : "예정"}</small></button>`; }).join("")}</div>`;
+  if (head && !g && t <= w.we) h += `<div class="tb-acts"><button type="button" class="tb-gw" data-nbgate>${w.wn}주 글 · 워크북 올리기</button></div>`;
+  if (open && files.length) h += files.map((f, i) => `<div class="nb-wb"><b>${w.wn}주 워크북${files.length > 1 ? ` ${i + 1}` : ""}<small>${esc(f.name)}</small></b><button type="button" data-nbf="${i}">${got ? (head ? "PDF 받기" : "다시 받기") : `PDF 받기 · ${BN_SVG}3`}</button></div>`).join("");
+  if (!over) {
+    const why = !open || !files.length ? `${w.wn}주 워크북이 올라오면 쓸 수 있어요` : !got ? "워크북을 먼저 받아 주세요" : "";
+    h += `<div class="tb-acts"><button type="button" class="tb-pw${why ? " off" : ""}" ${why ? `data-nbwhy="${esc(why)}"` : "data-nbcert"}>${w.wn}주 인증글 쓰기</button></div>`
+      + `<p class="tb-hint">${why || `${tmMd(end)}(${tbDow(end)})까지 쓸 수 있어요 · 하루에 바나나 +1`}</p>`;
+  } else h += `<p class="tb-hint">${tmMd(end)}에 끝났어요. 글은 계속 볼 수 있어요</p>`;
+  const row = (p, tag, cls, tx) => `<button type="button" class="tb-l ${cls}" data-pid="${p.id}"><span class="tb-tag ${cls.startsWith("gate") ? "gate" : "in"}">${tag}</span>${nwSchTag(p)}<b>${tx}</b><small>${esc(p.nick)}${p.nComments ? ` · 💬${p.nComments}` : ""}</small></button>`;
+  const cs = nb.posts.filter((p) => p.team === "prog" && p.day === w.day), more = nb.all.has(w.day) ? 0 : cs.length - 20;
+  h += g ? `<div class="tb-list"><div class="tb-day">${row(g, `${w.wn}주`, "gate", esc(g.title))}${(more > 0 ? cs.slice(0, 20) : cs).map((p) => row(p, "인증", `prog${p.user_id === me ? " mine" : ""}`, esc(p.title))).join("")}${more > 0 ? `<button type="button" class="tb-more in" data-nbmore>인증글 ${more}개 더 보기</button>` : ""}${cs.length ? "" : `<p class="muted tb-none">아직 인증글이 없어요</p>`}</div></div>`
+    : `<p class="muted tb-empty">${t < w.day ? `${tmMd(w.day)}(${tbDow(w.day)})에 올라와요.` : "아직 글이 올라오지 않았어요."}</p>`;
+  $("cnNb").innerHTML = h;
+}
+async function nbGet(g, f) { // 워크북 받기 — 한 주에 한 번만 3개
+  if (!sync.myId()) { toast("로그인한 회원만 받을 수 있어요"); return false; }
+  if (!nbHead() && !nb.got.has(g.day)) {
+    try { nb.got = new Set((await sync.wbMine()) || []); } catch { toast("받지 못했어요. 인터넷 연결을 확인해 주세요", 3000); return false; }
+    if (!nb.got.has(g.day) && !confirm(`${g.wn}주 워크북을 바나나 3개로 받을까요?\n한 번 받으면 다시 받기는 무료이고, 인증글을 쓸 수 있어요.`)) return false;
+  }
+  let pay; try { pay = await sync.wbOpen(g.id); } catch { toast("받지 못했어요. 인터넷 연결을 확인해 주세요", 3000); return false; }
+  if (pay?.ok === false) { bnNeed(pay.need || 3, pay.total, "뉴베리 워크북을 받으려면"); return false; }
+  nb.got.add(g.day);
+  if (pay?.paid) { toast(`<span class="bn-toast">${BN_SVG}−3 · 뉴베리 워크북</span> <small>다시 받기는 무료예요</small>`, 3200, true); bnLoad(); }
+  if ($("cornerPage").open && cnNow === NB) nbPaint();
+  try { const a = document.createElement("a"); a.href = await sync.fileUrl(f.path, f.name); a.download = f.name; a.rel = "noopener"; document.body.append(a); a.click(); a.remove(); sync.fileDlAdd("post", f.path, `뉴베리 ${g.wn}주 · ${f.name}`); }
+  catch { toast("파일을 받지 못했어요. 「다시 받기」를 눌러 주세요 (무료)", 3500); return false; }
+  return true;
+}
+$("cnNb").addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return; const d = b.dataset, w = nbWeeks().find((x) => x.day === nb.sel);
+  if (d.nbw) { nb.sel = d.nbw; nbPaint(); return; }
+  if (d.pid) { openPost(d.pid); return; }
+  if (d.nbwhy) { toast(d.nbwhy, 2600); return; }
+  if ("nbmore" in d) { nb.all.add(nb.sel); nbPaint(); return; }
+  if ("nbgate" in d) { wTeamPre = { k: NB, kind: "gate", day: w.day, we: w.we, wn: w.wn }; openWrite(); return; }
+  if (d.nbf) { const g = nbGate(w.day); b.disabled = true; await nbGet({ id: g.id, wn: w.wn, day: w.day }, g.files[+d.nbf]); b.disabled = false; return; }
+  if ("nbcert" in d) nbCertOpen(w);
+});
+function nbDrop() { nb.ph.forEach((x) => URL.revokeObjectURL(x.url)); nb.ph = []; }
+function nbCertOpen(w) {
+  if (!sync.myId()) { toast("로그인한 회원만 쓸 수 있어요"); return; }
+  nbDrop(); nb.w = w; const ks = kids.filter((k) => !k.adult && k.nick); nb.kid = ks.length ? [(ks.find((k) => k.id === activeKid) || ks[0]).id] : [];
+  $("nbcT").textContent = `${w.wn}주 인증글 쓰기`; $("nbcTx").value = ""; $("nbcKids").hidden = !ks.length;
+  $("nbcKidRow").innerHTML = ks.map((k) => `<button type="button" data-k="${esc(k.id)}" aria-pressed="${nb.kid.includes(k.id)}">${esc(k.nick)}</button>`).join("");
+  nbPh(); $("nbCert").showModal();
+}
+function nbPh() { $("nbcPh").innerHTML = nb.ph.map((x, i) => `<span><img src="${x.url}" alt="워크북 사진 ${i + 1}"><button type="button" data-i="${i}" aria-label="사진 ${i + 1} 빼기">✕</button></span>`).join("") + (nb.ph.length < MAX_PHOTOS ? `<label>＋ 사진<input type="file" id="nbcFile" accept="image/*" multiple></label>` : ""); }
+$("nbcKidRow").addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (!b) return; const k = b.dataset.k, on = nb.kid.includes(k); if (on && nb.kid.length === 1) return; nb.kid = on ? nb.kid.filter((x) => x !== k) : [...nb.kid, k]; b.setAttribute("aria-pressed", String(!on)); });
+$("nbcPh").addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (!b || nb.busy) return; URL.revokeObjectURL(nb.ph.splice(+b.dataset.i, 1)[0].url); nbPh(); });
+$("nbcPh").addEventListener("change", (e) => { const fs = [...e.target.files].filter((f) => /^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name)), room = MAX_PHOTOS - nb.ph.length; if (fs.length > room) toast(`사진은 ${MAX_PHOTOS}장까지 넣을 수 있어요`); nb.ph.push(...fs.slice(0, room).map((f) => ({ file: f, url: URL.createObjectURL(f) }))); nbPh(); });
+$("nbcX").addEventListener("click", () => { if (nb.busy) return; if ((nb.ph.length || $("nbcTx").value.trim()) && !confirm("쓰던 인증글을 버릴까요?")) return; $("nbCert").close(); nbDrop(); });
+$("nbCert").addEventListener("cancel", (e) => { e.preventDefault(); $("nbcX").click(); });
+$("nbcGo").addEventListener("click", async () => {
+  if (nb.busy) return; if (!nb.ph.length) { toast("워크북 사진을 1장 이상 넣어 주세요"); return; }
+  const w = nb.w, nm = kids.filter((k) => nb.kid.includes(k.id)).map((k) => k.nick).join("·"), paths = []; nb.busy = true; $("nbcGo").disabled = true;
+  try {
+    for (const [i, x] of nb.ph.entries()) { toast(`사진 올리는 중 ${i + 1}/${nb.ph.length}`, 60000); paths.push(await upPhoto(x.file, "board")); }
+    await sync.savePost({ board: "free", title: `${nm ? `${nm} ` : ""}${w.wn}주 워크북 인증`, body: $("nbcTx").value.trim(), photos: paths, topic: { corner: NB, team: "prog", day: w.day, we: w.we, wn: w.wn } });
+    $("nbCert").close(); nbDrop(); toast("인증글을 올렸어요"); nbLoad();
+  } catch (e) { if (paths.length) sync.deletePhotos(paths); const m = String(e?.message || "");
+    toast(sync.isBanErr(e) ? BAN_MSG : /wb first/.test(m) ? "워크북을 먼저 받아 주세요" : /not corner head/.test(m) ? "지금은 이 주의 인증글을 쓸 수 없어요" : "올리지 못했어요. 인터넷 연결을 확인해 주세요", 3500); }
+  nb.busy = false; $("nbcGo").disabled = false;
+});
 // ===== v422: 팀방 — 모집·참가 신청 (선착순 · 고른 학년만 · 인원까지 · 시작 날까지) =====
 const tm = { k: "", info: null, posts: [], board: null, sel: "", swap: false, swapA: null };
 const tmSd = (d) => `${+d.slice(5, 7)}월 ${+d.slice(8, 10)}일(${tbDow(d)})에 시작해요`; // v584
@@ -11746,6 +11842,10 @@ function openCnEdit(k, head = false) {
   $("cneHidden").checked = !!x?.hidden; $("cneOld").hidden = !(k === "gb" || k === "news");
   $("cneMode").value = x?.mode || "link"; cnePaintPick();
   { const team = !!(k && TM_ST && TM_ST[k] && !x?.end_day && TM_ST[k] !== "old"); $("cneDates").hidden = !k || team || k === "gb" || k === "news"; $("cneStart").value = x?.start_day || ""; $("cneEnd").value = x?.end_day || ""; } // v559
+  { const n = k === NB; $("cneNoteL").hidden = n; if (n && cneHead) $("cneDates").hidden = true; // 뉴베리방: 코너장이 직접 쓰는 설명 칸
+    $("cneIntroT").textContent = n ? "짧은 소개 (제목 바로 아래)" : "코너 안내 (코너에 들어가면 맨 위에)"; $("cneLinkT").textContent = n ? "내 블로그 링크 (안 써도 돼요 · https:// 로 시작)" : "신청 링크 (https:// 로 시작)";
+    $("cneLinkNoteT").textContent = n ? "자세한 설명 (줄 바꿈 그대로 · 2,000자까지)" : "링크 아래 안내 글 (줄 바꿈 그대로)"; $("cneLinkLabel").placeholder = n ? "준나린 블로그" : "신청하기";
+    $("cneLinkNote").placeholder = n ? "예: 어떤 책을 어떻게 읽는지, 매주 어디까지 읽는지" : "예: 신청할 때 이렇게 적어 주세요"; $("cneIntro").placeholder = n ? "예: 한 달에 한 권, 뉴베리를 같이 읽어요" : "예: 한 달에 한 번, 아이들과 테트리스처럼 몰입해서 공부하는 날이에요"; }
   $("cnEdit").showModal();
 }
 $("admCnMng").addEventListener("click", (e) => { const b = e.target.closest("[data-cne]"); if (b) openCnEdit(b.dataset.cne); });
@@ -13261,8 +13361,8 @@ async function bnLoad(announce = false) {
   } catch {}
 }
 // v431: 바나나 모으는 법 · 쓰는 곳
-const BN_HOW = `<div class="bn-rule"><b>모으는 법</b><br>책장 첫 책 +10 <small>(아이마다)</small> · 게시판 글 +5 · 블로그 글 +3 <small>(200자 이상, 질문 게시판은 빼고)</small><br>바나나그램 +1 · 한줄평 +1 <small>(20자 이상)</small> · 포트폴리오 기록한 날 +1 · AR·렉사일 처음 넣기 +1<br>팀방 참가 +10 · 팀방 끝까지 마치면 +10 · 팀장: 팀방 열면 +50, 끝까지 마치면 +100</div>
-    <div class="bn-rule use"><b>쓰는 곳</b><br>신문 PDF 보기 −2 <small>(한 호에 한 번, 다시 보면 무료)</small> · 연산 학습지 인쇄 −1 <small>(한 번 뽑을 때마다)</small><br>한자 학습지 인쇄 −1 · 한자 그림 카드 &amp; 게임 −1 <small>(각각 하루에 한 번)</small></div>`;
+const BN_HOW = `<div class="bn-rule"><b>모으는 법</b><br>책장 첫 책 +10 <small>(아이마다)</small> · 게시판 글 +5 · 블로그 글 +3 <small>(200자 이상, 질문 게시판은 빼고)</small><br>바나나그램 +1 · 한줄평 +1 <small>(20자 이상)</small> · 포트폴리오 기록한 날 +1 · AR·렉사일 처음 넣기 +1<br>팀방 참가 +10 · 팀방 끝까지 마치면 +10 · 팀장: 팀방 열면 +50, 끝까지 마치면 +100<br>뉴베리 인증글 +1 <small>(하루에 한 번)</small></div>
+    <div class="bn-rule use"><b>쓰는 곳</b><br>신문 PDF 보기 −2 <small>(한 호에 한 번, 다시 보면 무료)</small> · 연산 학습지 인쇄 −1 <small>(한 번 뽑을 때마다)</small><br>한자 학습지 인쇄 −1 · 한자 그림 카드 &amp; 게임 −1 <small>(각각 하루에 한 번)</small><br>뉴베리 워크북 받기 −3 <small>(한 주에 한 번, 다시 받으면 무료)</small></div>`;
 // v431: 바나나가 모자랄 때 — 모으는 법 안내
 function bnNeed(need, have, what) {
   let d = $("bnNeedDlg");
@@ -13335,9 +13435,9 @@ function paintSarRows() {
   const tbx = $("sarTeamRows"), ms = $("cpRow"); // v466: 코너 줄은 고전 놀이터 위에
   document.querySelectorAll("#sarWrap .sar-row[data-sar], #sarTeam .sar-row[data-sar]").forEach((r) => r.remove());
   for (const x of sarList()) {
-    const rec = !x.hidden && x.key !== "gb" && x.key !== "news" && /^https:\/\//.test(x.link || "") && x.note; // v395: 신청 받는 새 코너는 다른 코너 새 글처럼 분홍 줄 + NEW
-    const main = x.key === "news" || x.key === "gb";
-    (main ? box : tbx).insertBefore(Object.assign(document.createElement("div"), { innerHTML: `<button type="button" class="sar-row${x.hidden ? " is-prep" : rec && main ? " is-new" : ""}" data-sar="${esc(x.key)}"><span class="sar-ic${x.icon === "heart" ? " is-heart" : ""}" aria-hidden="true">${x.key === "gb" ? GB_LOGO : icHtml(x.icon)}</span><span class="sar-t">${esc(x.name)}</span><span class="sar-soon">${x.hidden ? "준비 중 · 회원에겐 안 보여요" : main ? esc(x.note || "") : TM_ST || !AUTH.user ? tmBadge(x) : ""}</span></button>` }).firstChild, main ? ms : null);
+    const rec = !x.hidden && x.key !== NB && x.key !== "gb" && x.key !== "news" && /^https:\/\//.test(x.link || "") && x.note; // v395: 신청 받는 새 코너는 다른 코너 새 글처럼 분홍 줄 + NEW
+    const main = x.key === "news" || x.key === "gb" || x.key === NB;
+    (main ? box : tbx).insertBefore(Object.assign(document.createElement("div"), { innerHTML: `<button type="button" class="sar-row${x.hidden ? " is-prep" : rec && main ? " is-new" : ""}" data-sar="${esc(x.key)}"><span class="sar-ic${x.icon === "heart" ? " is-heart" : ""}" aria-hidden="true">${x.key === "gb" ? GB_LOGO : icHtml(x.icon)}</span><span class="sar-t">${esc(x.name)}</span><span class="sar-soon">${x.hidden ? "준비 중 · 회원에겐 안 보여요" : x.key === NB ? nbBadge() : main ? esc(x.note || "") : TM_ST || !AUTH.user ? tmBadge(x) : ""}</span></button>` }).firstChild, main ? ms : null);
   }
   { const tw = $("sarTeam"); if (tw) tw.hidden = !tbx?.children.length && (!ap || ap.hidden); } // v456
   if (tbx && TM_ST) { // v584: 늘 진행 중 → 모집 중 → 마감(시작 기다림) → 그 밖 → 끝남 (같으면 빨리 시작하는 방부터)
@@ -13420,8 +13520,8 @@ async function sarDots(cached = false) {
       const l = lat[cn] ? [lat[cn]] : []; const last = l[0]?.created_at; if (!last) continue;
       const t = Date.parse(last); row.dataset.last = String(t);
       let seen = 0; try { seen = Number(localStorage.getItem("kbc_cn_" + cn)) || 0; } catch {}
-      row.querySelector(".sar-ic")?.classList.toggle("has-dot", t > seen || Date.now() - t < CN_DOT_KEEP); // v341: 새 글은 3일 동안 점 유지
-      const fresh = Date.now() - t < CN_DOT_KEEP; const tmR = !!row.closest("#sarTeam"); row.classList.toggle("is-new", fresh && !tmR); // v584: 팀방은 상태만 · v344: 새 글 3일 동안 줄을 분홍으로 + 새 글 제목
+      row.querySelector(".sar-ic")?.classList.toggle("has-dot", t > seen || (cn !== NB && Date.now() - t < CN_DOT_KEEP)); // v341: 새 글은 3일 동안 점 유지
+      const fresh = Date.now() - t < CN_DOT_KEEP; const tmR = !!row.closest("#sarTeam") || cn === NB; row.classList.toggle("is-new", fresh && !tmR); // v584: 팀방은 상태만 · v344: 새 글 3일 동안 줄을 분홍으로 + 새 글 제목
       const s = row.querySelector(".sar-soon"); if (s && !tmR) s.textContent = fresh ? `NEW · ${l[0].title}` : `새 글 · ${new Date(t).getMonth() + 1}월 ${new Date(t).getDate()}일`;
       const col = cn === "news" && l[0] && !l[0].nw && fresh && t > seen; // v456: 신문 코너에 칼럼(호가 아닌 글)이 새로 올라오면 안 열어 본 집에는 그게 먼저
       const ni = cn === "news" && !col ? lat.newsIssue : null; // v352: 오늘 어린이판이 나왔으면 「오늘의 신문 제N호」 (보라 글씨) · 우리 아이가 다 읽으면 「읽음 ✓」
