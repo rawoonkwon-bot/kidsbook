@@ -3208,11 +3208,126 @@ async function libAlts(w, own) {
   c[k] = { v, at: Date.now() }; libSave(); return v.filter((n) => n !== own);
 }
 // v616: 「지금 확인」 — 도서관 누리집에서 그 책을 찾은 화면을 바로 열어요 (지금 이 순간의 대출 상태는 누리집만 알아요)
-const LIB_MAPO = new Set("111469,111104,111105,711596,111086,111514,111346,111467,111462,111374,111106,111258,111171,711140,111257".split(","));
+// v618: 서울 구립도서관 누리집 — [구, 책 제목을 붙이면 찾은 화면이 열리는 주소, 정보나루 도서관번호]. 이름 끝 표시: ' 는 제목의 ' 를 빼야 찾는 곳, _ 는 띄어쓰기도 _ 로 바꿔야 하는 곳
+const LIB_GU = new Map([["마포","https://mplib.mapo.go.kr/mcl/PGM3007/plusSearchResultList.do?searchKey=ALL&searchKeyword=","111469,111104,111105,711596,111086,111514,111346,111467,111462,111374,111106,111258,111171,711140,111257"],
+  ["강남","https://library.gangnam.go.kr/intro/plusSearchResultList.do?searchType=SIMPLE&searchCategory=BOOK&searchLibrary=ALL&searchKey=ALL&searchKeyword=","111526,111070,111533,111039,111347,111479,111474,111103,111127,711265,111518,111073,111056,111069,111075,11134706,111071,711266,11134704,711267,711268,711492,11134713,11134711,111227,711269,11134717,11134712,11134707"],
+  ["강동","https://www.gdlibrary.or.kr/portal/menu/38/book/search/collection?searchType=normal&tabSearch=false&form_code=&media_code=&doc_type=&sortField=score&sortOrder=desc&display=10&title=&author=&publisher=&isbn=&keyword=&pub_year_from=&pub_year_to=&lib_type=&manage_code=MH%2CMF%2CMA%2CMB%2CBR%2CMC%2CMD%2CME&smart_manage_code=&small_manage_code=&searchInput=","111125,111501,111078,111176,111470,111101,111546,111549"],
+  ["강북_","https://www.gblib.or.kr/gangbuk/search/total.do#uri=list&a_lib=&a_key=&a_v=f&a_cp=1&a_sort=A&a_vp=10&a_qf=T&a_q=","111037,111038,111383,111465,111052,111174,111182"],
+  ["강서","https://lib.gangseo.seoul.kr/KeywordSearchResult/","111453,111378,111067,111098,111309,111118,111097,111373"],
+  ["관악","https://lib.gwanak.go.kr/galib/program/searchResultList.do?searchType=SIMPLE&searchCategory=BOOK&searchLibrary=ALL&searchKey=ALL&searchKeyword=","111312,111045,111062,111218,111063,311744,111160,111192"],
+  ["광진","https://www.gwangjinlib.seoul.kr/gjinfo/plusSearchResultList.do?searchType=SIMPLE&searchCategory=BOOK&searchLibrary=ALL&searchKey=ALL&searchKeyword=","111537,111036,111305,111521,111523,111115,111495,111116"],
+  ["구로","https://lib.guro.go.kr/#/search/si?all=1%7Ck%7Ca%7C","111216,111532,111489,111099,111539,111562,111471,111235,111100,111306,111128,111215,111527"],
+  ["금천","https://geumcheonlib.seoul.kr/geumcheonlib/uce/search/totalList.do?selfId=1097&searchKeyword=","111077,111113,111040,111434"],
+  ["노원","https://www.nowonlib.kr/KeywordSearchResult/","111047,111058,111485,111307,111085,111484,111519,111239,711618,711613,111431,111512,711603,311034,711614,711604,711605,111414,711612,711615,111135,711607,111133,711608,711609,711606,711616,111131,711610,711044,141619,711617,111415,711611,741562"],
+  ["도봉","https://www.unilib.dobong.kr/site/search/search00.do?cmd_name=bookandnonbooksearch&search_type=detail&search_item=&manage_code=MA,MB,MC,ME,MG,MJ,MF,MH,SA,MD,SB,SL,SM,SN,SO,SP,SK,SQ,SR,SS,ST,SU,SG,SH,SC&search_txt=","111351,111270,111208,111129,711319,111457,111041,111189,111454,111262,111271,111357,711323,511015,711316,111282,111274,711317,111496,111524,711320,111272,111331,111350,111348,711318,711324,111515"],
+  ["동대문","https://www.l4d.or.kr/intro/plusSearchResultList.do?searchType=SIMPLE&searchCategory=BOOK&searchLibrary=ALL&searchKey=ALL&searchKeyword=","711311,711085,711081,111445,111065,711427,111490,111304,711086,711410,711002,111053,711080,711251,711485,711433,111303,711079,711250,111534,711089,711088,111446,111522"],
+  ["동작","https://lib.dongjak.go.kr/dj/intro/search/index.do?menu_idx=111&booktype=BOOK&libraryCodes=lib_MA,lib_MD,lib_MF,lib_ME,lib_MH,lib_MJ,lib_MK,lib_ML,lib_MC,lib_MN,lib_MP&search_type=L_TITLE&search_text=","711352,111502,111516,711325,111443,111148,111102,111439,111525,711646,111107"],
+  ["서대문","https://lib.sdm.or.kr/sdmlib/program/searchResultList.do?searchType=SIMPLE&searchManageCode=ALL&searchKeyword=","111280,111179,711077,111279,711074,111290,111051,111273,111281,711076,711073,711075,111278,111252"],
+  ["서초","https://public.seocholib.or.kr/KeywordSearchResult/","111136,111249,111247,111243,111138,111163,111142,111146,111236,111141,111466,111224,111250,111251,111476,111377,111531,111493,111558,111477,111503,111246,111244,111140"],
+  ["성동","https://www.sdlib.or.kr/main/site/search/search00.do?cmd_name=bookandnonbooksearch&search_type=detail&use_facet=N&search_item=search_title&search_txt=","111068,111499,111119,111344,111076,111442,111035"],
+  ["성북","https://www.sblib.seoul.kr/library/menu/10012/program/30003/searchResultList.do?collection=book&sort=RANK/DESC&resultCount=10&startCount=0&range=&f1=ALL&query=","111500,111302,111219,111301,111492,111044,111048,111468,111464,111487,111380,111188,111437,111123"],
+  ["송파","https://www.splib.or.kr/intro/program/plusSearchResultList.do?searchType=SIMPLE&searchCategory=BOOK&searchLibrary=ALL&searchKey=ALL&searchKeyword=","111456,111049,111448,111114,111173,111175,111191,111435,111117,111259,111472,111084"],
+  ["양천'","https://lib.yangcheon.or.kr/main/site/search/bookSearch.do?cmd_name=bookandnonbooksearch&search_type=detail&search_item=search_title&search_txt=","111463,111240,111242,111480,711359,111081,111504,111461,111481"],
+  ["영등포","https://www.ydplib.or.kr/intro/plusSearchResultList.do?searchType=SIMPLE&searchCategory=BOOK&searchLibrary=ALL&searchKey=ALL&searchKeyword=","111083,111111,111121,111550,111444,111530,111536"],
+  ["용산","https://www.yslibrary.or.kr/intro/program/kolaseek/searchResultList.do?searchType=SIMPLE&searchManageCode=ALL&searchKey=ALL&searchKeyword=","711466,711405,711650,111473,711397,711400,711402,111364,711497,111120,711396,711401,111409,711403,711023,711398"],
+  ["은평","https://www.eplib.or.kr/intro/program/alpasq/searchResultList.do?searchType=SIMPLE&searchManageCode=ALL&searchKeyword=","711308,111458,111482,111126,111491,111452,111124,111110,711152,111299,711307,111042,111132,711304,711305"],
+  ["중구","https://www.junggulib.or.kr/SJGL/program/searchResultList.do?searchType=SIMPLE&searchManageCode=ALL&searchKeyword=","111108,111180,111513,111517,111498,111511,111220,711539"],
+  ["중랑","https://www.jungnanglib.seoul.kr/intro/program/searchResultList.do?searchType=SIMPLE&searchManageCode=ALL&searchKeyword=","111060,111488,111478,111034,111311,111547,711090"],
+  ["서울도서관'","https://lib.seoul.go.kr/main/searchBrief?st=KWRD&si=TOTAL&sts=Y&lmt0=&searchType=tot&q=","111314"]].flatMap(([n, u, c]) => c.split(",").map((k) => [k, [n, u]])));
 const LIB_BUSAN = Object.fromEntries("BQ:강서기적의도서관 AR:강서도서관 CB:지사도서관 KF:금샘도서관 AP:금정도서관 AF:서동도서관 BZ:고촌어울림도서관 KP:교리도서관 AX:기장도서관 CA:내리새라도서관 BJ:정관도서관 BG:정관에듀파크어린이도서관 AQ:남구도서관 JT:분포도서관 CG:우암도서관 AS:동구도서관 BT:동구어린이영어도서관 AH:중앙도서관수정분관 BK:동래읍성도서관 AN:명장도서관 BP:안락누리도서관 BA:부산영어도서관 CD:부산진구기적의도서관 CH:부산진구당감도서관 BL:부산진구어린이청소년도서관 AD:부전도서관 AG:시민도서관 AB:구포도서관 BN:금곡도서관 CJ:덕천도서관 AU:만덕도서관 BE:화명도서관 BS:부산도서관 AW:사상도서관 CF:주례열린도서관 BC:다대도서관 AE:사하도서관 CE:하단도서관 AA:구덕도서관 CK:서구아미드림도서관 AY:망미도서관 AV:수영구도서관 AO:수영구어린이도서관 AJ:연산도서관 BH:연제도서관 CC:연제만화도서관 AM:영도도서관 BB:영도도서관남항분관 AK:중앙도서관 AC:반송도서관 AT:반여도서관 AZ:재송어린이도서관 BD:해운대도서관 AL:해운대도서관우동분관 BR:해운대인문학도서관".split(" ").map((x) => x.split(":").reverse()));
+// v618: 전국 — 한 줄에 「누리집 주소나 도서관번호나 시·도번호 | 책 제목을 붙이면 찾은 화면이 열리는 주소」. ' 표시는 제목의 ' 를 빼야 찾는 곳
+const LIB_HOST = new Map(`22|https://library.daegu.go.kr/dgulib/intro/search/indexAll.do?menu_idx=7&booktype=BOOKANDNONBOOK&title=
+25|https://www.u-library.kr/search/tot/result?si=1&st=KWRD&q=
+lib.ice.go.kr|https://lib.ice.go.kr/ice/intro/search/index.do?menu_idx=113&booktype=BOOK&search_type=L_TITLE&search_text=
+issl.go.kr|https://www.issl.go.kr/sch/bsch/list.do?mnidx=1597&searchLibMngCd=&searchKeyword=
+yspubliclib.go.kr'|https://www.yspubliclib.go.kr/sch/bsch/list.do?mnidx=10&searchKeyword=
+incheonlib.go.kr|https://www.incheonlib.go.kr/itg/sch/bsch/list.do?mnidx=385&searchKeyword=
+imla.kr|https://www.imla.kr/fo/int/srchList.do?menuNo=125&mainSearchRadio=book&searchKeyword=
+bppl.or.kr|https://www.bppl.or.kr/bplib/searchResultList.do?searchType=SIMPLE&searchCategory=ALL&searchField=ALL&searchLibrary=ALL&searchWord=
+namdonglib.go.kr|https://alpasq.namdonglib.go.kr/search/keyword/
+lib.gen.go.kr'|https://lib.jge.go.kr/main/site/search/bookSearch.do?cmd_name=bookandnonbooksearch&search_type=detail&search_item=search_title&search_txt=
+lib.gwangsan.go.kr|https://lib.gwangsan.go.kr/main/bookSearch?query=
+lib.bukgu.gwangju.kr|https://lib.bukgu.gwangju.kr/main/bookSearch.do?PID=0301&searchText=
+lib.namgu.gwangju.kr|https://lib.namgu.gwangju.kr/main/bookSearch?query=
+seogu.gwangju.kr,library.seogu.gwangju.kr|https://library.seogu.gwangju.kr/info/18661450876.kb?lib=forest&searchType=%EC%86%8C%EC%9E%A5%EC%9E%90%EB%A3%8C&q=
+lib.donggu.kr'|https://lib.donggu.kr/BookSearch?query=
+usbl.bukgu.ulsan.kr'|https://usbl.bukgu.ulsan.kr/main/site/search/bookSearch.do?cmd_name=bookandnonbooksearch&search_type=detail&search_item=search_title&search_txt=
+library.donggu.ulsan.kr'|https://library.donggu.ulsan.kr/main/site/search/bookSearch.do?cmd_name=bookandnonbooksearch&search_type=detail&search_item=search_title&search_txt=
+lib.junggu.ulsan.kr|https://lib.junggu.ulsan.kr/lib/unit/search/list.do?mId=001003001000000000&search_txt=
+library.ulsan.go.kr|https://library.ulsan.go.kr/lib/lib/unit/search/list.do?mId=001001001000000000&search_txt=
+lib.sejong.go.kr'|https://lib.sejong.go.kr/main/site/search/bookSearch.do?cmd_name=bookandnonbooksearch&search_type=detail&use_facet=N&search_item=search_title&search_txt=
+hscitylib.or.kr|https://www.hscitylib.or.kr/intro/menu/10008/program/30001/searchResultList.do?searchType=SIMPLE&searchManageCode=ALL&searchKeyword=
+lib.ansan.go.kr|https://lib.ansan.go.kr/KeywordSearchResult/
+goyanglib.or.kr,141073|https://www.goyanglib.or.kr/center/menu/10003/program/30001/searchResultList.do?searchType=SIMPLE&searchManageCode=&searchManageCodeArr=&searchKeyword=
+lib.yongin.go.kr|https://lib.yongin.go.kr/intro/menu/10003/program/30012/plusSearchResultList.do?searchType=SIMPLE&searchCategory=BOOK&searchKey=ALL&searchTotalPbLibrary=ALL&searchPbLibrary=ALL&SearchStLibrary=ALL&SearchSmLibrary=ALL&searchKeyword=
+lib.paju.go.kr|https://lib.paju.go.kr/jalib/plusSearchResultList.do?searchType=SIMPLE&searchCategory=ALL&searchLibrary=ALL&searchKey=ALL&searchKeyword=
+snlib.go.kr|https://www.snlib.go.kr/intro/plusSearchResultList.do?searchType=SIMPLE&searchCategory=BOOK&searchKey=ALL&searchPbLibrary=ALL&topSearchType=BOOK&searchKeyword=
+ptlib.go.kr'|https://www.ptlib.go.kr/intro/menu/11089/program/30015/plusSearchResultList.do?searchType=SIMPLE&searchCategory=ALL&searchKey=ALL&searchKeyword=
+lib.nyj.go.kr|https://lib.nyj.go.kr/jyy/plusSearchResultList.do?searchType=SIMPLE&searchCategory=ALL&searchLibrary=ALL&searchKey=ALL&searchKeyword=
+uwlib.or.kr|https://www.uwlib.or.kr/jungang/program/searchResultList.do?searchType=SIMPLE&searchCategory=ALL&searchLibrary=ALL&searchPbLibrary=ALL&searchSmLibrary=ALL&searchField=ALL&searchWord=
+lib.siheung.go.kr|https://lib.siheung.go.kr/#/search/si?all=1%7Ck%7Ca%7C
+lib.goe.go.kr|https://lib.goe.go.kr/lib/intro/search/index.do?menu_idx=10&booktype=BOOKANDNONBOOK&search_text=
+lib.anyang.go.kr|https://lib.anyang.go.kr/intro/menu/10003/program/30001/searchResultList.do?searchType=SIMPLE&searchManageCode=ALL&topSearchCondition=book&searchKeyword=
+libyj.go.kr|https://www.libyj.go.kr/ojlake/plusSearchResultList.do?searchType=SIMPLE&searchCategory=ALL&searchLibrary=ALL&searchKey=ALL&searchKeyword=
+icheonlib.go.kr|https://www.icheonlib.go.kr/search/tot/result?si=1&st=KWRD&q=
+yjlib.go.kr|https://www.yjlib.go.kr/web/menu/10036/program/30001/searchResultList.do?searchType=SIMPLE&searchCategory=ALL&searchClassNo1Aggs=ALL&searchLibrary=ALL&searchField=ALL&searchWord=
+lib.pocheon.go.kr|https://lib.pocheon.go.kr/intro/menu/10023/program/30003/plusSearchResultList.do?searchType=SIMPLE&searchCategory=ALL&searchLibrary=ALL&searchKey=ALL&searchKeyword=
+osanlibrary.go.kr|https://www.osanlibrary.go.kr/intro/menu/10003/program/30004/plusSearchResultList.do?searchType=SIMPLE&searchCategory=ALL&searchKey=TITLE&searchKeyword=
+gunpolib.go.kr|https://www.gunpolib.go.kr/#/search/si?all=1%7Ck%7Ca%7C
+gaplib.go.kr'|https://www.gaplib.go.kr/intro/searchResultList.do?searchType=SIMPLE&searchCategory=BOOK&searchLibrary=ALL&searchKey=ALL&searchKeyword=
+gurilib.go.kr|https://www.gurilib.go.kr/inlib/program/searchResultList.do?searchType=SIMPLE&searchManageCode=ALL&mainSearchCondition=book&searchKeyword=
+gmlib.gm.go.kr|https://gmlib.gm.go.kr/front/index.php?g_page=search&m_page=search01&searchWord=
+suwonlib.go.kr|https://mob.suwonlib.go.kr/search?login=N&searchWord=
+lib.gjcity.go.kr|https://lib.gjcity.go.kr:8443/kolaseek/plus/search/plusSearchResultList.do?searchType=SIMPLE&searchCategory=BOOK&searchLibrary=ALL&searchKey=ALL&searchKeyword=
+uilib.go.kr|https://www.uilib.go.kr/main/intro/search/index.do?menu_idx=9&booktype=ALL&title=
+library.yeoncheon.go.kr|https://library.yeoncheon.go.kr/searchResultList.do?searchType=SIMPLE&searchCategory=ALL&searchLibrary=ALL&searchKey=TITLE&searchKeyword=
+lib.ddc.go.kr|https://lib.ddc.go.kr/kolaseek/plus/search/plusSearchResultList.do?searchType=SIMPLE&searchCategory=BOOK&searchLibrary=ALL&searchKey=ALL&searchKeyword=
+bcl.go.kr|https://alpasq.bcl.go.kr/search/keyword/
+141171|https://www.hanamlib.go.kr/nalib/searchSimple.do?searchType=SIMPLE&searchKey=TITLE&searchCategory=ALL&key=64&searchKeyword=
+lib.gwe.go.kr|https://lib.gwe.go.kr/portal/menu/568/book/search?search=true&searchType=&page=1&size=10&searchCondition=searchTxt&searchInput=
+library.chuncheon.go.kr|https://library.chuncheon.go.kr/search/book-search/librarybook/?manageCode=MA,TM,HM,SM,NM,DM,YM,DD&searchType=ALL&searchTxt=
+library.sokcho.go.kr|https://library.sokcho.go.kr/intro/book/search?searchType=normal&page=1&size=10&manageCode=MA,MC&search=true&bookType=NORMAL&searchInput=
+pc.go.kr'|https://www.pc.go.kr/lib/main/site/search/bookSearch.do?detail=ok&cmd_name=bookandnonbooksearch&search_type=detail&use_facet=N&manage_code=MA,MB,ME,MF,MG,MH&search_title=
+donghaelib.go.kr|https://www.donghaelib.go.kr/web/program/searchResultList.do?searchType=SIMPLE&searchCategory=ALL&searchClassNo1Aggs=ALL&searchLibrary=ALL&searchField=ALL&searchWord=
+taebaek.go.kr|https://lib.taebaek.go.kr/kolaseek/plus/search/plusSearchResultList.do?searchType=SIMPLE&searchCategory=BOOK&searchLibrary=ALL&searchKey=ALL&searchKeyword=
+lib.chungju.go.kr|https://lib.chungju.go.kr/lib/web/program/searchResultList.do?searchType=SIMPLE&searchCategory=ALL&searchClassNo1Aggs=ALL&searchLibrary=ALL&searchField=ALL&searchWord=
+oc.go.kr|https://www.oc.go.kr/lib/front/index.php?g_page=search&m_page=search01&klas_act=list&manage_code=ALL&search_type=normal&pageno=1&search_new=normal&material=book&search_txt=
+library.cheongju.go.kr|https://library.cheongju.go.kr/lib/front/index.php?g_page=search&m_page=search01&search_type=NORMAL&search_txt=
+143001,143017,143002,143010,143003,143004,143005,143006,143008,143016,143009,143013,143014,143012|https://www.cbelib.go.kr:7443/dls_le/index.php?mod=wdDataSearch&act=searchIList&item=total&word=
+cne.go.kr'|https://djlib.cne.go.kr/api/srch/bookSearch.do?menuId=MNU_0000000000000515&searchCondition=ALL&searchTxt=
+library.chungnam.go.kr|https://library.chungnam.go.kr/search/uni/uniSearchResultPoss.do?sf=TITL&st=
+ascl.asan.go.kr|https://lib.asan.go.kr/dls_le/index.php?mod=wdDataSearch&act=searchIList&item=total&word=
+lib.jbe.go.kr|https://lib.jbe.go.kr/jbe/intro/search/index.do?menu_idx=9&search_type=L_TITLE&booktype=BOOK&libraryCodes=MV,MB,MC,MH,MJ,MF,MG,MR,MK,MU,MP,MD,ME,MT,MS,MA,MQ,MN&search_text=
+lib.jeonju.go.kr|https://lib.jeonju.go.kr/index.jeonju?menuCd=DOM_000000101001001000&book_type=BOOK&manage_code=JL,MA,ST,WT,PH,HJ,DT,GT,IT,MB,JT,MC,JQ&search_txt=
+gjl.gimje.go.kr|https://gjl.gimje.go.kr/index.gimje?menuCd=DOM_000000101001000000&bbo_type=normal&book_type=BOOK&search_txt=
+lib.iksan.go.kr'|https://lib.iksan.go.kr/main/site/search/bookSearch.do?cmd_name=bookandnonbooksearch&search_type=detail&search_item=search_title&search_txt=
+lib.gunsan.go.kr|https://lib.gunsan.go.kr/web/menu/10003/program/30001/searchResultList.do?searchType=SIMPLE&searchManageCode=ALL&searchKeyword=
+library.suncheon.go.kr|https://library.suncheon.go.kr/lib/book/search/searchIndex.do?searchType=&menuCd=L001001001&mediaCode=&searchTag_list=on&search=
+lib.gwangyang.go.kr|https://lib.gwangyang.go.kr/lib/book/search/searchIndex.do?searchType=&menuCd=L001001001&search=
+gbelib.kr'|https://www.gbelib.kr/gbelib/intro/totalSearch/index.do?menu_idx=150&booktype=TOTAL&search_text=
+phlib.pohang.go.kr'|https://phlib.pohang.go.kr/phlib/intro/search/index.do?menu_idx=297&search_type2=TITLE&LibraryCodes=GuALL,MD,MA,MB,MC,ME,MF,PM,MH,MI,MJ,DongALL,NA,NB,NC,ND,NF,NG,NH,NE,NJ,NK,NL,NM,NN,NP,NQ,NS,NU,NV,NY,NZ,PC,PD,PE,PG,PH,PI,PJ,PK,PL,PN,PQ,ZZ,PS,PT,PU,PB,PV,PR&booktype=BOOK&search_type=%EC%86%8C%EC%9E%A5%EC%9E%90%EB%A3%8C%EA%B2%80%EC%83%89&search_text=
+lib.gumi.go.kr|https://lib.gumi.go.kr/page.do?mid=7&searchWord=
+library.gyeongju.go.kr|https://library.gyeongju.go.kr/?page_id=search_booklist&mode=tBookList&collection=tot_book&search_field1=IAL&search_txt=
+lib.uljin.go.kr|https://lib.uljin.go.kr/content/01search/01_01.php?TAG1_cmd=IAL&TAG1_keyword=
+lib.andong.go.kr|https://lib.andong.go.kr/andonglibrary/intro/search/index.do?menu_idx=349&search_type=TITLE&search_type2=TITLE&viewPage=1&manage_code=OD,MA,GN&search_text=
+library.chilgok.go.kr|https://library.chilgok.go.kr/cg/intro/search/index.do?menu_idx=349&search_type=title&search_text=
+gbgs.go.kr|https://www.gbgs.go.kr/lib/kolas/search.tc?mn=1053&pageSeq=587&jongbook=_book&resultListType=list&startpage=1&mode=5&field1=IAL&sort=RK+DESC&limitpage=10&value1=
+lib.jinju.go.kr|https://lib.jinju.go.kr/front/index.php?g_page=search&m_page=search01&searchItem=total&searchWord=
+tongyeonglib.or.kr|https://www.tongyeonglib.or.kr/library/index.php?g_page=search&m_page=search01&search_mod=wdDataSearchTotal&searchWord=
+lib.changwon.go.kr',148043,148013,148120,148023,148035|https://lib.changwon.go.kr/book/search.php?lib_code=cl&search_type=normal&outter=Y&search_txt=
+lib.gimhae.go.kr'|http://libbook.gimhae.go.kr:8080/search/list.do?cpage=1&_es=1&dong=&stype=total&oby=&sstring=
+lib.geoje.go.kr|https://lib.geoje.go.kr/com/requestPage.do?selMenuNo=103010000&returnUrl=/service/bookSearch.do&search_txt=
+lib.jeju.go.kr|https://www.jeju.go.kr/lib/service/search/simple.htm?q=`.split("\n").flatMap((x) => { const i = x.indexOf("|"), q = x.slice(0, i).includes("'"); return x.slice(0, i).replace("'", "").split(",").map((k) => [k, [q ? "'" : "", x.slice(i + 1)]]); }));
+const LIB_JGE = { njlib: "a3", mplib: "a2", gylib: "a5", hnlib: "b3", bglib: "a9", bslib: "a8", yglib: "b7", yalib: "b4", jslib: "b8", jhlib: "b2", jdlib: "b9", hplib: "b6", hslib: "b1", gslib: "c1", grlib: "a7", nplib: "a4", dylib: "a6" }; // 전남 교육청 도서관
+const libHomes = new Map(); // 도서관번호 → 누리집 주소 (정보나루)
+function libHost(l) {
+  const h = (libHomes.get(l.code) || "").replace(/^https?:\/\/(www\.)?/, "").split(/[/:?]/)[0].replace(/^\w+\.(cne\.go\.kr)$/, "$1"), j = h.match(/^(\w+)\.jge\.go\.kr$/);
+  return LIB_HOST.get(String(l.code)) || LIB_HOST.get(h) || (LIB_JGE[j?.[1]] ? ["", `https://${h}/book/search_book/search.es?mid=${LIB_JGE[j[1]]}0101010100&vSrchText0=`] : LIB_HOST.get(String(libCfg().region)));
+}
 function libNow(l, title) {
   const t0 = String(title || ""), t = t0.replace(/\([^)]*\)|\[[^\]]*\]|#\d+/g, " ").split(/\s*[:=]\s/)[0].replace(/[?!]+/g, " ").replace(/\s+/g, " ").trim() || t0;
-  if (LIB_MAPO.has(l.code)) return `https://mplib.mapo.go.kr/mcl/PGM3007/plusSearchResultList.do?searchKey=ALL&searchKeyword=${encodeURIComponent(t)}`;
+  const gu = LIB_GU.get(String(l.code)) || libHost(l);
+  if (gu) { let q = t.replace(/[’`]/g, "'"); if (/['_]$/.test(gu[0])) q = q.replace(/'/g, ""); if (/_$/.test(gu[0])) q = q.replace(/\s+/g, "_"); return gu[1] + encodeURIComponent(q); }
   if (/^서울특별시교육청/.test(l.name)) return `https://lib.sen.go.kr/lib/intro/search/index.do?menu_idx=40&locExquery=${l.code}&editMode=normal&search_type=titlecollquery&officeNm=${encodeURIComponent("전체")}&mainSearchType=on&search_text=${encodeURIComponent(t.replace(/['’`]\w*/g, "") || t)}`; /* 교육청 누리집은 's가 있으면 못 찾아요 */
   const bs = /^부산/.test(l.name) && LIB_BUSAN[l.name.replace(/^부산광역시립?|\s/g, "")];
   return bs ? `https://library.busan.go.kr/portal/intro/search/indexForAllDetail.do?menu_idx=93&booktype=BOOKANDNONBOOK&mode=tBookList&page_id=result&viewPage=1&libraryCodes=${bs}&title=${encodeURIComponent(t)}` : "";
@@ -3313,7 +3428,7 @@ async function paintLib() {
     if (seq !== libSeq) return;
   }
   if (noKey) { body.innerHTML = `<p class="muted lb-none">도서관 연결을 준비하고 있어요. 곧 도서관마다 있는 책과 빌릴 수 있는지가 보여요</p>` + plain(); return; }
-  const homes = new Map(); // v616: 바로 찾는 주소를 모르는 도서관은 누리집 첫 화면
+  const homes = libHomes; // v616: 바로 찾는 주소를 모르는 도서관은 누리집 첫 화면
   if (c.region && c.libs.some((l) => !libNow(l, "가"))) try { for (const x of (await libApi({ a: "libs", region: c.region, v: 2 }, 7 * 864e5)).libs || []) if (x.url) homes.set(x.code, x.url); } catch { /* 누리집 단추만 안 나와요 */ }
   if (seq !== libSeq) return;
   const found = new Set();
