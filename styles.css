@@ -6675,3 +6675,4 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 /* v617: 몇 번째 숫자 더 작게 */
 .di-t .sib-n.di-n { min-width: 11px; height: 11px; padding: 0 2px; font-size: 7.5px; line-height: 11px; }
 @supports (text-box: trim-both cap alphabetic) { .di-t .sib-n.di-n { height: auto; padding: 2.8px 2px; line-height: 1; } }
+.sg-text + .yt-card { margin-top: 10px; }

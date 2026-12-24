@@ -35,7 +35,7 @@ export const linkHtml = (h) => String(h).replace(/(\bhttps?:\/\/|\bwww\.)[^\s<>"
 // v472: 글 속 유튜브 주소 → 썸네일 카드 (누르면 유튜브로). 한 문단에 3개까지
 const YT_RE = /(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^\s<>"]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/g;
 export const ytIds = (t) => [...new Set([...String(t || "").matchAll(YT_RE)].map((m) => m[1]))].slice(0, 3);
-const ytCards = (t) => ytIds(t).map((id) => `<a class="yt-card" href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener noreferrer nofollow"><span class="yt-im"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy"><i aria-hidden="true">▶</i></span><span class="yt-tx"><b>유튜브 영상</b><small>youtube.com · 눌러서 보기</small></span></a>`);
+export const ytCards = (t) => ytIds(t).map((id) => `<a class="yt-card" href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener noreferrer nofollow"><span class="yt-im"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy"><i aria-hidden="true">▶</i></span><span class="yt-tx"><b>유튜브 영상</b><small>youtube.com · 눌러서 보기</small></span></a>`);
 // 사진 표시를 뺀 글만 (목록 미리보기 · 기록장 내보내기용)
 export const plainText = (body) => stripTok(String(body || "").split("\n").filter((l) => l.trim() !== MARK && l.trim() !== BMARK && l.trim() !== FMARK).join("\n")).replace(/\n{3,}/g, "\n\n").trim();
 

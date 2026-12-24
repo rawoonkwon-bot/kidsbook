@@ -6,7 +6,7 @@ import * as sync from "./sync.js";
 import { jamItem } from "./jam.js"; // v443: 가져온 잠수네 기록 알아보기
 import { ico, toIcon, ICON_EMOJI, PICK } from "./icons.js";
 import { faceSvg, validFace, FACE_COLORS, FACE_COUNT } from "./faces.js";
-import { makeRich, makeRichCE, richHtml, plainText, folioHtml, folioSig, linkHtml, MARK } from "./rich.js";
+import { makeRich, makeRichCE, richHtml, plainText, folioHtml, folioSig, linkHtml, ytCards, MARK } from "./rich.js";
 import { editPhoto } from "./photoedit.js?v565";
 // v564: 사진 꾸미기 — 이미 올린 사진이면 받아 와서 고쳐요
 async function peEdit(p) { try { let f = p.file; if (!f) { const b = await (await fetch(p.url)).blob(); f = new File([b], "photo.jpg", { type: b.type || "image/jpeg" }); } return await editPhoto(f); } catch { toast("이 사진은 꾸미지 못했어요"); return null; } }
@@ -8665,7 +8665,7 @@ function paintBlogPost() {
   const ph = b.photos || [];
   $("bvBody").dataset.bv = ""; // v477
   if (isShort(b) && ph.length) { // 바나나그램: 인스타처럼 사진을 옆으로 넘겨 보고, 글은 아래에
-    $("bvBody").innerHTML = `<div class="sg-car"><div class="sg-track">${ph.map((p) => `<img data-sp="${esc(p)}" alt="">`).join("")}</div>${ph.length > 1 ? `<span class="sg-cnt">1/${ph.length}</span><button type="button" class="sg-nav sg-prev" aria-label="이전 사진" hidden>‹</button><button type="button" class="sg-nav sg-next" aria-label="다음 사진">›</button><div class="sg-dots">${ph.map((_, i) => `<i class="${i ? "" : "on"}" data-i="${i}"></i>`).join("")}</div>` : ""}</div>${plainText(b.body) ? `<p class="sg-text">${esc(plainText(b.body))}</p>` : ""}`;
+    $("bvBody").innerHTML = `<div class="sg-car"><div class="sg-track">${ph.map((p) => `<img data-sp="${esc(p)}" alt="">`).join("")}</div>${ph.length > 1 ? `<span class="sg-cnt">1/${ph.length}</span><button type="button" class="sg-nav sg-prev" aria-label="이전 사진" hidden>‹</button><button type="button" class="sg-nav sg-next" aria-label="다음 사진">›</button><div class="sg-dots">${ph.map((_, i) => `<i class="${i ? "" : "on"}" data-i="${i}"></i>`).join("")}</div>` : ""}</div>${plainText(b.body) ? `<p class="sg-text">${linkHtml(esc(plainText(b.body)))}</p>${ytCards(plainText(b.body)).join("")}` : ""}`;
     fillSnImgs($("bvBody"), true);
     const tr = $("bvBody").querySelector(".sg-track");
     if (ph.length > 1) tr.addEventListener("scroll", () => {
