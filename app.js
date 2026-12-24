@@ -3082,12 +3082,14 @@ const IC_EAR = SVG_I('<path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" wi
 function kidPick(title, head, preset) {
   return new Promise((done) => {
     const d = $("kidPick"), sel = new Set(preset);
+    const kidsOnly = kids.filter((k) => !k.adult).length ? kids.filter((k) => !k.adult) : kids; // v619: 「아이 모두」는 아이만 (엄마 줄은 빼요)
+    const allOn = () => kidsOnly.every((k) => sel.has(k.id));
     $("kpH").textContent = head; $("kpT").textContent = title || "";
-    const paint = () => { $("kpList").innerHTML = kids.map((k) => `<button type="button" class="kp-kid${sel.has(k.id) ? " on" : ""}" data-kp="${esc(k.id)}">${esc(k.nick)}${gradeOf(k) ? ` <small>${gradeOf(k)}</small>` : ""}<i aria-hidden="true">${sel.has(k.id) ? "✓" : ""}</i></button>`).join("") + `<button type="button" class="kp-kid kp-all${sel.size === kids.length ? " on" : ""}" data-kp="*">아이 모두<i aria-hidden="true">${sel.size === kids.length ? "✓" : ""}</i></button>`; };
+    const paint = () => { $("kpList").innerHTML = kids.map((k) => `<button type="button" class="kp-kid${sel.has(k.id) ? " on" : ""}" data-kp="${esc(k.id)}">${esc(k.nick)}${gradeOf(k) ? ` <small>${gradeOf(k)}</small>` : ""}<i aria-hidden="true">${sel.has(k.id) ? "✓" : ""}</i></button>`).join("") + `<button type="button" class="kp-kid kp-all${allOn() ? " on" : ""}" data-kp="*">아이 모두<i aria-hidden="true">${allOn() ? "✓" : ""}</i></button>`; };
     const end = (v) => { d.removeEventListener("click", onClick); d.removeEventListener("close", onClose); if (d.open) d.close(); done(v); };
     const onClick = (e) => {
       const b = e.target.closest("[data-kp]");
-      if (b) { const id = b.dataset.kp; if (id === "*") { if (sel.size === kids.length) sel.clear(); else kids.forEach((k) => sel.add(k.id)); } else if (sel.has(id)) sel.delete(id); else sel.add(id); paint(); return; }
+      if (b) { const id = b.dataset.kp; if (id === "*") { if (allOn()) kidsOnly.forEach((k) => sel.delete(k.id)); else kidsOnly.forEach((k) => sel.add(k.id)); } else if (sel.has(id)) sel.delete(id); else sel.add(id); paint(); return; }
       if (e.target.closest("#kpOk")) end([...sel]); else if (e.target.closest("#kpNo") || e.target === d) end(null);
     };
     const onClose = () => end(null);
