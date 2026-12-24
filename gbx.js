@@ -41,6 +41,7 @@ function css() {
   st.textContent = `
 .gbx{--gf:var(--forest,#2F5D3A);--gs:var(--sage,#DDE5D3);--gl:#E2DCCF;--gp:#B83F7A;--gm:var(--muted,#6E776F)}
 .gbx-kids{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}.gbx-kids button{min-height:36px;padding:0 13px;border-radius:18px;border:1px solid var(--gl);background:#fff;font:inherit;font-size:14px;font-weight:700;color:var(--ink);cursor:pointer}.gbx-kids button.on{background:var(--gf);border-color:var(--gf);color:#fff}
+.gbx-kids button.mom{border-style:dashed;border-color:#C98A9B;color:#9A4F64}.gbx-kids button.mom.on{background:#A8566C;border:1px solid #A8566C;color:#fff}.gbx-who{display:flex;gap:4px;margin:8px 0 2px}.gbx-who button{min-height:34px;padding:0 12px;border:0;border-radius:17px;background:none;font:inherit;font-size:13px;font-weight:700;color:var(--gm);cursor:pointer}.gbx-who button.on{background:var(--gs);color:var(--gf)}
 .gbx-cs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 2px}
 .gbx-cs button{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:2px;border:0;background:none;font:inherit;color:var(--ink);cursor:pointer}
 .gbx-cs button[aria-pressed=true] .bnn{border-color:var(--gf);background:var(--gs)}.gbx-cs button[aria-pressed=true] b{color:var(--gf)}
@@ -140,10 +141,13 @@ async function loadFriends(force) {
 }
 
 // ---------- 아이 · 코스 · 판 ----------
-const kidList = () => ctx.kids().filter((k) => !k.adult);
+// v621: 엄마 판 — 엄마 줄도 아이들 뒤에 함께 (이름은 「엄마」, 처음 출판사는 민음사)
+const kidList = () => { const ks = ctx.kids(); return [...ks.filter((k) => !k.adult), ...ks.filter((k) => k.adult)]; };
+const nameOf = (k) => (k?.adult ? "엄마" : k?.nick || ""), grOf = (k) => (k?.adult ? "어른" : ctx.gradeOf(k) || "");
+let frWho = ""; // 같이 하기: ""=모두 · kid=아이들 · mom=엄마들
 const curKid = () => { const ks = kidList(); return ks.find((k) => k.id === ctx.activeKid()) || null; };
 // v423: 코스 동그라미 없이 아이마다 판 하나 — 학년 코스가 우리 판, 다른 코스에 만든 판은 '전에 만든 판'
-const gradeCourse = (k) => { const g = ctx.gradeOf(k) || ""; return /^중|^고|졸업/.test(g) ? "mid" : /^초[4-6]/.test(g) ? "high" : "low"; };
+const gradeCourse = (k) => { if (k?.adult) return "mid"; const g = ctx.gradeOf(k) || ""; return /^중|^고|졸업/.test(g) ? "mid" : /^초[4-6]/.test(g) ? "high" : "low"; };
 function defCourse(k) {
   const gc = gradeCourse(k), bs = mine.filter((b) => b.kid === k.id);
   if (!bs.length || bs.some((b) => b.course === gc)) return gc;
@@ -156,7 +160,7 @@ function current(k, c) {
   const bs = boardsOf(k, c), last = bs[bs.length - 1];
   if (last) return last;
   const cells = Array(9).fill(null); if (COURSES[c].free) cells[4] = "__free";
-  return { id: null, kid: k.id, kid_name: k.nick || "", grade: ctx.gradeOf(k) || "", course: c, round: 1, cells, marks: [], stamped: [], lines: 0, done: false, public: LS.get("gbxPub", {})[k.id] !== false };
+  return { id: null, kid: k.id, kid_name: nameOf(k), grade: grOf(k), course: c, round: 1, cells, marks: [], stamped: [], lines: 0, done: false, public: LS.get("gbxPub", {})[k.id] !== false };
 }
 const usedBefore = (k, c, round) => new Set(boardsOf(k, c).filter((b) => b.round < round).flatMap((b) => b.cells.filter((t) => t && t !== "__free").map(tOf)));
 
@@ -187,7 +191,7 @@ const linesOf = (st) => LN.filter((l) => l.every((i) => st.includes(i))).length;
 // 도장 · 줄 · 완주를 다시 셈 — 바뀌었으면 저장하고 새 소식 남김
 async function settle(b, anim) {
   const st = stampOf(b), ln = linesOf(st), full = b.cells.every((t) => t) && st.length === 9;
-  { const k = kidList().find((x) => x.id === b.kid); if (k) { b.kid_name = k.nick || ""; b.grade = ctx.gradeOf(k) || ""; } }
+  { const k = kidList().find((x) => x.id === b.kid); if (k) { b.kid_name = nameOf(k); b.grade = grOf(k); } }
   const old = new Set(b.stamped || []), oldLines = b.lines || 0, oldDone = !!b.done;
   const same = st.length === old.size && st.every((i) => old.has(i)) && ln === oldLines && full === oldDone;
   b.stamped = st; b.lines = ln; b.done = full;
@@ -238,7 +242,7 @@ async function paintBingo(drop) {
   const doneRounds = boardsOf(k, course).filter((x) => x.done).map((x) => x.round);
   const guide = !LS.get("gbxGuide", false);
   root.innerHTML = `
-${ks.length > 1 ? `<div class="gbx-kids">${ks.map((x) => `<button type="button" data-k="${esc(x.id)}" class="${x.id === k.id ? "on" : ""}">${esc(x.nick || "아이")}${ctx.gradeOf(x) ? ` · ${esc(ctx.gradeOf(x))}` : ""}</button>`).join("")}</div>` : ""}
+<div class="gbx-kids">${ks.map((x) => `<button type="button" data-k="${esc(x.id)}" class="${x.adult ? "mom " : ""}${x.id === k.id ? "on" : ""}">${esc(nameOf(x) || "아이")}${!x.adult && ctx.gradeOf(x) ? ` · ${esc(ctx.gradeOf(x))}` : ""}</button>`).join("")}${ks.some((x) => x.adult) || !ctx.addMom ? "" : `<button type="button" class="mom add" data-a="addmom">＋ 엄마도 하기</button>`}</div>
 ${guide ? `<div class="gbx-guide"><button type="button" class="ok" data-a="gok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5l10 -10"/></svg>알겠어요</button><b>처음이라면</b><ol><li>칸을 눌러 읽고 싶은 책을 골라요</li><li>다 읽으면 도장 꽝! 책장에도 완독으로 남아요</li><li>한 줄이 모이면 빙고, 9칸을 채우면 다음 판</li></ol></div>` : ""}
 ${vb ? `<div class="gbx-vbar"><b>🏅 ${b.round}판 완주 · 지난 판은 보기만 돼요</b><button type="button" data-pv="0">지금 판으로 돌아가기 ›</button></div>` : ""}
 <div class="gbx-bar"><b><span class="bbn">${BN[course]}</span>${b.round}번째 판 · ${vb ? "완주 🏅" : "3×3"}${course !== main ? ` <i class="gbx-oldt">전에 만든 판</i>` : ""}</b><span>고른 책 ${filled} · 읽은 책 ${read}</span></div>
@@ -327,7 +331,9 @@ async function onSheet(e) {
 let clr = 0;
 async function onRoot(e) {
   const x = e.target.closest("button"); if (!x || busy) return;
-  if (x.dataset.k) { ctx.setKid(x.dataset.k); course = ""; await paintBingo(); return; }
+  if (x.dataset.fw != null) { frWho = x.dataset.fw; frOpen = false; frPage = 0; paintFriends(); return; }
+  if (x.dataset.a === "addmom") { ctx.addMom?.(); return; }
+  if (x.dataset.k) { ctx.setKid(x.dataset.k); course = ""; pickC = ""; await paintBingo(); return; }
   if (x.dataset.oc) { course = x.dataset.oc; view = 0; prevLines = -1; await paintBingo(); return; }
   if (x.dataset.pv != null) { view = +x.dataset.pv; await paintBingo(); return; }
   if (x.dataset.i != null && x.classList.contains("gbx-cell")) { const k = curKid(); sheetI = +x.dataset.i; const pb = view ? boardsOf(k, course).find((y) => y.round === view) : null; cellMenu(pb || current(k, course), sheetI, !!pb); return; }
@@ -342,7 +348,7 @@ async function onRoot(e) {
   if (!k) return;
   const b = current(k, course);
   if (a === "auto") {
-    const pk = PUBS[pickC] ? pickC : TRK[course] || "is", used = new Set([...b.cells.filter(Boolean).map(tOf), ...usedBefore(k, course, b.round)].map(norm)), left = PUBS[pk].b.map((y) => y[1]).filter((t) => !used.has(norm(t))).map((t) => `${t}|${pk}`);
+    const pk = PUBS[pickC] ? pickC : TRK[course] || "is", used = new Set([...b.cells.filter(Boolean).map(tOf), ...usedBefore(k, course, b.round)].map(norm)), left = PUBS[pk].b.map((y) => y[1]).filter((t) => !used.has(norm(t)) && !/\s[2-9]$/.test(t)).map((t) => `${t}|${pk}`);
     if (!b.cells.some((t) => !t)) return;
     busy = true; for (let i = 0; i < 9; i++) if (!b.cells[i] && left.length) b.cells[i] = left.splice(Math.floor(Math.random() * left.length), 1)[0];
     b._dirty = true; try { await settle(b); } catch { alert("저장하지 못했어요. 인터넷 연결을 확인해 주세요."); } busy = false; await paintBingo(); return;
@@ -368,10 +374,10 @@ async function heart(x) {
 }
 function paintFriends() {
   const box = root?.querySelector(".gbx-frwrap"); if (!box) return;
-  const myIds = new Set(mine.map((b) => b.id)), all = (fr?.boards || []).filter((b) => !myIds.has(b.id)), feed = fr?.feed || [];
+  const myIds = new Set(mine.map((b) => b.id)), every = (fr?.boards || []).filter((b) => !myIds.has(b.id)), isMom = (b) => b.grade === "어른", moms = every.filter(isMom).length, all = !moms || !frWho ? every : every.filter((b) => isMom(b) === (frWho === "mom")), feed = fr?.feed || [];
   const k = curKid(), pub = k ? (mine.some((b) => b.kid === k.id) ? mine.filter((b) => b.kid === k.id).every((b) => b.public) : LS.get("gbxPub", {})[k.id] !== false) : true;
-  const vis = k ? `<div class="gbx-vis" style="margin-bottom:6px"><label for="gbxVis">${esc(k.nick || "우리 아이")} 판을 친구들에게 보이기<br><small>별칭으로만 보여요. 끄면 나만 봐요.</small></label><input type="checkbox" class="gbx-sw" id="gbxVis" ${pub ? "checked" : ""}></div>` : "";
-  if (!all.length && !feed.length) {
+  const vis = k ? `<div class="gbx-vis" style="margin-bottom:6px"><label for="gbxVis">${k.adult ? "엄마" : esc(k.nick || "우리 아이")} 판을 친구들에게 보이기<br><small>별칭으로만 보여요. 끄면 나만 봐요.</small></label><input type="checkbox" class="gbx-sw" id="gbxVis" ${pub ? "checked" : ""}></div>` : "";
+  if (!every.length && !feed.length) {
     box.innerHTML = `<div class="gbx-empty">${BN.high}<b>아직 함께하는 친구가 없어요</b><p>우리 아이가 첫 번째로 시작해 볼까요?<br>우리 아이가 도장을 찍으면 여기에 제일 먼저 보여요.</p><button type="button" class="gbx-btn" data-a="start" style="width:100%">위 빙고판에서 책 고르기</button></div>${vis}`;
     return;
   }
@@ -379,11 +385,11 @@ function paintFriends() {
   const L = frOpen ? all.slice(frPage * FPG, frPage * FPG + FPG) : all.slice(0, FIRST);
   const FD = 5, fdPages = Math.max(1, Math.ceil(feed.length / FD)); fdPage = Math.min(Math.max(fdPage, 0), fdPages - 1);
   const FL = fdOpen ? feed.slice(fdPage * FD, fdPage * FD + FD) : feed.slice(0, 3);
-  box.innerHTML = `<div class="gbx-box"><div class="gbx-frh"><b>고전 빙고 친구들</b><small>${all.length}명</small></div>
+  box.innerHTML = `<div class="gbx-box"><div class="gbx-frh"><b>고전 빙고 친구들</b><small>${all.length}명</small></div>${moms ? `<div class="gbx-who">${[["", "모두"], ["kid", "아이들"], ["mom", `엄마들 ${moms}`]].map(([v, t]) => `<button type="button" data-fw="${v}" class="${frWho === v ? "on" : ""}">${t}</button>`).join("")}</div>` : ""}
 ${feed.length ? `<ul class="gbx-feed">${FL.map((e) => `<li>${feedLine(e)}<small>${ago(e.created_at)}</small></li>`).join("")}</ul>${fdOpen && fdPages > 1 ? `<div class="gbx-pg"><button type="button" data-a="fdpg" data-d="-1"${fdPage ? "" : " disabled"}>‹ 이전</button><span>${fdPage + 1} / ${fdPages}</span><button type="button" data-a="fdpg" data-d="1"${fdPage < fdPages - 1 ? "" : " disabled"}>다음 ›</button></div>` : ""}${feed.length > 3 ? `<button type="button" class="gbx-fdmore" data-a="fdmore">${fdOpen ? "소식 접기 ▲" : "소식 더 보기 ▼"}</button>` : ""}` : ""}
 ${all.length ? `<div class="gbx-fr">${L.map((f) => {
     const st = new Set(f.stamped || []);
-    return `<div class="gbx-fc"><div class="who"><span>${BN[f.course] || ""}</span>${esc(f.nick || "친구")} · ${esc(f.kid_name || "")}<small>${f.grade ? `${esc(f.grade)} · ` : ""}${f.round}번째 판</small></div><div class="gbx-mg">${(f.cells || []).concat(Array(9).fill(null)).slice(0, 9).map((t, j) => t === "__free" ? `<i class="f"></i>` : st.has(j) ? `<i class="r" style="--c:${(BOOK[f.course]?.get(tOf(t)) || bookOf(f.course, tOf(t)) || {}).col || "#7E8780"}"></i>` : t ? `<i class="p" title="${esc(tOf(t))}"></i>` : `<i></i>`).join("")}</div><div class="meta">도장 ${[...st].filter((j) => f.cells[j] !== "__free").length} · 빙고 <b>${f.lines}줄</b>${f.finished ? ` · 🏅${f.finished}` : ""}</div><button type="button" class="gbx-heart${f.liked ? " on" : ""}" data-h="${f.id}">${f.liked ? "♥" : "♡"} 응원 ${f.hearts}</button></div>`;
+    return `<div class="gbx-fc"><div class="who"><span>${BN[f.course] || ""}</span>${esc(f.nick || "친구")} · ${esc(f.kid_name || "")}<small>${f.grade && !isMom(f) ? `${esc(f.grade)} · ` : ""}${f.round}번째 판</small></div><div class="gbx-mg">${(f.cells || []).concat(Array(9).fill(null)).slice(0, 9).map((t, j) => t === "__free" ? `<i class="f"></i>` : st.has(j) ? `<i class="r" style="--c:${(BOOK[f.course]?.get(tOf(t)) || bookOf(f.course, tOf(t)) || {}).col || "#7E8780"}"></i>` : t ? `<i class="p" title="${esc(tOf(t))}"></i>` : `<i></i>`).join("")}</div><div class="meta">도장 ${[...st].filter((j) => f.cells[j] !== "__free").length} · 빙고 <b>${f.lines}줄</b>${f.finished ? ` · 🏅${f.finished}` : ""}</div><button type="button" class="gbx-heart${f.liked ? " on" : ""}" data-h="${f.id}">${f.liked ? "♥" : "♡"} 응원 ${f.hearts}</button></div>`;
   }).join("")}</div>${frOpen && pages > 1 ? `<div class="gbx-pg"><button type="button" data-a="fpg" data-d="-1"${frPage ? "" : " disabled"}>‹ 이전</button><span>${frPage + 1} / ${pages}</span><button type="button" data-a="fpg" data-d="1"${frPage < pages - 1 ? "" : " disabled"}>다음 ›</button></div>` : ""}${all.length > FIRST ? `<button type="button" class="gbx-more" data-a="more">${frOpen ? "접기 ▲" : `친구들 더 보기 (${all.length - FIRST}명) ▼`}</button>` : ""}` : `<p class="gbx-msg">친구들 판이 곧 여기에 보여요.</p>`}</div>${vis}`;
 }
 async function onVis(e) {
