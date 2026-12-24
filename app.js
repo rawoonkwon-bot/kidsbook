@@ -439,6 +439,7 @@ const isKoTitle = (t) => { t = t || ""; let v = koMemo.get(t); if (v === undefin
 // v529: 노부영(제이와이북스 영어 그림책 · 세이펜 · 마더구스 · 수퍼베스트 · 송 애니메이션)은 늘 영어책
 const NOBU_RE = /노부영/;
 const isKoTitle0 = (t) => {
+  if (/영문판|영어판/.test(t) && !/대역|한영|영한/.test(t)) return false; // 우리나라에서 나온 영어책 (제목이 한글로 등록됨: 「세계 그림 명작: 영문판」)
   t = t || "";
   if (NOBU_RE.test(t) && /[A-Za-z]/.test(t)) return false;
   const core = t.replace(/\([^)]*\)|\[[^\]]*\]|\{[^}]*\}|〈[^〉]*〉|<[^>]*>/g, " ").trim() || t;
