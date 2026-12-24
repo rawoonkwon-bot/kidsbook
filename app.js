@@ -10988,6 +10988,7 @@ async function openCorner(cn) {
     if (pe) { $("cnLink").hidden = true; $("cnKidNick").hidden = true; $("cnPast").innerHTML = `🏁 ${info?.start_day ? `${pastMD(info.start_day)}~` : ""}${pastMD(ed)} 끝난 몰데예요 · <b>「지난 팀방」</b>에 보관돼요`; } }
   $("cnTeam").hidden = true; $("cnTeamBoard").hidden = true; $("cornerPage").classList.remove("is-team", "tm-shut", "tm-in", "wkly"); tm.posts = list;
   $("cnNb").hidden = cn !== NB;
+  $("cnLogo").hidden = cn !== NB;
   if (cn === NB) { const tx = info?.link_note || ""; if (tx) { $("cnLinkNote").hidden = false; $("cnLinkNote").innerHTML = `<details${tx.length <= 150 ? " open" : ""}><summary>코너 설명</summary>${esc(tx)}</details>`; } $("cornerPage").classList.add("wkly"); $("cnList").hidden = true; $("cnWrite").hidden = true; $("cnPast").hidden = true; await nbLoad(); }
   if (!old && cn !== NB) tmLoad(cn).then((t) => { if (!t) return; $("cnBoard").hidden = true; $("cnList").hidden = true; $("cnWrite").hidden = true; $("cornerPage").classList.add("is-team"); tbLoad(cn); }); // v422: 팀방이면 모집·참가 신청 · v423: 팀방 보드
   if (!$("cornerPage").open) $("cornerPage").showModal();
@@ -11004,7 +11005,7 @@ function nbWeeks(info = sync.cornerInfo(NB)) { // 시작 날부터 7일씩
 }
 function nbBadge() { // 홈 줄 오른쪽
   const W = nbWeeks(), t = localDay(); if (!W.length) return "";
-  if (t < W[0].day) return `${tmMd(W[0].day)} 시작`;
+  if (t < W[0].day) return `${tmMd(W[0].day)} 오픈 예정`;
   const w = W.find((x) => x.day <= t && t <= x.we); return w ? `${w.wn}주 진행 중` : "끝났어요";
 }
 const nbHead = () => sync.amAdmin() || sync.myCorners().includes(NB);
@@ -11020,7 +11021,8 @@ async function nbLoad() {
 function nbPaint() {
   const W = nbWeeks(), t = localDay(), w = W.find((x) => x.day === nb.sel), head = nbHead(), me = sync.myId(); if (!w) { $("cnNb").innerHTML = ""; return; }
   const end = W[W.length - 1].we, over = t > end, g = nbGate(w.day), open = g && nbLive(g), got = head || nb.got.has(w.day), files = g?.files || [];
-  let h = `<div class="wk-st" style="--n:${W.length}">${W.map((x) => { const now = x.day <= t && t <= x.we; return `<button type="button" class="${x.day === w.day ? "now" : x.we < t ? "old" : ""}" data-nbw="${x.day}" aria-pressed="${x.day === w.day}"><span>${x.wn}주</span><b>${tmMd(x.day)}</b><small>${now ? "이번 주" : x.we < t ? "지난 주" : "예정"}</small></button>`; }).join("")}</div>`;
+  const mons = W.length > 5 ? [...new Set(W.map((x) => x.day.slice(0, 7)))] : [""]; // 두 달이면 달마다 한 줄
+  let h = mons.map((mo) => { const ws = W.filter((x) => x.day.startsWith(mo)); return `${mo ? `<p class="nb-mon">${+mo.slice(5)}월</p>` : ""}<div class="wk-st" style="--n:${ws.length}">${ws.map((x) => { const now = x.day <= t && t <= x.we; return `<button type="button" class="${x.day === w.day ? "now" : x.we < t ? "old" : ""}" data-nbw="${x.day}" aria-pressed="${x.day === w.day}"><span>${x.wn}주</span><b>${tmMd(x.day)}</b><small>${now ? "이번 주" : x.we < t ? "지난 주" : "예정"}</small></button>`; }).join("")}</div>`; }).join("");
   if (head && !g && t <= w.we) h += `<div class="tb-acts"><button type="button" class="tb-gw" data-nbgate>${w.wn}주 글 · 워크북 올리기</button></div>`;
   if (open && files.length) h += files.map((f, i) => `<div class="nb-wb"><b>${w.wn}주 워크북${files.length > 1 ? ` ${i + 1}` : ""}<small>${esc(f.name)}</small></b><button type="button" data-nbf="${i}">${got ? (head ? "PDF 받기" : "다시 받기") : `PDF 받기 · ${BN_SVG}3`}</button></div>`).join("");
   if (!over) {
