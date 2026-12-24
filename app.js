@@ -10990,7 +10990,7 @@ async function openCorner(cn) {
   $("cnNb").hidden = cn !== NB;
   $("cnLogo").hidden = cn !== NB;
   $("cornerPage").classList.toggle("nbk", cn === NB); if (cn === NB) $("cnLinkNote").after($("cnLink")); else $("cnLinkNote").before($("cnLink")); // 북클럽은 설명 먼저, 블로그 단추는 그 아래
-  if (cn === NB) { const tx = info?.link_note || ""; if (tx) { $("cnLinkNote").hidden = false; $("cnLinkNote").innerHTML = `<div class="nb-desc" id="nbDesc">${esc(tx.trim())}</div><button type="button" class="nb-dmore" id="nbDmore" aria-expanded="false" hidden>더 보기</button>`; const d = $("nbDesc"); new ResizeObserver(() => { if (!d.clientHeight || d.classList.contains("all")) return; const cut = d.scrollHeight > d.clientHeight + 4; $("nbDmore").hidden = !cut; d.classList.toggle("cut", cut); }).observe(d); /* 화면이 열린 뒤에 길이를 잼 */ $("nbDmore").onclick = () => { const o = d.classList.toggle("all"); $("nbDmore").textContent = o ? "접기" : "더 보기"; $("nbDmore").setAttribute("aria-expanded", String(o)); }; } $("cornerPage").classList.add("wkly"); $("cnList").hidden = true; $("cnWrite").hidden = true; $("cnPast").hidden = true; await nbLoad(); }
+  if (cn === NB) { const tx = info?.link_note || ""; if (tx) { $("cnLinkNote").hidden = false; nbDescPaint(tx.trim(), false); } $("cornerPage").classList.add("wkly"); $("cnList").hidden = true; $("cnWrite").hidden = true; $("cnPast").hidden = true; await nbLoad(); }
   if (!old && cn !== NB) tmLoad(cn).then((t) => { if (!t) return; $("cnBoard").hidden = true; $("cnList").hidden = true; $("cnWrite").hidden = true; $("cornerPage").classList.add("is-team"); tbLoad(cn); }); // v422: 팀방이면 모집·참가 신청 · v423: 팀방 보드
   if (!$("cornerPage").open) $("cornerPage").showModal();
   tmFit();
@@ -11003,6 +11003,14 @@ function nbWeeks(info = sync.cornerInfo(NB)) { // 시작 날부터 7일씩
   const add = (x, n) => localDay(new Date(+x.slice(0, 4), +x.slice(5, 7) - 1, +x.slice(8, 10) + n));
   for (let d = info.start_day, n = 1; d <= info.end_day && n < 30; d = add(d, 7), n++) { const e = add(d, 6); L.push({ day: d, wn: n, we: e > info.end_day ? info.end_day : e }); }
   return L;
+}
+function nbDescPaint(tx, all) { // 설명: 앞부분만 글자로 잘라 보여 주고 더 보기 (CSS로 가리면 아이폰에서 내릴 때 위가 빈칸이 됨)
+  let sh = ""; for (const l of tx.split("\n").map((x) => x.trim()).filter(Boolean)) { if (sh && sh.length + l.length > 230) break; sh += (sh ? "\n" : "") + l; }
+  if (sh.length > 260) sh = sh.slice(0, 230).trimEnd() + "…";
+  const more = tx.length > sh.length + 40, el = $("cnLinkNote"); el.replaceChildren();
+  const d = document.createElement("div"); d.className = "nb-desc"; d.textContent = all || !more ? tx : sh; el.append(d); if (!more) return;
+  const b = document.createElement("button"); b.type = "button"; b.className = "nb-dmore"; b.textContent = all ? "접기" : "더 보기"; b.setAttribute("aria-expanded", String(all)); el.append(b);
+  b.onclick = () => { nbDescPaint(tx, !all); if (all) el.scrollIntoView({ block: "nearest" }); };
 }
 function nbBadge() { // 홈 줄 오른쪽
   const W = nbWeeks(), t = localDay(); if (!W.length) return "";
