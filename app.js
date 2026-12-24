@@ -10989,7 +10989,8 @@ async function openCorner(cn) {
   $("cnTeam").hidden = true; $("cnTeamBoard").hidden = true; $("cornerPage").classList.remove("is-team", "tm-shut", "tm-in", "wkly"); tm.posts = list;
   $("cnNb").hidden = cn !== NB;
   $("cnLogo").hidden = cn !== NB;
-  if (cn === NB) { const tx = info?.link_note || ""; if (tx) { $("cnLinkNote").hidden = false; $("cnLinkNote").innerHTML = `<details${tx.length <= 150 ? " open" : ""}><summary>코너 설명</summary>${esc(tx)}</details>`; } $("cornerPage").classList.add("wkly"); $("cnList").hidden = true; $("cnWrite").hidden = true; $("cnPast").hidden = true; await nbLoad(); }
+  $("cornerPage").classList.toggle("nbk", cn === NB); if (cn === NB) $("cnLinkNote").after($("cnLink")); else $("cnLinkNote").before($("cnLink")); // 북클럽은 설명 먼저, 블로그 단추는 그 아래
+  if (cn === NB) { const tx = info?.link_note || ""; if (tx) { $("cnLinkNote").hidden = false; $("cnLinkNote").innerHTML = `<div class="nb-desc" id="nbDesc">${esc(tx.trim())}</div><button type="button" class="nb-dmore" id="nbDmore" aria-expanded="false" hidden>더 보기</button>`; const d = $("nbDesc"); new ResizeObserver(() => { if (!d.clientHeight || d.classList.contains("all")) return; const cut = d.scrollHeight > d.clientHeight + 4; $("nbDmore").hidden = !cut; d.classList.toggle("cut", cut); }).observe(d); /* 화면이 열린 뒤에 길이를 잼 */ $("nbDmore").onclick = () => { const o = d.classList.toggle("all"); $("nbDmore").textContent = o ? "접기" : "더 보기"; $("nbDmore").setAttribute("aria-expanded", String(o)); }; } $("cornerPage").classList.add("wkly"); $("cnList").hidden = true; $("cnWrite").hidden = true; $("cnPast").hidden = true; await nbLoad(); }
   if (!old && cn !== NB) tmLoad(cn).then((t) => { if (!t) return; $("cnBoard").hidden = true; $("cnList").hidden = true; $("cnWrite").hidden = true; $("cornerPage").classList.add("is-team"); tbLoad(cn); }); // v422: 팀방이면 모집·참가 신청 · v423: 팀방 보드
   if (!$("cornerPage").open) $("cornerPage").showModal();
   tmFit();
