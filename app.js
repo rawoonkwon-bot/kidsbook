@@ -12936,9 +12936,10 @@ async function blLoad(more) {
   $("blMore").hidden = r.rows.length < 60;
 }
 function blTabs() {
+  if (/^ard?$/.test(bl.sort) && (bl.lang !== "en" || blIsLoc())) bl.sort = "pop"; // v620: AR순은 영어책만
   $("blLang").querySelectorAll("[data-l]").forEach((b) => b.setAttribute("aria-selected", b.dataset.l === bl.lang));
   $("blMenu").querySelectorAll("[data-m]").forEach((b) => b.setAttribute("aria-selected", b.dataset.m === (bl.menu === "tag" ? "pick" : bl.menu)));
-  $("blSort").querySelectorAll("[data-s]").forEach((b) => { b.setAttribute("aria-pressed", b.dataset.s === bl.sort); if (b.dataset.s === "pop") b.textContent = bl.menu === "best" && bl.shelf !== BL_SER ? "추천순" : "많이 읽은"; if (b.dataset.s in { new: 1, abc: 1 }) b.textContent = b.dataset.s === "new" ? "최신순" : "가나다순"; if (blIsLoc() && BL_LOC[bl.tag].sorts?.[b.dataset.s]) b.textContent = BL_LOC[bl.tag].sorts[b.dataset.s]; });
+  $("blSort").querySelectorAll("[data-s]").forEach((b) => { b.setAttribute("aria-pressed", b.dataset.s === bl.sort); if (b.dataset.s === "ar") { const on = /^ard?$/.test(bl.sort); b.hidden = bl.lang !== "en" || blIsLoc() || !!bl.ser; b.setAttribute("aria-pressed", on); b.textContent = !on ? "AR순" : bl.sort === "ar" ? "AR 낮은순" : "AR 높은순"; return; } if (b.dataset.s === "pop") b.textContent = bl.menu === "best" && bl.shelf !== BL_SER ? "추천순" : "많이 읽은"; if (b.dataset.s in { new: 1, abc: 1 }) b.textContent = b.dataset.s === "new" ? "최신순" : "가나다순"; if (blIsLoc() && BL_LOC[bl.tag].sorts?.[b.dataset.s]) b.textContent = BL_LOC[bl.tag].sorts[b.dataset.s]; });
   $("blView").querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === bl.view));
   $("blGrid").classList.toggle("lbx-list", bl.view === "list");
   $("blQ").placeholder = blIsLoc() ? "이 목록에서" : "제목 · 작가";
@@ -13014,7 +13015,7 @@ $("blSide").addEventListener("click", (e) => {
   blGo();
 });
 $("blView").addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (!b) return; bl.view = b.dataset.v; try { localStorage.setItem("kbc_bl_view", bl.view); } catch {} blTabs(); });
-$("blSort").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (!b) return; bl.sort = b.dataset.s; blGo(); });
+$("blSort").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (!b) return; bl.sort = b.dataset.s === "ar" && bl.sort === "ar" ? "ard" : b.dataset.s; blGo(); }); // v620: AR순은 한 번 더 누르면 거꾸로
 { let t; $("blQ").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { const had = bl.q; bl.q = $("blQ").value.trim(); if (bl.q && !had) { if (blIsLoc() && BL_LOC[bl.tag].dyn) loc.f.h = ""; else loc.f = {}; } bl.ser = ""; if (bl.q && !blIsLoc() && (!had || bl.menu !== "all")) { bl.menu = "all"; bl.shelf = bl.sub = bl.grade = bl.award = bl.tag = ""; bl.medal = false; bl.ar = []; } /* v602: 찾기는 BEST·수상작·분야를 보던 중이어도 늘 전체에서 */ blGo(); }, 350); }); }
 $("blMore").addEventListener("click", () => blLoad(true));
 $("blGrid").addEventListener("click", (e) => {

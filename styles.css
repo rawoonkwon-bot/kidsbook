@@ -6547,7 +6547,7 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .bl-aw.bl-sr { background: var(--ls, #FFF2B8); color: #1E2420; } .bl-grid.lbx-list .bl-w { order: 5; }
 .bl-tagbar { justify-content: flex-start; } .bl-tagbar > button { margin: 0; } .bl-tagbar > span { margin: 0; flex: 1; text-align: left; }
 #listsPage .page-top { align-items: center; justify-content: flex-start; } #listsPage .page-top .x-btn, #listsPage .page-top .lbx-back { margin: 0; height: 36px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; line-height: 1; } #listsPage .page-top .lbx-back[hidden] { display: none; }
-@media (max-width: 599px) { #listsPage[data-zone="lib"] .lbx-view button span { display: none; } #listsPage[data-zone="lib"] .lbx-view button { font-size: 16px; line-height: 1; } #listsPage[data-zone="lib"] .bl-bar { flex-wrap: nowrap; } #listsPage[data-zone="lib"] .bl-sort button { white-space: nowrap; } }
+@media (max-width: 599px) { #listsPage[data-zone="lib"] .lbx-view button span { display: none; } #listsPage[data-zone="lib"] .lbx-view button { font-size: 16px; line-height: 1; } #listsPage[data-zone="lib"] .bl-bar { flex-wrap: nowrap; } #listsPage[data-zone="lib"] .bl-sort button { white-space: nowrap; } #listsPage[data-zone="lib"] .bl-bar:has([data-s="ar"]:not([hidden])) { flex-wrap: wrap; } }
 @media (max-width: 379px) { #listsPage[data-zone="lib"] .bl-bar { flex-wrap: wrap; } }
 /* v600: 개인정보 동의 창 */
 .gd-sheet { gap: 10px; } .gd-sheet h3 { margin: 0; font-size: 20px; }

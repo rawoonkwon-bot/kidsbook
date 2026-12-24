@@ -640,6 +640,7 @@ export async function libList(o, from = 0, n = 60) { // o: { lang, best, shelf, 
     if (o.ser) q = q.order("ser_no", { nullsFirst: false }).order("title");
     else if (o.sort === "year") q = q.order("aw_year", { ascending: false, nullsFirst: false }).order("houses", { ascending: false });
     else if (o.sort === "new") q = q.order("pub_date", { ascending: false, nullsFirst: false });
+    else if (o.sort === "ar" || o.sort === "ard") q = q.order("ar_from", { ascending: o.sort === "ar", nullsFirst: false }).order("houses", { ascending: false }); /* v620: AR순 (시리즈는 가장 쉬운 권 기준, AR 모르는 책은 맨 뒤) */
     else if (o.sort === "abc") q = o.serOnly ? q.order("ser_sort") : q.order("title");
     else if (o.serOnly) q = q.order("ser_hs", { ascending: false, nullsFirst: false }).order("ser_sort"); /* 시리즈는 많이 읽은 순 */
     else if (o.best) q = q.order("br");
