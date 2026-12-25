@@ -708,7 +708,7 @@ function go(tab) {
   document.querySelectorAll(".tabbar button[aria-current]").forEach((b) => b.setAttribute("aria-current", "page"));
   $("kidBar").classList.toggle("off", tab !== "shelf" && tab !== "port"); // 자녀 고르기는 내 책장·포트폴리오에서만 (v466)
   placeKidBar(tab); // v302: 홈에서는 동그라미 4개 위(내 기록 바로 위), 포트폴리오에서는 맨 위
-  if (tab === "stats") { renderStats(); renderBrowse(); renderWeekNotes(); }
+  if (tab === "stats") { setTimeout(() => stView()); renderStats(); renderBrowse(); renderWeekNotes(); }
   placeYt(tab); // v469: 소식에서는 1년 기록표를 수학 공부 시간 옆으로 (달별 기록표 대신)
   if (tab === "port") { renderCalendar(); if (typeof mtPaint === "function") { if (PEEK) $("myTeams").hidden = true; else mtPaint(); } } // v523: 참가한 팀방은 우리 집에서만
   if (tab === "board") setTimeout(() => renderBoard()); // 게시판 코드가 아래에 있어서 한 박자 뒤에
@@ -4433,13 +4433,40 @@ $("entryDialog").addEventListener("close", async () => {
 });
 
 // ---------- 소식: 통계 ----------
-let catFilter = "all";
-$("catFilter").addEventListener("click", (e) => {
-  const b = e.target.closest("button[data-f]"); if (!b) return;
-  catFilter = b.dataset.f;
-  [...$("catFilter").children].forEach((x) => x.setAttribute("aria-checked", String(x === b)));
-  renderStats();
-});
+let catFilter = "";
+$("catFilter").addEventListener("change", () => { catFilter = $("catFilter").value; paintStCats(); });
+// v644: 분야 — 한글책은 분야(문학·과학…), 영어책·집중듣기는 책 종류(그림책·리더스·챕터북…). 비어 있으면 우리 DB가 아는 값으로 채워서 셈 (기록은 그대로)
+const catDb = new Map(), kindDb = new Map(), catAsked = new Set();
+const KIND_ST = { "그림책 같은 리더스": "리더스", "사전·만화": "만화·사전" };
+const enKeys = (t) => [arNormFull(t), arNorm(t), arNormLast(t)].filter((k) => k && k.length >= 2);
+async function loadCats(pool) {
+  if (!AUTH.user || AUTH.offline) return;
+  const is = [], ks = [];
+  for (const r of pool) {
+    if (catFilter === "ko") { if (!r.category && /^\d{13}$/.test(r.isbn || "") && !catAsked.has(r.isbn)) { catAsked.add(r.isbn); is.push(r.isbn); } }
+    else for (const k of enKeys(r.title)) if (!catAsked.has("k" + k)) { catAsked.add("k" + k); ks.push(k); }
+  }
+  if (!is.length && !ks.length) return;
+  const [a, b] = await Promise.all([is.length ? sync.bookCats(is).catch(() => null) : null, ks.length ? sync.enKinds(ks).catch(() => null) : null]);
+  for (const [k, v] of a || []) catDb.set(k, v); for (const [k, v] of b || []) kindDb.set(k, v);
+  if (a?.size || b?.size) paintStCats(true);
+}
+function paintStCats(again) {
+  const n = (k) => records.filter((r) => shelfOf(r) === k).length;
+  if (!catFilter) catFilter = n("ko") || !(n("en") || n("focus")) ? "ko" : n("en") ? "en" : "focus";
+  $("catFilter").value = catFilter;
+  const pool = records.filter((r) => shelfOf(r) === catFilter), ko = catFilter === "ko", by = {}; let unk = 0;
+  $("catH").textContent = ko ? "분야" : "책 종류";
+  for (const r of pool) {
+    let k = ko ? (r.category && r.category !== "미분류" ? r.category : catDb.get(r.isbn)) : enKeys(r.title).map((x) => kindDb.get(x)).find(Boolean);
+    k = KIND_ST[k] || k; if (!k) { unk++; continue; } by[k] = (by[k] || 0) + 1;
+  }
+  const rows = Object.entries(by).sort((a, b) => b[1] - a[1]), max = Math.max(1, ...rows.map((x) => x[1]));
+  $("statCats").innerHTML = (rows.length ? rows.map(([k, v]) => stBar(k, v, max, `var(--${ko ? "ko" : catFilter === "en" ? "en" : "fo"})`)).join("") : pool.length ? "" : `<p class="none">아직 기록이 없어요</p>`)
+    + (unk ? `<p class="st-unk"><span>${ko ? "분야" : "종류"}를 아직 모르는 책</span><span>${unk.toLocaleString()}권</span></p>` : "");
+  if (again !== true) loadCats(pool);
+}
+const stBar = (name, v, max, col, sub = "") => `<div class="hbar" title="${esc(name)} ${v.toLocaleString()}권"><span>${esc(name)}</span><div class="track"><div class="fill" style="width:${Math.max(3, (v / max) * 100)}%;background:${col}"></div></div><span class="val">${v.toLocaleString()}권${sub ? `<small>${sub}</small>` : ""}</span></div>`;
 // ---------- 이번 달 독서왕: 학년대(미취학·초저·초중·초고·중고등)별 이번 달 스탬프 3등까지 ----------
 const KING_BANDS = ["미취학", "초저", "초중", "초고", "중고등"];
 const eunNeun = (w) => { const c = (w || "").charCodeAt((w || "").length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? "은" : "는"; };
@@ -4470,10 +4497,9 @@ async function paintKings() {
   $("kingsSum").innerHTML = sum.length ? `우리 ${sum.join(" · ")}` : "아이 학년을 넣으면 순위에 나와요";
   $("kingsBand").innerHTML = KING_BANDS.map((b, i) => `<button type="button" role="radio" data-b="${i}" class="${i === kingsBand ? "on" : ""}" aria-checked="${i === kingsBand}">${b}</button>`).join("");
   const top = kingsData.filter((r) => r.band === kingsBand && r.rnk && r.rnk <= 3);
-  $("kingsList").innerHTML = top.length ? top.map((r) => {
-    const c = fruitState(r.total, STAMPS_PER_BOARD).cur, cls = r.rnk === 1 ? "g" : r.rnk === 2 ? "s" : "b";
-    return `<li class="${r.mine ? "me" : ""}"><span class="no ${cls}">${r.rnk}</span>${fruitSvg(c.kind.k, c.stage, c.lap, "fr")}${r.uid && !r.mine ? `<button type="button" class="who" data-u="${esc(r.uid)}" data-k="${esc(r.kid || "")}" aria-label="${esc(r.nick || "친구")} 책장 보기">` : `<span class="who">`}<b>${esc(r.nick || "친구")}</b><em>${GRADES[r.gi] || ""}</em>${r.uid && !r.mine ? `</button>` : `</span>`}<span class="n">${r.n}<small>권</small></span></li>`;
-  }).join("") : `<li class="rk-none">이번 달 아직 아무도 없어요. 첫 스탬프를 찍어 1등 해 볼까요?</li>`;
+  $("kingsList").innerHTML = top.length ? podium(top, (r) => r.uid && !r.mine
+    ? `<button type="button" class="who" data-u="${esc(r.uid)}" data-k="${esc(r.kid || "")}" aria-label="${esc(r.nick || "친구")} 책장 보기"><b>${esc(r.nick || "친구")}</b><em>${GRADES[r.gi] || ""}</em></button>`
+    : `<span class="who"><b>${esc(r.nick || "친구")}</b><em>${GRADES[r.gi] || ""}</em></span>`) : `<li class="rk-none">이번 달 아직 아무도 없어요. 첫 스탬프를 찍어 1등 해 볼까요?</li>`;
   // 펼친 안내: 우리 아이 순위와 앞 순위까지 남은 권수
   const me = kidsSorted.filter((k) => bandOfGi(gradeIdx(k)) >= 0).map((k) => {
     const r = mineRow(k), bi = bandOfGi(gradeIdx(k)), b = KING_BANDS[bi];
@@ -4487,6 +4513,12 @@ async function paintKings() {
 }
 // ---------- 이달의 AR 도우미: 이번 달 AR을 찾아 적어 준 엄마 3명 ----------
 let arhData = null, arhAt = 0, arhBusy = false;
+// v644: 시상대 — 2등 · 1등 · 3등 순으로 세우고, 같은 등수가 더 있으면 아래에 한 줄씩
+const pdFace = (nick) => { const n = [...String(nick || "?")].reduce((a, ch) => a + ch.codePointAt(0), 0); return faceSvg({ f: n % FACE_COUNT, c: n % FACE_COLORS.length }); };
+const PD_CROWN = `<svg class="pd-cr" viewBox="0 0 48 30" aria-hidden="true"><path d="M6 27 L3 6 L15 16 L24 3 L33 16 L45 6 L42 27 Z" fill="#FFCC00" stroke="#2B2B2B" stroke-width="3" stroke-linejoin="round"/></svg>`;
+const podium = (top, who) => { const t = top.slice(0, 3), more = top.slice(3);
+  return `<li class="pd">${[t[1], t[0], t[2]].map((r, i) => !r ? `<div class="pd-c"></div>` : `<div class="pd-c p${[2, 1, 3][i]}${r.mine ? " me" : ""}"><span class="pd-f">${i === 1 ? PD_CROWN : ""}${pdFace(r.nick)}</span>${who(r)}<span class="pd-b r${Math.min(r.rnk, 3)}"><b>${r.rnk}등</b><small>${r.n.toLocaleString()}권</small></span></div>`).join("")}</li>`
+    + more.map((r) => `<li class="pd-m"><b>${r.rnk}등</b>${who(r)}<span>${r.n.toLocaleString()}권</span></li>`).join(""); };
 async function paintArHelp() {
   const box = $("arHelp"); if (!box) return;
   if (!arhBusy && (!arhData || Date.now() - arhAt > 120000)) {
@@ -4501,10 +4533,7 @@ async function paintArHelp() {
   $("arHelpMon").textContent = `${new Date().getMonth() + 1}월`;
   const me = arhData.find((r) => r.mine);
   $("arHelpSum").innerHTML = `1위 <b>${esc(top[0].nick)}</b>님 · AR <b>${top[0].n}권</b>${me && me.rnk > 1 ? ` · 나는 ${me.rnk}위` : ""}`;
-  $("arHelpList").innerHTML = top.map((r) => {
-    const cls = r.rnk === 1 ? "g" : r.rnk === 2 ? "s" : "b";
-    return `<li class="${r.mine ? "me" : ""}"><span class="no ${cls}">${r.rnk}</span>${avatar(r.nick || "?", null, "av")}<span class="who"><b>${esc(r.nick)}</b></span><span class="n">${r.n}<small>권</small></span></li>`;
-  }).join("");
+  $("arHelpList").innerHTML = podium(top, (r) => `<span class="who"><b>${esc(r.nick)}</b></span>`);
 }
 // 독서왕 이름을 누르면 그 아이 책장으로 (v245)
 $("kingsList").addEventListener("click", (e) => { const b = e.target.closest(".who[data-u]"); if (b) openMom(b.dataset.u, { tab: "sh", kid: b.dataset.k }); });
@@ -4514,7 +4543,7 @@ $("kingsBand").addEventListener("click", (e) => { const b = e.target.closest("bu
 const foPages = () => tickGet("fop", () => records.filter(isFo).reduce((a, r) => { const p = pagesOf(r); return a + (p || (r.totalPages ? r.totalPages * Math.max(timesRead(r), r.done ? 1 : 0) : 0)); }, 0));
 // v414: 잠수네 단계별 — 단계 × 연도 (그해 끝까지 읽은 권수 · 그해 읽은 쪽수). 내 기록으로만, 다른 집 구경 중엔 안 보여요
 // v469: 우리 단계별 — 영어책은 미국 학년(AR 기준), 한글책은 유아~고등. 진짜 값 먼저, 없으면 회원 잠수네 기록으로 추정 (나만 보여요)
-const EN_G = ["K", "1학년", "2학년", "3학년", "4학년", "5학년", "6학년+"];
+const EN_G = ["AR 0", "AR 1", "AR 2", "AR 3", "AR 4", "AR 5", "AR 6+"]; // v644: 「1학년」 대신 AR 숫자로 (대장님 12/26)
 const KO_G = ["유아", "초저", "초중", "초고", "중등", "고등"];
 // v481: 책 페이지 — 내 잠수네 단계가 없을 때 우리 DB 단계표(회원 잠수네 기록·교과연계 목록으로 모은 것)를 같이 보여 줌
 function lvDbTxt(r) {
@@ -4523,7 +4552,7 @@ function lvDbTxt(r) {
   const j = lvEst.en.get(arNorm(t)) ?? lvEst.en.get(arNormFull(t)) ?? lvEst.en.get(arNormLast(t)); return j != null ? ` · 우리 DB J${j}` : "";
 }
 const jk2ko = (n) => (n <= 2 ? "유아" : n <= 4 ? "초저" : n <= 6 ? "초중" : n <= 8 ? "초고" : n === 9 ? "중등" : "고등");
-const arGrade = (a) => (a < 1 ? "K" : a >= 6 ? "6학년+" : `${Math.floor(a)}학년`);
+const arGrade = (a) => (a >= 6 ? "AR 6+" : `AR ${Math.max(0, Math.floor(a))}`);
 const lvEst = { en: new Map(), ko: new Map() }, lvAsked = new Set(); let lvJam = null, lvBusy = false;
 function recLevel(r) { // → { sh, g, est }
   const s0 = shelfOf(r), sh = s0 === "en" || (s0 !== "ko" && !isKoTitle(r.title)) ? "en" : "ko", /* v483: 집중듣기 영어책도 영어 단계로 */ src = String(r.srcLevel || jamLevel(r.title) || "").toUpperCase();
@@ -4566,16 +4595,14 @@ async function loadLvEst(recs) { // 진짜 값 없는 책만, 처음 한 번 서
   if (!small) lvBusy = false; done(); paintJk(true);
   if (estGot) { try { if (!$("dayInline").closest("[hidden]")) renderDayInline(); } catch { /* 달력 아님 */ } } if (estGot) lvMomRepaint(); // v483: 큰 물음이 끝나도 그날 기록을 다시 그려요
 }
-let jkMetric = "n", jkPer = "m"; // 단계별 기록: n 권수 · p 쪽수 / m 달별 · y 연도별
-$("jkTable")?.addEventListener("click", (e) => {
-  const b = e.target.closest("[data-jm],[data-jp]"); if (!b) return;
-  if (b.dataset.jm) jkMetric = b.dataset.jm; else jkPer = b.dataset.jp;
-  paintJk(true);
-});
+let jkMetric = "n", jkPer = "m", jkSh = ""; // 단계별 기록: n 권수 · p 쪽수 / m 달별 · y 연도별 / v644: ko · en · fo 한 책장씩
+$("jkTable")?.addEventListener("change", (e) => { const s = e.target.closest("select[data-j]"); if (!s) return; if (s.dataset.j === "s") jkSh = s.value; else if (s.dataset.j === "m") jkMetric = s.value; else jkPer = s.value; paintJk(); });
 function paintJk(again) {
   const box = $("jkBox"); if (!box) return;
-  const recs = PEEK ? [] : records.filter((r) => !isFo(r));
-  box.hidden = !recs.length; if (!recs.length) return;
+  box.hidden = PEEK || !records.length; if (box.hidden) return;
+  const inSh = (k) => records.filter((r) => k === "fo" ? isFo(r) : !isFo(r) && (shelfOf(r) === "en") === (k === "en"));
+  if (!jkSh) jkSh = [["ko", inSh("ko").length], ["en", inSh("en").length], ["fo", inSh("fo").length]].sort((a, b) => b[1] - a[1])[0][0];
+  const recs = inSh(jkSh);
   if (again !== true) loadLvEst(recs);
   // v470: 달마다(또는 해마다) 단계별 권수·쪽수 — 가장 많이 읽은 단계 칸만 진하게
   const now = new Date(), phone = matchMedia("(max-width: 600px)").matches, byY = jkPer === "y", byP = jkMetric === "p";
@@ -4594,7 +4621,7 @@ function paintJk(again) {
     }
   }
   if (byY) { const has = (k) => [C.en, C.ko].some((o) => Object.keys(o).some((x) => x.startsWith(k + "|"))); const i0 = keys.findIndex(has); if (i0 > 0) keys = keys.slice(i0); } // 기록이 없는 앞쪽 해는 빼요
-  const lab = (sh, g) => (sh === "en" ? (g === "K" ? "K" : g.replace("학년", "")) : g);
+  const lab = (sh, g) => g;
   const chart = (sh, G, name, col) => {
     const c = C[sh], e = E[sh]; if (!Object.keys(c).length) return "";
     const used = G.filter((g) => keys.some((k) => c[k + "|" + g]));
@@ -4606,18 +4633,17 @@ function paintJk(again) {
     const cells = rows.map((g) => `<div class="jst-row"><b>${lab(sh, g)}</b>${keys.map((k, i) => {
       const v = c[k + "|" + g] || 0, ev = e[k + "|" + g] || 0; if (!v) return `<i></i>`;
       const isTop = top[i] === g, a = isTop ? 1 : 0.2;
-      return `<i class="on${isTop ? " top dk" : ""}${ev === v ? " est" : ""}" style="--a:${a}" title="${byY ? k + "년" : Number(k.slice(5)) + "월"} ${sh === "en" ? "미국 " + g : g} ${v.toLocaleString()}${u}${ev ? ` (추정 ${ev.toLocaleString()}${u})` : ""}">${fmt(v)}</i>`; }).join("")}</div>`).join("");
+      return `<i class="on${isTop ? " top dk" : ""}${ev === v ? " est" : ""}" style="--a:${a}" title="${byY ? k + "년" : Number(k.slice(5)) + "월"} ${g} ${v.toLocaleString()}${u}${ev ? ` (추정 ${ev.toLocaleString()}${u})` : ""}">${fmt(v)}</i>`; }).join("")}</div>`).join("");
     return `<div class="jst" style="--c:${col}">
-      <div class="jst-h"><b>${name}</b><small>${sh === "en" ? "미국 학년 (AR)" : "수준"}</small></div>
       <div class="jst-g" style="--n:${keys.length}">${cells}</div>
       <div class="jst-m" style="--n:${keys.length}"><b></b>${keys.map((k) => `<span>${byY ? k.slice(2) + "년" : Number(k.slice(5)) + "월"}</span>`).join("")}</div>
-      ${unk[sh] ? `<p class="jst-u">단계 모름 ${unk[sh].toLocaleString()}${u}은 빼고 셌어요</p>` : ""}
+      ${unk[sh] ? `<p class="jst-u">${sh === "en" ? "AR" : "단계"} 모름 ${unk[sh].toLocaleString()}${u}은 빼고 셌어요</p>` : ""}
     </div>`;
   };
-  const html = chart("en", EN_G, "영어책", "var(--en, #3E7CB1)") + chart("ko", KO_G, "한글책", "var(--ko, #E8834E)");
-  const seg = (nm, cur, opts) => `<div class="seg small jst-seg" role="radiogroup">${opts.map(([k, t]) => `<button type="button" role="radio" data-${nm}="${k}" aria-checked="${cur === k}">${t}</button>`).join("")}</div>`;
-  $("jkTable").innerHTML = `<div class="jst-segs">${seg("jp", jkPer, [["m", "달별"], ["y", "연도별"]])}${seg("jm", jkMetric, [["n", "권수"], ["p", "쪽수"]])}</div>` + (html
-    ? `<div class="jst-wrap">${html}</div><p class="jk-help">칸마다 ${byY ? "그해" : "그 달"}에 읽은 ${byP ? "쪽수" : "책 권수"}예요. 진한 칸이 ${byY ? "그해" : "그 달"} 가장 많이 읽은 단계예요. 빗금 칸은 단계 값이 없어 회원들 기록으로 어림한 책이에요.</p>`
+  const col = `var(--${jkSh})`, html = chart("en", EN_G, "", col) + chart("ko", KO_G, "", col);
+  const sel = (j, cur, opts, l) => `<select class="st-sel" data-j="${j}" aria-label="${l}">${opts.map(([k, t]) => `<option value="${k}"${cur === k ? " selected" : ""}>${t}</option>`).join("")}</select>`;
+  $("jkTable").innerHTML = `<div class="jst-sels">${sel("s", jkSh, [["ko", "한글책"], ["en", "영어책"], ["fo", "집중듣기"]], "책장")}${sel("p", jkPer, [["m", "달별"], ["y", "연도별"]], "기간")}${sel("m", jkMetric, [["n", "권수"], ["p", "쪽수"]], "세는 것")}</div>` + (html
+    ? `<div class="jst-wrap">${html}</div><p class="jk-help">진한 칸이 ${byY ? "그해" : "그 달"} 가장 많이 읽은 단계예요.${Object.keys(C.en).length ? " AR 2는 2.0부터 2.9까지예요." : ""}${Object.keys(E.en).length || Object.keys(E.ko).length ? " 빗금 칸은 회원들 기록으로 어림한 책이에요." : ""}</p>`
     : `<p class="jk-help">이 기간에 단계를 아는 책 기록이 아직 없어요.</p>`);
 }
 function renderStats() {
@@ -4639,33 +4665,16 @@ function renderStats() {
     return `<div class="tile"><small>${k}</small><b title="${v}${u}">${sm}<em>${u}</em></b>${sub ? `<small class="tile-sub">${sub}</small>` : ""}</div>`;
   }).join("");
 
-  // 한글책 / 영어책 / 집중듣기
+  // 한글책 / 영어책 / 집중듣기 (v644: 다른 칸과 같은 막대로)
   const groups = Object.keys(SHELVES).map((k) => {
     const list = records.filter((r) => shelfOf(r) === k);
     const jm = journal.filter((j) => j.cat === k && j.minutes).reduce((a, j) => a + j.minutes, 0); // 포트폴리오에 따로 적은 시간 (그래프와 같은 기준)
     return { k, n: list.length, p: k === "focus" ? foPages() : list.reduce((a, r) => a + pagesOf(r), 0), m: list.reduce((a, r) => a + minsOf(r), 0) + jm, color: `var(--${k === "focus" ? "fo" : k})` };
-  });
-  const sum = groups.reduce((a, g) => a + g.n, 0);
-  $("statSplit").innerHTML = sum ? `
-    <div class="split-bar" role="img" aria-label="${groups.map((g) => `${shelfName(g.k)} ${g.n}권`).join(", ")}">
-      ${groups.filter((g) => g.n).map((g) => `<i style="width:${(g.n / sum) * 100}%;background:${g.color}" title="${shelfName(g.k)} ${g.n}권"></i>`).join("")}
-    </div>
-    <div class="split-legend">
-      ${groups.filter((g) => g.n || g.m).map((g) => `<span><i style="background:${g.color}"></i>${shelfName(g.k)} <b>${g.n}권</b> <em>${[g.p && g.p.toLocaleString() + "쪽", g.m && fmtMin(g.m)].filter(Boolean).join(" · ")}</em></span>`).join("")}
-    </div>` : `<p class="empty">아직 기록이 없어요</p>`;
-
-  // 분야별
-  const pool = catFilter === "all" ? records : records.filter((r) => shelfOf(r) === catFilter);
-  const byCat = {};
-  for (const r of pool) { const k = r.category || "미분류"; byCat[k] = (byCat[k] || 0) + 1; }
-  const rows = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
-  const max = Math.max(1, ...rows.map((x) => x[1]));
-  const color = catFilter === "ko" ? "var(--ko)" : catFilter === "en" ? "var(--en)" : catFilter === "focus" ? "var(--fo)" : "#4C6EF5";
-  $("statCats").innerHTML = rows.length ? rows.map(([k, v]) => `
-    <div class="hbar" title="${esc(k)} ${v}권"><span>${esc(k)}</span>
-      <div class="track"><div class="fill" style="width:${(v / max) * 82}%;background:${color}"></div><span class="val">${v}권</span></div></div>`).join("") +
-    (byCat["미분류"] ? `<p class="none">‘미분류’ 책은 책장에서 책을 눌러 분야를 골라 줄 수 있어요</p>` : "")
-    : `<p class="none">아직 기록이 없어요</p>`;
+  }).filter((g) => g.n || g.m);
+  const gmax = Math.max(1, ...groups.map((g) => g.n));
+  $("statSplit").className = "hbars";
+  $("statSplit").innerHTML = groups.length ? groups.map((g) => stBar(shelfName(g.k), g.n, gmax, g.color, [g.p && g.p.toLocaleString() + "쪽", g.m && fmtMin(g.m)].filter(Boolean).join(" · "))).join("") : `<p class="none">아직 기록이 없어요</p>`;
+  paintStCats();
 
   // 최근 6개월 쪽수
   const now = new Date();
@@ -4680,7 +4689,6 @@ function renderStats() {
   const pv = (v) => (v >= 10000 ? (v / 10000).toFixed(1).replace(/\.0$/, "") + "만" : v.toLocaleString());
   $("statMonths").innerHTML = months.map((m) => { const { ko, en } = mp[m]; return `
     <div class="vbar vb2" title="${Number(m.slice(5))}월 한글책 ${ko.toLocaleString()}쪽 · 영어책 ${en.toLocaleString()}쪽"><span class="vb2-in"><span class="vb2-c">${ko ? `<b>${pv(ko)}</b>` : ""}<i style="height:${(ko / mmax) * 78}%;background:var(--ko)"></i></span><span class="vb2-c">${en ? `<b>${pv(en)}</b>` : ""}<i style="height:${(en / mmax) * 78}%;background:var(--en)"></i></span></span><small>${Number(m.slice(5))}월</small></div>`; }).join("");
-  $("statMonthsLg").innerHTML = `<span><i style="background:var(--ko)"></i>한글책</span><span><i style="background:var(--en)"></i>영어책</span>`;
 }
 
 // ---------- 소식: 수학 공부 시간 (이번 주 평균 · 이번 달 평균 · 이번 달 총 시간 · 달마다) ----------
@@ -4763,12 +4771,7 @@ function renderTimeChart() {
     $("timeInfo").textContent = c.t ? `${c.title} · ${TKIND.filter(([k]) => c.v[k]).map(([k, n]) => `${n} ${fmtMin(c.v[k])}`).join(" · ")}` : `${c.title} · 기록 없음`;
   };
 }
-$("timeRange").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-r]"); if (!b) return;
-  timeRange = b.dataset.r;
-  [...$("timeRange").children].forEach((x) => x.setAttribute("aria-checked", String(x === b)));
-  renderTimeChart();
-});
+$("timeRange").addEventListener("change", () => { timeRange = $("timeRange").value; renderTimeChart(); });
 
 // ---------- 스캐너 ----------
 const scanner = new Scanner({
@@ -5046,7 +5049,7 @@ function fcOpen(then) {
 }
 $("firstCheer").addEventListener("close", () => { const f = fcThen; fcThen = null; if (f) setTimeout(f, 50); });
 $("fcMore").addEventListener("click", () => { fcThen = null; $("firstCheer").close(); returnDay = null; preferShelf = null; openScanner(); });
-$("fcLook").addEventListener("click", () => { fcThen = null; $("firstCheer").close(); go("stats"); setTimeout(() => $("browseWrap")?.scrollIntoView({ block: "start", behavior: "smooth" }), 150); });
+$("fcLook").addEventListener("click", () => { fcThen = null; $("firstCheer").close(); go("stats"); stView("news"); setTimeout(() => $("browseWrap")?.scrollIntoView({ block: "start", behavior: "smooth" }), 150); });
 
 // ---------- 카테고리 편집 ----------
 // 새 카테고리 아이콘: 책·영어·듣기는 이미 있으니 자주 쓰는 것만
@@ -5382,7 +5385,8 @@ const agoDay = (iso) => {
   return n <= 0 ? "오늘 기록" : n === 1 ? "어제 기록" : n < 30 ? `${n}일 전 기록` : "한 달 넘게 쉬는 중";
 };
 const isMutual = (uid) => follows.has(uid) && followers.has(uid);
-const momRow = (m, nbMark = true) => `<li><button type="button" class="nb-face${isMutual(m.user_id) ? " mu" : follows.has(m.user_id) ? " nb" : ""}" data-u="${esc(m.user_id)}" title="${esc(m.nick)}">${avatar(m.nick, m.face, "av nb-av")}<small>${esc(m.nick)}</small>${m.tag ? `<small class="nb-tag">${esc(m.tag)}</small>` : ""}</button></li>`;
+const nbGr = new Map(); // v644: 이웃 아이 학년
+const momRow = (m, nbMark = true) => `<li><button type="button" class="nb-face${isMutual(m.user_id) ? " mu" : follows.has(m.user_id) ? " nb" : ""}" data-u="${esc(m.user_id)}" title="${esc(m.nick)}">${avatar(m.nick, m.face, "av nb-av")}<small>${esc(m.nick)}</small>${m.tag ? `<small class="nb-tag">${esc(m.tag)}</small>` : ""}${m.gr?.length ? `<i class="gr">${m.gr.length > 2 ? esc(m.gr[0]) + " +" + (m.gr.length - 1) : esc(m.gr.join("·"))}</i>` : ""}</button></li>`;
 let follows = new Map(), followsLoaded = false, momOffset = 0, followers = new Set();
 async function renderBrowse() {
   $("browseWrap").hidden = !!(PEEK || !AUTH.user || AUTH.offline);
@@ -5404,8 +5408,9 @@ async function renderBrowse() {
 // 내 이웃: 소식 화면에는 한 줄만 (휴대폰 5명 · 컴퓨터 10명), 나머지는 "이웃 전체 보기" 화면에서 찾기 · 쪽 넘기기
 const nbSorted = () => [...follows.values()].sort((a, b) => isMutual(b.user_id) - isMutual(a.user_id));
 function paintFollows() {
-  const all = nbSorted(), n1 = WIDE.matches ? 14 : 6; // v311: 동그라미를 작게 해서 한 줄에 더 (컴퓨터 14 · 휴대폰 6)
-  $("nbList").innerHTML = all.slice(0, n1).map((m) => momRow({ ...m, updated_at: null }, false)).join("")
+  const all = nbSorted(), n1 = 5; // v644: 얼굴을 크게, 한 줄에 5집
+  const ask = all.slice(0, n1).map((m) => m.user_id).filter((u) => !nbGr.has(u)); if (ask.length) { for (const u of ask) nbGr.set(u, []); sync.nbGrades(ask).then((g) => { for (const [k, v] of g) nbGr.set(k, v); paintFollows(); }).catch(() => {}); }
+  $("nbList").innerHTML = all.slice(0, n1).map((m) => momRow({ ...m, updated_at: null, gr: nbGr.get(m.user_id) }, false)).join("")
     || `<li class="muted">아직 이웃이 없어요. 위의 학년이나 같은 책으로 친구를 찾아 이웃으로 추가해 보세요.</li>`;
   $("nbAll").hidden = !all.length;
   $("nbAll").innerHTML = `전체 보기 (${all.length}) ›`; // v311: 「내 이웃」 제목 오른쪽 작은 글씨
@@ -7461,9 +7466,9 @@ async function renderWeekNotes() {
   const now = new Date(), last = new Date(now.getFullYear(), now.getMonth() + 1, 0); // v408: 이번 달 1일 ~ 말일
   $("wnWk").textContent = `${now.getMonth() + 1}/1 ~ ${now.getMonth() + 1}/${last.getDate()}`;
   $("wnWrap").hidden = !wnAll.length;
-  $("wnList").innerHTML = wnAll.map((n, i) => `<li class="wn-it"><i class="wn-rk">${i + 1}</i><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${n.cover ? `<img class="wn-cv" ${cvAttr(n.cover, n.isbn)} alt="" loading="lazy">` : `<span class="wn-cv"></span>`}</button>
-    <div class="wn-tx"><button type="button" class="wn-q" data-k="${i}">“${esc(String(n.note || "").replace(/\s+/g, " "))}”</button>
-    <small class="wn-m"><button type="button" class="hr-who" data-u="${esc(n.uid)}" data-kid="${esc(n.kid || "")}">${esc(n.nick || "")}</button> · ${esc(n.title)}</small></div>${nhBtn(n)}</li>`).join("");
+  $("wnList").innerHTML = wnAll.map((n, i) => `<li class="wn-it"><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${n.cover ? `<img class="wn-cv" ${cvAttr(n.cover, n.isbn)} alt="" loading="lazy">` : `<span class="wn-cv"></span>`}</button>
+    <div class="wn-tx"><button type="button" class="wn-q" data-k="${i}">${esc(String(n.note || "").replace(/\s+/g, " "))}</button>
+    <div class="wn-m"><button type="button" class="hr-who" data-u="${esc(n.uid)}" data-kid="${esc(n.kid || "")}">${avatar(n.nick, n.face, "av xs")}<b>${esc(n.nick || "")}</b></button>${n.grade ? `<i class="gr">${esc(n.grade)}</i>` : ""}${nhBtn(n)}</div><small class="wn-b">${esc(n.title)}</small></div></li>`).join("");
 }
 $("wnList").addEventListener("click", (e) => {
   const u = e.target.closest(".hr-who[data-u]"); if (u) { openMom(u.dataset.u, { tab: "sh", kid: u.dataset.kid }); return; }
@@ -7513,7 +7518,7 @@ $("hnRow").addEventListener("click", (e) => {
   if (b.dataset.t) { nnMarkSeen(b.dataset.u); openMom(b.dataset.u, { tab: b.dataset.t }); }
   else openMom(b.dataset.u);
 });
-$("hnMore").addEventListener("click", () => { go("stats"); setTimeout(() => $("browseWrap")?.scrollIntoView({ block: "start", behavior: "smooth" }), 150); });
+$("hnMore").addEventListener("click", () => { go("stats"); stView("news"); setTimeout(() => $("browseWrap")?.scrollIntoView({ block: "start", behavior: "smooth" }), 150); });
 
 // ---------- v302: 홈 이웃 소식 — 내 이웃이 블로그·포트폴리오를 업데이트하면 한 줄씩 (나만 보임, 최근 7일) ----------
 // 한 사람당 한 줄(둘 다면 합침), 홈에는 3줄 · 더 보기로 전부. 안 본 소식엔 빨간 점 (누르면 사라짐, 이 기기에 기억)
@@ -9262,7 +9267,7 @@ function foLevel(r) { // → [단계 글씨, 어림인지]
   if (!isKoTitle(r.title)) { // v472: 영어책은 짧게 「AR2」
     { const a = arNum(r.ar) ?? arNum(arRef(r.title, r.authors)); if (a != null) return [arHalf(a), false]; } // v575: 진짜 AR이 있으면 잠수네 어림(점선)보다 먼저 (Number the Stars AR 4.5인데 점선 AR4로 나오던 것)
     let est = null;
-    try { const x = recLevel(shelfOf(r) === "en" ? r : { ...r, shelf: "en" }); if (x.sh === "en" && x.g) { const l = "AR" + (x.g === "K" ? "0" : x.g.replace(/학년\+?/, "")); if (!x.est) { const a = arNum(r.ar) ?? arNum(arRef(r.title, r.authors)); return [a != null ? arHalf(a) : l, false]; } est = l; } } catch { /* 없음 */ }
+    try { const x = recLevel(shelfOf(r) === "en" ? r : { ...r, shelf: "en" }); if (x.sh === "en" && x.g) { const l = x.g.replace(/[ +]/g, ""); if (!x.est) { const a = arNum(r.ar) ?? arNum(arRef(r.title, r.authors)); return [a != null ? arHalf(a) : l, false]; } est = l; } } catch { /* 없음 */ }
     try { const i = usHit(r.isbn, r.title, r.authors); const m = i >= 0 && /^(?:HL|AD|GN|BR)?(-?\d+)L?$/.exec(US_LEX[i] || ""); if (m) return [lexAr(/^BR/.test(US_LEX[i]) ? -1 : Number(m[1])), false]; } catch { /* 없음 */ }
     { const L = r.isbn ? lxSrvMap().get(r.isbn) : null; if (L != null) return [lexAr(L), false]; } // v478: 회원이 적은 렉사일
     { const L = lvLexN(r); if (L != null) return [lexAr(L), false]; } // v484: 제목+지은이로 넣은 렉사일 줄도
@@ -10308,8 +10313,8 @@ $("alList").addEventListener("click", async (e) => {
   else if (src === "lrec") { go("home"); openView(ref.replace(/^note:/, "")); }
   else if (src === "lday") { const [, kid, d] = ref.split(":"); if (kid && kid !== "-" && kid !== activeKid && kids.some((k) => k.id === kid)) setKid(kid); selDay = d; calYM = d.slice(0, 7); go("port"); renderCalendar(); }
   else if (src === "join" || src === "nick") openMom(ref);
-  else if (src === "fb") { openAdmin(); setTimeout(() => $("admFbH")?.scrollIntoView({ block: "start" }), 600); } // v414
-  else if (src === "ca") { openAdmin(); setTimeout(() => $("admCaH")?.scrollIntoView({ block: "start" }), 600); } // v421
+  else if (src === "fb") { openAdmin(); $("admFb").closest("details").open = true; } // v414
+  else if (src === "ca") { openAdmin(); $("admCnApps").closest("details").open = true; } // v421
   else if (src === "cao") { openCorner(ref); setTimeout(() => tmGuide(ref), 900); }
   else if (["tgw", "tgw2", "tg8", "tg10", "tstart1", "tstart0", "tsched", "tq", "tqd", "tj", "tabs2", "tabs2h"].includes(src)) openCorner(ref); // v423: 팀방으로
   else if (src === "tgate" || src === "tnote" || src === "qna") openPost(ref);
@@ -10949,7 +10954,7 @@ async function reportIt(kind, id) {
 // ---------- 👑 회원 관리 (관리자만) ----------
 const KIND_KO = { post: "게시판 글", comment: "게시판 댓글", blog: "블로그 글", blog_comment: "블로그 댓글", guest: "방명록" };
 const DAY = 864e5;
-let admMembers = [], admSort = "act", admUser = null, admFilt = "";
+let admMembers = [], admSort = "act", admUser = null, admFilt = "", admGr = "";
 const maskEmail = (e) => String(e || "").replace(/^(.{1,3})[^@]*@.*$/, "$1…@…");
 const admDay = (t) => { if (!t) return "-"; const d = new Date(t); return `${d.getMonth() + 1}/${String(d.getDate()).padStart(2, "0")}`; };
 // v349: 마지막 활동 — 시각이 있으면 "방금 전 · 12분 전 · 3시간 전"까지 (서버에 이미 있는 기록만 써요)
@@ -10961,7 +10966,7 @@ const agoText = (t) => {
 };
 $("setAdmin").addEventListener("click", () => { $("settingsDialog").close(); openAdmin(); });
 async function openAdmin() {
-  $("admList").innerHTML = `<li class="muted">불러오는 중…</li>`; $("admTiles").innerHTML = ""; $("admStore").innerHTML = ""; $("admMenu").innerHTML = `<p class="muted">불러오는 중…</p>`; $("admRep").hidden = true; $("admIsbn").hidden = true;
+  $("admList").innerHTML = `<li class="muted">불러오는 중…</li>`; $("admTiles").innerHTML = ""; $("admStore").textContent = ""; $("admMenu").innerHTML = `<p class="muted">불러오는 중…</p>`; $("admIsbn").hidden = true; admRepSum(null); paintAdmToday();
   if (!$("adminPage").open) $("adminPage").showModal();
   try {
     const [ms, reps, acts, kg] = await Promise.all([sync.adminMembers(), sync.adminReports(), sync.adminActivity(7).catch(() => []), sync.adminKidGrades().catch(() => [])]);
@@ -10973,8 +10978,8 @@ async function openAdmin() {
     // v334: 이번 주 한눈에 (회원 수) · 아래 7일 활용도 칸과 한 묶음
     const tiles = [[ms.length, "전체 회원"], [ms.filter((m) => now - Date.parse(m.joined) < 7 * DAY).length, "이번 주 가입"], [ms.filter((m) => now - (m.last_record ? Date.parse(m.last_record) : Date.parse(m.joined)) > 14 * DAY).length, "2주 넘게 쉰 회원"]];
     $("admTiles").innerHTML = tiles.map(([n, t]) => `<div><b>${n}</b><small>${t}</small></div>`).join("");
-    $("admRep").hidden = !reps.length;
-    $("admRep").innerHTML = `🚨 신고된 글 <b>${reps.length}개</b> 확인하기 ›`;
+    admRepSum(reps.length); $("admMemSum").textContent = `${ms.length}명 · 찾기 · 골라 보기`;
+    $("admGr").innerHTML = `<option value="">학년 전체</option>` + KG_ORDER.filter((g) => ms.length && admMembers.some((m) => m.grades.includes(g))).map((g) => `<option value="${g}"${admGr === g ? " selected" : ""}>${g === "?" ? "학년 모름" : g}</option>`).join("");
     paintAdmList();
     paintArReq(); paintVdReq();
     paintAdmMenu();
@@ -10982,12 +10987,48 @@ async function openAdmin() {
     paintAdmCorner();
     paintAdmWs(); paintAdmFlow(); // v489
     // 관리 도구: 저장 공간
-    try { const u = await sync.adminUsage(); if (u) $("admStore").innerHTML = [[`${usePct(u.files, u.files_max).toFixed(1)}%`, `사진 공간 (${fmtSize(u.files)} / ${gbTxt(u.files_max)})`], [`${usePct(u.db, u.db_max).toFixed(1)}%`, `기록 공간 (${fmtSize(u.db)} / ${gbTxt(u.db_max)})`]].map(([n, t]) => `<div><b>${n}</b><small>${t}</small></div>`).join(""); } catch { /* 숫자 없이 */ }
+    try { const u = await sync.adminUsage(); if (u) { $("admStore").textContent = `사진 ${usePct(u.files, u.files_max).toFixed(1)}% · 기록 ${usePct(u.db, u.db_max).toFixed(1)}%`; $("admStore").title = `사진 ${fmtSize(u.files)} / ${gbTxt(u.files_max)} · 기록 ${fmtSize(u.db)} / ${gbTxt(u.db_max)}`; } } catch { /* 숫자 없이 */ }
     // 할 일: 아직 ISBN을 안 찾아본 책 (잠수네 기록이 새로 올라오면 늘어나요)
     try { const t = await sync.adminIsbnTodo(); $("admIsbn").hidden = !t?.untried; if (t?.untried) $("admIsbn").innerHTML = `📚 ISBN 안 찾아본 책 <b>${t.untried}권</b>${(t.members || []).length ? ` <small>${t.members.slice(0, 3).map((m) => `${esc(m.nick)} ${m.n}`).join(" · ")}</small>` : ""}`; } catch { $("admIsbn").hidden = true; }
   } catch { $("admList").innerHTML = `<li class="muted">불러오지 못했어요. 관리자만 볼 수 있어요.</li>`; }
 }
 // v286: 자녀 학년 — 회원 줄에 "아이 2명 (초3·7세)", 위에 학년별 통계
+const grChips = (m) => (m?.grades || []).map((g) => `<i class="gr">${esc(g === "?" ? "학년 모름" : g === "졸업" ? "어른?" : g)}</i>`).join("");
+const admSum = (id, n, unit = "개") => { const el = $(id); el.className = n ? "adm-red" : ""; el.textContent = n == null ? "불러오는 중…" : n ? `${n}${unit}` : "없음"; }; // 기다리는 것이 있으면 빨간 글씨
+const admRepSum = (n) => { $("admRep").innerHTML = `<b>신고된 글</b><span id="admRepN"></span>`; admSum("admRepN", n); };
+const admByNick = (n) => admMembers.find((m) => m.nick === n);
+const admGo = (n) => { const m = admByNick(n); return m ? ` data-u="${esc(m.user_id)}"` : ""; };
+// v644: 오늘 — 어제와 견주기 · 시간대 · 챙길 회원 · 많이 간 곳
+let admTd = null, admFl = null, admJh = [];
+async function paintAdmToday() {
+  admSum("admQnaSum", null);
+  try { admTd = await sync.adminToday(); } catch { $("admToday").innerHTML = `<p class="muted">불러오지 못했어요</p>`; $("admQnaSum").textContent = ""; return; }
+  drawAdmToday();
+}
+function drawAdmToday() {
+  const t = admTd; if (!t) return;
+  const d = new Date(t.at), hh = d.getHours(), num = (k) => t.num?.[k] || [0, 0], hrs = t.hours || {}, hm = Math.max(1, ...Object.values(hrs));
+  $("admNow").textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${hh}시 ${String(d.getMinutes()).padStart(2, "0")}분까지`;
+  const rows = [["책 기록한 회원", t.rec, "명", `어제 하루 ${t.rec_y}명`], ["새 글", num("post")[0], "개", `어제 ${num("post")[1]}개`], ["댓글", num("cmt")[0], "개", `어제 ${num("cmt")[1]}개`], ["하트", num("like")[0], "개", `어제 ${num("like")[1]}개`], ["가입", num("join")[0], "명", `어제 ${num("join")[1]}명`]];
+  const care = [], add = (n, x) => { if (n && !care.some((c) => c[0] === n)) care.push([n, x]); };
+  for (const x of admJh) if (x.n >= SUJU_MAX - 5) add(x.nick, "기록 가져오기가 2만 권에서 멈췄어요");
+  for (const x of admFl?.rec || []) if (x.first) add(x.nick, "오늘 처음 책을 기록했어요");
+  for (const x of [...(admFl?.lapse3 || [])].sort((a, b) => b.n - a.n)) add(x.nick, `자주 오다가 ${dayDiff(x.last, localDay())}일째 기록이 없어요`);
+  const pl = (t.places || []).slice(0, 5), pm = Math.max(1, ...pl.map((x) => x.u));
+  $("admToday").innerHTML = `<section class="adm-c td-a"><div class="td-top"><div><small>들어온 회원</small><b>${t.open}<i>명</i></b><small>어제 이 시간 ${t.open_y}명</small></div><div class="r"><small>지금 보는 중</small><b>${t.now}<i>명</i></b></div></div>
+      <div class="td-h" style="--n:${hh + 1}">${Array.from({ length: hh + 1 }, (_, i) => `<i style="height:${((hrs[i] || 0) / hm) * 100}%" title="${i}시 ${hrs[i] || 0}명"></i>`).join("")}</div><div class="td-x"><span>0시</span><span>${hh}시</span></div></section>
+    <section class="adm-c td-n">${rows.map(([n, v, u, y]) => `<div><span>${n}</span><b>${v}${u}</b><small>${y}</small></div>`).join("")}</section>
+    ${care.length ? `<section class="adm-c"><h3 class="adm-h3">챙길 회원</h3>${care.slice(0, 6).map(([n, x]) => mRow(n, x)).join("")}</section>` : ""}
+    ${pl.length ? `<section class="adm-c"><h3 class="adm-h3">많이 간 곳</h3>${pl.map((x) => `<div class="td-p"><span>${esc(x.name || MENU_KO[x.item] || x.item)}</span><u><i style="width:${(x.u / pm) * 100}%"></i></u><b>${x.u}명</b></div>`).join("")}</section>` : ""}`;
+  const q = t.qna || []; admSum("admQnaSum", q.length);
+  $("admQna").innerHTML = q.length ? q.map((x) => { const m = admMembers.find((y) => y.user_id === x.uid); return `<button type="button" class="m-row" data-post="${esc(x.id)}"><span class="m-a"><b>${esc(x.title || "(제목 없음)")}</b><small>${esc(m?.nick || "")} · ${ago(x.at)}</small></span><i class="go">›</i></button>`; }).join("") : `<p class="muted">최근 30일 질문에 모두 답글이 있어요</p>`;
+}
+// 회원 한 줄 (별명 · 학년 · 한마디 · 오른쪽 숫자) — 누르면 그 회원으로
+const mRow = (nick, sub, right = "") => { const m = admByNick(nick); return `<button type="button" class="m-row"${admGo(nick)}${m ? "" : " disabled"}><span class="m-a"><span class="m-n"><b>${esc(nick || "(별명 없음)")}</b>${grChips(m)}</span><small>${sub}</small></span>${right ? `<b class="m-r">${right}</b>` : ""}${m ? `<i class="go">›</i>` : ""}</button>`; };
+$("adminPage").addEventListener("click", (e) => {
+  const p = e.target.closest("[data-post]"); if (p) { $("adminPage").close(); openPost(p.dataset.post); return; }
+  const u = e.target.closest(".m-row[data-u]"); if (u) openAdmUser(u.dataset.u);
+});
 const kidsTxt = (m) => `${m.kids}명${m.grades?.length ? ` ${m.grades.map((g) => `<i class="kg-chip${g === "졸업" ? " adult" : ""}">${esc(g === "?" ? "학년 모름" : g === "졸업" ? "어른?" : g)}</i>`).join("")}` : ""}`;
 const KG_ORDER = ["3세", "4세", "5세", "6세", "7세", "초1", "초2", "초3", "초4", "초5", "초6", "중1", "중2", "중3", "고1", "고2", "고3", "?"];
 function paintAdmKids() {
@@ -11724,7 +11765,7 @@ async function paintAdmCnApps() {
   const box = $("admCnApps"); if (!box) return;
   let list = []; let ex = new Map(); try { list = await sync.adminCornerApps() || []; ex = await sync.adminCornerAppDays().catch(() => ex); } catch { box.innerHTML = `<p class="muted">불러오지 못했어요</p>`; return; }
   const w = list.filter((a) => a.status === "wait").length;
-  $("admCaSum").innerHTML = w ? `<span class="adm-bad">${w}</span> 승인 기다림` : "기다리는 신청 없음"; // v443: 빨간 숫자
+  admSum("admCaSum", w, "개 기다려요"); if (!w) $("admCaSum").textContent = "기다리는 신청 없음";
   const card = (a) => `<div class="ca-card${a.status === "wait" ? " wait" : ""}"><div class="ca-top"><b>${esc(a.name)}</b><em class="ca-md ${a.mode}">${CA_MODE[a.mode] || a.mode}</em></div>
     <small class="muted">${esc(a.nick || "?")} · ${a.start_day.slice(5).replace("-", "/")}${a.end_day ? `~${a.end_day.slice(5).replace("-", "/")}` : ""}${a.mode === "checkin" && ex.get(a.id) ? ` · ${tmHow(ex.get(a.id).days, ex.get(a.id).wday)} · 대문글 ${ex.get(a.id).gate === "head" ? "팀장 혼자" : "돌아가며"}` : ""}${a.cap ? ` · ${a.cap}명` : ""}${a.target ? ` · ${esc(a.target)}` : ""} · ${ago(a.created_at)}</small>
     ${a.intro ? `<p class="ca-intro">${esc(a.intro)}</p>` : ""}<p class="ca-ex">${esc(a.explain)}</p>
@@ -12319,27 +12360,30 @@ async function paintAdmFlow(open = false) {
   const box = $("admFlow");
   try {
     const [f, jh] = await Promise.all([sync.adminFlow(admFlowDay), sync.adminJamHomes().catch(() => [])]);
-    const nl = (a, fn, max = 12) => a.length ? `<ol class="aw-l">${a.slice(0, max).map((x) => `<li>${esc(x.nick)} <small>${fn(x)}</small></li>`).join("")}</ol>${a.length > max ? `<p class="muted fl-more">외 ${a.length - max}명</p>` : ""}` : `<p class="muted fl-none">없어요</p>`;
-    const sec = (t, n, body) => `<p class="aw-h">${t}${n != null ? ` <small>${n}</small>` : ""}</p>${body}`;
+    if (!admFlowDay) { admFl = f; admJh = jh; drawAdmToday(); }
+    const jd = (n) => { const m = admByNick(n); return m ? `${admDay(m.joined)} 가입` : ""; };
+    const one = (x, fn) => mRow(x.nick, jd(x.nick), fn(x));
+    const nl = (a, fn, max = 12) => a.length ? a.slice(0, max).map((x) => one(x, fn)).join("") + (a.length > max ? `<details class="fl-md"><summary>${a.length - max}명 더 보기</summary>${a.slice(max).map((x) => one(x, fn)).join("")}</details>` : "") : `<p class="muted fl-none">없어요</p>`;
+    const sec = (t, n, body) => `<details class="fl-g"><summary><b>${t}</b>${n != null ? ` <span>${n}${typeof n === "number" ? "명" : ""}</span>` : ""}</summary>${body}</details>`;
     const d = new Date(f.day + "T00:00:00"), today = localDay() === f.day;
     const md = (x) => { const t = new Date(x + "T00:00:00"); return `${t.getMonth() + 1}/${t.getDate()}`; };
     const scr = Object.entries(f.screens || {}).sort((a, b) => b[1] - a[1]);
     box.hidden = false;
-    box.innerHTML = `<details${open ? " open" : ""}><summary>👥 회원 흐름 · ${today ? "오늘" : `${d.getMonth() + 1}/${d.getDate()}`} <b>${f.rec.length}집</b> 기록 · <b>${f.opened}집</b> 들어옴</summary>
+    box.innerHTML = `<details${open ? " open" : ""}><summary><b>회원 흐름</b> ${today ? "오늘" : `${d.getMonth() + 1}/${d.getDate()}`} <b>${f.rec.length}집</b> 기록 · <b>${f.opened}집</b> 들어옴</summary>
       <div class="aw-days"><button type="button" data-fld="-1">‹ 전날</button><button type="button" data-fld="0" aria-pressed="${today}">오늘</button>${today ? "" : `<button type="button" data-fld="1">다음날 ›</button>`}</div>
-      <div class="adm-tiles aw-t"><div><b>${f.opened}</b><small>들어온 집 (7일 ${f.opened7})</small></div><div><b>${f.rec.length}</b><small>기록한 집 (7일 ${f.rec7})</small></div><div><b>${f.browse_n}</b><small>구경만 한 집</small></div><div><b>${f.newbie.length}</b><small>새 회원 (7일)</small></div></div>
-      ${sec("✏️ 기록 남긴 집", f.rec.length, nl(f.rec, (x) => `${x.n}번${x.first ? " · 첫 기록 🎉" : ""}`))}
-      ${sec("🌱 새 회원 (7일)", f.newbie.length, nl(f.newbie, (x) => `${md(String(x.at).slice(0, 10))} 가입 · ${!x.kids ? "아이 등록 전" : !x.recs ? "책 기록 전" : `기록 ${x.recs}권`}`))}
-      ${sec("⏸️ 3~6일째 기록 없음", f.lapse3.length, nl(f.lapse3, (x) => `마지막 ${md(x.last)}`))}
-      ${sec("💤 1주 넘게 기록 없음", f.lapse7.length, nl(f.lapse7, (x) => `마지막 ${md(x.last)}`))}
-      ${sec("🔥 7일 넘게 매일 기록", f.streak.length, nl(f.streak, (x) => `${x.n}일째`))}
-      ${sec("💬 글 · 댓글 · 하트", `글 ${f.tot.blog + f.tot.post} · 댓글 ${f.tot.cmt} · 하트 ${f.tot.like}`, nl(f.writers, (x) => [x.blog && `블로그 ${x.blog}`, x.post && `게시판 ${x.post}`, x.cmt && `댓글 ${x.cmt}`, x.like && `하트 ${x.like}`].filter(Boolean).join(" · "), 10))}
-      ${sec("⏱️ 오래 머문 집", null, nl(f.long, (x) => `${fmtSecs(x.secs)} · ${x.opens}번 열기`, 10))}
-      ${sec("👀 구경만 하고 간 집", f.browse_n, nl(f.browse, (x) => fmtSecs(x.secs), 10))}
-      ${scr.length ? sec("📱 많이 누른 메뉴", null, `<ol class="aw-l">${scr.map(([k, n]) => `<li>${esc(SCREEN_NM[k] || k)} <small>${n}번</small></li>`).join("")}</ol>`) : ""}
-      ${f.books.length ? sec("📚 여러 집이 기록한 책", null, `<ol class="aw-l">${f.books.map((x) => `<li>${esc(x.t)} <small>${x.n}집</small></li>`).join("")}</ol>`) : ""}
-      ${f.blogs.length ? sec("📝 많이 본 블로그 글", null, `<ol class="aw-l">${f.blogs.map((x) => `<li>${esc(x.t || "(제목 없음)")} <small>${esc(x.nick || "")} · ${x.n}명</small></li>`).join("")}</ol>`) : ""}
-      ${sec("🗂️ 잠수네 기록 가져온 집", `${jh.length}집 · ${jh.reduce((a, x) => a + x.n, 0).toLocaleString()}권`, nl(jh, (x) => `${x.n.toLocaleString()}권 · 아이 ${x.kids}명${x.from ? ` · ${String(x.from).slice(2, 7).replace("-", ".")}~${String(x.to).slice(2, 7).replace("-", ".")}` : ""}`, 30))}
+      <div class="adm-tiles aw-t"><div><b>${f.opened}</b><small>들어온 집<br>7일 ${f.opened7}</small></div><div><b>${f.rec.length}</b><small>기록한 집<br>7일 ${f.rec7}</small></div><div><b>${f.browse_n}</b><small>구경만 한 집</small></div><div><b>${f.newbie.length}</b><small>새 회원<br>7일</small></div></div>
+      ${sec("기록 남긴 집", f.rec.length, nl(f.rec, (x) => `${x.n}번${x.first ? " · 첫 기록 🎉" : ""}`))}
+      ${sec("새 회원 (7일)", f.newbie.length, nl(f.newbie, (x) => `${md(String(x.at).slice(0, 10))} 가입 · ${!x.kids ? "아이 등록 전" : !x.recs ? "책 기록 전" : `기록 ${x.recs}권`}`))}
+      ${sec("3~6일째 기록 없음", f.lapse3.length, nl(f.lapse3, (x) => `마지막 ${md(x.last)}`))}
+      ${sec("1주 넘게 기록 없음", f.lapse7.length, nl(f.lapse7, (x) => `마지막 ${md(x.last)}`))}
+      ${sec("7일 넘게 매일 기록", f.streak.length, nl(f.streak, (x) => x.n >= 60 ? "60일 넘게" : `${x.n}일째`))}
+      ${sec("글 · 댓글 · 하트", `글 ${f.tot.blog + f.tot.post} · 댓글 ${f.tot.cmt} · 하트 ${f.tot.like}`, nl(f.writers, (x) => [x.blog && `블로그 ${x.blog}`, x.post && `게시판 ${x.post}`, x.cmt && `댓글 ${x.cmt}`, x.like && `하트 ${x.like}`].filter(Boolean).join(" · "), 10))}
+      ${sec("오래 머문 집", null, nl(f.long, (x) => `${fmtSecs(x.secs)} · ${x.opens}번 열기`, 10))}
+      ${sec("구경만 하고 간 집", f.browse_n, nl(f.browse, (x) => fmtSecs(x.secs), 10))}
+      ${scr.length ? sec("많이 누른 메뉴", null, `<ol class="aw-l">${scr.map(([k, n]) => `<li>${esc(SCREEN_NM[k] || k)} <small>${n}번</small></li>`).join("")}</ol>`) : ""}
+      ${f.books.length ? sec("여러 집이 기록한 책", null, `<ol class="aw-l">${f.books.map((x) => `<li>${esc(x.t)} <small>${x.n}집</small></li>`).join("")}</ol>`) : ""}
+      ${f.blogs.length ? sec("많이 본 블로그 글", null, `<ol class="aw-l">${f.blogs.map((x) => `<li>${esc(x.t || "(제목 없음)")} <small>${esc(x.nick || "")} · ${x.n}명</small></li>`).join("")}</ol>`) : ""}
+      ${sec("잠수네 기록 가져온 집", `${jh.length}집 · ${jh.reduce((a, x) => a + x.n, 0).toLocaleString()}권`, nl(jh, (x) => `${x.n.toLocaleString()}권 · 아이 ${x.kids}명${x.from ? ` · ${String(x.from).slice(2, 7).replace("-", ".")}~${String(x.to).slice(2, 7).replace("-", ".")}` : ""}`, 30))}
       <p class="muted fl-note">들어온 집 · 머문 시간 · 구경만 한 집 · 메뉴는 12/17부터 쌓여요. 머문 시간은 앱 화면이 켜져 있던 시간이에요.</p>
     </details>`;
   } catch { box.hidden = true; }
@@ -12371,7 +12415,7 @@ $("admWs").addEventListener("click", (e) => { const b = e.target.closest("[data-
 async function paintArReq() {
   const box = $("admArReq");
   try {
-    const q = await sync.adminArRequests();
+    const q = await sync.adminArRequests(); admFbN("ar", q.length);
     box.hidden = !q.length;
     box.innerHTML = `<details${q.length ? " open" : ""}><summary>🔎 AR 고쳐 달라는 요청 <b>${q.length}개</b></summary><ul>${q.map((x) => `<li data-arq="${esc(x.id)}">
       <div><b>${esc(x.title || x.isbn)}</b><small>지금 AR ${x.now_ar ?? x.cur_ar ?? "-"} → <em>${x.ar}</em>${x.src ? ` · ${esc(x.src)}` : ""} · ${esc(x.nick || "(별명 없음)")} · ${ago(x.created_at)}</small></div>
@@ -12391,7 +12435,7 @@ $("admArReq").addEventListener("click", async (e) => {
 async function paintVdReq() {
   const box = $("admVdReq");
   try {
-    const q = await sync.adminVideoReqs(); box.hidden = !q.length;
+    const q = await sync.adminVideoReqs(); admFbN("vd", q.length); box.hidden = !q.length;
     box.innerHTML = `<details${q.length ? " open" : ""}><summary>🎧 영상 단계 고쳐 달라는 요청 <b>${q.length}개</b></summary><ul>${q.map((x) => `<li data-vq="${esc(x.id)}">
       <div><b>${esc(x.title)}</b><small>지금 ${x.now_lv ? `V${x.now_lv}` : "–"} → <em>V${x.lv}</em>${x.why ? ` · ${esc(x.why)}` : ""} · ${esc(x.nick || "(별명 없음)")} · ${ago(x.at)}</small></div>
       <span><button type="button" class="btn mini" data-vqa="1">V${x.lv}로 고치기</button><button type="button" class="btn mini ghost" data-vqa="0">그대로 두기</button></span></li>`).join("")}</ul></details>`;
@@ -12412,9 +12456,11 @@ function paintAdmAct() {
     [n((m) => m.act?.blogs || m.act?.posts), "✍️ 블로그·게시판"], [n((m) => m.act?.cmts || m.act?.guest), "💬 댓글·방명록"], [n((m) => m.act?.ar), "🔎 AR 적은 회원"]];
   $("admAct").hidden = !ms.some((m) => m.act);
   $("admAct").innerHTML = `<div class="act-h"><b>최근 7일 활동한 회원</b><small>${new Date().getMonth() + 1}월 ${new Date().getDate()}일까지</small></div><div class="act-tiles">${tiles.map(([v, t]) => `<div><b>${v}</b><small>${t}</small></div>`).join("")}</div>`;
-  $("admFilt").innerHTML = ACT_F.map(([k, t]) => `<button type="button" data-f="${k}" class="${k === admFilt ? "on" : ""}">${t}</button>`).join("");
+  $("admFilt").innerHTML = ACT_F.map(([k, t]) => `<option value="${k}"${k === admFilt ? " selected" : ""}>${k ? t : "활동 전체"}</option>`).join("");
 }
-$("admFilt").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (!b) return; admFilt = b.dataset.f; admPage = 0; paintAdmAct(); paintAdmList(); });
+$("admFilt").addEventListener("change", () => { admFilt = $("admFilt").value; admPage = 0; paintAdmList(); });
+$("admGr").addEventListener("change", () => { admGr = $("admGr").value; admPage = 0; paintAdmList(); });
+const actLine = (a) => { const l = ACT_K.filter(([k]) => a?.[k]).map(([k, , t, u]) => `${t === "포트폴리오" ? "포폴" : t} ${a[k]}${u || ""}`); return l.length ? `이번 주 ${l.slice(0, 3).join(" · ")}${l.length > 3 ? ` 외 ${l.length - 3}` : ""}` : "이번 주 활동 없음"; };
 const actChips = (a) => {
   const c = ACT_K.filter(([k]) => a?.[k]).map(([k, ic, t, u]) => `<i class="${k === "ar" ? "ar" : ""}">${ic} ${t} ${a[k]}${u || ""}</i>`).join("");
   return `<span class="act-c">${c || `<i class="zero">7일 동안 활동 없음</i>`}</span>`;
@@ -12427,6 +12473,7 @@ function paintAdmList() {
   const q = $("admQ").value.trim().toLowerCase(), now = Date.now();
   let list = admMembers.filter((m) => !q || (m.nick || "").toLowerCase().includes(q) || (m.email || "").toLowerCase().includes(q));
   const a = (m) => m.act || {};
+  if (admGr) list = list.filter((m) => m.grades?.includes(admGr));
   if (admFilt) list = list.filter((m) => admFilt === "none" ? !actSum(m.act) : admFilt === "write" ? a(m).blogs || a(m).posts : a(m)[admFilt]);
   const tm = (t) => (t ? Date.parse(t) : 0);
   list = [...list].sort(admSort === "joined" ? (a, b) => tm(b.joined) - tm(a.joined) : admSort === "books" ? (a, b) => b.books - a.books
@@ -12439,20 +12486,14 @@ function paintAdmList() {
   $("admList").innerHTML = list.map((m) => {
     const tags = [m.user_id === sync.myId() ? `<i class="tag adm">관리자</i>` : "", now - Date.parse(m.joined) < 7 * DAY ? `<i class="tag new">새 회원</i>` : "",
       now - (tm(m.last_record) || tm(m.joined)) > 14 * DAY ? `<i class="tag idle">2주 넘게 쉼</i>` : "", m.banned ? `<i class="tag ban">글쓰기 막힘</i>` : ""].join("");
-    return `<li><button type="button" class="adm-row" data-u="${esc(m.user_id)}">${avatar(m.nick || "?", null, "av")}
-      <span class="am"><span><b>${esc(m.nick || "(별명 없음)")}</b>${tags}</span><small>${esc(maskEmail(m.email))}${viaTag(m)} · 가입 ${admDay(m.joined)} · 아이 ${kidsTxt(m)}${m.writings ? ` · 글 ${m.writings}` : ""}</small>${m.act ? actChips(m.act) : ""}</span>
-      <span class="ar">${m.books}권<em>${agoText(m.act?.last_at || m.last_record)}</em></span></button></li>`;
+    return `<li><button type="button" class="m-row lg" data-u="${esc(m.user_id)}">${avatar(m.nick || "?", null, "av")}<span class="m-a"><span class="m-n"><b>${esc(m.nick || "(별명 없음)")}</b>${grChips(m)}${tags}</span><small>${actLine(m.act)}</small></span><span class="m-r"><b>${m.books.toLocaleString()}권</b><small>${agoText(m.act?.last_at || m.last_record)}</small></span></button></li>`;
   }).join("") || `<li class="muted">찾는 회원이 없어요</li>`;
 }
 const ADM_PG = 20; let admPage = 0;
 $("admQ").addEventListener("input", () => { admPage = 0; paintAdmList(); });
 $("admPager").addEventListener("click", (e) => { const b = e.target.closest("[data-pg]"); if (!b || b.disabled) return; admPage = +b.dataset.pg; paintAdmList(); $("admSort").scrollIntoView({ block: "start", behavior: "smooth" }); });
-$("admSort").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-s]"); if (!b) return;
-  admSort = b.dataset.s; admPage = 0; [...$("admSort").children].forEach((x) => x.setAttribute("aria-pressed", String(x === b))); paintAdmList();
-});
+$("admSort").addEventListener("change", () => { admSort = $("admSort").value; admPage = 0; paintAdmList(); });
 $("admClose").addEventListener("click", () => $("adminPage").close());
-$("admList").addEventListener("click", (e) => { const b = e.target.closest("[data-u]"); if (b) openAdmUser(b.dataset.u); });
 
 // 신고된 글
 $("admRep").addEventListener("click", openAdmReports);
@@ -12486,10 +12527,22 @@ $("arList").addEventListener("click", (e) => wAction(e, openAdmReports));
 async function openAdmUser(uid) {
   admUser = admMembers.find((m) => m.user_id === uid); if (!admUser) return;
   const m = admUser, me = uid === sync.myId();
-  $("auHead").innerHTML = `${avatar(m.nick || "?", null, "av")}<div><b>${esc(m.nick || "(별명 없음)")}</b>${m.act ? actChips(m.act) : ""}<small>${esc(m.email || "")}${viaTag(m)}</small>
-    <small>처음 가입: ${VIA_KO[m.signup_via] || "알 수 없음"} · 지금 로그인 방법: ${(({ k, e }) => [k && "카카오", e && "이메일"].filter(Boolean).join(", ") || "알 수 없음")(admVia(m))}</small>
-    <small>가입 ${admDay(m.joined)} · 마지막 접속 ${admDay(m.last_sign_in)} · 아이 ${kidsTxt(m)} · 책 ${m.books}권 · ${m.is_public ? "책장 공개" : `<i class="lk">${ico("lock")}</i>나만 보기`}</small></div>`;
-  $("auActs").innerHTML = [m.is_public ? `<button type="button" data-act="shelf">${ico("bookshelf")}책장 보기</button>` : "",
+  const nd = Math.floor((new Date(new Date().toDateString()) - new Date(new Date(m.joined).toDateString())) / DAY) + 1, sk = admFl?.streak?.find((x) => x.nick === m.nick);
+  const ln = (t, v) => `<div><span>${t}</span><b>${v}</b></div>`;
+  $("auHead").innerHTML = `<div class="au-t">${avatar(m.nick || "?", null, "av")}<div><b>${esc(m.nick || "(별명 없음)")}</b><span class="m-n">${grChips(m) || `<i class="gr">아이 등록 전</i>`}</span></div></div>
+    <div class="au-i">${ln("가입", `${admDay(m.joined)} · ${nd}일째`)}${ln("기록", `${m.books.toLocaleString()}권<span id="auPre"></span>`)}${sk ? ln("매일 기록", sk.n >= 60 ? "60일 넘게" : `${sk.n}일째`) : ""}${ln("이번 주", actLine(m.act).replace("이번 주 ", ""))}${ln("마지막 접속", admDay(m.last_sign_in))}${ln("로그인", `${(({ k, e }) => [k && "카카오", e && "이메일"].filter(Boolean).join(", ") || "알 수 없음")(admVia(m))} <small>${esc(m.email || "")}</small>`)}${ln("책장", m.is_public ? "공개" : "나만 보기")}</div>
+    ${m.is_public ? `<button type="button" class="au-sh" id="auShelf">책장 보기</button>` : ""}`;
+  $("auShelf")?.addEventListener("click", () => { for (const id of ["admUserPage", "adminPage"]) $(id).close(); openMom(m.user_id); });
+  $("auVs").innerHTML = `<li class="muted">불러오는 중…</li>`;
+  sync.adminVisits(uid, 7).then((v) => {
+    if (admUser?.user_id !== uid) return;
+    const dl = (d) => `${d.getMonth() + 1}/${d.getDate()}`, hl = (d) => { const h = d.getHours(); return `${h < 12 ? "오전" : h < 18 ? "오후" : "밤"} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}`; };
+    const row = (x) => { const d = new Date(x.a), it = (x.items || []).map((i) => i.name || MENU_KO[i.k] || "").filter(Boolean); return `<li><span><b>${dl(d)}</b><small>${hl(d)}</small></span><span>${it.length ? it.slice(0, 6).map(esc).join(" → ") + (it.length > 6 ? ` 외 ${it.length - 6}곳` : "") : `<i class="muted">열어만 봤어요</i>`}</span><b>${x.m < 1 ? "잠깐" : x.m >= 60 ? `${Math.floor(x.m / 60)}시간 ${x.m % 60}분` : `${x.m}분`}</b></li>`; };
+    const vs = v.visits || [];
+    $("auVs").innerHTML = vs.length ? vs.slice(0, 12).map(row).join("") + (vs.length > 12 ? `<li class="muted">그 전 ${vs.length - 12}번 더 왔어요</li>` : "") : `<li class="muted">최근 7일 동안 안 왔어요</li>`;
+    if (v.first && v.first < localDay(new Date(m.joined)) && $("auPre")) $("auPre").textContent = " · 가입 전 기록도 있음";
+  }).catch(() => { $("auVs").innerHTML = `<li class="muted">불러오지 못했어요</li>`; });
+  $("auActs").innerHTML = [
     ...sync.cornersAll().map((x) => x.key).map((c) => { const on = sync.cornerOf(m.user_id).includes(c); return `<button type="button" data-act="cn" data-cn="${c}" class="${on ? "on" : ""}">${esc(cnKo(c))} 코너장${on ? " · 해제하기" : " 임명하기"}</button>`; }),
     me ? "" : `<button type="button" data-act="ban" class="${m.banned ? "on" : ""}">${ico("hand-stop")}${m.banned ? "글쓰기 막힘 · 풀기" : "글쓰기 막기"}</button>`,
     me ? "" : `<button type="button" data-act="wipe" class="del">${ico("trash")}쓴 글 전부 지우기</button>`,
@@ -13426,10 +13479,11 @@ $("fbSend").addEventListener("click", async () => {
   catch { toast("보내지 못했어요. 인터넷 연결을 확인해 주세요"); }
   $("fbSend").disabled = false;
 });
+const admFbC = {}; const admFbN = (k, n) => { admFbC[k] = n; admSum("admFbSum", Object.values(admFbC).reduce((a, b) => a + b, 0)); }; // 의견 + AR 고침 + 영상 단계 고침
 async function paintAdmFb() {
   const box = $("admFb"); if (!box) return;
   let list = []; try { list = await sync.adminFeedback(); } catch { box.innerHTML = `<p class="muted">불러오지 못했어요</p>`; return; }
-  const open = list.filter((f) => !f.done).length; $("admFbSum").textContent = open ? `확인 안 한 것 ${open}개` : "다 확인했어요";
+  admFbN("fb", list.filter((f) => !f.done).length);
   box.innerHTML = list.length ? list.map((f) => `<div class="ca-card${f.done ? "" : " wait"}"><div class="ca-top"><b>${esc(f.profiles?.nick || "?")}</b><small class="muted">${esc(f.topic || "")} · ${ago(f.created_at)}</small></div><p class="ca-ex">${esc(f.body)}</p><div class="ca-btns"><button type="button" class="btn ghost" data-fbu="${esc(f.user_id)}">회원 보기</button><button type="button" class="btn ${f.done ? "ghost" : "dark"}" data-fbd="${f.id}" data-on="${f.done ? "0" : "1"}">${f.done ? "다시 열기" : "확인했어요"}</button></div></div>`).join("") : `<p class="muted">아직 알려준 것이 없어요</p>`;
 }
 $("admFb").addEventListener("click", async (e) => {
@@ -13556,21 +13610,21 @@ document.addEventListener("click", (e) => { const b = e.target.closest("[data-cl
   const tab = document.querySelector('section.tab[data-tab="stats"]');
   const wrap = document.createElement("section");
   wrap.id = "wkWrap"; wrap.className = "wk-wrap"; wrap.hidden = true;
-  wrap.innerHTML = `<h3 class="sec-title">📣 이번 주 · 이번 달</h3><div class="wk-tabs" role="tablist"></div><div class="wk-body"></div>`;
+  wrap.innerHTML = `<div class="wk-h"><h3>이번 달 우리 집들</h3><small>${new Date().getMonth() + 1}월</small></div><div class="wk-tabs" role="tablist"></div><div class="wk-body"></div>`;
   tab.prepend(wrap);
-  const parts = [["wnWrap", "🏅 한줄평"], ["kings", "🏆 독서왕"], ["arHelp", "🔎 AR 도우미"]];
+  const parts = [["wnWrap", "한줄평"], ["kings", "독서왕"], ["arHelp", "AR 도우미"]];
   const body = wrap.querySelector(".wk-body"), tabs = wrap.querySelector(".wk-tabs");
   for (const [id] of parts) { const el = $(id); body.appendChild(el); if (el.tagName === "DETAILS") el.open = true; }
-  let cur = "wnWrap";
+  let cur = "wnWrap", pick = ""; // v644: 직접 고르기 전에는 늘 맨 앞(한줄평)부터
   const paintWk = () => {
     const vis = parts.filter(([id]) => !$(id).hidden);
     wrap.hidden = !vis.length;
-    if (vis.length && !vis.some(([id]) => id === cur)) cur = vis[0][0];
+    if (vis.length) cur = vis.some(([id]) => id === pick) ? pick : vis[0][0];
     tabs.hidden = vis.length < 2;
     tabs.innerHTML = vis.map(([id, t]) => `<button type="button" role="tab" data-w="${id}" class="${id === cur ? "on" : ""}" aria-selected="${id === cur}">${t}</button>`).join("");
     for (const [id] of parts) { $(id).classList.toggle("wk-off", id !== cur); if ($(id).tagName === "DETAILS") $(id).open = true; }
   };
-  tabs.addEventListener("click", (e) => { const b = e.target.closest("[data-w]"); if (!b) return; cur = b.dataset.w; paintWk(); });
+  tabs.addEventListener("click", (e) => { const b = e.target.closest("[data-w]"); if (!b) return; pick = b.dataset.w; paintWk(); });
   const mo = new MutationObserver(paintWk);
   for (const [id] of parts) mo.observe($(id), { attributes: true, attributeFilter: ["hidden"] });
   paintWk();
@@ -13588,7 +13642,25 @@ document.addEventListener("click", (e) => { const b = e.target.closest("[data-cl
 {
   const h = $("nbWrap").querySelector(".sec-title"), row = document.createElement("div");
   row.className = "nb-head"; h.before(row); row.appendChild(h); row.appendChild($("nbAll")); $("nbAll").className = "nb-all";
+  // v644: 구경 칸 · 이웃 칸을 각각 한 카드로
+  const bw = $("browseWrap"), nb = $("nbWrap"), card = document.createElement("div"); card.className = "bw-card"; while (bw.firstChild) card.append(bw.firstChild); bw.append(card, nb);
 }
+// ④ v644: 맨 위 「소식 | 독서 통계」 두 단추 — 얼굴 그림은 아래 메뉴 것 그대로
+var stV = "news";
+{
+  const tab = document.querySelector('section.tab[data-tab="stats"]'), nav = document.createElement("nav"); nav.className = "st-tabs"; nav.id = "stTabs"; nav.setAttribute("aria-label", "소식 · 독서 통계");
+  const face = (g) => document.querySelector(`.tabbar [data-go="${g}"] svg`)?.outerHTML || "";
+  nav.innerHTML = [["news", "소식", "port"], ["mine", "독서 통계", "stats"]].map(([k, t, g]) => `<button type="button" data-v="${k}">${face(g)}<span>${t}</span></button>`).join("");
+  tab.prepend(nav);
+  nav.addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (b) stView(b.dataset.v); });
+}
+function stView(v) {
+  if (v) stV = v;
+  const only = !!PEEK || !AUTH.user || AUTH.offline, now = only ? "mine" : stV, tab = document.querySelector('section.tab[data-tab="stats"]');
+  tab.dataset.v = now; $("stTabs").hidden = only;
+  for (const b of $("stTabs").children) { b.classList.toggle("on", b.dataset.v === now); b.setAttribute("aria-pressed", String(b.dataset.v === now)); }
+}
+stView();
 
 // ---------- v325: 바나나 (기록·글로 모으는 우리 사이트 화폐) · 바나나 사랑방 새 글 점 ----------
 // 바나나 수는 서버(my_bananas)가 기록에서 직접 세요 — 화면에서 숫자를 바꿀 수 없어요

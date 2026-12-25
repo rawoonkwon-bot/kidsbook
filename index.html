@@ -235,8 +235,8 @@
         <div class="sec-card"><ul class="hr-list wn-list" id="wnList"></ul></div>
       </div>
       <div id="browseWrap">
-        <h2 class="page-title">친구들 책장 구경 👀</h2>
-        <p class="browse-help">엄마 별명을 누르면 그 집 아이들 책장과 쓴 글을 볼 수 있어요<br>(보기만 돼요)</p>
+        <h2 class="page-title">친구들 책장 구경</h2>
+        <p class="browse-help">별명을 누르면 그 집 책장과 글을 볼 수 있어요</p>
         <input id="momQ" class="sub-input mom-q" type="search" placeholder="별명으로 찾기" autocomplete="off" autocapitalize="off" />
         <ul class="mom-list" id="momFound" hidden></ul>
         <div id="momMain">
@@ -261,43 +261,34 @@
       <details class="rk" id="kings" hidden><summary><div class="rk-h"><b>🏆 이번 달 독서왕</b><small id="kingsMon"></small><i aria-hidden="true">⌄</i></div><p class="rk-sum" id="kingsSum"></p></summary><div class="rk-band" id="kingsBand" role="radiogroup" aria-label="학년대"></div><ol id="kingsList"></ol><p class="rk-me" id="kingsMe"></p><p class="rk-foot">한글책+영어책 스탬프 · 매달 1일 새로 시작</p></details>
       <details class="rk arh" id="arHelp" hidden><summary><div class="rk-h"><b>🔎 이달의 AR 도우미</b><small id="arHelpMon"></small><i aria-hidden="true">⌄</i></div><p class="rk-sum" id="arHelpSum"></p></summary><ol id="arHelpList"></ol><p class="rk-foot">영어책 AR 지수를 찾아 적어 준 엄마들이에요 · 매달 1일 새로 시작</p></details>
       <div class="tiles" id="statTiles"></div>
+      <p class="st-lg" id="stLg"><span><i style="background:var(--ko)"></i>한글책</span><span><i style="background:var(--en)"></i>영어책</span><span><i style="background:var(--fo)"></i>집중듣기</span></p>
 
       <div class="st-grid">
       <div class="st-box">
-      <h3 class="sec-title big">읽은 시간 ⏱</h3>
-      <div class="seg small" id="timeRange" role="radiogroup" aria-label="기간">
-        <button type="button" role="radio" data-r="w" aria-checked="true">이번 주</button>
-        <button type="button" role="radio" data-r="m" aria-checked="false">한 달</button>
-      </div>
+      <div class="st-h"><h3>읽은 시간</h3><select class="st-sel" id="timeRange" aria-label="기간"><option value="w">이번 주</option><option value="m">이번 달</option></select></div>
       <div class="tchips3" id="timeTotals"></div>
       <div class="tchart" id="timeChart" role="img" aria-label="한글책 · 영어책 · 집중듣기 시간 막대그래프"></div>
       <p class="tinfo" id="timeInfo"></p>
       </div>
       <div class="st-box">
-      <h3 class="sec-title big">한글책 · 영어책 · 집중듣기</h3>
+      <div class="st-h"><h3>읽은 책</h3></div>
       <div class="split" id="statSplit"></div>
       </div>
-      <!-- v414 → v469: 우리 단계별 (나만 보여요) -->
+      <!-- v414 → v469 → v644: 단계별 (나만 보여요) — 한 번에 한 책장씩 -->
       <div class="st-box" id="jkBox" hidden>
-      <h3 class="sec-title big">단계별 기록 <small class="only-me">나만 보여요</small></h3>
+      <div class="st-h"><h3>단계별 기록 <small class="only-me">나만 보여요</small></h3></div>
       <div id="jkTable"></div>
       </div>
       <div class="st-box">
-      <h3 class="sec-title big">다양성 🌈 <small>분야별 읽은 책</small></h3>
-      <div class="seg small" id="catFilter" role="radiogroup" aria-label="책장 고르기">
-        <button type="button" role="radio" data-f="all" aria-checked="true">전체</button>
-        <button type="button" role="radio" data-f="ko">한글책</button>
-        <button type="button" role="radio" data-f="en">영어책</button>
-        <button type="button" role="radio" data-f="focus">집중듣기</button>
-      </div>
+      <div class="st-h"><h3 id="catH">분야</h3><select class="st-sel" id="catFilter" aria-label="책장 고르기"><option value="ko">한글책</option><option value="en">영어책</option><option value="focus">집중듣기</option></select></div>
       <div class="hbars" id="statCats"></div>
       </div>
       <div class="st-box">
-      <h3 class="sec-title big">달마다 읽은 쪽수 📈 <small class="vb-lg" id="statMonthsLg"></small></h3>
+      <div class="st-h"><h3>달마다 읽은 쪽수</h3><small>최근 6달</small></div>
       <div class="vbars" id="statMonths"></div>
       </div>
       <div class="st-box mt-box" id="mtWrap" hidden>
-      <h3 class="sec-title big">달별 기록표 <small>최근 12달 · 하루 평균</small></h3>
+      <div class="st-h"><h3>달별 기록표</h3><small>최근 12달 · 하루 평균</small></div>
       <div class="mt-scroll"><table class="mt" id="mtTable"></table></div>
       <p class="tinfo" id="mtInfo"></p>
       </div>
@@ -305,7 +296,7 @@
 
       <div class="stat-yt" id="statYt"></div>
       <div id="mathWrap" hidden>
-        <h3 class="sec-title big">수학 공부 시간 <span class="sec-ico" data-ico="math-symbols"></span></h3>
+        <h3 class="sec-title big">수학 공부 시간</h3>
         <div class="math-row"><div class="math-l">
         <div class="tchips3 math" id="mathTotals"></div>
         <div class="vbars" id="mathMonths" role="img" aria-label="달마다 수학 공부 시간 막대그래프"></div>
@@ -1955,32 +1946,38 @@
   <dialog id="adminPage" class="page">
     <div class="page-in">
       <div class="page-top"><button type="button" class="x-btn" id="admClose" aria-label="닫기">✕</button></div>
-      <h2 class="page-title">👑 회원 관리</h2>
-      <p class="muted adm-sub">관리자에게만 보이는 화면이에요</p>
-      <!-- v443: 관리자 화면 — 같은 모양 카드, 팀방 신청을 위로, 나머지는 접어 두기 -->
-      <section class="adm-c"><h3 class="adm-h">서버 사용량 <small>Pro 요금제</small></h3>
-      <div class="adm-tiles adm-store" id="admStore"></div></section>
-      <section class="adm-c"><h3 class="adm-h" id="admCaH">팀방 신청 <small id="admCaSum">회원이 열고 싶은 팀방</small></h3>
-      <div class="adm-ws" id="admCnApps"><p class="muted">불러오는 중…</p></div></section>
-      <section class="adm-c"><h3 class="adm-h" id="admFbH">회원이 알려준 것 <small id="admFbSum"></small></h3>
-      <div class="adm-ws" id="admFb"><p class="muted">불러오는 중…</p></div>
-      <div class="adm-todo">
-        <button type="button" class="adm-rep" id="admRep" hidden></button>
-        <div class="adm-arq" id="admArReq" hidden></div>
-        <div class="adm-arq" id="admVdReq" hidden></div>
-        <p class="adm-isbn" id="admIsbn" hidden></p>
-      </div>
+      <!-- v644: 먼저 볼 것(처리할 일) → 오늘 → 챙길 회원 → 많이 간 곳 → 접어 둔 칸들 -->
+      <h2 class="page-title">먼저 볼 것</h2>
+      <section class="adm-c adm-first">
+        <details class="adm-r"><summary><b>팀방 신청</b><span id="admCaSum"></span></summary><div class="adm-ws" id="admCnApps"><p class="muted">불러오는 중…</p></div></details>
+        <details class="adm-r"><summary><b>답글 없는 질문</b><span id="admQnaSum"></span></summary><div id="admQna"></div></details>
+        <details class="adm-r"><summary><b>회원이 알려준 것</b><span id="admFbSum"></span></summary>
+          <div class="adm-arq" id="admArReq" hidden></div>
+          <div class="adm-arq" id="admVdReq" hidden></div>
+          <div class="adm-ws" id="admFb"><p class="muted">불러오는 중…</p></div></details>
+        <button type="button" class="adm-r" id="admRep"></button>
+        <div class="adm-r"><b>서버 사용량</b><span id="admStore"></span></div>
       </section>
-      <section class="adm-c"><h3 class="adm-h">이번 주 한눈에 <small>회원 수 · 최근 7일 활동</small></h3>
+      <div class="adm-t2"><h2>오늘</h2><small id="admNow"></small></div>
+      <div id="admToday"><p class="muted">불러오는 중…</p></div>
+      <div class="adm-arq adm-ws adm-flow adm-c" id="admFlow" hidden></div>
+      <details class="adm-fold adm-c" id="admMemFold"><summary class="adm-h">회원 <small id="admMemSum">찾기 · 골라 보기</small><span class="af-go">펼치기 ›</span></summary>
+      <input id="admQ" class="sub-input" type="search" placeholder="별명이나 이메일로 찾기" autocomplete="off" />
+      <div class="adm-sel"><select id="admGr" aria-label="학년"><option value="">학년 전체</option></select><select id="admFilt" aria-label="활동"></select><select id="admSort" aria-label="줄 세우기"><option value="act">최근 활동순</option><option value="busy">이번 주 활발한 순</option><option value="joined">가입순</option><option value="books">책 많은 순</option></select></div>
+      <ul class="adm-list" id="admList"></ul>
+      <div class="adm-pager" id="admPager"></div>
+      </details>
+      <details class="adm-fold adm-c"><summary class="adm-h">이번 주 한눈에 <small>회원 수 · 최근 7일 활동</small><span class="af-go">펼치기 ›</span></summary>
       <div class="adm-tiles" id="admTiles"></div>
-      <div class="adm-act" id="admAct" hidden></div></section>
+      <div class="adm-act" id="admAct" hidden></div>
+      <div class="adm-arq adm-ws adm-kids" id="admKids" hidden></div>
+      </details>
       <details class="adm-fold adm-c"><summary class="adm-h">메뉴 사용 <small id="admMenuSum">회원들이 무엇을 눌렀나</small><span class="af-go">펼치기 ›</span></summary>
       <div class="adm-ws adm-menu" id="admMenu"></div>
       </details>
       <details class="adm-fold adm-c"><summary class="adm-h">자료 내려받기 <small id="admDlSum">신문 PDF · 첨부 파일</small><span class="af-go">펼치기 ›</span></summary>
       <div class="adm-ws adm-menu" id="admDl"></div>
       </details>
-      <div class="adm-arq adm-ws adm-flow" id="admFlow" hidden></div>
       <div class="adm-arq adm-ws" id="admWs" hidden></div>
       <details class="adm-fold adm-c"><summary class="adm-h">코너 관리 <small>사랑방 코너 만들기 · 고치기</small><span class="af-go">펼치기 ›</span></summary>
       <div class="adm-ws adm-cnm" id="admCnMng"></div>
@@ -1988,15 +1985,8 @@
       <details class="adm-fold adm-c"><summary class="adm-h">코너 통계 <small>최근 30일 · 코너에 들어온 회원</small><span class="af-go">펼치기 ›</span></summary>
       <div class="adm-ws adm-corner" id="admCorner"></div>
       </details>
-      <details class="adm-fold adm-c" id="admMemFold"><summary class="adm-h">회원 <small>찾기 · 골라 보기 · 회원마다 글·책장</small><span class="af-go">펼치기 ›</span></summary>
-      <div class="adm-arq adm-ws adm-kids" id="admKids" hidden></div>
-      <input id="admQ" class="sub-input" type="search" placeholder="별명이나 이메일로 찾기" autocomplete="off" />
-      <div class="act-f" id="admFilt" role="group" aria-label="골라 보기"></div>
-      <div class="adm-sort" id="admSort"><button type="button" data-s="act" aria-pressed="true">최근 활동순</button><button type="button" data-s="busy" aria-pressed="false">이번 주 활발한 순</button><button type="button" data-s="joined" aria-pressed="false">가입순</button><button type="button" data-s="books" aria-pressed="false">책 많은 순</button></div>
-      <ul class="adm-list" id="admList"></ul>
-      <div class="adm-pager" id="admPager"></div>
-      </details>
       <details class="adm-fold adm-c"><summary class="adm-h">관리 도구 <small>책 등록 모드 · 전체 백업</small><span class="af-go">펼치기 ›</span></summary>
+      <p class="adm-isbn" id="admIsbn" hidden></p>
       <button type="button" class="adm-reg" id="admReg"><span data-ico="barcode"></span><span><b>책 등록 모드</b><small>도서관에서 바코드를 찍어 함께 쓰는 책 목록에 넣어요 (내 책장엔 안 남아요)</small></span></button>
       <button type="button" class="adm-reg" id="admBackup"><span data-ico="download"></span><span><b>전체 백업 내려받기</b><small>모든 회원 기록을 파일 하나로 받아요 (비밀 기록 포함 · 컴퓨터에만 보관하세요)</small></span></button>
       </details>
@@ -2134,11 +2124,14 @@
     <div class="page-in">
       <div class="page-top"><button type="button" class="x-btn" id="auClose" aria-label="닫기">✕</button></div>
       <div class="au-head" id="auHead"></div>
-      <div class="au-acts" id="auActs"></div>
-      <h4 class="r-sub">최근 활동 <small class="muted">7일 · 최근 10개</small></h4>
+      <h4 class="r-sub">언제 와서 뭘 봤나 <small class="muted">최근 7일</small></h4>
+      <ul class="vs" id="auVs"></ul>
+      <h4 class="r-sub">무엇을 했나 <small class="muted">7일 · 최근 10개</small></h4>
       <ul class="tl" id="auTl"></ul>
       <h4 class="r-sub">쓴 글 · 댓글 <span id="auCnt"></span></h4>
       <ul class="w-list" id="auList"></ul>
+      <h4 class="r-sub">회원 관리</h4>
+      <div class="au-acts" id="auActs"></div>
     </div>
   </dialog>
 
