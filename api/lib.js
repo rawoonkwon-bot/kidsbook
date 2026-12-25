@@ -7,7 +7,7 @@
 //   ?a=all&lib=111001&isbns=978…,978… → 책 10권까지 한 번에 { books:{ isbn:{ has, loan, list } } } (loan null = 오늘은 모름)
 //      청구기호는 21일, 없는 책은 5일, 빌릴 수 있는지는 그날(한국 날짜) 하루 — 우리 DB(lib_ask)에 기억해 모두 같이 써요
 import { createHash } from "node:crypto";
-const OK_HOST = /(^|\.)bananabookcode\.com$|(^|\.)vercel\.app$|^localhost$/;
+const OK_HOST = /^(www\.)?bananabookcode\.com$|^kidsbook[a-z0-9-]*\.vercel\.app$|^localhost$/; // v646: 우리 주소만 (남의 vercel.app 주소는 거절)
 const BASE = "https://data4library.kr/api";
 
 const arr = (x) => Array.isArray(x) ? x : x ? [x] : [], tx = (x, n = 30) => typeof x === "string" || typeof x === "number" ? String(x).trim().slice(0, n) : "";
@@ -26,7 +26,7 @@ const to13 = (n) => { if (n.length !== 10) return n; const b = `978${n.slice(0, 
 export default async function handler(req, res) {
   try {
     const ref = req.headers.referer || req.headers.origin || "";
-    if (ref && !OK_HOST.test(new URL(ref).hostname)) return res.status(403).json({ error: "forbidden" });
+    if (!ref || !OK_HOST.test(new URL(ref).hostname)) return res.status(403).json({ error: "forbidden" }); // v646: 어디서 불렀는지 안 밝히면 거절
   } catch { return res.status(403).json({ error: "forbidden" }); }
   const key = (process.env.LIB_API_KEY || "").trim();
   if (!key) return res.status(200).json({ error: "no key" });
