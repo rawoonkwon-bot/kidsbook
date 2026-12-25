@@ -4101,6 +4101,16 @@ dialog.av-pop::backdrop { background: rgba(30, 36, 32, .45); }
 .nf-tile > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; opacity: .32; }
 .nf-tile b { position: relative; font-size: 21px; font-weight: 900; line-height: 1; color: var(--nw-d); }
 .nf-tile.teen b { color: #1F4E79; }
+/* v631: 표지 사진 없는 호 — 작은 신문 표지 그림 */
+.nf-tile b { white-space: nowrap; } .nf-tile.w2 b { font-size: 18px; letter-spacing: -.5px; }
+.nf-mini { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 2px; padding: 7px 6px; background: #FFF7DF; opacity: .6; overflow: hidden; pointer-events: none; -webkit-mask-image: linear-gradient(#000 45%, transparent 68%); mask-image: linear-gradient(#000 45%, transparent 68%); }
+.nf-tile.teen .nf-mini { background: #EEF5FB; }
+.nf-mini i, .nf-mini u, .nf-mini s { font-style: normal; text-decoration: none; display: block; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.nf-mini i { font-size: 6.5px; font-weight: 800; color: #8A6200; border-bottom: 1px solid #D9C48A; padding-bottom: 2px; }
+.nf-tile.teen .nf-mini i { color: #1F5C8A; border-color: #B7CDE2; }
+.nf-mini u { font-size: 6px; font-weight: 700; color: #7A6A50; margin-bottom: 2px; }
+.nf-mini s { font-size: 5.5px; line-height: 1.35; color: #6B5E4A; white-space: normal; max-height: 15px; }
+.nw-cur .nf-mini { display: none; } .nw-cur .nf-tile.w2 b { font-size: 11px; }
 .nf-tile em { position: relative; font-style: normal; font-size: 11px; font-weight: 700; color: #5A4A58; margin-top: 3px; }
 .nw-cur { display: flex; gap: 11px; align-items: center; background: #fff; border-radius: 14px; padding: 9px 11px; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.04); }
 .nw-cur .nf-tile { flex: none; width: 46px; height: 58px; min-height: 0; border-radius: 8px; padding: 4px 5px; }

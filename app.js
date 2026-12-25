@@ -11992,7 +11992,9 @@ function nwPaint() {
 // v393: 썸네일 — 신문은 호수·날짜 판(사진을 붙인 호는 그 사진), 칼럼은 첫 사진
 const nwTile = (p, cls = "") => { const N = p.topic.news, ed = N.ed || "kid", d = new Date((N.day || "") + "T00:00:00");
   const sub = ed === "teen" ? nwDayTxt(N.day, ed) : isNaN(d) ? "" : `${d.getMonth() + 1}/${d.getDate()} ${"일월화수목금토"[d.getDay()]}`;
-  return `<span class="nf-tile ${ed}${cls}">${p.photos?.[0] ? `<img data-sp="${esc(p.photos[0])}" alt="">` : ""}<b>제${N.no || ""}호</b><em>${sub}</em></span>`; };
+  // v631: 표지 사진을 안 붙인 호는 작은 신문 표지(제호·꼭지 제목)를 글자로 그려서 사진 대신 깔아요
+  const mini = p.photos?.[0] ? "" : `<span class="nf-mini" aria-hidden="true"><i>신문 읽어주는 엄마</i><u>${esc(NW_ED[ed] || "")} 제${N.no || ""}호</u>${(N.items || []).map((x) => `<s>${esc(x.t || "")}</s>`).join("")}</span>`;
+  return `<span class="nf-tile ${ed}${cls}${String(N.no || "").length > 1 ? " w2" : ""}">${p.photos?.[0] ? `<img data-sp="${esc(p.photos[0])}" alt="">` : mini}<b>제${N.no || ""}호</b><em>${sub}</em></span>`; };
 const nwPrev = (s) => String(s || "").replace(/￼/g, " ").replace(/\s+/g, " ").trim().slice(0, 100);
 const nwMD = (p) => { const d = new Date(p.created_at); return `${d.getMonth() + 1}/${d.getDate()}`; };
 function nwColTab() { // v393: 읽을거리 — 코너장 최신 칼럼 고정 + 칼럼·신문 한 목록
