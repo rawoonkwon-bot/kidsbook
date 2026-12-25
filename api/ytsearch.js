@@ -1,13 +1,13 @@
 // v453: 흘려듣기 — 이름으로 유튜브 영상 찾기 (YouTube Data API, 열쇠 YT_API_KEY는 Vercel 환경변수에만)
 // 하루 무료 한도가 검색 100번쯤이라, 앱에서 [유튜브에서 찾기]를 눌렀을 때만 부르고 같은 검색어는 이틀 동안 CDN에 기억해 둬요.
-const OK_HOST = /(^|\.)bananabookcode\.com$|(^|\.)vercel\.app$|^localhost$/;
+const OK_HOST = /^(www\.)?bananabookcode\.com$|^kidsbook[a-z0-9-]*\.vercel\.app$|^localhost$/; // v646: 우리 주소만 (남의 vercel.app 주소는 거절)
 
 export default async function handler(req, res) {
   const q = String(req.query.q || "").trim().replace(/\s+/g, " ").slice(0, 80);
   if (q.length < 2) return res.status(400).json({ error: "short query" });
   try { // 다른 사이트에서 한도를 써 버리지 않게, 우리 앱에서 부른 것만
     const ref = req.headers.referer || req.headers.origin || "";
-    if (ref && !OK_HOST.test(new URL(ref).hostname)) return res.status(403).json({ error: "forbidden" });
+    if (!ref || !OK_HOST.test(new URL(ref).hostname)) return res.status(403).json({ error: "forbidden" }); // v646: 어디서 불렀는지 안 밝히면 거절
   } catch { return res.status(403).json({ error: "forbidden" }); }
   if (req.query.info) return vInfo(req, res, q); // v506: 영상 페이지 소개 (영화·TV 정보 먼저, 없으면 유튜브 채널)
   const key = (process.env.YT_API_KEY || "").trim();
