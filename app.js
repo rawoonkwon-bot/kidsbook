@@ -10976,7 +10976,7 @@ async function openAdmin() {
     $("admRep").hidden = !reps.length;
     $("admRep").innerHTML = `🚨 신고된 글 <b>${reps.length}개</b> 확인하기 ›`;
     paintAdmList();
-    paintArReq();
+    paintArReq(); paintVdReq();
     paintAdmMenu();
     paintAdmDl();
     paintAdmCorner();
@@ -12387,6 +12387,21 @@ $("admArReq").addEventListener("click", async (e) => {
     arMetaCache.clear(); paintArReq();
   } catch { toast("처리하지 못했어요"); b.disabled = false; }
 });
+/* 영상 단계 고쳐 달라는 요청 (AR 요청과 같은 모양) */
+async function paintVdReq() {
+  const box = $("admVdReq");
+  try {
+    const q = await sync.adminVideoReqs(); box.hidden = !q.length;
+    box.innerHTML = `<details${q.length ? " open" : ""}><summary>🎧 영상 단계 고쳐 달라는 요청 <b>${q.length}개</b></summary><ul>${q.map((x) => `<li data-vq="${esc(x.id)}">
+      <div><b>${esc(x.title)}</b><small>지금 ${x.now_lv ? `V${x.now_lv}` : "–"} → <em>V${x.lv}</em>${x.why ? ` · ${esc(x.why)}` : ""} · ${esc(x.nick || "(별명 없음)")} · ${ago(x.at)}</small></div>
+      <span><button type="button" class="btn mini" data-vqa="1">V${x.lv}로 고치기</button><button type="button" class="btn mini ghost" data-vqa="0">그대로 두기</button></span></li>`).join("")}</ul></details>`;
+  } catch { box.hidden = true; }
+}
+$("admVdReq").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-vqa]"); if (!b) return; b.disabled = true;
+  try { await sync.adminVideoResolve(b.closest("[data-vq]").dataset.vq, b.dataset.vqa === "1"); toast(b.dataset.vqa === "1" ? "단계를 고쳤어요" : "그대로 두었어요"); vd.rows = null; paintVdReq(); }
+  catch { toast("처리하지 못했어요"); b.disabled = false; }
+});
 // 최근 7일 활용도 · 골라 보기 칩
 const ACT_K = [["books", "📖", "책"], ["pf_days", "📅", "포트폴리오", "일"], ["blogs", "✍️", "블로그"], ["posts", "📝", "게시판"], ["cmts", "💬", "댓글"], ["guest", "📒", "방명록"], ["likes", "❤️", "하트"], ["ar", "🔎", "AR"]];
 const ACT_F = [["", "전체"], ["books", "책 기록"], ["pf_days", "포트폴리오"], ["write", "블로그·게시판"], ["ar", "AR 적어 준 회원"], ["none", "활동 없음"]];
@@ -13278,13 +13293,14 @@ function vdPaint() {
   $("vdSort").querySelectorAll("[data-s]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === vd.sort));
   $("vdGuide").hidden = !en || !!vd.q;
   $("vdGuideL").innerHTML = VD_LV.map((t, i) => `<button type="button" data-gv="${i + 1}" aria-pressed="${vd.lv === i + 1}"><em>V${i + 1}</em><span>${t}<small>${VD_EX[i]}</small></span></button>`).join("");
+  $("vdRepH").hidden = !en || sync.amAdmin() || !l.length;
   $("vdList").innerHTML = (en && vd.lv > 0 && vd.lv < 9 ? `<li class="vd-hint"><b>V${vd.lv}</b> ${VD_LV[vd.lv - 1]} <small>볼 나이가 아니라 듣기 어려운 정도예요</small></li>` : "")
     + (l.slice(0, vd.n).map(vdRow).join("") || `<li class="bl-soon muted">맞는 영상이 없어요.</li>`);
   $("vdMore").hidden = l.length <= vd.n;
 }
 function vdRow(r) {
   const en = r.lang === "en", ag = vdAge(r), sub = [r.kind === "channel" ? r.grade : "", r.kind === "channel" ? "" : r.ott].filter(Boolean).join(" · ");
-  const lv = en ? `<select class="vd-lv${r.lv ? "" : " no"}" data-k="${esc(r.k)}" aria-label="${esc(r.title)} 듣기 단계 바꾸기">${[0, 1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}"${n === (r.lv || 0) ? " selected" : ""}>${n ? `V${n}` : "–"}</option>`).join("")}</select>` : "";
+  const lv = !en ? "" : !sync.amAdmin() ? (r.lv ? `<button type="button" class="vd-lv rd" data-vrep aria-label="${esc(r.title)} 듣기 단계 V${r.lv}. 다르면 알려 주기">V${r.lv}</button>` : `<span class="vd-lv no rd">–</span>`) : `<select class="vd-lv${r.lv ? "" : " no"}" data-k="${esc(r.k)}" aria-label="${esc(r.title)} 듣기 단계 바꾸기">${[0, 1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}"${n === (r.lv || 0) ? " selected" : ""}>${n ? `V${n}` : "–"}</option>`).join("")}</select>`;
   return `<li data-k="${esc(r.k)}">${r.cover ? `<img class="vd-cv${r.kind === "channel" ? " ch" : ""}" src="${esc(r.cover)}" alt="" loading="lazy">` : `<span class="vd-cv vd-no${r.kind === "channel" ? " ch" : ""}" aria-hidden="true">${esc((r.ko || r.title).replace(/^the /i, "").slice(0, 1))}</span>`}${lv}`
     + `<button type="button" class="vd-tx" data-go><b>${esc(r.title)}${ag ? `<span class="vage${ag[1]}">${ag[0]}</span>` : ""}</b>${r.ko ? `<small class="vd-ko">${esc(r.ko)}</small>` : ""}${r.part ? `<small>${esc(r.part)}</small>` : ""}${r.note ? `<small>${esc(r.note)}</small>` : ""}${sub ? `<small class="vd-ott">${esc(sub)}</small>` : ""}</button>`
     + `${r.homes ? `<span class="vd-n">${r.homes}집</span>` : ""}</li>`;
@@ -13310,6 +13326,28 @@ $("vdList").addEventListener("click", (e) => {
   const r = vd.rows.find((x) => x.k === e.target.closest("li").dataset.k); if (!r) return;
   if (r.kind === "channel") { window.open(r.url || `https://www.youtube.com/results?search_query=${encodeURIComponent(r.title)}`, "_blank", "noopener"); return; }
   openVidPage({ title: r.ko || r.title, cover: r.cover || "" });
+});
+/* 회원: V 글자를 누르면 그 줄 아래에 「단계가 다른가요?」 칸 (단계는 관리자만 바꿈) */
+$("vdList").addEventListener("click", async (e) => {
+  const v = e.target.closest("[data-vrep]"), f = e.target.closest(".vd-repli");
+  if (v) {
+    const li = v.closest("li"), r = vd.rows.find((x) => x.k === li.dataset.k), old = $("vdList").querySelector(".vd-repli"), same = old?.dataset.for === r?.k;
+    old?.remove(); if (!r || same) return;
+    if (!sync.myId()) { toast("로그인하면 알려 줄 수 있어요"); return; }
+    const n = document.createElement("li"); n.className = "vd-repli"; n.dataset.for = r.k;
+    n.innerHTML = `<div class="ar-repf"><b>${esc(r.title)}, 단계가 다른가요?</b><div class="vd-pick" role="group" aria-label="맞는 단계">${[1, 2, 3, 4, 5, 6].map((i) => `<button type="button" data-rv="${i}" aria-pressed="false"${i === r.lv ? " disabled" : ""}>V${i}${i === r.lv ? "<small>지금</small>" : ""}</button>`).join("")}</div><p class="vd-pt" aria-live="polite">맞다고 생각하는 단계를 골라 주세요</p><div class="row"><input maxlength="80" placeholder="왜 그런가요? (선택) 예: 말이 더 빨라요" aria-label="왜 그런가요" /></div>
+      <small>관리자가 확인한 뒤 고쳐요. 보낸 사람 이름은 다른 회원에게 보이지 않아요.</small><div class="acts"><button type="button" class="btn mini ghost" data-x>닫기</button><button type="button" class="btn mini" data-send>보내기</button></div></div>`;
+    li.after(n); n.scrollIntoView({ block: "nearest" }); return;
+  }
+  if (!f) return;
+  const b = e.target.closest("button"); if (!b) return;
+  if ("x" in b.dataset) { f.remove(); return; }
+  if (b.dataset.rv) { f.querySelectorAll("[data-rv]").forEach((x) => x.setAttribute("aria-pressed", x === b)); f.querySelector(".vd-pt").textContent = `V${b.dataset.rv} · ${VD_LV[b.dataset.rv - 1]}`; return; }
+  if (!("send" in b.dataset)) return;
+  const n = Number(f.querySelector("[data-rv][aria-pressed=true]")?.dataset.rv); if (!n) { toast("맞는 단계를 골라 주세요"); return; }
+  b.disabled = true;
+  try { const st = await sync.sendVideoReq(f.dataset.for, n, f.querySelector("input").value); if (st !== "ok") { toast("지금은 보낼 수 없어요"); b.disabled = false; return; } toast("보냈어요. 관리자가 확인하고 고칠게요 🙏"); f.remove(); }
+  catch { toast("보내지 못했어요. 잠시 뒤 다시 해 주세요"); b.disabled = false; }
 });
 $("vdList").addEventListener("change", async (e) => {
   const s = e.target.closest(".vd-lv"), r = s && vd.rows.find((x) => x.k === s.dataset.k); if (!r) return;

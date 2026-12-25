@@ -1970,6 +1970,9 @@ export const adminSetBan = (uid, on_) => rpc("admin_set_ban", { uid, on_ });
 export const adminDeleteUser = (uid, confirm) => rpc("admin_delete_user", { uid, confirm }); // 회원 내보내기 (v238)
 // "AR이 다른가요? 알려 주기" (v238)
 export const sendArRequest = (isbn, title, cur, ar, src) => rpc("send_ar_request", { p_isbn: isbn, p_title: title || "", p_cur: cur, p_ar: ar, p_src: src || "" });
+export const sendVideoReq = (k, lv, why) => rpc("send_lib_video_req", { p_k: k, p_lv: lv, p_why: why || "" }); // 영상 단계가 다르다고 알리기
+export const adminVideoReqs = async () => (await rpc("admin_lib_video_reqs")) || [];
+export const adminVideoResolve = (id, apply) => rpc("admin_lib_video_resolve", { p_id: id, p_apply: !!apply });
 export const adminArRequests = () => rpc("admin_ar_requests");
 export const adminIsbnTodo = () => rpc("admin_isbn_todo"); // v317: ISBN을 아직 안 찾아본 책 수
 export const adminArResolve = (id, apply) => rpc("admin_ar_resolve", { p_id: id, p_apply: !!apply });
