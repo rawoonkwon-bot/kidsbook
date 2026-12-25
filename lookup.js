@@ -138,7 +138,7 @@ const isKorean = (isbn) => isbn.startsWith("97911") || isbn.startsWith("97889");
  * @param {{needDescription?: boolean}} opts  책 검색 화면이면 true → 설명이 있는 결과를 조금 더 기다림
  * @returns {Promise<{book: object|null, ms: number, cached: boolean}>}
  */
-export async function lookupBook(isbn, { needDescription = false } = {}) {
+export async function lookupBook(isbn, { needDescription = false, noGoogle = false } = {}) { // noGoogle: 우리 DB에 제목·표지·쪽수가 다 있는 책 (v632)
   const t0 = performance.now();
   const cached = readCache()[isbn];
   if (cached && (!needDescription || cached.description)) {
@@ -152,7 +152,7 @@ export async function lookupBook(isbn, { needDescription = false } = {}) {
     // 세 곳에 동시에 묻고 먼저 찾은 결과 사용.
     // 한국 책은 카카오 정보가 가장 정확하므로 카카오를 먼저 기다려 보고, 없으면 나머지 결과 사용
     const kakao = fromKakao(isbn, ctrl.signal);
-    const others = [fromGoogleBooks(isbn, ctrl.signal), fromOpenLibrary(isbn, ctrl.signal)];
+    const others = [...(noGoogle ? [] : [fromGoogleBooks(isbn, ctrl.signal)]), fromOpenLibrary(isbn, ctrl.signal)];
     others.forEach((p) => p.catch(() => {})); // 취소된 요청 경고 방지
     const all = [kakao, ...others];
     const extra = needDescription ? [olDescription(isbn, ctrl.signal)] : [];

@@ -561,7 +561,7 @@ async function bookKeepDaily() {
   const seen = new Set(), list = [];
   for (const r of allRecords) if (/^\d{13}$/.test(r.isbn || "") && r.title && !seen.has(r.isbn)) { seen.add(r.isbn); list.push(r); }
   if (!list.length) return;
-  await sync.shareBooks(list.map((r) => ({ isbn: r.isbn, title: r.title, authors: r.authors, publisher: r.publisher, cover: r.cover, pages: r.totalPages }))).catch(() => {});
+  await sync.shareBooks(list.map((r) => ({ isbn: r.isbn, title: r.title, authors: r.authors, publisher: r.publisher, cover: r.cover, pages: r.pgGuess ? null : r.totalPages }))).catch(() => {});
   const done = new Set(ckDone());
   let n = 0;
   for (const r of list) { if (n >= 20) break; if (done.has(r.isbn) || ckNoSkip(r.isbn) || !/^https:\/\//.test(r.cover || "")) continue; n++; await coverKeepNow(r.isbn, r.cover); }
@@ -1342,9 +1342,12 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   let fx = null; const fixP = PEEK ? Promise.resolve(null) : sync.bookFix(isbn).catch(() => null); fixP.then((v) => { fx = v; });
   const withFix = (b, f) => (b && f ? { ...b, title: f.title, ...(f.series ? { series: f.series } : {}) } : b);
   // 제목·표지를 먼저 보여 주고(빠른 조회), 쪽수·소개는 전체 조회가 끝나면 채움
-  const full = lookupBook(isbn, { needDescription: true });
+  // v632: 맨 먼저 우리 DB → 있으면 바로 보여 주고, 바깥 검색은 그다음에 빈 곳(소개·분류 등)만 채움
+  const dbP = PEEK ? Promise.resolve(null) : sync.ourBook(isbn).catch(() => null);
+  const db0 = await Promise.race([dbP, new Promise((ok) => setTimeout(() => ok(null), 1500))]);
+  const full = lookupBook(isbn, { needDescription: true, noGoogle: !!(db0?.title && db0.cover && db0.pages) });
   let fullDone = false; full.then(() => { fullDone = true; }, () => {});
-  if (!ex0) lookupQuick(isbn).then((qb) => {
+  if (!ex0) (db0?.title ? Promise.resolve(db0) : lookupQuick(isbn)).then((qb) => {
     if (!qb || fullDone || !sheet || sheet.isbn !== isbn || sheet.book) return;
     qb = withFix(qb, fx);
     sheet.book = qb; sheet.partial = true;
@@ -1359,10 +1362,13 @@ async function openSheet(isbn, scanInfo, opts = {}) {
     $("sOk").disabled = false;
   });
   let { book, ms, cached } = await full;
-  // 어디에도 없으면, 다른 회원이 직접 등록해 둔 책인지 확인
-  if (!book && !PEEK) book = await sync.sharedBook(isbn).catch(() => null);
-  // 쪽수만 없으면, 다른 회원이 적어 둔 쪽수로 채움
-  else if (book && !book.pages && !PEEK) { const sb = await sync.sharedBook(isbn).catch(() => null); if (sb?.pages) book = { ...book, pages: sb.pages, pagesBy: "member" }; }
+  { // 우리 DB에 있는 값이 먼저, 빈 칸만 바깥에서 찾은 값으로
+    const d = db0 || await dbP;
+    if (d?.title) { book = { description: "", category: "", ...(book || {}), title: d.title, source: d.source }; for (const k of ["authors", "publisher", "cover", "pages"]) if (d[k]?.length || d[k] > 0) book[k] = d[k]; else book[k] = book[k] || (k === "authors" ? [] : k === "pages" ? null : ""); }
+    else if (book && d?.pages) book = { ...book, pages: d.pages };
+  }
+  // 그래도 쪽수가 없으면, 제목·지은이로 쌓인 쪽수에서 채움
+  if (book && !book.pages && !PEEK) { const sb = await sync.pagesFind(isbn, book.title, (book.authors || []).join(", ")).catch(() => null); if (sb?.pages) book = { ...book, pages: sb.pages, pagesBy: "member", ...(sb.src === "title" ? { pgGuess: true } : {}) }; }
   if (!book && sheet?.partial && sheet.isbn === isbn) book = sheet.book; // 전체 조회가 실패해도 먼저 찾은 정보는 살림
   { const f = await fixP; if (f) book = book ? withFix(book, f) : { title: f.title, ...(f.series ? { series: f.series } : {}), authors: [], publisher: "", cover: "", pages: null, description: "", category: "", source: "회원이 고친 책" }; }
   // 제목만 보고 먼저 [확인]을 눌러 기록 화면으로 갔다면, 늦게 온 쪽수를 그 화면에 채워 줌
@@ -1816,6 +1822,7 @@ function refreshRecAr() {
   $("rLexFind").dataset.t = t || ""; $("rLexFind").hidden = !t || isKoTitle(t); // v292: 기록하기 화면 렉사일 찾기
 }
 $("rTitle").addEventListener("change", refreshRecAr);
+$("rTitle").addEventListener("change", () => { if (rec?.self && !$("rTotal").value) pgFill($("rTitle").value.trim(), $("rAuthor").value.trim()); }); // v632
 $("rAuthor").addEventListener("change", refreshRecAr);
 // 직접 입력: 제목을 적는 동안 한글/영어에 맞춰 책장이 따라감 (집중듣기는 그대로)
 $("rTitle").addEventListener("input", () => {
@@ -1895,6 +1902,17 @@ $("rState").addEventListener("click", (e) => {
   paintState();
 });
 
+// v632: 쪽수를 모르는 책은 우리 DB에 쌓인 쪽수로 바로 채우고, 없으면 비워 둬도 된다고 알려 줘요
+const PG_NONE = "쪽수를 몰라도 저장돼요. 적어 주면 다음부터 바로 나와요.";
+const PG_GUESS = "같은 제목 책의 쪽수예요. 이 책과 다르면 눌러서 고쳐 주세요.";
+function pgSay(t) { $("pagesShare").textContent = t; $("pagesShare").hidden = !t; }
+async function pgFill(title, authors) {
+  const mine = rec; if (!mine) return;
+  const x = PEEK || !(mine.isbn || title) ? null : await sync.pagesFind(mine.isbn, title, authors).catch(() => null);
+  if (rec !== mine || $("rTotal").value) return;
+  if (x) { mine.pgAuto = x.src === "title" ? x.pages : null; $("rTotal").value = x.pages; $("rTotal").dispatchEvent(new Event("input", { bubbles: true })); ppPaint(); }
+  pgSay(x ? (x.src === "title" ? PG_GUESS : "") : mine.isbn || title ? PG_NONE : "");
+}
 const AR_HINT = "AR만 남기려면 「AR만 저장」을, 읽은 기록과 함께 남기려면 위의 「기록」을 눌러요";
 function openRecord({ existing = null, isbn = null, book = null, self = false, reread = false, pick = false, notFocus = false }) {
   rec = { existing, isbn: existing?.isbn || isbn, book, self, reread, pick, scanIsbn: pick && !existing && /^97[89]\d{10}$/.test(isbn || "") ? isbn : null }; // 바코드로 찍은 번호만 (제목으로 찾아 고른 책은 아님)
@@ -1953,8 +1971,11 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
   $("rTo").value = ""; $("rMin").value = ""; $("rHour").value = "";
   $("rTo").placeholder = "몇"; ppPaint(true); // v511
   // 쪽수 정보가 없는 책: 적어 주면 다른 회원과 함께 써요
-  rec.noPages = !total && !!rec.isbn && !self;
-  $("pagesShare").hidden = !rec.noPages;
+  rec.noPages = !total;
+  $("pagesShare").hidden = true;
+  rec.pgAuto = total && (existing ? existing.pgGuess : b.pgGuess) ? total : null; /* 제목으로 어림한 쪽수 — 이 바코드의 쪽수로는 저장하지 않아요 (판마다 다름) */
+  if (rec.pgAuto) pgSay(PG_GUESS);
+  if (!total) pgFill(title, authors);
   $("rDone").checked = false; // 완독은 직접 고를 때만 (기본: 읽고 있는 책)
   $("rHome").checked = !!existing?.home;
   rStars.set(existing?.score || 0);
@@ -2129,7 +2150,7 @@ $("rFind").addEventListener("click", async () => {
       ? `<small>같은 책을 고르면 표지와 쪽수를 채워요</small>` + findResults.map((b, i) => `<button type="button" class="find-item" data-i="${i}">
           ${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="">` : `<span class="noimg"></span>`}
           <span><b>${esc(b.title)}${kbMark(b.isbn, b.title)}</b><small>${esc([(b.authors || []).join(", "), b.publisher].filter(Boolean).join(" · "))}${b.pages ? ` · ${b.pages}쪽` : ""}</small></span></button>`).join("") /* v315: 출판사도 보여 줘서 판을 고르기 쉽게 */
-      : `<small>비슷한 책을 찾지 못했어요. 제목과 쪽수를 직접 적어 주세요.</small>`;
+      : `<small>비슷한 책을 찾지 못했어요. 제목을 직접 적어 저장해도 돼요.</small>`;
   } catch { $("rFindList").innerHTML = `<small>찾지 못했어요. 인터넷 연결을 확인해 주세요.</small>`; }
 });
 // 기록은 남기지 않고 AR 지수만 저장 (책마다 하나 · 모든 회원이 같이 봐요)
@@ -2191,7 +2212,7 @@ $("rFindList").addEventListener("click", (e) => {
     toast("표지를 채웠어요 · 쪽수 찾는 중…", 2000); el.placeholder = "쪽수 찾는 중…";
     fetch(`/api/book?isbn=${isb}`).then((r) => (r.ok ? r.json() : null)).then((x) => {
       if (rec !== mine) return;
-      return Number(x?.pages) || sync.sharedBook(isb).then((sb) => Number(sb?.pages) || 0).catch(() => 0); // v555: 바코드처럼 회원이 적어 둔 쪽수도
+      return Number(x?.pages) || sync.pagesFind(isb, b.title, (b.authors || []).join(", ")).then((sb) => Number(sb?.pages) || 0).catch(() => 0); // v555: 바코드처럼 회원이 적어 둔 쪽수도 · v632
     }).then((pg0) => {
       if (rec !== mine) return;
       const pg = Number(pg0) || 0;
@@ -2215,16 +2236,16 @@ function saveRecord() {
   const from = parseInt($("rFrom").value, 10) || prev + 1;
   const title = rec.self ? $("rTitle").value.trim() : (r0?.title || rec.book?.title || "");
   if (!title) { toast("책 제목을 적어 주세요"); $("rTitle").focus(); return; }
-  if (done && !total) { toast("전체 쪽수를 적어 주세요"); $("rTotal").focus(); return; }
-  if (!to) { toast("몇 쪽까지 읽었는지 적어 주세요"); $("rTo").focus(); return; }
+  const noPg = done && !total; // v632: 쪽수를 몰라도 다 읽은 책은 저장 (쪽수·포인트는 나중에 적으면 채워져요)
+  if (!to && !noPg) { toast("몇 쪽까지 읽었는지 적어 주세요"); $("rTo").focus(); return; }
   if (total && to > total) { toast(`전체 쪽수(${total}쪽)보다 클 수 없어요`); return; }
   // 지난 날짜를 뒤늦게 적을 때는 앞쪽 쪽수도 받음 (읽은 날짜가 마지막 기록보다 앞일 때만)
   const rs0 = r0 && !rec.reread ? roundSessions(r0) : [];
   const lastDay = rs0.reduce((m, s) => (s.day && s.day > m ? s.day : m), "");
-  const backfill = !!prev && to <= prev && !!lastDay && rDay < lastDay;
-  if (to <= prev && !backfill) { toast(`지난번(${prev}쪽)보다 뒤의 쪽을 적어 주세요. 지난 날 기록이면 읽은 날짜를 먼저 골라 주세요`, 3500); return; }
+  const backfill = !!prev && !noPg && to <= prev && !!lastDay && rDay < lastDay;
+  if (!noPg && to <= prev && !backfill) { toast(`지난번(${prev}쪽)보다 뒤의 쪽을 적어 주세요. 지난 날 기록이면 읽은 날짜를 먼저 골라 주세요`, 3500); return; }
   const ov = backfill && rs0.some((s) => (s.from || 1) <= to && (s.to || 0) >= from) ? " · 이미 기록한 쪽과 겹쳐요" : "";
-  if (from < 1 || from > to) { toast(`시작 쪽(${from}쪽)이 끝 쪽(${to}쪽)보다 클 수 없어요`); $("rFrom").focus(); return; }
+  if (!noPg && (from < 1 || from > to)) { toast(`시작 쪽(${from}쪽)이 끝 쪽(${to}쪽)보다 클 수 없어요`); $("rFrom").focus(); return; }
 
   const minutes = chosenShelf === "focus" ? ((parseInt($("rHour").value, 10) || 0) * 60 + (parseInt($("rMin").value, 10) || 0)) || null : null;
   // v567: 집중듣기도 시간 없이 책만 먼저 적을 수 있어요 (그날 전체 들은 시간은 포트폴리오 제목 줄에)
@@ -2265,9 +2286,13 @@ function saveRecord() {
       }
     }
   }
-  const session = { from, to, day: rDay, ...(minutes ? { minutes } : {}) }; rmAttach(session); // v328
+  const session = { from, to, ...(noPg ? { np: 1 } : {}), day: rDay, ...(minutes ? { minutes } : {}) }; rmAttach(session); // v328
   if (ar && rec.isbn && !PEEK && ar !== rec.arShared) sync.setBookAr(rec.isbn, ar).catch(() => {});
-  if (rec.noPages && total && !PEEK) sync.sharePages({ isbn: rec.isbn, title, authors: r0?.authors || (rec.book?.authors || []).join(", "), publisher: r0?.publisher || rec.book?.publisher, cover: r0?.cover || rec.book?.cover, pages: total }).catch(() => {});
+  const guess = !!total && total === rec.pgAuto; // v632: 고치지 않은 어림 쪽수
+  if (total && !PEEK && !guess) { // v632: 적은 쪽수는 모두 우리 DB에
+    const au = rec.self ? $("rAuthor").value.trim() : r0?.authors || (rec.book?.authors || []).join(", ");
+    sync.pagesAdd(rec.isbn, title, au, total).catch(() => {});
+  }
   let r;
   if (r0) {
     r = r0;
@@ -2277,7 +2302,7 @@ function saveRecord() {
     if (backfill) r.sessions.sort((a, b) => (a.round || 1) - (b.round || 1) || String(a.day || "").localeCompare(String(b.day || ""))); // 날짜순으로 제자리에
     delete r.stopped; // 그만 읽었던 책도 다시 기록하면 읽는 중으로
     r.shelf = chosenShelf;
-    if (total) r.totalPages = total;
+    if (total) { r.totalPages = total; if (guess) r.pgGuess = true; else delete r.pgGuess; }
     if ($("rHome").checked) r.home = true; else delete r.home;
     if (rStars.get()) r.score = rStars.get(); else delete r.score;
     if (ar) r.ar = ar; else if (chosenShelf !== "ko") delete r.ar;
@@ -2297,6 +2322,7 @@ function saveRecord() {
       ...(b.series ? { series: String(b.series).slice(0, 100) } : {}),
       shelf: chosenShelf,
       totalPages: total,
+      ...(guess ? { pgGuess: true } : {}),
       sessions: [session],
       ...($("rHome").checked ? { home: true } : {}),
       ...(ar ? { ar } : {}),
@@ -2306,12 +2332,12 @@ function saveRecord() {
     records.unshift(r);
     // 새로 저장한 책은 모두 함께 쓰는 책 목록(books)에 올려 두기 (v376: 바코드로 찾은 책도) → 다음부터 누구나 바로 찾음
     if (r.isbn && !PEEK) {
-      sync.shareBook({ isbn: r.isbn, title: r.title, authors: r.authors, publisher: r.publisher, cover: r.cover, pages: total }).catch(() => {});
+      sync.shareBook({ isbn: r.isbn, title: r.title, authors: r.authors, publisher: r.publisher, cover: r.cover, pages: guess ? null : total }).catch(() => {});
       coverKeep(r.isbn, r.cover); // v376: 표지 그림도 우리 보관함에
     }
   }
-  const gained = backfill ? Math.max(0, to - from + 1) : to - prev;
-  const finished = !!(r.totalPages && to >= r.totalPages);
+  const gained = noPg ? 0 : backfill ? Math.max(0, to - from + 1) : to - prev;
+  const finished = noPg || !!(r.totalPages && to >= r.totalPages);
   if (finished && !r.done) {
     r.done = true; r.doneAt = Date.now(); r.doneDay = rDay;
     r.finishes = [...(r.finishes || []).filter((f) => f.round !== roundOf(r)), { round: roundOf(r), day: rDay, at: r.doneAt }];
@@ -2325,6 +2351,7 @@ function saveRecord() {
   render();
   rec = null;
   const firstBk = firstBook; firstBook = false;
+  if (noPg) toast("다 읽은 책으로 저장했어요. 쪽수는 책 기록에서 나중에 적을 수 있어요", 3500);
   if (isFo(r)) { // 집중듣기: 포인트·스탬프·독후활동 없이 기록만
     flow = null;
     $("recordPage").close("saved");
@@ -3044,6 +3071,8 @@ $("vTotalSave").addEventListener("click", () => {
   const t = parseInt($("vTotal").value, 10);
   if (!viewing || !t) return;
   viewing.totalPages = t;
+  for (const s of viewing.sessions || []) if (s.np) { if ((s.from || 1) <= t) s.to = t; delete s.np; } // v632: 쪽수 없이 다 읽은 날
+  if (!PEEK) sync.pagesAdd(viewing.isbn, viewing.title, viewing.authors, t).catch(() => {});
   if (readTo(viewing) >= t && !viewing.done) {
     viewing.done = true; viewing.doneAt = Date.now(); viewing.doneDay = localDay();
     viewing.finishes = [...(viewing.finishes || []), { round: roundOf(viewing), day: localDay(), at: viewing.doneAt }];

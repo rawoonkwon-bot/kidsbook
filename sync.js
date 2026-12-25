@@ -731,6 +731,22 @@ export async function sharedBook(isbn) {
   return { title: data.title, authors: data.authors ? data.authors.split(", ").filter(Boolean) : [], publisher: data.publisher || "",
     cover: data.cover || "", pages: data.pages || null, description: "", category: "", source: "회원이 등록한 책" };
 }
+// v632: 우리 DB에 쌓인 쪽수 — 바코드 번호 먼저, 없으면 제목·지은이로 (서버 book_pages)
+export async function pagesFind(isbn, title, author) {
+  if (!user || (!isbn && !title)) return null;
+  const { data, error } = await (await client()).rpc("book_pages_find", { p_isbn: isbn || "", p_title: String(title || "").slice(0, 200), p_author: String(author || "").slice(0, 200) });
+  const x = !error && data?.[0]; return x?.pages > 0 ? { pages: x.pages, src: x.src } : null;
+}
+// v632: 바코드를 찍으면 맨 먼저 우리 DB (함께 쓰는 책 목록 + 쌓인 쪽수)
+export async function ourBook(isbn) {
+  const [b, p] = await Promise.all([sharedBook(isbn).catch(() => null), pagesFind(isbn).catch(() => null)]);
+  if (!b && !p) return null;
+  return { ...(b || {}), pages: p?.pages || b?.pages || null, source: "우리 DB" };
+}
+export async function pagesAdd(isbn, title, author, pages) {
+  if (!user || !(pages >= 4 && pages <= 3000)) return;
+  await (await client()).rpc("book_pages_add", { p_isbn: isbn || "", p_title: String(title || "").slice(0, 200), p_author: String(author || "").slice(0, 200), p_pages: pages });
+}
 // 쪽수 정보가 없던 책에 회원이 적은 전체 쪽수를 함께 쓰는 책 목록에 남김 (이미 쪽수가 있으면 그대로)
 export async function sharePages(b) {
   if (!user || !/^\d{13}$/.test(b.isbn || "") || !b.title || !(b.pages > 0 && b.pages < 5000)) return;
