@@ -1265,6 +1265,26 @@ async function lexSave() {
 }
 $("bpLexOk").addEventListener("click", lexSave);
 $("bpLexIn").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); lexSave(); } });
+// v640: 우리 DB(회원 등록 책 + 도서관 책) 먼저, 모르는 것만 바깥(카카오·구글 등)에 묻고, 찾은 값은 우리 DB에 남김
+const dbFour = (d) => !!(d?.title && d.authors.length && d.cover && d.pages); // 제목·작가·표지·쪽수를 다 앎
+const dbDone = (d) => !!(d?.title && (d.asked || (dbFour(d) && d.description))); // 바깥에 물을 것이 없음
+const dbMix = (d, b) => {
+  if (!d?.title) return b && d?.pages ? { ...b, pages: d.pages } : b;
+  if (!b) return { ...d };
+  const [p, q] = d.lib ? [b, d] : [d, b]; // 도서관에만 있는 책은 그 바코드로 찾은 바깥 제목이 먼저
+  const o = { ...b, source: d.source };
+  for (const k of ["title", "authors", "publisher", "cover", "description", "category", "series"]) o[k] = p[k]?.length ? p[k] : q[k] || (k === "authors" ? [] : "");
+  o.cover = d.cover || b.cover || ""; o.pages = d.pages || b.pages || null;
+  return o;
+};
+const dbKeep = (isbn, b, d) => { if (!PEEK && b?.title && !d?.asked) sync.infoSave(isbn, b).catch(() => {}); };
+async function bookGet(isbn, opt = {}) { // 책 한 권 정보 { book, ms, cached }
+  const t0 = performance.now(), d = PEEK ? null : await sync.ourBook(isbn).catch(() => null);
+  if (dbDone(d)) return { book: { ...d }, ms: performance.now() - t0, cached: false };
+  const r = await lookupBook(isbn, { ...opt, needDescription: true, noGoogle: dbFour(d) });
+  dbKeep(isbn, r.book, d);
+  return { ...r, book: dbMix(d, r.book) };
+}
 // 영어책 소개 (v240): 책 정보에 소개가 없을 때만, 그 책 한 권을 Open Library → Google Books 순서로 받아 오고 저장
 const enDescMem = new Map();
 const cleanDesc = (t) => String(t || "").replace(/<[^>]+>/g, " ").replace(/\(\[[^\]]*\]\[\d+\]\)/g, "").replace(/\[([^\]]+)\]\[\d+\]/g, "$1")
@@ -1343,9 +1363,9 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   const withFix = (b, f) => (b && f ? { ...b, title: f.title, ...(f.series ? { series: f.series } : {}) } : b);
   // 제목·표지를 먼저 보여 주고(빠른 조회), 쪽수·소개는 전체 조회가 끝나면 채움
   // v632: 맨 먼저 우리 DB → 있으면 바로 보여 주고, 바깥 검색은 그다음에 빈 곳(소개·분류 등)만 채움
-  const dbP = PEEK ? Promise.resolve(null) : sync.ourBook(isbn).catch(() => null);
+  const tDb = performance.now(), dbP = PEEK ? Promise.resolve(null) : sync.ourBook(isbn).catch(() => null);
   const db0 = await Promise.race([dbP, new Promise((ok) => setTimeout(() => ok(null), 1500))]);
-  const full = lookupBook(isbn, { needDescription: true, noGoogle: !!(db0?.title && db0.cover && db0.pages) });
+  const full = dbDone(db0) ? Promise.resolve({ book: null, ms: performance.now() - tDb, cached: false }) : lookupBook(isbn, { needDescription: true, noGoogle: dbFour(db0) }); // v640: 다 아는 책은 바깥에 안 물음
   let fullDone = false; full.then(() => { fullDone = true; }, () => {});
   if (!ex0) (db0?.title ? Promise.resolve(db0) : lookupQuick(isbn)).then((qb) => {
     if (!qb || fullDone || !sheet || sheet.isbn !== isbn || sheet.book) return;
@@ -1362,10 +1382,9 @@ async function openSheet(isbn, scanInfo, opts = {}) {
     $("sOk").disabled = false;
   });
   let { book, ms, cached } = await full;
-  { // 우리 DB에 있는 값이 먼저, 빈 칸만 바깥에서 찾은 값으로
+  { // 우리 DB에 있는 값이 먼저, 빈 칸만 바깥에서 찾은 값으로 · 바깥에서 찾은 값은 우리 DB에 남김
     const d = db0 || await dbP;
-    if (d?.title) { book = { description: "", category: "", ...(book || {}), title: d.title, source: d.source }; for (const k of ["authors", "publisher", "cover", "pages"]) if (d[k]?.length || d[k] > 0) book[k] = d[k]; else book[k] = book[k] || (k === "authors" ? [] : k === "pages" ? null : ""); }
-    else if (book && d?.pages) book = { ...book, pages: d.pages };
+    dbKeep(isbn, book, d); book = dbMix(d, book);
   }
   // 그래도 쪽수가 없으면, 제목·지은이로 쌓인 쪽수에서 채움
   if (book && !book.pages && !PEEK) { const sb = await sync.pagesFind(isbn, book.title, (book.authors || []).join(", ")).catch(() => null); if (sb?.pages) book = { ...book, pages: sb.pages, pagesBy: "member", ...(sb.src === "title" ? { pgGuess: true } : {}) }; }
@@ -2049,7 +2068,7 @@ function paintRecSeries() {
   // 이미 기록한 책: 알라딘·국립중앙도서관에 시리즈 정보가 있으면 저절로 넣음 (책 한 권만 조회)
   if (ok && !ser && rec.isbn && rec.existing && !rec.serLooked) {
     rec.serLooked = true; const mine = rec;
-    lookupBook(rec.isbn).then(({ book }) => { if (book?.series && rec === mine && !recSeries()) applyRecSeries(recTitle(), book.series, true); }).catch(() => {});
+    bookGet(rec.isbn).then(({ book }) => { if (book?.series && rec === mine && !recSeries()) applyRecSeries(recTitle(), book.series, true); }).catch(() => {});
   }
   const g = ok && !ser ? guessSeries(recTitle(), recDesc()) : null;
   const key = rec?.isbn || recTitle();
@@ -2808,7 +2827,7 @@ async function openBookPage(isbn, opts = {}) {
   if (bpNow.isbn) sync.bookAr(bpNow.isbn).then((ar) => { if (bpNow?.tok === tok && ar != null) { bpNow.ar = ar; bpPaintHead(); } });
   else bpFindIsbn(tok);
   if (bpNow.isbn) {
-    const [res, fx] = await Promise.all([lookupBook(bpNow.isbn, { needDescription: true }).catch(() => null), PEEK ? null : sync.bookFix(bpNow.isbn).catch(() => null)]);
+    const [res, fx] = await Promise.all([bookGet(bpNow.isbn).catch(() => null), PEEK ? null : sync.bookFix(bpNow.isbn).catch(() => null)]);
     if (bpNow?.tok !== tok) return;
     let b = res?.book || null;
     if (fx) b = { ...(b || {}), title: fx.title, ...(fx.series ? { series: fx.series } : {}) };
@@ -12574,7 +12593,7 @@ async function openReg(isbn) {
   $("regNote").textContent = "책 정보를 찾는 중…";
   setImg($("regCover"), "");
   $("regDialog").showModal();
-  const [found, shared] = await Promise.all([lookupBook(isbn).then((x) => x.book).catch(() => null), sync.sharedBook(isbn).catch(() => null)]);
+  const [found, shared] = await Promise.all([bookGet(isbn).then((x) => x.book).catch(() => null), sync.sharedBook(isbn).catch(() => null)]);
   if (regIsbn !== isbn) return;
   const b = found || shared;
   if (b) {

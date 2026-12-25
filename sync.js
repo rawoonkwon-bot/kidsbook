@@ -737,11 +737,20 @@ export async function pagesFind(isbn, title, author) {
   const { data, error } = await (await client()).rpc("book_pages_find", { p_isbn: isbn || "", p_title: String(title || "").slice(0, 200), p_author: String(author || "").slice(0, 200) });
   const x = !error && data?.[0]; return x?.pages > 0 ? { pages: x.pages, src: x.src } : null;
 }
-// v632: 바코드를 찍으면 맨 먼저 우리 DB (함께 쓰는 책 목록 + 쌓인 쪽수)
+// v632: 바코드를 찍으면 맨 먼저 우리 DB · v640: 회원 등록 책 + 도서관 책을 한 번에 (서버 book_find) — asked: 바깥에 한 번 물어본 책
 export async function ourBook(isbn) {
-  const [b, p] = await Promise.all([sharedBook(isbn).catch(() => null), pagesFind(isbn).catch(() => null)]);
-  if (!b && !p) return null;
-  return { ...(b || {}), pages: p?.pages || b?.pages || null, source: "우리 DB" };
+  if (!user || !/^\d{13}$/.test(isbn || "")) return null;
+  const { data: d, error } = await (await client()).rpc("book_find", { p_isbn: isbn });
+  if (error) throw error;
+  if (!d) return null;
+  return { title: d.title || "", authors: d.authors ? d.authors.split(", ").filter(Boolean) : [], publisher: d.publisher || "", cover: d.cover || "", pages: d.pages > 0 ? d.pages : null,
+    description: d.description || "", category: d.category || "", series: d.series || "", source: "우리 DB", lib: d.src === "lib", asked: !!d.asked };
+}
+// v640: 바깥에서 찾은 책 정보를 우리 DB에 (빈 칸만 채움) → 다음부터는 바깥에 안 물어봄
+export async function infoSave(isbn, b) {
+  if (!user || !/^\d{13}$/.test(isbn || "") || !b?.title) return;
+  await (await client()).rpc("book_info_save", { p_isbn: isbn, p: { title: b.title, authors: (Array.isArray(b.authors) ? b.authors.join(", ") : b.authors || ""), publisher: b.publisher || "", cover: b.cover || "",
+    pages: b.pages > 0 ? b.pages : null, description: b.description || "", category: b.category || "", series: b.series || "", source: b.source || "" } });
 }
 export async function pagesAdd(isbn, title, author, pages) {
   if (!user || !(pages >= 4 && pages <= 3000)) return;
