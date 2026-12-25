@@ -64,9 +64,9 @@ const kdcName = (k) => { const m = String(k || "").match(/\d/); return m ? KDC[N
 const addCodeCat = (c) => { const m = String(c || "").match(/^\d{5}$/); return m ? KDC[Number(m[0][2])] : ""; };
 
 // 국립중앙도서관 ISBN 서지정보: PAGE 값 예) "312 p.", "48p" → 숫자만
-async function fromNL(isbn, key) {
+async function fromNL(isbn, key, ms = 5000) {
   const r = await fetch(`https://www.nl.go.kr/seoji/SearchApi.do?cert_key=${encodeURIComponent(key)}&result_style=json&page_no=1&page_size=1&isbn=${isbn}`,
-    { signal: AbortSignal.timeout(5000) });
+    { signal: AbortSignal.timeout(ms) });
   if (!r.ok) throw new Error(`nl ${r.status}`);
   const doc = (await r.json()).docs?.[0];
   if (!doc) return null;
@@ -145,15 +145,15 @@ function mergeBook(kb, ab, nb) {
 
 // 12/26: 한글책은 카카오 + 국립중앙도서관, 영어책은 Open Library (여러 권을 한 번에)
 async function infoKo(isbn, kk, nk) {
-  const [k, n] = await Promise.allSettled([kk ? fromKakao(isbn, kk) : null, nk ? fromNL(isbn, nk) : null]);
+  const [k, n] = await Promise.allSettled([kk ? fromKakao(isbn, kk) : null, nk ? fromNL(isbn, nk, 9000).catch(() => new Promise((r) => setTimeout(r, 700)).then(() => fromNL(isbn, nk, 9000))) : null]);
   if (k.status === "rejected" && /429/.test(String(k.reason?.message))) return { isbn, state: "err", quota: true };
   const kb = k.status === "fulfilled" ? k.value : null, nb = n.status === "fulfilled" ? n.value : null;
   if (!kb && !nb) return { isbn, state: k.status === "rejected" || n.status === "rejected" ? "err" : "none" };
-  const b = mergeBook(kb, null, nb);
-  return { isbn, state: "ok", title: b.title, authors: (b.authors || []).join(", "), publisher: b.publisher || nb?.publisher || "", cover: b.cover || nb?.cover || "", pages: b.pages, description: b.description, category: b.category, series: b.series || "",
+  const b = mergeBook(kb, null, nb), again = k.status === "rejected" || n.status === "rejected"; // 한쪽이 답을 못 했으면 받은 것만 넣고 나중에 다시
+  return { isbn, state: "ok", again, why: again ? String((n.reason || k.reason)?.name || "") + " " + String((n.reason || k.reason)?.message || "").slice(0, 60) : undefined, title: b.title, authors: (b.authors || []).join(", "), publisher: b.publisher || nb?.publisher || "", cover: b.cover || nb?.cover || "", pages: b.pages, description: b.description, category: b.category, series: b.series || "",
     source: b.source, pub: pdate(kb?.pub || nb?.pub), tr: kb?.tr || "", kdc: nb?.kdc || "", add: nb?.add || "", subject: nb?.subject || "" };
 }
-const enCat = (t) => { for (const [n, re] of [["역사", /histor|biograph/i], ["자연과학", /science|nature|animal|math|biolog|planet|dinosaur|insect|weather/i], ["문학", /fiction|stories|poetry|novel|fairy|folk|fable|picture book|comic|nursery|rhyme/i], ...CAT_RULES]) if (re.test(t)) return n; return ""; };
+const enCat = (t) => /fiction|stories|poetry|novel|fairy tale|folklore|fable|nursery rhyme/i.test(String(t).replace(/non-?\s?fiction/gi, "")) ? "문학" : ""; // 주제어로는 이야기책인지만 확실히 알 수 있어요 (동물 이야기를 과학책으로 넣지 않게)
 async function infoEn(isbns) {
   const h = { "User-Agent": "bananabookcode (www.bananabookcode.com)" }, keys = isbns.map((i) => `ISBN:${i}`).join(",");
   const u = (m) => `https://openlibrary.org/api/books?bibkeys=${keys}&format=json&jscmd=${m}`;
@@ -181,10 +181,10 @@ async function infoRun(req, res) {
   let out = [], quota = false;
   if (en) { try { out = await infoEn(list); } catch { out = list.map((isbn) => ({ isbn, state: "err" })); } }
   else { let i = 0; const t0 = Date.now();
-    await Promise.all(Array.from({ length: 4 }, async () => { while (i < list.length && !quota && Date.now() - t0 < 40000) { const r = await infoKo(list[i++], kk, nk); if (r.quota) quota = true; out.push(r); } })); }
+    await Promise.all(Array.from({ length: 3 }, async () => { while (i < list.length && !quota && Date.now() - t0 < 32000) { const r = await infoKo(list[i++], kk, nk); if (r.quota) quota = true; out.push(r); } })); }
   let put = 0; try { put = await rpc("info_put", { p_tok: tok, p_rows: out }); } catch { return res.status(200).json({ error: "put", n: out.length }); }
   const c = (f) => out.filter(f).length;
-  return res.status(200).json({ info: en ? "en" : "ko", n: out.length, put, ok: c((x) => x.state === "ok"), none: c((x) => x.state === "none"), err: c((x) => x.state === "err"), pages: c((x) => x.pages), desc: c((x) => (x.description || "").length >= 20), quota });
+  return res.status(200).json({ info: en ? "en" : "ko", n: out.length, put, ok: c((x) => x.state === "ok"), none: c((x) => x.state === "none"), err: c((x) => x.state === "err"), again: c((x) => x.again), why: out.find((x) => x.why)?.why, pages: c((x) => x.pages), desc: c((x) => (x.description || "").length >= 20), quota });
 }
 
 // v507: 우리 DB 책(잠수네에서 가져온 ISBN 없는 책 포함)에 분류·출간일·ISBN 붙이기 — 알라딘 OpenAPI는 2026-10-30에 끝나서 카카오·국립중앙도서관·구글 도서·Open Library로
