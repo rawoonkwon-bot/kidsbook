@@ -6706,3 +6706,8 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 /* v628: 책 정보 창 — 표지를 못 찾으면 빈 네모 없이 글만 */
 .s-book.nocv { grid-template-columns: 1fr; }
 .s-book.nocv > #sCover { display: none; }
+.sib-n.li { background: #F3C3A3; color: #6B2F0E; }
+.sib-n.di-n.li { padding: 1px 3px 0; }
+@supports (text-box: trim-both cap alphabetic) { .sib-n.di-n.li { padding: 3.75px 3px; } .di-t .sib-n.di-n.li { padding: 2.8px 2px; } }
+@media (min-width: 900px) { .ls-row { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+.shelf-title.li { background: #FBE3D2; color: #8A3F12; }

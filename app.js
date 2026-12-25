@@ -873,6 +873,7 @@ function render() {
     $("empty" + suffix).hidden = all.length > 0;
   }
 
+  try { paintLs(filter.value); } catch { queueMicrotask(() => { try { paintLs(filter.value); } catch { /* 다음에 그릴 때 */ } }); }
   { // v426: 아이 책장이 텅 비었을 때 첫 책 안내 (과수원 바나나가 빈 책장 옆에서 기다려요)
     const fb = !PEEK && kids.length > 0 && records.length === 0;
     $("fbCard").hidden = !fb;
@@ -3916,6 +3917,8 @@ const dayEnd = (r, ss, ix) => ss.some((x) => { const n = x.round || 1; return (r
 const dayNth = (r, ss, ix) => {
   if (!dayEnd(r, ss, ix)) { const w = isFo(r) ? "듣는 중" : "읽는 중"; return `<i class="dm dm-${rdKind(r)}" role="img" title="${w}" aria-label="${w}"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z"/></svg></i>`; }
   const n = Math.max(1, ...ss.map((x) => ix.get(`${r.id}|${x.round || 1}`) || x.round || 1)), w = `${n}번째 다 ${isFo(r) ? "들었어요" : "읽었어요"}`; return `<i class="sib-n di-n ${rdKind(r)}" title="${w}">${n}</i>`; };
+const lsN = (c, j) => { /* 흘려듣기: 이 영상을 몇 번째 들었는지 작은 숫자 (책 줄과 같게) */
+  if (c.key !== "listen" || j.total || !j.what) return ""; const n = tickGet("lsnth", lsNth).get(j.id); return n ? `<i class="sib-n di-n li" title="${n}번째 들었어요">${n}</i>` : ""; };
 function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기" 창 (기록이 없어도 시간 줄을 보여 줌)
   let html = "";
   for (const c of CATS) {
@@ -3941,10 +3944,10 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
         // 박스 제목에 종류 이름·아이콘이 있으니, 기록에는 내용만
         const mins = j.minutes ? fmtMin(j.minutes) : "";
         const note = c.kind === "note" && !j.what;
-        const main = j.total ? `${c.key === "listen" || c.kind === "focus" ? "전체 들은 시간" : c.kind === "book" ? "전체 읽은 시간" : "전체 한 시간"} ${mins}` : j.what || mins || c.name;
+        const main = j.total ? `${c.key === "listen" || c.kind === "focus" ? "전체 들은 시간" : c.kind === "book" ? "전체 읽은 시간" : "전체 한 시간"} ${mins}` : jW(j) || mins || c.name;
         const sub = j.total ? j.text || "" : j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
         rows += `<div class="day-item link" data-edit="${j.id}">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}
-          <div class="grow">${note ? richHtml(j.text, j.photos || [], "ph-row", "dn-text") + docsHtml(j.files) : `<b>${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${j.photos?.length ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}`}</div>
+          <div class="grow">${note ? richHtml(j.text, j.photos || [], "ph-row", "dn-text") + docsHtml(j.files) : `${lsN(c, j) ? `<span class="di-t"><b>${esc(main)}</b>${lsN(c, j)}</span>` : `<b>${esc(main)}</b>`}${sub ? `<small>${esc(sub)}</small>` : ""}${j.photos?.length ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}`}</div>
           <button type="button" class="x" data-del="${j.id}" aria-label="지우기">✕</button></div>`;
       }
     }
@@ -4319,9 +4322,9 @@ let eRecentList = [];
 function paintERecent(cat, show, label) {
   const seen = new Set();
   eRecentList = show ? journal.filter((j) => j.cat === cat && j.what).sort((a, b) => b.day.localeCompare(a.day))
-    .filter((j) => (seen.has(j.what) ? false : seen.add(j.what))).slice(0, 6).map((j) => ({ what: j.what, cover: j.cover || "" })) : [];
+    .filter((j) => (seen.has(jW(j)) ? false : seen.add(jW(j)))).slice(0, 6).map((j) => ({ what: j.what, cover: j.cover || "" })) : [];
   $("eRecent").hidden = !eRecentList.length;
-  $("eRecent").innerHTML = eRecentList.length ? `<small>${label}</small><div class="er-list">` + eRecentList.map((x, i) => `<button type="button" data-r="${i}">${x.cover ? `<img src="${esc(x.cover)}" alt="" loading="lazy">` : ""}<span>${esc(x.what)}</span></button>`).join("") + `</div>` : "";
+  $("eRecent").innerHTML = eRecentList.length ? `<small>${label}</small><div class="er-list">` + eRecentList.map((x, i) => `<button type="button" data-r="${i}">${x.cover ? `<img src="${esc(x.cover)}" alt="" loading="lazy">` : ""}<span>${esc(cat === "listen" ? vEn(x.what) : x.what)}</span></button>`).join("") + `</div>` : "";
 }
 $("eRecent").addEventListener("click", (e) => {
   const b = e.target.closest("[data-r]"); if (!b) return;
@@ -4801,7 +4804,7 @@ async function tSearch() {
     const media = tMode === "media";
     $("tFound").innerHTML = list.length ? `<small>찾은 ${media ? "영상" : "책"} · 눌러서 골라요</small>` + list.map((b, i) => `<button type="button" class="find-item${media ? " poster" : ""}" data-f="${i}">
         ${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="" loading="lazy">` : `<span class="noimg"></span>`}
-        <span><b>${esc(b.title)}</b><small>${esc(media ? [b.kind, b.year, b.original !== b.title && b.original].filter(Boolean).join(" · ") : [(b.authors || []).join(", "), b.publisher, b.pages && `${b.pages}쪽`].filter(Boolean).join(" · "))}</small></span></button>`).join("")
+        <span><b>${esc(media && vOr(b) ? b.original : b.title)}</b><small>${esc(media ? [vOr(b) && b.title, b.kind, b.year, !vOr(b) && b.original !== b.title && b.original].filter(Boolean).join(" · ") : [(b.authors || []).join(", "), b.publisher, b.pages && `${b.pages}쪽`].filter(Boolean).join(" · "))}</small></span></button>`).join("")
       : `<small>찾지 못했어요. 아래 버튼으로 ${tMode === "book" ? "제목만 적어 기록할" : "이름을 그대로 적을"} 수 있어요.</small>`;
     if (media && q.length >= 2) $("tFound").insertAdjacentHTML(list.length ? "beforeend" : "afterbegin", `<button type="button" class="yt-find" data-ytq="${esc(q)}">▶ 유튜브에서 「${esc(q)}」 찾기</button>`); // v453
   } catch { if (my === tSeq) $("tFound").innerHTML = `<small>찾지 못했어요. 인터넷 연결을 확인해 주세요.</small>`; }
@@ -5533,7 +5536,7 @@ function diaryHtml(d) {
     for (const r of recs) for (const s of r.sessions) add(s.day, `<li>${shelfLabel[shelfOf(r)] || BK_C} <b>${esc(r.title)}</b> · ${esc(sessionText(s))}</li>`);
     for (const j of jr) {
       const c0 = catOf[j.cat], c = c0 ? { ...c0, ...(c0.per?.[k.id] || {}) } : { icon: "", name: j.cat };
-      add(j.day, `<li>${ICON_EMOJI[toIcon(c.icon)] || "•"} ${esc(c.name)}${j.what ? ` · <b>${esc(j.what)}</b>` : ""}${j.minutes ? ` · ${fmtMin(j.minutes)}` : ""}${plainText(j.text) ? `<div class="memo">${esc(plainText(j.text))}</div>` : ""}${j.photos?.length ? `<div class="memo">📷 사진 ${j.photos.length}장 (앱에서 볼 수 있어요)</div>` : ""}</li>`);
+      add(j.day, `<li>${ICON_EMOJI[toIcon(c.icon)] || "•"} ${esc(c.name)}${j.what ? ` · <b>${esc(jW(j))}</b>` : ""}${j.minutes ? ` · ${fmtMin(j.minutes)}` : ""}${plainText(j.text) ? `<div class="memo">${esc(plainText(j.text))}</div>` : ""}${j.photos?.length ? `<div class="memo">📷 사진 ${j.photos.length}장 (앱에서 볼 수 있어요)</div>` : ""}</li>`);
     }
     const rr = recs.filter((r) => shelfOf(r) !== "focus"), foMin = recs.reduce((a, r) => a + (shelfOf(r) === "focus" ? minsOf(r) : 0), 0) + jr.filter((j) => j.cat === "focus").reduce((a, j) => a + (j.minutes || 0), 0);
     const pages = rr.reduce((a, r) => a + pagesOf(r), 0), pts = rr.reduce((a, r) => a + pointsOf(r), 0);
@@ -5609,7 +5612,7 @@ function portfolioHtml(d, o = {}) {
         const mm = mj.reduce((a, j) => a + (j.minutes || 0), 0) + (c.kind === "focus" ? mb.reduce((a, r) => a + r.sessions.filter((s) => s.day.startsWith(ym)).reduce((x, s) => x + (s.minutes || 0), 0), 0) : 0);
         const items = mj.map((j) => {
           const t = plainText(j.text || "").replaceAll(MARK, "").trim();
-          return `<li class="it"><span class="d">${esc(plainDay(j.day).replace(/^\d+년 /, ""))}</span>${j.what ? `<b>${esc(j.what)}</b>` : ""}${j.minutes ? `${j.what ? " · " : ""}${fmtMin(j.minutes)}` : ""}${j.total ? " (그날 전체)" : ""}${t ? `<div class="memo">${esc(t)}</div>` : ""}${j.photos?.length || j.files?.length ? `<div class="att">${j.photos?.length ? `📷 사진 ${j.photos.length}장 ` : ""}${(j.files || []).map((f) => `📎 ${esc(f.name)}`).join(" ")}</div>` : ""}${phGrid(j.photos, o.ph)}</li>`;
+          return `<li class="it"><span class="d">${esc(plainDay(j.day).replace(/^\d+년 /, ""))}</span>${j.what ? `<b>${esc(jW(j))}</b>` : ""}${j.minutes ? `${j.what ? " · " : ""}${fmtMin(j.minutes)}` : ""}${j.total ? " (그날 전체)" : ""}${t ? `<div class="memo">${esc(t)}</div>` : ""}${j.photos?.length || j.files?.length ? `<div class="att">${j.photos?.length ? `📷 사진 ${j.photos.length}장 ` : ""}${(j.files || []).map((f) => `📎 ${esc(f.name)}`).join(" ")}</div>` : ""}${phGrid(j.photos, o.ph)}</li>`;
         }).join("");
         const books = mb.length ? `<p class="bk">📚 ${mb.length}권: ${mb.map((r) => esc(r.title)).join(", ")}</p>` : "";
         if (o.ym) return `${books}${items ? `<ul>${items}</ul>` : ""}`; // 한 달치: 달 제목은 빼고 바로
@@ -7154,11 +7157,11 @@ $("momRow").addEventListener("click", (e) => {
 let vidTop = [], vidAt = 0;
 function paintVidRow() {
   const list = vidTop;
-  $("vidRow").innerHTML = list.map((v, i) => `<li><button type="button" data-v="${i}" title="${esc(v.title)}"><span class="h5-cv">${v.cover ? `<img src="${esc(v.cover)}" alt="" loading="lazy">` : `<em>${esc(v.title)}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(v.title)}</b><small>${v.n}집이 봤어요</small></button></li>`).join("");
+  $("vidRow").innerHTML = list.map((v, i) => `<li><button type="button" data-v="${i}" title="${esc(vEn(v.title))}"><span class="h5-cv">${v.cover ? `<img src="${esc(v.cover)}" alt="" loading="lazy">` : `<em>${esc(vEn(v.title))}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(vEn(v.title))}</b><small>${v.n}집이 봤어요</small></button></li>`).join("");
 }
 async function paintVids() {
   if (Date.now() - vidAt < 10 * 60e3 && vidTop.length) return;
-  vHidePull(); vAliasPull();
+  const had = vAl.l.length; vHidePull(); vAliasPull().then(() => { if (!had && vAl.l.length) { paintVidRow(); render(); } }); /* 짝 표를 처음 받은 폰은 한 번 다시 그림 */
   let list; try { list = await sync.homeVideos(30, 10); } catch { list = null; }
   if (!list) return; vidAt = Date.now(); vidTop = list;
   for (const v of list) if (!v.cover) { const c = chCover(v.title); if (c) v.cover = c; } // v494: 그림 없는 영상은 유튜브 채널 대표 사진
@@ -7200,9 +7203,9 @@ function vpRecord(v) {
 }
 function vpPaint(v, d, info, loading) {
   const cv = v.cover || info?.cover || "";
-  $("vpCv").innerHTML = cv ? `<img src="${esc(cv)}" alt="">` : `<em>${esc(v.title)}</em>`;
-  $("vpT").textContent = v.title;
-  $("vpSub").textContent = info?.src === "tmdb" ? "만화·영화" : "유튜브 채널";
+  $("vpCv").innerHTML = cv ? `<img src="${esc(cv)}" alt="">` : `<em>${esc(vEn(v.title))}</em>`;
+  $("vpT").textContent = vEn(v.title);
+  $("vpSub").textContent = [vKo(v.title), info?.src === "tmdb" ? "만화·영화" : "유튜브 채널"].filter(Boolean).join(" · ");
   const n = d?.n ?? v.n; $("vpN").textContent = n ? `${n}집이 봤어요` : "";
   const ab = info?.about || "";
   $("vpAbout").className = "vp-about" + (ab ? "" : " muted");
@@ -7213,7 +7216,7 @@ function vpPaint(v, d, info, loading) {
   const bs = d?.bands || {}, mx = Math.max(1, ...Object.values(bs));
   const rows = Object.keys(VB_NAME).filter((k) => bs[k]);
   $("vpBands").innerHTML = rows.length ? `<p class="vp-bt">어느 학년 친구들이 보나요</p><div class="vp-bars">${rows.map((k) => `<span>${VB_NAME[k]}</span><i style="width:${Math.round(bs[k] / mx * 100)}%"></i><span>${bs[k]}</span>`).join("")}</div>` : "";
-  $("vpYt").href = info?.url || `https://www.youtube.com/results?search_query=${encodeURIComponent(v.title)}`;
+  $("vpYt").href = info?.url || `https://www.youtube.com/results?search_query=${encodeURIComponent(vEn(v.title))}`;
 }
 async function openVidPage(v) {
   vpCur = v; const seq = ++vpSeq;
@@ -7247,7 +7250,7 @@ async function paintVids2() {
     if (!list) { ul.innerHTML = `<li class="muted">못 불러왔어요</li>`; return; }
     for (const v of list) if (!v.cover) { const c = chCover(v.title); if (c) v.cover = c; }
     vidsLists.set(k, list);
-    ul.innerHTML = list.length ? list.map((v, i) => `<li><button type="button" data-vb="${k}" data-vi="${i}" title="${esc(v.title)}"><span class="h5-cv">${v.cover ? `<img src="${esc(v.cover)}" alt="" loading="lazy">` : `<em>${esc(v.title)}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(v.title)}</b><small>${v.n}집이 봤어요</small></button></li>`).join("")
+    ul.innerHTML = list.length ? list.map((v, i) => `<li><button type="button" data-vb="${k}" data-vi="${i}" title="${esc(vEn(v.title))}"><span class="h5-cv">${v.cover ? `<img src="${esc(v.cover)}" alt="" loading="lazy">` : `<em>${esc(vEn(v.title))}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(vEn(v.title))}</b><small>${v.n}집이 봤어요</small></button></li>`).join("")
       : `<li class="muted">아직 이 학년 친구들 영상 기록이 없어요</li>`;
   }));
 }
@@ -7965,6 +7968,13 @@ function vAlias(t) { /* 이름 → 대표 영상 {k, title, en, cover} (짝이 �
   if (!vAlMap) { const mains = new Map(vAl.l.filter((x) => x.k === x.main).map((x) => [x.k, x])); vAlMap = new Map(vAl.l.map((x) => [x.k, mains.get(x.main)]).filter((x) => x[1])); }
   return vAlMap.get(vKey(t)) || null;
 }
+function vEn(t) { /* 보여 줄 때는 영어 이름으로 (적힌 기록은 그대로). 짝을 모르면 적힌 대로 */
+  let a = null; try { a = vAlias(t); } catch { /* 앱이 막 켜질 때 */ }
+  return (a && a.en && /[a-z]/i.test(a.en) ? a.en : "") || String(t || "");
+}
+const jW = (j) => (j.cat === "listen" ? vEn(j.what) : j.what); /* 기록 한 줄의 이름 */
+const vOr = (b) => !!b.original && b.original !== b.title && /^[\x20-\x7e\u00c0-\u024f\u2018-\u201d]+$/.test(b.original) && /[a-z]/i.test(b.original); /* 찾기 줄: 원제가 영어면 원제 먼저 */
+const vKo = (t) => { const e = vEn(t), k = vAlias(t)?.title || String(t || ""); return k !== e && /[가-힣]/.test(k) ? k : ""; };
 function vAliasPull() {
   if (vAl.d === localDay() || PEEK) return vAlWait || Promise.resolve();
   return vAlWait || (vAlWait = sync.videoAliases().then((l) => { if (l.length) { vAl = { d: localDay(), l }; vAlMap = null; try { localStorage.setItem("kbc-valias", JSON.stringify(vAl)); } catch { /* 기억만 못 함 */ } } }).catch(() => {}).finally(() => { vAlWait = null; }));
@@ -7977,20 +7987,43 @@ function vMerge(q, list) { /* 찾은 영상에서 같은 것은 하나로, 짝 �
   for (const b of list) { const a = vAlias(b.title); if (a) put(a, b); else out.push(b); } /* 이름이 다른 극장판·단편은 따로 */
   return out;
 }
-function nbListen(jn, all) {
+function lsKey(t) { /* 흘려듣기 영상 이름 → 같은 영상 열쇠 (한글·영어 이름 짝이면 하나로). 앱이 막 켜질 때는 짝 표가 아직 없을 수 있어요 */
+  let al = null; try { al = vAlias(t); } catch { /* 아직 */ }
+  return { al, k: al ? "m:" + al.k : String(t || "").toLowerCase().replace(/[^0-9a-z가-힣]/g, "") };
+}
+function lsGroup(jn, own) { /* 같은 영상은 한 칸, 최근 본 순서. own: 우리 집 것은 가리는 영상 없이 다 */
   const m = new Map();
   for (const j of jn) {
-    if (j.cat !== "listen" || !String(j.what || "").trim()) continue;
-    const al = vAlias(j.what), k = al ? "m:" + al.k : String(j.what).toLowerCase().replace(/[^0-9a-z가-힣]/g, ""); if (k.length < 2 || vHid(k)) continue;
+    if (j.cat !== "listen" || j.total || !String(j.what || "").trim()) continue;
+    const { al, k } = lsKey(j.what); if (own ? !k : k.length < 2 || vHid(k)) continue;
     const o = m.get(k) || { t: al ? al.title : String(j.what).trim(), c: al?.cover || "", n: 0, d: "" };
     o.n++; if ((j.day || "") > o.d) { o.d = j.day || ""; if (!al) o.t = String(j.what).trim(); } if (!o.c && j.cover) o.c = j.cover;
     m.set(k, o);
   }
-  const list = [...m.values()].sort((x, y) => y.d.localeCompare(x.d)).slice(0, all ? 60 : 20);
-  if (!list.length) return "";
-  for (const v of list) if (!v.c) v.c = chCover(v.t);
-  const md = (d) => (d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : "");
-  return `<section class="nb-sec nb-ls"><h4 class="shelf-title fo">흘려듣기 <small>${m.size.toLocaleString()}</small></h4><div class="sec-card h5-card"><ul class="h5-row vid-row">${list.map((v) => `<li><button type="button" data-act="nblisten" data-t="${esc(v.t)}" data-c="${esc(v.c || "")}" title="${esc(v.t)}"><span class="h5-cv">${v.c ? `<img src="${esc(v.c)}" alt="" loading="lazy">` : `<em>${esc(v.t)}</em>`}</span><b>${esc(v.t)}</b><small>${md(v.d)}${v.n > 1 ? ` · ${v.n}번` : ""}</small></button></li>`).join("")}</ul></div></section>`;
+  return [...m.values()].sort((x, y) => y.d.localeCompare(x.d));
+}
+function lsNth() { /* 흘려듣기 기록 id → 그 영상을 몇 번째 들었는지 */
+  const c = new Map(), out = new Map();
+  for (const j of journal.filter((x) => x.cat === "listen" && !x.total && String(x.what || "").trim()).sort((a, b) => String(a.day).localeCompare(String(b.day)))) {
+    const { k } = lsKey(j.what); if (!k) continue; c.set(k, (c.get(k) || 0) + 1); out.set(j.id, c.get(k));
+  }
+  return out;
+}
+const lsCards = (list, act) => { const md = (d) => (d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : ""); return list.map((v) => { let c = v.c; if (!c) try { c = chCover(v.t); } catch { /* 아직 */ } return `<li><button type="button" data-act="${act}" data-t="${esc(v.t)}" data-c="${esc(c || "")}" title="${esc(vEn(v.t))}"><span class="h5-cv">${c ? `<img src="${esc(c)}" alt="" loading="lazy">` : `<em>${esc(vEn(v.t))}</em>`}</span><b>${esc(vEn(v.t))}</b><small>${md(v.d)}${v.n > 1 ? ` · ${v.n}번` : ""}</small></button></li>`; }).join(""); };
+let lsOpen = false;
+function paintLs(fv) { /* 내 책장 맨 아래 「흘려듣기」 (남의 집 책장에는 v502부터 있었어요) */
+  const all = fv === "home" ? [] : lsGroup(fv === "all" ? journal : journal.filter((j) => String(j.day || "").startsWith(fv)), !PEEK);
+  $("lsSec").hidden = !all.length; if (!all.length) return;
+  const per = WIDE.matches ? 8 : 4;
+  $("countLs").textContent = `${all.length.toLocaleString()}편`;
+  $("moreLs").hidden = all.length <= per; $("moreLs").textContent = lsOpen ? "접기 ‹" : "더 보기 ›"; $("moreLs").setAttribute("aria-expanded", String(lsOpen));
+  $("shelfLs").innerHTML = lsCards(lsOpen ? all : all.slice(0, per), "myls");
+}
+$("moreLs").addEventListener("click", () => { lsOpen = !lsOpen; paintLs($("monthFilter").value); });
+$("shelfLs").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (b) openVidPage({ title: b.dataset.t, cover: b.dataset.c || "" }); });
+function nbListen(jn, all) {
+  const g = lsGroup(jn); if (!g.length) return "";
+  return `<section class="nb-sec nb-ls"><h4 class="shelf-title fo">흘려듣기 <small>${g.length.toLocaleString()}</small></h4><div class="sec-card h5-card"><ul class="h5-row vid-row">${lsCards(g.slice(0, all ? 60 : 20), "nblisten")}</ul></div></section>`;
 }
 // v488: 블로그 새 글 알림 받기 (이웃 목록에 알림 켬 표시 · 켜면 이웃으로도 추가)
 const subOn = (uid) => !!follows.get(uid)?.notify;
@@ -8127,7 +8160,7 @@ function pfPane(st, kl, kid) {
   const dayHtml = st.pday ? groups(st.pday).map(({ c, rows, tot }) => `<section class="day-group"><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(tot)}</span>` : ""}${rows.length ? `<small>${rows.length}</small>` : ""}</h4>${rows.map((x) => {
       if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img ${cvAttr(x.r.cover, x.r.isbn)} alt="">` : isImp(x.r) ? "" : `<span class="noc"></span>`}<div class="grow"><span class="di-t"><b>${dayLv(x.r)}${esc(x.r.title)}</b>${dayNth(x.r, x.ss, tickGet("nth|" + st.uid + "|" + kid, () => nthIndex(kidRecs(st, kl, kid))))}</span><small>${sessionsText(x.ss)}${byBookMins(x)}</small></div></div>`;
       const j = x.j, mins = j.minutes ? fmtMin(j.minutes) : "", note = c.kind === "note" && !j.what;
-      const main = j.what || mins || c.name, sub = j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
+      const main = jW(j) || mins || c.name, sub = j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
       return `<div class="day-item">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(j.text || "")}</small>` : `<b>${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}`}${j.photos?.length ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}${docsHtml(j.files)}</div></div>`;
     }).join("")}</section>`).join("") : "";
   const attHtml = attOtherHas(st.uid, `${kid}|${st.pm}|month`) ? `<div class="att-stamp"><span>${m}월</span><b>개근</b><small>${new Date(y, m, 0).getDate()}일 모두 기록</small></div>` : ""; // v570: 다른 집 달력에도 개근 도장
@@ -9203,9 +9236,9 @@ function foGather(kid, d0, d1) {
     for (const j of js) {
       if (j.total) day(j.day).tot = (day(j.day).tot || 0) + (j.minutes || 0); else day(j.day).etc += j.minutes || 0;
       if (!j.what) continue;
-      const g = byWhat.get(j.what) || { day: j.day, m: 0, c: "" };
+      const w = jW(j), g = byWhat.get(w) || { day: j.day, m: 0, c: "" };
       g.m += j.minutes || 0; if (j.day < g.day) g.day = j.day; if (j.cover && !g.c) g.c = j.cover;
-      byWhat.set(j.what, g);
+      byWhat.set(w, g);
     }
     for (const [what, g] of byWhat) {
       if (seen.has(norm(what))) continue; seen.add(norm(what));
