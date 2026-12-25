@@ -1180,6 +1180,12 @@ export async function listTeamPosts(corner) { // v581: 팀방 글 전부 — 본
   if (error) throw error;
   return (data || []).map((p) => ({ ...p, topic: { corner, team: p.team, day: p.day, ...(p.pin != null ? { pin: p.pin } : {}), ...(p.pinAt != null ? { pinAt: p.pinAt } : {}) }, nick: p.profiles?.nick || "(알 수 없음)", nComments: cnt(p.comments) }));
 }
+export async function teamCmts(ids) { // v635: 팀방 목록에서 출석글 아래 보여 줄 댓글
+  if (!ids.length) return [];
+  const { data, error } = await (await client()).from("comments").select("post_id, user_id, body, created_at, profiles(nick)").in("post_id", ids).order("created_at", { ascending: false }).limit(400);
+  if (error) throw error;
+  return (data || []).map((x) => ({ p: x.post_id, u: x.user_id, b: String(x.body || "").replace(/\s+/g, " ").trim(), nick: x.profiles?.nick || "(알 수 없음)" }));
+}
 export async function listCornerPosts(corner) {
   const c = await client();
   const { data, error } = await withLikes((lc) => c.from("posts").select(`id, title, body, photos, views, created_at, publish_at, user_id, topic, profiles(nick), comments(count), ${lc}`)

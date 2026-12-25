@@ -6721,3 +6721,14 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 @supports (text-box: trim-both cap alphabetic) { .sib-n.di-n.li { padding: 3.75px 3px; } .di-t .sib-n.di-n.li { padding: 2.8px 2px; } }
 @media (min-width: 900px) { .ls-row { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
 .shelf-title.li { background: #FBE3D2; color: #8A3F12; }
+
+/* v635: 팀방 목록 — 댓글 개수는 제목 바로 뒤, 출석글 아래 댓글 두 줄 */
+#cnTeamBoard .tb-l > b { flex: 0 1 auto; } #cnTeamBoard .tb-l > small { margin-left: auto; }
+.tb-cn { flex: none; font-size: 13.5px; font-weight: 800; color: #C2571B; margin-left: -2px; }
+.tb-cs { display: grid; gap: 5px; width: 100%; min-width: 0; padding: 0 14px 11px 44px; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.tb-cs[hidden] { display: none; }
+.tb-c1 { display: block; min-width: 0; font-size: 13px; line-height: 1.4; color: #5B6259; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb-c1 b { color: #2F5D3A; font-weight: 700; margin-right: 3px; } .tb-c1.all { color: #7D7667; font-size: 12.5px; }
+@media (max-width: 480px) { .tb-cs { padding: 0 10px 10px 38px; } }
+.tb-cs.mine { background: #F0F6EE; } #cornerPage.tmx .tb-cs.mine { background: var(--mine); }
+#cornerPage.tmx .tb-c1 b { color: var(--ac); }
