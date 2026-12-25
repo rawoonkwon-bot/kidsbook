@@ -1368,6 +1368,12 @@ export async function homeTop5(ko, days = 60, top = 12) {
 export async function videoHide() { // v503: 목록에서 뺄 영상 열쇠 (관리자가 넣음)
   const c = await client(); const { data, error } = await c.from("video_hide").select("k"); if (error) throw error; return (data || []).map((x) => x.k);
 }
+export async function libVideos() { // 바나나 영상 목록 (지금은 관리자만)
+  const c = await client(); const { data, error } = await c.rpc("lib_videos"); if (error) throw error; return data || [];
+}
+export async function libVideoLv(k, lv) { // 관리자: 듣기 단계 바꾸기 (lv 빈칸 = 단계 없음)
+  const c = await client(); const { error } = await c.rpc("lib_video_lv", { p_k: k, p_lv: lv }); if (error) throw error;
+}
 export async function videoAliases() { // v602: 같은 영상 짝 [{k, main, title, en, cover}] (매일 새벽 늘어남)
   const c = await client(); const { data, error } = await c.from("video_alias").select("k,main,title,en,cover").not("main", "is", null).limit(1000); if (error) throw error; return data || [];
 }

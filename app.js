@@ -13157,7 +13157,7 @@ function blTabs() {
   blSidePaint();
   if (blIsLoc()) $("blNote").innerHTML = `${esc(BL_LOC[bl.tag].note)}${BL_LOC[bl.tag].ask ? ` <button type="button" class="bl-ask" data-ask>틀린 곳 알려주기 🧡</button>` : ""}`;
 }
-const blGo = () => { blTabs(); blLoad(); $("listsPage").scrollTop = 0; };
+const blGo = () => { if (vd.on) vdShow(false); blTabs(); blLoad(); $("listsPage").scrollTop = 0; };
 const BL_VIEW = { hub: ["바나나 도서관", ""], lib: ["바나나 도서관", ""], print: ["바나나 학습지 · 프린트", "집에서 뽑아 쓰는 연산 · 한자 학습지와 QR"] };
 let blBigDone = false;
 
@@ -13185,7 +13185,7 @@ function blPickPaint() {
 function blView(v) {
   bl.zone = v;
   $("blTitle").textContent = BL_VIEW[v][0]; $("blSubt").textContent = BL_VIEW[v][1]; $("blSubt").hidden = !BL_VIEW[v][1];
-  $("blHub").hidden = v !== "hub"; $("blLib").hidden = v !== "lib"; $("blPrint").hidden = v !== "print"; $("blBack").hidden = v === "hub";
+  $("blHub").hidden = v !== "hub"; $("blLib").hidden = v !== "lib"; $("blPrint").hidden = v !== "print"; $("blVidTab").hidden = !sync.amAdmin(); if (vd.on) vdLeave(); $("blBack").hidden = v === "hub";
   $("blLang").hidden = v !== "lib"; $("blQw").hidden = v !== "lib" || bl.menu === "pick"; $("listsPage").dataset.zone = v;
   $("blPrintDot").hidden = ![...$("blPrint").querySelectorAll(".lp-dot")].some((d) => !d.hidden);
   if (v === "lib") blGo(); else $("listsPage").scrollTop = 0;
@@ -13195,11 +13195,87 @@ function blView(v) {
     Promise.all([sync.libCounts("ko", false), sync.libCounts("en", false)]).then(([a, b]) => { if (a && b) $("blBigN").textContent = `${blNum((a.books || a.total) + (b.books || b.total))}권`; });
   }
 }
+/* 바나나 영상: 영어 영상(듣기 단계 V1~V6) · 한국어 다큐 · 유튜브 채널. 지금은 관리자만 (서버 함수도 관리자만 줌) */
+const VD_LV = ["느리고 또박또박한 말", "쉬운 단어, 짧은 이야기", "일상 대화, 보통 속도", "긴 이야기, 빠른 만화와 가족 영화", "원어민 속도, 새 단어", "아주 빠르거나 어려운 단어"];
+const VD_EX = ["Peppa Pig, Caillou", "Paw Patrol, Curious George", "Bluey, Arthur", "Frozen, SpongeBob", "Wonder, CNN 10", "Interstellar, TED-Ed"]; /* 단계 설명에 보이는 예 */
+const vd = { on: false, rows: null, lang: "en", kind: "video", lv: 0, tp: "", gr: "", age: "", sort: "pop", q: "", n: 60 };
+const vdAge = (r) => (r.age >= 18 ? ["청불", ""] : r.age >= 15 ? ["15세", ""] : r.part ? ["일부 12세", " a12 pt"] : r.age >= 12 ? ["12세", " a12"] : r.age == null && r.kind === "video" ? ["등급 모름", " unk"] : null); /* age 0 = 전체관람가로 확인, 빈칸 = 못 찾음, part = 시즌마다 다름 */
+function vdHit(r, but) { /* but: 그 줄만 빼고 거르기 (옆 숫자 세는 데 씀) */
+  if (r.lang !== vd.lang || r.kind !== vd.kind) return false;
+  if (but !== "lv" && vd.lv && (vd.lv === 9 ? r.lv : r.lv !== vd.lv)) return false;
+  if (but !== "tp" && vd.tp && r.topic !== vd.tp) return false;
+  if (but !== "gr" && vd.gr && !vdGr(r).includes(vd.gr)) return false;
+  if (vd.age === "15" ? r.age >= 15 : vd.age === "12" ? r.age == null || r.age >= 12 || r.part : false) return false; /* 12세까지 뺄 때는 일부 12세·등급 모름도 뺌 */
+  const q = vKey(vd.q); return !q || vKey(`${r.title}${r.ko || ""}`).includes(q);
+}
+const VD_GR = ["초저", "초고", "중등", "고등"];
+function vdGr(r) { const g = r.grade || ""; if (!g) return []; const a = g.includes("~") ? g.split("~").map((x) => VD_GR.indexOf(x.trim())) : null; return a && a[0] >= 0 && a[1] >= 0 ? VD_GR.slice(a[0], a[1] + 1) : VD_GR.filter((x) => g.includes(x) || (g.includes("중고등") && x === "고등")); }
+async function vdGo() {
+  $("vdKind").querySelectorAll("[data-kd]").forEach((b) => b.setAttribute("aria-selected", b.dataset.kd === `${vd.lang}:${vd.kind}`));
+  if (!vd.rows) { $("vdSide").innerHTML = $("vdCnt").textContent = ""; $("vdList").innerHTML = `<li class="bl-soon muted">불러오는 중…</li>`; try { vd.rows = await sync.libVideos(); } catch { $("vdList").innerHTML = `<li class="bl-soon muted">불러오지 못했어요. 인터넷 연결을 확인해 주세요.</li>`; return; } }
+  vdPaint();
+}
+function vdPaint() {
+  if (!vd.rows) return;
+  const en = vd.lang === "en", ch = vd.kind === "channel", btn = (k, v, lab, n, on, t) => `<button type="button" data-${k}="${esc(v)}" aria-pressed="${on}"${t ? ` title="${esc(t)}"` : ""}>${esc(lab)}${n ? ` <small>${n}</small>` : ""}</button>`;
+  const cnt = (but, f) => vd.rows.filter((r) => vdHit(r, but) && f(r)).length;
+  let h = "";
+  if (en) { const no = cnt("lv", (r) => !r.lv); h += `<div class="bl-grp"><b>듣기 단계</b>${btn("lv", 0, "전체", cnt("lv", () => true), !vd.lv)}${VD_LV.map((t, i) => { const n = cnt("lv", (r) => r.lv === i + 1); return n || vd.lv === i + 1 ? btn("lv", i + 1, `V${i + 1}`, n, vd.lv === i + 1, t) : ""; }).join("")}${no || vd.lv === 9 ? btn("lv", 9, "단계 없음", no, vd.lv === 9) : ""}</div>`; }
+  const tps = [...new Set(vd.rows.filter((r) => r.lang === vd.lang && r.kind === vd.kind && r.topic).map((r) => r.topic))];
+  if (tps.length) h += `<div class="bl-grp"><b>주제</b>${btn("tp", "", "전체", 0, !vd.tp)}${tps.map((t) => btn("tp", t, t, cnt("tp", (r) => r.topic === t), vd.tp === t)).join("")}</div>`;
+  if (ch) h += `<div class="bl-grp"><b>학년</b>${btn("gr", "", "전체", 0, !vd.gr)}${VD_GR.map((g) => [g, cnt("gr", (r) => vdGr(r).includes(g))]).filter((x) => x[1] || vd.gr === x[0]).map(([g, n]) => btn("gr", g, g, n, vd.gr === g)).join("")}</div>`;
+  if (!ch) h += `<div class="bl-grp"><b>관람 등급</b>${btn("ag", "", "모두", 0, !vd.age)}${en ? btn("ag", "15", "15세 빼기", 0, vd.age === "15") : ""}${btn("ag", "12", "전체관람가만", 0, vd.age === "12")}</div>`;
+  $("vdSide").innerHTML = h;
+  const l = vd.rows.filter((r) => vdHit(r)), nm = (r) => (vd.lang === "en" ? r.title : r.ko || r.title);
+  l.sort(vd.sort === "abc" ? (a, b) => nm(a).localeCompare(nm(b), en ? "en" : "ko") : (a, b) => (b.homes || 0) - (a.homes || 0) || nm(a).localeCompare(nm(b), en ? "en" : "ko"));
+  $("vdCnt").textContent = `${l.length}편`.replace("편", ch ? "곳" : "편");
+  $("vdSort").hidden = !vd.rows.some((r) => vdHit(r) && r.homes);
+  $("vdSort").querySelectorAll("[data-s]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === vd.sort));
+  $("vdGuide").hidden = !en || !!vd.q;
+  $("vdGuideL").innerHTML = VD_LV.map((t, i) => `<button type="button" data-gv="${i + 1}" aria-pressed="${vd.lv === i + 1}"><em>V${i + 1}</em><span>${t}<small>${VD_EX[i]}</small></span></button>`).join("");
+  $("vdList").innerHTML = (en && vd.lv > 0 && vd.lv < 9 ? `<li class="vd-hint"><b>V${vd.lv}</b> ${VD_LV[vd.lv - 1]} <small>볼 나이가 아니라 듣기 어려운 정도예요</small></li>` : "")
+    + (l.slice(0, vd.n).map(vdRow).join("") || `<li class="bl-soon muted">맞는 영상이 없어요.</li>`);
+  $("vdMore").hidden = l.length <= vd.n;
+}
+function vdRow(r) {
+  const en = r.lang === "en", ag = vdAge(r), sub = [r.kind === "channel" ? r.grade : "", r.kind === "channel" ? "" : r.ott].filter(Boolean).join(" · ");
+  const lv = en ? `<select class="vd-lv${r.lv ? "" : " no"}" data-k="${esc(r.k)}" aria-label="${esc(r.title)} 듣기 단계 바꾸기">${[0, 1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}"${n === (r.lv || 0) ? " selected" : ""}>${n ? `V${n}` : "–"}</option>`).join("")}</select>` : "";
+  return `<li data-k="${esc(r.k)}">${r.cover ? `<img class="vd-cv" src="${esc(r.cover)}" alt="" loading="lazy">` : `<span class="vd-cv vd-no${r.kind === "channel" ? " ch" : ""}" aria-hidden="true">${esc((r.ko || r.title).replace(/^the /i, "").slice(0, 1))}</span>`}${lv}`
+    + `<button type="button" class="vd-tx" data-go><b>${esc(r.title)}${ag ? `<span class="vage${ag[1]}">${ag[0]}</span>` : ""}</b>${r.ko ? `<small class="vd-ko">${esc(r.ko)}</small>` : ""}${r.part ? `<small>${esc(r.part)}</small>` : ""}${r.note ? `<small>${esc(r.note)}</small>` : ""}${sub ? `<small class="vd-ott">${esc(sub)}</small>` : ""}</button>`
+    + `${r.homes ? `<span class="vd-n">${r.homes}집</span>` : ""}</li>`;
+}
+const vdSet = (o) => { Object.assign(vd, o, { n: 60 }); vdGo(); $("listsPage").scrollTop = 0; };
+function vdShow(on) { /* 도서관 「영상」 탭: 책 칸을 가리고 영상 칸을 보임 */
+  vd.on = on; vd.q = ""; $("blVid").hidden = $("vdKind").hidden = !on; $("blMenu").hidden = on;
+}
+function vdLeave() { vdShow(false); bl.q = $("blQ").value = ""; }
+function vdEnter() {
+  vdShow(true); bl.tok++; bl.q = $("blQ").value = ""; $("blQ").placeholder = "영상 이름"; $("blQw").hidden = false; $("blPick").hidden = $("blBooks").hidden = true;
+  $("blTop").dataset.l = "vid"; $("blLang").querySelectorAll("[data-l]").forEach((b) => b.setAttribute("aria-selected", b.dataset.l === "vid")); vdSet({});
+}
+$("vdKind").addEventListener("click", (e) => { const b = e.target.closest("[data-kd]"); if (!b || b.getAttribute("aria-selected") === "true") return; const [lang, kind] = b.dataset.kd.split(":"); vdSet({ lang, kind, lv: 0, tp: "", gr: "", age: "" }); });
+$("vdSort").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (b) vdSet({ sort: b.dataset.s }); });
+$("vdSide").addEventListener("click", (e) => { const d = e.target.closest("button")?.dataset; if (!d) return; vdSet("lv" in d ? { lv: Number(d.lv) } : "tp" in d ? { tp: d.tp } : "gr" in d ? { gr: d.gr } : { age: d.ag }); });
+try { $("vdGuide").open = localStorage.getItem("kbc_vd_gd") !== "0"; } catch { $("vdGuide").open = true; }
+$("vdGuide").addEventListener("toggle", () => { try { localStorage.setItem("kbc_vd_gd", $("vdGuide").open ? "1" : "0"); } catch {} });
+$("vdGuideL").addEventListener("click", (e) => { const b = e.target.closest("[data-gv]"); if (b) vdSet({ lv: vd.lv === Number(b.dataset.gv) ? 0 : Number(b.dataset.gv) }); });
+$("vdMore").addEventListener("click", () => { vd.n += 60; vdPaint(); });
+$("vdList").addEventListener("click", (e) => {
+  if (!e.target.closest("[data-go], .vd-cv")) return;
+  const r = vd.rows.find((x) => x.k === e.target.closest("li").dataset.k); if (!r) return;
+  if (r.kind === "channel") { window.open(r.url || `https://www.youtube.com/results?search_query=${encodeURIComponent(r.title)}`, "_blank", "noopener"); return; }
+  openVidPage({ title: r.ko || r.title, cover: r.cover || "" });
+});
+$("vdList").addEventListener("change", async (e) => {
+  const s = e.target.closest(".vd-lv"), r = s && vd.rows.find((x) => x.k === s.dataset.k); if (!r) return;
+  const old = r.lv, n = Number(s.value) || null; r.lv = n; s.classList.toggle("no", !n);
+  try { await sync.libVideoLv(r.k, n); toast(n ? `${r.title} → V${n}` : `${r.title} 단계를 뺐어요`); } catch { r.lv = old; s.value = old || 0; s.classList.toggle("no", !old); toast("바꾸지 못했어요. 잠시 뒤 다시 해 주세요."); }
+});
 $("blBig").addEventListener("click", () => blView("lib"));
 $("blSmall").addEventListener("click", () => blView("print"));
 $("blBack").addEventListener("click", () => blView("hub"));
 $("blCnt").addEventListener("click", (e) => { if (!e.target.closest("[data-arx]")) return; bl.ar = []; blGo(); });
-$("blLang").addEventListener("click", (e) => { const b = e.target.closest("[data-l]"); if (!b || b.dataset.l === bl.lang) return; bl.lang = b.dataset.l; if (blIsLoc()) { bl.q = $("blQ").value = ""; bl.sort = "pop"; } if (bl.menu === "tag") bl.menu = "pick"; bl.ser = ""; bl.shelf = bl.sub = bl.grade = bl.award = ""; bl.medal = false; bl.ar = []; blGo(); });
+$("blLang").addEventListener("click", (e) => { const b = e.target.closest("[data-l]"); if (!b) return; if (b.dataset.l === "vid") { if (!vd.on) vdEnter(); return; } const back = vd.on; if (back) vdLeave(); if (b.dataset.l === bl.lang) { if (back) blGo(); return; } bl.lang = b.dataset.l; if (blIsLoc()) { bl.q = $("blQ").value = ""; bl.sort = "pop"; } if (bl.menu === "tag") bl.menu = "pick"; bl.ser = ""; bl.shelf = bl.sub = bl.grade = bl.award = ""; bl.medal = false; bl.ar = []; blGo(); });
 $("blMenu").addEventListener("click", (e) => {
   const b = e.target.closest("[data-m]"); if (!b) return;
   if (blIsLoc()) { bl.q = $("blQ").value = ""; bl.sort = "pop"; }
@@ -13226,7 +13302,7 @@ $("blSide").addEventListener("click", (e) => {
 });
 $("blView").addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (!b) return; bl.view = b.dataset.v; try { localStorage.setItem("kbc_bl_view", bl.view); } catch {} blTabs(); });
 $("blSort").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (!b) return; bl.sort = b.dataset.s === "ar" && bl.sort === "ar" ? "ard" : b.dataset.s; blGo(); }); // v620: AR순은 한 번 더 누르면 거꾸로
-{ let t; $("blQ").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { const had = bl.q; bl.q = $("blQ").value.trim(); if (bl.q && !had) { if (blIsLoc() && BL_LOC[bl.tag].dyn) loc.f.h = ""; else loc.f = {}; } bl.ser = ""; if (bl.q && !blIsLoc() && (!had || bl.menu !== "all")) { bl.menu = "all"; bl.shelf = bl.sub = bl.grade = bl.award = bl.tag = ""; bl.medal = false; bl.ar = []; } /* v602: 찾기는 BEST·수상작·분야를 보던 중이어도 늘 전체에서 */ blGo(); }, 350); }); }
+{ let t; $("blQ").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { if (vd.on) { vd.q = $("blQ").value.trim(); vd.n = 60; vdPaint(); return; } const had = bl.q; bl.q = $("blQ").value.trim(); if (bl.q && !had) { if (blIsLoc() && BL_LOC[bl.tag].dyn) loc.f.h = ""; else loc.f = {}; } bl.ser = ""; if (bl.q && !blIsLoc() && (!had || bl.menu !== "all")) { bl.menu = "all"; bl.shelf = bl.sub = bl.grade = bl.award = bl.tag = ""; bl.medal = false; bl.ar = []; } /* v602: 찾기는 BEST·수상작·분야를 보던 중이어도 늘 전체에서 */ blGo(); }, 350); }); }
 $("blMore").addEventListener("click", () => blLoad(true));
 $("blGrid").addEventListener("click", (e) => {
   const lo = e.target.closest("li[data-li]"); if (lo) { const L = BL_LOC[bl.tag], n = Number(lo.dataset.li); if (L.dyn) loc.items[n]?.go(lo); else L.open(n); return; }
