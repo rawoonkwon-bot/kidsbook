@@ -1371,6 +1371,10 @@ export async function videoHide() { // v503: 목록에서 뺄 영상 열쇠 (관
 export async function libVideos() { // 바나나 영상 목록 (지금은 관리자만)
   const c = await client(); const { data, error } = await c.rpc("lib_videos"); if (error) throw error; return data || [];
 }
+export async function listenNames() { // 회원들이 흘려듣기에 적은 영상 이름 [{k, t, en, c, n, ks}] (찾기에서 먼저)
+  if (!user) return [];
+  const c = await client(); const { data, error } = await c.rpc("listen_names"); if (error) throw error; return data || [];
+}
 export async function libVideoLv(k, lv) { // 관리자: 듣기 단계 바꾸기 (lv 빈칸 = 단계 없음)
   const c = await client(); const { error } = await c.rpc("lib_video_lv", { p_k: k, p_lv: lv }); if (error) throw error;
 }

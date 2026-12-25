@@ -4815,27 +4815,23 @@ function openTitle(mode = "book", onPick = null) {
   $("tNew").textContent = mode === "book" ? "제목으로 직접 기록" : "이 이름으로 적기";
   $("tTmdb").hidden = mode !== "media";
   $("tIn").value = ""; $("tMine").innerHTML = ""; $("tFound").innerHTML = ""; tFoundList = [];
-  if (mode === "media") paintYtRecent();
+  if (mode === "media") { paintYtRecent(); vNamesPull(); }
   $("titleDialog").showModal();
   setTimeout(() => $("tIn").focus(), 50);
 }
 async function tSearch() {
   const q = $("tIn").value.trim(), my = ++tSeq;
   if (q.length < (tMode === "media" ? 1 : 2)) { $("tFound").innerHTML = ""; return; }
-  if (tMode === "media" && isYtUrl(q)) return ytLookup(q, my);
+  if (tMode === "media") return isYtUrl(q) ? ytLookup(q, my) : mediaSearch(q, my);
   $("tFound").innerHTML = `<small>찾는 중…</small>`;
   try {
-    const [r] = await Promise.all([fetch(`/api/${tMode === "media" ? "media" : "search"}?q=${encodeURIComponent(q)}`), tMode === "media" ? vAliasPull() : null]);
-    let list = r.ok ? (await r.json()).results || [] : [];
-    if (tMode === "media") list = vMerge(q, list); /* v602 */
+    const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`), list = r.ok ? (await r.json()).results || [] : [];
     if (my !== tSeq) return; // 그 사이 다시 친 글자가 있으면 버림
     tFoundList = list;
-    const media = tMode === "media";
-    $("tFound").innerHTML = list.length ? `<small>찾은 ${media ? "영상" : "책"} · 눌러서 골라요</small>` + list.map((b, i) => `<button type="button" class="find-item${media ? " poster" : ""}" data-f="${i}">
+    $("tFound").innerHTML = list.length ? `<small>찾은 책 · 눌러서 골라요</small>` + list.map((b, i) => `<button type="button" class="find-item" data-f="${i}">
         ${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="" loading="lazy">` : `<span class="noimg"></span>`}
-        <span><b>${esc(media && vOr(b) ? b.original : b.title)}</b><small>${esc(media ? [vOr(b) && b.title, b.kind, b.year, !vOr(b) && b.original !== b.title && b.original].filter(Boolean).join(" · ") : [(b.authors || []).join(", "), b.publisher, b.pages && `${b.pages}쪽`].filter(Boolean).join(" · "))}</small></span></button>`).join("")
+        <span><b>${esc(b.title)}</b><small>${esc([(b.authors || []).join(", "), b.publisher, b.pages && `${b.pages}쪽`].filter(Boolean).join(" · "))}</small></span></button>`).join("")
       : `<small>찾지 못했어요. 아래 버튼으로 ${tMode === "book" ? "제목만 적어 기록할" : "이름을 그대로 적을"} 수 있어요.</small>`;
-    if (media && q.length >= 2) $("tFound").insertAdjacentHTML(list.length ? "beforeend" : "afterbegin", `<button type="button" class="yt-find" data-ytq="${esc(q)}">▶ 유튜브에서 「${esc(q)}」 찾기</button>`); // v453
   } catch { if (my === tSeq) $("tFound").innerHTML = `<small>찾지 못했어요. 인터넷 연결을 확인해 주세요.</small>`; }
 }
 $("tIn").addEventListener("input", () => {
@@ -8007,6 +8003,36 @@ const vKo = (t) => { const e = vEn(t), k = vAlias(t)?.title || String(t || ""); 
 function vAliasPull() {
   if (vAl.d === localDay() || PEEK) return vAlWait || Promise.resolve();
   return vAlWait || (vAlWait = sync.videoAliases().then((l) => { if (l.length) { vAl = { d: localDay(), l }; vAlMap = null; try { localStorage.setItem("kbc-valias", JSON.stringify(vAl)); } catch { /* 기억만 못 함 */ } } }).catch(() => {}).finally(() => { vAlWait = null; }));
+}
+/* 흘려듣기 찾기: 회원들이 본 영상을 먼저 (폰에 하루 기억) */
+let vNm = (() => { try { return JSON.parse(localStorage.getItem("kbc-vnames") || "null"); } catch { return null; } })() || { d: "", l: [] }, vNmWait = null;
+function vNamesPull() {
+  if (vNm.d === localDay() || PEEK) return Promise.resolve();
+  return vNmWait || (vNmWait = sync.listenNames().then((l) => { if (l.length) { vNm = { d: localDay(), l }; try { localStorage.setItem("kbc-vnames", JSON.stringify(vNm)); } catch { /* 기억만 못 함 */ } } }).catch(() => {}).finally(() => { vNmWait = null; }));
+}
+function vOurs(q) { /* 앞에서부터 맞는 것 먼저, 그다음 많이 본 순 */
+  const key = vKey(q); if (key.length < 2) return [];
+  const rank = (x) => { const ks = [...x.ks, vKey(x.t), vKey(x.en)]; return ks.includes(key) ? 3 : ks.some((k) => k.startsWith(key)) ? 2 : ks.some((k) => k.includes(key)) ? 1 : 0; };
+  return vNm.l.map((x) => [rank(x), x]).filter(([r]) => r).sort((a, b) => b[0] - a[0] || b[1].n - a[1].n).slice(0, 6).map(([, x]) => ({ our: x.n, ks: x.ks, title: x.t, original: x.en || "", cover: x.c || "", kind: "", year: "" }));
+}
+function vFoundPaint(q, ours, rest) { /* ours: 회원들이 본 영상, rest: 영화·TV에서 찾은 것 (null이면 아직 찾는 중) */
+  const row = (b, i) => `<button type="button" class="find-item poster" data-f="${i}">
+        ${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="" loading="lazy">` : `<span class="noimg"></span>`}
+        <span><b>${esc(vOr(b) ? b.original : b.title)}</b><small>${esc([vOr(b) && b.title, b.kind, b.year, !vOr(b) && b.original !== b.title && b.original].filter(Boolean).join(" · "))}</small></span>${b.our ? `<em class="find-n">${b.our}집</em>` : ""}</button>`;
+  tFoundList = [...ours, ...(rest || [])];
+  $("tFound").innerHTML = (ours.length ? `<small>우리 회원들이 본 영상 · 눌러서 골라요</small>${ours.map(row).join("")}` : "")
+    + (!rest ? `<small>${ours.length ? "더 찾는 중…" : "찾는 중…"}</small>` : rest.length ? `<small>${ours.length ? "더 찾은 영상" : "찾은 영상 · 눌러서 골라요"}</small>${rest.map((b, i) => row(b, ours.length + i)).join("")}` : ours.length ? "" : `<small>찾지 못했어요. 아래 버튼으로 이름을 그대로 적을 수 있어요.</small>`);
+  if (rest && q.length >= 2) $("tFound").insertAdjacentHTML(tFoundList.length ? "beforeend" : "afterbegin", `<button type="button" class="yt-find" data-ytq="${esc(q)}">▶ 유튜브에서 「${esc(q)}」 찾기</button>`);
+}
+async function mediaSearch(q, my) {
+  await Promise.race([Promise.all([vNamesPull(), vAliasPull()]), new Promise((r) => setTimeout(r, 1500))]);
+  if (my !== tSeq) return;
+  const ours = vOurs(q), has = new Set(ours.flatMap((o) => [...o.ks, vKey(o.title), vKey(o.original)]).filter(Boolean));
+  vFoundPaint(q, ours, null);
+  let list = [];
+  try { const r = await fetch(`/api/media?q=${encodeURIComponent(q)}`); list = r.ok ? (await r.json()).results || [] : []; } catch { /* 우리 것만 */ }
+  if (my !== tSeq) return;
+  vFoundPaint(q, ours, vMerge(q, list).filter((b) => { const al = vAlias(b.title); return !(has.has(vKey(b.title)) || has.has(vKey(b.original)) || (al && has.has(al.k))); }));
 }
 function vMerge(q, list) { /* 찾은 영상에서 같은 것은 하나로, 짝 이름으로 찾은 것은 맨 위로 */
   const out = [], seen = new Set(), key = vKey(q);
@@ -13240,7 +13266,7 @@ function vdPaint() {
 function vdRow(r) {
   const en = r.lang === "en", ag = vdAge(r), sub = [r.kind === "channel" ? r.grade : "", r.kind === "channel" ? "" : r.ott].filter(Boolean).join(" · ");
   const lv = en ? `<select class="vd-lv${r.lv ? "" : " no"}" data-k="${esc(r.k)}" aria-label="${esc(r.title)} 듣기 단계 바꾸기">${[0, 1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}"${n === (r.lv || 0) ? " selected" : ""}>${n ? `V${n}` : "–"}</option>`).join("")}</select>` : "";
-  return `<li data-k="${esc(r.k)}">${r.cover ? `<img class="vd-cv" src="${esc(r.cover)}" alt="" loading="lazy">` : `<span class="vd-cv vd-no${r.kind === "channel" ? " ch" : ""}" aria-hidden="true">${esc((r.ko || r.title).replace(/^the /i, "").slice(0, 1))}</span>`}${lv}`
+  return `<li data-k="${esc(r.k)}">${r.cover ? `<img class="vd-cv${r.kind === "channel" ? " ch" : ""}" src="${esc(r.cover)}" alt="" loading="lazy">` : `<span class="vd-cv vd-no${r.kind === "channel" ? " ch" : ""}" aria-hidden="true">${esc((r.ko || r.title).replace(/^the /i, "").slice(0, 1))}</span>`}${lv}`
     + `<button type="button" class="vd-tx" data-go><b>${esc(r.title)}${ag ? `<span class="vage${ag[1]}">${ag[0]}</span>` : ""}</b>${r.ko ? `<small class="vd-ko">${esc(r.ko)}</small>` : ""}${r.part ? `<small>${esc(r.part)}</small>` : ""}${r.note ? `<small>${esc(r.note)}</small>` : ""}${sub ? `<small class="vd-ott">${esc(sub)}</small>` : ""}</button>`
     + `${r.homes ? `<span class="vd-n">${r.homes}집</span>` : ""}</li>`;
 }
