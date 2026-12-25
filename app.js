@@ -13111,7 +13111,7 @@ function blCard(b) {
       + `<div class="bl-tx"><b class="bl-t">${esc(b.ser)}</b><small class="bl-m">${esc(m)}</small><small class="bl-aw bl-sr">시리즈 ${b.ser_n}권 ›</small>${b.warn ? `<small class="bl-w">⚠ ${esc(b.warn)}</small>` : ""}</div></li>`;
   }
   const lab = bl.lang === "ko" ? [b.sub || b.shelf, (b.grade || []).map((g) => (g === "성인" ? "" : g === "고등" ? "고등·성인" : g)).filter(Boolean).join("·")].filter(Boolean).join(" · ")
-    : [blSh(b.shelf), b.ar != null ? `AR ${Number(b.ar).toFixed(1)}` : ""].filter(Boolean).join(" · ");
+    : [blSh(b.shelf), b.ar != null ? `AR ${Number(b.ar).toFixed(1)}` : b.ar_est != null ? `AR ${Number(b.ar_est).toFixed(1)}쯤` : ""].filter(Boolean).join(" · ");
   return `<li data-k="${esc(b.k)}">${b.cover ? `<img class="bl-cv" src="${esc(b.cover)}" alt="" loading="lazy">` : `<div class="bl-cv bl-nocv">${esc(blT(b.title))}</div>`}`
     + `<div class="bl-tx">${bl.menu !== "tag" && (b.tag || []).includes("사서추천") ? `<small class="bl-aw bl-tg">📖 사서추천</small>` : ""}${b.awd && b.awd.length ? `<small class="bl-aw">${esc(blAwd(b.awd).map(blAw).join(" · "))}</small>` : ""}<b class="bl-t">${esc(blT(b.title))}</b>${b.author ? `<small class="bl-a">${esc(b.author)}</small>` : ""}${lab ? `<small class="bl-l">${esc(lab)}</small>` : ""}<small class="bl-m">${esc([b.author, lab].filter(Boolean).join(" · "))}</small>`
     + `${b.warn ? `<small class="bl-w">⚠ ${esc(b.warn)}</small>` : ""}</div></li>`;
