@@ -139,7 +139,7 @@ main{max-width:560px;margin:0 auto;padding:14px 16px 40px}
 .gover[hidden]{display:none}.gover{z-index:3}.gover b{font-size:22px;display:block}.gover p{margin:6px 0 12px;color:var(--muted);font-size:14px}
 .gover button{border:0;border-radius:14px;background:var(--hn);color:#FFF4CC;font-weight:800;font-size:16px;min-height:52px;padding:0 28px}
 .gover .gs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:12px}.gover .gs button{white-space:nowrap}.gover #gGo{position:relative}
-.gn{font-size:14px;font-weight:800;color:var(--ink);white-space:nowrap}.gover p.gst{font-size:38px;margin:2px 0 6px;line-height:1.1;color:var(--yb);letter-spacing:4px}.gover p.gst i{color:var(--line);font-style:normal}
+.gn{font-size:14px;font-weight:800;color:var(--ink);white-space:nowrap}.gover p.glf{background:#fff;border-radius:12px;padding:6px 12px;font-size:14px;font-weight:700;color:var(--ink);margin:0 0 10px}.gover p.gst{font-size:38px;margin:2px 0 6px;line-height:1.1;color:var(--yb);letter-spacing:4px}.gover p.gst i{color:var(--line);font-style:normal}
 .gover .gs button{background:#fff;color:var(--muted);min-height:38px;padding:0 14px;font-size:14px;border:1.5px solid var(--line)}
 .gover .gs button[aria-pressed=true]{background:var(--y);color:var(--hi);border-color:var(--yb)}
 .miss{margin-top:10px;font-size:14px;color:var(--muted)}.miss .hz{font-size:20px;color:var(--ink);margin-right:4px}
@@ -318,6 +318,7 @@ $("pnew").addEventListener("click",newPair);
 
 // ── 바나나 받기
 const GN=20; /* v633: 한 판은 바나나 20개 — 다 받으면 끝 (예전에는 ♥가 다 없어질 때까지 끝이 없었음). 최고 점수도 한 판 기준으로 새로 */
+let GB={sig:"",bag:[],left:0}; /* v634: 배운 글자가 20자보다 많으면 다음 판에 남은 글자부터 이어서 — 몇 판 하면 모두 한 번씩 나와요 */
 let G=null, gBest=ld(sk("hjBest20"),0), gScope="today";
 // v601: 바닥까지 떨어지는 시간(초) [처음, 가장 빠를 때, 한 글자마다 줄어드는 시간] — 예전은 2.7초에서 0.9초까지였음. 아이별로 기억
 const GSPD={slow:["🐢 천천히",9,6,.1],mid:["🐥 보통",6,3.5,.1],fast:["🐇 빠르게",4,1.8,.1]};
@@ -328,25 +329,29 @@ function gPool(){const k=CARDS.map((x,i)=>i).filter((i)=>known.has(CARDS[i].c));
   if(gScope==="known")return k.length>=4?k:CARDS.map((x,i)=>i);
   const s=new Set([...T.list,...k]);return s.size>=4?[...s]:CARDS.map((x,i)=>i).slice(0,8)}
 function hearts(){$("hts").innerHTML=[0,1,2].map((i)=>`<span class="${i<G.life?"":"x"}">♥</span>`).join("")}
-function gMenu(msg){
+function gMenu(msg,go){
   const sc=[["today","오늘 + 외운 글자"],["known","외운 글자만"],["all",`${lvName()} ${CARDS.length}자 모두`]];
   $("gov").hidden=false;$("ans").innerHTML="";
-  $("gov").innerHTML=`<div>${msg||`<b>🍌 바나나 받기</b><p>떨어지는 바나나의 한자를 보고<br>알맞은 훈음을 골라 원숭이에게 주세요.<br>한 판은 바나나 ${GN}개예요.<br>떨어뜨리거나 틀리면 ♥가 하나 줄어요.</p>`}
-   <div class="gs">${sc.map(([k,t])=>`<button data-s="${k}" aria-pressed="${gScope===k}">${t}</button>`).join("")}</div><div class="gs" aria-label="빠르기">${Object.entries(GSPD).map(([k,v])=>`<button data-v="${k}" aria-pressed="${gSpd()===k}">${v[0]}</button>`).join("")}</div><button id="gGo">${msg?"한 판 더":"시작"}</button></div>`;
-  $("gov").querySelectorAll("[data-s]").forEach((b)=>b.addEventListener("click",()=>{gScope=b.dataset.s;gMenu(msg)}));
-  $("gov").querySelectorAll("[data-v]").forEach((b)=>b.addEventListener("click",()=>{sv("hjCardSpd",b.dataset.v);gMenu(msg)}));
+  $("gov").innerHTML=`<div>${msg||`<b>🍌 바나나 받기</b><p>떨어지는 바나나의 한자를 보고<br>알맞은 훈음을 골라 원숭이에게 주세요.<br>한 판은 바나나 ${GN}개, 남은 글자는 다음 판에 나와요.<br>떨어뜨리거나 틀리면 ♥가 하나 줄어요.</p>`}
+   <div class="gs">${sc.map(([k,t])=>`<button data-s="${k}" aria-pressed="${gScope===k}">${t}</button>`).join("")}</div><div class="gs" aria-label="빠르기">${Object.entries(GSPD).map(([k,v])=>`<button data-v="${k}" aria-pressed="${gSpd()===k}">${v[0]}</button>`).join("")}</div><button id="gGo">${go||(msg?"한 판 더":"시작")}</button></div>`;
+  $("gov").querySelectorAll("[data-s]").forEach((b)=>b.addEventListener("click",()=>{gScope=b.dataset.s;gMenu(msg,go)}));
+  $("gov").querySelectorAll("[data-v]").forEach((b)=>b.addEventListener("click",()=>{sv("hjCardSpd",b.dataset.v);gMenu(msg,go)}));
   $("gGo").addEventListener("click",()=>gStart());
 }
 function gStart(list){
   if(list)gScope="today";
-  cancelAnimationFrame(G?.raf);G={life:3,sc:0,cb:0,n:0,ok:0,bag:[],pool:gPool(),miss:[],raf:0,last:null,busy:false};
-  $("gov").hidden=true;$("gsc").textContent=0;$("cmb").textContent="";$("miss").textContent="";hearts();gNext();
+  cancelAnimationFrame(G?.raf);G={life:3,sc:0,cb:0,n:0,ok:0,pool:gPool(),miss:[],raf:0,last:null,busy:false};
+  $("gov").hidden=true;$("gsc").textContent=0;$("cmb").textContent="";$("miss").textContent="";hearts();gBag();G.len=G.pool.length>GN?Math.min(GN,GB.bag.length):GN;gNext();
+}
+function gBag(){
+  const sg=KID+"|"+LV+"|"+gScope+"|"+[...G.pool].sort((a,b)=>a-b).join(",");
+  if(GB.sig!==sg||!GB.bag.length){GB={sig:sg,bag:[...G.pool]};const B=GB.bag;for(let i=B.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[B[i],B[j]]=[B[j],B[i]]}if(B.length>1&&B[B.length-1]===G.cur)B.unshift(B.pop())}
 }
 function gNext(){
-  if(G.n>=GN){gOver();return}
-  if(!G.bag.length){G.bag=[...G.pool];for(let i=G.bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[G.bag[i],G.bag[j]]=[G.bag[j],G.bag[i]]}if(G.bag.length>1&&G.bag[G.bag.length-1]===G.cur)G.bag.unshift(G.bag.pop())} /* 한 바퀴 돌기 전에는 같은 글자가 안 나와요 */
-  const id=G.bag.pop();
-  G.cur=id;G.y=0;G.busy=false;G.n++;$("gn").textContent=`🍌 ${G.n} / ${GN}`;
+  if(G.n>=G.len){gOver();return}
+  gBag();
+  const id=GB.bag.pop();
+  G.cur=id;G.y=0;G.busy=false;G.n++;$("gn").textContent=`🍌 ${G.n} / ${G.len}`;
   const sp=GSPD[gSpd()];G.dur=Math.max(sp[2],sp[1]-(G.n-1)*sp[3])*1000; // 바닥까지 걸리는 시간(ms)
   const x=CARDS[id],others=CARDS.filter((y)=>y.c!==x.c).sort(()=>Math.random()-.5).slice(0,3);
   const ch=[x,...others].sort(()=>Math.random()-.5);
@@ -368,7 +373,7 @@ function gHit(ok,btn){
   if(ok){G.ok++;G.cb++;const H=$("fld").clientHeight-150;const bonus=Math.round(10*(1-G.y/H))+Math.min(G.cb-1,5)*2;G.sc+=10+Math.max(0,bonus);
     $("gsc").textContent=G.sc;$("cmb").textContent=G.cb>1?`${G.cb} 콤보!`:"";
     G.el.classList.add("ok");G.el.style.transform=`translateY(${$("fld").clientHeight-110}px) scale(.4)`;setTimeout(gNext,420)}
-  else{if(btn)btn.classList.add("w");G.cb=0;$("cmb").textContent="";G.life--;hearts();G.el.classList.add("bad");if(!G.miss.includes(x.c))G.miss.push(x.c);
+  else{if(btn)btn.classList.add("w");G.cb=0;$("cmb").textContent="";G.life--;hearts();G.el.classList.add("bad");if(!G.miss.includes(x.c))G.miss.push(x.c);if(G.pool.length>GN)GB.bag.unshift(G.cur); /* 틀린 글자는 뒤에 한 번 더 */
     setTimeout(()=>{if(G.life<=0)gOver();else gNext()},900)}
 }
 function gOver(){
@@ -376,8 +381,9 @@ function gOver(){
   $("fld").querySelector(".fall")?.remove();
   $("miss").innerHTML=G.miss.length?`다시 볼 한자: ${G.miss.map((c)=>`<span class="hz">${c}</span>${esc(CARDS.find((y)=>y.c===c).h[0])}`).join(" · ")}`:"";
   $("cmb").textContent="";
+  const N=G.pool.length,left=GB.bag.length,big=N>GN;
   const fin=G.life>0,st=fin?G.life:0;
-  gMenu(`<b>${fin?"다 받았어요!":"아쉬워요!"}</b>${fin?`<p class="gst" aria-label="별 ${st}개">${"★".repeat(st)}<i>${"★".repeat(3-st)}</i></p>`:""}<p>${best?"최고 기록! ":""}<strong>${G.sc}점</strong> · 바나나 ${GN}개 중 ${G.ok}개를<br>원숭이에게 줬어요</p>`);
+  gMenu(`<b>${fin?"다 받았어요!":"아쉬워요!"}</b>${fin?`<p class="gst" aria-label="별 ${st}개">${"★".repeat(st)}<i>${"★".repeat(3-st)}</i></p>`:""}<p>${best?"최고 기록! ":""}<strong>${G.sc}점</strong> · 바나나 ${G.len}개 중 ${G.ok}개</p>${big?`<p class="glf">${left?`${N}자 중 ${N-left}자 맞힘 · 남은 글자 ${left}자`:`${N}자를 모두 맞혔어요! 🎉`}</p>`:""}`,big&&left?"이어서 하기":"");
 }
 $("ans").addEventListener("click",(e)=>{const b=e.target.closest("button");if(!b||!G||G.busy)return;gHit(b.dataset.c===CARDS[G.cur].c,b)});
 addEventListener("keydown",(e)=>{if($("vgame").hidden||!G||G.busy)return;const n=+e.key;if(n>=1&&n<=4){const b=$("ans").children[n-1];if(b){e.preventDefault();gHit(b.dataset.c===CARDS[G.cur].c,b)}}});
