@@ -6902,3 +6902,6 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .bw-card .mom-chips button::before { display: none !important; content: none !important; }
 .tab[data-tab="stats"] .tiles .tile { justify-content: center; } .tab[data-tab="stats"] .tiles .tile b { line-height: 1.35; } .tab[data-tab="stats"] .tiles .tile b em { line-height: 1; }
 #statSplit .hbar { grid-template-columns: 64px minmax(0, 1fr) 122px; }
+/* v645 */
+#wnList .wn-q { display: block; } #wnList .wn-q > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+@media (min-width: 900px) { .bw-card .mom-chips { display: flex; } .bw-card .mom-chips button { padding: 0 16px; white-space: nowrap; } }

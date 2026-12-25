@@ -2028,10 +2028,9 @@ export const nbGrades = (uids) => rpc("nb_grades", { p_uids: uids }).then((d) =>
 export async function bookCats(isbns) { // v644: 우리 DB가 아는 분야 (통계의 미분류 줄이기 — 기록은 안 바꿔요)
   const out = new Map(); for (let i = 0; i < isbns.length; i += 500) for (const x of (await rpc("book_cats", { p_isbns: isbns.slice(i, i + 500) })) || []) out.set(x.isbn, x.category); return out;
 }
-export async function enKinds(keys) { // v644: 영어책 종류 (그림책 · 리더스 · 챕터북 …)
-  const c = await client(), out = new Map(), parts = []; keys = [...new Set(keys)];
-  for (let i = 0; i < keys.length; i += 100) parts.push(keys.slice(i, i + 100));
-  let at = 0; await Promise.all(Array.from({ length: 4 }, async () => { while (at < parts.length) { const { data } = await c.from("book_en_kind").select("k, kind").in("k", parts[at++]); for (const x of data || []) out.set(x.k, x.kind); } }));
+export async function statKinds(titles) { // v645: 제목으로 책 종류(영어책)·분야(한글책) — 옛 기록 제목 끝의 군더더기 글자는 서버가 떼고 찾아요
+  const out = new Map(), parts = []; titles = [...new Set(titles)]; for (let i = 0; i < titles.length; i += 500) parts.push(titles.slice(i, i + 500));
+  let at = 0; await Promise.all(Array.from({ length: 2 }, async () => { while (at < parts.length) for (const x of (await rpc("stat_kinds", { p_titles: parts[at++] })) || []) if (x.v) out.set(x.t, x.v); }));
   return out;
 }
 export const adminJamHomes = () => rpc("admin_jam_homes"); // v490: 잠수네 기록 가져온 집 (관리자)

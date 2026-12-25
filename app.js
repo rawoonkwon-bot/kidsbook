@@ -4437,17 +4437,17 @@ let catFilter = "";
 $("catFilter").addEventListener("change", () => { catFilter = $("catFilter").value; paintStCats(); });
 // v644: 분야 — 한글책은 분야(문학·과학…), 영어책·집중듣기는 책 종류(그림책·리더스·챕터북…). 비어 있으면 우리 DB가 아는 값으로 채워서 셈 (기록은 그대로)
 const catDb = new Map(), kindDb = new Map(), catAsked = new Set();
-const KIND_ST = { "그림책 같은 리더스": "리더스", "사전·만화": "만화·사전" };
-const enKeys = (t) => [arNormFull(t), arNorm(t), arNormLast(t)].filter((k) => k && k.length >= 2);
+const stT = (r) => String(r.title || "").slice(0, 300);
 async function loadCats(pool) {
   if (!AUTH.user || AUTH.offline) return;
-  const is = [], ks = [];
+  const is = [], ts = [], ko = catFilter === "ko";
   for (const r of pool) {
-    if (catFilter === "ko") { if (!r.category && /^\d{13}$/.test(r.isbn || "") && !catAsked.has(r.isbn)) { catAsked.add(r.isbn); is.push(r.isbn); } }
-    else for (const k of enKeys(r.title)) if (!catAsked.has("k" + k)) { catAsked.add("k" + k); ks.push(k); }
+    if (ko && r.category && r.category !== "미분류") continue;
+    if (ko && /^\d{13}$/.test(r.isbn || "") && !catAsked.has(r.isbn)) { catAsked.add(r.isbn); is.push(r.isbn); }
+    const t = stT(r); if (t && !catAsked.has("t" + t)) { catAsked.add("t" + t); ts.push(t); }
   }
-  if (!is.length && !ks.length) return;
-  const [a, b] = await Promise.all([is.length ? sync.bookCats(is).catch(() => null) : null, ks.length ? sync.enKinds(ks).catch(() => null) : null]);
+  if (!is.length && !ts.length) return;
+  const [a, b] = await Promise.all([is.length ? sync.bookCats(is).catch(() => null) : null, ts.length ? sync.statKinds(ts).catch(() => { for (const t of ts) catAsked.delete("t" + t); return null; }) : null]);
   for (const [k, v] of a || []) catDb.set(k, v); for (const [k, v] of b || []) kindDb.set(k, v);
   if (a?.size || b?.size) paintStCats(true);
 }
@@ -4458,8 +4458,8 @@ function paintStCats(again) {
   const pool = records.filter((r) => shelfOf(r) === catFilter), ko = catFilter === "ko", by = {}; let unk = 0;
   $("catH").textContent = ko ? "분야" : "책 종류";
   for (const r of pool) {
-    let k = ko ? (r.category && r.category !== "미분류" ? r.category : catDb.get(r.isbn)) : enKeys(r.title).map((x) => kindDb.get(x)).find(Boolean);
-    k = KIND_ST[k] || k; if (!k) { unk++; continue; } by[k] = (by[k] || 0) + 1;
+    let k = ko ? (r.category && r.category !== "미분류" ? r.category : catDb.get(r.isbn) || kindDb.get(stT(r))) : kindDb.get(stT(r));
+    if (!k) { unk++; continue; } by[k] = (by[k] || 0) + 1;
   }
   const rows = Object.entries(by).sort((a, b) => b[1] - a[1]), max = Math.max(1, ...rows.map((x) => x[1]));
   $("statCats").innerHTML = (rows.length ? rows.map(([k, v]) => stBar(k, v, max, `var(--${ko ? "ko" : catFilter === "en" ? "en" : "fo"})`)).join("") : pool.length ? "" : `<p class="none">아직 기록이 없어요</p>`)
@@ -7467,7 +7467,7 @@ async function renderWeekNotes() {
   $("wnWk").textContent = `${now.getMonth() + 1}/1 ~ ${now.getMonth() + 1}/${last.getDate()}`;
   $("wnWrap").hidden = !wnAll.length;
   $("wnList").innerHTML = wnAll.map((n, i) => `<li class="wn-it"><button type="button" class="hr-bk" data-k="${i}" aria-label="${esc(n.title)} 책 정보">${n.cover ? `<img class="wn-cv" ${cvAttr(n.cover, n.isbn)} alt="" loading="lazy">` : `<span class="wn-cv"></span>`}</button>
-    <div class="wn-tx"><button type="button" class="wn-q" data-k="${i}">${esc(String(n.note || "").replace(/\s+/g, " "))}</button>
+    <div class="wn-tx"><button type="button" class="wn-q" data-k="${i}"><span>${esc(String(n.note || "").replace(/\s+/g, " "))}</span></button>
     <div class="wn-m"><button type="button" class="hr-who" data-u="${esc(n.uid)}" data-kid="${esc(n.kid || "")}">${avatar(n.nick, n.face, "av xs")}<b>${esc(n.nick || "")}</b></button>${n.grade ? `<i class="gr">${esc(n.grade)}</i>` : ""}${nhBtn(n)}</div><small class="wn-b">${esc(n.title)}</small></div></li>`).join("");
 }
 $("wnList").addEventListener("click", (e) => {
