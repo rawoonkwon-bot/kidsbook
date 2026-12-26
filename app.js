@@ -11505,17 +11505,17 @@ function tbPaint() {
   if (!wkly && tRow && !live(t)) L += `<div class="tb-miss"><p>오늘은 대문글이 올라오지 않아 출석이 없어요 · 모두 결석이에요</p></div>`;
   if (nRow && nowT >= nw.from) L += `<div class="tb-miss"><p>${nowT > nw.to ? `내일(${dW(tom)})은 대문글이 올라오지 않아 출석이 없어요 · 모두 결석이에요` : `<b>내일(${dW(tom)}) 대문글이 아직 없어요</b> · ${esc(nRow.nick || "?")}님 차례 (오늘 밤 10시까지)`}</p></div>`;
   if (restM.has(t)) L += `<div class="tb-rest"><b>오늘은 쉬는 날</b><p>${esc(restM.get(t))}이라 대문글·출석글이 없고 결석으로 세지 않아요</p></div>`;
-  tm.open ||= new Set(); tm.full ||= new Set(); const cmV = [];
+  tm.open ||= new Set(); const cmV = [];
   const nDid = (day) => new Set(posts.filter((p) => ["prog", "gate"].includes(p.topic.team) && p.topic.day === day && !isFut(p)).map((p) => p.user_id)).size;
   const shown = days.filter((x) => gateOf(x.day) || progOf(x.day).length || x.day < t).map((x) => x.day).reverse();
-  const top = shown.find((x) => live(x)) || shown[0], fut = shown.filter((x) => x > t && !live(x)).length, dn = (tm.dn || 3) + fut; // 최근 3일만 (내 예약 대문글은 따로)
-  const block = (day) => { const g = gateOf(day), pr = progOf(day), row = days.find((x) => x.day === day), isTop = day === top || day === t || tm.open.has(day);
+  const top = shown.find((x) => live(x)) || shown[0], lastP = shown.find((x) => progOf(x).some((p) => !isFut(p))) /* v650: 출석글이 있는 마지막 날은 접지 않고 모두 */, fut = shown.filter((x) => x > t && !live(x)).length, dn = (tm.dn || 3) + fut; // 최근 3일만 (내 예약 대문글은 따로)
+  const block = (day) => { const g = gateOf(day), pr = progOf(day), row = days.find((x) => x.day === day), isTop = day === top || day === t || day === lastP || tm.open.has(day);
     const h = g ? line(g, `<span class="tb-tag gate">대문글</span>`, "gate", `<span class="tb-dt">${dB(day)}</span> ${esc(tT(g, "대문글"))}`, esc(g.nick)) : `<div class="tb-l gate none"><span class="tb-tag gate">대문글</span><b><span class="tb-dt">${dB(day)}</span> 대문글 없음</b><small>${esc(row?.nick || "")}</small></div>`;
     const pl = (p) => line(p, `<span class="tb-tag in">출석</span>`, `prog${p.user_id === me ? " mine" : ""}`, esc(tT(p, "진행글") || "진행글"), `${esc(p.nick)}${kidsOf(p.user_id) ? `<span class="tb-kd"> · ${esc(kidsOf(p.user_id))}</span>` : ""}`) + (p.nComments ? (cmV.push(p), `<button type="button" tabindex="-1" class="tb-cs${p.user_id === me ? " mine" : ""}" data-pid="${p.id}"${tbCmHtml(p) ? "" : " hidden"}>${tbCmHtml(p)}</button>`) : "");
-    const lim = isTop ? (tm.full.has(day) ? pr.length : 10) : 0;
+    const lim = isTop ? pr.length : 0;
     let vis = pr.slice(0, lim); const mine = pr.filter((p) => p.user_id === me && !vis.includes(p)); vis = vis.concat(mine);
     const left = pr.length - vis.length;
-    const more = !isTop && left ? `<button type="button" class="tb-more in" data-tbopen="${day}">출석 ${nDid(day)}명 보기</button>` : isTop && left ? `<button type="button" class="tb-more in" data-tbfull="${day}">출석글 ${left}개 더 보기</button>` : isTop && day !== t && day !== top && pr.length ? `<button type="button" class="tb-more in" data-tbopen="${day}">접기</button>` : isTop && pr.length > 10 ? `<button type="button" class="tb-more in" data-tbfull="${day}">접기</button>` : "";
+    const more = !isTop && left ? `<button type="button" class="tb-more in" data-tbopen="${day}">출석 ${nDid(day)}명 보기</button>` : isTop && day !== t && day !== top && day !== lastP && pr.length ? `<button type="button" class="tb-more in" data-tbopen="${day}">접기</button>` : "";
     return `<div class="tb-day" data-tbd="${day}">${h}${vis.map(pl).join("")}${more}${!pr.length && g && isTop && !isFut(g) ? `<p class="muted tb-none">아직 출석글이 없어요</p>` : ""}</div>`; };
   const L1 = N + shown.slice(0, dn).map(block).join("") + (shown.length > dn ? `<button type="button" class="tb-more" data-tbdn>지난 날 더 보기</button>` : "");
   L += L1 ? `<div class="tb-list">${L1}</div>` : `<p class="muted tb-empty">첫 대문글이 올라오면 여기에 글이 쌓여요.</p>`;
@@ -11609,7 +11609,6 @@ $("cnTeamBoard").addEventListener("click", async (e) => {
   if (e.target.closest("[data-tbguide]")) { tmGuide(tm.k); return; }
   const wy = e.target.closest("[data-tbwhy]"); if (wy) { toast(wy.dataset.tbwhy, 3000); return; }
   const op = e.target.closest("[data-tbopen]"); if (op) { const s = (tm.open ||= new Set()), day = op.dataset.tbopen; s.has(day) ? s.delete(day) : s.add(day); tbPaint(); return; }
-  const fu = e.target.closest("[data-tbfull]"); if (fu) { const s = (tm.full ||= new Set()), day = fu.dataset.tbfull; s.has(day) ? s.delete(day) : s.add(day); tbPaint(); return; }
   if (e.target.closest("[data-tbdn]")) { tm.dn = (tm.dn || 3) + 7; tbPaint(); return; }
   if (e.target.closest("[data-tbold]")) { tm.oldN = !tm.oldN; tbPaint(); return; }
   const pid = e.target.closest("[data-pid]"); if (pid) { openPost(pid.dataset.pid); return; }
