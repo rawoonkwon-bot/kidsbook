@@ -2192,7 +2192,6 @@ div.hr-cv { display: flex; align-items: center; justify-content: center; padding
 /* 나중에 볼 책 (v195) */
 .shelf-title.wish { background: #FBE4EC; color: #A03A62; }
 .shelf-title .ico { width: 16px; height: 16px; vertical-align: -3px; margin-right: 3px; }
-#shelfWish li { position: relative; }
 .wish-badge { position: absolute; top: 0; right: 8px; width: 14px; height: 20px; background: #C2557A; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%); }
 .bp-acts { display: flex; gap: 8px; }
 .bp-acts .btn { flex: 1; }
@@ -2334,7 +2333,7 @@ div.hr-cv { display: flex; align-items: center; justify-content: center; padding
 .nh .rx-ic { width: 16px; height: 16px; }
 .nh.on .rx-ic { fill: #ED4956; stroke: #ED4956; }
 .nh:active .rx-ic { transform: scale(.88); }
-.nh .rx-chev { font-style: normal; font-size: 10px; }
+.nh .rx-chev { font-style: normal; } /* v659: 글자 크기를 주면 화살표에 ▾가 겹쳐 깨져 보여요 */
 .sr-notes li .who-bub, .hr-list li .who-bub { margin-top: 6px; }
 .sr-notes li .nh span { display: inline; margin: 0; }
 
@@ -5636,7 +5635,7 @@ dialog.sheet:not([open]) { display: none; }
   body:has(main > .tab:is([data-tab="home"], [data-tab="shelf"], [data-tab="port"], [data-tab="board"], [data-tab="stats"], [data-tab="blog"]):not([hidden])) .ws-fab { bottom: calc(env(safe-area-inset-bottom) + 10px + var(--tbh, 72px) + 12px); }
 }
 /* v518: 내 댓글 하트 ▾ → 누른 사람 */
-.ch .rx-chev { cursor: pointer; padding: 0 2px; }
+.ch .rx-chev { cursor: pointer; }
 li > .who-bub.ch-who { margin: 6px 0 2px; }
 .gb-heart .rx-chev { font-style: normal; margin-left: 2px; cursor: pointer; } /* v519 */
 

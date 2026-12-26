@@ -414,10 +414,7 @@ const lastDay = (r) => { const w = tickGet("ld", () => new WeakMap()); let v = w
 // 책장 한 칸에 먼저 보여 주는 권수: 두 줄 (휴대폰 한 줄 4권 · 컴퓨터는 표지를 작게 해서 한 줄 8권)
 const WIDE = matchMedia("(min-width: 900px)");
 const shelfShow = () => (WIDE.matches ? 6 : 5); // 칸마다 한 줄만 (휴대폰 5권 · 컴퓨터는 두 단이라 6권, v655)
-const wishN = () => (WIDE.matches ? 12 : 5);
-let wishOpen = false; // 나중에 볼 책: 「더 보기」로 펼침
 const wlThumbs = (xs) => `<span class="wl-th" aria-hidden="true">${xs.length ? xs.slice(0, 4).map((w) => w.cover ? `<img src="${esc(w.cover)}" alt="" loading="lazy">` : `<i>${esc(w.title || "")}</i>`).join("") : `<i class="no"></i>`}</span>`; // v648: 담은 책이 없으면 점선 칸
-let wishShow = false;
 const shelfItems = {}; // 「더 보기」로 여는 책장 화면에 넘길 칸별 목록
 // 책장 순서: 마지막으로 읽은 날이 최근인 책부터 (같은 날이면 원래 순서)
 const byLastDay = (a, b) => (lastDay(b) || "").localeCompare(lastDay(a) || "");
@@ -830,19 +827,9 @@ function render() {
     const mine = PEEK ? [] : all.filter((w) => !w.t && w.kid === (activeKid || null));
     paintLibStrip(all);
     { const wc = $("wishCard"); wc.hidden = !!PEEK; // v648: 담은 책이 없어도 칸은 그대로
-      wc.innerHTML = `${wlThumbs(mine)}<span class="wl-tx"><b>나중에 볼 책</b><small>${mine.length ? `${mine.length}권 ${wishShow ? "접기 ⌃" : "›"}` : "아직 없어요 · 담는 법 ›"}</small></span>`;
+      wc.innerHTML = `${wlThumbs(mine)}<span class="wl-tx"><b>나중에 볼 책</b><small>${mine.length ? `${mine.length}권 ›` : "아직 없어요 · 담는 법 ›"}</small></span>`;
       wc.dataset.n = mine.length; $("wlDuo").hidden = !!PEEK; }
-    $("wishSec").hidden = !mine.length || !wishShow;
-    $("countWish").textContent = `${mine.length}권`;
-    let wm = $("moreWish");
-    if (!wm) {
-      wm = document.createElement("button"); wm.type = "button"; wm.id = "moreWish"; wm.className = "shelf-more side";
-      $("shelfWish").before(wm);
-      wm.addEventListener("click", () => { wishOpen = !wishOpen; render(); });
-    }
-    wm.hidden = mine.length <= wishN();
-    wm.textContent = wishOpen ? "접기 ‹" : "더 보기 ›";
-    $("shelfWish").innerHTML = (wishOpen ? mine : mine.slice(0, wishN())).map((w) => `<li data-w="${esc(w.id)}" tabindex="0" role="button" title="${esc(w.title)}" aria-label="${esc(w.title)} · 나중에 볼 책">${imgOr(w.cover, w.title, "cover")}<span class="wish-badge" aria-hidden="true"></span></li>`).join("");
+    shelfItems.wish = mine; // v659: 책장 아래 따로 펼치던 줄은 없애고, 상자를 누르면 「모두 보기」처럼 새 화면 (대장님 12/27)
   }
   for (const [key, suffix] of [["ko", "Ko"], ["en", "En"], ["focus", "Fo"]]) {
     const all = sortByLastDay(list.filter((r) => shelfOf(r) === key));
@@ -1021,6 +1008,11 @@ function paintShelfPage() {
     const f = $("monthFilter").value, all = lsMine(f); for (const x of ["spBar", "spPages", "spCnt", "spTabs"]) $(x).hidden = true;
     $("spHead").textContent = `흘려듣기 · ${all.length.toLocaleString()}편${f !== "all" ? ` (${f.replace("-", "년 ")}월)` : ""}`; $("spList").className = "ls-row sp-ls"; $("spList").innerHTML = lsCards(all, "myls"); return;
   }
+  if (spKey === "wish") { // 나중에 볼 책
+    const a = shelfItems.wish || []; for (const x of ["spBar", "spPages", "spCnt", "spTabs"]) $(x).hidden = true;
+    $("spHead").textContent = `나중에 볼 책 · ${a.length.toLocaleString()}권`; $("spList").className = "shelf sp-grid";
+    $("spList").innerHTML = a.map((w) => `<li data-w="${esc(w.id)}" tabindex="0" role="button" title="${esc(w.title)}" aria-label="${esc(w.title)} · 나중에 볼 책">${imgOr(w.cover, w.title, "cover", w.isbn, w.authors)}</li>`).join("") || `<li class="muted">담은 책이 없어요</li>`; return;
+  }
   const items = spSorted(), per = spPer(), pages = Math.max(1, Math.ceil(items.length / per));
   spPageNo = Math.min(Math.max(1, spPageNo), pages);
   const imp = spKey.endsWith(IMP), s = (spPageNo - 1) * per, part = items.slice(s, s + per), fd = spKey.startsWith("fd:"), v = imp || fd ? "l" : spView(); // v655: 분야별은 늘 목록 (대장님 12/26)
@@ -1063,8 +1055,8 @@ $("spList").addEventListener("click", (e) => { const v = e.target.closest("[data
 $("spList").addEventListener("keydown", (e) => { if (e.key === "Enter") { const i = e.target.closest("[data-id]")?.dataset.id; if (i) openView(i); } });
 {
   const openWish = (e) => { const id = e.target.closest("[data-w]")?.dataset.w; const w = id && wishAll().find((x) => x.id === id); if (w) openBookInfo(w.isbn, w.title, w.authors, w.cover); };
-  $("shelfWish").addEventListener("click", openWish);
-  $("shelfWish").addEventListener("keydown", (e) => { if (e.key === "Enter") openWish(e); });
+  $("spList").addEventListener("click", openWish);
+  $("spList").addEventListener("keydown", (e) => { if (e.key === "Enter") openWish(e); });
 }
 for (const id of ["shelfKo", "shelfEn", "shelfFo", "reading"]) {
   const pick = (e) => e.target.closest("[data-id]")?.dataset.id;
@@ -3356,7 +3348,7 @@ function callPick(l) {
 const libCfg = () => wishAll().find((w) => w.t === "libcfg") || { region: "", libs: [] };
 function libCfgSet(c) { const all = wishAll().filter((w) => w.t !== "libcfg"); store.setItem(WISH_KEY, JSON.stringify([{ id: "libcfg", t: "libcfg", region: c.region || "", libs: (c.libs || []).slice(0, 8) }, ...all])); }
 const libItems = (kid) => wishAll().filter((w) => w.t === "lib" && (!kid || w.kid === kid));
-$("wishCard").addEventListener("click", () => { if (!Number($("wishCard").dataset.n)) { toast("책을 찾아서 열고 「나중에 볼 책」을 누르면 여기에 담겨요", 4500); return; } wishShow = !wishShow; wishOpen = wishShow; render(); if (wishShow) setTimeout(() => $("wishSec").scrollIntoView({ behavior: "smooth", block: "nearest" }), 50); });
+$("wishCard").addEventListener("click", () => { if (!Number($("wishCard").dataset.n)) { toast("책을 찾아서 열고 「나중에 볼 책」을 누르면 여기에 담겨요", 4500); return; } openShelfPage("wish"); });
 function paintLibStrip(all) {
   const n = new Set(all.filter((w) => w.t === "lib").map((w) => wishKey(w.isbn, w.title))).size, el = $("libStrip");
   el.hidden = !!PEEK; if (el.hidden) return;
@@ -11055,7 +11047,7 @@ async function fillNh(root, owner) {
   } catch { /* 하트 수는 다음에 */ }
 }
 // v256: 댓글 하트 — 숫자 채우기 · 누르면 바로 바뀌고 서버에 저장 (안 되면 되돌림)
-const chPaint = (b, n, m) => { b.dataset.n = n; b.dataset.m = m ? "1" : "0"; b.classList.toggle("on", !!m); b.innerHTML = `${HEART_()}${n ? `<span>${n}</span>${b.dataset.own ? `<i class="rx-chev" data-chw>▾</i>` : ""}` : ""}`; };
+const chPaint = (b, n, m) => { b.dataset.n = n; b.dataset.m = m ? "1" : "0"; b.classList.toggle("on", !!m); b.innerHTML = `${HEART_()}${n ? `<span>${n}</span>${b.dataset.own ? `<i class="rx-chev">▾</i>` : ""}` : ""}`; };
 async function fillCh(root) {
   const bs = [...root.querySelectorAll(".ch[data-ch]")]; if (!bs.length) return;
   const tb = bs[0].dataset.tb;
@@ -11065,7 +11057,8 @@ async function fillCh(root) {
 document.addEventListener("click", async (e) => {
   const b = e.target.closest?.(".ch[data-ch]"); if (!b) return;
   e.stopPropagation(); e.preventDefault();
-  if (e.target.closest("[data-chw]")) { // v518: 내 댓글 하트 ▾ → 누른 사람
+  if (b.dataset.own) { // v659: 내 댓글 하트는 하트·숫자·▾ 어디를 눌러도 누른 사람 (글·한줄평 하트와 똑같이)
+    if (!Number(b.dataset.n)) { toast("아직 하트를 받지 않았어요"); return; }
     const li = b.closest("li"); let box = li?.querySelector(":scope > .who-bub.ch-who");
     if (li && !box) { box = Object.assign(document.createElement("div"), { className: "who-bub ch-who", hidden: true }); li.appendChild(box); }
     if (box) toggleWho(box, "cmt", b.dataset.ch, b.dataset.tb); return;
@@ -12214,8 +12207,8 @@ function gbwPaint() {
   box.innerHTML = `<div class="gbw-src"><span class="gbw-src-th">${GB_LOGO}</span><span class="gbw-src-tx"><small>이 글을 읽고 써요</small><b id="gbwPostT">${esc(sel.title)}</b></span>${posts.length > 1 ? `<span class="gbw-src-chg">바꾸기</span>` : ""}<select id="gbwPost" class="gbw-src-sel" aria-label="읽은 선생님 글 고르기"${posts.length > 1 ? "" : " disabled"}>${posts.map((p) => `<option value="${p.id}"${p.id === sel.id ? " selected" : ""}>${esc(p.title)} (${gbDate(p.created_at)})</option>`).join("")}</select></div>
 <div class="gbw-card">
 ${ks.length > 1 ? `<div class="gbw-who"><span>누가 써요?</span><div class="gbw-pills" id="gbwKids">${ks.map((k) => `<button type="button" data-kid="${esc(k.id)}" class="${k.id === gbwKid ? "on" : ""}">${esc(k.nick || "아이")}</button>`).join("")}</div></div>` : ""}
-<textarea id="gbwText" maxlength="2000" placeholder="선생님 글을 읽고 떠오른 생각을 써 보세요">${esc(keep)}</textarea>
-<div class="gbw-cnt"><small id="gbwCnt">${keep.length} / 2000자</small></div>
+<textarea id="gbwText" maxlength="4000" placeholder="선생님 글을 읽고 떠오른 생각을 써 보세요">${esc(keep)}</textarea>
+<div class="gbw-cnt"><small id="gbwCnt">${keep.length} / 4000자</small></div>
 <div class="gbw-seg" id="gbwPub"><button type="button" data-pub="0" class="${gbwPub ? "" : "on"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/></svg>나만 보기</button><button type="button" data-pub="1" class="${gbwPub ? "on" : ""}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14l11 -11"/><path d="M21 3l-6.5 18a.55 .55 0 0 1 -1 0l-3.5 -7l-7 -3.5a.55 .55 0 0 1 0 -1l18 -6.5"/></svg>다른 이들도 보기</button></div>
 <p class="gbw-hint">${gbwPub ? "포트폴리오에 남고, 선생님 글 아래에서 다른 회원들도 함께 읽어요" : "포트폴리오 '글방' 칸에만 남아요"}</p>
 <button type="button" class="gbw-save" id="gbwGo">${gbwPub ? "남기고 함께 보기" : "남기기"}</button></div>
@@ -12265,7 +12258,7 @@ $("cnGbW").addEventListener("click", async (e) => {
   $("gbwText").value = ""; gbwFlt = "all"; gbwPaint(); $("gbwMineH").scrollIntoView({ block: "start", behavior: "smooth" });
 });
 $("cnGbW").addEventListener("change", (e) => { if (e.target.id === "gbwPost") { gbwSel = e.target.value; const p = gbwPosts.find((x) => x.id === gbwSel); if (p) $("gbwPostT").textContent = p.title; } });
-$("cnGbW").addEventListener("input", (e) => { if (e.target.id === "gbwText") $("gbwCnt").textContent = `${e.target.value.length} / 2000자`; });
+$("cnGbW").addEventListener("input", (e) => { if (e.target.id === "gbwText") $("gbwCnt").textContent = `${e.target.value.length} / 4000자`; });
 // v345: 코너 통계는 관리자 화면에 — 두 코너 최근 30일 (관리자 · 그 코너 코너장은 빼고 셈)
 async function paintAdmCorner() {
   const box = $("admCorner");
@@ -13571,7 +13564,7 @@ function blPickPaint() {
 function blView(v) {
   bl.zone = v;
   $("blTitle").textContent = BL_VIEW[v][0]; $("blSubt").textContent = BL_VIEW[v][1]; $("blSubt").hidden = !BL_VIEW[v][1];
-  $("blHub").hidden = v !== "hub"; $("blLib").hidden = v !== "lib"; $("blPrint").hidden = v !== "print"; $("blVidTab").hidden = !sync.amAdmin(); if (vd.on) vdLeave(); $("blBack").hidden = v === "hub";
+  $("blHub").hidden = v !== "hub"; $("blLib").hidden = v !== "lib"; $("blPrint").hidden = v !== "print"; $("blVidTab").hidden = !sync.myId(); if (vd.on) vdLeave(); $("blBack").hidden = v === "hub";
   $("blLang").hidden = v !== "lib"; $("blQw").hidden = v !== "lib" || bl.menu === "pick"; $("listsPage").dataset.zone = v;
   $("blPrintDot").hidden = ![...$("blPrint").querySelectorAll(".lp-dot")].some((d) => !d.hidden);
   if (v === "lib") blGo(); else $("listsPage").scrollTop = 0;
@@ -13586,7 +13579,7 @@ function blView(v) {
     Promise.all([sync.libCounts("ko", false), sync.libCounts("en", false)]).then(([a, b]) => { if (a && b) { const n = (a.books || a.total) + (b.books || b.total); $("blBigN").textContent = `${blNum(n)}권`; keep({ n }); } });
   }
 }
-/* 바나나 영상: 영어 영상(듣기 단계 V1~V6) · 한국어 다큐 · 유튜브 채널. 지금은 관리자만 (서버 함수도 관리자만 줌) */
+/* 바나나 영상: 영어 영상(듣기 단계 V1~V6) · 한국어 다큐 · 유튜브 채널. v659부터 로그인한 회원 모두 (단계 고치기는 관리자만) */
 const VD_LV = ["느리고 또박또박한 말", "쉬운 단어, 짧은 이야기", "일상 대화, 보통 속도", "긴 이야기, 빠른 만화와 가족 영화", "원어민 속도, 새 단어", "아주 빠르거나 어려운 단어"];
 const VD_EX = ["Peppa Pig, Caillou", "Paw Patrol, Curious George", "Bluey, Arthur", "Frozen, SpongeBob", "Wonder, CNN 10", "Interstellar, TED-Ed"]; /* 단계 설명에 보이는 예 */
 const vd = { on: false, rows: null, lang: "en", kind: "video", lv: 0, tp: "", gr: "", age: "", sort: "pop", q: "", n: 60 };
