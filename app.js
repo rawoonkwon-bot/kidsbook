@@ -1912,7 +1912,14 @@ function arRef0(title, authors) {
   if (/\([^)]*\)\s*\S/.test(t)) { const v = pick(AR_REF[arNormFull(t.replace(/\s*\([^)]*\)/g, ""))], true); if (v != null) return v; }
   // 시리즈 책("Dog Man: Fetch-22")은 콜론 뒤 부제로 먼저 찾기 — 작가가 맞을 때만
   if (i > 0) { const v = pick(AR_REF[arNorm(t.slice(i + 1))], true); if (v != null) return v; }
+  // v658: 「Oxford Reading Tree : Stage 7: More Storybooks A Chinese Adventure」처럼 긴 ORT 제목은 맨 끝 진짜 책 이름(Chinese Adventure)으로 — 작가가 맞을 때만
+  const ort = ortName(t); if (ort) { const L = AR_REF[arNorm(ort)], v = pick(auKo ? L?.filter(([, n]) => n === "hunt") : L, true); if (v != null) return v; } /* 작가가 한글이면 헌트 책일 때만 */
   return pick(AR_REF[arNorm(t)], false, arNorm(t));
+}
+// v658: ORT 긴 제목에서 책 이름만 (Storybooks/Stories/Phonics 뒤, 앞의 A·B·C 묶음 글자 뺌)
+function ortName(t) {
+  const m = /oxford\s+reading\s+tree/i.test(t) && String(t).match(/(?:storybooks|stories|phonics)\s*(?:[abc](?=[\s:]))?[\s:\-]*([^:]+)$/i);
+  return m ? m[1].trim() : "";
 }
 const arFindUrl = (isbn, title, authors) => {
   const q = /^97[89]\d{10}$/.test(isbn || "") && !/^(97911|97889)/.test(isbn) ? isbn : [jamOff(title), String(authors || "").split(",")[0]].filter(Boolean).join(" ");
