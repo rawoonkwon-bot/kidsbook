@@ -13580,8 +13580,8 @@ function blView(v) {
   }
 }
 /* 바나나 영상: 영어 영상(듣기 단계 V1~V6) · 한국어 다큐 · 유튜브 채널. v659부터 로그인한 회원 모두 (단계 고치기는 관리자만) */
-const VD_LV = ["느리고 또박또박한 말", "쉬운 단어, 짧은 이야기", "일상 대화, 보통 속도", "긴 이야기, 빠른 만화와 가족 영화", "원어민 속도, 새 단어", "아주 빠르거나 어려운 단어"];
-const VD_EX = ["Peppa Pig, Caillou", "Paw Patrol, Curious George", "Bluey, Arthur", "Frozen, SpongeBob", "Wonder, CNN 10", "Interstellar, TED-Ed"]; /* 단계 설명에 보이는 예 */
+const VD_LV = ["천천히 또박또박, 아주 쉬운 말", "쉬운 단어, 짧은 이야기", "일상 대화, 보통 속도", "빠른 만화와 만화영화, 긴 이야기", "실사 영화와 대사 많은 만화영화", "아주 빠른 말, 어렵고 전문적인 단어"];
+const VD_EX = ["Peppa Pig, Max &amp; Ruby, Caillou, Super Wings!", "Paw Patrol, Octonauts, Numberblocks, Curious George", "Bluey, Arthur, Horrid Henry, Sofia the First", "Frozen, Moana, Kung Fu Panda, SpongeBob", "Home Alone, Aladdin, Zootopia, CNN 10, Harry&nbsp;Potter&nbsp;1~3", "Interstellar, The Avengers, TED-Ed, Kurzgesagt"]; /* 단계 설명에 보이는 예 */
 const vd = { on: false, rows: null, lang: "en", kind: "video", lv: 0, tp: "", gr: "", age: "", sort: "pop", q: "", n: 60 };
 const vdAge = (r) => (r.age >= 18 ? ["청불", ""] : r.age >= 15 ? ["15세", ""] : r.part ? ["일부 12세", " a12 pt"] : r.age >= 12 ? ["12세", " a12"] : r.age == null && r.kind === "video" ? ["등급 모름", " unk"] : null); /* age 0 = 전체관람가로 확인, 빈칸 = 못 찾음, part = 시즌마다 다름 */
 function vdHit(r, but) { /* but: 그 줄만 빼고 거르기 (옆 숫자 세는 데 씀) */
