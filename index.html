@@ -2077,6 +2077,8 @@
       <div class="lb-like">참가할 학년 <button type="button" class="ca-gl" data-ga="all">전체</button><button type="button" class="ca-gl" data-ga="none">모두 끄기</button></div>
       <div class="ca-grades" id="caGrades"></div>
       <p class="ca-mdesc" id="caWho"></p>
+      <div class="lb-like ld-h">팀장 얼굴 (팀방에서 내 이름 뒤에 붙어요 · 나중에 바꿀 수 있어요)</div>
+      <div class="ld-pick" id="caMarks"></div>
       <div class="cne-btns"><button type="button" class="btn ghost" id="caCancel">취소</button><button type="button" class="btn dark" id="caSend">신청하기</button></div>
     </form>
   </dialog>
@@ -2089,6 +2091,7 @@
       <div class="cne-pick cne-adm" id="cneIcons" aria-label="아이콘 고르기"></div>
       <div class="cne-pick cne-sw cne-adm" id="cneSw" aria-label="색 고르기"></div>
       <label class="cne-adm">진행 방식<select id="cneMode"><option value="link">신청 링크 · 글</option><option value="checkin">날짜별 인증</option><option value="special">특별한 코너</option></select></label>
+      <div id="cneMarkBox" hidden><div class="lb-like ld-h">팀장 얼굴 (팀방에서 팀장 이름 뒤에 붙어요)</div><div class="ld-pick" id="cneMarks"></div></div>
       <label id="cneNoteL">줄 오른쪽 작은 글씨<input id="cneNote" maxlength="30" placeholder="예: 신청 받는 중" /></label>
       <label><span id="cneIntroT">코너 안내 (코너에 들어가면 맨 위에)</span><textarea id="cneIntro" rows="2" maxlength="300" placeholder="예: 한 달에 한 번, 아이들과 테트리스처럼 몰입해서 공부하는 날이에요"></textarea></label>
       <label><span id="cneLinkT">신청 링크 (https:// 로 시작)</span><input id="cneLink" type="url" inputmode="url" placeholder="https://..." /></label>

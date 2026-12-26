@@ -5,7 +5,7 @@ import { readSujuNetRows, buildSujuNetRecords } from "./sujunet.js";
 import * as sync from "./sync.js";
 import { jamItem } from "./jam.js"; // v443: 가져온 잠수네 기록 알아보기
 import { ico, toIcon, ICON_EMOJI, PICK } from "./icons.js";
-import { faceSvg, validFace, FACE_COLORS, FACE_COUNT } from "./faces.js";
+import { faceSvg, validFace, FACE_COLORS, FACE_COUNT, LEAD_MARKS, leadSvg } from "./faces.js";
 import { makeRich, makeRichCE, richHtml, plainText, folioHtml, folioSig, linkHtml, ytCards, MARK } from "./rich.js";
 import { editPhoto } from "./photoedit.js?v565";
 // v564: 사진 꾸미기 — 이미 올린 사진이면 받아 와서 고쳐요
@@ -6465,7 +6465,9 @@ const cnLong = (c) => (c === "gb" ? "📮 글방쪽지" : c === "news" ? "📰 �
 const cnColor = (c) => (/^#[0-9a-f]{6}$/i.test(sync.cornerInfo(c)?.color || "") ? sync.cornerInfo(c).color : "#7A5A2F");
 const CN_OP = { news: "01ed4f19-726d-42d3-8da8-e77c4e2aecfd", gb: "058f5676-2f24-4eb4-9f31-c3686d3688d8" }; // 코너 의견 글
 const cnIc = (c) => (c === "gb" ? "✏️" : c === "news" ? "📰" : icHtml(sync.cornerInfo(c)?.icon));
-const cBadge = (uid, only = "") => !only ? "" : sync.cornerOf(uid).filter((c) => c === only && sync.cornerInfo(c)?.icon !== "heart").map((c) => `<i class="cn-badge" style="font-style:normal;font-size:11px;font-weight:700;color:#fff;background:${cnColor(c)};border-radius:6px;padding:0 5px;margin-left:4px;white-space:nowrap;vertical-align:1px" title="${esc(cnLong(c))} 코너장" aria-label="${esc(cnLong(c))} 코너장">${cnIc(c)}</i>`).join(""); // v397: 별명이 안 잘리게 기호만
+/* v653: 팀방 팀장은 고른 얼굴 + 「팀장」 (배경 없음). 신문·글방·뉴베리 코너장은 예전 기호 그대로 */
+const leadPick = (n) => LEAD_MARKS.map((_, i) => `<button type="button" data-mk="${i + 1}" class="${i + 1 === n ? "on" : ""}" aria-label="얼굴 ${i + 1}" aria-pressed="${i + 1 === n}">${leadSvg(i + 1, 32)}</button>`).join("");
+const cBadge = (uid, only = "") => !only ? "" : sync.cornerInfo(only)?.lead_mark ? (sync.cornerOf(uid).includes(only) ? `<i class="ld-tag">${leadSvg(sync.cornerInfo(only).lead_mark)}팀장</i>` : "") : sync.cornerOf(uid).filter((c) => c === only && sync.cornerInfo(c)?.icon !== "heart").map((c) => `<i class="cn-badge" style="font-style:normal;font-size:11px;font-weight:700;color:#fff;background:${cnColor(c)};border-radius:6px;padding:0 5px;margin-left:4px;white-space:nowrap;vertical-align:1px" title="${esc(cnLong(c))} 코너장" aria-label="${esc(cnLong(c))} 코너장">${cnIc(c)}</i>`).join(""); // v397: 별명이 안 잘리게 기호만
 const cnMine = (p) => { const c = p?.topic?.corner || p?.topic?.corner_op; return !!c && sync.myCorners().includes(c); };
 let wCornerPre = "";
 let board = "free", boardLoaded = "", postNow = null;
@@ -11774,6 +11776,7 @@ const caAdd = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); ret
 const CA_MODE = { link: "신청 링크로", checkin: "날짜별 인증", special: "특별한 코너" };
 const CA_ST = { wait: "기다리는 중", open: "열렸어요 🎉", hold: "보류", no: "이번엔 어려워요" };
 let caMode = "checkin";
+let caMark = 4; /* v653: 팀장 얼굴 (안 고르면 네 번째) */
 let caGate = "rot"; // v514: 대문글 — rot 돌아가며 · head 팀장 혼자
 const CA_GDESC = { rot: "팀장이 먼저, 그다음 늦게 들어온 분부터 하루씩 대문글을 열어요.", head: "팀장이 날마다 대문글을 열어요. 팀원은 진행글만 써요." };
 let caDays = "weekday", caWd = 1; // v609: 얼마나 자주 — weekday · daily · weekly(요일)
@@ -11804,7 +11807,7 @@ async function openCa() {
   caEndRange();
   caPaintGr();
   caGate = "rot"; $("caGates").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.g === "rot")); caDays = "weekday"; caWd = 1; caDaysUi();
-  caModeUi();
+  caModeUi(); caMark = 4; $("caMarks").innerHTML = leadPick(caMark);
   $("caMine").innerHTML = ""; $("caBan")?.remove();
   sync.myTeamBan().then((b) => { if (!b?.again || $("caBan")) return; $("caMine").insertAdjacentHTML("beforebegin", `<p class="tm-ended tm-ban" id="caBan">${tmBanTxt(b)}</p>`); }).catch(() => {});
   $("caDialog").showModal(); $("caDialog").scrollTop = 0; $("caX").focus({ preventScroll: true }); // v524: 열 때 맨 위부터 (입력칸으로 저절로 내려가지 않게)
@@ -11815,6 +11818,7 @@ async function openCa() {
 }
 $("sarApply").addEventListener("click", openCa);
 $("caCancel").addEventListener("click", () => $("caDialog").close());
+$("caMarks").addEventListener("click", (e) => { const b = e.target.closest("[data-mk]"); if (b) { caMark = +b.dataset.mk; $("caMarks").innerHTML = leadPick(caMark); } });
 $("caX").addEventListener("click", () => $("caDialog").close()); // v524: 팀방 신청 창 오른쪽 위 ✕
 // v416: 코너 기간은 최대 한 달 (시작 날짜 + 30일까지)
 function caEndRange() { const st = $("caStart").value; $("caEnd").min = st; $("caEnd").max = st ? caAdd(st, CA_MAX_DAYS - 1) : ""; const en = $("caEnd").value; if (en && (en < st || en > $("caEnd").max)) $("caEnd").value = ""; }
@@ -11850,7 +11854,7 @@ $("caSend").addEventListener("click", async () => {
   if (caMode !== "link" && !(await tmAsk({ nm: caMode === "checkin" ? `[${name}]${caTail() ? ` ${caTail()}` : ""}` : name, sub: `${stMd(st)} ~ ${stMd(en)}`, days: caMode === "checkin" ? caDays : "weekday", open: true }))) return;
   $("caSend").disabled = true;
   try {
-    await sync.cornerAppAdd({ name: caMode === "checkin" ? `[${name}]${caTail() ? ` ${caTail()}` : ""}` : name, intro: $("caIntro").value.trim(), explain: $("caExplain").value.trim(), start_day: st, end_day: en, cap: caMode === "link" ? null : cap, mode: caMode, target: caTarget(), ...(caMode === "checkin" ? { gate: caGate, days: caDays, wday: caDays === "weekly" ? caWd : null, about: $("caExplain").value.trim() } : {}) });
+    await sync.cornerAppAdd({ name: caMode === "checkin" ? `[${name}]${caTail() ? ` ${caTail()}` : ""}` : name, intro: $("caIntro").value.trim(), explain: $("caExplain").value.trim(), start_day: st, end_day: en, cap: caMode === "link" ? null : cap, mode: caMode, lead_mark: caMark, target: caTarget(), ...(caMode === "checkin" ? { gate: caGate, days: caDays, wday: caDays === "weekly" ? caWd : null, about: $("caExplain").value.trim() } : {}) });
     ["caName", "caTail", "caIntro", "caExplain", "caEnd"].forEach((id) => { $(id).value = ""; }); caOn.clear();
     $("caDialog").close(); toast("신청했어요! 관리자가 보고 알려 드릴게요");
   } catch (err) { const m = String(err?.message || ""); if (/^ban$/.test(m.trim())) toast("탈락한 뒤 한 달 동안은 팀방을 열 수 없어요", 3500); else if (/ca name/.test(m)) { toast(/dup/.test(m) ? `「${name}」은 1년 안에 쓴 이름이에요. 다른 이름으로 지어 주세요` : "팀방 이름은 띄어쓰기 없이 딱 3글자예요", 3500); $("caName").focus(); } else toast("신청하지 못했어요 (기다리는 신청은 3개까지예요)"); } finally { $("caSend").disabled = false; }
@@ -12128,6 +12132,8 @@ function paintAdmCnMng() {
   box.innerHTML = sync.cornersAll().map((x) => `<button type="button" class="cnm-row" data-cne="${esc(x.key)}"><span class="cnm-ic" style="background:${cnColor(x.key)}">${icHtml(x.icon)}</span><span class="cnm-t"><b>${esc(x.name)}${x.hidden ? " <em>숨김</em>" : ""}</b><small>순서 ${x.sort} · 코너장 ${esc(hd(x.key).join(", ") || "없음")}${x.link ? " · 신청 링크 있음" : ""}</small></span><span class="cnm-go">고치기 ›</span></button>`).join("")
     + `<button type="button" class="btn ghost cnm-add" data-cne="">＋ 새 코너 만들기</button>`;
 }
+let cneMark = 0; /* v653: 0 = 팀방이 아닌 코너 */
+$("cneMarks").addEventListener("click", (e) => { const b = e.target.closest("[data-mk]"); if (b) { cneMark = +b.dataset.mk; $("cneMarks").innerHTML = leadPick(cneMark); } });
 let cneHead = false; // v395: 코너장은 자기 코너 안내·링크만 고쳐요 (이름·순서·숨기기는 관리자)
 function openCnEdit(k, head = false) {
   cneKey = k; cneHead = head && !sync.amAdmin(); const x = k ? sync.cornerInfo(k) : null;
@@ -12143,6 +12149,7 @@ function openCnEdit(k, head = false) {
     $("cneIntroT").textContent = n ? "짧은 소개 (제목 바로 아래)" : "코너 안내 (코너에 들어가면 맨 위에)"; $("cneLinkT").textContent = n ? "내 블로그 링크 (안 써도 돼요 · https:// 로 시작)" : "신청 링크 (https:// 로 시작)";
     $("cneLinkNoteT").textContent = n ? "자세한 설명 (줄 바꿈 그대로 · 2,000자까지)" : "링크 아래 안내 글 (줄 바꿈 그대로)"; $("cneLinkLabel").placeholder = n ? "준나린 블로그" : "신청하기";
     $("cneLinkNote").placeholder = n ? "예: 어떤 책을 어떻게 읽는지, 매주 어디까지 읽는지" : "예: 신청할 때 이렇게 적어 주세요"; $("cneIntro").placeholder = n ? "예: 한 달에 한 권, 뉴베리를 같이 읽어요" : "예: 한 달에 한 번, 아이들과 테트리스처럼 몰입해서 공부하는 날이에요"; }
+  cneMark = x?.lead_mark || 0; $("cneMarkBox").hidden = !cneMark; $("cneMarks").innerHTML = cneMark ? leadPick(cneMark) : "";
   $("cnEdit").showModal();
 }
 $("admCnMng").addEventListener("click", (e) => { const b = e.target.closest("[data-cne]"); if (b) openCnEdit(b.dataset.cne); });
@@ -12157,6 +12164,7 @@ $("cneSave").addEventListener("click", async () => {
   try {
     if (cneHead) await sync.cornerHeadSave({ key: cneKey, note: o.note, intro: o.intro, link: o.link, link_label: o.link_label, link_note: o.link_note });
     else await sync.adminCornerSave(o);
+    if (cneKey && cneMark && cneMark !== sync.cornerInfo(cneKey)?.lead_mark) await sync.cornerMarkSet(cneKey, cneMark);
     if (cneKey && !$("cneDates").hidden) { const x = sync.cornerInfo(cneKey), s = $("cneStart").value, en = $("cneEnd").value; if (s !== (x?.start_day || "") || en !== (x?.end_day || "")) { await sync.cornerDatesSave(cneKey, s, en); tmStLoad(); } } // v559
     await sync.loadCorners(); $("cnEdit").close(); toast(cneKey ? "코너를 고쳤어요" : "새 코너를 만들었어요"); paintAdmCnMng(); paintSarRows(); sarDots(true);
     if ($("cornerPage").open && cnNow === cneKey) openCorner(cnNow);

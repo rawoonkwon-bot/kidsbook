@@ -6985,3 +6985,11 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 
 /* v651: 탈락하면 한 달 쉬기 — 신청 전 확인 창 · 쉬는 기간 안내 */
 .tg-in li.pen b { color: #A5402D; } .tm-ban { word-break: keep-all; } .tm-ban b { white-space: normal; }
+
+/* v653: 팀방 팀장 얼굴 + 「팀장」 */
+.ld-tag { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; font-style: normal; font-size: 11px; font-weight: 700; line-height: 1; color: #4B4A40; white-space: nowrap; vertical-align: -2px; }
+.ld-tag svg, .ld-pick svg { display: block; flex: none; }
+.ld-h { margin: 6px 0 6px; }
+.ld-pick { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.ld-pick button { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; box-shadow: none; cursor: pointer; }
+.ld-pick button.on { outline: 2px solid var(--forest); outline-offset: -2px; }

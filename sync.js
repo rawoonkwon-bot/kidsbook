@@ -1104,7 +1104,7 @@ export const cornersShown = () => cnInfo.filter((x) => !x.hidden);
 export const cornerInfo = (k) => cnInfo.find((x) => x.key === k) || null;
 export async function loadCorners() {
   const c = await client();
-  const { data, error } = await c.from("corners").select("key, name, icon, color, note, intro, link, link_label, link_note, sort, hidden, mode, start_day, end_day").order("sort").order("created_at");
+  const { data, error } = await c.from("corners").select("key, name, icon, color, note, intro, link, link_label, link_note, sort, hidden, mode, start_day, end_day, lead_mark").order("sort").order("created_at");
   if (error || !data?.length) return cnInfo;
   const sig = JSON.stringify(data), changed = sig !== JSON.stringify(cnInfo);
   cnInfo = data; try { ls.setItem("kbc:cn", sig); } catch {}
@@ -1112,6 +1112,7 @@ export async function loadCorners() {
   return cnInfo;
 }
 export const adminCornerSave = (o) => rpc("admin_corner_save", { p: o });
+export const cornerMarkSet = (k, n) => rpc("corner_mark_set", { p_corner: k, p_mark: n }); // v653: 팀장 얼굴
 export const pastTeams = () => rpc("past_teams", {}); // v559: 지난 팀방 (끝난 다음 날 0:05부터)
 export const cornerDatesSave = (k, s, e) => rpc("corner_dates_save", { k, p_start: s || null, p_end: e || null }); // v559: 신청 링크 코너 시작·끝나는 날
 export const cornerHeadSave = (o) => rpc("corner_head_save", { p: o }); // v395: 코너장이 자기 코너 안내·링크 고치기
