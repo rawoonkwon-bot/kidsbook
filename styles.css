@@ -7073,7 +7073,7 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 @media (min-width: 900px) { /* PC는 두 단 (대장님 12/26) */
   #fdSec:not([hidden]), .fd-pane { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 36px; align-items: start; }
   #fdSec > :not(.shelf-sec), .fd-pane > :not(.nb-sec), .fd-pane > .fd-full { grid-column: 1 / -1; }
-  #fdSec .shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #fdSec .shelf { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .nb-sec .nb-grid:not(.three) { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
   .nb-sec .fd-pane .nb-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
@@ -7110,7 +7110,20 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .sp-ls b { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sp-ls small { font-size: 11.5px; color: var(--muted); }
 @media (min-width: 900px) { #spList.sp-ls { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
 .fd-mt { margin: 14px 0 4px; } .fd-mt[hidden] { display: none; } .fd-mt h4 { margin: 0 0 8px; font-size: 15px; }
-.fd-mr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.fd-mr button { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 9px 12px; border: 0; border-radius: 16px; background: var(--card); box-shadow: var(--raise-s); font: inherit; color: var(--ink); text-align: left; cursor: pointer; min-width: 0; }
-.fd-mr .av { width: 34px; height: 34px; flex: none; } .fd-mr span { min-width: 0; } .fd-mr b, .fd-mr small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .fd-mr b { font-size: 14px; } .fd-mr small { font-size: 12.5px; color: var(--muted); }
-@media (min-width: 900px) { .fd-mr { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.fd-mr { display: flex; gap: 8px; margin: 0 -20px; padding: 2px 20px 8px; overflow-x: auto; scrollbar-width: none; } .fd-mr::-webkit-scrollbar { display: none; }
+.fd-mr button { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 40px; padding: 5px 13px 5px 6px; border: 0; border-radius: 20px; background: var(--card); box-shadow: var(--raise-s); font: inherit; color: var(--ink); cursor: pointer; }
+.fd-mr .av { width: 28px; height: 28px; flex: none; } .fd-mr b { font-size: 13.5px; max-width: 8em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .fd-mr small { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.fd-mh { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; } .fd-mt .fd-mh h4 { margin: 0; }
+.fd-mb { border: 0; background: none; padding: 6px 2px; margin: -6px 0; font: inherit; font-size: 13.5px; color: #5F685F; cursor: pointer; } .fd-mb[hidden] { display: none; }
+@media (min-width: 900px) { .fd-mr { flex-wrap: wrap; margin: 0 -6px; padding: 2px 6px 6px; max-height: 48px; overflow: hidden; } .fd-mr.open { max-height: none; } }
+@media (max-width: 899px) { .fd-mb { display: none; } }
+#fdSec .shelf img.cover { display: block; padding: 0; } /* 분야별 표지 둘레 여백 없애기 */
+/* 분야별 한 줄 5권 (대장님 12/26) */
+#fdSec .shelf { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; } #fdSec .shelf li { aspect-ratio: 3 / 4; } #fdSec .shelf div.cover { padding: 4px; font-size: 10.5px; }
+.nb-sec .fd-pane .nb-grid:not(.three) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; } .fd-pane .nb-bk b { font-size: 11px; } .fd-pane .nb-bk div.nb-cv { font-size: 10px; padding: 4px; }
+/* 내 책장 첫 화면 휴대폰 한 줄 5권 (대장님 12/26) */
+@media (max-width: 899px) {
+  .tab[data-tab="shelf"] .shelf { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .tab[data-tab="shelf"] .sh-duo .ls-row { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .tab[data-tab="shelf"] .shelf div.cover { padding: 5px; font-size: 11px; line-height: 1.35; }
+}

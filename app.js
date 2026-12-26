@@ -413,8 +413,8 @@ const lastDay0 = (r) => { let m; for (const x of r.sessions) if (x.day && (m ===
 const lastDay = (r) => { const w = tickGet("ld", () => new WeakMap()); let v = w.get(r); if (v === undefined) { v = lastDay0(r) ?? null; w.set(r, v); } return v ?? undefined; };
 // 책장 한 칸에 먼저 보여 주는 권수: 두 줄 (휴대폰 한 줄 4권 · 컴퓨터는 표지를 작게 해서 한 줄 8권)
 const WIDE = matchMedia("(min-width: 900px)");
-const shelfShow = () => (WIDE.matches ? 6 : 4); // 칸마다 한 줄만 (휴대폰 4권 · 컴퓨터는 두 단이라 6권, v655)
-const wishN = () => (WIDE.matches ? 12 : 4);
+const shelfShow = () => (WIDE.matches ? 6 : 5); // 칸마다 한 줄만 (휴대폰 5권 · 컴퓨터는 두 단이라 6권, v655)
+const wishN = () => (WIDE.matches ? 12 : 5);
 let wishOpen = false; // 나중에 볼 책: 「더 보기」로 펼침
 const wlThumbs = (xs) => `<span class="wl-th" aria-hidden="true">${xs.length ? xs.slice(0, 4).map((w) => w.cover ? `<img src="${esc(w.cover)}" alt="" loading="lazy">` : `<i>${esc(w.title || "")}</i>`).join("") : `<i class="no"></i>`}</span>`; // v648: 담은 책이 없으면 점선 칸
 let wishShow = false;
@@ -943,7 +943,11 @@ function fdMates(box, f) {
   if (!box || PEEK || !FD_TOP.includes(f) || !AUTH.user || AUTH.offline) return;
   const k = kidNow(), gi = k && !k.adult ? gradeIdx(k) : -1, key = `${f}|${gi}`, bk = f === "소설" ? f : `${f}책`, el = document.createElement("section"); if (gi < 0) return;
   el.className = "fd-mt"; el.hidden = true; box.append(el);
-  const draw = (l) => { if (!l?.length || !el.isConnected) return; el.hidden = false; el.innerHTML = `<h4>${bk} 좋아하는 선배 책장</h4><div class="fd-mr">${l.map((x) => `<button type="button" data-mu="${esc(x.uid)}" data-mk="${esc(x.kid)}" data-mf="${f}">${avatar(x.nick, x.face, "av sm")}<span><b>${esc(x.nick)}</b><small>${esc(x.grade)} · ${bk} ${x.n.toLocaleString()}권</small></span></button>`).join("")}</div>`; };
+  const draw = (l) => { if (!l?.length || !el.isConnected) return; el.hidden = false; el.innerHTML = `<div class="fd-mh"><h4>${bk} 좋아하는 선배 책장</h4><button type="button" class="fd-mb" aria-expanded="false" hidden>더 보기 ›</button></div><div class="fd-mr">${l.map((x) => `<button type="button" data-mu="${esc(x.uid)}" data-mk="${esc(x.kid)}" data-mf="${f}">${avatar(x.nick, x.face, "av sm")}<b>${esc(x.nick)}</b><small>${esc(x.grade)} · ${x.n.toLocaleString()}권</small></button>`).join("")}</div>`;
+    const mr = el.querySelector(".fd-mr"), mb = el.querySelector(".fd-mb"); /* PC는 한 줄만 보이고 접기 (대장님 12/26) · 휴대폰은 옆으로 넘기기 */
+    const fit = () => { if (!mr.classList.contains("open")) mb.hidden = !WIDE.matches || mr.scrollHeight <= mr.clientHeight + 4; };
+    mb.addEventListener("click", () => { const on = mr.classList.toggle("open"); mb.setAttribute("aria-expanded", on); mb.textContent = on ? "접기 ‹" : "더 보기 ›"; });
+    fit(); new ResizeObserver(fit).observe(mr); };
   if (fdMt.has(key)) draw(fdMt.get(key)); else sync.fieldMates(f, gi).then((l) => { fdMt.set(key, l || []); draw(l); }).catch(() => {});
 }
 const fdMtGo = (e) => { const b = e.target.closest("[data-mu]"); if (!b) return false; $("shelfPage").close(); openMom(b.dataset.mu, { tab: "sh", kid: b.dataset.mk, fd: b.dataset.mf }); return true; };
@@ -957,7 +961,7 @@ function paintFd() { // 내 한글책 「모두 보기」: 분야마다 최근 �
   if (list.some((r) => !fdAsked.has(fdT(r))) && AUTH.user && !AUTH.offline) { box.innerHTML = `<p class="muted fd-w">책을 분야별로 나누는 중이에요…</p>`; fdLoad(fdKo(records)).then((ok) => { if (!$("shelfPage").open || !fdOn()) return; if (ok) paintShelfPage(); else box.innerHTML = `<p class="muted">지금은 분야를 못 불러왔어요. 「최근 순」으로 봐 주세요.</p>`; }); return; }
   const by = fdGroup(list), etc = [...(by["그 밖"] || []), ...(by["?"] || [])];
   for (const k of Object.keys(shelfItems)) if (k.startsWith("fd:")) delete shelfItems[k];
-  const row = (f) => { const items = by[f]; shelfItems["fd:" + f] = items; const cv = items.filter((r) => r.cover); return `<section class="shelf-sec">${fdHead(f, items.length, `<button type="button" class="fd-all" data-fd="${f}">모두 보기 ›</button>`)}<ul class="shelf">${(cv.length ? cv : items).slice(0, 4).map(cardHtml).join("")}</ul></section>`; };
+  const row = (f) => { const items = by[f]; shelfItems["fd:" + f] = items; const cv = items.filter((r) => r.cover); return `<section class="shelf-sec">${fdHead(f, items.length, `<button type="button" class="fd-all" data-fd="${f}">모두 보기 ›</button>`)}<ul class="shelf">${(cv.length ? cv : items).slice(0, 5).map(cardHtml).join("")}</ul></section>`; };
   shelfItems["fd:그 밖"] = etc;
   const tl = fdTally(records), nm = fdName(tl, kidNow());
   box.innerHTML = fdTaste(tl, kidNow()) + `<div id="fdMtBox"></div>` + fdOrder(by).map(row).join("") + (etc.length ? `<button type="button" class="shelf-more" data-fd="그 밖">그 밖의 책 ${etc.length.toLocaleString()}권 ›</button>` : "");
@@ -973,7 +977,7 @@ function fdNbHtml(st, kl, kid) {
   const tile = (r) => `<button type="button" class="nb-bk" ${at(r)} title="${esc(r.title)}"><span class="nb-cvw">${imgOr(r.cover, r.title, "nb-cv", r.isbn, r.authors)}</span><b>${esc(r.title)}</b></button>`;
   const line = (f) => (r) => `<li><button type="button" class="fd-li" ${at(r)}>${r.cover ? imgOr(r.cover, r.title, "sp-cv", r.isbn, r.authors) : fdNc(r, f)}<span class="sp-t"><b>${esc(r.title)}</b><small>${(lastDay(r) || "").slice(0, 7).replace("-", ".")}</small></span></button></li>`;
   const etc = [...(by["그 밖"] || []), ...(by["?"] || [])]; if (etc.length) by["그 밖"] = etc;
-  return fdTaste(st.fdt?.[kid] || fdTally(kidRecs(st, kl, kid)), kl.find((x) => x.id === kid)) + [...fdOrder(by), ...(etc.length ? ["그 밖"] : [])].map((f) => { const a = by[f], all = open === f; return `<section class="nb-sec${all ? " fd-full" : ""}">${fdHead(f, a.length, a.length > (WIDE.matches ? 5 : 4) ? `<button type="button" class="fd-all" data-act="fdall" data-f="${f}">${all ? "접기 ‹" : "모두 보기 ›"}</button>` : "")}${all ? `<ul class="sp-list">${a.slice(0, 200).map(line(f)).join("")}</ul>` : `<div class="nb-grid">${a.slice(0, WIDE.matches ? 5 : 4).map(tile).join("")}</div>`}</section>`; }).join("");
+  return fdTaste(st.fdt?.[kid] || fdTally(kidRecs(st, kl, kid)), kl.find((x) => x.id === kid)) + [...fdOrder(by), ...(etc.length ? ["그 밖"] : [])].map((f) => { const a = by[f], all = open === f; return `<section class="nb-sec${all ? " fd-full" : ""}">${fdHead(f, a.length, a.length > 5 ? `<button type="button" class="fd-all" data-act="fdall" data-f="${f}">${all ? "접기 ‹" : "모두 보기 ›"}</button>` : "")}${all ? `<ul class="sp-list">${a.slice(0, 200).map(line(f)).join("")}</ul>` : `<div class="nb-grid">${a.slice(0, 5).map(tile).join("")}</div>`}</section>`; }).join("");
 }
 async function fdNbFill(root, st, kl, kid) { // 덕후 이름은 서버가 센 권수로, 책을 나누는 것은 「모두 보기」를 눌렀을 때만
   st.fdt ||= {}; const box = root.querySelector(".fd-pane"), tag = root.querySelector(".fd-tag"); if (!tag) return;
@@ -8242,7 +8246,7 @@ const lsMine = (fv) => (fv === "home" ? [] : lsGroup(fv === "all" ? journal : jo
 function paintLs(fv) { /* 내 책장 맨 아래 「흘려듣기」 (남의 집 책장에는 v502부터 있었어요) */
   const all = lsMine(fv);
   $("lsSec").hidden = !all.length; if (!all.length) return;
-  const per = WIDE.matches ? 6 : 4;
+  const per = shelfShow();
   $("countLs").textContent = `${all.length.toLocaleString()}편`;
   $("moreLs").hidden = all.length <= per; $("moreLs").textContent = "모두 보기 ›";
   $("shelfLs").innerHTML = lsCards(all.slice(0, per), "myls");
