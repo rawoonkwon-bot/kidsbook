@@ -977,7 +977,7 @@ function fdNbHtml(st, kl, kid) {
   const tile = (r) => `<button type="button" class="nb-bk" ${at(r)} title="${esc(r.title)}"><span class="nb-cvw">${imgOr(r.cover, r.title, "nb-cv", r.isbn, r.authors)}</span><b>${esc(r.title)}</b></button>`;
   const line = (f) => (r) => `<li><button type="button" class="fd-li" ${at(r)}>${r.cover ? imgOr(r.cover, r.title, "sp-cv", r.isbn, r.authors) : fdNc(r, f)}<span class="sp-t"><b>${esc(r.title)}</b><small>${(lastDay(r) || "").slice(0, 7).replace("-", ".")}</small></span></button></li>`;
   const etc = [...(by["그 밖"] || []), ...(by["?"] || [])]; if (etc.length) by["그 밖"] = etc;
-  return fdTaste(st.fdt?.[kid] || fdTally(kidRecs(st, kl, kid)), kl.find((x) => x.id === kid)) + [...fdOrder(by), ...(etc.length ? ["그 밖"] : [])].map((f) => { const a = by[f], all = open === f; return `<section class="nb-sec${all ? " fd-full" : ""}">${fdHead(f, a.length, a.length > 5 ? `<button type="button" class="fd-all" data-act="fdall" data-f="${f}">${all ? "접기 ‹" : "모두 보기 ›"}</button>` : "")}${all ? `<ul class="sp-list">${a.slice(0, 200).map(line(f)).join("")}</ul>` : `<div class="nb-grid">${a.slice(0, 5).map(tile).join("")}</div>`}</section>`; }).join("");
+  return fdTaste(st.fdt?.[kid] || fdTally(kidRecs(st, kl, kid)), kl.find((x) => x.id === kid)) + [...fdOrder(by), ...(etc.length ? ["그 밖"] : [])].sort((a, b) => (b === st.fdp) - (a === st.fdp)).map((f) => { const a = by[f], all = open === f; return `<section class="nb-sec${all ? " fd-full" : ""}">${fdHead(f, a.length, a.length > 5 ? `<button type="button" class="fd-all" data-act="fdall" data-f="${f}">${all ? "접기 ‹" : "모두 보기 ›"}</button>` : "")}${all ? `<ul class="sp-list">${a.slice(0, 200).map(line(f)).join("")}</ul>` : `<div class="nb-grid">${a.slice(0, 5).map(tile).join("")}</div>`}</section>`; }).join("");
 }
 async function fdNbFill(root, st, kl, kid) { // 덕후 이름은 서버가 센 권수로, 책을 나누는 것은 「모두 보기」를 눌렀을 때만
   st.fdt ||= {}; const box = root.querySelector(".fd-pane"), tag = root.querySelector(".fd-tag"); if (!tag) return;
@@ -8615,7 +8615,7 @@ async function openMom(uid, go = null) {
     if (momNow?.uid !== uid) return;
     if (go?.tab) st.tab = go.tab;
     if (go?.kid) st.kid = go.kid;
-    if (go?.fd) { st.fdv = go.kid; st.fdo = go.fd; } // v655: 선배 책장은 그 분야를 펼친 채로
+    if (go?.fd) { st.fdv = go.kid; st.fdp = go.fd; } // v657: 선배 책장은 그 분야를 맨 위에, 다른 분야처럼 표지로 (목록은 「모두 보기」를 누를 때만)
     momNow = st; paintBlog($("momBlog"), st);
   } catch { if (momNow?.uid === uid) $("momBlog").innerHTML = `<p class="muted bl-msg">불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>`; }
 }
