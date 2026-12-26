@@ -13407,8 +13407,13 @@ function blView(v) {
   if (v === "lib") blGo(); else $("listsPage").scrollTop = 0;
   if (v === "hub" && !blBigDone) {
     blBigDone = true;
-    sync.libList({ lang: "ko", best: true, sort: "pop" }, 0, 6).then((r) => { if (!r) { blBigDone = false; return; } $("blBigCvs").innerHTML = r.rows.filter((x) => x.cover).slice(0, 5).map((x) => `<img src="${esc(x.cover)}" alt="" loading="lazy">`).join(""); });
-    Promise.all([sync.libCounts("ko", false), sync.libCounts("en", false)]).then(([a, b]) => { if (a && b) $("blBigN").textContent = `${blNum((a.books || a.total) + (b.books || b.total))}권`; });
+    /* v652: 지난번에 본 표지·권수를 먼저 보여 주고, 뒤에서 새로 물어 바뀐 것만 바꿔요. 표지는 우리 보관함 것만 */
+    const draw = (c) => { if (c.length && $("blBigCvs").dataset.c !== c.join()) { $("blBigCvs").dataset.c = c.join(); $("blBigCvs").innerHTML = c.map((u) => `<img src="${esc(u)}" alt="">`).join(""); } };
+    let old = {}; try { old = JSON.parse(localStorage.getItem("kb_blhub") || "{}") || {}; } catch { /* 없으면 새로 */ }
+    const keep = (o) => { Object.assign(old, o); try { localStorage.setItem("kb_blhub", JSON.stringify(old)); } catch { /* 못 적어도 그대로 */ } };
+    if (Array.isArray(old.c)) draw(old.c.filter((u) => String(u).includes("/public/covers/"))); if (old.n > 0) $("blBigN").textContent = `${blNum(old.n)}권`;
+    sync.libList({ lang: "ko", best: true, sort: "pop" }, 0, 10).then((r) => { if (!r) { blBigDone = false; return; } const c = r.rows.map((x) => x.cover || "").filter((u) => u.includes("/public/covers/")).slice(0, 5); if (c.length) { draw(c); keep({ c }); } });
+    Promise.all([sync.libCounts("ko", false), sync.libCounts("en", false)]).then(([a, b]) => { if (a && b) { const n = (a.books || a.total) + (b.books || b.total); $("blBigN").textContent = `${blNum(n)}권`; keep({ n }); } });
   }
 }
 /* 바나나 영상: 영어 영상(듣기 단계 V1~V6) · 한국어 다큐 · 유튜브 채널. 지금은 관리자만 (서버 함수도 관리자만 줌) */
