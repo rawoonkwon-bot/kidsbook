@@ -2032,6 +2032,13 @@ export const nbGrades = (uids) => rpc("nb_grades", { p_uids: uids }).then((d) =>
 export async function bookCats(isbns) { // v644: 우리 DB가 아는 분야 (통계의 미분류 줄이기 — 기록은 안 바꿔요)
   const out = new Map(); for (let i = 0; i < isbns.length; i += 500) for (const x of (await rpc("book_cats", { p_isbns: isbns.slice(i, i + 500) })) || []) out.set(x.isbn, x.category); return out;
 }
+export async function shelfFields(titles) { // v655: 제목 → [분야, 표지] (분야별 책장). 모르는 책은 빠져요
+  const out = new Map(); titles = [...new Set(titles)]; const parts = []; for (let i = 0; i < titles.length; i += 800) parts.push(titles.slice(i, i + 800));
+  let at = 0; await Promise.all(Array.from({ length: 2 }, async () => { while (at < parts.length) for (const x of (await rpc("shelf_fields", { p_titles: parts[at++] })) || []) out.set(x.t, [x.f, x.c || ""]); }));
+  return out;
+}
+export const fieldMates = (f, gi) => rpc("field_mates", { p_field: f, p_gi: gi }); // v655: 같은 분야를 좋아하는 같은 학년~위 학년 (공개한 집만)
+export const kidFields = (uid, kid) => rpc("kid_fields", { p_uid: uid, p_kid: kid }); // v655: 공개한 집 아이가 1년 동안 읽은 한글책의 분야별 권수만 (책 이름은 안 와요)
 export async function statKinds(titles) { // v645: 제목으로 책 종류(영어책)·분야(한글책) — 옛 기록 제목 끝의 군더더기 글자는 서버가 떼고 찾아요
   const out = new Map(), parts = []; titles = [...new Set(titles)]; for (let i = 0; i < titles.length; i += 500) parts.push(titles.slice(i, i + 500));
   let at = 0; await Promise.all(Array.from({ length: 2 }, async () => { while (at < parts.length) for (const x of (await rpc("stat_kinds", { p_titles: parts[at++] })) || []) if (x.v) out.set(x.t, x.v); }));
