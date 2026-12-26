@@ -257,7 +257,7 @@ const BOOK_CATS = ["문학", "자연과학", "사회과학", "역사", "예술",
 const SHELVES = { ko: "한글책", en: "영어책", focus: "집중듣기" };
 // v288: 잠수네에서 옮긴 기록(ISBN·표지 없음)은 언제 읽은 책인지 표지로 헷갈리지 않게 책장 그림에서 빼고 목록으로만 보여 줘요
 const isImp = (r) => !r.isbn && !r.cover;
-var SCRAP = "_scrap", scr = { list: null, set: new Set(), at: 0 }; // v310: 내 스크랩 (맨 위에 두어 첫 화면에서도 쓸 수 있게)
+var scGo = false, SCRAP = "_scrap", scr = { list: null, set: new Set(), at: 0 }; // v310: 내 스크랩 (맨 위에 두어 첫 화면에서도 쓸 수 있게)
 function scrKey(k, id) { return `${k}:${id}`; }
 const IMP = ":imp";
 const shelfName = (k) => SHELVES[k];
@@ -4438,6 +4438,7 @@ $("catFilter").addEventListener("change", () => { catFilter = $("catFilter").val
 // v644: 분야 — 한글책은 분야(문학·과학…), 영어책·집중듣기는 책 종류(그림책·리더스·챕터북…). 비어 있으면 우리 DB가 아는 값으로 채워서 셈 (기록은 그대로)
 const catDb = new Map(), kindDb = new Map(), catAsked = new Set();
 const stT = (r) => String(r.title || "").slice(0, 300);
+const EN_KINDS = new Set(["그림책", "리더스", "챕터북", "지식책", "소설", "만화·사전", "학습서"]); // v647: 한글·영어가 섞인 제목 때문에 다른 쪽 분류가 끼지 않게
 async function loadCats(pool) {
   if (!AUTH.user || AUTH.offline) return;
   const is = [], ts = [], ko = catFilter === "ko";
@@ -4458,7 +4459,8 @@ function paintStCats(again) {
   const pool = records.filter((r) => shelfOf(r) === catFilter), ko = catFilter === "ko", by = {}; let unk = 0;
   $("catH").textContent = ko ? "분야" : "책 종류";
   for (const r of pool) {
-    let k = ko ? (r.category && r.category !== "미분류" ? r.category : catDb.get(r.isbn) || kindDb.get(stT(r))) : kindDb.get(stT(r));
+    let kd = kindDb.get(stT(r)); if (kd && EN_KINDS.has(kd) === ko) kd = "";
+    const k = ko ? (r.category && r.category !== "미분류" ? r.category : catDb.get(r.isbn) || kd) : kd;
     if (!k) { unk++; continue; } by[k] = (by[k] || 0) + 1;
   }
   const rows = Object.entries(by).sort((a, b) => b[1] - a[1]), max = Math.max(1, ...rows.map((x) => x[1]));
@@ -8118,6 +8120,7 @@ async function toggleSub(uid, nick, face) {
   return first;
 }
 function paintBlog(root, st) {
+  if (scGo && st?.me) { st.cat = SCRAP; scGo = false; }
   if (!st) { root.innerHTML = `<p class="muted bl-msg">불러오는 중…</p>`; return; }
   const tops = blogTops(st), tags = blogTags(st);
   const n = (t) => tops.filter((x) => tType(x.topic) === t).length;
@@ -8136,7 +8139,7 @@ function paintBlog(root, st) {
   root.innerHTML = `${st.full && !st.me ? `<button type="button" class="link-btn bl-back" data-act="unfull">‹ ${esc(st.nick)}님의 집으로</button>` : ""}<div class="bl-wrap"><aside class="bl-side">
     <div class="bl-head">${avatar(st.nick, st.face, "av big")}<div class="grow"><h2>${esc(st.nick)}님의 블로그</h2><p>${blogCountText(st)}</p></div>
       ${st.me ? "" : `<button type="button" class="follow-btn${nb ? " on" : ""}" data-act="follow">${nb ? (followers.has(st.uid) ? "♥ 서로 이웃" : "이웃 ✓") : followers.has(st.uid) ? "＋ 서로 이웃 추가" : "＋ 이웃 추가"}</button>`}</div>
-    ${st.me ? `<div class="bl-pills"><button type="button" class="bl-pill w" data-act="write">${ico("pencil")}글쓰기</button><button type="button" class="bl-pill g" data-act="short">${ico("camera")}바나나그램</button></div>` : ""}
+    ${st.me ? `<div class="bl-pills"><button type="button" class="bl-pill w" data-act="write">${ico("pencil")}글쓰기</button><button type="button" class="bl-pill g" data-act="short">${ico("camera")}바나나그램</button><button type="button" class="bl-pill s${st.cat === SCRAP ? " on" : ""}" data-act="scrapgo">${BOOKMARK_()}스크랩</button></div>` : ""}
     <section class="gb-sec gb-m">${gbPreview(st)}</section>
     <div class="bg-m">${bgSecHtml(st)}</div>
     ${shelfSec("ks-side", KID_ROW)}
@@ -8159,6 +8162,7 @@ function paintBlog(root, st) {
           <small>${!st.cat && catOf(st, b) !== NOCAT ? `${esc(st.cats.find((c) => c.id === b.cat).name)} · ` : ""}${ago(b.created_at)}${b.tags?.length ? ` · #${esc(b.tags[0])}` : ""} · ${seeMeta(b)}${blCnt(b)}</small></span></button></li>`).join("")}</ul>`}
     </section></div></div>`;
   if (st.me && st.cat === SCRAP) { const secs = root.querySelectorAll(".bl-main > section"); if (secs.length) secs[secs.length - 1].outerHTML = scrapPaneHtml(); }
+  root.classList.toggle("sc-on", !!st.me && st.cat === SCRAP); // v647: 휴대폰은 스크랩을 볼 때 방명록·바나나그램 줄을 접어 바로 보이게
   fillTopicImgs(root); fillSnImgs(root);
   if (!st.gb) loadGuest(st).then(() => { for (const s of root.querySelectorAll(".gb-sec")) s.innerHTML = gbPreview(st, s.classList.contains("gb-pc") ? 3 : undefined); });
 }
@@ -8483,11 +8487,14 @@ async function blogAct(e, st, root) {
   if (a === "write") openBlogEdit(null);
   else if (a === "short") openShortEdit();
   else if (a === "post") openBlogPost(b.dataset.id, st);
-  else if (a === "scall") { scF = scT = ""; paintBlog(root, st); }
-  else if (a === "scf") { scF = scF === b.dataset.f ? "" : b.dataset.f || ""; paintBlog(root, st); }
-  else if (a === "sct") { scT = scT === b.dataset.t && b.closest(".sc-chips") ? "" : b.dataset.t; paintBlog(root, st); }
+  else if (a === "scrapgo") { if (st.cat === SCRAP) st.cat = ""; else { scF = scT = scQ = ""; st.cat = SCRAP; } paintBlog(root, st); }
+  else if (a === "schome") { scF = scT = scQ = ""; paintBlog(root, st); }
+  else if (a === "scedit") openScEdit();
+  else if (a === "scall") { scF = "*"; scT = ""; paintBlog(root, st); }
+  else if (a === "scf") { scF = b.dataset.f || ""; scT = scQ = ""; paintBlog(root, st); }
+  else if (a === "sct") { scT = scT === b.dataset.t && b.closest(".sc-chips") ? "" : b.dataset.t; if (!scF) scF = "*"; paintBlog(root, st); }
   else if (a === "sctmore") { scMoreT = true; paintBlog(root, st); }
-  else if (a === "scfnew") { const f = await scNewFolder(); if (f) { scF = f.id; paintBlog(root, st); } }
+  else if (a === "scfnew") { const f = await scNewFolder(); if (f) paintBlog(root, st); }
   else if (a === "scfmv") openScSheet(b.dataset.k, b.dataset.id, true);
   else if (a === "scrapopen") { if (b.dataset.k === "post") openPost(b.dataset.id); else openBlogPost(b.dataset.id); }
   else if (a === "view") { st.view = b.dataset.v; paintBlog(root, st); }
@@ -10706,8 +10713,24 @@ async function scrapClick(btn, who) {
   if (!sync.myNick()) { toast("스크랩하려면 엄마 별명을 먼저 정해 주세요"); openNick(false); return; }
   const on = !btn.classList.contains("on"), k = scrKey(kind, id);
   btn.classList.toggle("on", on); btn.setAttribute("aria-label", on ? "스크랩 빼기" : "스크랩");
-  try { await sync.setScrap(kind, id, on); if (on) scr.set.add(k); else scr.set.delete(k); scr.at = 0; if (on) openScSheet(kind, id); else toast("스크랩에서 뺐어요"); }
+  try { await sync.setScrap(kind, id, on); if (on) scr.set.add(k); else scr.set.delete(k); scr.at = 0; if (on) scBar(kind, id); else { scBarOff(); toast("스크랩에서 뺐어요"); } }
   catch { btn.classList.toggle("on", !on); toast("인터넷 연결을 확인해 주세요"); }
+}
+// v647: 책갈피를 누르면 큰 창 대신 아래 띠 — 「스크랩했어요 ›」(내 스크랩으로) · 「폴더에 추가」
+let scBarT = 0;
+function scBarOff() { clearTimeout(scBarT); $("scBar")?.remove(); }
+function scBar(kind, id) {
+  scBarOff();
+  const d = document.createElement("div"); d.id = "scBar"; d.className = "sc-bar"; d.setAttribute("role", "status");
+  d.innerHTML = `<button type="button" class="sc-bar-go" data-b="go">${BOOKMARK_()}스크랩했어요 ›</button><button type="button" class="sc-bar-add" data-b="add">폴더에 추가</button>`;
+  d.addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (!b) return; scBarOff(); if (b.dataset.b === "add") openScSheet(kind, id); else goScraps(); });
+  ([...document.querySelectorAll("dialog[open]")].pop() || document.body).append(d);
+  scBarT = setTimeout(scBarOff, 6000);
+}
+async function goScraps() {
+  for (const d of [...document.querySelectorAll("dialog[open]")].reverse()) d.close();
+  scF = scT = scQ = ""; scGo = true;
+  await loadScraps(true); go("blog");
 }
 // v488: 스크랩 담기 창 (인스타 컬렉션처럼) — 전체에는 늘 담기고, 폴더는 골라서 · ＋ 새 폴더
 let scSheetIt = null, scF = "";
@@ -10721,13 +10744,52 @@ function paintScSheet() {
   const it = scSheetIt; if (!it) return;
   const row = scRow(it), inF = new Set(row?.folders || it.folders || []), tags = row?.tags || it.tags || [];
   it.folders = [...inF]; it.tags = [...tags];
-  const mine = scTagN().map((x) => x[0]), sug = (mine.length ? mine : SC_TAG0).filter((t) => !tags.includes(t)).slice(0, 12), fn = scFolders().filter((f) => inF.has(f.id)).map((f) => f.name).join(", ");
-  $("scSheetIn").innerHTML = `<div class="sc-sh-head"><b tabindex="-1" autofocus>🔖 ${it.edit ? "스크랩 정리" : "스크랩했어요"}</b>${it.edit ? `<button type="button" class="link-btn sc-out" data-sc="out">스크랩에서 빼기</button>` : ""}</div>
-    <div><p class="sc-lab">태그 붙이기</p><div class="sc-tin">${tags.map((t) => `<button type="button" class="sc-tg" data-sc="tdel" data-t="${esc(t)}" aria-label="${esc(t)} 태그 빼기">#${esc(t)} <i aria-hidden="true">✕</i></button>`).join("")}<input id="scTagIn" type="text" maxlength="40" enterkeyhint="done" autocomplete="off" autocapitalize="off" placeholder="${tags.length ? "더 쓰기" : "태그 쓰고 엔터"}" aria-label="태그 쓰기"></div></div>
-    ${sug.length ? `<div><p class="sc-lab">${mine.length ? "내가 쓴 태그 (눌러서 붙이기)" : "이런 태그는 어때요?"}</p><div class="sc-sug">${sug.map((t) => `<button type="button" data-sc="tadd" data-t="${esc(t)}">#${esc(t)}</button>`).join("")}</div></div>` : ""}
-    <button type="button" class="sc-fo" data-sc="fo" aria-expanded="${!!it.fo}"><span>📁 폴더에도 담기</span><small>${esc(fn || "고르기")} ${it.fo ? "▴" : "▾"}</small></button>
-    ${it.fo ? `<ul class="sc-fl">${scFolders().map((f) => `<li><button type="button" data-sc="tog" data-f="${esc(f.id)}"><span>${esc(f.name)}</span><small>${(scr.list || []).filter((x) => x.folders?.includes(f.id)).length}</small><i class="sc-ck${inF.has(f.id) ? " on" : ""}" aria-hidden="true">${inF.has(f.id) ? "✓" : ""}</i></button></li>`).join("")}<li><button type="button" data-sc="new"><span>＋ 새 폴더</span></button></li></ul>` : ""}
-    <button type="button" class="btn dark sc-done" data-sc="done">완료</button><small class="muted sc-tip">태그와 폴더는 나만 보여요</small>`;
+  const mine = scTagN().map((x) => x[0]), sug = (mine.length ? mine : SC_TAG0).filter((t) => !tags.includes(t)).slice(0, 12);
+  const cnt = (id) => (scr.list || []).filter((x) => x.folders?.includes(id)).length;
+  $("scSheetIn").innerHTML = `<div class="sc-sh-head"><b tabindex="-1" autofocus>폴더에 추가</b><span>${it.edit ? `<button type="button" class="link-btn sc-out" data-sc="out">스크랩에서 빼기</button>` : ""}${scFolders().length ? `<button type="button" class="link-btn" data-sc="edit">편집</button>` : ""}</span></div>
+    <ul class="sc-fl"><li><button type="button" data-sc="new"><span class="sc-plus" aria-hidden="true">+</span><b>새 폴더</b></button></li>${scFolders().map((f) => `<li><button type="button" data-sc="tog" data-f="${esc(f.id)}" aria-pressed="${inF.has(f.id)}">${scCover(f.id)}<span class="sc-fn"><b>${esc(f.name)}</b><small>${cnt(f.id)}개</small></span><i class="sc-ck${inF.has(f.id) ? " on" : ""}" aria-hidden="true">${inF.has(f.id) ? "✓" : ""}</i></button></li>`).join("")}</ul>
+    <button type="button" class="sc-fo" data-sc="fo" aria-expanded="${!!it.fo}"><span>태그 붙이기</span><small>${tags.length ? esc(tags.map((t) => "#" + t).join(" ")) : "안 붙여도 돼요"} ${it.fo ? "▴" : "▾"}</small></button>
+    ${it.fo ? `<div class="sc-tin">${tags.map((t) => `<button type="button" class="sc-tg" data-sc="tdel" data-t="${esc(t)}" aria-label="${esc(t)} 태그 빼기">#${esc(t)} <i aria-hidden="true">✕</i></button>`).join("")}<input id="scTagIn" type="text" maxlength="40" enterkeyhint="done" autocomplete="off" autocapitalize="off" placeholder="${tags.length ? "더 쓰기" : "태그 쓰고 엔터"}" aria-label="태그 쓰기"></div>
+    ${sug.length ? `<div class="sc-sug">${sug.map((t) => `<button type="button" data-sc="tadd" data-t="${esc(t)}">#${esc(t)}</button>`).join("")}</div>` : ""}` : ""}
+    <button type="button" class="btn sc-done" data-sc="done">완료</button><small class="muted sc-tip">폴더와 태그는 나만 보여요</small>`;
+  fillSnImgs($("scSheetIn"));
+}
+// 폴더 그림: 안에 든 글 사진 네 칸 (사진이 없으면 옅은 색)
+function scCover(id) {
+  const ph = (scr.list || []).filter((x) => x.ok && x.photo && (id === "*" || x.folders?.includes(id))).slice(0, 4);
+  return `<span class="sc-cv" aria-hidden="true">${[0, 1, 2, 3].map((i) => `<i>${ph[i] ? `<img data-sp="${esc(ph[i].photo)}" alt="">` : ""}</i>`).join("")}</span>`;
+}
+// 폴더 편집: 이름 바꾸기 · 지우기 (안에 있던 글은 스크랩에 그대로)
+let scEd = null;
+function paintScEdit() {
+  $("scSheetIn").innerHTML = `<div class="sc-sh-head"><b tabindex="-1" autofocus>폴더 편집</b><button type="button" class="link-btn" data-sc="edone">완료</button></div>
+    ${scFolders().length ? `<ul class="sc-fl sc-el">${scFolders().map((f) => `<li>${scCover(f.id)}<input type="text" class="sub-input" maxlength="20" value="${esc(f.name)}" data-f="${esc(f.id)}" aria-label="폴더 이름" autocomplete="off"><button type="button" class="link-btn sc-out" data-sc="fdel" data-f="${esc(f.id)}">삭제</button></li>`).join("")}</ul>` : `<p class="muted bl-msg">아직 폴더가 없어요.</p>`}
+    <p class="sc-note">폴더를 지워도 안에 있던 글은 스크랩에 그대로 남아요.</p>`;
+  fillSnImgs($("scSheetIn"));
+}
+function openScEdit() { scEd = { from: scSheetIt }; scSheetIt = null; paintScEdit(); if (!$("scSheet").open) $("scSheet").showModal(); }
+async function scNames() { /* 고친 이름 저장 — 빈칸이면 예전 이름 그대로 */
+  const nm = new Map([...$("scSheetIn").querySelectorAll("input[data-f]")].map((e) => [e.dataset.f, e.value.trim().slice(0, 20)]));
+  const list = scFolders().map((f) => ({ ...f, name: nm.get(f.id) || f.name }));
+  if (new Set(list.map((f) => f.name)).size !== list.length) { toast("같은 이름 폴더가 있어요"); return false; }
+  if (list.every((f, i) => f.name === scFolders()[i].name)) return true;
+  try { await sync.setScrapFolders(list); scr.folders = list; return true; } catch { toast("인터넷 연결을 확인해 주세요"); return false; }
+}
+async function scEdClick(b) {
+  if (b.dataset.sc === "edone") {
+    if (!await scNames()) return;
+    const back = scEd?.from; scEd = null;
+    if (back) { scSheetIt = back; paintScSheet(); } else $("scSheet").close();
+  } else if (b.dataset.sc === "fdel") {
+    const f = scFolders().find((x) => x.id === b.dataset.f); if (!f) return;
+    if (!confirm(`「${f.name}」 폴더를 지울까요?\n\n안에 있던 글은 스크랩에 그대로 남아요.`)) return;
+    if (!await scNames()) return;
+    const list = scFolders().filter((x) => x.id !== f.id);
+    try { await sync.setScrapFolders(list); scr.folders = list; } catch { toast("인터넷 연결을 확인해 주세요"); return; }
+    for (const x of (scr.list || []).filter((y) => y.folders?.includes(f.id))) { x.folders = x.folders.filter((y) => y !== f.id); sync.setScrapIn(x.kind, x.target, x.folders).catch(() => {}); }
+    if (scF === f.id) scF = "";
+    paintScEdit();
+  }
 }
 const scTagClean = (s) => String(s || "").split(/[\s,#]+/).map((t) => t.trim().slice(0, 15)).filter(Boolean);
 async function scTagSave(arr) {
@@ -10750,7 +10812,7 @@ $("scSheet").addEventListener("keydown", async (e) => {
 });
 async function openScSheet(kind, id, edit = false) {
   scSheetIt = { kind, id, folders: [], tags: [], edit };
-  await loadScraps(true); paintScSheet();
+  scEd = null; await loadScraps(true); paintScSheet();
   if (!$("scSheet").open) $("scSheet").showModal();
 }
 async function scNewFolder() {
@@ -10761,11 +10823,14 @@ async function scNewFolder() {
 }
 $("scSheet").addEventListener("click", async (e) => {
   if (e.target === $("scSheet")) { $("scSheet").close(); return; }
-  const b = e.target.closest("[data-sc]"); if (!b || !scSheetIt) return;
+  const b = e.target.closest("[data-sc]"); if (!b) return;
+  if (scEd) { await scEdClick(b); return; }
+  if (!scSheetIt) return;
   const it = scSheetIt, a = b.dataset.sc;
   if (a === "done") { if (await scTagEnter()) $("scSheet").close(); return; }
   if (a === "out") { try { await sync.setScrap(it.kind, it.id, false); scr.set.delete(scrKey(it.kind, it.id)); await loadScraps(true); $("scSheet").close(); toast("스크랩에서 뺐어요"); } catch { toast("인터넷 연결을 확인해 주세요"); } return; }
   if (!await scTagEnter()) return;
+  if (a === "edit") { openScEdit(); return; }
   if (a === "fo") { it.fo = !it.fo; paintScSheet(); return; }
   if (a === "tadd" || a === "tdel") { const t = b.dataset.t; await scTagSave(a === "tadd" ? [...it.tags, t] : it.tags.filter((x) => x !== t)); paintScSheet(); return; }
   let fs = new Set(it.folders);
@@ -10776,28 +10841,34 @@ $("scSheet").addEventListener("click", async (e) => {
   catch { toast("인터넷 연결을 확인해 주세요"); }
   paintScSheet();
 });
-$("scSheet").addEventListener("close", () => { scSheetIt = null; if (myBlog && $("myBlog").isConnected && myBlog.cat === SCRAP) { if (!scr.list?.length) myBlog.cat = ""; paintBlog($("myBlog"), myBlog); } });
+$("scSheet").addEventListener("close", () => { if (scEd) scNames().then((ok) => { if (ok && myBlog?.cat === SCRAP) paintBlog($("myBlog"), myBlog); }); scSheetIt = scEd = null; if (myBlog && $("myBlog").isConnected && myBlog.cat === SCRAP) paintBlog($("myBlog"), myBlog); });
 function scListHtml() {
   const q = scQ.toLowerCase().split(/[\s#]+/).filter(Boolean);
-  const list = (scr.list || []).filter((x) => (!scF || x.folders?.includes(scF)) && (!scT || (scT === " " ? !x.tags?.length : x.tags?.includes(scT))) && q.every((w) => `${x.ok ? `${x.title || ""} ${x.nick || ""}` : ""} ${(x.tags || []).join(" ")}`.toLowerCase().includes(w)));
-  if (!list.length) return `<p class="muted bl-msg">${(scr.list || []).length ? "맞는 스크랩이 없어요." : "다른 집 블로그 글이나 게시판 글에서 책갈피를 누르면 여기에 모여요."}</p>`;
+  if (!scF && !scT && !q.length) return scHomeHtml();
+  const list = (scr.list || []).filter((x) => (!scF || scF === "*" || x.folders?.includes(scF)) && (!scT || (scT === " " ? !x.tags?.length : x.tags?.includes(scT))) && q.every((w) => `${x.ok ? `${x.title || ""} ${x.nick || ""}` : ""} ${(x.tags || []).join(" ")}`.toLowerCase().includes(w)));
+  if (!list.length) return `<p class="muted bl-msg">${(scr.list || []).length ? (scF && scF !== "*" && !scT && !q.length ? "아직 비어 있는 폴더예요. 스크랩한 글의 ⋯ 를 눌러 담아 보세요." : "맞는 스크랩이 없어요.") : "다른 집 블로그 글이나 게시판 글에서 책갈피를 누르면 여기에 모여요."}</p>`;
   return `<ul class="sc-list">${list.map((x) => { const k = `data-k="${esc(x.kind)}" data-id="${esc(x.target)}"`; return `<li class="sc-row${x.ok ? "" : " gone"}"><button type="button" class="sc-open" data-act="scrapopen" ${k}${x.ok ? "" : " disabled"}>
-      ${x.ok && x.photo ? `<img class="sc-th" data-sp="${esc(x.photo)}" alt="">` : `<span class="sc-th">🔖</span>`}
+      ${x.ok && x.photo ? `<img class="sc-th" data-sp="${esc(x.photo)}" alt="">` : `<span class="sc-th">${BOOKMARK_()}</span>`}
       <span><b>${x.ok ? esc(x.title || "") : "볼 수 없는 글"}</b><small>${x.kind === "post" ? "게시판" : "블로그"}${x.ok && x.nick ? ` · ${esc(x.nick)}` : ""}${x.ok ? "" : " · 지워졌거나 나만 보기로 바뀌었어요"}</small></span></button>
       <button type="button" class="sc-x" data-act="scfmv" ${k} aria-label="태그 · 폴더 고치기">⋯</button>
       <span class="sc-tags">${(x.tags || []).map((t) => `<button type="button" data-act="sct" data-t="${esc(t)}">#${esc(t)}</button>`).join("") || `<button type="button" class="add" data-act="scfmv" ${k}>＋ 태그</button>`}</span></li>`; }).join("")}</ul>`;
 }
+function scHomeHtml() {
+  const all = scr.list || [], card = (id, name, n) => `<button type="button" class="sc-card" data-act="scf" data-f="${esc(id)}">${scCover(id)}<span><b>${esc(name)}</b><small>${n}</small></span></button>`;
+  return `${all.length ? "" : `<p class="muted bl-msg">다른 집 블로그 글이나 게시판 글에서 책갈피를 누르면 여기에 모여요.</p>`}<div class="sc-grid">${card("*", "전체 스크랩", all.length)}${scFolders().map((f) => card(f.id, f.name, all.filter((x) => x.folders?.includes(f.id)).length)).join("")}</div><button type="button" class="sc-newf" data-act="scfnew">+ 새 폴더</button>`;
+}
 function scrapPaneHtml() {
   const all = scr.list || [], fl = scFolders(), tg = scTagN();
-  if (scF && !fl.some((f) => f.id === scF)) scF = "";
+  if (scF && scF !== "*" && !fl.some((f) => f.id === scF)) scF = "";
   const no = tg.length ? all.filter((x) => !x.tags?.length).length : 0; /* 「태그 없음」(scT = 빈칸 하나): 태그를 써 본 사람에게만 */
   if (scT && !(scT === " " ? no : tg.some((t) => t[0] === scT))) scT = "";
   const cut = tg.length > 9 && !scMoreT, show = cut ? tg.slice(0, 8) : tg; if (cut && scT.trim() && !show.some((t) => t[0] === scT)) show.push(tg.find((t) => t[0] === scT));
   const chip = (act, k, v, lab, n, on) => `<button type="button" class="${on ? "on" : ""}" data-act="${act}" data-${k}="${esc(v)}" aria-pressed="${on}">${lab} <small>${n}</small></button>`;
-  return `<section><div class="pop-head"><h3 class="sec-title">🔖 스크랩 <small class="muted">${all.length}</small></h3><small class="muted">나만 보여요</small></div>
-    <label class="sc-q"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5l5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input id="scQ" type="search" value="${esc(scQ)}" placeholder="제목 · 글쓴이 · 태그로 찾기" autocomplete="off" autocapitalize="off" aria-label="스크랩 찾기"></label>
-    <div class="sc-chips">${chip("scall", "f", "", "전체", all.length, !scF && !scT)}${show.map(([t, n]) => chip("sct", "t", t, `#${esc(t)}`, n, scT === t)).join("")}${cut ? `<button type="button" class="sc-add" data-act="sctmore">더 보기 ▾</button>` : ""}${no ? chip("sct", "t", " ", "태그 없음", no, scT === " ") : ""}</div>
-    <div class="sc-chips">${fl.map((f) => chip("scf", "f", f.id, `📁 ${esc(f.name)}`, all.filter((x) => x.folders?.includes(f.id)).length, scF === f.id)).join("")}<button type="button" class="sc-add" data-act="scfnew">＋ 새 폴더</button></div>
+  const f = fl.find((x) => x.id === scF), n = f ? all.filter((x) => x.folders?.includes(f.id)).length : all.length;
+  return `<section class="sc-pane">${scF ? `<button type="button" class="link-btn sc-back" data-act="schome">‹ 스크랩</button>` : `<button type="button" class="link-btn sc-back" data-act="scrapgo">‹ 블로그</button>`}
+    <div class="pop-head"><h3 class="sec-title">${scF ? esc(f?.name || "전체 스크랩") : "스크랩"} <small class="muted">${n}</small></h3>${!scF && fl.length ? `<button type="button" class="link-btn" data-act="scedit">폴더 편집</button>` : `<small class="muted">나만 보여요</small>`}</div>
+    ${scF && scF !== "*" ? "" : `<label class="sc-q"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5l5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input id="scQ" type="search" value="${esc(scQ)}" placeholder="제목 · 글쓴이 · 태그로 찾기" autocomplete="off" autocapitalize="off" aria-label="스크랩 찾기"></label>`}
+    ${scF === "*" && tg.length ? `<div class="sc-chips">${chip("scall", "f", "", "전체", all.length, !scT)}${show.map(([t, c]) => chip("sct", "t", t, `#${esc(t)}`, c, scT === t)).join("")}${cut ? `<button type="button" class="sc-add" data-act="sctmore">더 보기 ▾</button>` : ""}${no ? chip("sct", "t", " ", "태그 없음", no, scT === " ") : ""}</div>` : ""}
     <div id="scBox">${scListHtml()}</div></section>`;
 }
 { let t; document.addEventListener("input", (e) => { if (e.target.id !== "scQ") return; clearTimeout(t); t = setTimeout(() => { scQ = e.target.value.trim(); const b = $("scBox"); if (b) { b.innerHTML = scListHtml(); fillSnImgs(b); } }, 200); }); }
