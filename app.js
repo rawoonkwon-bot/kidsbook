@@ -10229,7 +10229,7 @@ function alText(a) {
   if (a.src === "tstart1") return `<span>내일(${esc(a.body || "")}) <b>${esc(a.title || "팀방")}</b> 팀방이 시작돼요. 내일 만나요!</span>`;
   if (a.src === "tstart0") return `<span>오늘 <b>${esc(a.title || "팀방")}</b> 팀방이 시작했어요! 대문글을 열어 보세요</span>`;
   if (a.src === "tsched") return `<span><b>${esc(a.title || "팀방")}</b> 일정이 바뀌었어요 · ${esc(a.body || "")}</span>`;
-  if (a.src === "tabs2") return `<span>⚠️ <b>${esc(a.title || "팀방")}</b> 인증을 2번 빠졌어요 (${esc(a.body || "")}). 한 번 더 빠지면 팀방에서 빠져요 · 못 하는 날은 결석 신청을 미리 해 주세요</span>`; // v559
+  if (a.src === "tabs2") return `<span>⚠️ <b>${esc(a.title || "팀방")}</b> 인증을 2번 빠졌어요 (${esc(a.body || "")}). 한 번 더 빠지면 팀방에서 빠져요${tmPen(TM_BEG[a.ref]) ? " · 탈락하면 한 달 동안 모든 팀방을 신청할 수 없어요" : ""} · 못 하는 날은 결석 신청을 미리 해 주세요</span>`; // v559
   if (a.src === "tabs2h") { const [kn, d] = String(a.body || "").split("|"); return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님${kn ? `(${esc(kn)})` : ""}이 <b>${esc(a.title || "팀방")}</b> 인증을 2번 빠졌어요 (${esc(d || "")})</span>`; } // v559: 팀장에게
   if (a.src === "tnote") return `<span>📌 <b>${esc(a.body || "팀방")}</b> 공지가 올라왔어요 · ${esc(a.title || "")}</span>`; // v455
   if (a.src === "tgate") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 대문글을 열었어요 · ${esc(a.title || "")}</span>`;
@@ -11350,10 +11350,27 @@ async function tmLoad(cn) {
 // v609: 팀방 진행 방식 — weekday 평일만 · daily 매일 · weekly 일주일에 한 번(wday 1=월 … 7=일)
 const tmDow = (n) => TB_DOW[(Number(n) || 1) % 7];
 const tmHow = (days, wday) => (days === "weekly" ? `일주일에 한 번 · ${tmDow(wday)}요일` : days === "daily" ? "매일" : "평일마다");
+// v651: 탈락하면 한 달 동안 모든 팀방 신청 못 함 — 12/27 뒤에 시작하는 팀방부터 (아잠 인증방은 미리 알리지 못해서 뺌)
+const tmPen = (st) => !!st && st >= "2026-12-27";
+const tmBanTxt = (b) => `${esc(b.name || "팀방")}에서 결석 3번으로 탈락해서 지금은 쉬는 기간이에요. <b>${stMd(b.again)}부터 다시 신청할 수 있어요.</b>`;
+function tmAsk(o) { // 신청하기 전에 한 번 더 — o: { nm, sub, days, wday, open }
+  return new Promise((ok) => {
+    let d = $("tmAskDlg"); if (!d) { d = document.createElement("dialog"); d.id = "tmAskDlg"; d.className = "tg-dlg"; document.body.append(d); }
+    const w = o.days === "weekly", L = w ? [["일주일에 한 번 출석글을 써요", "그 주 안에 편한 날 쓰면 돼요. 결석해도 탈락은 없어요."]]
+      : [[`${o.days === "daily" ? "날마다" : "평일마다"} 출석글을 써요`, "대문글이 올라온 날, 그날 밤 12시까지예요. 공휴일은 쉬어요."],
+        ["결석 3번이면 탈락이에요", "들어가 있는 다른 팀방에서도 모두 빠져요."],
+        ["탈락하면 한 달 동안 쉬어요", "그동안 모든 팀방을 신청하거나 새로 열 수 없어요."],
+        ["못 쓰는 날은 예약결석", "미리 걸어 두면 결석으로 세지 않아요. 3번까지 쓸 수 있어요."]];
+    d.classList.toggle("wkly", w);
+    d.innerHTML = `<div class="tg-in"><h3 tabindex="-1" autofocus>이대로 ${o.open ? "팀방을 신청할까요" : "신청할까요"}?</h3><p class="tg-s">${esc(o.nm)}<br>${esc(o.sub)}</p><ol>${L.map(([a, b], n) => `<li${!w && (n === 1 || n === 2) ? ' class="pen"' : ""}><b>${a}</b><p>${b}</p></li>`).join("")}</ol><button type="button" class="tg-go" data-ok="1">네, 신청할게요</button><button type="button" class="link-btn tg-x" data-ok="">다시 생각할게요</button></div>`;
+    let yes = false; d.onclick = (e) => { const b = e.target.closest("[data-ok]"); if (b) yes = !!b.dataset.ok; if (b || e.target === d) d.close(); };
+    d.onclose = () => ok(yes); d.showModal(); d.scrollTop = 0;
+  });
+}
 function tmHowHtml(i) { // 신청하는 분들께: 어떤 팀방인지
   const w = i.days === "weekly", solo = i.gate === "head", L = [];
   if (w) L.push(["대문글", `${solo ? "팀장님이" : "돌아가며"} 매주 ${tmDow(i.wday)}요일에 올려요`], ["출석글", "그 주 안에 편한 날 한 번만 쓰면 돼요"], ["결석", "표시만 하고 탈락은 없어요"]);
-  else L.push(["대문글", `${solo ? "팀장님이" : "팀원이 돌아가며"} ${i.days === "daily" ? "날마다" : "평일마다"} 올려요`], ["출석글", "대문글이 올라온 날, 그날 밤 12시까지 써요"], ["결석", "3번이면 탈락이에요 · 공휴일은 쉬어요"]);
+  else L.push(["대문글", `${solo ? "팀장님이" : "팀원이 돌아가며"} ${i.days === "daily" ? "날마다" : "평일마다"} 올려요`], ["출석글", "대문글이 올라온 날, 그날 밤 12시까지 써요"], ["결석", tmPen(i.start) ? "3번이면 탈락이고, 한 달 동안 모든 팀방을 신청할 수 없어요 · 공휴일은 쉬어요" : "3번이면 탈락이에요 · 공휴일은 쉬어요"]);
   return `<div class="tm-how"><p class="tm-how-t"><span>${w ? "🗓️ 일주일에 한 번 하는 팀방이에요" : i.days === "daily" ? "🗓️ 매일 하는 팀방이에요" : "🗓️ 평일마다 하는 팀방이에요"}</span></p>${i.about ? `<p class="tm-about">${esc(i.about)}</p>` : ""}<dl>${L.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl></div>`;
 }
 function tmPaint() {
@@ -11368,7 +11385,9 @@ function tmPaint() {
   if (i.days && !(i.end && t > i.end)) h += tmHowHtml(i);
   if (i.end && t > i.end) h += `<p class="tm-ended">🏁 끝난 팀방이에요 · <b>「지난 팀방」</b>에 보관돼요 · ${pastCmtTxt(i.end, (i.members || []).some((m) => m.mine && !m.out))}</p>`; // v559
   if (i.cap) h += `<div class="tm-bar"><i style="width:${Math.min(100, (i.n / i.cap) * 100)}%"></i></div>`;
-  if (open && AUTH.user && !PEEK) {
+  const ban = AUTH.user && !PEEK && i.ban && !(i.end && t > i.end) ? `<p class="tm-ended tm-ban">${tmBanTxt(i.ban)}</p>` : ""; // v651: 본인에게만
+  if (open && ban) h += ban;
+  else if (open && AUTH.user && !PEEK) {
     h += `<p class="tm-h">${full ? "자리가 다 찼어요" : "어느 아이로 참가할까요? <small>선착순이에요</small>"}</p><div class="tm-kids">${ks.map((k) => { const m = mine.has(k.id), ok = can(k);
       return `<button type="button" class="tm-kid${m ? " in" : ""}" data-tk="${esc(k.id)}"${!m && (!ok || full) ? " disabled" : ""}><span><b>${esc(k.nick)}</b><small>${esc(gradeOf(k) || "학년 없음")}${!m && !ok ? " · 학년이 안 맞아요" : ""}</small></span><em>${m ? (qOf(k.id)?.st === "ask" ? "· 취소 쪽지 보냄" : i.head ? "· 참가 중 ✕" : "· 참가 중") : full ? "· 마감" : ok ? "+ 참가 신청" : ""}</em></button>`; }).join("") || `<small class="muted">아이를 먼저 등록해 주세요</small>`}</div>`;
   } else if (!open) h += `<p class="tm-h">모집이 끝났어요${mine.size ? " · 참가 중이에요" : ""}</p>`;
@@ -11383,6 +11402,7 @@ function tmPaint() {
     const my = [...new Set(ms.filter((m) => m.mine && !m.out).map((m) => m.kid).filter(Boolean))];
     h = `<details class="tm-fold"${was ? " open" : ""}><summary><span class="tm-st ${t >= i.start ? "go" : "full"}">${t >= i.start ? "진행 중" : "마감"}</span><span><b>${i.n}</b>명</span>${i.start && t < i.start ? `<span class="tm-sd">${tmSd(i.start)}</span>` : `<span>${tmMd(i.start)} ~ ${tmMd(i.end)}</span>`}${my.length ? `<span class="tm-my">${esc(my.join("·"))} 참가 중</span>` : ""}</summary><div class="tm-fold-in">${h}</div></details>`;
   }
+  if (ban && !(open && !fold)) h = ban + h.replace(ban, "");
   box.dataset.k = String(tm.k); box.innerHTML = h;
   // v584: 마감되면 「신청 받는 중」 안내 대신 시작하는 날만, 시작하면 그것도 빼요 (모집 중이면 적어 둔 안내 그대로)
   if (fold) { const ln = $("cnLinkNote"), pre = !!i.start && t < i.start; ln.hidden = !pre; ln.classList.toggle("st", pre); ln.textContent = pre ? tmSd(i.start) : ""; }
@@ -11401,13 +11421,14 @@ $("cnTeam").addEventListener("click", async (e) => {
     await tmLoad(tm.k); tbLoad(tm.k); return;
   }
   if (inn && !confirm(`${k.nick} 참가를 취소할까요? 자리가 다시 나요.`)) return;
+  if (!inn && !(await tmAsk({ nm: sync.cornerInfo(tm.k)?.name || "팀방", sub: `${k.nick} · ${stMd(tm.info.start)} ~ ${stMd(tm.info.end)}`, days: tm.info.days }))) return;
   b.disabled = true;
   try {
     if (inn) { await sync.cornerLeave(tm.k, k.id); toast("참가를 취소했어요"); }
     else { const n = await sync.cornerJoin(tm.k, k.id, k.nick, gradeOf(k)); toast(`🎉 ${n}번째로 들어왔어요!`); }
   } catch (err) {
     const m = String(err?.message || err);
-    toast(m.includes("full") ? "아쉽게도 자리가 다 찼어요" : m.includes("grade") ? "이 팀방 학년이 아니에요" : m.includes("closed") || m.includes("started") ? "모집이 끝났어요" : "처리하지 못했어요. 다시 해 주세요");
+    toast(/\bban\b/.test(m) ? "탈락한 뒤 한 달 동안은 팀방을 신청할 수 없어요" : m.includes("full") ? "아쉽게도 자리가 다 찼어요" : m.includes("grade") ? "이 팀방 학년이 아니에요" : m.includes("closed") || m.includes("started") ? "모집이 끝났어요" : "처리하지 못했어요. 다시 해 주세요");
   }
   await tmLoad(tm.k); tbLoad(tm.k);
 });
@@ -11558,7 +11579,7 @@ function tbPaint() {
       const isLead = !!leadNick && m.nick === leadNick, gone = m.out || miss >= 3;
       return `<div class="ad-row${gone ? " out" : ""}${isLead ? " lead" : ""}"><span class="ad-nk" title="${esc(m.nick || "?")}">${isLead ? "팀장" : esc(m.nick || "?")}</span><span class="ad-dots">${dots}</span><b class="ad-n">${gone ? "탈락" : miss}</b></div>`; }).join("");
     if (wkly) R += `<details class="tb-box" open data-tbfold="att"><summary>출석부 <small>한 칸이 한 주 · 탈락 없음</small></summary><div class="wa" style="--n:${days.length}"><div class="wa-r h"><span></span>${days.map((x) => `<em>${tm.wk.get(x.day).wn}주</em>`).join("")}<b>출석</b></div>${users.map((m) => { let ok = 0; const cs = days.map((x) => { const y = did.has(`${m.u}|${x.day}`), c = y ? "g" : x.day === t && wNow ? "y" : x.day < t ? (live(x.day) ? "r" : "h") : "e"; if (y) ok++; return `<i class="${c}" title="${tm.wk.get(x.day).wn}주 ${{ g: "출석", y: "이번 주, 아직", r: "결석", h: "대문글 없던 주", e: "아직" }[c]}">${{ g: "O", r: "X", h: "·" }[c] || ""}</i>`; }).join(""); const ld = !!leadNick && m.nick === leadNick; return `<div class="wa-r${m.out ? " out" : ""}${ld ? " lead" : ""}"><span title="${esc(m.nick || "?")}">${ld ? "팀장" : esc(m.nick || "?")}</span>${cs}<b>${m.out ? "그만둠" : `${ok}번`}</b></div>`; }).join("")}</div><p class="tb-solo">노란 칸은 이번 주에 아직 안 쓴 분이에요. 그 주가 지나야 X가 돼요.</p></details>`;
-    else R += `<details class="tb-box"${tm.attOpen ? " open" : ""} data-tbfold="att"><summary>출석부 <small>결석 3번이면 탈락</small></summary><div class="ad-list">${rows}</div><p class="ad-key"><i class="ad g"></i>출석 <i class="ad r"></i>결석 <i class="ad y"></i>예약결석 <i class="ad e"></i>아직${restM.size ? ' <i class="ad h"></i>쉬는 날' : ""}</p><button type="button" class="link-btn" data-tbattfull>전체 표 보기 →</button></details>`; }
+    else R += `<details class="tb-box"${tm.attOpen ? " open" : ""} data-tbfold="att"><summary>출석부 <small>결석 3번이면 탈락${tmPen(tm.info?.start) ? " · 한 달 쉬기" : ""}</small></summary><div class="ad-list">${rows}</div><p class="ad-key"><i class="ad g"></i>출석 <i class="ad r"></i>결석 <i class="ad y"></i>예약결석 <i class="ad e"></i>아직${restM.size ? ' <i class="ad h"></i>쉬는 날' : ""}</p><button type="button" class="link-btn" data-tbattfull>전체 표 보기 →</button></details>`; }
   // 예약결석
   if (!wkly && (amIn || B.head)) {
     const fut = days.filter((x) => x.day >= t || B.head), myAbs = (B.abs || []).filter((a) => a.u === me); // v515: 팀장·관리자는 지난 날도
@@ -11648,8 +11669,8 @@ async function tmGuide(k, first = false) {
   const S = [["공지를 먼저 써 주세요", "팀방에서 「공지 쓰기」를 눌러요. 인사말, 읽을 책, 준비할 것을 적으면 좋아요. 공지는 3개까지 맨 위에 고정돼요."],
     ["신청한 분을 확인해요", "누가 신청했는지 알림이 와요. 인원이 차면 저절로 마감돼요."],
     w ? [`${solo ? "" : "돌아가며 "}매주 ${dow}요일에 대문글을 ${solo ? "써요" : "올려요"}`, `「1주 대문글 쓰기」를 눌러요. ${TB_DOW[(i.wday + 5) % 7]}요일부터 미리 쓰거나 예약할 수 있어요. 대문글이 있어야 팀원이 출석글을 쓸 수 있어요.`]
-      : [solo ? "대문글은 전날 밤 10시까지" : "대문글은 돌아가며 써요", `${solo ? "" : "차례인 분에게 알림이 가요. 「순서 바꾸기」로 날짜를 맞바꿀 수 있어요. "}전날 오후 4시부터 밤 10시까지 올리거나 예약해요. 대문글이 없는 날은 모두 결석이 돼요.`],
-    ["출석은 저절로 세요", w ? "팀원이 그 주에 글을 한 번 쓰면 출석이에요. 탈락은 없고, 출석부에서 볼 수 있어요." : "대문글이나 출석글을 쓰면 그날 출석이에요. 결석 3번이면 탈락이고, 출석부에서 볼 수 있어요."],
+      : [solo ? "대문글은 전날 밤 10시까지" : "대문글은 돌아가며 써요", `${solo ? "" : "차례인 분에게 알림이 가요. 「순서 바꾸기」로 날짜를 맞바꿀 수 있어요. "}전날 오후 4시부터 밤 10시까지 올리거나 예약해요. 대문글이 없는 날은 팀원 모두 결석이 되니, ${solo ? "빠지는 날이 없게" : "차례인 분이 올렸는지"} 팀장님이 꼭 챙겨 주세요.`],
+    ["출석은 저절로 세요", w ? "팀원이 그 주에 글을 한 번 쓰면 출석이에요. 탈락은 없고, 출석부에서 볼 수 있어요." : `대문글이나 출석글을 쓰면 그날 출석이에요. 결석 3번이면 탈락이고, ${tmPen(i.start) ? "탈락한 분은 한 달 동안 모든 팀방을 신청할 수 없어요. " : ""}출석부에서 볼 수 있어요.`],
     ["댓글로 응원해 주세요", "팀장님 댓글 한 줄이 팀원들에게 큰 힘이 돼요."]];
   let d = $("tmGuideDlg");
   if (!d) { d = document.createElement("dialog"); d.id = "tmGuideDlg"; d.className = "tg-dlg"; document.body.append(d);
@@ -11683,7 +11704,7 @@ function startTxt(i, eve) { // [제목, [[할 일, 설명]]]
   } else {
     if (eve) L.push(i.head ? ["첫 대문글을 준비해 주세요", "대문글은 전날 밤 10시까지 올리거나 예약해요. 대문글이 없는 날은 출석글을 쓸 수 없어요."] : ["공지를 읽어 주세요", "팀방에 들어가 준비할 것이 있는지 확인해요."]);
     L.push(["대문글을 읽고 출석글을 써요", eve ? "대문글이 올라온 날, 그날 밤 12시까지 쓰면 출석이에요." : ""]);
-    L.push(["못 쓰는 날은 예약결석", "미리 걸어 두면 돼요. 3번까지 쓸 수 있고, 그냥 결석이 3번이면 탈락이에요."]);
+    L.push(["못 쓰는 날은 예약결석", "미리 걸어 두면 결석으로 세지 않아요. 3번까지 쓸 수 있어요."], ["결석 3번이면 탈락이에요", tmPen(i.start) ? "탈락하면 한 달 동안 모든 팀방을 신청할 수 없어요." : ""]);
   }
   return [eve ? "내일 팀방이 시작돼요" : "오늘부터 시작이에요", L];
 }
@@ -11725,7 +11746,7 @@ async function missPop(tries) {
     const two = m.n === 2, yes = m.day === stDay(t, -1), L = [];
     const h = !m.gate ? `${yes ? "어제" : tmMd(m.day)}는 모두 결석이에요` : two ? "결석이 두 번이 됐어요" : yes ? "어제 하루 결석했어요" : "하루 결석했어요";
     const wr = m.next === t ? ["오늘 출석글을 써 주세요", "대문글을 읽고 밤 12시까지 쓰면 출석이에요."] : m.next ? [`다음 출석은 ${stMd(m.next)}이에요`, "대문글을 읽고 그날 밤 12시까지 쓰면 출석이에요."] : null;
-    if (two) L.push(["한 번 더 결석하면 탈락이에요", m.next === t ? "오늘은 밤 12시 전에 꼭 써 주세요." : m.next ? `다음 출석은 ${stMd(m.next)}이에요.` : ""]); else if (wr) L.push(wr);
+    if (two) L.push(["한 번 더 결석하면 탈락이에요", `${tmPen(TM_BEG[m.corner]) ? "탈락하면 한 달 동안 모든 팀방을 신청할 수 없어요. " : ""}${m.next === t ? "오늘은 밤 12시 전에 꼭 써 주세요." : m.next ? `다음 출석은 ${stMd(m.next)}이에요.` : ""}`]); else if (wr) L.push(wr);
     if (m.next) L.push(["못 쓰는 날은 예약결석", "미리 걸어 두면 결석으로 세지 않아요. 3번까지 쓸 수 있어요."]);
     let d = $("tmMissDlg");
     if (!d) { d = document.createElement("dialog"); d.id = "tmMissDlg"; d.className = "tg-dlg"; document.body.append(d);
@@ -11784,7 +11805,8 @@ async function openCa() {
   caPaintGr();
   caGate = "rot"; $("caGates").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.g === "rot")); caDays = "weekday"; caWd = 1; caDaysUi();
   caModeUi();
-  $("caMine").innerHTML = "";
+  $("caMine").innerHTML = ""; $("caBan")?.remove();
+  sync.myTeamBan().then((b) => { if (!b?.again || $("caBan")) return; $("caMine").insertAdjacentHTML("beforebegin", `<p class="tm-ended tm-ban" id="caBan">${tmBanTxt(b)}</p>`); }).catch(() => {});
   $("caDialog").showModal(); $("caDialog").scrollTop = 0; $("caX").focus({ preventScroll: true }); // v524: 열 때 맨 위부터 (입력칸으로 저절로 내려가지 않게)
   try {
     const mine = await sync.myCornerApps();
@@ -11825,12 +11847,13 @@ $("caSend").addEventListener("click", async () => {
   if (caMode === "checkin" && caDays === "weekly" && !caSlots().length) { toast("이 기간에는 고른 요일이 없어요. 날짜나 요일을 바꿔 주세요", 3000); return; }
   if (!caOn.size) { toast("참가할 학년을 하나 이상 눌러 주세요"); return; }
   if (caMode !== "link" && (!Number.isInteger(cap) || cap < 10 || cap > 30)) { toast("인원은 10명부터 30명까지 정할 수 있어요"); $("caCap").focus(); return; }
+  if (caMode !== "link" && !(await tmAsk({ nm: caMode === "checkin" ? `[${name}]${caTail() ? ` ${caTail()}` : ""}` : name, sub: `${stMd(st)} ~ ${stMd(en)}`, days: caMode === "checkin" ? caDays : "weekday", open: true }))) return;
   $("caSend").disabled = true;
   try {
     await sync.cornerAppAdd({ name: caMode === "checkin" ? `[${name}]${caTail() ? ` ${caTail()}` : ""}` : name, intro: $("caIntro").value.trim(), explain: $("caExplain").value.trim(), start_day: st, end_day: en, cap: caMode === "link" ? null : cap, mode: caMode, target: caTarget(), ...(caMode === "checkin" ? { gate: caGate, days: caDays, wday: caDays === "weekly" ? caWd : null, about: $("caExplain").value.trim() } : {}) });
     ["caName", "caTail", "caIntro", "caExplain", "caEnd"].forEach((id) => { $(id).value = ""; }); caOn.clear();
     $("caDialog").close(); toast("신청했어요! 관리자가 보고 알려 드릴게요");
-  } catch (err) { const m = String(err?.message || ""); if (/ca name/.test(m)) { toast(/dup/.test(m) ? `「${name}」은 1년 안에 쓴 이름이에요. 다른 이름으로 지어 주세요` : "팀방 이름은 띄어쓰기 없이 딱 3글자예요", 3500); $("caName").focus(); } else toast("신청하지 못했어요 (기다리는 신청은 3개까지예요)"); } finally { $("caSend").disabled = false; }
+  } catch (err) { const m = String(err?.message || ""); if (/^ban$/.test(m.trim())) toast("탈락한 뒤 한 달 동안은 팀방을 열 수 없어요", 3500); else if (/ca name/.test(m)) { toast(/dup/.test(m) ? `「${name}」은 1년 안에 쓴 이름이에요. 다른 이름으로 지어 주세요` : "팀방 이름은 띄어쓰기 없이 딱 3글자예요", 3500); $("caName").focus(); } else toast("신청하지 못했어요 (기다리는 신청은 3개까지예요)"); } finally { $("caSend").disabled = false; }
 });
 async function paintAdmCnApps() {
   const box = $("admCnApps"); if (!box) return;
@@ -11846,8 +11869,17 @@ async function paintAdmCnApps() {
   const waits = list.filter((a) => a.status === "wait"), done = list.filter((a) => a.status !== "wait"); // v443: 지난 신청은 접어 둠
   box.innerHTML = !list.length ? `<p class="muted">아직 신청이 없어요</p>`
     : waits.map(card).join("") + (done.length ? `<details class="ca-done"><summary>지난 신청 ${done.length}개 보기</summary>${done.map(card).join("")}</details>` : "");
+  admBans();
+}
+// v651: 탈락해서 한 달 쉬는 분 — 사정이 있으면 관리자가 풀어 줘요
+async function admBans() {
+  let L = []; try { L = await sync.adminTeamBans() || []; } catch { return; }
+  $("admBans")?.remove(); if (!L.length) return;
+  $("admCnApps").insertAdjacentHTML("beforeend", `<div id="admBans" class="ca-mine"><b>탈락해서 쉬는 분 ${L.filter((x) => !x.lifted).length}명</b>${L.map((x) => `<div class="ca-mi"><span>${esc(x.nick || "?")} <small>${esc(x.name || "")} · ${tmMd(x.until)}까지</small></span>${x.lifted ? `<em class="ca-st">풀어 줌</em>` : `<button type="button" class="link-btn" data-lift="${esc(x.id)}" data-nk="${esc(x.nick || "?")}">풀어 주기</button>`}</div>`).join("")}</div>`);
 }
 $("admCnApps").addEventListener("click", async (e) => {
+  const lf = e.target.closest("[data-lift]");
+  if (lf) { if (!confirm(`${lf.dataset.nk}님을 풀어 줄까요?\n\n바로 팀방을 신청할 수 있고, 같이 빠졌던 다른 팀방에도 다시 들어가요. 탈락한 그 팀방에는 다시 들어가지 않아요.`)) return; try { await sync.adminTeamBanLift(lf.dataset.lift); toast("풀어 줬어요"); } catch { toast("처리하지 못했어요"); } admBans(); return; }
   const b = e.target.closest("[data-cad]"); if (!b) return;
   const st = b.dataset.cad, ko = { open: "열까요?", hold: "보류할까요?", no: "거절할까요?" }[st];
   const memo = prompt(`이 코너를 ${ko}\n신청한 회원에게 보일 한 줄 메모 (비워도 돼요)`, ""); if (memo === null) return;

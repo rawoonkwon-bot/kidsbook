@@ -1128,6 +1128,9 @@ export const cornerJoinInfo = (k) => rpc("corner_join_info", { p_corner: k });
 export const teamStatus = () => rpc("team_status", {});
 export const myTeamMiss = () => rpc("my_team_miss", {}); // v610: 내가 결석한 날 (매일 팀방)
 export const myTeams = () => rpc("my_teams", {}); // v523: 우리 집 아이가 참가한 팀방 (끝난 것 포함) // v523: 팀방 모집 중·마감·진행 중 (코너 이름순 정렬용)
+export const myTeamBan = () => rpc("my_team_ban"); // v651: 결석 3번으로 탈락하면 한 달 쉬기
+export const adminTeamBans = () => rpc("admin_team_bans");
+export const adminTeamBanLift = (id) => rpc("admin_team_ban_lift", { p_id: id });
 export const cornerJoin = (k, kid, nick, grade) => rpc("corner_join", { p_corner: k, p_kid_id: kid, p_kid_nick: nick, p_grade: grade });
 export const cornerLeave = (k, kid) => rpc("corner_leave", { p_corner: k, p_kid_id: kid });
 // v423: 팀방 보드 — 대문글 순서 · 예약결석 · 참가자(탈락) / 팀장 순서 바꾸기 / 예약결석 걸기·풀기

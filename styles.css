@@ -6982,3 +6982,6 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 #shelfPage #spQ { min-width: 0; flex: 1 1 130px; } @media (max-width: 899px) { #shelfPage .sp-vt { flex: 1 0 100%; box-sizing: border-box; } #shelfPage .sp-vt button { flex: 1; justify-content: center; } }
 #spList.shelf { gap: 12px; overflow: visible; border-radius: 0; box-shadow: none; } #spList.shelf li { aspect-ratio: 3 / 4; border-radius: 6px; background: #F7E3A0; box-shadow: 0 3px 8px rgba(70, 58, 30, .22); } #spList.shelf div.cover { box-sizing: border-box; background: #F7E3A0; color: #5B4300; overflow-wrap: anywhere; overflow: hidden; }
 .tab[data-tab="shelf"] .shelf li, #spList.shelf li { background: #EFEBE1; } .tab[data-tab="shelf"] .shelf img.cover, #spList.shelf img.cover { display: block; padding: 0; }
+
+/* v651: 탈락하면 한 달 쉬기 — 신청 전 확인 창 · 쉬는 기간 안내 */
+.tg-in li.pen b { color: #A5402D; } .tm-ban { word-break: keep-all; } .tm-ban b { white-space: normal; }
