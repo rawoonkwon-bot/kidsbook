@@ -3541,6 +3541,7 @@ function libNow(l, title) {
   const bs = /^부산/.test(l.name) && LIB_BUSAN[l.name.replace(/^부산광역시립?|\s/g, "")];
   return bs ? `https://library.busan.go.kr/portal/intro/search/indexForAllDetail.do?menu_idx=93&booktype=BOOKANDNONBOOK&mode=tBookList&page_id=result&viewPage=1&libraryCodes=${bs}&title=${encodeURIComponent(t)}` : "";
 }
+const BADA_URL = (t) => `https://books.nl.go.kr/nill/contents/NI2010000000.do?schM=searchResultTotalList&search_type=SIMPLE&search_field1=total&collection=dan&value1=${encodeURIComponent(String(t).replace(/[\[\](){}<>]/g, " ").trim())}`; // v659: 책바다 국가상호대차 — 제목으로 전국 검색
 const nowBtn = (l, b) => { const u = libNow(l, b.w.title); return u ? `<a class="lb-now" href="${esc(u)}" target="_blank" rel="noopener">지금 확인 ›</a>` : ""; };
 let libKid = "", libRegionLibs = null, libEdit = false, libSeq = 0, libDel = null; // libDel: 「책 빼기」에서 고른 책 열쇠들 (null이면 보통 화면)
 function libOpen() { libKid = ""; libDel = null; libEdit = !libCfg().libs.length; $("libDialog").showModal(); $("libDialog").scrollTop = 0; paintLib(); const r = libCfg().region; if (libEdit && r && !libRegionLibs) libLoadRegion(r); } // v523: 시·도만 골라 둔 채 열면 멈추던 것
@@ -3651,10 +3652,14 @@ async function paintLib() {
     return `<details class="lb-lib"${hit.length ? " open" : ""}><summary><b>${esc(l.name)}</b><small>${hit.length ? `${hit.length}권 있음 · ${unk === hit.length ? "빌릴 수 있는지는 지금 몰라요" : `빌릴 수 있는 책 ${ok.length - unk}권`}` : "담은 책이 없어요"}</small></summary>${[...rooms].map(([r, m]) => `${r || rooms.size > 1 ? `<p class="lb-room">📍 ${esc(r || "자료실 이름이 안 적힌 책")} <small>${[...m.values()].flat().length}권</small></p>` : ""}${[...m].map(([k, list]) => `<p class="lb-area">${esc(k)}</p><ul class="lb-list">${list.map((b) => rowC(l, b, ca(b), kd(b), [loan(b) == null ? "대출 여부 모름" : "", altTx(b)].filter(Boolean).join(" · "))).join("")}</ul>`).join("")}`).join("")}${out.length ? `<p class="lb-room lb-outh">대출 중 <small>${out.length}권 · 지금은 못 빌려요</small></p><ul class="lb-list lb-out">${out.map((b) => rowC(l, b, ca(b), kd(b), [first(b).room, altTx(b)].filter(Boolean).join(" · "))).join("")}</ul>` : ""}${hit.length && !libNow(l, "가") && homes.get(l.code) ? `<a class="lb-home" href="${esc(homes.get(l.code))}" target="_blank" rel="noopener">지금 대출 상태는 도서관 누리집에서 확인 ›</a>` : ""}</details>`;
   }).join("");
   const fail = withIsbn.filter((b) => !found.has(b.n) && c.libs.some((l) => has.get(`${l.code}|${b.n}`)?.error)), miss = withIsbn.filter((b) => !found.has(b.n) && !fail.includes(b)); // 답을 못 받은 책을 「없는 책」이라고 하지 않아요
+  // v659: 고른 도서관에 없는 책 — 상호대차로 찾아보게 우리 동네 누리집 검색 · 책바다(전국 상호대차) 검색을 바로 열어요
+  const ill = (b) => { const t = b.w.title || "", l = c.libs.find((x) => libNow(x, t)), u = l ? libNow(l, t) : "";
+    return `<div class="lb-ill">${u ? `<a class="lb-now" href="${esc(u)}" target="_blank" rel="noopener">동네 누리집 ›</a>` : ""}<a class="lb-now" href="${esc(BADA_URL(t))}" target="_blank" rel="noopener">책바다 전국 상호대차 ›</a></div>`; };
+  const rowX = (b) => row(b, "", "").replace(/<li class="lb-li">/, '<li class="lb-li lb-x">').replace(/<\/li>$/, `${ill(b)}</li>`);
   body.innerHTML = secs
     + (fail.length ? `<details class="lb-lib" open><summary><b>지금 답을 못 받은 책</b><small>${fail.length}권 · 잠시 뒤 다시 열어 주세요</small></summary><ul class="lb-list">${fail.map((b) => row(b, "", "")).join("")}</ul></details>` : "")
-    + (miss.length ? `<details class="lb-lib"><summary><b>고른 도서관에 없는 책</b><small>${miss.length}권</small></summary><ul class="lb-list">${miss.map((b) => row(b, "", "")).join("")}</ul></details>` : "")
-    + (noIsbn.length ? `<details class="lb-lib"><summary><b>바코드 번호가 없어 찾을 수 없는 책</b><small>${noIsbn.length}권</small></summary><ul class="lb-list">${noIsbn.map((b) => row(b, "", "")).join("")}</ul></details>` : "")
+    + (miss.length ? `<details class="lb-lib"><summary><b>고른 도서관에 없는 책</b><small>${miss.length}권 · 상호대차로 찾아보세요</small></summary><ul class="lb-list">${miss.map(rowX).join("")}</ul></details>` : "")
+    + (noIsbn.length ? `<details class="lb-lib"><summary><b>바코드 번호가 없어 찾을 수 없는 책</b><small>${noIsbn.length}권 · 제목으로 찾아보세요</small></summary><ul class="lb-list">${noIsbn.map(rowX).join("")}</ul></details>` : "")
     + `<p class="muted lb-foot">도서관 정보나루 자료예요. 빌릴 수 있는지는 하루쯤 늦을 수 있어요. 꼭 필요한 책은 가기 전에 「지금 확인」이나 도서관 누리집에서 한 번 더 봐 주세요</p>`;
 }
 let allJournal = readJSON(JOURNAL_KEY, []);
