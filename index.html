@@ -126,19 +126,19 @@
       <div class="home-kids" id="homeKids">
         <div class="rings">
           <div class="ring-card"><div class="ring" id="ringMonth"></div><small>이번 달</small></div>
-          <div class="ring-card"><div class="ring" id="ringPoint"></div><small>독서 포인트</small></div>
-          <button type="button" class="ring-card" id="ringStampKoBtn" aria-label="한글책 스탬프 보기"><div class="ring ko" id="ringStampKo"></div><small>한글책 스탬프</small></button>
-          <button type="button" class="ring-card" id="ringStampEnBtn" aria-label="영어책 스탬프 보기"><div class="ring en" id="ringStampEn"></div><small>영어책 스탬프</small></button>
+          <div class="ring-card"><div class="ring" id="ringPoint"></div><small>포인트</small></div>
+          <button type="button" class="ring-card" id="ringStampKoBtn" aria-label="한글책 스탬프 보기"><div class="ring ko" id="ringStampKo"></div><small>한글 스탬프</small></button>
+          <button type="button" class="ring-card" id="ringStampEnBtn" aria-label="영어책 스탬프 보기"><div class="ring en" id="ringStampEn"></div><small>영어 스탬프</small></button>
         </div>
       </div>
 
       <h3 class="sec-title" id="readingHead" hidden>📖 요즘 읽는 중</h3>
       <div class="reading" id="reading" hidden></div>
 
-      <div class="strip-duo strip-tri"><button type="button" class="stamp-strip" id="stampStripH" hidden><span class="ss-t">🏅 스탬프판</span><span class="ss-n" data-sh="ko"></span><span class="ss-n" data-sh="en"></span><span class="ss-go" aria-hidden="true">›</span></button><button type="button" class="stamp-strip rp-strip" id="rpStrip" hidden><span class="ss-t">📊 독서 리포트</span><span class="ss-go" aria-hidden="true">›</span></button><button type="button" class="stamp-strip es-strip" id="esStrip" hidden><span class="ss-t">✍️ 바나나문집</span><span class="ss-go" aria-hidden="true">›</span></button></div>
+      <div class="strip-duo strip-tri"><button type="button" class="stamp-strip" id="stampStripH" hidden><span class="ss-t">스탬프판</span><span class="ss-sub" id="ssSub"></span><span class="ss-n" data-sh="ko"></span><span class="ss-n" data-sh="en"></span><span class="ss-go" aria-hidden="true">›</span></button><button type="button" class="stamp-strip rp-strip" id="rpStrip" hidden><span class="ss-t">독서 리포트</span><span class="ss-sub" id="rpSub"></span><span class="ss-go" aria-hidden="true">›</span></button><button type="button" class="stamp-strip es-strip" id="esStrip" hidden><span class="ss-t">바나나문집</span><span class="ss-sub">아이 글 모음</span><span class="ss-go" aria-hidden="true">›</span></button></div>
       <div class="shelf-head">
-        <h3 class="sec-title"><svg class="bk-ic bk-face" viewBox="198 3 94 100" aria-hidden="true"><g fill="none" stroke="#1E2420" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="245" cy="60" r="38" fill="#F4A3A3" stroke="none"/><path d="M230 56 q4-5 8 0 M252 56 q4-5 8 0"/><path d="M232 72 Q245 92 258 72 Z" fill="#1E2420"/><path d="M262 20 l4 10 l10 2 l-8 6 l2 10 l-8-5 l-8 5 l2-10 l-8-6 l10-2 z" stroke-width="2.8"/></g></svg> 내 책장</h3>
-        <span class="shelf-tools"><button type="button" class="bulk-open" id="bulkOpen" aria-label="책장 편집 (골라서 지우기)" title="골라서 지우기">✎ 편집</button><select id="monthFilter" aria-label="월별 보기"></select></span>
+        <h3 class="sec-title"><svg class="bk-ic bk-face" viewBox="198 3 94 100" aria-hidden="true"><g fill="none" stroke="#1E2420" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="245" cy="60" r="38" fill="#F4A3A3" stroke="none"/><path d="M230 56 q4-5 8 0 M252 56 q4-5 8 0"/><path d="M232 72 Q245 92 258 72 Z" fill="#1E2420"/><path d="M262 20 l4 10 l10 2 l-8 6 l2 10 l-8-5 l-8 5 l2-10 l-8-6 l10-2 z" stroke-width="2.8"/></g></svg> 내 책장 <small id="shelfN"></small></h3>
+        <span class="shelf-tools"><button type="button" class="bulk-open" id="bulkOpen" aria-label="책장 편집 (골라서 지우기)" title="골라서 지우기">편집</button><select id="monthFilter" aria-label="월별 보기"></select></span>
       </div>
       <section class="shelf-sec">
         <h4 class="shelf-title ko"><span data-ico="book"></span>한글책 <span id="countKo"></span></h4>
@@ -820,6 +820,7 @@
   <dialog id="shelfPage" class="page">
     <div class="page-in sp-in">
       <div class="page-top"><button type="button" class="x-btn" id="spClose" aria-label="닫기">‹</button><b id="spHead"></b><span></span></div>
+      <div class="sp-tabs" id="spTabs" role="group" aria-label="기록 고르기" hidden></div>
       <div class="sp-bar">
         <div class="sp-vt" id="spView" role="group" aria-label="보기 방식"><button type="button" data-v="g"><span data-ico="layout-grid"></span>표지로 보기</button><button type="button" data-v="l"><span data-ico="list"></span>목록으로 보기</button></div>
         <input type="search" id="spQ" placeholder="제목 찾기" aria-label="이 책장에서 제목 찾기" autocomplete="off" />

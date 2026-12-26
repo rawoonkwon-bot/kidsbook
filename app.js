@@ -413,9 +413,9 @@ const lastDay0 = (r) => { let m; for (const x of r.sessions) if (x.day && (m ===
 const lastDay = (r) => { const w = tickGet("ld", () => new WeakMap()); let v = w.get(r); if (v === undefined) { v = lastDay0(r) ?? null; w.set(r, v); } return v ?? undefined; };
 // 책장 한 칸에 먼저 보여 주는 권수: 두 줄 (휴대폰 한 줄 4권 · 컴퓨터는 표지를 작게 해서 한 줄 8권)
 const WIDE = matchMedia("(min-width: 900px)");
-const shelfShow = () => (WIDE.matches ? 12 : 5); // v295: 홈 책장은 칸마다 한 줄만 (휴대폰 5권 · 컴퓨터 12권)
+const shelfShow = () => (WIDE.matches ? 12 : 4); // v648: 칸마다 한 줄만 (휴대폰 4권 · 컴퓨터 12권)
 let wishOpen = false; // 나중에 볼 책: 「더 보기」로 펼침
-const wlThumbs = (xs) => `<span class="wl-th" aria-hidden="true">${xs.slice(0, 3).map((w) => w.cover ? `<img src="${esc(w.cover)}" alt="" loading="lazy">` : `<i></i>`).join("")}</span>`;
+const wlThumbs = (xs) => `<span class="wl-th" aria-hidden="true">${xs.length ? xs.slice(0, 4).map((w) => w.cover ? `<img src="${esc(w.cover)}" alt="" loading="lazy">` : `<i>${esc(w.title || "")}</i>`).join("") : `<i class="no"></i>`}</span>`; // v648: 담은 책이 없으면 점선 칸
 let wishShow = false;
 const shelfItems = {}; // 「더 보기」로 여는 책장 화면에 넘길 칸별 목록
 // 책장 순서: 마지막으로 읽은 날이 최근인 책부터 (같은 날이면 원래 순서)
@@ -751,11 +751,6 @@ function placeYt(tab) {
 }
 
 // ---------- 홈 ----------
-const ringSvg = (frac) => {
-  const r = 36, c = 2 * Math.PI * r;
-  return `<svg viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="${r}" fill="none" stroke="#E7E8EE" stroke-width="7"/>
-    ${frac > 0 ? `<circle cx="42" cy="42" r="${r}" fill="none" stroke="#9DBE10" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(c * Math.min(1, frac)).toFixed(1)} ${c.toFixed(1)}"/>` : ""}</svg>`;
-};
 
 // 읽은 횟수: 책 쌓기 (한 번 = 한 권, 다섯 권까지)
 function tallySvg(n) {
@@ -782,17 +777,18 @@ function render() {
   const monthN = readRecs().filter((r) => inMonth(r, month)).length;
   const frOf = (sh) => fruitOf(stampList(sh).length, stampPlanOf(kidOfNow(), sh)).cur;
   const pts = totalPoints();
-  $("ringMonth").innerHTML = ringSvg(0) + `<b>${monthN}<small>권</small></b>`;
-  for (const [sh, id] of [["ko", "ringStampKo"], ["en", "ringStampEn"]]) { const c = frOf(sh); $(id).innerHTML = ringSvg(c.on / c.per) + `<b>${c.on}<small>/${c.per}</small></b>`; }
+  $("ringMonth").innerHTML = `<b>${monthN}<small>권</small></b>`;
+  for (const [sh, id] of [["ko", "ringStampKo"], ["en", "ringStampEn"]]) { const c = frOf(sh); $(id).innerHTML = `<b>${c.on}<small>/${c.per}</small></b><i class="rg-bar"><i style="width:${c.on ? Math.max(8, Math.min(100, c.on / c.per * 100)) : 0}%"></i></i>`; }
   // 스탬프판 바로 가기 줄 (홈 내 책장 위 · 소식 통계 위)
   for (const id of ["stampStripH", "stampStripS"]) {
     const el = $(id); if (!el) continue; el.hidden = false;
     if (id === "stampStripH") $("rpStrip").hidden = !!PEEK || !records.length; // v414: 독서 리포트
     if (id === "stampStripH") $("esStrip").hidden = !!PEEK; // v372: 로그인 확인 전에 그려져도 보이게 (로그인 안 했으면 책장 안에서 안내)
-    el.querySelector(".ss-t").innerHTML = `<i class="ss-medal">🏅</i> 스탬프판`;
+    el.querySelector(".ss-t").textContent = "스탬프판";
     for (const n of el.querySelectorAll(".ss-n")) { const c = frOf(n.dataset.sh); n.innerHTML = `${fruitSvg(c.kind.k, c.stage, c.lap, "ss-fr")}<span>${n.dataset.sh === "en" ? "영어책" : "한글책"} <b>${c.on}</b>/${c.per}</span>`; }
   }
-  $("ringPoint").innerHTML = ringSvg(0) + `<b style="font-size:${pts >= 10000 ? 16 : 19}px">${pts.toLocaleString()}</b>`;
+  $("ringPoint").innerHTML = `<b>${pts.toLocaleString()}</b>`;
+  $("ssSub").textContent = `한글 ${frOf("ko").on} · 영어 ${frOf("en").on}`; $("rpSub").textContent = `이번 달 ${monthN}권`;
 
   renderTbCard();
   // 요즘 읽는 중
@@ -819,11 +815,12 @@ function render() {
   const months = [...monthCnt.keys()].sort().reverse();
   const cur = filter.value || "all";
   const homeN = records.filter((r) => r.home).length;
-  filter.innerHTML = `<option value="all">전체 (${records.length})</option>` +
+  filter.innerHTML = `<option value="all">전체</option>` +
     (homeN || cur === "home" ? `<option value="home">우리 집 책장 (${homeN})</option>` : "") +
     months.map((m) => `<option value="${m}">${m.replace("-", "년 ")}월 (${monthCnt.get(m) || 0})</option>`).join("");
   filter.value = months.includes(cur) || cur === "home" ? cur : "all";
   const list = filter.value === "all" ? records : filter.value === "home" ? records.filter((r) => r.home) : records.filter((r) => inMonth(r, filter.value));
+  $("shelfN").textContent = list.length.toLocaleString();
   // 나중에 볼 책: 기록을 시작한 책은 저절로 빠짐
   {
     let all = wishAll();
@@ -831,9 +828,9 @@ function render() {
     if (!PEEK && all.some(done)) { all = all.filter((w) => !done(w)); store.setItem(WISH_KEY, JSON.stringify(all)); }
     const mine = PEEK ? [] : all.filter((w) => !w.t && w.kid === (activeKid || null));
     paintLibStrip(all);
-    { const wc = $("wishCard"); wc.hidden = !mine.length; // v516: 책장 아래 한 줄 카드, 누르면 아래에 펼침
-      if (mine.length) wc.innerHTML = `${ico("bookmark")}<span class="wl-tx"><b>나중에 볼 책 ${mine.length}권</b><small>${wishShow ? "접기" : "담아 둔 책 모아 보기"}</small></span>${wlThumbs(mine)}<span class="wl-go" aria-hidden="true">${wishShow ? "⌃" : "›"}</span>`;
-      wc.classList.toggle("on", wishShow); $("wlDuo").hidden = wc.hidden && $("libStrip").hidden; }
+    { const wc = $("wishCard"); wc.hidden = !!PEEK; // v648: 담은 책이 없어도 칸은 그대로
+      wc.innerHTML = `${wlThumbs(mine)}<span class="wl-tx"><b>나중에 볼 책</b><small>${mine.length ? `${mine.length}권 ${wishShow ? "접기 ⌃" : "›"}` : "아직 없어요 · 담는 법 ›"}</small></span>`;
+      wc.dataset.n = mine.length; $("wlDuo").hidden = !!PEEK; }
     $("wishSec").hidden = !mine.length || !wishShow;
     $("countWish").textContent = `${mine.length}권`;
     let wm = $("moreWish");
@@ -856,18 +853,18 @@ function render() {
     if (!more) {
       more = document.createElement("button"); more.type = "button"; more.id = "more" + suffix; more.className = "shelf-more side";
       $("shelf" + suffix).before(more);
-      more.addEventListener("click", () => openShelfPage(key));
+      more.addEventListener("click", () => openShelfPage(shelfItems[key].length ? key : key + IMP));
     }
-    more.hidden = items.length <= shelfShow();
-    more.textContent = "더 보기 ›";
+    more.hidden = items.length <= shelfShow() && !imp.length;
+    more.textContent = "모두 보기 ›";
     let impB = $("imp" + suffix);
     if (!impB) {
       impB = document.createElement("button"); impB.type = "button"; impB.id = "imp" + suffix; impB.className = "shelf-more shelf-imp";
       $("shelf" + suffix).after(impB);
       impB.addEventListener("click", () => openShelfPage(key + IMP));
     }
-    impB.hidden = !imp.length;
-    impB.innerHTML = `${ico("list")} 잠수네에서 옮긴 기록 ${imp.length.toLocaleString()}권 · 목록 보기 ›`;
+    impB.hidden = !imp.length || items.length > 0; // v648: 옮긴 기록은 「모두 보기」 안으로 (앱에서 쓴 책이 없을 때만 한 줄)
+    impB.textContent = `옮긴 기록 ${imp.length.toLocaleString()}권 보기 ›`;
     $("shelf" + suffix).hidden = !items.length && !!imp.length;
     $("count" + suffix).textContent = `${all.length.toLocaleString()}권`;
     $("empty" + suffix).hidden = all.length > 0;
@@ -924,8 +921,11 @@ function paintShelfPage() {
   spPageNo = Math.min(Math.max(1, spPageNo), pages);
   const imp = spKey.endsWith(IMP), s = (spPageNo - 1) * per, part = items.slice(s, s + per), v = imp ? "l" : spView();
   $("spView").hidden = imp;
+  { const b0 = spKey.replace(IMP, ""), a = shelfItems[b0] || [], m = shelfItems[b0 + IMP] || [], tb = $("spTabs"); // v648: 앱에서 쓴 기록 | 옮긴 기록
+    tb.hidden = !a.length || !m.length;
+    tb.innerHTML = [[b0, "앱에서 쓴 기록", a.length], [b0 + IMP, "옮긴 기록", m.length]].map(([k, t, n]) => `<button type="button" data-k="${k}" class="${k === spKey ? "on" : ""}" aria-pressed="${k === spKey}">${t} ${n.toLocaleString()}</button>`).join(""); }
   const f = $("monthFilter").value;
-  $("spHead").textContent = `${SHELVES[spKey.replace(IMP, "")] || ""}${imp ? " · 잠수네에서 옮긴 기록" : ""} · ${items.length.toLocaleString()}권${f === "home" ? " (우리 집 책장)" : f !== "all" ? ` (${f.replace("-", "년 ")}월)` : ""}`;
+  $("spHead").textContent = `${SHELVES[spKey.replace(IMP, "")] || ""}${imp && $("spTabs").hidden ? " · 옮긴 기록" : ""} · ${items.length.toLocaleString()}권${f === "home" ? " (우리 집 책장)" : f !== "all" ? ` (${f.replace("-", "년 ")}월)` : ""}`;
   [...$("spView").children].forEach((b) => { b.classList.toggle("on", b.dataset.v === v); b.setAttribute("aria-pressed", String(b.dataset.v === v)); });
   $("spList").className = v === "l" ? "sp-list" : "shelf sp-grid";
   $("spList").innerHTML = v === "l"
@@ -940,6 +940,7 @@ function paintShelfPage() {
   $("spCnt").textContent = items.length ? `${s + 1}~${Math.min(items.length, s + per)}권 / ${items.length}권` : spQ.trim() ? "찾는 책이 없어요" : "책이 없어요";
 }
 $("spClose").addEventListener("click", () => $("shelfPage").close());
+$("spTabs").addEventListener("click", (e) => { const k = e.target.closest("[data-k]")?.dataset.k; if (k && k !== spKey) { spKey = k; spPageNo = 1; paintShelfPage(); } });
 $("spView").addEventListener("click", (e) => {
   const b = e.target.closest("[data-v]"); if (!b) return;
   try { localStorage.setItem(SP_VIEW_KEY, b.dataset.v); } catch { /* 이번만 */ }
@@ -3213,12 +3214,12 @@ function callPick(l) {
 const libCfg = () => wishAll().find((w) => w.t === "libcfg") || { region: "", libs: [] };
 function libCfgSet(c) { const all = wishAll().filter((w) => w.t !== "libcfg"); store.setItem(WISH_KEY, JSON.stringify([{ id: "libcfg", t: "libcfg", region: c.region || "", libs: (c.libs || []).slice(0, 8) }, ...all])); }
 const libItems = (kid) => wishAll().filter((w) => w.t === "lib" && (!kid || w.kid === kid));
-$("wishCard").addEventListener("click", () => { wishShow = !wishShow; wishOpen = wishShow; render(); if (wishShow) setTimeout(() => $("wishSec").scrollIntoView({ behavior: "smooth", block: "nearest" }), 50); });
+$("wishCard").addEventListener("click", () => { if (!Number($("wishCard").dataset.n)) { toast("책을 찾아서 열고 「나중에 볼 책」을 누르면 여기에 담겨요", 4500); return; } wishShow = !wishShow; wishOpen = wishShow; render(); if (wishShow) setTimeout(() => $("wishSec").scrollIntoView({ behavior: "smooth", block: "nearest" }), 50); });
 function paintLibStrip(all) {
   const n = new Set(all.filter((w) => w.t === "lib").map((w) => wishKey(w.isbn, w.title))).size, el = $("libStrip");
-  el.hidden = PEEK || !n; if (el.hidden) return;
+  el.hidden = !!PEEK; if (el.hidden) return;
   const seen = new Set(), uniq = all.filter((w) => w.t === "lib" && !seen.has(wishKey(w.isbn, w.title)) && seen.add(wishKey(w.isbn, w.title)));
-  el.innerHTML = `${IC_LIB}<span class="wl-tx"><b>도서관에서 빌릴 책 ${n}권</b><small>우리 동네 도서관에서 찾기</small></span>${wlThumbs(uniq)}<span class="wl-go" aria-hidden="true">›</span>`;
+  el.innerHTML = `${wlThumbs(uniq)}<span class="wl-tx"><b>도서관에서 빌릴 책</b><small>${n ? `${n}권 ›` : "아직 없어요 · 담는 법 ›"}</small></span>`;
 }
 const LIB_C = "kbc-libc"; let libC = null; // 같은 질문은 폰에도 기억 (도서관 목록: 7일 · 책: 2시간)
 const libCache = () => libC || (libC = (() => { try { return JSON.parse(localStorage.getItem(LIB_C) || "{}"); } catch { return {}; } })());
@@ -8097,7 +8098,7 @@ function paintLs(fv) { /* 내 책장 맨 아래 「흘려듣기」 (남의 집 �
   $("lsSec").hidden = !all.length; if (!all.length) return;
   const per = WIDE.matches ? 8 : 4;
   $("countLs").textContent = `${all.length.toLocaleString()}편`;
-  $("moreLs").hidden = all.length <= per; $("moreLs").textContent = lsOpen ? "접기 ‹" : "더 보기 ›"; $("moreLs").setAttribute("aria-expanded", String(lsOpen));
+  $("moreLs").hidden = all.length <= per; $("moreLs").textContent = lsOpen ? "접기 ‹" : "모두 보기 ›"; $("moreLs").setAttribute("aria-expanded", String(lsOpen));
   $("shelfLs").innerHTML = lsCards(lsOpen ? all : all.slice(0, per), "myls");
 }
 $("moreLs").addEventListener("click", () => { lsOpen = !lsOpen; paintLs($("monthFilter").value); });
