@@ -2527,19 +2527,28 @@ div.hr-cv { display: flex; align-items: center; justify-content: center; padding
   .stamp-strip .ss-fr { width: 26px; height: 29px; }
   .stamp-strip .ss-go { font-size: 18px; }
 }
-/* v209 한줄평 꽃밭 · 배지 */
-.garden { position: relative; margin: 16px 0 6px; padding: 12px 12px 8px; border-radius: 18px; background: linear-gradient(#EEF8E8, #DCEFD2); border: 1px solid #BFDDB0; overflow: hidden; }
-.garden h4 { margin: 0 0 2px; font-size: 15px; color: #2F6B2A; display: flex; align-items: center; gap: 6px; }
-.garden p { margin: 0 0 6px; font-size: 12px; color: #4E7A44; }
-.gd-bed { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px 3px; min-height: 66px; border-bottom: 6px solid #B98552; border-radius: 0 0 6px 6px; padding: 0 4px; }
-.gd-bed .fl { width: 34px; height: calc(var(--h) * .88px); }
-.gd-more { font-size: 13px; font-weight: 800; color: #2F6B2A; padding: 0 4px 6px; }
-.gd-empty { font-size: 13px; color: #4E7A44; padding: 0 0 10px; }
-.gd-bfs { position: absolute; inset: 0; pointer-events: none; }
-.gd-bfs .bf { position: absolute; width: 30px; height: 26px; }
-.gd-cnt { display: flex; gap: 14px; font-size: 13px; margin: 8px 2px 2px; color: #2F6B2A; align-items: center; }
-.gd-cnt span { display: inline-flex; align-items: center; gap: 4px; }
-.gd-cnt b { font-size: 16px; }
+/* v654 한줄평 100송이 꽃다발 · 배지 */
+.bq { margin: 16px 0 6px; padding: 14px 14px 16px; border-radius: 18px; background: #FBF9F4; border: 1px solid #D3C8B2; text-align: center; }
+.bq h4 { margin: 0 0 4px; font-size: 16px; color: #315C43; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.bq p { margin: 0; font-size: 13px; line-height: 1.5; color: #6B6455; }
+#bqCv { display: block; width: 100%; max-width: 360px; aspect-ratio: 360/340; margin: 6px auto 4px; }
+#bqCv[hidden] { display: none; }
+.bq-num { font-size: 15px; font-weight: 700; color: #4B4A40; }
+.bq-num b { font-size: 21px; color: #315C43; }
+.bq-ok { font-style: normal; color: #C9543F; margin-left: 4px; }
+.bq-bar { height: 7px; max-width: 220px; margin: 7px auto; border-radius: 9px; background: #EBE4D6; overflow: hidden; }
+.bq-bar i { display: block; height: 100%; border-radius: 9px; background: #F38C9B; }
+.bq-sub { font-size: 13px; color: #6B6455; }
+.bq-btn { display: block; margin: 10px auto 0; padding: 9px 18px; min-height: 40px; border-radius: 999px; border: 1px solid #D3C8B2; background: #fff; color: #4B4A40; font: inherit; font-size: 14px; font-weight: 700; }
+.bq-btn[hidden] { display: none; }
+.bq-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.bq-grid button { padding: 6px 4px 8px; border-radius: 14px; border: 1px solid #E4DBC8; background: #fff; font: inherit; color: #4B4A40; display: flex; flex-direction: column; align-items: center; }
+.bq-grid canvas { width: 96px; max-width: 100%; aspect-ratio: 360/340; }
+.bq-grid b { font-size: 13px; }
+.bq-grid small { font-size: 11px; color: #7A7262; }
+.bq-pg { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 10px; font-size: 13px; }
+.bq-pg button { min-height: 36px; padding: 4px 12px; border: 0; background: none; font: inherit; color: #4B4A40; }
+.bq-pg button:disabled { opacity: .3; }
 .gd-mi { width: 20px; height: 20px; flex: none; }
 .bd-h { font-size: 16px; margin: 16px 0 8px; display: flex; align-items: center; gap: 6px; }
 .bds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -6993,3 +7002,41 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .ld-pick { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
 .ld-pick button { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; box-shadow: none; cursor: pointer; }
 .ld-pick button.on { outline: 2px solid var(--forest); outline-offset: -2px; }
+
+/* v654: 포트폴리오 달력 — 밝은 칸 + 테두리 · 색 점 · 오늘은 연한 노랑 · 고른 날은 진한 테두리 */
+.port-cal { --calb: #D3C8B2; --cal: #FBF9F4; }
+.port-cal.cal-mom { --calb: #E6B5A4; --cal: #FFFAF6; }
+.port-cal .cal-grid button.has { box-shadow: inset 0 0 0 1.5px var(--calb); }
+.port-cal .cal-grid button.today { background: #FFF0B3; box-shadow: inset 0 0 0 1.5px var(--calb); }
+.port-cal .cal-grid button.sel { box-shadow: inset 0 0 0 2px var(--forest); }
+.port-cal.cal-mom .cal-grid button.sel { box-shadow: inset 0 0 0 2px #C0574A; color: #C0574A; }
+.port-cal .cal-grid .dts { display: flex; justify-content: center; gap: 3px; height: 8px; }
+.port-cal .cal-grid .dts i, .cal-key i { display: block; width: 8px; height: 8px; border-radius: 50%; }
+.port-cal .cal-grid .dts i { width: 7px; height: 7px; }
+.port-cal .cal-grid .ig { display: flex; justify-content: center; gap: 2px; }
+.port-cal .cal-grid .ig .ico { width: 12px; height: 12px; }
+.port-cal .cal-grid .ig .more { line-height: 12px; }
+.cal-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin: -4px 0 10px; font-size: 12.5px; color: var(--muted); }
+.cal-key > span { display: flex; align-items: center; gap: 5px; }
+@media (min-width: 900px) { .port-cal .cal-grid .dts i { width: 8px; height: 8px; } .port-cal .cal-grid .ig .ico { width: 13px; height: 13px; } }
+/* v654: 개근 메달 · 한 해 개근판 */
+.at-ic { display: block; flex: none; }
+.at-md { display: inline-block; margin: -9px 3px -5px 0; vertical-align: middle; }
+.at-md.att-new { animation: atPop .55s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes atPop { 0% { transform: scale(2.6); opacity: 0; } 60% { transform: scale(.9); opacity: 1; } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .at-md.att-new { animation: none; } }
+.at-bd { margin: 14px 0 2px; padding: 0 12px; border-radius: 16px; background: var(--card); box-shadow: var(--raise-s); }
+.at-h { display: flex; align-items: center; gap: 8px; min-height: 46px; font-size: 14.5px; cursor: pointer; list-style: none; }
+.at-h::-webkit-details-marker { display: none; }
+.at-h .ico { width: 16px; height: 16px; color: var(--muted); transition: transform .2s; } .at-bd[open] .at-h .ico { transform: rotate(180deg); }
+.at-in { display: grid; grid-template-columns: minmax(0, 1fr) 74px; gap: 8px; align-items: center; padding: 2px 0 13px; }
+.at-h small { margin-left: auto; font-size: 12.5px; color: var(--muted); }
+.at-g { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 2px; }
+.at-g span { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: #8A8371; }
+.at-g i { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; }
+.at-g span:not(.on) i::before { content: ""; width: 24px; height: 24px; border-radius: 50%; border: 1.5px dashed #CFC4AD; box-sizing: border-box; }
+.at-g .on { color: #3B392F; font-weight: 700; }
+.at-y { display: flex; flex-direction: column; align-items: center; gap: 3px; padding-left: 8px; border-left: 1px solid var(--line); font-size: 11.5px; color: #8A8371; }
+.at-y:not(.on) .at-ic { opacity: .28; filter: grayscale(1); }
+.at-y.on { color: #3F6F79; } .at-y.on small { font-weight: 800; }
+@media (min-width: 900px) { .at-bd { box-shadow: none; border: 1px solid var(--line); } }
