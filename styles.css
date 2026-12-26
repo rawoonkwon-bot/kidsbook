@@ -7127,3 +7127,6 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
   .tab[data-tab="shelf"] .sh-duo .ls-row { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
   .tab[data-tab="shelf"] .shelf div.cover { padding: 5px; font-size: 11px; line-height: 1.35; }
 }
+/* v659: 고른 도서관에 없는 책 — 동네 누리집 · 책바다 찾기 줄 */
+.lb-li.lb-x { flex-wrap: wrap; }
+.lb-ill { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0 10px; padding: 0 0 8px 37px; margin-top: -6px; }
