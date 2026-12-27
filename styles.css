@@ -7165,3 +7165,18 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .wb-kinds small { font-weight: 500; opacity: .8; }
 .wb-note { font-size: 13px; margin: 0 0 8px; }
 #blWb[hidden] { display: none; }
+
+/* v676: 책 화면 작가 소개 */
+.bp-auth .ba-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.bp-auth .ba-all, .bp-auth .ba-more { background: none; border: 0; padding: 0; color: var(--accent, #2f6fd6); font-size: 13px; cursor: pointer; }
+.bp-auth .ba-n { margin: 6px 0 2px; } .bp-auth .ba-n small { color: var(--muted, #777); font-weight: 400; }
+.bp-auth .ba-x { margin: 4px 0 2px; font-size: 14px; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+.bp-auth .ba-x.open { display: block; -webkit-line-clamp: unset; }
+.bp-auth .ba-src { color: var(--muted, #888); font-size: 11.5px; } .bp-auth .ba-src a { color: inherit; }
+.bp-auth .ba-cnt { margin: 12px 0 6px; font-size: 13px; color: var(--muted, #777); }
+.bp-auth .ba-row { display: flex; align-items: flex-start; gap: 10px; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+.bp-auth .ba-bk { flex: 0 0 78px; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; scroll-snap-align: start; color: inherit; }
+.bp-auth .ba-bk img, .bp-auth .ba-nocv { display: block; width: 78px; height: 112px; object-fit: cover; border-radius: 6px; background: #eee; box-shadow: 0 0 0 1px rgba(0,0,0,.06); }
+.bp-auth .ba-nocv { display: flex; align-items: center; justify-content: center; padding: 6px; font-size: 11px; line-height: 1.3; text-align: center; overflow: hidden; }
+.bp-auth .ba-bk small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 4px; font-size: 12px; line-height: 1.3; }
+.bp-auth .ba-more { flex: 0 0 54px; align-self: center; }

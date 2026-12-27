@@ -2878,7 +2878,7 @@ function bpPaintHead() {
   const au = r?.authors || bpAuthors(b.authors) || bpNow.author, pg0 = Number(r?.totalPages || b.pages) || 0, pages = pg0 >= 4 ? pg0 : 0, cat = b.category || r?.category; // v520: 「1쪽」 같은 잘못된 쪽수는 빼요
   $("bpMeta").innerHTML = [au && bpAuHtml(au), [b.publisher || r?.publisher, pages && `${pages}쪽`, cat].filter(Boolean).map(esc).join(" · ")].filter(Boolean).join("<br>"); // v244: 작가 / 출판사 · 쪽수 · 분류
   bpInfoArgs = { title, authors: au, isbn: bpIsbn(), publisher: b.publisher || r?.publisher || "", series: r?.series || b.series || "" };
-  paintBft($("bpBft"), title, au); paintLv($("bpLv"), title, au); paintTwin($("bpTwin"), title, au);
+  paintBft($("bpBft"), title, au); paintLv($("bpLv"), title, au); paintTwin($("bpTwin"), title, au); paintBpAuth(au, title); /* v676 */
   const ser = r?.series || b.series;
   $("bpSer").hidden = !ser;
   if (ser) { const s = serSplit(ser); $("bpSer").innerHTML = `<b>${esc(s.name)}</b> 시리즈${s.no ? ` · ${esc(s.no)}권` : ""} <span class="s-ser-go" aria-hidden="true">›</span>`; }
@@ -3013,6 +3013,55 @@ async function auTap(e) {
   if (!c) { toast("도서관에 아직 이 작가의 책이 없어요"); return; }
   const bk = $("bookPage").open && bpNow ? { isbn: bpNow.isbn, opts: bpNow.opts || {} } : null; $("bookPage").close(); blAuthor(n, lg, bk);
 }
+/* v676: 책 화면 아래 「작가 소개」 — 위키백과 요약(작가일 때만) + 바나나 도서관의 그 작가 책을 옆으로 넘겨 보기 */
+const AUW_JOB = /작가|소설가|시인|동화|그림책|저술가|극작가|수필가|일러스트레이터|삽화가|문학|평론가|전기|역사가|철학자|과학자|저널리스트|언론인|기자|만화가|번역가|author|writer|novelist|poet|illustrator|playwright|essayist|journalist|cartoonist|biographer|historian|philosopher|scientist/i;
+const auwMem = new Map();
+const auwGet = (n) => {
+  if (auwMem.has(n)) return auwMem.get(n);
+  const key = "kbc-auw:" + n;
+  try { const c = JSON.parse(localStorage.getItem(key) || "null"); if (c && Date.now() - c.t < 14 * 864e5) { const p = Promise.resolve(c.v); auwMem.set(n, p); return p; } } catch { /* 저장 못 하는 기기 */ }
+  const sum = async (lang, t) => { const r = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(t.replace(/ /g, "_"))}`); if (!r.ok) return null; const j = await r.json(); return j.type === "standard" && j.extract ? { d: j.description || "", x: j.extract, u: j.content_urls?.mobile?.page || j.content_urls?.desktop?.page || "", lang } : null; };
+  const ok = (s) => s && AUW_JOB.test(`${s.d} ${s.x.split(/(?<=[.다])\s/)[0]}`);
+  const p = (async () => {
+    let s = null;
+    const en = async (t) => { const r = await fetch(`https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=langlinks&lllang=ko&titles=${encodeURIComponent(t)}`); const pg = Object.values((await r.json()).query?.pages || {})[0]; if (!pg || pg.missing !== undefined) return null; const ko = pg.langlinks?.[0]?.["*"]; let x = ko ? await sum("ko", ko) : null; if (!ok(x)) x = await sum("en", pg.title || t); return x; };
+    if (/[가-힣]/.test(n)) { for (const t of [n, `${n} (작가)`, `${n} (소설가)`, `${n} (동화 작가)`, `${n} (시인)`]) { s = await sum("ko", t).catch(() => null); if (ok(s)) break; } }
+    else { for (const t of [n, `${n} (author)`, `${n} (writer)`, `${n} (illustrator)`]) { s = await en(t).catch(() => null); if (ok(s)) break; } }
+    const v = ok(s) ? s : null;
+    try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), v })); } catch { /* 저장 못 하는 기기 */ }
+    return v;
+  })().catch(() => null);
+  auwMem.set(n, p); return p;
+};
+let bpAuthNow = "";
+async function paintBpAuth(au, title) {
+  const el = $("bpAuth"); if (!el) return;
+  const n = PEEK || !sync.myId() ? "" : auOne(au || ""), want = `${n}|${title}`;
+  if (!n) { bpAuthNow = ""; el.hidden = true; el.innerHTML = ""; return; }
+  if (bpAuthNow === want) return; bpAuthNow = want; el.hidden = true; el.innerHTML = "";
+  let lg = /[가-힣]/.test(n) ? "ko" : "en";
+  const list = async (l) => { const r = await sync.libList({ lang: l, q: n, au: true, sort: "pop" }, 0, 24).catch(() => null); return r || { rows: [], count: 0 }; };
+  const [w, r0] = await Promise.all([auwGet(n), list(lg)]);
+  let r = r0; if (!r.rows.length) { const o = lg === "ko" ? "en" : "ko", r2 = await list(o); if (r2.rows.length) { r = r2; lg = o; } }
+  if (bpAuthNow !== want) return;
+  const tk = tKey(title), cur = bpNow || {};
+  const rows = r.rows.filter((b) => !(cur.isbn && b.isbn === cur.isbn) && tKey(b.title) !== tk);
+  if (!w && !rows.length) return;
+  el._rows = rows;
+  const all = (r.count ?? r.rows.length);
+  el.innerHTML = `<h4 class="ba-h"><span>작가 소개</span>${all ? `<button type="button" class="ba-all" data-au="${esc(n)}">작가의 책 전체 ›</button>` : ""}</h4>`
+    + `<p class="ba-n"><b>${esc(n)}</b>${w?.d ? ` <small>· ${esc(w.d)}</small>` : ""}</p>`
+    + (w ? `<p class="ba-x" data-bax>${esc(w.x)}</p><small class="ba-src">출처: <a href="${esc(w.u)}" target="_blank" rel="noopener">위키백과${w.lang === "en" ? "(영어)" : ""}</a></small>` : "")
+    + (rows.length ? `<p class="ba-cnt">이 작가의 다른 책 ${rows.length >= 23 && all > rows.length ? `${all - 1}권` : `${rows.length}권`}${rows.length > 3 ? " · 옆으로 넘겨 보세요" : ""}</p><div class="ba-row">${rows.map((b, i) => `<button type="button" class="ba-bk" data-bai="${i}">${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy">` : `<span class="ba-nocv">${esc(blT(b.title))}</span>`}<small>${esc(blT(b.title))}</small></button>`).join("")}${all > rows.length + 1 ? `<button type="button" class="ba-more" data-au="${esc(n)}">전체 ›</button>` : ""}</div>` : "");
+  el.hidden = false;
+}
+$("bpAuth").addEventListener("click", (e) => {
+  if (e.target.closest("[data-au]")) { auTap(e); return; }
+  if (e.target.closest("[data-bax]")) { e.target.closest("[data-bax]").classList.toggle("open"); return; }
+  const b = e.target.closest("[data-bai]"); if (!b) return;
+  const x = $("bpAuth")._rows?.[+b.dataset.bai]; if (!x) return;
+  openBookPage(x.isbn || "", { title: x.title, author: x.author || "", cover: x.cover || "" });
+});
 { const mo = new MutationObserver(bpInfoLater); for (const id of ["bpAr", "bpArRow", "bpArFind", "bpEra"]) mo.observe($(id), { attributes: true, attributeFilter: ["hidden", "href"], childList: true, characterData: true, subtree: true }); }
 $("bpInfo").addEventListener("click", (e) => {
   if (arInline(e, "bp", () => paintBpInfo(true))) return;
