@@ -6748,6 +6748,8 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 @media (pointer: coarse) { :where(button, a, [tabindex]):focus-visible { outline: 1.5px solid #C6D2BC; outline-offset: -1px; } }
 /* 바나나 영상 (도서관 안 작은 칸) */
 #listsPage[data-zone="lib"]:has(#blTop[data-l="vid"]) { --lt: #F9CDB2; --ls: #FBE3D2; } #listsPage :is(#blVid, #vdKind, #blMenu)[hidden] { display: none; }
+#listsPage[data-zone="lib"]:has(#blTop[data-l="wb"]) { --lt: #CFE5C4; --ls: #E4F1DC; } #listsPage :is(#blWb, #wbKind)[hidden] { display: none; } /* v667 학습서 띠 */
+@media (min-width: 900px) { .bl-top[data-l="wb"] .bl-menu { border-radius: 14px; } }
 @media (min-width: 900px) { .bl-top[data-l="vid"] .bl-menu { border-radius: 14px; } }
 #vdSort[hidden] { display: none; }
 .vd-list { list-style: none; margin: 0; padding: 0; }
