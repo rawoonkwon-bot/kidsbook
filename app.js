@@ -10446,6 +10446,7 @@ addEventListener("message", (e) => {
   else if (d.t === "sc-close") $("scPage").close();
 });
 $("scOpen").addEventListener("click", openSc);
+for (const p of ["hc", "sc"]) $(p + "X").addEventListener("click", () => $(p + "Page").close()); /* v680: 닫기 단추는 카드 화면(iframe) 밖에 — 아이폰에서 안쪽 ✕가 안 눌려서 */
 
 $("hjClose").addEventListener("click", () => $("hjPage").close());
 $("hjLv").addEventListener("click", (e) => { const b = e.target.closest("[data-lv]"); if (!b || b.dataset.lv === hjSel.lv) return; hjSel.lv = b.dataset.lv; hjSel.range = "N"; hjSave(); paintHj(); });

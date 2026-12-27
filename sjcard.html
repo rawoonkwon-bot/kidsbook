@@ -179,6 +179,6 @@ addEventListener("message", (e) => { if (e.origin !== location.origin || e.sourc
   if (d.t === "sc-init") { KIDS = d.kids || []; ST = d.states || {}; setKid(d.kid); }
   else if (d.t === "sc-state" && !(pushT && d.kid === KID)) { ST[d.kid] = d.v; if (d.kid === KID) setKid(KID); } });
 setKid("-");
-if (EMB) { $("hx").hidden = false; $("hx").addEventListener("click", () => parent.postMessage({ t: "sc-close" }, location.origin)); parent.postMessage({ t: "sc-ready" }, location.origin); }
+if (EMB) { if (!parent.document.getElementById("scX")) { $("hx").hidden = false; $("hx").addEventListener("click", () => parent.postMessage({ t: "sc-close" }, location.origin)); } /* v680: 닫기는 앱 쪽 단추(scX), 옛 앱이면 여기 것 */ parent.postMessage({ t: "sc-ready" }, location.origin); }
 </script>
 </body></html>

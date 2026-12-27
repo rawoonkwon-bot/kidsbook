@@ -406,7 +406,7 @@ function useKid(id,st){KID=id;M=st||{};if(HJ&&M.lv&&M.lv!==LV&&LVS.some((l)=>l.k
 function paintKids(){$("kids").hidden=KIDS.length<2;$("kids").innerHTML=KIDS.map((k)=>`<button role="radio" data-k="${esc(k.id)}" aria-checked="${k.id===KID}">${esc(k.nick)}</button>`).join("")}
 let STS={};
 $("kids").addEventListener("click",(e)=>{const b=e.target.closest("[data-k]");if(!b||b.dataset.k===KID)return;STS[KID]=M;useKid(b.dataset.k,STS[b.dataset.k]);parent.postMessage({t:"hc-kid",kid:KID},location.origin)});
-if(EMB){$("hx").hidden=false;$("hx").addEventListener("click",()=>parent.postMessage({t:"hc-close"},location.origin));
+if(EMB){if(!parent.document.getElementById("hcX")){$("hx").hidden=false;$("hx").addEventListener("click",()=>parent.postMessage({t:"hc-close"},location.origin))}
   addEventListener("message",(e)=>{if(e.origin!==location.origin)return;const d=e.data||{};
     if(d.t==="hc-init"){KIDS=d.kids||[];STS=d.states||{};useKid(d.kid,STS[d.kid])}
     if(d.t==="hc-pf-done"){if(d.ok){M.pfDay=dkey();push();if($("pfb"))$("pfb").innerHTML=`<p class="pfd">✓ 오늘 포트폴리오 「한자」에 적었어요</p>`}else if($("pfGo"))$("pfGo").disabled=false}
