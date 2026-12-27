@@ -12142,7 +12142,7 @@ $("cnBoard").addEventListener("click", async (e) => {
 // v389: 글방쪽지 세 탭 — 고전 빙고 · 같이 하기는 gbx.js 가 그려요
 let cnHead = false;
 const gbDate = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
-const gbMod = () => import("./gbx.js?v621");
+const gbMod = () => import("./gbx.js?v669");
 const gbRpc = (n, a) => sync.sbClient().then((c) => c.rpc(n, a)); // v401: sbClient()는 Promise
 const gbCtx = () => ({ kids: () => kids, activeKid: () => activeKid, setKid: (id) => { if (id && id !== activeKid) setKid(id); }, records: () => records, gradeOf, openRecord, findBook: () => openTitle(), toast, addMom: () => { openKids(); $("kAddMe").click(); $("kidsDialog").addEventListener("close", () => { const m = kids.find((k) => k.adult); if (!m) return; setKid(m.id); gbMod().then((x) => x.gbRefresh()).catch(() => {}); }, { once: true }); } });
 function gbTab(t) {
