@@ -7186,3 +7186,8 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .wb-back { display: block; margin: 2px 0 6px; padding: 8px 4px; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 700; color: var(--forest); text-align: left; cursor: pointer; }
 #wbList .wb-one { cursor: default; }
 #wbList .wb-one .bl-stack::before, #wbList .wb-one .bl-stack::after { display: none; }
+
+/* v679 출석부 점: 아직 = 빈 동그라미, 쉬는 날 = 짧은 줄 · 날이 많아도 끝까지 보이게 점이 줄어들어요 */
+.ad.e { background: transparent; box-shadow: inset 0 0 0 1.3px #C9BFAC; }
+.ad.h { background: linear-gradient(#A9A08F, #A9A08F) center / 100% 2px no-repeat; box-shadow: none; border-radius: 0; }
+.ad-dots .ad { flex: 0 1 auto; height: auto; aspect-ratio: 1; min-width: 3px; }

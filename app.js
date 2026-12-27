@@ -11733,7 +11733,7 @@ function tmAsk(o) { // 신청하기 전에 한 번 더 — o: { nm, sub, days, w
       : [[`${o.days === "daily" ? "날마다" : "평일마다"} 출석글을 써요`, "대문글이 올라온 날, 그날 밤 12시까지예요. 공휴일은 쉬어요."],
         ["결석 3번이면 탈락이에요", "들어가 있는 다른 팀방에서도 모두 빠져요."],
         ["탈락하면 한 달 동안 쉬어요", "그동안 모든 팀방을 신청하거나 새로 열 수 없어요."],
-        ["못 쓰는 날은 예약결석", "미리 걸어 두면 결석으로 세지 않아요. 3번까지 쓸 수 있어요."]];
+        ["못 쓰는 날은 예약결석", "미리 걸어 두면 결석으로 세지 않아요. 3번까지 쓸 수 있고, 그날 출석하면 저절로 없어져요."]];
     d.classList.toggle("wkly", w);
     d.innerHTML = `<div class="tg-in"><h3 tabindex="-1" autofocus>이대로 ${o.open ? "팀방을 신청할까요" : "신청할까요"}?</h3><p class="tg-s">${esc(o.nm)}<br>${esc(o.sub)}</p><ol>${L.map(([a, b], n) => `<li${!w && (n === 1 || n === 2) ? ' class="pen"' : ""}><b>${a}</b><p>${b}</p></li>`).join("")}</ol><button type="button" class="tg-go" data-ok="1">네, 신청할게요</button><button type="button" class="link-btn tg-x" data-ok="">다시 생각할게요</button></div>`;
     let yes = false; d.onclick = (e) => { const b = e.target.closest("[data-ok]"); if (b) yes = !!b.dataset.ok; if (b || e.target === d) d.close(); };
@@ -12077,7 +12077,7 @@ function startTxt(i, eve) { // [제목, [[할 일, 설명]]]
   } else {
     if (eve) L.push(i.head ? ["첫 대문글을 준비해 주세요", "대문글은 전날 밤 10시까지 올리거나 예약해요. 대문글이 없는 날은 출석글을 쓸 수 없어요."] : ["공지를 읽어 주세요", "팀방에 들어가 준비할 것이 있는지 확인해요."]);
     L.push(["대문글을 읽고 출석글을 써요", eve ? "대문글이 올라온 날, 그날 밤 12시까지 쓰면 출석이에요." : ""]);
-    L.push(["못 쓰는 날은 예약결석", "미리 걸어 두면 결석으로 세지 않아요. 3번까지 쓸 수 있어요."], ["결석 3번이면 탈락이에요", tmPen(i.start) ? "탈락하면 한 달 동안 모든 팀방을 신청할 수 없어요." : ""]);
+    L.push(["못 쓰는 날은 예약결석", "미리 걸어 두면 결석으로 세지 않아요. 3번까지 쓸 수 있고, 그날 출석하면 저절로 없어져요."], ["결석 3번이면 탈락이에요", tmPen(i.start) ? "탈락하면 한 달 동안 모든 팀방을 신청할 수 없어요." : ""]);
   }
   return [eve ? "내일 팀방이 시작돼요" : "오늘부터 시작이에요", L];
 }
@@ -12120,7 +12120,7 @@ async function missPop(tries) {
     const h = !m.gate ? `${yes ? "어제" : tmMd(m.day)}는 모두 결석이에요` : two ? "결석이 두 번이 됐어요" : yes ? "어제 하루 결석했어요" : "하루 결석했어요";
     const wr = m.next === t ? ["오늘 출석글을 써 주세요", "대문글을 읽고 밤 12시까지 쓰면 출석이에요."] : m.next ? [`다음 출석은 ${stMd(m.next)}이에요`, "대문글을 읽고 그날 밤 12시까지 쓰면 출석이에요."] : null;
     if (two) L.push(["한 번 더 결석하면 탈락이에요", `${tmPen(TM_BEG[m.corner]) ? "탈락하면 한 달 동안 모든 팀방을 신청할 수 없어요. " : ""}${m.next === t ? "오늘은 밤 12시 전에 꼭 써 주세요." : m.next ? `다음 출석은 ${stMd(m.next)}이에요.` : ""}`]); else if (wr) L.push(wr);
-    if (m.next) L.push(["못 쓰는 날은 예약결석", "미리 걸어 두면 결석으로 세지 않아요. 3번까지 쓸 수 있어요."]);
+    if (m.next) L.push(["못 쓰는 날은 예약결석", "미리 걸어 두면 결석으로 세지 않아요. 3번까지 쓸 수 있고, 그날 출석하면 저절로 없어져요."]);
     let d = $("tmMissDlg");
     if (!d) { d = document.createElement("dialog"); d.id = "tmMissDlg"; d.className = "tg-dlg"; document.body.append(d);
       d.addEventListener("click", (e) => { const b = e.target.closest("[data-ts]"); if (!b) { if (e.target === d) d.close(); return; } d.dataset.go = b.dataset.ts; d.close(); });
