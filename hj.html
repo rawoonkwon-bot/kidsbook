@@ -25,15 +25,15 @@
     <a class="home" href="/">바나나북코드 열기 ›</a>
   </main>
   <script type="module">
-    import { makeSheet, answersBlock, hasAnswers, rangeLabel, loadFont } from "/hanja.js";
+    const code = new URLSearchParams(location.search).get("c") || "", sj = /^SJ/i.test(code); // SJ = 사자성어
+    const { makeSheet, answersBlock, hasAnswers, rangeLabel, loadFont } = await import(sj ? "/saja.js" : "/hanja.js");
     loadFont();
-    const code = new URLSearchParams(location.search).get("c") || "";
     const sh = makeSheet(code);
     const box = document.getElementById("box");
     if (!sh || !hasAnswers(sh)) box.innerHTML = `<p class="kick">바나나북코드 한자</p><h1>문제지 번호를 찾을 수 없어요</h1><p class="hint">QR을 다시 찍어 보세요.</p>`;
     else {
-      document.title = `정답 · ${sh.lv.name} ${sh.type.name}`;
-      box.innerHTML = `<p class="kick">한국어문회 ${sh.lv.name} · ${rangeLabel(sh.lv.k, sh.range)}</p><h1>정답</h1><div class="ws-ansv hide" id="ans">${answersBlock(sh)}</div>
+      document.title = `정답 · ${sj ? "" : `${sh.lv.name} `}${sh.type.name}`;
+      box.innerHTML = `<p class="kick">${sj ? "" : `한국어문회 ${sh.lv.name} · `}${rangeLabel(sh.lv.k, sh.range)}</p><h1>정답</h1><div class="ws-ansv hide" id="ans">${answersBlock(sh)}</div>
         <button type="button" class="peek" id="peek">정답 보이기</button><p class="hint">다 풀고 나서 눌러 채점해요.</p>`;
       fetch("/api/config").then((r) => r.json()).then((c) => fetch(`${c.url}/rest/v1/rpc/ws_log_add`, { method: "POST", headers: { apikey: c.key, Authorization: `Bearer ${c.key}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_kind: "qr", p_step: code.split("-")[0].toUpperCase() }) })).catch(() => {});
       document.getElementById("peek").addEventListener("click", (e) => { const a = document.getElementById("ans"); a.classList.toggle("hide"); e.target.textContent = a.classList.contains("hide") ? "정답 보이기" : "정답 가리기"; });

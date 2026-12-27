@@ -10168,7 +10168,7 @@ $("wsPrevClose").addEventListener("click", () => $("wsPrev").close());
 $("wsRe").addEventListener("click", async () => {
   if (wsLast?.hj) { // v539: 한자 (이어서 뽑기는 오늘 나올 글자가 정해져 있어요)
     if (wsLast.seqOnly) { toast("매일 이어서 뽑기는 오늘 나올 글자가 정해져 있어요. 무작위로 바꾸면 다른 문제가 나와요", 3200); return; }
-    if (!(await wsCan("한자 학습지"))) return; hjShow(hjCodes(wsLast), wsLast.ans); return;
+    if (!(await wsCan("한자 학습지"))) return; hjShow(hjCodes(wsLast), wsLast.ans && !hjM(wsLast).typeOf(wsLast.type).noAns); return;
   }
   if (!wsLast) { toast("단계를 골라 새로 뽑아 주세요"); return; }
   if (!(await wsCan())) return;
@@ -10187,7 +10187,7 @@ $("wsPrint").addEventListener("click", () => {
   const c = wsCur; // v431: 인쇄할 때 바나나 -1 (뽑은 묶음마다 한 번 · 번호로 연 문제지는 무료)
   if (c && !c.free && !c.paid && AUTH.user && !PEEK && c.kind === "한자 학습지") { // v550: 한자 학습지는 하루에 1개만
     c.paid = true;
-    sync.hjCharge("print").then((r) => { if (r?.paid) { toast(`<span class="bn-toast">${BN_SVG}−1 · 한자 학습지 · 오늘은 더 안 빠져요</span>`, 2600, true); bnLoad(); } }).catch(() => { c.paid = false; });
+    sync.hjCharge("print").then((r) => { if (r?.paid) { toast(`<span class="bn-toast">${BN_SVG}−1 · 한자·사자성어 학습지 · 오늘은 더 안 빠져요</span>`, 2600, true); bnLoad(); } }).catch(() => { c.paid = false; });
   } else if (c && !c.free && !c.paid && AUTH.user && !PEEK) {
     c.paid = true;
     sync.wsCharge(c.tok, `${c.label}${c.n > 1 ? ` ${c.n}장` : ""}`).then((r) => { if (r?.paid) { toast(`<span class="bn-toast">${BN_SVG}−1 · ${c.kind || "연산 학습지"}</span>`, 2600, true); bnLoad(); } }).catch(() => { c.paid = false; });
@@ -10197,7 +10197,7 @@ $("wsPrev").addEventListener("close", () => document.body.classList.remove("prin
 $("wsCodeForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const code = $("wsCodeIn").value.trim().toUpperCase();
-  if (/^HJ/.test(code)) { $("hjCodeIn").value = code; $("hjCodeForm").requestSubmit(); return; } // v539: 한자 번호
+  if (/^(HJ|SJ)/.test(code)) { $("hjCodeIn").value = code; $("hjCodeForm").requestSubmit(); return; } // v539: 한자 번호
   if (!WSM.parseCode(code)) { toast("문제지 번호를 다시 확인해 주세요 (예: E31A2-K4PX)"); return; }
   const c = WSM.parseCode(code);
   wsLast = { id: c.id, mode: c.vertical ? "v" : "h", count: 1, ans: true };
@@ -10207,6 +10207,11 @@ $("wsCodeForm").addEventListener("submit", (e) => {
 // ---------- v539: 한자 프린트 (한국어문회 8급~5급) — 미리보기·인쇄·바나나는 연산 프린트(wsPrev)를 같이 씀 ----------
 let HJM = null;
 const hjLoad = async () => { HJM ||= await import("./hanja.js"); HJM.loadFont(); return HJM; };
+// v676: 사자성어 학습지 — 같은 화면을 쓰고, 고른 것(lv "SJ")에 따라 saja.js 를 씀
+let SJM = null;
+const sjLoad = async () => { SJM ||= await import("./saja.js"); SJM.loadFont(); return SJM; };
+const hjM = (o) => (o?.lv === "SJ" ? SJM : HJM);
+const SJ_KEY = "kbc:sjOpt";
 const HJ_KEY = "kbc:hjOpt";
 let hjSel = null; // { lv, range, type, count, ans }
 function hjDefault() {
@@ -10227,7 +10232,7 @@ async function hjpPull() {
 const hjpGet = (o) => hjProg[hjpKey(hjKid, o)] || null;
 // 이번에 뽑을 장들의 번호와, 인쇄하면 저장할 다음 진도
 function hjSeqPlan(o, count) {
-  const H = HJM, n = H.seqPool(o.lv, o.range, o.type).length, per = H.seqPer(o.lv, o.range, o.type);
+  const H = hjM(o), n = H.seqPool(o.lv, o.range, o.type).length, per = H.seqPer(o.lv, o.range, o.type);
   let st = { ...(hjpGet(o) || { s: H.newSeed(), p: 0, c: 1, d: 0 }) };
   const codes = [];
   for (let i = 0; i < count; i++) {
@@ -10237,14 +10242,43 @@ function hjSeqPlan(o, count) {
   }
   return { codes, next: st, key: hjpKey(hjKid, o) };
 }
-const hjSave = () => { try { localStore.setItem(HJ_KEY, JSON.stringify(hjSel)); } catch {} };
-function paintHj() {
-  const H = HJM, o = hjSel, ty = H.typeOf(o.type);
-  const canW = true, prac = H.writePractice(o.lv); // v539: 8급~7급도 한자 쓰기(연습용)
-  const kidsList = kids.filter((k) => !k.adult);
+const hjSave = () => { try { localStore.setItem(hjSel.lv === "SJ" ? SJ_KEY : HJ_KEY, JSON.stringify(hjSel)); } catch {} };
+function paintHjKids(kidsList) {
   if (!kidsList.some((k) => k.id === hjKid)) hjKid = (kidsList.find((k) => k.id === activeKid) || kidsList[0])?.id || null;
   $("hjKids").hidden = kidsList.length < 1;
   $("hjKids").innerHTML = kidsList.map((k) => `<button type="button" role="radio" data-kid="${k.id}" aria-checked="${k.id === hjKid}">${esc(k.nick)}</button>`).join("");
+}
+const hjProgHtml = (pg, kn, pool, sp, u) => (pg && pg.d
+  ? `${kn ? `<b>${esc(kn)}</b> · ` : ""}${pg.c}바퀴째 · 오늘 <b>${(pg.d || 0) + 1}장째</b> · 이번 바퀴 ${pool}${u} 중 <b>${Math.min(pool, pg.p)}${u}</b> 나옴<span class="hj-bar"><i style="width:${Math.min(100, Math.round((pg.p / pool) * 100))}%"></i></span>${pg.p === 0 && pg.c > 1 ? `<small>한 바퀴 끝! 다시 섞어서 시작해요</small>` : ""}<button type="button" class="hj-reset" id="hjReset">처음부터</button>`
+  : `${kn ? `<b>${esc(kn)}</b> · ` : ""}첫 장이에요 · 한 장에 ${Math.min(sp, pool)}${u}씩, ${Math.ceil(pool / Math.max(1, sp))}장이면 ${pool}${u}를 한 바퀴 다 봐요`);
+// v676: 사자성어 — 급수 대신 주제, 종류는 따라쓰기·익히기
+function paintSj(S, o) {
+  paintHjKids(kids.filter((k) => !k.adult));
+  if (!S.TOPICS.some((t) => t.k === o.range)) o.range = "A";
+  const t = S.typeOf(o.type), n = S.pool("", o.range).length, seq = (o.mode || "seq") === "seq";
+  $("hjRangeLab").hidden = $("hjRange").hidden = $("hjCntWrap").hidden = $("hjModeWrap").hidden = false;
+  $("hjRangeLab").textContent = "어떤 사자성어?"; $("hjRange").className = "hj-topics";
+  $("hjRange").innerHTML = S.TOPICS.map((x) => `<button type="button" role="radio" data-r="${x.k}" aria-checked="${x.k === o.range}">${x.name} <small>${S.pool("", x.k).length}개</small></button>`).join("");
+  $("hjTypes").innerHTML = S.TYPES.map((x) => `<button type="button" role="radio" data-t="${x.k}" aria-checked="${x.k === o.type}"><b>${x.name}</b><small>${x.sub}</small></button>`).join("");
+  [...$("hjMode").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.m === (o.mode || "seq"))));
+  [...$("hjCount").children].forEach((x) => x.setAttribute("aria-checked", String(Number(x.dataset.n) === o.count)));
+  $("hjAnsWrap").hidden = !!t.noAns; $("hjWithAns").checked = o.ans;
+  $("hjSum").textContent = `${S.rangeLabel("", o.range)} ${n}개에서 ${t.per}${t.k === "I" ? "개" : "문제"} × ${o.count}장`;
+  $("hjProg").hidden = !seq;
+  if (seq) $("hjProg").innerHTML = hjProgHtml(hjpGet(o), kids.find((k) => k.id === hjKid)?.nick || "", n, t.per, "개");
+}
+function paintHj() {
+  const sj = hjSel.lv === "SJ";
+  $("hjTitle").textContent = sj ? "사자성어 프린트" : "한자 프린트";
+  $("hjPage").querySelector(".page-title text").textContent = sj ? "四" : "字";
+  $("hjStd").textContent = sj ? "급수와 관계없이 많이 쓰는 사자성어" : "한국어문회(어문회) 한자능력검정시험 기준";
+  $("hjLv").hidden = $("hjLvLab").hidden = sj;
+  $("hjCodeIn").placeholder = `문제지 번호로 다시 뽑기 (예: ${sj ? "SJAI-K4PX" : "HJ8NH-K4PX"})`;
+  const H = hjM(hjSel), o = hjSel, ty = H.typeOf(o.type);
+  if (sj) { paintSj(H, o); return; }
+  const canW = true, prac = H.writePractice(o.lv); // v539: 8급~7급도 한자 쓰기(연습용)
+  const kidsList = kids.filter((k) => !k.adult);
+  paintHjKids(kidsList);
   $("hjLv").innerHTML = H.LEVELS.map((l) => `<button type="button" role="radio" data-lv="${l.k}" aria-checked="${l.k === o.lv}">${l.name}</button>`).join("");
   // 8급은 주제, 7급Ⅱ부터는 이 급수 새 한자 / 이 급수까지 전체
   if (o.lv === "8") { if (o.range === "A") o.range = "N"; }
@@ -10273,19 +10307,26 @@ function paintHj() {
   const pg = hjpGet(o), seq = (o.mode || "seq") === "seq" && !t2.all && !isM, sp = H.seqPer(o.lv, o.range, o.type);
   const kn = kids.find((k) => k.id === hjKid)?.nick || "";
   $("hjProg").hidden = !seq;
-  if (seq) $("hjProg").innerHTML = pg && pg.d
-    ? `${kn ? `<b>${esc(kn)}</b> · ` : ""}${pg.c}바퀴째 · 오늘 <b>${(pg.d || 0) + 1}장째</b> · 이번 바퀴 ${pool}자 중 <b>${Math.min(pool, pg.p)}자</b> 나옴<span class="hj-bar"><i style="width:${Math.min(100, Math.round((pg.p / pool) * 100))}%"></i></span>${pg.p === 0 && pg.c > 1 ? `<small>한 바퀴 끝! 다시 섞어서 시작해요</small>` : ""}<button type="button" class="hj-reset" id="hjReset">처음부터</button>`
-    : `${kn ? `<b>${esc(kn)}</b> · ` : ""}첫 장이에요 · 한 장에 ${Math.min(sp, pool)}자씩, ${Math.ceil(pool / Math.max(1, sp))}장이면 ${pool}자를 한 바퀴 다 봐요`;
+  if (seq) $("hjProg").innerHTML = hjProgHtml(pg, kn, pool, sp, "자");
   void ty;
 }
 async function openHj() {
   try { await hjLoad(); } catch { toast("한자 프린트를 불러오지 못했어요. 인터넷을 확인해 주세요."); return; }
-  hjSel ||= hjDefault();
+  if (!hjSel || hjSel.lv === "SJ") hjSel = hjDefault();
   paintHj();
   $("hjPage").showModal();
   if (AUTH.user && !PEEK) hjpPull();
 }
-const hjCodes = (o) => Array.from({ length: HJM.typeOf(o.type).all ? 1 : o.count }, () => HJM.makeCode(o.lv, o.range, o.type));
+async function openSj() {
+  try { await sjLoad(); } catch { toast("사자성어 프린트를 불러오지 못했어요. 인터넷을 확인해 주세요."); return; }
+  let o = null; try { o = JSON.parse(localStore.getItem(SJ_KEY) || "null"); } catch {}
+  hjSel = o?.lv === "SJ" && SJM.typeOf(o.type) ? o : { lv: "SJ", range: "A", type: "I", count: 1, ans: true, mode: "seq" };
+  paintHj();
+  $("hjPage").showModal();
+  if (AUTH.user && !PEEK) hjpPull();
+}
+$("sjOpen").addEventListener("click", openSj);
+const hjCodes = (o) => { const H = hjM(o); return Array.from({ length: H.typeOf(o.type).all ? 1 : o.count }, () => H.makeCode(o.lv, o.range, o.type)); };
 // 인쇄하면 진도를 저장 (뽑기만 하고 인쇄 안 하면 그대로)
 // v549: 한자 포트폴리오 — 신문처럼 처음 쓸 때 '한자' 칸을 만들고, 아이별로 기록 한 줄
 function hjEnsureCat() {
@@ -10313,12 +10354,12 @@ function hjCommit() {
   const [kid, k] = a.key.split("|"); if (AUTH.user && !PEEK && kid !== "-") sync.hjProgPut(kid, k, a.next);
 }
 async function hjShow(codes, withAns, free = false, adv = null) {
-  const H = await hjLoad();
+  const sj = /^SJ/.test(codes[0] || ""), H = sj ? await sjLoad() : await hjLoad();
   const sheets = codes.map((c) => H.makeSheet(c)).filter(Boolean);
   if (!sheets.length) { toast("문제지 번호를 다시 확인해 주세요"); return; }
   if (sheets.some((sh) => sh.type.k === "T" || sh.type.k === "M") && !(await H.loadStrokes())) toast("획순을 불러오지 못했어요. 획순 없이 보여 드려요", 2600);
   const s0 = sheets[0], step = s0.code.split("-")[0];
-  wsCur = { id: step, n: sheets.length, free, paid: false, tok: crypto.randomUUID?.() || String(Date.now()) + Math.random(), label: `한자 ${H.sheetTitle(s0)}`, kind: "한자 학습지", adv };
+  wsCur = { id: step, n: sheets.length, free, paid: false, tok: crypto.randomUUID?.() || String(Date.now()) + Math.random(), label: `${sj ? "" : "한자 "}${H.sheetTitle(s0)}`, kind: "한자 학습지", adv };
   if (AUTH.user && !PEEK) sync.wsLogAdd("make", step, sheets.length);
   const qrs = await Promise.all(sheets.map((sh) => (H.hasAnswers(sh) ? WSM_QR(`${location.origin}/hj.html?c=${sh.code}`) : "")));
   const pages = sheets.flatMap((sh, i) => H.sheetPages(sh, qrs[i]));
@@ -10370,6 +10411,41 @@ addEventListener("message", (e) => {
 });
 const hcPfOk = (d) => typeof d.what === "string" && d.what.length <= 80 && kids.some((k) => k.id === d.kid);
 $("hcOpen").addEventListener("click", openHc);
+// ---------- v676: 사자성어 이야기 카드 — sjcard.html, 아이별 기록은 hj_progress(k="sjcard"), 바나나는 한자 그림 카드와 합쳐 하루 1개 ----------
+const SC_KEY = "kbc:sjcard";
+let scSt = {}, scKid = null;
+try { scSt = JSON.parse(localStore.getItem(SC_KEY) || "{}") || {}; } catch { scSt = {}; }
+const scSave = () => { try { localStore.setItem(SC_KEY, JSON.stringify(scSt)); } catch {} };
+const scSend = (m) => $("scFrame").contentWindow?.postMessage(m, location.origin);
+const scInit = () => scSend({ t: "sc-init", kids: hcKids(), kid: scKid, states: scSt });
+async function scPull() {
+  const rows = await sync.hjProgGet(); if (!rows) return;
+  for (const r of rows) { if (r.k !== "sjcard") continue; const a = scSt[r.kid_id]; if (!a || (r.v?.at || 0) > (a.at || 0)) { scSt[r.kid_id] = r.v; scSend({ t: "sc-state", kid: r.kid_id, v: r.v }); } }
+  scSave();
+}
+async function openSc() {
+  if (!AUTH.user || AUTH.offline) { toast("사자성어 이야기 카드는 로그인하고 인터넷에 연결돼 있을 때 할 수 있어요", 3000); return; }
+  if (!PEEK) {
+    let r = null; try { r = await sync.hjCharge("card"); } catch { r = null; }
+    if (r && r.ok === false) { bnNeed(r.need || 1, r.total, "사자성어 이야기 카드를 보려면"); return; }
+    if (r?.paid) { toast(`<span class="bn-toast">${BN_SVG}−1 · 한자·사자성어 카드 · 오늘은 더 안 빠져요</span>`, 2600, true); bnLoad(); }
+  }
+  const ks = hcKids();
+  if (!ks.some((k) => k.id === scKid)) scKid = (ks.find((k) => k.id === activeKid) || ks[0])?.id || "-";
+  const f = $("scFrame");
+  if (!f.src.includes("/sjcard.html")) f.src = "/sjcard.html"; else scInit();
+  $("scPage").showModal();
+  if (AUTH.user && !PEEK) scPull();
+}
+addEventListener("message", (e) => {
+  if (e.origin !== location.origin || e.source !== $("scFrame").contentWindow) return;
+  const d = e.data || {};
+  if (d.t === "sc-ready") scInit();
+  else if (d.t === "sc-kid") scKid = d.kid;
+  else if (d.t === "sc-save" && d.kid && Array.isArray(d.v?.known)) { scSt[d.kid] = d.v; scSave(); if (AUTH.user && !PEEK && d.kid !== "-") sync.hjProgPut(d.kid, "sjcard", d.v); }
+  else if (d.t === "sc-close") $("scPage").close();
+});
+$("scOpen").addEventListener("click", openSc);
 
 $("hjClose").addEventListener("click", () => $("hjPage").close());
 $("hjLv").addEventListener("click", (e) => { const b = e.target.closest("[data-lv]"); if (!b || b.dataset.lv === hjSel.lv) return; hjSel.lv = b.dataset.lv; hjSel.range = "N"; hjSave(); paintHj(); });
@@ -10379,7 +10455,7 @@ $("hjCount").addEventListener("click", (e) => { const b = e.target.closest("[dat
 $("hjWithAns").addEventListener("change", () => { hjSel.ans = $("hjWithAns").checked; hjSave(); });
 $("hjGo").addEventListener("click", async () => {
   if (!hjSel || !(await wsCan("한자 학습지"))) return;
-  const ty = HJM.typeOf(hjSel.type);
+  const ty = hjM(hjSel).typeOf(hjSel.type);
   if ((hjSel.mode || "seq") === "seq" && !ty.all && hjSel.type !== "M") {
     const plan = hjSeqPlan(hjSel, hjSel.count);
     wsLast = { ...hjSel, hj: true, seqOnly: true };
@@ -10394,13 +10470,13 @@ $("hjMode").addEventListener("click", (e) => { const b = e.target.closest("[data
 $("hjProg").addEventListener("click", (e) => {
   if (!e.target.closest("#hjReset")) return;
   if (!confirm("이 아이의 이 학습지 진도를 처음부터 다시 시작할까요?")) return;
-  const k = hjpKey(hjKid, hjSel), z = { s: HJM.newSeed(), p: 0, c: 1, d: 0 }; delete hjProg[k]; hjpSave();
+  const k = hjpKey(hjKid, hjSel), z = { s: hjM(hjSel).newSeed(), p: 0, c: 1, d: 0 }; delete hjProg[k]; hjpSave();
   const [kid, kk] = k.split("|"); if (AUTH.user && !PEEK && kid !== "-") sync.hjProgPut(kid, kk, z);
   paintHj();
 });
 $("hjCodeForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const H = await hjLoad(), c = H.parseCode($("hjCodeIn").value);
+  const v = $("hjCodeIn").value, H = /^\s*SJ/i.test(v) ? await sjLoad() : await hjLoad(), c = H.parseCode(v);
   if (!c) { toast("문제지 번호를 다시 확인해 주세요 (예: HJ8NH-K4PX)"); return; }
   wsLast = { lv: c.lv, range: c.range, type: c.type, count: 1, ans: true, hj: true };
   hjShow([c.code], true, true); // 번호로 다시 연 문제지는 무료
@@ -12810,13 +12886,13 @@ let admWsDays = 7;
 async function paintAdmWs() {
   const box = $("admWs");
   try {
-    const [st, , hm] = await Promise.all([sync.adminWsStats(admWsDays), wsLoad(), import("./hanja.js").catch(() => null)]);
+    const [st, , hm, sm] = await Promise.all([sync.adminWsStats(admWsDays), wsLoad(), import("./hanja.js").catch(() => null), import("./saja.js").catch(() => null)]);
     const name = new Map(); for (const g of WSM.CURRICULUM) for (const u of g.units) for (const s of u.steps) name.set(s.id, `${g.g[0] === "H" ? g.label : (g.g[0] === "E" ? "초" : "중") + g.g.slice(1)} ${s.title}`);
     box.hidden = false;
     box.innerHTML = `<details><summary>🧮 연산·한자 프린트 · 최근 ${admWsDays}일 <b>${st.make}장</b> 만들었어요</summary>
       <div class="aw-days">${[7, 30].map((d) => `<button type="button" data-wsd="${d}" aria-pressed="${d === admWsDays}">${d}일</button>`).join("")}</div>
       <div class="adm-tiles aw-t"><div><b>${st.make}</b><small>만든 문제지 (${st.make_times}번)</small></div><div><b>${st.print}</b><small>인쇄 창 열림</small></div><div><b>${st.qr}</b><small>QR 정답 보기</small></div><div><b>${st.users}</b><small>쓴 회원</small></div></div>
-      ${st.top.length ? `<p class="aw-h">많이 뽑은 문제지</p><ol class="aw-l">${st.top.map((x) => `<li>${esc(name.get(x.step) || hjStepName(hm, x.step) || x.step)} <small>${x.n}장</small></li>`).join("")}</ol>` : ""}
+      ${st.top.length ? `<p class="aw-h">많이 뽑은 문제지</p><ol class="aw-l">${st.top.map((x) => `<li>${esc(name.get(x.step) || hjStepName(hm, x.step) || sm?.stepName(x.step) || x.step)} <small>${x.n}장</small></li>`).join("")}</ol>` : ""}
       ${st.who.length ? `<p class="aw-h">많이 쓴 회원</p><ol class="aw-l">${st.who.map((x) => `<li>${esc(x.nick)} <small>${x.n}장</small></li>`).join("")}</ol>` : `<p class="muted">아직 기록이 없어요. 오늘부터 쌓여요.</p>`}
     </details>`;
   } catch { box.hidden = true; }
@@ -13702,7 +13778,7 @@ function blTabs() {
   if (blIsLoc()) $("blNote").innerHTML = `${esc(BL_LOC[bl.tag].note)}${BL_LOC[bl.tag].ask ? ` <button type="button" class="bl-ask" data-ask>틀린 곳 알려주기 🧡</button>` : ""}`;
 }
 const blGo = () => { if (vd.on) vdShow(false); if (wb.on) wbShow(false); blTabs(); blLoad(); $("listsPage").scrollTop = 0; };
-const BL_VIEW = { hub: ["바나나 도서관", ""], lib: ["바나나 도서관", ""], print: ["바나나 학습지 · 프린트", "집에서 뽑아 쓰는 연산 · 한자 학습지와 QR"] };
+const BL_VIEW = { hub: ["바나나 도서관", ""], lib: ["바나나 도서관", ""], print: ["바나나 학습지 · 프린트", "집에서 뽑아 쓰는 연산 · 한자 · 사자성어 학습지와 QR"] };
 let blBigDone = false;
 
 /* v579: 추천 목록 = 책 묶음 카드 (표지 몇 개 + 권수) */
@@ -14208,7 +14284,7 @@ async function bnLoad(announce = false) {
 }
 // v431: 바나나 모으는 법 · 쓰는 곳
 const BN_HOW = `<div class="bn-rule"><b>모으는 법</b><br>책장 첫 책 +10 <small>(아이마다)</small> · 게시판 글 +5 · 블로그 글 +3 <small>(200자 이상, 질문 게시판은 빼고)</small><br>바나나그램 +1 · 한줄평 +1 <small>(20자 이상)</small> · 포트폴리오 기록한 날 +1 · AR·렉사일 처음 넣기 +1<br>팀방 참가 +10 · 팀방 끝까지 마치면 +10 · 팀장: 팀방 열면 +50, 끝까지 마치면 +100<br>뉴베리 인증글 +1 <small>(하루에 한 번)</small></div>
-    <div class="bn-rule use"><b>쓰는 곳</b><br>신문 PDF 보기 −2 <small>(한 호에 한 번, 다시 보면 무료)</small> · 연산 학습지 인쇄 −1 <small>(한 번 뽑을 때마다)</small><br>한자 학습지 인쇄 −1 · 한자 그림 카드 &amp; 게임 −1 <small>(각각 하루에 한 번)</small><br>뉴베리 워크북 받기 −3 <small>(한 주에 한 번, 다시 받으면 무료)</small></div>`;
+    <div class="bn-rule use"><b>쓰는 곳</b><br>신문 PDF 보기 −2 <small>(한 호에 한 번, 다시 보면 무료)</small> · 연산 학습지 인쇄 −1 <small>(한 번 뽑을 때마다)</small><br>한자·사자성어 학습지 인쇄 −1 · 한자 그림 카드 &amp; 게임, 사자성어 카드 −1 <small>(각각 하루에 한 번)</small><br>뉴베리 워크북 받기 −3 <small>(한 주에 한 번, 다시 받으면 무료)</small></div>`;
 // v431: 바나나가 모자랄 때 — 모으는 법 안내
 function bnNeed(need, have, what) {
   let d = $("bnNeedDlg");

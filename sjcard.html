@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사자성어 이야기 카드 · 바나나북코드</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
+<!-- 앱(app.js openSc)이 창에 띄우고 아이별 기록을 맡음: sc-ready / sc-init / sc-save / sc-kid / sc-close. 틀은 hjcard.html 과 같음 -->
+<style>
+:root{color-scheme:light;--bg:#F3EFE6;--card:#FBF9F4;--line:#E2DCCF;--ink:#1E2420;--muted:#6E776F;--y:#F7D96B;--yl:#FFF7D9;--yb:#EDC443;--hn:#8A5A1E;--hi:#5A3E1B;--raise:2px 2px 6px #D9D2C3,-2px -2px 6px #fff}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",-apple-system,"Apple SD Gothic Neo",sans-serif;overflow-x:clip;word-break:keep-all}
+.hz{font-family:"Noto Serif KR","Batang","AppleMyungjo",serif;font-weight:500}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,.cd:focus-visible{outline:3px solid var(--yb);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.top,main{max-width:560px;margin:0 auto}.top{padding:18px 16px 4px}main{padding:14px 16px 40px}
+h1{margin:0;padding-right:48px;font-size:25px;line-height:1.15;display:flex;align-items:center;gap:10px;letter-spacing:-.5px}h1 svg{width:34px;height:34px;flex:none}
+.sub{margin:6px 0 0;color:var(--muted);font-size:14px}
+.hx{position:fixed;top:10px;right:10px;z-index:9;width:44px;height:44px;border-radius:50%;border:0;background:var(--card);box-shadow:var(--raise);font-size:18px;color:var(--muted)}
+.kids{display:flex;gap:6px;margin:10px 0 0;flex-wrap:wrap}.kids button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:5px 14px;font-weight:700;font-size:14px;color:var(--muted);min-height:36px}.kids button[aria-checked=true]{background:var(--y);border-color:var(--yb);color:var(--hi)}
+.prog{display:flex;align-items:center;gap:10px;margin:12px 0 0;font-size:14px;color:var(--muted)}.prog b{color:var(--hi)}
+.bar{flex:1;height:8px;border-radius:4px;background:#E8E1D2;overflow:hidden}.bar i{display:block;height:100%;background:var(--yb);transition:width .4s}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);margin:14px 0 0;border:1.5px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+.tabs button{border:0;background:none;padding:11px 0;font-weight:700;color:var(--muted);min-height:44px;font-size:15px}.tabs button+button{border-left:1px solid var(--line)}.tabs button[aria-selected=true]{background:var(--y);color:var(--hi)}
+.stage{perspective:1400px;display:flex;justify-content:center}
+.cd{position:relative;width:min(100%,400px);display:grid;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.3,.7,.3,1);cursor:pointer}.cd.flip{transform:rotateY(180deg)}
+.fc{grid-area:1/1;min-height:470px;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:24px;padding:18px;display:flex;flex-direction:column}
+.fr{align-items:center;background:var(--yl);border:2.5px solid var(--yb);box-shadow:0 10px 26px rgba(138,90,30,.16)}
+.bk{background:#fff;border:1.5px solid var(--line);transform:rotateY(180deg);box-shadow:0 10px 26px rgba(30,36,32,.1)}
+.tag{font-size:12px;font-weight:800;color:var(--hn);background:#fff;border-radius:999px;padding:3px 10px;border:1px solid #F0DFA6}
+.four{flex:1;width:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:2px;align-content:center;text-align:center}
+.four .hz{display:block;font-size:clamp(56px,19vw,78px);line-height:1.12}.four small{display:block;margin-top:6px;font-size:13px;letter-spacing:-.4px;line-height:1.3;color:var(--hn)}
+.hint{font-size:13px;color:var(--hn);margin:4px 0 0}
+.bk h2{margin:0;font-size:27px;line-height:1.25;display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}.bk h2 .hz{font-size:22px;color:var(--hn)}
+.bk h3{margin:10px 0 0;font-size:13px;color:var(--muted)}.bk h3 small{font-weight:500;font-size:13px}
+.bk .st{margin:7px 0 0;font-size:15.5px;line-height:1.6}
+.mean{margin-top:13px;background:var(--yl);border-radius:12px;padding:9px 12px;font-size:15px}.ex{margin:9px 2px 0;font-size:14px;color:var(--muted)}.ex b{color:var(--hi)}
+.nav{display:grid;grid-template-columns:48px 1fr 1fr 48px;gap:8px;margin:14px auto 0;max-width:400px}.nav button{border:0;border-radius:14px;min-height:52px;font-weight:800;background:var(--card);box-shadow:var(--raise)}.nav .ok{background:var(--hn);color:#FFF4CC;box-shadow:none}.nav .again{background:#fff}
+.cnt{text-align:center;color:var(--muted);font-size:13px;margin:10px 0 0}
+.fin{text-align:center;background:var(--yl);border:2.5px solid var(--yb);border-radius:24px;padding:28px 16px;max-width:400px;margin:0 auto}.fin b{font-size:21px;display:block}.fin p{margin:6px 0 14px;color:var(--muted);font-size:14px}
+.go{border:0;border-radius:14px;background:var(--hn);color:#FFF4CC;font-weight:800;min-height:52px;width:100%;margin-top:8px}.go2{border:0;border-radius:14px;background:#fff;font-weight:700;min-height:46px;width:100%;margin-top:8px;box-shadow:var(--raise)}
+.q{background:var(--card);border-radius:20px;box-shadow:var(--raise);padding:18px 16px;text-align:center}.q p{margin:0;font-size:13px;color:var(--muted)}.q b{display:block;font-size:28px;line-height:1.3}.q .hz{font-size:26px;color:var(--hn)}
+.ans{display:grid;gap:8px;margin-top:12px}.ans button{border:2px solid transparent;border-radius:14px;background:var(--card);box-shadow:var(--raise);min-height:54px;padding:10px 14px;text-align:left;font-weight:700;font-size:15.5px;line-height:1.4;color:var(--ink)}
+.ans button.r{background:var(--yl);border-color:var(--yb);box-shadow:none}.ans button.w{background:#FBE3E0;border-color:#E9A79F;box-shadow:none}
+.gt{margin:16px 2px 8px;font-size:15px;font-weight:800;color:var(--hi)}.gt:first-child{margin-top:0}
+.ag{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}@media (min-width:520px){.ag{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.ag button{border:1.5px solid transparent;border-radius:14px;background:var(--card);box-shadow:var(--raise);padding:10px 6px;min-height:66px;position:relative}.ag b{display:block;font-size:16px}.ag .hz{font-size:16px;color:var(--hn)}
+.ag button.k{background:var(--yl);box-shadow:none;border-color:var(--yb)}.ag button.k::after{content:"✓";position:absolute;top:4px;right:9px;font-size:12px;font-weight:800;color:var(--hn)}
+.note{font-size:12.5px;color:var(--muted);margin:18px 0 0;line-height:1.55}
+</style></head><body>
+<header class="top">
+ <h1><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="16" fill="#F7D96B"/><rect x="10" y="10" width="44" height="44" rx="11" fill="#FFF7D9" stroke="#B9862E" stroke-width="2.5"/><text x="32" y="44" text-anchor="middle" font-size="30" font-weight="900" font-family="'Noto Serif KR','Nanum Myeongjo',serif" fill="#5A3E1B">四</text></svg>사자성어 이야기 카드</h1>
+ <p class="sub">옛이야기에서 나온 사자성어 · 이야기로 익혀요</p>
+ <button class="hx" id="hx" hidden aria-label="닫기">✕</button>
+ <div class="kids" id="kids" role="radiogroup" aria-label="아이" hidden></div>
+ <div class="prog"><span>외운 카드 <b id="kn">0</b> / <b id="kt">40</b></span><span class="bar"><i id="kb" style="width:0"></i></span></div>
+ <div class="tabs" role="tablist"><button role="tab" data-t="card" aria-selected="true">카드</button><button role="tab" data-t="quiz" aria-selected="false">뜻 맞히기</button><button role="tab" data-t="all" aria-selected="false">전체</button></div>
+</header>
+<main>
+<section id="vcard">
+ <div id="sess"><div class="stage"><div class="cd" id="cd" role="button" tabindex="0" aria-label="카드 뒤집기"><div class="fc fr" id="fr"></div><div class="fc bk" id="bk"></div></div></div>
+ <div class="nav"><button id="prev" aria-label="앞 카드">‹</button><button class="again" id="again">몰라요</button><button class="ok" id="ok">알아요</button><button id="next" aria-label="다음 카드">›</button></div>
+ <p class="cnt" id="cnt"></p></div>
+ <div class="fin" id="fin" hidden><b>40장을 모두 외웠어요! 🍌</b><p>「뜻 맞히기」로 다시 확인해 볼까요?</p><button class="go" id="fQuiz">뜻 맞히기</button><button class="go2" id="fFree">카드 다시 보기</button></div>
+</section>
+<section id="vquiz" hidden></section>
+<section id="vall" hidden></section>
+</main>
+<script type="module">
+import { SAJA, hunumOf, loadFont, alike } from "/saja.js";
+loadFont();
+// 이야기는 바나나북코드가 아이 눈높이로 새로 씀 (소리|나온 책|이야기 세 토막)
+const RAW = `#삼국지 이야기
+삼고초려|『삼국지』|유비는 제갈량이 아주 지혜롭다는 말을 듣고 그가 사는 초가집을 찾아갔어요.|두 번이나 만나지 못하고 돌아왔지만, 유비는 포기하지 않고 세 번째로 찾아갔지요.|그 정성에 마음이 움직인 제갈량은 유비를 돕기로 했어요.
+도원결의|소설 『삼국지연의』|나라가 어지러울 때 유비, 관우, 장비가 만났어요. 세 사람은 백성을 돕고 싶은 마음이 꼭 같았지요.|셋은 복숭아꽃이 핀 동산에서 의형제가 되기로 약속했어요.|“태어난 날은 달라도, 끝까지 함께하자!”
+괄목상대|『삼국지』|오나라 장수 여몽은 싸움은 잘했지만 책을 읽지 않았어요. 임금 손권은 여몽에게 공부를 해 보라고 했지요.|얼마 뒤 여몽을 만난 노숙은 깜짝 놀랐어요. 아는 것이 몰라보게 많아졌거든요.|여몽이 말했어요. “선비는 사흘만 떨어져 있어도 눈을 비비고 다시 보아야 합니다.”
+수어지교|『삼국지』|유비가 제갈량과 날마다 가까이 지내자 관우와 장비는 서운했어요.|유비는 두 아우를 달래며 말했어요. “내가 제갈량을 만난 것은 물고기가 물을 만난 것과 같다네.”|그 말을 들은 관우와 장비는 더 불평하지 않았어요.
+대기만성|『삼국지』|위나라의 최림은 이름이 알려지지 않아 친척들에게도 무시를 당했어요.|하지만 사촌 형 최염은 그를 알아보았지요. “큰 종이나 솥은 금방 만들어지지 않는단다. 너도 늦게 크게 될 사람이야.”|최림은 뒷날 나라에서 가장 높은 벼슬까지 올랐어요.
+#동물 이야기
+어부지리|『전국책』|강가에서 조개가 입을 벌리고 햇볕을 쬐고 있었어요. 도요새가 조갯살을 쪼자 조개는 입을 꽉 다물어 부리를 물었지요.|“비가 안 오면 너는 말라 죽을걸!” “내가 안 놓으면 너야말로 굶어 죽을걸!”|둘이 서로 버티는 사이, 지나가던 어부가 힘도 안 들이고 둘 다 잡아 갔어요.
+새옹지마|『회남자』|국경 마을 노인의 말이 달아났어요. 이웃들이 위로하자 노인은 “이 일이 복이 될지 누가 알겠소?” 했지요.|몇 달 뒤 그 말이 좋은 말을 데리고 돌아왔어요. 그런데 아들이 그 말을 타다 떨어져 다리를 다쳤어요.|얼마 뒤 전쟁이 났지만, 아들은 다리 때문에 싸움터에 가지 않아 목숨을 지켰어요.
+호가호위|『전국책』|호랑이에게 잡힌 여우가 말했어요. “나는 하늘이 정한 동물의 왕이야. 못 믿겠으면 내 뒤를 따라와 봐.”|호랑이가 따라가 보니 정말 동물들이 모두 달아났어요.|사실 동물들은 여우 뒤에 있는 호랑이가 무서웠던 거예요. 호랑이만 그것을 몰랐지요.
+조삼모사|『장자』·『열자』|원숭이를 기르는 저공은 먹이가 모자라자 말했어요. “도토리를 아침에 세 개, 저녁에 네 개 줄게.”|원숭이들이 화를 냈어요. “그럼 아침에 네 개, 저녁에 세 개는 어떠냐?”|하루에 일곱 개인 것은 똑같은데, 원숭이들은 좋아서 껑충껑충 뛰었어요.
+당랑거철|『회남자』|제나라 임금이 사냥을 가는데, 작은 벌레 하나가 앞발을 들고 수레바퀴를 막아섰어요.|“저것은 사마귀입니다. 앞으로 나아갈 줄만 알고, 제 힘은 생각하지 않는 벌레지요.”|임금은 그 용기가 대단하다며 수레를 돌려 피해 갔어요. 지금은 ‘무모하다’는 뜻으로 써요.
+화사첨족|『전국책』|하인들이 술 한 그릇을 놓고 내기를 했어요. “땅에 뱀을 가장 먼저 그린 사람이 마시자!”|제일 먼저 그린 사람이 으스대며 말했어요. “나는 발까지 그릴 수 있지.”|그러자 다른 사람이 술을 가져가며 말했어요. “뱀은 발이 없으니 그건 뱀이 아니야.”
+군계일학|『진서』|혜소는 아버지를 일찍 여의었지만 바르고 의젓하게 자랐어요.|혜소가 처음 서울에 갔을 때, 많은 사람 사이에 서 있어도 한눈에 띄었지요.|그 모습을 본 사람이 말했어요. “마치 닭 무리 속에 학 한 마리가 서 있는 것 같았어요.”
+정저지와|『장자』|우물 안 개구리가 바다에서 온 자라에게 자랑했어요. “여기는 정말 넓고 좋아. 들어와 봐!”|자라는 바다 이야기를 들려주었어요. “바다는 천 리보다 넓고, 몇 해나 가물어도 물이 줄지 않아.”|개구리는 깜짝 놀라 아무 말도 하지 못했어요.
+수주대토|『한비자』|송나라의 한 농부가 밭을 가는데, 토끼 한 마리가 달려오다 나무 그루터기에 부딪혀 죽었어요.|힘 안 들이고 토끼를 얻은 농부는 그날부터 일을 그만두고 그루터기만 지켜보았지요.|토끼는 다시 오지 않았고, 밭에는 잡초만 자랐어요.
+일거양득|『사기』|호랑이 두 마리가 소 한 마리를 잡아먹고 있었어요. 변장자가 칼을 들고 나서려 하자 한 아이가 말렸어요.|“조금만 기다리세요. 곧 서로 먹으려고 싸울 거예요.”|정말 둘이 싸워 하나는 죽고 하나는 크게 다쳤지요. 변장자는 한 번에 호랑이 두 마리를 잡았어요.
+#노력한 사람들
+형설지공|『진서』·『몽구』|차윤은 집이 가난해 등불을 켤 기름이 없었어요. 여름밤이면 반딧불이를 얇은 주머니에 담아 그 빛으로 책을 읽었지요.|손강은 겨울밤에 눈에 비친 달빛으로 책을 읽었어요.|두 사람은 이렇게 공부해서 훌륭한 관리가 되었어요.
+우공이산|『열자』|아흔 살 우공의 집 앞을 큰 산 두 개가 막고 있었어요. 우공은 가족과 함께 흙을 퍼 나르기 시작했지요.|사람들이 비웃자 우공이 말했어요. “내가 못 하면 아들이, 아들이 못 하면 손자가 하면 되오. 산은 더 커지지 않으니까요.”|그 마음에 감동한 하늘이 산을 옮겨 주었어요.
+마부작침|『방여승람』|어린 이백은 공부가 싫어져서 산을 내려오고 있었어요. 냇가에서 한 할머니가 큰 도끼를 갈고 있었지요.|“무엇을 하세요?” “바늘을 만들고 있단다. 그만두지 않고 갈면 언젠가는 바늘이 되지.”|이백은 부끄러워 산으로 돌아가 끝까지 공부했고, 뒷날 이름난 시인이 되었어요.
+위편삼절|『사기』|종이가 없던 옛날에는 대나무 조각을 가죽끈으로 엮어 책을 만들었어요.|공자는 나이가 들어 『주역』이라는 책을 좋아해서 읽고 또 읽었지요.|얼마나 많이 펼쳐 보았는지, 책을 엮은 가죽끈이 세 번이나 끊어졌어요.
+맹모삼천|『열녀전』|어린 맹자는 무덤 가까이 살 때 장례 지내는 놀이를 했어요. 어머니는 시장 옆으로 이사했지요.|그러자 맹자는 장사하는 놀이를 했어요. 어머니는 다시 글방 옆으로 이사했어요.|맹자가 예절을 따라 하며 놀자 어머니는 말했어요. “이곳이 내 아이가 살 만한 곳이구나.”
+개과천선|『진서』|주처는 힘이 세고 거칠어서 마을 사람들이 무서워했어요. 사람들은 호랑이와 교룡과 주처를 ‘세 가지 걱정거리’라고 불렀지요.|그 말을 들은 주처는 호랑이와 교룡을 물리치고, 마지막으로 자기 자신을 고치기로 했어요.|주처는 열심히 배워 나라를 위해 일하는 훌륭한 사람이 되었어요.
+#친구와 은혜
+관포지교|『사기』|관중과 포숙이 함께 장사를 했어요. 관중이 돈을 더 가져가도 포숙은 “관중네 집이 가난해서 그래.” 하고 감싸 주었지요.|포숙은 관중을 임금님께 추천하고, 자기는 더 낮은 자리에서 일했어요.|관중이 말했어요. “나를 낳아 주신 분은 부모님이지만, 나를 알아준 사람은 포숙이다.”
+결초보은|『춘추좌씨전』|위과는 아버지가 돌아가신 뒤, 혼자 남은 새어머니가 새 삶을 살 수 있게 도와주었어요.|뒷날 싸움터에서 위과가 위험해졌을 때, 한 노인이 풀을 묶어 적의 장수를 넘어뜨렸지요.|그날 밤 꿈에 노인이 나타나 말했어요. “나는 그 새어머니의 아버지요. 은혜를 갚은 것이오.”
+죽마고우|『진서』|환온과 은호는 어릴 때 대나무 말을 타고 함께 놀던 사이였어요.|두 사람은 자라서 모두 유명해졌지만, 서로 이기려고 다투는 사이가 되었지요.|환온이 말했어요. “어릴 때 내가 버린 대나무 말을 은호가 주워 탔다네.” 지금은 ‘어릴 적 친구’라는 뜻으로만 써요.
+막역지우|『장자』|네 사람이 모여 이야기를 나누었어요. “삶과 죽음이 하나라는 것을 아는 사람이 있을까? 그런 사람과 친구가 되고 싶네.”|네 사람은 서로 바라보며 빙그레 웃었어요.|마음에 거스르는 것이 하나도 없었지요. 네 사람은 그렇게 친구가 되었어요.
+풍수지탄|『한시외전』|공자가 길을 가다가 슬피 우는 사람을 만났어요. 고어라는 사람이었지요.|“젊을 때 세상을 돌아다니느라 부모님을 돌보지 못했는데, 돌아와 보니 이미 돌아가셨습니다.”|“나무는 가만히 있고 싶어도 바람이 그치지 않고, 자식이 모시고 싶어도 부모님은 기다려 주지 않습니다.”
+#전쟁과 임금
+사면초가|『사기』|초나라 항우의 군대가 한나라 군대에 둘러싸였어요. 먹을 것도 얼마 남지 않았지요.|밤이 되자 사방에서 초나라 노래가 들려왔어요. 한나라 군대가 일부러 부르게 한 것이었어요.|항우는 깜짝 놀랐어요. “우리 초나라 사람들이 벌써 저렇게 많이 붙잡혔단 말인가?”
+와신상담|『사기』·『십팔사략』|오나라 부차는 아버지의 원수를 잊지 않으려고 딱딱한 장작 위에서 잠을 잤어요. 그리고 월나라 구천을 이겼지요.|이번에는 싸움에 진 구천이 쓰디쓴 쓸개를 곁에 두고 맛보며 부끄러움을 잊지 않았어요.|구천은 오랫동안 나라의 힘을 길러 마침내 오나라를 이겼어요.
+배수지진|『사기』|한나라 장수 한신은 군사가 적었어요. 그런데 일부러 강을 등지고 진을 쳤지요.|적군은 “도망갈 곳도 없는 곳에 진을 치다니!” 하고 비웃었어요.|하지만 물러설 곳이 없는 군사들은 온 힘을 다해 싸워 크게 이겼어요.
+파죽지세|『진서』|진나라 장수 두예가 오나라를 치고 있을 때, 잠시 쉬었다가 겨울에 다시 싸우자는 사람들이 있었어요.|두예가 말했어요. “지금 우리 힘은 대나무를 쪼개는 것과 같소. 몇 마디만 쪼개면 그다음은 칼만 대도 저절로 갈라지오.”|군대는 그대로 나아가 싸움에서 이겼어요.
+지록위마|『사기』|진나라의 신하 조고는 자기 힘이 얼마나 센지 보려고 임금에게 사슴을 바치며 말했어요. “말입니다.”|임금이 웃으며 “사슴을 보고 말이라고 하는구나.” 하자, 신하들은 눈치를 보았어요.|말이라고 맞장구치는 사람도 있었지요. 조고는 사슴이라고 바른말을 한 사람들을 벌주었어요.
+다다익선|『사기』|한나라 임금 유방이 장수 한신에게 물었어요. “나는 군사를 얼마나 거느릴 수 있겠소?” “십만 명쯤입니다.”|“그대는?” “저는 많으면 많을수록 좋습니다.”|“그런데 왜 내 밑에 있소?” “폐하께서는 장수들을 잘 거느리시기 때문입니다.”
+함흥차사|우리나라 『연려실기술』|조선을 세운 태조 이성계는 아들들이 임금 자리를 두고 싸우자 마음이 상해 함흥으로 떠났어요.|아들 태종은 아버지를 모셔 오려고 함흥으로 ‘차사’라는 심부름꾼을 여러 번 보냈지요.|그런데 떠난 차사가 좀처럼 돌아오지 않았다고 해요. 전해 오는 이야기라 실제 역사와는 조금 달라요.
+구밀복검|『자치통감』|당나라의 신하 이임보는 만나는 사람마다 듣기 좋은 말을 했어요.|하지만 자기보다 뛰어난 사람이 있으면 뒤에서 몰래 쫓아냈지요.|사람들이 말했어요. “이임보는 입에는 꿀이 있지만 배 속에는 칼이 있다.”
+백발백중|『전국책』|초나라에 양유기라는 활 잘 쏘는 사람이 있었어요.|백 걸음이나 떨어진 곳에서 버들잎을 쏘았는데, 백 번 쏘아 백 번을 다 맞혔지요.|구경하던 사람들은 모두 훌륭하다며 감탄했어요.
+#지혜와 어리석음
+각주구검|『여씨춘추』|한 사람이 배를 타고 강을 건너다 칼을 물에 빠뜨렸어요.|그 사람은 얼른 뱃전에 금을 그었어요. “내 칼이 여기서 떨어졌지!”|배가 멈추자 금을 그은 자리 밑으로 들어가 칼을 찾았어요. 배는 이미 움직였는데 칼이 거기 있을까요?
+화룡점정|『역대명화기』|화가 장승요가 절의 벽에 용 네 마리를 그렸는데, 눈동자를 그리지 않았어요. “눈을 그리면 용이 날아가 버린다오.”|사람들이 믿지 않자 두 마리에 눈동자를 찍었지요.|그러자 천둥이 치더니 두 마리가 하늘로 날아올랐어요. 눈을 안 그린 두 마리는 벽에 그대로 남았답니다.
+과유불급|『논어』|제자 자공이 공자에게 물었어요. “자장과 자하 가운데 누가 더 낫습니까?”|“자장은 지나치고, 자하는 모자란다.” “그럼 자장이 더 낫습니까?”|공자가 대답했어요. “지나친 것은 모자란 것과 같단다.”
+용두사미|『벽암록』|진존숙 스님이 찾아온 스님에게 말을 걸었어요. 그 스님은 대답 대신 “에잇!” 하고 큰소리를 쳤지요.|다시 말을 걸어도 또 “에잇!” 하고 소리만 질렀어요. 얼핏 보면 대단한 스님 같았어요.|“큰소리를 친 다음에는 어떻게 마무리할 거요?” 그 스님은 아무 말도 하지 못했어요.
+오리무중|『후한서』|장해라는 학자는 벼슬이 싫어 산속에 숨어 살았어요. 장해에게는 오 리나 되는 안개를 일으키는 재주가 있었지요.|삼 리 안개를 만들 줄 아는 사람이 배우러 왔지만, 장해는 숨어서 만나 주지 않았어요.|오 리나 되는 안개 속이라면 어디가 어디인지 알 수 없겠지요?`;
+const by = new Map(SAJA.map((x) => [x.r, x])), GROUPS = [], CARDS = [];
+for (const l of RAW.split("\n")) { if (l[0] === "#") { GROUPS.push(l.slice(1)); continue; } const [r, src, ...st] = l.split("|"); CARDS.push({ ...by.get(r), src, st, g: GROUPS.at(-1) }); }
+const $ = (i) => document.getElementById(i), N = CARDS.length;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const shuf = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const EMB = window.parent !== window; let KID = "-", KIDS = [], ST = {}, known = new Set(), pushT = null;
+try { if (!EMB) ST = JSON.parse(localStorage.getItem("sjCard") || "{}") || {}; } catch {}
+function push() {
+  const k = KID, v = { known: [...known], at: Date.now() }; ST[k] = v; clearTimeout(pushT);
+  pushT = setTimeout(() => { pushT = null; if (EMB) parent.postMessage({ t: "sc-save", kid: k, v }, location.origin); else try { localStorage.setItem("sjCard", JSON.stringify(ST)); } catch {} }, 300);
+}
+// 카드: 안 외운 것 차례로 (free = 전체에서 골라 왔거나 다 외운 뒤)
+let deck = [], pos = 0, free = false;
+const left = () => CARDS.map((_, i) => i).filter((i) => !known.has(CARDS[i].r));
+function reset() { free = false; deck = left(); pos = 0; show(); prog(); }
+function prog() { const n = CARDS.filter((x) => known.has(x.r)).length; $("kn").textContent = n; $("kt").textContent = N; $("kb").style.width = `${(n / N) * 100}%`; }
+function show() {
+  const done = !deck.length; $("sess").hidden = done; $("fin").hidden = !done; if (done) return;
+  pos = (pos + deck.length) % deck.length; const x = CARDS[deck[pos]], cd = $("cd");
+  cd.style.transition = "none"; cd.classList.remove("flip"); void cd.offsetWidth; cd.style.transition = "";
+  $("fr").innerHTML = `<span class="tag">${esc(x.g)}</span><div class="four">${[...x.w].map((c, i) => `<div><span class="hz">${c}</span><small>${esc(hunumOf(x, i))}</small></div>`).join("")}</div><p class="hint">무슨 이야기일까요? · 누르면 뒷면</p>`;
+  $("bk").innerHTML = `<h2>${esc(x.r)}<span class="hz">${x.w}</span></h2><h3>이야기 <small>· ${esc(x.src)}</small></h3>${x.st.map((s) => `<p class="st">${esc(s)}</p>`).join("")}<div class="mean"><b>뜻</b> ${esc(x.m)}</div><p class="ex">${esc(x.e).replace(esc(x.r), `<b>${esc(x.r)}</b>`)}</p>`;
+  $("cnt").textContent = free ? `${pos + 1} / ${deck.length}` : `남은 카드 ${deck.length}장 · 몰라요는 조금 뒤에 다시 나와요`;
+}
+const flip = () => $("cd").classList.toggle("flip");
+$("cd").addEventListener("click", flip);
+$("cd").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } });
+$("next").addEventListener("click", () => { pos++; show(); }); $("prev").addEventListener("click", () => { pos--; show(); });
+$("ok").addEventListener("click", () => { const i = deck[pos]; known.add(CARDS[i].r); push(); prog(); if (free) pos++; else { deck.splice(pos, 1); if (pos >= deck.length) pos = 0; } show(); });
+$("again").addEventListener("click", () => { const i = deck[pos]; if (known.delete(CARDS[i].r)) { push(); prog(); } if (free) pos++; else { deck.splice(pos, 1); deck.splice(Math.min(pos + 3, deck.length), 0, i); if (deck[pos] === i && deck.length > 1) pos = 0; } show(); });
+$("fQuiz").addEventListener("click", () => tab("quiz")); $("fFree").addEventListener("click", () => openAt(0));
+function openAt(i) { free = true; deck = CARDS.map((_, j) => j); pos = i; tab("card", true); show(); scrollTo(0, 0); }
+// 뜻 맞히기: 10문제, 외운 것 먼저
+let Q = null;
+function qStart() { const k = shuf(CARDS.filter((x) => known.has(x.r))), o = shuf(CARDS.filter((x) => !known.has(x.r))); Q = { list: shuf([...k, ...o].slice(0, 10)), i: 0, ok: 0, miss: [], done: false }; qShow(); }
+function qShow() {
+  const v = $("vquiz");
+  if (Q.i >= Q.list.length) {
+    v.innerHTML = `<div class="fin"><b>10문제 중 ${Q.ok}문제 맞혔어요${Q.ok === 10 ? "! 🍌" : ""}</b><p>${Q.miss.length ? `다시 볼 카드: ${Q.miss.map((x) => esc(x.r)).join(", ")}` : "모두 맞혔어요. 참 잘했어요!"}</p><button class="go" id="qAgain">한 번 더 하기</button>${Q.miss.length ? '<button class="go2" id="qCards">틀린 카드 보기</button>' : ""}</div>`;
+    $("qAgain").addEventListener("click", qStart); $("qCards")?.addEventListener("click", () => { free = true; deck = Q.miss.map((x) => CARDS.indexOf(x)); pos = 0; tab("card", true); show(); }); return;
+  }
+  const x = Q.list[Q.i], opts = shuf([x, ...shuf(CARDS.filter((y) => y !== x && !alike(x, y))).slice(0, 3)]); Q.done = false;
+  v.innerHTML = `<div class="q"><p>${Q.i + 1} / ${Q.list.length}</p><b>${esc(x.r)}</b><span class="hz">${x.w}</span><p>알맞은 뜻을 골라 보세요</p></div><div class="ans">${opts.map((o) => `<button type="button" data-r="${esc(o.r)}">${esc(o.m)}</button>`).join("")}</div><button class="go" id="qNext" hidden>다음</button>`;
+  v.querySelector(".ans").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b || Q.done) return; Q.done = true; const hit = b.dataset.r === x.r; if (hit) Q.ok++; else { Q.miss.push(x); b.classList.add("w"); }
+    v.querySelector(`[data-r="${x.r}"]`).classList.add("r"); $("qNext").hidden = false; $("qNext").textContent = Q.i + 1 < Q.list.length ? "다음" : "결과 보기"; $("qNext").focus({ preventScroll: true }); $("qNext").scrollIntoView({ block: "nearest" });
+  });
+  $("qNext").addEventListener("click", () => { Q.i++; qShow(); });
+}
+function paintAll() { $("vall").innerHTML = GROUPS.map((g) => `<p class="gt">${esc(g)}</p><div class="ag">${CARDS.map((x, i) => (x.g === g ? `<button type="button" data-i="${i}"${known.has(x.r) ? ' class="k"' : ""}><b>${esc(x.r)}</b><span class="hz">${x.w}</span></button>` : "")).join("")}</div>`).join("") + '<p class="note">이야기는 옛 책에 나오는 내용을 아이 눈높이로 짧게 쓴 것이에요. 외운 표시는 아이마다 따로 저장돼요.</p>'; }
+$("vall").addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b) openAt(+b.dataset.i); });
+function tab(t, keep) {
+  document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.t === t)));
+  for (const k of ["card", "quiz", "all"]) $("v" + k).hidden = k !== t;
+  if (t === "card" && !keep) reset(); if (t === "quiz") qStart(); if (t === "all") paintAll();
+}
+document.querySelector(".tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (b) tab(b.dataset.t); });
+// 앱과 주고받기
+function setKid(id) { KID = id; known = new Set((ST[id]?.known || []).filter((r) => by.has(r))); $("kids").innerHTML = KIDS.map((k) => `<button type="button" role="radio" data-k="${esc(k.id)}" aria-checked="${k.id === id}">${esc(k.nick)}</button>`).join(""); $("kids").hidden = !KIDS.length; prog(); tab("card"); }
+$("kids").addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (!b || b.dataset.k === KID) return; setKid(b.dataset.k); parent.postMessage({ t: "sc-kid", kid: KID }, location.origin); });
+addEventListener("message", (e) => { if (e.origin !== location.origin || e.source !== parent) return; const d = e.data || {};
+  if (d.t === "sc-init") { KIDS = d.kids || []; ST = d.states || {}; setKid(d.kid); }
+  else if (d.t === "sc-state" && !(pushT && d.kid === KID)) { ST[d.kid] = d.v; if (d.kid === KID) setKid(KID); } });
+setKid("-");
+if (EMB) { $("hx").hidden = false; $("hx").addEventListener("click", () => parent.postMessage({ t: "sc-close" }, location.origin)); parent.postMessage({ t: "sc-ready" }, location.origin); }
+</script>
+</body></html>

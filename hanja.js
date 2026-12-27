@@ -16,10 +16,10 @@ const HJ_STROKE_N = {"一":1,"七":2,"三":3,"上":3,"下":3,"不":4,"世":5,"�
 // 문제지 번호: HJ[급수][범위][종류]-씨앗4  예) HJ62NH-K4PX  (같은 번호 = 같은 문제, QR 정답도 이 번호로 다시 계산)
 //   급수 8·72·70·62·60·52·50 / 범위 N(이 급수 새 한자) A(8급부터 전체) / 종류 L 한자표 · T 따라쓰기 · H 훈음 쓰기 · E 음 쓰기 · C 한자 고르기 · W 한자 쓰기 · M 모의시험
 const SEED_CH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-function mulberry(a) {
+export function mulberry(a) {
   return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-const seedNum = (s) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+export const seedNum = (s) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 const newSeed = () => Array.from({ length: 4 }, () => SEED_CH[Math.floor(Math.random() * 32)]).join("");
 
 export const LEVELS = [
@@ -87,7 +87,7 @@ export function parseCode(code) {
 export const isCode = (code) => !!parseCode(code);
 
 // ---------- 문제 만들기 ----------
-function shuffle(a, R) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+export function shuffle(a, R) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 // n개 고르기 — 글자가 모자라면 섞은 순서를 다시 돌려 채움 (바로 붙어 같은 글자가 나오지 않게)
 function pick(src, n, R) { const out = []; while (out.length < n && src.length) { let s = shuffle(src, R); if (out.length && s[0] === out.at(-1)) s.push(s.shift()); out.push(...s.slice(0, n - out.length)); } return out; }
 function choices(x, src, R) {
@@ -313,10 +313,11 @@ function strokeSteps(c) {
 }
 
 // 한자 글꼴: Noto Serif KR을 이 500자만 잘라서 받음 (인쇄해도 모양이 같게)
-let fontOn = false;
-export function loadFont() {
-  if (fontOn || typeof document === "undefined") return; fontOn = true;
+let fontOn = 0;
+// extra: 사자성어 학습지에만 나오는 글자 — 먼저 받은 글꼴이 있어도 500자와 함께 다시 받아 서로 가리지 않게
+export function loadFont(extra = "") {
+  const lv = extra ? 2 : 1; if (fontOn >= lv || typeof document === "undefined") return; fontOn = lv;
   const l = document.createElement("link"); l.rel = "stylesheet";
-  l.href = "https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500&display=swap&text=" + encodeURIComponent(ALL.map((x) => x.c).join("") + HJ_YAK.map((y) => y[1]).join("") + "↔");
+  l.href = "https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500&display=swap&text=" + encodeURIComponent(ALL.map((x) => x.c).join("") + HJ_YAK.map((y) => y[1]).join("") + "↔" + extra);
   document.head.appendChild(l);
 }
