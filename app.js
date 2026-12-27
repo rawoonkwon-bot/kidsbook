@@ -4188,6 +4188,7 @@ function nthIndex(list) {
 // 제목 뒤 숫자 동그라미 (책장과 같은 모양)
 // v617: 숫자 = 그날 다 읽었다(몇 번째) · 아직이면 숫자 대신 반달 ◐ (초록 점은 위클리, 노란 B는 교과도서라 다른 모양으로)
 const dayEnd = (r, ss, ix) => ss.some((x) => { const n = x.round || 1; return (r.finishes || []).some((f) => (f.round || 1) === n) && !ix.mid.has(`${r.id}|${n}`) && !(r.sessions || []).some((y) => (y.round || 1) === n && y.day > x.day); });
+const dayScore = (r) => { const v = Number(r.score); return v > 0 ? `<i class="di-sc" title="별점 ${v}점">${v}점</i>` : ""; }; /* v682: 아이가 준 별점 (안 준 책은 없음) */
 const dayNth = (r, ss, ix) => {
   if (!dayEnd(r, ss, ix)) { const w = isFo(r) ? "듣는 중" : "읽는 중"; return `<i class="dm dm-${rdKind(r)}" role="img" title="${w}" aria-label="${w}"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z"/></svg></i>`; }
   const n = Math.max(1, ...ss.map((x) => ix.get(`${r.id}|${x.round || 1}`) || x.round || 1)), w = `${n}번째 다 ${isFo(r) ? "들었어요" : "읽었어요"}`; return `<i class="sib-n di-n ${rdKind(r)}" title="${w}">${n}</i>`; };
@@ -4208,7 +4209,7 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
         const chips = tj.map((j) => `<button type="button" class="t-chip" data-edit="${j.id}" aria-label="읽은 시간 고치기">${fmtMin(j.minutes)}</button>`).join("");
         rows += `<div class="day-item link" data-view="${r.id}">
           ${r.cover ? `<img ${cvAttr(r.cover, r.isbn)} alt="">` : isImp(r) ? "" : `<span class="noc"></span>`}
-          <div class="grow"><span class="di-t"><b>${dayLv(r)}${esc(r.title)}${kbMark(r.isbn, r.title)}</b>${dayNth(r, ss, tickGet("nth", () => nthIndex(records)))}</span><small>${sessionsText(ss)}${chips}</small>${rmDayHtml(ss)}</div></div>`; // v290: 잠수네에서 옮긴 기록은 표지 네모 없이 글자만
+          <div class="grow"><span class="di-t"><b>${dayLv(r)}${esc(r.title)}${kbMark(r.isbn, r.title)}</b>${dayNth(r, ss, tickGet("nth", () => nthIndex(records)))}${dayScore(r)}</span><small>${sessionsText(ss)}${chips}</small>${rmDayHtml(ss)}</div></div>`; // v290: 잠수네에서 옮긴 기록은 표지 네모 없이 글자만
       }
     }
     {
@@ -8521,7 +8522,7 @@ function pfPane(st, kl, kid) {
   }
   const pdm = st.pday ? pfDayMins(groups(st.pday)) : { all: 0, by: [] };
   const dayHtml = st.pday ? groups(st.pday).map(({ c, rows, tot }) => `<section class="day-group"><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(tot)}</span>` : ""}${rows.length ? `<small>${rows.length}</small>` : ""}</h4>${rows.map((x) => {
-      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img ${cvAttr(x.r.cover, x.r.isbn)} alt="">` : isImp(x.r) ? "" : `<span class="noc"></span>`}<div class="grow"><span class="di-t"><b>${dayLv(x.r)}${esc(x.r.title)}</b>${dayNth(x.r, x.ss, tickGet("nth|" + st.uid + "|" + kid, () => nthIndex(kidRecs(st, kl, kid))))}</span><small>${sessionsText(x.ss)}${byBookMins(x)}</small></div></div>`;
+      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img ${cvAttr(x.r.cover, x.r.isbn)} alt="">` : isImp(x.r) ? "" : `<span class="noc"></span>`}<div class="grow"><span class="di-t"><b>${dayLv(x.r)}${esc(x.r.title)}</b>${dayNth(x.r, x.ss, tickGet("nth|" + st.uid + "|" + kid, () => nthIndex(kidRecs(st, kl, kid))))}${dayScore(x.r)}</span><small>${sessionsText(x.ss)}${byBookMins(x)}</small></div></div>`;
       const j = x.j, mins = j.minutes ? fmtMin(j.minutes) : "", note = c.kind === "note" && !j.what, sg = sgOf(j, rows.map((y) => y.j).filter(Boolean)), many = sg.length > 1;
       const main = jW(j) || mins || c.name, sub = many ? "" : j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
       return `<div class="day-item">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(j.text || "")}</small>` : `<b>${lsLv(c, j)}${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}`}${j.photos?.length && !many ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}${docsHtml(j.files)}</div></div>${many && sg.at(-1) === j && (sgTx(sg) || sg[0].photos?.length) ? `<div class="day-item sg-sum"><div class="grow"><small>${esc(sgTx(sg))}</small>${sg[0].photos?.length ? `<div class="ph-row" data-paths="${esc(sg[0].photos.join("|"))}"></div>` : ""}</div></div>` : ""}`;

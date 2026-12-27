@@ -7196,3 +7196,6 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 /* v681 팀장이 대문글 대신 쓰기 */
 .tb-cv { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 12px 0 14px; } .tb-cv .btn { width: 100%; background: #5F7A69; color: #fff; } .tb-cv .btn.off { background: #fff; color: var(--ink); border: 1px solid var(--line); } .tb-cv small { font-size: 12.5px; color: var(--muted); }
 .tb-cd em.sb { color: #5F7A69; }
+
+/* v682 포폴 책 줄: 아이가 준 별점 */
+.di-sc { flex: none; padding: 2.7px 4px 1.3px; border-radius: 4px; background: #E8E0F2; color: #61497F; font-style: normal; font-size: 8.5px; font-weight: 500; line-height: 1.15; }
