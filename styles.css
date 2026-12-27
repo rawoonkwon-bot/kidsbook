@@ -7143,3 +7143,6 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .lb-sort { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 0 12px; }
 .lb-sort p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
 .lb-sort button { flex: none; min-height: 40px; border: 1px solid #D9CFBB; background: #fff; border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); cursor: pointer; }
+
+/* 흘려듣기 듣기 단계 이름표 (AR과 같은 모양, 색만 다름) */
+.fo-lv.vlv { background: #FBE3D2; color: #8A3F12; }

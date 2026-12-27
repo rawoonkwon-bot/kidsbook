@@ -4118,6 +4118,7 @@ const dayEnd = (r, ss, ix) => ss.some((x) => { const n = x.round || 1; return (r
 const dayNth = (r, ss, ix) => {
   if (!dayEnd(r, ss, ix)) { const w = isFo(r) ? "듣는 중" : "읽는 중"; return `<i class="dm dm-${rdKind(r)}" role="img" title="${w}" aria-label="${w}"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z"/></svg></i>`; }
   const n = Math.max(1, ...ss.map((x) => ix.get(`${r.id}|${x.round || 1}`) || x.round || 1)), w = `${n}번째 다 ${isFo(r) ? "들었어요" : "읽었어요"}`; return `<i class="sib-n di-n ${rdKind(r)}" title="${w}">${n}</i>`; };
+const lsLv = (c, j) => (c.key === "listen" && !j.total && j.what ? vLvTag(j.what) : ""); /* 흘려듣기 제목 앞 듣기 단계 V1~V6 */
 const lsN = (c, j) => { /* 흘려듣기: 이 영상을 몇 번째 들었는지 작은 숫자 (책 줄과 같게) */
   if (c.key !== "listen" || j.total || !j.what) return ""; const n = tickGet("lsnth", lsNth).get(j.id); return n ? `<i class="sib-n di-n li" title="${n}번째 들었어요">${n}</i>` : ""; };
 function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기" 창 (기록이 없어도 시간 줄을 보여 줌)
@@ -4148,7 +4149,7 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
         const main = j.total ? `${c.key === "listen" || c.kind === "focus" ? "전체 들은 시간" : c.kind === "book" ? "전체 읽은 시간" : "전체 한 시간"} ${mins}` : jW(j) || mins || c.name;
         const sub = j.total ? j.text || "" : j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
         rows += `<div class="day-item link" data-edit="${j.id}">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}
-          <div class="grow">${note ? richHtml(j.text, j.photos || [], "ph-row", "dn-text") + docsHtml(j.files) : `${lsN(c, j) ? `<span class="di-t"><b>${esc(main)}</b>${lsN(c, j)}</span>` : `<b>${esc(main)}</b>`}${sub ? `<small>${esc(sub)}</small>` : ""}${j.photos?.length ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}`}</div>
+          <div class="grow">${note ? richHtml(j.text, j.photos || [], "ph-row", "dn-text") + docsHtml(j.files) : `${lsN(c, j) ? `<span class="di-t"><b>${lsLv(c, j)}${esc(main)}</b>${lsN(c, j)}</span>` : `<b>${lsLv(c, j)}${esc(main)}</b>`}${sub ? `<small>${esc(sub)}</small>` : ""}${j.photos?.length ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}`}</div>
           <button type="button" class="x" data-del="${j.id}" aria-label="지우기">✕</button></div>`;
       }
     }
@@ -8199,6 +8200,18 @@ function vAliasPull() {
   if (vAl.d === localDay() || PEEK) return vAlWait || Promise.resolve();
   return vAlWait || (vAlWait = sync.videoAliases().then((l) => { if (l.length) { vAl = { d: localDay(), l }; vAlMap = null; try { localStorage.setItem("kbc-valias", JSON.stringify(vAl)); } catch { /* 기억만 못 함 */ } } }).catch(() => {}).finally(() => { vAlWait = null; }));
 }
+/* 흘려듣기 듣기 단계: 도서관 영상 목록(lib_video)의 V단계를 기록 제목 앞에 (폰에 하루 기억). 목록에 없는 영상은 안 붙임 */
+let vLv = (() => { try { return JSON.parse(localStorage.getItem("kbc-vlvs") || "null"); } catch { return null; } })() || { d: "", m: {} }, vLvAl = null, vLvAlM = null, vLvWait = null, vLvAt = 0;
+function vLvPull() {
+  if (vLv.d === localDay() || vLvWait || Date.now() - vLvAt < 60e3) return; vLvAt = Date.now();
+  vLvWait = sync.libVideoLevels().then((m) => { if (!Object.keys(m).length) return; vLv = { d: localDay(), m }; vLvAl = null; try { localStorage.setItem("kbc-vlvs", JSON.stringify(vLv)); } catch { /* 기억만 못 함 */ } try { renderDayInline(); } catch { /* 달력 아님 */ } lvMomRepaint(); }).catch(() => {}).finally(() => { vLvWait = null; });
+}
+function vLvOf(t) { /* 이름 → 1~6 (모르면 0). 「채널 · 영상 제목」은 영상이 없으면 채널로 */
+  vLvPull(); t = String(t || ""); if (vLvAl !== vAl) { vLvAl = vAl; vLvAlM = {}; for (const x of vAl.l) if (vLv.m[x.k]) vLvAlM[x.main] = vLv.m[x.k]; }
+  const hit = (x) => { const k = vKey(x), a = vAlias(x); return k ? vLv.m[k] || (a && (vLv.m[a.k] || vLvAlM[a.k])) || 0 : 0; };
+  return hit(t) || hit(t.replace(/\s*\([^()]*\)/g, "")) || (t.includes(" · ") ? hit(t.split(" · ")[0]) : 0);
+}
+const vLvTag = (t) => { let n = 0; try { n = vLvOf(t); } catch { /* 앱이 막 켜질 때 */ } return n ? `<span class="fo-lv day-lv vlv" title="영어 듣기 단계 V${n}">V${n}</span>` : ""; };
 /* 흘려듣기 찾기: 회원들이 본 영상을 먼저 (폰에 하루 기억) */
 let vNm = (() => { try { return JSON.parse(localStorage.getItem("kbc-vnames") || "null"); } catch { return null; } })() || { d: "", l: [] }, vNmWait = null;
 function vNamesPull() {
@@ -8411,7 +8424,7 @@ function pfPane(st, kl, kid) {
       if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img ${cvAttr(x.r.cover, x.r.isbn)} alt="">` : isImp(x.r) ? "" : `<span class="noc"></span>`}<div class="grow"><span class="di-t"><b>${dayLv(x.r)}${esc(x.r.title)}</b>${dayNth(x.r, x.ss, tickGet("nth|" + st.uid + "|" + kid, () => nthIndex(kidRecs(st, kl, kid))))}</span><small>${sessionsText(x.ss)}${byBookMins(x)}</small></div></div>`;
       const j = x.j, mins = j.minutes ? fmtMin(j.minutes) : "", note = c.kind === "note" && !j.what;
       const main = jW(j) || mins || c.name, sub = j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
-      return `<div class="day-item">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(j.text || "")}</small>` : `<b>${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}`}${j.photos?.length ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}${docsHtml(j.files)}</div></div>`;
+      return `<div class="day-item">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(j.text || "")}</small>` : `<b>${lsLv(c, j)}${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}`}${j.photos?.length ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}${docsHtml(j.files)}</div></div>`;
     }).join("")}</section>`).join("") : "";
   const attHtml = attOtherHas(st.uid, `${kid}|${st.pm}|month`) ? ` · <b class="att-ok">${attMedal(m)}개근!</b>` : ""; // v570: 다른 집 달력에도 개근 도장
   const momCal = !!kl.find((k) => k.id === kid)?.adult; // v577: 다른 집도 엄마(어른) 달력은 분홍 (내 포트폴리오와 같게)
