@@ -2259,3 +2259,11 @@ export async function notesPage(before = null, limit = 20) {
   if (error) throw error;
   return data || [];
 }
+// v661: 바나나문집 — 다른 집에 보이는 글 (서버가 공개 범위를 보고 아이 글만 줌) · 작품 목록 사진 읽기
+export const essayShared = async (uid) => (user ? (await rpc("essay_shared", { p_uid: uid })) || [] : []);
+export async function worksPhoto(b64) {
+  const c = await client(); const { data } = await c.auth.getSession(); const tok = data?.session?.access_token;
+  const r = await fetch("/api/level", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok || ""}` }, body: JSON.stringify({ works: b64 }) });
+  const j = await r.json().catch(() => null); if (!r.ok || !j) throw new Error(j?.error || "fail");
+  return j;
+}

@@ -32,7 +32,7 @@ async function zipEntries(buf, wanted) {
 }
 
 // ---------- xlsx → 행 배열 (첫 줄은 제목 줄) ----------
-export async function readSujuNetRows(buf) {
+export async function readSujuNetGrid(buf) { // v661: 표 그대로 (글방 작품 목록은 제목 줄이 첫 줄이 아닐 수 있어요)
   const files = await zipEntries(buf, (n) => n === "xl/sharedStrings.xml" || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
   const dec = new TextDecoder();
   const doc = (name) => new DOMParser().parseFromString(dec.decode(files[name]), "application/xml");
@@ -58,7 +58,10 @@ export async function readSujuNetRows(buf) {
     }
     grid.push(Array.from(line, (x) => x ?? ""));
   }
-  const [head, ...body] = grid;
+  return grid;
+}
+export async function readSujuNetRows(buf) {
+  const [head, ...body] = await readSujuNetGrid(buf);
   return body.filter((r) => r.some((x) => x !== "")).map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ""])));
 }
 

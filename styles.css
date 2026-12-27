@@ -7129,3 +7129,17 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 /* v659: 고른 도서관에 없는 책 — 동네 누리집 · 책바다 찾기 줄 */
 .lb-li.lb-x { flex-wrap: wrap; }
 .lb-ill { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0 10px; padding: 0 0 8px 37px; margin-top: -6px; }
+/* 남의 집 책장 맨 아래 바나나문집: 단추 하나, 누르면 새 화면 (대장님 12/27) */
+.nb-eg { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin: 18px 0 0; padding: 16px 18px; border: 0; border-radius: 18px; background: var(--card); box-shadow: var(--raise); font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.nb-eg b { display: inline; font-size: 16.5px; background: linear-gradient(transparent 62%, #F6DD93 62%); padding: 0 3px; margin-left: -3px; } .nb-eg small { display: block; margin-top: 5px; font-size: 13.5px; color: var(--muted); } .nb-eg i { font-style: normal; font-size: 22px; color: var(--muted); }
+/* 남의 집 흘려듣기도 책과 같은 크기 (대장님 12/27) */
+.nb-ls .h5-card { background: none; box-shadow: none; border-radius: 0; padding: 0; overflow: visible; }
+.nb-ls .h5-card .h5-row.vid-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 36px) / 4); gap: 12px; margin: 0; padding: 0 0 8px; scroll-padding: 0; }
+.nb-ls .h5-cv { aspect-ratio: 3 / 4; }
+@media (min-width: 900px) { .nb-ls .h5-card .h5-row.vid-row { overflow-x: auto; grid-auto-columns: calc((100% - 132px) / 12); } }
+.nb-ls .h5-card .vid-row > li:nth-child(n) { display: list-item; }
+
+/* v662: 빌릴 책 청구기호 순서 단추 */
+.lb-sort { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 0 12px; }
+.lb-sort p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+.lb-sort button { flex: none; min-height: 40px; border: 1px solid #D9CFBB; background: #fff; border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); cursor: pointer; }

@@ -3535,7 +3535,7 @@ function libNow(l, title) {
 }
 const BADA_URL = (t) => `https://books.nl.go.kr/nill/contents/NI2010000000.do?schM=searchResultTotalList&search_type=SIMPLE&search_field1=total&collection=dan&value1=${encodeURIComponent(String(t).replace(/[\[\](){}<>]/g, " ").trim())}`; // v659: 책바다 국가상호대차 — 제목으로 전국 검색
 const nowBtn = (l, b) => { const u = libNow(l, b.w.title); return u ? `<a class="lb-now" href="${esc(u)}" target="_blank" rel="noopener">지금 확인 ›</a>` : ""; };
-let libKid = "", libRegionLibs = null, libEdit = false, libSeq = 0, libDel = null; // libDel: 「책 빼기」에서 고른 책 열쇠들 (null이면 보통 화면)
+let libKid = "", libRegionLibs = null, libEdit = false, libSeq = 0, libDraw = null, libDesc = (() => { try { return localStorage.getItem("kbc-libdesc") === "1"; } catch { return false; } })(), libDel = null; // libDel: 「책 빼기」에서 고른 책 열쇠들 (null이면 보통 화면)
 function libOpen() { libKid = ""; libDel = null; libEdit = !libCfg().libs.length; $("libDialog").showModal(); $("libDialog").scrollTop = 0; paintLib(); const r = libCfg().region; if (libEdit && r && !libRegionLibs) libLoadRegion(r); } // v523: 시·도만 골라 둔 채 열면 멈추던 것
 $("libStrip").addEventListener("click", libOpen);
 $("libClose").addEventListener("click", () => $("libDialog").close());
@@ -3574,6 +3574,7 @@ $("libDialog").addEventListener("click", (e) => {
     if (!confirm(`${who ? `${who}의 ` : ""}빌릴 책 ${n === libUniq().length ? `${n}권을 모두` : `${n}권을`} 목록에서 뺄까요?\n\n책장 기록은 그대로 남아요.`)) return;
     store.setItem(WISH_KEY, JSON.stringify(wishAll().filter((w) => !(w.t === "lib" && (!libKid || w.kid === libKid) && libDel.has(wishKey(w.isbn, w.title))))));
     libDel = null; toast(`${n}권을 목록에서 뺐어요`); render(); paintLib(); $("libDialog").scrollTop = 0; return; }
+  if (b?.dataset.lib === "sort") { libDesc = !libDesc; try { localStorage.setItem("kbc-libdesc", libDesc ? "1" : "0"); } catch { /* 기억만 못 함 */ } if (libDraw) libDraw(); $("libBody").querySelector('[data-lib="sort"]')?.focus({ preventScroll: true }); return; }
   if (b?.dataset.lib === "done") { libEdit = false; paintLib(); return; }
   if (b?.dataset.lib === "got") { const w = wishAll().find((x) => x.id === b.dataset.w); if (w) { wishSet(w, "lib", []); toast(`「${w.title}」 빌렸어요 · 목록에서 뺐어요`); render(); b.closest("li")?.remove(); setTimeout(paintLib, 400); } return; }
   const l = e.target.closest("[data-libc]");
@@ -3589,7 +3590,7 @@ function paintLibDel() { // v612: 책 빼기 — 골라서 빼거나 모두 빼�
     <div class="ld-bar"><button type="button" class="btn ghost" data-lib="pick">취소</button><button type="button" class="btn dark" data-lib="del"${n ? "" : " disabled"}>${n ? `${n}권 빼기` : "뺄 책을 골라 주세요"}</button></div>`;
 }
 async function paintLib() {
-  const seq = ++libSeq, items0 = libItems(libKid), byKey = new Map();
+  libDraw = null; const seq = ++libSeq, items0 = libItems(libKid), byKey = new Map();
   for (const w of items0) { const k = wishKey(w.isbn, w.title), o = byKey.get(k); if (o) o.kids.push(w.kid); else byKey.set(k, { w, kids: [w.kid] }); }
   const books = [...byKey.values()], all = libItems("");
   $("libTotal").textContent = books.length ? `${books.length}권` : "";
@@ -3633,6 +3634,7 @@ async function paintLib() {
   const homes = libHomes; // v616: 바로 찾는 주소를 모르는 도서관은 누리집 첫 화면
   if (c.region && c.libs.some((l) => !libNow(l, "가"))) try { for (const x of (await libApi({ a: "libs", region: c.region, v: 2 }, 7 * 864e5)).libs || []) if (x.url) homes.set(x.code, x.url); } catch { /* 누리집 단추만 안 나와요 */ }
   if (seq !== libSeq) return;
+  const draw = libDraw = () => { /* v662: 순서 단추를 누르면 다시 묻지 않고 그대로 뒤집어 그려요 */
   const found = new Set();
   const secs = c.libs.map((l) => {
     const hit = withIsbn.filter((b) => has.get(`${l.code}|${b.n}`)?.has);
@@ -3641,18 +3643,21 @@ async function paintLib() {
     const altTx = (b) => has.get(`${l.code}|${b.n}`)?.alt ? "다른 판이라 표지가 다를 수 있어요" : "";
     const loan = (b) => has.get(`${l.code}|${b.n}`)?.loan, isOk = (b) => loan(b) !== false, unk = hit.filter((b) => loan(b) == null).length, ok = hit.filter(isOk).sort((x, y) => callCmp(first(x), first(y))), out = hit.filter((b) => !isOk(b)).sort((x, y) => callCmp(first(x), first(y)));
     const rooms = new Map(); for (const b of ok) { const r = first(b).room || "", k = first(b).book && !first(b).cls ? "분류번호 없는 책 · 글자 순" : kdcArea(first(b).cls || kd(b)); if (!rooms.has(r)) rooms.set(r, new Map()); const m = rooms.get(r); if (!m.has(k)) m.set(k, []); m.get(k).push(b); }
-    return `<details class="lb-lib"${hit.length ? " open" : ""}><summary><b>${esc(l.name)}</b><small>${hit.length ? `${hit.length}권 있음 · ${unk === hit.length ? "빌릴 수 있는지는 지금 몰라요" : `빌릴 수 있는 책 ${ok.length - unk}권`}` : "담은 책이 없어요"}</small></summary>${[...rooms].map(([r, m]) => `${r || rooms.size > 1 ? `<p class="lb-room">📍 ${esc(r || "자료실 이름이 안 적힌 책")} <small>${[...m.values()].flat().length}권</small></p>` : ""}${[...m].map(([k, list]) => `<p class="lb-area">${esc(k)}</p><ul class="lb-list">${list.map((b) => rowC(l, b, ca(b), kd(b), [loan(b) == null ? "대출 여부 모름" : "", altTx(b)].filter(Boolean).join(" · "))).join("")}</ul>`).join("")}`).join("")}${out.length ? `<p class="lb-room lb-outh">대출 중 <small>${out.length}권 · 지금은 못 빌려요</small></p><ul class="lb-list lb-out">${out.map((b) => rowC(l, b, ca(b), kd(b), [first(b).room, altTx(b)].filter(Boolean).join(" · "))).join("")}</ul>` : ""}${hit.length && !libNow(l, "가") && homes.get(l.code) ? `<a class="lb-home" href="${esc(homes.get(l.code))}" target="_blank" rel="noopener">지금 대출 상태는 도서관 누리집에서 확인 ›</a>` : ""}</details>`;
+    const dir = (a) => (libDesc ? [...a].reverse() : [...a]); /* 자료실 차례는 그대로, 그 안에서만 */
+    return `<details class="lb-lib"${hit.length ? " open" : ""}><summary><b>${esc(l.name)}</b><small>${hit.length ? `${hit.length}권 있음 · ${unk === hit.length ? "빌릴 수 있는지는 지금 몰라요" : `빌릴 수 있는 책 ${ok.length - unk}권`}` : "담은 책이 없어요"}</small></summary>${[...rooms].map(([r, m]) => `${r || rooms.size > 1 ? `<p class="lb-room">📍 ${esc(r || "자료실 이름이 안 적힌 책")} <small>${[...m.values()].flat().length}권</small></p>` : ""}${dir(m).map(([k, list]) => `<p class="lb-area">${esc(k)}</p><ul class="lb-list">${dir(list).map((b) => rowC(l, b, ca(b), kd(b), [loan(b) == null ? "대출 여부 모름" : "", altTx(b)].filter(Boolean).join(" · "))).join("")}</ul>`).join("")}`).join("")}${out.length ? `<p class="lb-room lb-outh">대출 중 <small>${out.length}권 · 지금은 못 빌려요</small></p><ul class="lb-list lb-out">${dir(out).map((b) => rowC(l, b, ca(b), kd(b), [first(b).room, altTx(b)].filter(Boolean).join(" · "))).join("")}</ul>` : ""}${hit.length && !libNow(l, "가") && homes.get(l.code) ? `<a class="lb-home" href="${esc(homes.get(l.code))}" target="_blank" rel="noopener">지금 대출 상태는 도서관 누리집에서 확인 ›</a>` : ""}</details>`;
   }).join("");
   const fail = withIsbn.filter((b) => !found.has(b.n) && c.libs.some((l) => has.get(`${l.code}|${b.n}`)?.error)), miss = withIsbn.filter((b) => !found.has(b.n) && !fail.includes(b)); // 답을 못 받은 책을 「없는 책」이라고 하지 않아요
   // v659: 고른 도서관에 없는 책 — 상호대차로 찾아보게 우리 동네 누리집 검색 · 책바다(전국 상호대차) 검색을 바로 열어요
   const ill = (b) => { const t = b.w.title || "", l = c.libs.find((x) => libNow(x, t)), u = l ? libNow(l, t) : "";
     return `<div class="lb-ill">${u ? `<a class="lb-now" href="${esc(u)}" target="_blank" rel="noopener">동네 누리집 ›</a>` : ""}<a class="lb-now" href="${esc(BADA_URL(t))}" target="_blank" rel="noopener">책바다 전국 상호대차 ›</a></div>`; };
   const rowX = (b) => row(b, "", "").replace(/<li class="lb-li">/, '<li class="lb-li lb-x">').replace(/<\/li>$/, `${ill(b)}</li>`);
-  body.innerHTML = secs
+  body.innerHTML = (found.size ? `<div class="lb-sort"><p>${libDesc ? "큰 번호부터 · 거꾸로 보기" : "작은 번호부터 · 책장에 꽂힌 순서"}</p><button type="button" data-lib="sort" aria-label="청구기호 순서 바꾸기 (지금 ${libDesc ? "큰" : "작은"} 번호부터)">청구기호 순 ${libDesc ? "↓" : "↑"}</button></div>` : "") + secs
     + (fail.length ? `<details class="lb-lib" open><summary><b>지금 답을 못 받은 책</b><small>${fail.length}권 · 잠시 뒤 다시 열어 주세요</small></summary><ul class="lb-list">${fail.map((b) => row(b, "", "")).join("")}</ul></details>` : "")
     + (miss.length ? `<details class="lb-lib"><summary><b>고른 도서관에 없는 책</b><small>${miss.length}권 · 상호대차로 찾아보세요</small></summary><ul class="lb-list">${miss.map(rowX).join("")}</ul></details>` : "")
     + (noIsbn.length ? `<details class="lb-lib"><summary><b>바코드 번호가 없어 찾을 수 없는 책</b><small>${noIsbn.length}권 · 제목으로 찾아보세요</small></summary><ul class="lb-list">${noIsbn.map(rowX).join("")}</ul></details>` : "")
     + `<p class="muted lb-foot">도서관 정보나루 자료예요. 빌릴 수 있는지는 하루쯤 늦을 수 있어요. 꼭 필요한 책은 가기 전에 「지금 확인」이나 도서관 누리집에서 한 번 더 봐 주세요</p>`;
+  };
+  draw();
 }
 let allJournal = readJSON(JOURNAL_KEY, []);
 let journal = [];
@@ -8161,6 +8166,15 @@ function nbShelfPane(st, kl, kid) {
     + shelf("en") + nbListen(jn, all) + (all ? shelf("fo") : "")
     + `<button type="button" class="kb-all" data-act="kid" data-k="${esc(kid)}">${all ? "접기 <span aria-hidden=\"true\">⌃</span>" : `${BK_B} 책장 전체 보기 <span aria-hidden="true">›</span>`}</button>`;
 }
+// v661: 남의 집 책장 맨 아래 바나나문집 — 글마다 고른 범위(회원 모두·서로 이웃만)대로 서버가 준 아이 글만
+async function nbEssays(root, st, kid) {
+  if (st.me || !kid || !sync.myId() || AUTH.offline) return;
+  try { st.essays ||= await sync.essayShared(st.uid); } catch { return; }
+  const box = root.querySelector(".nb-es"), l = st.essays.filter((x) => x.kid === kid); if (!box || box.dataset.kid !== kid || !l.length) return;
+  const bk = l.filter((x) => x.kind === "book").length, nick = (st.data?.kids || []).find((k) => k.id === kid)?.nick || "아이";
+  box.innerHTML = `<button type="button" class="nb-eg"><span><b>${esc(nick)}의 바나나문집</b><small>${[bk && `독후감 ${bk}편`, l.length - bk && `창작 글 ${l.length - bk}편`].filter(Boolean).join(" · ")}</small></span><i aria-hidden="true">›</i></button>`;
+  box.firstChild.addEventListener("click", async () => { try { (await import("./essay.js?v662")).openShared(l, nick); } catch { toast("바나나문집을 못 열었어요. 인터넷 연결을 확인해 주세요"); } });
+}
 // v502: 남의 집 책장 — 그 집 아이 흘려듣기 (같은 영상은 한 칸, 최근 본 순서로 옆으로 넘기기 · 누르면 내 흘려듣기 기록 창)
 // v503: 뺄 영상(서버 video_hide) — 폰에 기억해 두고, 홈 영상 줄을 그릴 때 새로 받아요
 let vHide = (() => { try { return JSON.parse(localStorage.getItem("kbc-vhide") || "[]"); } catch { return []; } })();
@@ -8445,7 +8459,7 @@ function paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n) {
   let pane = "";
   if (t === "gb") pane = `<section class="gb-sec">${gbPreview(st)}</section>${st.gb && st.gb.filter((g) => !g.parent_id).length > 10 ? `<button type="button" class="link-btn kb-all" data-act="guest">방명록 전체 보기 ›</button>` : ""}`;
   else if (t === "pf") pane = kl.length ? kids + pfPane(st, kl, kidSel) + `<button type="button" class="yt-fold" data-act="kidyt" data-k="${esc(kidSel)}"><span>📊 1년 기록표</span><i aria-hidden="true">›</i></button>` : locked;
-  else if (t === "sh") { pane = kl.length ? kids + nbShelfPane(st, kl, kidSel) : locked; setTimeout(() => { fillNh(root, st.uid); fdNbFill(root, st, kl, kidSel); }, 0); }
+  else if (t === "sh") { pane = kl.length ? kids + nbShelfPane(st, kl, kidSel) + `<div class="nb-es" data-kid="${esc(kidSel || "")}"></div>` : locked; setTimeout(() => { fillNh(root, st.uid); nbEssays(root, st, kidSel); fdNbFill(root, st, kl, kidSel); }, 0); }
   else { // v547: 블로그 탭은 짧게 — 인기글 한 줄 + 최근 글 5개 + 「자세히 보기」 (누르면 우리 블로그와 같은 화면)
     const all = st.list.filter((b) => !isShort(b)), rec = all.slice(0, 5);
     const sh = st.list.length - all.length; // v603: 바나나그램만 올린 집이 「공개한 글이 없어요」로 보이던 것 — 바나나그램 사진 줄을 같이 보여 줘요
@@ -9327,12 +9341,12 @@ $("rpBody").addEventListener("click", (e) => {
   $("rpDialog").close(); openView(b.dataset.rpid);
 });
 $("rpClose").addEventListener("click", () => $("rpDialog").close());
-$("esStrip").addEventListener("click", async () => { try { (await import("./essay.js?v406")).openShelf(esCtx()); } catch { alert("바나나문집을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
+$("esStrip").addEventListener("click", async () => { try { (await import("./essay.js?v662")).openShelf(esCtx()); } catch { alert("바나나문집을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
 $("rEs").addEventListener("click", async () => {
   const x = rec?.existing; if (!x) return;
-  try { (await import("./essay.js?v406")).openShelf(esCtx(), { kid: x.kid || activeKid, title: x.title, authors: x.authors || "", publisher: x.publisher || "", cover: x.cover || "", isbn: x.isbn || "" }); } catch { alert("바나나문집을 못 열었어요. 인터넷 연결을 확인해 주세요."); }
+  try { (await import("./essay.js?v662")).openShelf(esCtx(), { kid: x.kid || activeKid, title: x.title, authors: x.authors || "", publisher: x.publisher || "", cover: x.cover || "", isbn: x.isbn || "" }); } catch { alert("바나나문집을 못 열었어요. 인터넷 연결을 확인해 주세요."); }
 });
-$("setGb").addEventListener("click", async () => { try { (await import("./essay.js?v406")).openGlbang(esCtx()); } catch { alert("글방 연결을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
+$("setGb").addEventListener("click", async () => { try { (await import("./essay.js?v662")).openGlbang(esCtx()); } catch { alert("글방 연결을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
 $("portMb").addEventListener("click", () => {
   if (!kids.length) { toast("먼저 아이를 등록해 주세요"); return; }
   if (!kids.some((k) => k.id === mb.kid)) mb.kid = activeKid || kids[0].id;
@@ -12250,7 +12264,7 @@ $("cnGbW").addEventListener("click", async (e) => {
   }
   { const d = localDay(); // 홈 독후감 책장 '다른 글' 탭에도 (책장은 늘 우리 집만 봐요)
     const { error } = await (await sync.sbClient()).from("essay_books").insert({ user_id: sync.myId(), kind: "other", kid: k.id, title: `「${p.title}」을 읽고`.slice(0, 200), ym: d.slice(0, 7), grp: "글방쪽지", cat: "글방쪽지", pieces: [{ k: "kid", l: "글", x: body }] });
-    if (error) toast("바나나문집에는 못 넣었어요 · 포트폴리오에는 남아요", 3000); else import("./essay.js?v406").then((m) => m.esStale?.()).catch(() => {}); }
+    if (error) toast("바나나문집에는 못 넣었어요 · 포트폴리오에는 남아요", 3000); else import("./essay.js?v662").then((m) => m.esStale?.()).catch(() => {}); }
   gbwEnsureCat();
   allJournal.push({ id: uid(), day: localDay(), cat: "gb", kid: k.id, gbPost: p.id, gbTitle: p.title, gbBody: body, gbPub: gbwPub, text: `「${p.title}」 글방쪽지를 읽고\n\n${body}` });
   store.setItem(JOURNAL_KEY, JSON.stringify(allJournal)); viewJournal(); render();
