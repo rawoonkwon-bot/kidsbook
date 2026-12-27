@@ -7146,3 +7146,10 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 
 /* 흘려듣기 듣기 단계 이름표 (AR과 같은 모양, 색만 다름) */
 .fo-lv.vlv { background: #FBE3D2; color: #8A3F12; }
+/* v664: 도서관 「학습서」 탭 (관리자만) */
+.wb-kinds { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.wb-kinds button { border: 1px solid #DDD5C4; background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 14px; font-weight: 700; color: #5E5A4E; cursor: pointer; }
+.wb-kinds button[aria-selected="true"] { background: #2F5D3A; border-color: #2F5D3A; color: #fff; }
+.wb-kinds small { font-weight: 500; opacity: .8; }
+.wb-note { font-size: 13px; margin: 0 0 8px; }
+#blWb[hidden] { display: none; }
