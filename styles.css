@@ -7180,3 +7180,9 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .bp-auth .ba-nocv { display: flex; align-items: center; justify-content: center; padding: 6px; font-size: 11px; line-height: 1.3; text-align: center; overflow: hidden; }
 .bp-auth .ba-bk small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 4px; font-size: 12px; line-height: 1.3; }
 .bp-auth .ba-more { flex: 0 0 54px; align-self: center; }
+
+/* v678 학습서: 시리즈로 묶기 */
+#listsPage :is(#wbBack, #wbSort, #wbSort button)[hidden] { display: none; }
+.wb-back { display: block; margin: 2px 0 6px; padding: 8px 4px; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 700; color: var(--forest); text-align: left; cursor: pointer; }
+#wbList .wb-one { cursor: default; }
+#wbList .wb-one .bl-stack::before, #wbList .wb-one .bl-stack::after { display: none; }

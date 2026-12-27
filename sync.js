@@ -1382,8 +1382,14 @@ export async function homeTop5(ko, days = 60, top = 12) {
 export async function videoHide() { // v503: 목록에서 뺄 영상 열쇠 (관리자가 넣음)
   const c = await client(); const { data, error } = await c.from("video_hide").select("k"); if (error) throw error; return (data || []).map((x) => x.k);
 }
-export async function libWorkbooks() { // v664: 학습서 목록 (v667부터 로그인한 회원 모두)
-  const c = await client(); const { data, error } = await c.from("lib_workbook").select("k,title,cover,kind,grade,subject,houses,uses,last_day").order("houses", { ascending: false }).order("uses", { ascending: false }).limit(2000); if (error) throw error; return data || [];
+export async function libWorkbooks() { // v664: 학습서 목록 (v667부터 로그인한 회원 모두) · v678: 우리가 모은 목록(lib_wb_list, 시리즈·출판사)과 합치기
+  const c = await client(); const [a, b] = await Promise.all([
+    c.from("lib_workbook").select("k,title,cover,kind,grade,subject,houses,uses,last_day").order("houses", { ascending: false }).order("uses", { ascending: false }).limit(2000),
+    c.from("lib_wb_list").select("isbn,subject,type,school,series,pub,vol,title,cover,so,vo").order("so").order("vo").limit(1000)]);
+  if (a.error) throw a.error;
+  const key = (t) => String(t || "").trim().replace(/[\s·,.:()\[\]-]+/g, "").toLowerCase(), by = new Map((a.data || []).map((r) => [r.k, r])), used = new Set();
+  const list = (b.error ? [] : b.data || []).map((r) => { const m = by.get(key(r.title)); if (m) used.add(m.k); return { ...r, grade: r.school, houses: m?.houses || 0, uses: m?.uses || 0, last_day: m?.last_day || null }; });
+  return [...(a.data || []).filter((r) => !used.has(r.k)), ...list];
 }
 let fansP = null;
 export function libFans() { // v665: 덕후들 책장 [{f, title, author, cover, isbn, bands}] — 함께 읽은 책이 앞에 (누가·몇 명은 안 옴)
