@@ -3014,6 +3014,8 @@ div.hr-cv { display: flex; align-items: center; justify-content: center; padding
 #bookPage .bp-info h3 { font-size: 21px; }
 #bookPage #bpMeta { color: var(--muted); }
 #bookPage #bpMeta .bp-au { color: var(--ink); font-size: 15px; }
+#bookPage #bpMeta .au-go { font: inherit; font-size: 15px; padding: 3px 0; border: 0; background: none; text-align: left; cursor: pointer; } /* v671 */
+#bookPage #bpMeta .au-go b { color: var(--forest, #2F4F3A); text-decoration: underline; text-underline-offset: 3px; }
 /* v244: 자녀 관리 줄 맞추기 — 칸 높이 44px로 똑같이 (친구 찾기 학년표 .grade-pick 모양이 섞여 들어오던 것 막기) */
 .kid-list select.grade-pick { display: block; margin: 0; padding: 0 8px; height: 44px; border-radius: 12px; box-shadow: var(--inset); background: var(--card); }
 .kid-list li > .sub-input { height: 44px; box-sizing: border-box; }

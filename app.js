@@ -2850,6 +2850,19 @@ $("certPage").addEventListener("close", () => document.body.classList.remove("pr
 let bpNow = null;
 // v296: AR·렉사일에 쓰는 ISBN — ISBN 없이 기록한 책은 같은 책의 ISBN을 찾아서(bpNow.xIsbn) 써요. 내 기록은 그대로
 const bpIsbn = () => bpNow?.isbn || bpNow?.xIsbn || "";
+/* v671: 책 페이지에서 작가 이름을 누르면 바나나 도서관에서 그 작가 책을 모아 봐요 (여러 명이면 맨 앞 글 작가) */
+const auOne = (a) => {
+  let t = String(a || "").replace(/\([^)]*\)/g, " ").replace(/^\s*(글쓴이|지은이|저자|원작|글·그림|글|text by|written by|by)\s*[:·]?\s+/i, "").replace(/^\s*글\s*:\s*/, "");
+  const p = t.split(/\s*[;,/|｜&]\s*|\s+(?:그림|옮김|외|and|illustrated)(?=\s|$)/i).map((x) => x.trim()).filter(Boolean);
+  t = p[0] || ""; if (/^[A-Za-z'’-]+$/.test(t) && /,/.test(a) && /^[A-Za-z. '’-]+$/.test(p[1] || "")) t = `${t} ${p[1]}`; /* Dahl, Roald */
+  t = t.replace(/\s*(글·그림|지은이|지음|원작|글|저)$/, "").replace(/([가-힣])[A-Z]$/, "$1").trim();
+  return t.replace(/[^가-힣A-Za-z\u00C0-\u024F]/g, "").length < 2 || /^(편집부|작자 ?미상|미상|unknown|various)/i.test(t) ? "" : t;
+};
+const bpAuHtml = (au) => {
+  const n = PEEK || !sync.myId() ? "" : auOne(au), i = n ? au.indexOf(n) : -1; if (!n) return `<span class="bp-au">${esc(au)}</span>`;
+  const tx = au === n ? `<b>${esc(n)}</b> 작가의 책 ›` : i >= 0 ? `${esc(au.slice(0, i))}<b>${esc(n)}</b>${esc(au.slice(i + n.length))} · 작가의 책 ›` : `<b>${esc(au)}</b> 작가의 책 ›`;
+  return `<button type="button" class="bp-au au-go" data-au="${esc(n)}" aria-label="${esc(n)} 작가의 책 모아 보기">${tx}</button>`;
+};
 const bpAuthors = (a) => (Array.isArray(a) ? a.join(", ") : String(a || ""));
 function bpPaintHead() {
   const b0 = bpNow.book || {}, r = bpNow.peekRec;
@@ -2861,7 +2874,7 @@ function bpPaintHead() {
   { const im = $("bpCover"), fit = () => im.classList.toggle("wide", im.naturalWidth > 0 && im.naturalWidth > im.naturalHeight * 0.85); im.classList.remove("wide"); im.onload = fit; if (im.complete) fit(); } // v520: 가로로 긴 표지는 잘리지 않게 통째로
   { const tt = jamOff(title) || title; $("bpTitle").textContent = tt; kbTitle("bpTitle", bpIsbn(), tt); } /* v610: 책 정보 화면 제목에는 잠수네 단계 [J2]를 안 보여요 */
   const au = r?.authors || bpAuthors(b.authors) || bpNow.author, pg0 = Number(r?.totalPages || b.pages) || 0, pages = pg0 >= 4 ? pg0 : 0, cat = b.category || r?.category; // v520: 「1쪽」 같은 잘못된 쪽수는 빼요
-  $("bpMeta").innerHTML = [au && `<span class="bp-au">${esc(au)}</span>`, [b.publisher || r?.publisher, pages && `${pages}쪽`, cat].filter(Boolean).map(esc).join(" · ")].filter(Boolean).join("<br>"); // v244: 작가 / 출판사 · 쪽수 · 분류
+  $("bpMeta").innerHTML = [au && bpAuHtml(au), [b.publisher || r?.publisher, pages && `${pages}쪽`, cat].filter(Boolean).map(esc).join(" · ")].filter(Boolean).join("<br>"); // v244: 작가 / 출판사 · 쪽수 · 분류
   bpInfoArgs = { title, authors: au, isbn: bpIsbn(), publisher: b.publisher || r?.publisher || "", series: r?.series || b.series || "" };
   paintBft($("bpBft"), title, au); paintLv($("bpLv"), title, au); paintTwin($("bpTwin"), title, au);
   const ser = r?.series || b.series;
@@ -2989,6 +3002,14 @@ async function bpLoadRates() {
     + ((d.nn || 0) > (d.notes || []).length ? `<button type="button" class="sr-more" data-bpmore>한줄평 더 보기 (모두 ${d.nn}개)</button>` : "");
 }
 $("bpClose").addEventListener("click", () => $("bookPage").close());
+$("bpMeta").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-au]"); if (!b || b.disabled) return; const n = b.dataset.au; b.disabled = true;
+  let lg = /[가-힣]/.test(n) ? "ko" : "en"; const cnt = async (l) => { const r = await sync.libList({ lang: l, q: n, au: true, sort: "pop" }, 0, 1); return r ? r.count ?? r.rows.length : -1; };
+  let c = await cnt(lg); if (!c) { const o = lg === "ko" ? "en" : "ko"; c = await cnt(o); if (c > 0) lg = o; } b.disabled = false;
+  if (c < 0) { toast("지금은 작가 책을 못 불러왔어요. 잠시 뒤에 다시 눌러 주세요"); return; }
+  if (!c) { toast("도서관에 아직 이 작가의 책이 없어요"); return; }
+  $("bookPage").close(); blAuthor(n, lg);
+});
 { const mo = new MutationObserver(bpInfoLater); for (const id of ["bpAr", "bpArRow", "bpArFind", "bpEra"]) mo.observe($(id), { attributes: true, attributeFilter: ["hidden", "href"], childList: true, characterData: true, subtree: true }); }
 $("bpInfo").addEventListener("click", (e) => {
   if (arInline(e, "bp", () => paintBpInfo(true))) return;
@@ -13565,7 +13586,7 @@ async function blLoad(more) {
   const ck = bl.lang + bl.menu;
   if (!bl.counts[ck]) (tg ? sync.libCountsTag(bl.tag) : sync.libCounts(bl.lang, bl.menu === "best")).then((c) => { if (c) { bl.counts[ck] = c; if (bl.lang + bl.menu === ck) blSidePaint(); } });
   const pz = bl.menu === "prize";
-  const r = await sync.libList({ lang: bl.lang, best: bl.menu === "best" && !sv, tag: tg ? bl.tag : "", prize: pz, award: pz ? bl.award : "", awards: pz && bl.lang === "ko" && !bl.award ? BL_AZ[bl.az] : null, medal: pz && bl.medal, ser: bl.ser, serOnly: !pz && !tg && bl.shelf === BL_SER, serKind: bl.shelf === BL_SER ? bl.sub : "", shelf: pz || sv || bl.shelf === BL_SER ? "" : bl.shelf, sub: pz || sv || bl.shelf === BL_SER ? "" : bl.sub, grade: pz || sv ? "" : bl.grade, ar: pz || sv ? [] : bl.ar, q: bl.q, sort: bl.sort }, from, 60);
+  const r = await sync.libList({ lang: bl.lang, best: bl.menu === "best" && !sv, tag: tg ? bl.tag : "", prize: pz, award: pz ? bl.award : "", awards: pz && bl.lang === "ko" && !bl.award ? BL_AZ[bl.az] : null, medal: pz && bl.medal, ser: bl.ser, serOnly: !pz && !tg && bl.shelf === BL_SER, serKind: bl.shelf === BL_SER ? bl.sub : "", shelf: pz || sv || bl.shelf === BL_SER ? "" : bl.shelf, sub: pz || sv || bl.shelf === BL_SER ? "" : bl.sub, grade: pz || sv ? "" : bl.grade, ar: pz || sv ? [] : bl.ar, q: bl.q, au: !!bl.q && bl.au === bl.q, sort: bl.sort }, from, 60);
 
   if (tok !== bl.tok) return;
   $("blMore").disabled = false;
@@ -13778,6 +13799,12 @@ $("vdList").addEventListener("change", async (e) => {
   try { await sync.libVideoLv(r.k, n); toast(n ? `${r.title} → V${n}` : `${r.title} 단계를 뺐어요`); } catch { r.lv = old; s.value = old || 0; s.classList.toggle("no", !old); toast("바꾸지 못했어요. 잠시 뒤 다시 해 주세요."); }
 });
 $("blBig").addEventListener("click", () => blView("lib"));
+function blAuthor(n, lg) { /* v671: 작가 책 모아 보기 = 전체에서 작가 이름으로 찾은 화면 */
+  if (vd.on) vdLeave(); if (wb.on) wbShow(false);
+  Object.assign(bl, { lang: lg, menu: "all", shelf: "", sub: "", grade: "", award: "", tag: "", ser: "", medal: false, ar: [], sort: "pop", q: n, au: n });
+  if ($("listsPage").open) $("listsPage").close(); $("listsPage").showModal(); /* 다른 창 위로 */
+  $("blQ").value = n; blView("lib");
+}
 $("blSmall").addEventListener("click", () => blView("print"));
 $("blBack").addEventListener("click", () => blView("hub"));
 $("blCnt").addEventListener("click", (e) => { if (!e.target.closest("[data-arx]")) return; bl.ar = []; blGo(); });
