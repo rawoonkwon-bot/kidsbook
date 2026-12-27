@@ -11273,7 +11273,7 @@ const agoText = (t) => {
 };
 $("setAdmin").addEventListener("click", () => { $("settingsDialog").close(); openAdmin(); });
 async function openAdmin() {
-  $("admList").innerHTML = `<li class="muted">불러오는 중…</li>`; $("admTiles").innerHTML = ""; $("admStore").textContent = ""; $("admMenu").innerHTML = `<p class="muted">불러오는 중…</p>`; $("admIsbn").hidden = true; admRepSum(null); paintAdmToday();
+  $("admList").innerHTML = `<li class="muted">불러오는 중…</li>`; $("admTiles").innerHTML = ""; $("admStore").textContent = ""; $("admMenu").innerHTML = `<p class="muted">불러오는 중…</p>`; $("admIsbn").hidden = true; admRepSum(null); paintAdmToday(); paintAdmEs();
   if (!$("adminPage").open) $("adminPage").showModal();
   try {
     const [ms, reps, acts, kg] = await Promise.all([sync.adminMembers(), sync.adminReports(), sync.adminActivity(7).catch(() => []), sync.adminKidGrades().catch(() => [])]);
@@ -11329,6 +11329,19 @@ function drawAdmToday() {
     ${pl.length ? `<section class="adm-c"><h3 class="adm-h3">많이 간 곳</h3>${pl.map((x) => `<div class="td-p"><span>${esc(x.name || MENU_KO[x.item] || x.item)}</span><u><i style="width:${(x.u / pm) * 100}%"></i></u><b>${x.u}명</b></div>`).join("")}</section>` : ""}`;
   const q = t.qna || []; admSum("admQnaSum", q.length);
   $("admQna").innerHTML = q.length ? q.map((x) => { const m = admMembers.find((y) => y.user_id === x.uid); return `<button type="button" class="m-row" data-post="${esc(x.id)}"><span class="m-a"><b>${esc(x.title || "(제목 없음)")}</b><small>${esc(m?.nick || "")} · ${ago(x.at)}</small></span><i class="go">›</i></button>`; }).join("") : `<p class="muted">최근 30일 질문에 모두 답글이 있어요</p>`;
+}
+// v675: 바나나문집 본 사람 — 집별 · 사람별 · 많이 읽힌 글 (최근 7일)
+async function paintAdmEs() {
+  const sum = $("admEsSum"), box = $("admEs"); if (!sum || !box) return;
+  sum.textContent = "최근 7일 · 불러오는 중…"; box.innerHTML = `<p class="muted">불러오는 중…</p>`;
+  let r; try { r = await sync.adminEssayViews(7); } catch { sum.textContent = "최근 7일"; box.innerHTML = `<p class="muted">불러오지 못했어요</p>`; return; }
+  const hs = r?.homes || [], ps = r?.people || [], tp = r?.top || [];
+  sum.textContent = `최근 7일 · ${r?.viewers || 0}명`;
+  if (!hs.length) { box.innerHTML = `<p class="muted">최근 7일 동안 남의 집 문집을 본 회원이 없어요</p>`; return; }
+  const who = (x) => `${esc(x.kid || "아이")} 문집 <small>(${esc(x.owner || x.nick || "")})</small>`;
+  box.innerHTML = `<h3 class="adm-h3">집별</h3>${hs.map((h) => `<div class="td-p"><span>${who({ kid: h.kid, owner: h.nick })}</span><b>${h.viewers}명 · ${h.essays}편</b></div>`).join("")}
+    <h3 class="adm-h3">사람별</h3>${ps.slice(0, 30).map((p) => mRow(p.nick, `${who(p)} · ${p.essays ? `${p.essays}편 읽음` : "열어만 봄"} · ${admDay(p.last)}`, p.essays ? `${p.essays}편` : "")).join("")}${ps.length > 30 ? `<p class="muted">그 밖에 ${ps.length - 30}줄 더 있어요</p>` : ""}
+    ${tp.length ? `<h3 class="adm-h3">많이 읽힌 글</h3>${tp.map((t, i) => `<div class="td-p"><span>${i + 1}. 「${esc(t.title || "(제목 없음)")}」 <small>${esc(t.kid || "")}</small></span><b>${t.u}명</b></div>`).join("")}` : ""}`;
 }
 // 회원 한 줄 (별명 · 학년 · 한마디 · 오른쪽 숫자) — 누르면 그 회원으로
 const mRow = (nick, sub, right = "") => { const m = admByNick(nick); return `<button type="button" class="m-row"${admGo(nick)}${m ? "" : " disabled"}><span class="m-a"><span class="m-n"><b>${esc(nick || "(별명 없음)")}</b>${grChips(m)}</span><small>${sub}</small></span>${right ? `<b class="m-r">${right}</b>` : ""}${m ? `<i class="go">›</i>` : ""}</button>`; };
@@ -12890,6 +12903,7 @@ async function openAdmUser(uid) {
     const vs = v.visits || [];
     $("auVs").innerHTML = vs.length ? vs.slice(0, 12).map(row).join("") + (vs.length > 12 ? `<li class="muted">그 전 ${vs.length - 12}번 더 왔어요</li>` : "") : `<li class="muted">최근 7일 동안 안 왔어요</li>`;
     if (v.first && v.first < localDay(new Date(m.joined)) && $("auPre")) $("auPre").textContent = " · 가입 전 기록도 있음";
+    sync.adminEssayViews(7, uid).then((ev) => { if (admUser?.user_id !== uid) return; const ps = ev?.people || []; if (ps.length) $("auVs").insertAdjacentHTML("beforeend", `<li class="au-es"><span><b>문집</b><small>7일</small></span><span>${ps.map((p) => `${esc(p.kid || "아이")} 문집(${esc(p.owner || "")}) ${p.essays ? `${p.essays}편` : "열어만 봄"}`).join(" · ")}</span><b></b></li>`); }).catch(() => {}); // v675
   }).catch(() => { $("auVs").innerHTML = `<li class="muted">불러오지 못했어요</li>`; });
   $("auActs").innerHTML = [
     ...sync.cornersAll().map((x) => x.key).map((c) => { const on = sync.cornerOf(m.user_id).includes(c); return `<button type="button" data-act="cn" data-cn="${c}" class="${on ? "on" : ""}">${esc(cnKo(c))} 코너장${on ? " · 해제하기" : " 임명하기"}</button>`; }),

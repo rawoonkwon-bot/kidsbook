@@ -2039,6 +2039,7 @@ export const wsLogAdd = (kind, step, n = 1) => rpc("ws_log_add", { p_kind: kind,
 export const adminWsStats = (days = 7) => rpc("admin_ws_stats", { p_days: days });
 export const adminFlow = (day = null) => rpc("admin_flow", { p_day: day }); // v489: 회원 흐름 (관리자)
 export const adminToday = () => rpc("admin_today"); // v644: 관리 첫 화면 — 오늘과 어제 (관리자)
+export const adminEssayViews = (days = 7, uid = null) => rpc("admin_essay_views", { p_days: days, p_uid: uid }); // v675: 바나나문집 본 사람 (관리자)
 export const adminVisits = (uid, days = 7) => rpc("admin_visits", { p_uid: uid, p_days: days }); // v644: 한 회원이 언제 와서 무엇을 봤나 (관리자)
 export const nbGrades = (uids) => rpc("nb_grades", { p_uids: uids }).then((d) => new Map((d || []).map((x) => [x.user_id, x.grades || []]))); // v644: 이웃 아이 학년 (공개한 집만)
 export async function bookCats(isbns) { // v644: 우리 DB가 아는 분야 (통계의 미분류 줄이기 — 기록은 안 바꿔요)
