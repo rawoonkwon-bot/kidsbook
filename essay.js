@@ -1,7 +1,7 @@
 // v371: 독후감 책장 — 아이별로 책마다 독후감·선생님 코멘트·사진·파일을 모아 둬요 (처음엔 나만 보기, v661부터 글마다 고름)
 // 글방 연결: 선생님이 만든 글방 코드로 아이를 연결하면, '글방 책' 표시한 책의 제목만 선생님이 볼 수 있어요
 import { ico } from "./icons.js";
-import { sbClient, myId, uploadPhoto, thumbUrls, photoUrls, deletePhotos, uploadFile, fileUrl, deleteFiles, FILE_TYPES, fileExt, getPublic, worksPhoto } from "./sync.js";
+import { sbClient, myId, uploadPhoto, thumbUrls, photoUrls, deletePhotos, uploadFile, fileUrl, deleteFiles, FILE_TYPES, fileExt, getPublic, worksPhoto, essayView } from "./sync.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const $ = (id) => document.getElementById(id);
@@ -437,8 +437,8 @@ async function wSave() {
 async function wDone() { const room = wDraft?.to.room; wDraft = null; $("esWk").close(); try { await loadWorks(true); } catch { wFor = ""; } if (room) await renderGb(); else { tab = "work"; renderList(); } }
 
 // ---------- v662: 다른 집 문집 구경 (읽기만 · 서버가 공개한 글만 줌) ----------
-export function openShared(list, nick) {
-  build(); let t = list.some((x) => x.kind === "book") ? "book" : "other";
+export function openShared(list, nick, owner, kid) { // v674: owner·kid 오면 본 기록 남김
+  build(); if (owner) essayView(owner, kid, null); let t = list.some((x) => x.kind === "book") ? "book" : "other";
   $("esSp").querySelector(".page-title").textContent = `${nick}의 바나나문집`;
   const n = (k) => list.filter((x) => (x.kind === "book") === (k === "book")).length;
   const paint = () => {
@@ -454,6 +454,7 @@ export function openShared(list, nick) {
   $("esSpT").onclick = (e) => { const b = e.target.closest("[data-t]"); if (b && b.dataset.t !== t) { t = b.dataset.t; paint(); $("esSp").scrollTop = 0; } };
   $("esSpL").onclick = (e) => {
     const b = list.find((x) => x.id === e.target.closest("[data-s]")?.dataset.s); if (!b) return;
+    if (owner) essayView(owner, kid, b.id);
     $("esRd").querySelector(".page-title").textContent = b.title;
     $("esRdB").innerHTML = `<p class="es-note" style="margin:0 2px 14px;font-size:14px">${[b.authors, ymText(b), `${nick} 글`].filter(Boolean).map(esc).join(" · ")}</p>${b.pieces.map((p) => `<section class="es-pc">${b.pieces.length > 1 && p.l ? `<h5>${esc(p.l)}</h5>` : ""}<p>${esc(p.x)}</p></section>`).join("")}`;
     $("esRd").showModal(); $("esRd").scrollTop = 0;

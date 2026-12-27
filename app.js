@@ -8225,7 +8225,7 @@ async function nbEssays(root, st, kid) {
   const box = root.querySelector(".nb-es"), l = st.essays.filter((x) => x.kid === kid); if (!box || box.dataset.kid !== kid || !l.length) return;
   const bk = l.filter((x) => x.kind === "book").length, nick = (st.data?.kids || []).find((k) => k.id === kid)?.nick || "아이";
   box.innerHTML = `<button type="button" class="nb-eg"><span><b>${esc(nick)}의 바나나문집</b><small>${[bk && `독후감 ${bk}편`, l.length - bk && `창작 글 ${l.length - bk}편`].filter(Boolean).join(" · ")}</small></span><i aria-hidden="true">›</i></button>`;
-  box.firstChild.addEventListener("click", async () => { try { (await import("./essay.js?v662")).openShared(l, nick); } catch { toast("바나나문집을 못 열었어요. 인터넷 연결을 확인해 주세요"); } });
+  box.firstChild.addEventListener("click", async () => { try { (await import("./essay.js?v674")).openShared(l, nick, st.uid, kid); } catch { toast("바나나문집을 못 열었어요. 인터넷 연결을 확인해 주세요"); } });
 }
 // v502: 남의 집 책장 — 그 집 아이 흘려듣기 (같은 영상은 한 칸, 최근 본 순서로 옆으로 넘기기 · 누르면 내 흘려듣기 기록 창)
 // v503: 뺄 영상(서버 video_hide) — 폰에 기억해 두고, 홈 영상 줄을 그릴 때 새로 받아요
@@ -9405,12 +9405,12 @@ $("rpBody").addEventListener("click", (e) => {
   $("rpDialog").close(); openView(b.dataset.rpid);
 });
 $("rpClose").addEventListener("click", () => $("rpDialog").close());
-$("esStrip").addEventListener("click", async () => { try { (await import("./essay.js?v662")).openShelf(esCtx()); } catch { alert("바나나문집을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
+$("esStrip").addEventListener("click", async () => { try { (await import("./essay.js?v674")).openShelf(esCtx()); } catch { alert("바나나문집을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
 $("rEs").addEventListener("click", async () => {
   const x = rec?.existing; if (!x) return;
-  try { (await import("./essay.js?v662")).openShelf(esCtx(), { kid: x.kid || activeKid, title: x.title, authors: x.authors || "", publisher: x.publisher || "", cover: x.cover || "", isbn: x.isbn || "" }); } catch { alert("바나나문집을 못 열었어요. 인터넷 연결을 확인해 주세요."); }
+  try { (await import("./essay.js?v674")).openShelf(esCtx(), { kid: x.kid || activeKid, title: x.title, authors: x.authors || "", publisher: x.publisher || "", cover: x.cover || "", isbn: x.isbn || "" }); } catch { alert("바나나문집을 못 열었어요. 인터넷 연결을 확인해 주세요."); }
 });
-$("setGb").addEventListener("click", async () => { try { (await import("./essay.js?v662")).openGlbang(esCtx()); } catch { alert("글방 연결을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
+$("setGb").addEventListener("click", async () => { try { (await import("./essay.js?v674")).openGlbang(esCtx()); } catch { alert("글방 연결을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
 $("portMb").addEventListener("click", () => {
   if (!kids.length) { toast("먼저 아이를 등록해 주세요"); return; }
   if (!kids.some((k) => k.id === mb.kid)) mb.kid = activeKid || kids[0].id;
@@ -12328,7 +12328,7 @@ $("cnGbW").addEventListener("click", async (e) => {
   }
   { const d = localDay(); // 홈 독후감 책장 '다른 글' 탭에도 (책장은 늘 우리 집만 봐요)
     const { error } = await (await sync.sbClient()).from("essay_books").insert({ user_id: sync.myId(), kind: "other", kid: k.id, title: `「${p.title}」을 읽고`.slice(0, 200), ym: d.slice(0, 7), grp: "글방쪽지", cat: "글방쪽지", pieces: [{ k: "kid", l: "글", x: body }] });
-    if (error) toast("바나나문집에는 못 넣었어요 · 포트폴리오에는 남아요", 3000); else import("./essay.js?v662").then((m) => m.esStale?.()).catch(() => {}); }
+    if (error) toast("바나나문집에는 못 넣었어요 · 포트폴리오에는 남아요", 3000); else import("./essay.js?v674").then((m) => m.esStale?.()).catch(() => {}); }
   gbwEnsureCat();
   allJournal.push({ id: uid(), day: localDay(), cat: "gb", kid: k.id, gbPost: p.id, gbTitle: p.title, gbBody: body, gbPub: gbwPub, text: `「${p.title}」 글방쪽지를 읽고\n\n${body}` });
   store.setItem(JOURNAL_KEY, JSON.stringify(allJournal)); viewJournal(); render();
