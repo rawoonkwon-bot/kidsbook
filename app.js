@@ -12688,18 +12688,23 @@ $("admFlow").addEventListener("click", (e) => {
   if (!v) admFlowDay = null; else { const base = new Date((admFlowDay || localDay()) + "T00:00:00"); base.setDate(base.getDate() + v); const k = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, "0")}-${String(base.getDate()).padStart(2, "0")}`; admFlowDay = k >= localDay() ? null : k; }
   paintAdmFlow(true);
 });
-// 연산 프린트 사용 (v278)
+// 연산·한자 프린트 사용 (v278 · v666: 한자 학습지 번호 HJ70AT → 「한자 7급까지 전체 따라쓰기」)
+function hjStepName(M, step) {
+  const m = /^HJ(8|72|70|62|60|52|50)([A-Z])([A-Z])$/.exec(String(step || "")), lv = m && M?.levelOf(m[1])?.name, ty = m && M?.typeOf(m[3])?.name; if (!lv || !ty) return "";
+  const tp = m[1] === "8" && m[2] !== "N" && M.TOPICS.find((t) => t.k === m[2])?.name;
+  return `한자 ${lv}${m[3] === "M" || (m[1] === "8" && !tp) ? "" : tp ? ` ${tp}` : m[2] === "A" ? "까지 전체" : " 새 한자"} ${ty}`;
+}
 let admWsDays = 7;
 async function paintAdmWs() {
   const box = $("admWs");
   try {
-    const [st] = await Promise.all([sync.adminWsStats(admWsDays), wsLoad()]);
+    const [st, , hm] = await Promise.all([sync.adminWsStats(admWsDays), wsLoad(), import("./hanja.js").catch(() => null)]);
     const name = new Map(); for (const g of WSM.CURRICULUM) for (const u of g.units) for (const s of u.steps) name.set(s.id, `${g.g[0] === "H" ? g.label : (g.g[0] === "E" ? "초" : "중") + g.g.slice(1)} ${s.title}`);
     box.hidden = false;
-    box.innerHTML = `<details><summary>🧮 연산 프린트 · 최근 ${admWsDays}일 <b>${st.make}장</b> 만들었어요</summary>
+    box.innerHTML = `<details><summary>🧮 연산·한자 프린트 · 최근 ${admWsDays}일 <b>${st.make}장</b> 만들었어요</summary>
       <div class="aw-days">${[7, 30].map((d) => `<button type="button" data-wsd="${d}" aria-pressed="${d === admWsDays}">${d}일</button>`).join("")}</div>
       <div class="adm-tiles aw-t"><div><b>${st.make}</b><small>만든 문제지 (${st.make_times}번)</small></div><div><b>${st.print}</b><small>인쇄 창 열림</small></div><div><b>${st.qr}</b><small>QR 정답 보기</small></div><div><b>${st.users}</b><small>쓴 회원</small></div></div>
-      ${st.top.length ? `<p class="aw-h">많이 뽑은 단계</p><ol class="aw-l">${st.top.map((x) => `<li>${esc(name.get(x.step) || x.step)} <small>${x.n}장</small></li>`).join("")}</ol>` : ""}
+      ${st.top.length ? `<p class="aw-h">많이 뽑은 문제지</p><ol class="aw-l">${st.top.map((x) => `<li>${esc(name.get(x.step) || hjStepName(hm, x.step) || x.step)} <small>${x.n}장</small></li>`).join("")}</ol>` : ""}
       ${st.who.length ? `<p class="aw-h">많이 쓴 회원</p><ol class="aw-l">${st.who.map((x) => `<li>${esc(x.nick)} <small>${x.n}장</small></li>`).join("")}</ol>` : `<p class="muted">아직 기록이 없어요. 오늘부터 쌓여요.</p>`}
     </details>`;
   } catch { box.hidden = true; }
