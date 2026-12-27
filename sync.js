@@ -1144,6 +1144,7 @@ export const teamQuitAsk = (k, kid, msg) => rpc("team_quit_ask", { p_corner: k, 
 export const teamQuitCancel = (id) => rpc("team_quit_cancel", { p_id: id });
 export const teamQuitDecide = (id, ok) => rpc("team_quit_decide", { p_id: id, p_ok: ok });
 export const teamSwap = (k, a, b) => rpc("team_swap", { p_corner: k, p_a: a, p_b: b }); // v472: 두 사람 차례 맞바꾸기 (팀장)
+export const teamCover = (k, day, on) => rpc("team_day_cover", { p_corner: k, p_day: day, p_on: on }); // v681: 그날 대문글만 팀장이 대신
 export const teamAbsent = (k, day, on, user = null) => rpc("team_absent", { p_corner: k, p_day: day, p_on: on, p_user: user });
 export async function cornerDaysAdd(rows) { const c = await client(); const { error } = await c.from("corner_days").insert(rows); if (error) throw error; }
 export async function cornerDayDel(id) { const c = await client(); const { error } = await c.from("corner_days").delete().eq("id", id); if (error) throw error; }

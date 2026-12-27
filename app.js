@@ -11920,18 +11920,21 @@ function tbPaint() {
   const weeks = []; for (const x of [...days, ...[...restM].filter(([k]) => !days.some((y) => y.day === k)).map(([day, name]) => ({ day, rest: name }))].sort((a, b) => a.day.localeCompare(b.day))) { const m0 = monOf(x.day); let w = weeks[weeks.length - 1]; if (!w || w.m !== m0) weeks.push((w = { m: m0, c: Array(wk).fill(null) })); const di = wkly ? 0 : (new Date(x.day + "T00:00:00").getDay() + 6) % 7; if (di < wk) w.c[di] = x; }
   const sw = B.head && tm.swap, swA = sw && tm.swapA ? days.find((x) => x.day === tm.swapA) : null;
   const cell = (x) => { if (!x) return `<span class="tb-cd emp"></span>`; if (x.rest) return `<button type="button" class="tb-cd rest${x.day === d ? " sel" : ""}" data-tbday="${x.day}" title="${esc(x.rest)}"><span>${+x.day.slice(5, 7)}/${+x.day.slice(8)}</span><b>${esc(x.rest.replace(/^대체공휴일\((.+)\)$/, "$1 대체"))}</b></button>`; const gg = gateOf(x.day), ab = absDay(x);
-    return `<button type="button" class="tb-cd${x.day === d && !sw ? " sel" : ""}${x.day === t ? " today" : ""}${x.u === me ? " me" : ""}${ab ? " ab" : ""}${swA?.day === x.day ? " pick" : ""}" data-tbday="${x.day}"><span>${+x.day.slice(5, 7)}/${+x.day.slice(8)}</span><b>${esc(x.nick || "?")}</b>${ab ? "<em>예약결석</em>" : ""}${gg ? "<i>✓</i>" : ""}</button>`; };
+    return `<button type="button" class="tb-cd${x.day === d && !sw ? " sel" : ""}${x.day === t ? " today" : ""}${x.u === me ? " me" : ""}${ab ? " ab" : ""}${swA?.day === x.day ? " pick" : ""}" data-tbday="${x.day}"><span>${+x.day.slice(5, 7)}/${+x.day.slice(8)}</span><b>${esc(x.nick || "?")}</b>${x.sub ? `<em class="sb">대신</em>` : ab ? "<em>예약결석</em>" : ""}${gg ? "<i>✓</i>" : ""}</button>`; };
   const warn = B.head && !solo ? days.filter((x) => x.day >= t && absDay(x) && !gateOf(x.day)) : [];
   let R = `${early ? `<p class="muted tb-early">팀원에게는 ${tmMd(open0)}부터 보여요 (팀장·관리자만 지금 보여요)</p>` : ""}`
     + (warn.length ? `<div class="tb-warn"><p>⚠ 대문글 차례인데 예약결석한 분이 있어요 · 날짜를 눌러 다른 분과 바꿔 주세요</p>${warn.map((x) => `<button type="button" data-tbsw="${x.day}">${tmMd(x.day)} <b>${esc(x.nick || "?")}</b> ›</button>`).join("")}</div>` : "")
     + (solo ? `<details class="tb-box" open><summary>대문글 <small>팀장 혼자 · ${wkly ? tmHow("weekly", B.wday) : `${B.days_mode === "daily" ? "매일" : "평일만"} · 공휴일 쉼`}</small></summary><p class="tb-solo">팀장 <b>${esc(days[0]?.nick || tm.info?.lead_nick || "")}</b>님이 ${wkly ? `매주 ${tmDow(B.wday)}요일에` : "날마다"} 대문글을 열어요. 팀원은 출석글만 써요.</p>${B.head ? `<button type="button" class="link-btn tb-gmode" data-tbg="rot">돌아가며 쓰기로 바꾸기</button>` : ""}` : "")
     + (solo ? "" : `<details class="tb-box"${tm.calOpen ? " open" : ""} data-tbfold="cal"><summary>대문글 순서 <small>${wkly ? tmHow("weekly", B.wday) : `${B.days_mode === "daily" ? "매일" : "평일만"} · 공휴일 쉼`}</small></summary>`
-    + (B.head ? `<p class="tb-swh">${sw ? swA ? `<b>${tmMd(swA.day)} ${esc(swA.nick || "?")}</b>님과 바꿀 분을 아래에서 골라 주세요` : "바꿀 날짜를 눌러 주세요" : "팀장은 순서를 맞바꿀 수 있어요"} <button type="button" class="link-btn" data-tbsw="${sw ? "off" : "on"}">${sw ? "그만 바꾸기" : "순서 바꾸기"}</button></p>` : "")
+    + (B.head ? `<p class="tb-swh">${sw ? swA ? `<b>${tmMd(swA.day)} ${esc(swA.nick || "?")}</b>님 ${swA.sub ? "(대신 쓰는 날)" : "차례를 어떻게 바꿀까요?"}` : "바꿀 날짜를 눌러 주세요" : "팀장은 대신 쓰거나 순서를 바꿀 수 있어요"} <button type="button" class="link-btn" data-tbsw="${sw ? "off" : "on"}">${sw ? "그만 바꾸기" : "순서 바꾸기"}</button></p>` : "")
     + `<div class="tb-cal w${wk}"><div class="tb-wh"${wkly ? " hidden" : ""}>${TB_DOW.slice(1).concat(TB_DOW[0]).slice(0, wk).map((x) => `<span>${x}</span>`).join("")}</div>${weeks.map((w) => `<div class="tb-wk">${w.c.map(cell).join("")}</div>`).join("")}</div>`)
     + (!solo && B.head ? `<button type="button" class="link-btn tb-gmode" data-tbg="head">팀장 혼자 쓰기로 바꾸기</button>` : ""); let W = ""; // v515: 출석부는 PC에서 두 칸 아래 넓게
   if (swA && !solo) { // 맞바꿀 사람 고르기: 그 사람의 (오늘 이후) 첫 차례 날짜와 맞바꿔요
-    const nx = (u) => days.find((x) => x.u === u && x.day >= t);
-    R += `<div class="tb-swl">${users.filter((m) => !m.out && m.u !== swA.u).map((m) => { const n = nx(m.u); return `<button type="button" data-tbswu="${m.u}"><b>${esc(m.nick || "?")}</b><small>${n ? tmMd(n.day) : "차례 없음"}</small></button>`; }).join("")}</div>`;
+    const nx = (u) => days.find((x) => x.u === u && x.day >= t && !x.sub);
+    const ldN = users.find((m) => m.u === B.lead)?.nick || tm.info?.lead_nick || "팀장", done = !!gateOf(swA.day), past = swA.day < t; /* v681: 팀장이 그날만 대신 쓰기 */
+    R += done || past ? `<p class="tb-solo">${done ? "이미 대문글이 올라온 날이에요." : "지난 날은 바꿀 수 없어요."}</p>`
+      : swA.sub ? `<div class="tb-cv"><button type="button" class="btn off" data-tbcv="off">원래 차례로 되돌리기</button></div>`
+      : `${B.lead && swA.u !== B.lead ? `<div class="tb-cv"><button type="button" class="btn" data-tbcv="on">팀장 ${esc(ldN)}님이 대신 쓰기</button><small>${tmMd(swA.day)} 하루만 바뀌어요. 다른 날 순서는 그대로예요.</small></div>` : ""}<p class="tb-solo">다른 분과 순서를 맞바꾸려면 골라 주세요</p><div class="tb-swl">${users.filter((m) => !m.out && m.u !== swA.u).map((m) => { const n = nx(m.u); return `<button type="button" data-tbswu="${m.u}"><b>${esc(m.nick || "?")}</b><small>${n ? tmMd(n.day) : "차례 없음"}</small></button>`; }).join("")}</div>`;
   }
   R += `</details>`;
   // 출석부 — v472: 기간 전체를 한 판에 (지난 날 O · X, 예약결석 예, 앞으로는 빈칸, 오늘 노랑)
@@ -11991,6 +11994,11 @@ $("cnTeamBoard").addEventListener("click", async (e) => {
   const B = tm.board; if (!B) return;
   const sv = e.target.closest("[data-tbsw]"); // v472: 팀장 순서 맞바꾸기
   if (sv) { const v = sv.dataset.tbsw; tm.swap = v !== "off"; tm.swapA = v === "on" || v === "off" ? null : v; tbPaint(); return; }
+  const cv = e.target.closest("[data-tbcv]"); // v681
+  if (cv && tm.swapA) { const day = tm.swapA, on = cv.dataset.tbcv === "on"; cv.disabled = true;
+    try { await sync.teamCover(tm.k, day, on); toast(on ? `${tmMd(day)} 대문글은 팀장님이 대신 써요` : `${tmMd(day)} 원래 차례로 되돌렸어요`); }
+    catch (err) { const m = String(err?.message || err); toast(m.includes("has gate") ? "이미 대문글이 있는 날이에요" : m.includes("past") ? "지난 날은 바꿀 수 없어요" : "바꾸지 못했어요"); }
+    tm.swapA = null; tbLoad(tm.k); return; }
   const su = e.target.closest("[data-tbswu]");
   if (su && tm.swapA) { const a = B.days.find((x) => x.day === tm.swapA), nb = (B.members || []).find((m) => m.u === su.dataset.tbswu);
     if (!a || !nb) return; su.disabled = true;
@@ -12043,7 +12051,7 @@ async function tmGuide(k, first = false) {
   const S = [["공지를 먼저 써 주세요", "팀방에서 「공지 쓰기」를 눌러요. 인사말, 읽을 책, 준비할 것을 적으면 좋아요. 공지는 3개까지 맨 위에 고정돼요."],
     ["신청한 분을 확인해요", "누가 신청했는지 알림이 와요. 인원이 차면 저절로 마감돼요."],
     w ? [`${solo ? "" : "돌아가며 "}매주 ${dow}요일에 대문글을 ${solo ? "써요" : "올려요"}`, `「1주 대문글 쓰기」를 눌러요. ${TB_DOW[(i.wday + 5) % 7]}요일부터 미리 쓰거나 예약할 수 있어요. 대문글이 있어야 팀원이 출석글을 쓸 수 있어요.`]
-      : [solo ? "대문글은 전날 밤 10시까지" : "대문글은 돌아가며 써요", `${solo ? "" : "차례인 분에게 알림이 가요. 「순서 바꾸기」로 날짜를 맞바꿀 수 있어요. "}전날 오후 4시부터 밤 10시까지 올리거나 예약해요. 대문글이 없는 날은 팀원 모두 결석이 되니, ${solo ? "빠지는 날이 없게" : "차례인 분이 올렸는지"} 팀장님이 꼭 챙겨 주세요.`],
+      : [solo ? "대문글은 전날 밤 10시까지" : "대문글은 돌아가며 써요", `${solo ? "" : "차례인 분에게 알림이 가요. 「순서 바꾸기」로 팀장님이 하루 대신 쓰거나 날짜를 맞바꿀 수 있어요. "}전날 오후 4시부터 밤 10시까지 올리거나 예약해요. 대문글이 없는 날은 팀원 모두 결석이 되니, ${solo ? "빠지는 날이 없게" : "차례인 분이 올렸는지"} 팀장님이 꼭 챙겨 주세요.`],
     ["출석은 저절로 세요", w ? "팀원이 그 주에 글을 한 번 쓰면 출석이에요. 탈락은 없고, 출석부에서 볼 수 있어요." : `대문글이나 출석글을 쓰면 그날 출석이에요. 결석 3번이면 탈락이고, ${tmPen(i.start) ? "탈락한 분은 한 달 동안 모든 팀방을 신청할 수 없어요. " : ""}출석부에서 볼 수 있어요.`],
     ["댓글로 응원해 주세요", "팀장님 댓글 한 줄이 팀원들에게 큰 힘이 돼요."]];
   let d = $("tmGuideDlg");
