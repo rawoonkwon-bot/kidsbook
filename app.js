@@ -13285,7 +13285,7 @@ const blAw = (x) => `${x.r === "M" ? "🏅 " : ""}${x.a}${x.r === "H" ? " 아너
 const blAwd = (l) => (bl.menu !== "prize" ? l.slice(0, 1) : bl.award ? l.filter((x) => x.a === bl.award).concat(l.filter((x) => x.a !== bl.award)) : bl.lang === "ko" ? l.filter((x) => BL_AZ[bl.az].includes(x.a)).concat(l.filter((x) => !BL_AZ[bl.az].includes(x.a))) : l).slice(0, 2);
 const blT = (t) => String(t || "").replace(/^\s*\[J[K]?[\d+-]*\]\s*/i, "");
 /* v579: 사람이 고른 목록 꼬리표 */
-const BL_TAG = { "사서추천": ["📖 사서추천도서", "국립어린이청소년도서관 사서가 고른 책 · 2014~2026년"], "*us": ["미국 학교 추천", "미국 사서와 학교가 권하는 책 · 뉴베리"], "*snu": ["서울대 추천도서", "서울대 신입생들이 추천한 책 · 2012~2026년"], "*tb": ["교과서·교과연계", "교과서에 실린 책 · 단원별 수업 연계 책"], "*nsl": ["논술학원 선정도서", "학원별 · 여러 학원이 함께 고른 책"] };
+const BL_TAG = { "사서추천": ["📖 사서추천도서", "국립어린이청소년도서관 사서가 고른 책 · 2014~2026년"], "*us": ["미국 학교 추천", "미국 사서와 학교가 권하는 책 · 뉴베리"], "*snu": ["서울대 추천도서", "서울대 신입생들이 추천한 책 · 2012~2026년"], "*tb": ["교과서·교과연계", "교과서에 실린 책 · 단원별 수업 연계 책"], "*nsl": ["논술학원 선정도서", "학원별 · 여러 학원이 함께 고른 책"], "*dh": ["덕후들 책장", "과학·소설을 좋아하는 친구들이 지난 1년 동안 읽은 책"] };
 const BL_GRADE = ["유아", "초1~2", "초3~4", "초5~6", "중등", "고등"];
 const bl = { view: (() => { try { return localStorage.getItem("kbc_bl_view") || "list"; } catch { return "list"; } })(), award: "", az: "kr", medal: false, tag: "", ser: "", serN: 0, zone: "hub", lang: "ko", menu: "best", shelf: "", sub: "", grade: "", ar: [], q: "", sort: "pop", rows: [], done: false, tok: 0, counts: {} };
 const blNum = (n) => (n == null ? "" : Number(n).toLocaleString("ko-KR"));
@@ -13376,6 +13376,24 @@ const BL_LOC = {
     badge: () => "", /* TOP 순위는 책을 누르면 나오는 설명에만 */
   },
 };
+/* v665: 덕후들 책장 — 과학 덕후·소설 덕후 아이들이 최근 1년에 읽은 책 (옮긴 기록도 넣음). 누가 읽었는지, 몇 명이 읽었는지는 서버가 안 보내요 */
+const DH = { rows: [], mine: null }, DH_G = ["유아", "초1~2", "초3~4", "초5~6", "중고등"];
+const dhAu = (i) => String(DH.rows[i].author || "").replace(/^글\s*:\s*/, "").split(/\s*[;,]/)[0].replace(/([가-힣])[A-Z]$/, "$1");
+const dhMine = () => new Map(DH.rows.flatMap((x, i) => { const m = recMatch(x.isbn ? [x.isbn] : [], nT(x.title), dhAu(i).replace(/\s/g, ""), false); return m ? [[i, m]] : []; }));
+BL_LOC["*dh"] = {
+  note: "책장을 공개한 집에서 과학책이나 소설을 많이 읽은 아이들의 책을 모았어요. 누가 읽었는지는 보이지 않아요. 매일 새벽에 새로 모아요.",
+  all: () => DH.rows.map((x, i) => i), title: (i) => blT(DH.rows[i].title), au: (i) => dhAu(i), cover: (i) => DH.rows[i].cover, mine: dhMine,
+  open: (i) => { const x = DH.rows[i], m = loc.mine.get(i), is = m?.isbn || x.isbn; if (is) openSheet(is, null, { info: true, title: blT(x.title), author: dhAu(i), cover: m?.cover || x.cover || "" }); else toast("책 번호가 없는 책이에요. 제목으로 찾아 주세요"); },
+  grp: [["c", "책장", ["과학", "소설"].map((f) => [f + " 덕후", (i) => DH.rows[i].f === f])], ["g", "읽은 친구 학년", DH_G.map((g) => [g, (i) => DH.rows[i].bands.includes(g)])]],
+  sorts: { pop: "함께 읽은", abc: "가나다순" }, cmp: { pop: (p, q) => p - q },
+  meta: (i) => [DH.rows[i].bands.join("·")], badge: () => "",
+};
+async function dhOpen() {
+  if (!DH.rows.length) { try { DH.rows = await sync.libFans(); } catch { DH.rows = []; } }
+  if (!DH.rows.length) { toast("지금은 덕후들 책장을 못 불러왔어요. 잠시 뒤에 다시 열어 주세요"); return; }
+  blLocOpen("*dh", { c: "과학 덕후" });
+}
+$("dhOpen").addEventListener("click", dhOpen);
 /* v605: 교과서·교과연계 · 논술학원 — 학년·학기·단원처럼 묶음이 있는 목록(dyn). side = 왼쪽 단추, rows = 책 줄(null이면 불러오는 중) */
 const locPick = (k, os, d) => { if (!os.some((o) => o[0] === loc.f[k])) loc.f[k] = d; return loc.f[k]; };
 const LOC_H = ["h", "우리 집", [["", "전체"], ["r", "읽은 책"], ["n", "아직 안 읽은 책"]]];
@@ -13493,7 +13511,7 @@ function blLocSide() {
   const ix = L.all().filter((i) => locQ(L, i));
   $("blSide").innerHTML = locGrps(L).map(([k, name, os]) => {
     const base = ix.filter((i) => locOk(L, i, k)), b = (v, lab, n) => `<button type="button" data-lk="${k}" data-lv="${esc(v)}" aria-pressed="${(loc.f[k] || "") === v}">${esc(lab)} <small>${blNum(n)}</small></button>`;
-    return `<div class="bl-grp"><b>${name}</b>${b("", "전체", base.length)}${os.map(([t, fn]) => b(t, t, base.filter(fn).length)).join("")}</div>`;
+    return `<div class="bl-grp"><b>${name}</b>${b("", "전체", base.length)}${os.map(([t, fn]) => { const n = base.filter(fn).length; return n || bl.tag !== "*dh" ? b(t, t, n) : ""; }).join("")}</div>`; /* 덕후들 책장: 책이 없는 학년은 안 보임 */
   }).join("");
   blSideOn();
 }
@@ -13529,7 +13547,8 @@ async function blLoad(more) {
   $("blPick").hidden = !pick; $("blBooks").hidden = pick; $("blLang").hidden = bl.zone !== "lib"; $("blPick").dataset.l = bl.lang; /* 추천 목록도 한글책·영어책으로 나눔 (v598) */ $("blQw").hidden = pick || bl.zone !== "lib"; $("blTop").dataset.l = $("blLang").hidden ? "" : bl.lang;
   $("blTagBar").hidden = !tg && !sv; $("blTagBack").textContent = sv ? "‹ 목록" : "‹ 추천 목록"; if (sv) { $("blTagT").textContent = bl.ser; $("blTagS").textContent = bl.serLine ? "같은 단계 책이에요" : "시리즈를 권 순서로 보여 드려요"; } else if (tg) { $("blTagT").textContent = BL_TAG[bl.tag][0]; $("blTagS").textContent = BL_TAG[bl.tag][1]; }
   if (pick) { blPickPaint(); return; }
-  if (blIsLoc()) { $("blSide").hidden = false; $("blSort").hidden = !!BL_LOC[bl.tag].dyn; $("blSort").querySelector('[data-s="year"]').hidden = true; blLocLoad(more); return; }
+  if (blIsLoc()) { $("blSide").hidden = false; $("blSort").querySelector('[data-s="new"]').hidden = bl.tag === "*dh"; $("blSort").hidden = !!BL_LOC[bl.tag].dyn; $("blSort").querySelector('[data-s="year"]').hidden = true; blLocLoad(more); return; }
+  $("blSort").querySelector('[data-s="new"]').hidden = false;
   const soon = { new: "신간 목록은 곧 채울게요." }[bl.menu];
   $("blSide").hidden = $("blSort").hidden = !!soon || sv; if (soon) $("blQw").hidden = true;
   $("blSort").querySelector('[data-s="year"]').hidden = bl.menu !== "prize";
@@ -13582,6 +13601,12 @@ function blPickPaint() {
         r.querySelector(".bl-pk-n").textContent = `${blNum(x.count)}권`;
         r.querySelector(".bl-pk-cvs").innerHTML = x.rows.filter((b) => b.cover).slice(0, 5).map((b) => `<img class="bl-pk-cv" src="${esc(b.cover)}" alt="" loading="lazy" title="${esc(b.title)}">`).join("");
       });
+      return;
+    }
+    if (r.id === "dhOpen") { /* 덕후들 책장: 표지와 권수는 불러와서 */
+      r.insertAdjacentHTML("beforeend", `<span class="bl-pk-row"><span class="bl-pk-cvs"></span><b class="bl-pk-n"></b></span>`);
+      sync.libFans().then((l) => { DH.rows = l; r.hidden = !l.length; const pk = ["과학", "소설"].map((f) => l.filter((x) => x.f === f && x.cover)); r.querySelector(".bl-pk-n").textContent = `${blNum(l.length)}권`;
+        r.querySelector(".bl-pk-cvs").innerHTML = [pk[0][0], pk[1][0], pk[0][1], pk[1][1], pk[0][2]].filter(Boolean).map((b) => `<img class="bl-pk-cv" src="${esc(b.cover)}" alt="" loading="lazy" title="${esc(b.title)}">`).join(""); }).catch(() => { r.hidden = true; delete r.dataset.pk; });
       return;
     }
     const g = BL_PICK[r.id], l = g ? BL_PICK_CV[g] || [] : [];

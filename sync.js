@@ -1384,6 +1384,10 @@ export async function videoHide() { // v503: 목록에서 뺄 영상 열쇠 (관
 export async function libWorkbooks() { // v664: 학습서 목록 (관리자만 — 표 RLS가 막아요)
   const c = await client(); const { data, error } = await c.from("lib_workbook").select("k,title,cover,kind,houses,uses,last_day").order("houses", { ascending: false }).order("uses", { ascending: false }).limit(2000); if (error) throw error; return data || [];
 }
+let fansP = null;
+export function libFans() { // v665: 덕후들 책장 [{f, title, author, cover, isbn, bands}] — 함께 읽은 책이 앞에 (누가·몇 명은 안 옴)
+  return fansP ||= (async () => { const c = await client(); const { data, error } = await c.rpc("lib_fans"); if (error) { fansP = null; throw error; } return data || []; })().catch((e) => { fansP = null; throw e; });
+}
 export async function libVideos() { // 바나나 영상 목록 (지금은 관리자만)
   const c = await client(); const { data, error } = await c.rpc("lib_videos"); if (error) throw error; return data || [];
 }
