@@ -35,7 +35,8 @@ export const linkHtml = (h) => String(h).replace(/(\bhttps?:\/\/|\bwww\.)[^\s<>"
 // v472: 글 속 유튜브 주소 → 썸네일 카드 (누르면 유튜브로). 한 문단에 3개까지
 const YT_RE = /(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^\s<>"]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/g;
 export const ytIds = (t) => [...new Set([...String(t || "").matchAll(YT_RE)].map((m) => m[1]))].slice(0, 3);
-export const ytCards = (t) => ytIds(t).map((id) => `<a class="yt-card" href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener noreferrer nofollow"><span class="yt-im"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy"><i aria-hidden="true">▶</i></span><span class="yt-tx"><b>유튜브 영상</b><small>youtube.com · 눌러서 보기</small></span></a>`);
+const ytCard = (id) => `<a class="yt-card" href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener noreferrer nofollow"><span class="yt-im"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy"><i aria-hidden="true">▶</i></span><span class="yt-tx"><b>유튜브 영상</b><small>youtube.com · 눌러서 보기</small></span></a>`;
+export const ytCards = (t) => ytIds(t).map(ytCard);
 // 사진 표시를 뺀 글만 (목록 미리보기 · 기록장 내보내기용)
 export const plainText = (body) => stripTok(String(body || "").split("\n").filter((l) => l.trim() !== MARK && l.trim() !== BMARK && l.trim() !== FMARK).join("\n")).replace(/\n{3,}/g, "\n\n").trim();
 
@@ -49,7 +50,20 @@ export function richHtml(body, photos = [], rowCls = "ph-row", textCls = "rt-p",
   const flushText = (end = false) => {
     let a = 0, z = text.length; while (a < z && !text[a].trim()) a++; while (z > a && !text[z - 1].trim()) z--;
     const t = text.slice(a, z).join("\n"), before = out.length ? a : 0, after = end ? 0 : text.length - z;
-    if (stripTok(t).trim()) { out.push(gap(before), `<p class="${textCls}">${linkHtml(tokHtml(esc(t)))}</p>`); out.push(...ytCards(t)); out.push(gap(after)); }
+    if (stripTok(t).trim()) {
+      /* v670: 영상 카드는 주소를 적은 바로 그 줄 아래에 (전에는 다음 사진 앞까지 밀려 내려감). 꾸민 글씨가 여러 줄에 걸쳐 있으면 그 글씨가 끝난 줄 아래에 */
+      const seen = new Set(); let part = [];
+      const put = (cards) => { let x = 0, y = part.length; while (x < y && !part[x].trim()) x++; while (y > x && !part[y - 1].trim()) y--; if (y > x) out.push(gap(x), `<p class="${textCls}">${linkHtml(tokHtml(esc(part.slice(x, y).join("\n"))))}</p>`); else out.push(gap(part.length)); out.push(...cards); part = []; };
+      out.push(gap(before));
+      for (const l of text.slice(a, z)) {
+        part.push(l); const p = part.join("\n");
+        if (p.split("\uE000").length !== p.split("\uE002").length) continue;
+        const ids = ytIds(p).filter((id) => !seen.has(id)).slice(0, 3 - seen.size);
+        if (ids.length) { ids.forEach((id) => seen.add(id)); put(ids.map(ytCard)); }
+      }
+      if (part.length) put([]);
+      out.push(gap(after));
+    }
     else if (out.length && !end) out.push(gap(text.length)); /* 사진과 사진 사이 빈 줄만 있을 때 */
     text = [];
   };
