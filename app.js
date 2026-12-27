@@ -13391,7 +13391,7 @@ BL_LOC["*dh"] = {
   open: (i) => { const x = DH.rows[i], m = loc.mine.get(i), is = m?.isbn || x.isbn; if (is) openSheet(is, null, { info: true, title: blT(x.title), author: dhAu(i), cover: m?.cover || x.cover || "" }); else toast("책 번호가 없는 책이에요. 제목으로 찾아 주세요"); },
   grp: [["c", "책장", ["과학", "소설"].map((f) => [f + " 덕후", (i) => DH.rows[i].f === f])], ["g", "읽은 친구 학년", DH_G.map((g) => [g, (i) => DH.rows[i].bands.includes(g)])]],
   sorts: { pop: "함께 읽은", abc: "가나다순" }, cmp: { pop: (p, q) => p - q },
-  meta: (i) => [DH.rows[i].bands.join("·")], badge: () => "",
+  meta: (i) => [DH.rows[i].bands.join("·")], badge: (i) => (DH.rows[i].hi ? "고등 이상" : ""), /* v668: 소설 가운데 고등·성인용으로 적힌 책 */
 };
 async function dhOpen() {
   if (!DH.rows.length) { try { DH.rows = await sync.libFans(); } catch { DH.rows = []; } }
