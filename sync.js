@@ -1381,8 +1381,8 @@ export async function homeTop5(ko, days = 60, top = 12) {
 export async function videoHide() { // v503: 목록에서 뺄 영상 열쇠 (관리자가 넣음)
   const c = await client(); const { data, error } = await c.from("video_hide").select("k"); if (error) throw error; return (data || []).map((x) => x.k);
 }
-export async function libWorkbooks() { // v664: 학습서 목록 (관리자만 — 표 RLS가 막아요)
-  const c = await client(); const { data, error } = await c.from("lib_workbook").select("k,title,cover,kind,houses,uses,last_day").order("houses", { ascending: false }).order("uses", { ascending: false }).limit(2000); if (error) throw error; return data || [];
+export async function libWorkbooks() { // v664: 학습서 목록 (v667부터 로그인한 회원 모두)
+  const c = await client(); const { data, error } = await c.from("lib_workbook").select("k,title,cover,kind,grade,subject,houses,uses,last_day").order("houses", { ascending: false }).order("uses", { ascending: false }).limit(2000); if (error) throw error; return data || [];
 }
 let fansP = null;
 export function libFans() { // v665: 덕후들 책장 [{f, title, author, cover, isbn, bands}] — 함께 읽은 책이 앞에 (누가·몇 명은 안 옴)
