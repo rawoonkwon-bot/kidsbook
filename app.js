@@ -4381,17 +4381,18 @@ document.addEventListener("click", async (e) => {
   catch { toast("내려받지 못했어요. 인터넷 연결을 확인해 주세요", 3000); }
   b.disabled = false;
 }, true);
+const BOOKISH_CAT = /책|읽|독서|국어|국\/?사|받아쓰기|신문|어휘|독해|리딩|reading|영어|단어|voca|문법|한자|학습|공부|교과|문제집|학습지|과학|사회|역사|구몬|논술/i; // v664: 이 말이 들어간 직접 만든 칸에만 「책 검색」 (피아노·운동 같은 칸엔 안 붙어요)
 function openEntry(cat, entry = null, total = false) {
   const c = CAT[cat]; entryCat = cat; editEntry = entry; entryTotal = !!((c.book && total) || entry?.total); // 예전 흘려듣기 전체 시간 줄도 고칠 수 있게
   $("eTitle").textContent = `${c.name}${entryTotal ? (c.book ? " 전체 읽은 시간" : " 전체 들은 시간") : c.book ? " 읽은 시간" : ""}${entry ? " 고치기" : ""} · ${prettyDay(entry?.day || openDayKey)}`;
   // 수학: 문제집을 검색해서 고르면 표지가 함께 남아요
   eCover = entry?.cover || "";
   // 흘려듣기: 영화·TV를 검색해서 고르면 포스터가 함께 남아요
-  const eMode = cat === "math" || /수학/.test(c.name) ? "workbook" : cat === "listen" ? "media" : null;
+  const eMode = cat === "math" || /수학/.test(c.name) ? "workbook" : cat === "listen" ? "media" : c.kind === "time" && !DEFAULT_CATS.some((x) => x.key === cat) && BOOKISH_CAT.test(c.name || "") ? "anybook" : null; // v664: 직접 만든 공부·책 칸(책읽맘·어휘·리딩서…)도 책 검색 — 포트폴리오에만 남고 아이 책장·권수엔 안 들어가요
   $("eBook").hidden = !eMode; $("eBook").dataset.mode = eMode || "";
-  $("eFindTxt").textContent = eMode === "media" ? "영상 검색" : "문제집 검색";
+  $("eFindTxt").textContent = eMode === "media" ? "영상 검색" : eMode === "anybook" ? "책 검색" : "문제집 검색";
   paintECover();
-  paintERecent(cat, !!eMode && !entry && !entryTotal, eMode === "media" ? "최근 본 영상" : "최근 푼 문제집");
+  paintERecent(cat, !!eMode && !entry && !entryTotal, eMode === "media" ? "최근 본 영상" : eMode === "anybook" ? "최근 고른 책" : "최근 푼 문제집");
   $("eWhatWrap").hidden = !c.what; $("eWhatLabel").textContent = c.what || ""; $("eWhat").placeholder = c.whatPh || ""; $("eWhat").value = "";
   $("eAmountWrap").hidden = !c.amount; $("eAmountLabel").textContent = (c.amount || "").replace("몇 분", "얼마나"); $("eUnit").textContent = c.unit || ""; $("eAmount").value = ""; $("eHour").value = "";
   if (entryTotal) { $("eWhatWrap").hidden = true; $("eAmountWrap").hidden = false; $("eAmountLabel").textContent = `오늘 ${c.name}을 모두 얼마나 ${c.book ? "읽었나요" : "들었나요"}?`; }
@@ -4989,7 +4990,7 @@ let tMode = "book", tPick = null, tFoundList = [], tTimer = null, tSeq = 0;
 function openTitle(mode = "book", onPick = null) {
   tMode = mode; tPick = onPick;
   $("tHead").textContent = mode === "workbook" ? "문제집 검색" : mode === "media" ? "영상 검색" : "책 검색";
-  $("tIn").placeholder = mode === "workbook" ? "문제집 이름 (예: 디딤돌 초등수학)" : mode === "media" ? "영화·TV·유튜브 이름 또는 유튜브 주소" : "책 제목을 입력해 주세요";
+  $("tIn").placeholder = mode === "workbook" ? "문제집 이름 (예: 디딤돌 초등수학)" : mode === "media" ? "영화·TV·유튜브 이름 또는 유튜브 주소" : mode === "anybook" ? "책·학습서 이름 (예: 초등 어휘력)" : "책 제목을 입력해 주세요";
   $("tNew").textContent = mode === "book" ? "제목으로 직접 기록" : "이 이름으로 적기";
   $("tTmdb").hidden = mode !== "media";
   $("tIn").value = ""; $("tMine").innerHTML = ""; $("tFound").innerHTML = ""; tFoundList = [];
@@ -13563,7 +13564,7 @@ function blTabs() {
   blSidePaint();
   if (blIsLoc()) $("blNote").innerHTML = `${esc(BL_LOC[bl.tag].note)}${BL_LOC[bl.tag].ask ? ` <button type="button" class="bl-ask" data-ask>틀린 곳 알려주기 🧡</button>` : ""}`;
 }
-const blGo = () => { if (vd.on) vdShow(false); blTabs(); blLoad(); $("listsPage").scrollTop = 0; };
+const blGo = () => { if (vd.on) vdShow(false); if (wb.on) wbShow(false); blTabs(); blLoad(); $("listsPage").scrollTop = 0; };
 const BL_VIEW = { hub: ["바나나 도서관", ""], lib: ["바나나 도서관", ""], print: ["바나나 학습지 · 프린트", "집에서 뽑아 쓰는 연산 · 한자 학습지와 QR"] };
 let blBigDone = false;
 
@@ -13591,7 +13592,7 @@ function blPickPaint() {
 function blView(v) {
   bl.zone = v;
   $("blTitle").textContent = BL_VIEW[v][0]; $("blSubt").textContent = BL_VIEW[v][1]; $("blSubt").hidden = !BL_VIEW[v][1];
-  $("blHub").hidden = v !== "hub"; $("blLib").hidden = v !== "lib"; $("blPrint").hidden = v !== "print"; $("blVidTab").hidden = !sync.myId(); if (vd.on) vdLeave(); $("blBack").hidden = v === "hub";
+  $("blHub").hidden = v !== "hub"; $("blLib").hidden = v !== "lib"; $("blPrint").hidden = v !== "print"; $("blVidTab").hidden = !sync.myId(); wbTab(); if (vd.on) vdLeave(); if (wb.on) wbShow(false); $("blBack").hidden = v === "hub";
   $("blLang").hidden = v !== "lib"; $("blQw").hidden = v !== "lib" || bl.menu === "pick"; $("listsPage").dataset.zone = v;
   $("blPrintDot").hidden = ![...$("blPrint").querySelectorAll(".lp-dot")].some((d) => !d.hidden);
   if (v === "lib") blGo(); else $("listsPage").scrollTop = 0;
@@ -13610,6 +13611,31 @@ function blView(v) {
 const VD_LV = ["천천히 또박또박, 아주 쉬운 말", "쉬운 단어, 짧은 이야기", "일상 대화, 보통 속도", "빠른 만화와 만화영화, 긴 이야기", "실사 영화와 대사 많은 만화영화", "아주 빠른 말, 어렵고 전문적인 단어"];
 const VD_EX = ["Peppa Pig, Max &amp; Ruby, Caillou, Super Wings!", "Paw Patrol, Octonauts, Numberblocks, Curious George", "Bluey, Arthur, Horrid Henry, Sofia the First", "Frozen, Moana, Kung Fu Panda, SpongeBob", "Home Alone, Aladdin, Zootopia, CNN 10, Harry&nbsp;Potter&nbsp;1~3", "Interstellar, The Avengers, TED-Ed, Kurzgesagt"]; /* 단계 설명에 보이는 예 */
 const vd = { on: false, rows: null, lang: "en", kind: "video", lv: 0, tp: "", gr: "", age: "", sort: "pop", q: "", n: 60 };
+// v664: 도서관 「학습서」 탭 (관리자만) — 회원 포트폴리오에서 검색으로 고른(표지 있는) 문제집·어휘서·리딩서. 누가 썼는지는 안 남기고 몇 집이 썼는지만
+const wb = { on: false, rows: null, kind: "", q: "", n: 60 };
+const WB_KINDS = ["수학", "국어·어휘", "영어", "읽어준 책", "기타"];
+function wbTab() { let t = $("blWbTab"); if (!t) { t = document.createElement("button"); Object.assign(t, { type: "button", id: "blWbTab", textContent: "학습서" }); t.setAttribute("role", "tab"); t.setAttribute("aria-selected", "false"); t.dataset.l = "wb"; $("blLang").append(t); } t.hidden = !sync.amAdmin(); }
+function wbShow(on) {
+  wb.on = on; let w = $("blWb");
+  if (!w) { w = document.createElement("div"); w.id = "blWb"; w.innerHTML = '<div class="wb-kinds" id="wbKinds" role="tablist" aria-label="학습서 분야"></div><p class="muted wb-note">회원들이 포트폴리오에서 검색해서 고른 학습서예요. 지금은 관리자만 보여요.</p><ul class="vd-list" id="wbList"></ul><button type="button" class="btn ghost" id="wbMore" hidden>더 보기</button>'; $("blVid").after(w);
+    $("wbKinds").addEventListener("click", (e) => { const b = e.target.closest("[data-wk]"); if (b) { wb.kind = b.dataset.wk; wb.n = 60; wbPaint(); } });
+    $("wbMore").addEventListener("click", () => { wb.n += 60; wbPaint(); }); }
+  w.hidden = !on; if (on) $("blMenu").hidden = true; else if (!vd.on) $("blMenu").hidden = false;
+}
+async function wbEnter() {
+  if (vd.on) vdShow(false); wbShow(true); bl.tok++; bl.q = $("blQ").value = ""; wb.q = ""; $("blQ").placeholder = "학습서 이름"; $("blQw").hidden = false; $("blPick").hidden = $("blBooks").hidden = true;
+  $("blTop").dataset.l = "wb"; $("blLang").querySelectorAll("[data-l]").forEach((b) => b.setAttribute("aria-selected", b.dataset.l === "wb"));
+  if (!wb.rows) { $("wbList").innerHTML = '<li class="muted">불러오는 중…</li>'; try { wb.rows = await sync.libWorkbooks(); } catch { wb.rows = []; } }
+  wbPaint();
+}
+function wbPaint() {
+  const all = wb.rows || [], q = normTitle(wb.q || "");
+  const cnt = (k) => all.filter((r) => !k || r.kind === k).length;
+  $("wbKinds").innerHTML = [["", "모두"], ...WB_KINDS.map((k) => [k, k])].filter(([k]) => !k || cnt(k)).map(([k, t]) => `<button type="button" role="tab" data-wk="${esc(k)}" aria-selected="${wb.kind === k}">${esc(t)} <small>${cnt(k)}</small></button>`).join("");
+  const list = all.filter((r) => (!wb.kind || r.kind === wb.kind) && (!q || normTitle(r.title).includes(q)));
+  $("wbList").innerHTML = list.slice(0, wb.n).map((r) => `<li>${r.cover ? `<img class="vd-cv" src="${esc(r.cover)}" alt="" loading="lazy">` : `<span class="vd-cv vd-no" aria-hidden="true">${esc(r.title.slice(0, 1))}</span>`}<span class="vd-tx"><b>${esc(r.title)}</b><small>${esc(r.kind)} · 기록 ${r.uses}번${r.last_day ? ` · 마지막 ${esc(shortDay(r.last_day))}` : ""}</small></span><span class="vd-n">${r.houses}집</span></li>`).join("") || '<li class="muted">아직 없어요</li>';
+  $("wbMore").hidden = list.length <= wb.n;
+}
 const vdAge = (r) => (r.age >= 18 ? ["청불", ""] : r.age >= 15 ? ["15세", ""] : r.part ? ["일부 12세", " a12 pt"] : r.age >= 12 ? ["12세", " a12"] : r.age == null && r.kind === "video" ? ["등급 모름", " unk"] : null); /* age 0 = 전체관람가로 확인, 빈칸 = 못 찾음, part = 시즌마다 다름 */
 function vdHit(r, but) { /* but: 그 줄만 빼고 거르기 (옆 숫자 세는 데 씀) */
   if (r.lang !== vd.lang || r.kind !== vd.kind) return false;
@@ -13709,7 +13735,7 @@ $("blBig").addEventListener("click", () => blView("lib"));
 $("blSmall").addEventListener("click", () => blView("print"));
 $("blBack").addEventListener("click", () => blView("hub"));
 $("blCnt").addEventListener("click", (e) => { if (!e.target.closest("[data-arx]")) return; bl.ar = []; blGo(); });
-$("blLang").addEventListener("click", (e) => { const b = e.target.closest("[data-l]"); if (!b) return; if (b.dataset.l === "vid") { if (!vd.on) vdEnter(); return; } const back = vd.on; if (back) vdLeave(); if (b.dataset.l === bl.lang) { if (back) blGo(); return; } bl.lang = b.dataset.l; if (blIsLoc()) { bl.q = $("blQ").value = ""; bl.sort = "pop"; } if (bl.menu === "tag") bl.menu = "pick"; bl.ser = ""; bl.shelf = bl.sub = bl.grade = bl.award = ""; bl.medal = false; bl.ar = []; blGo(); });
+$("blLang").addEventListener("click", (e) => { const b = e.target.closest("[data-l]"); if (!b) return; if (b.dataset.l === "wb") { if (!wb.on) wbEnter(); return; } if (b.dataset.l === "vid") { if (wb.on) wbShow(false); if (!vd.on) vdEnter(); return; } const back = vd.on || wb.on; if (vd.on) vdLeave(); if (wb.on) { wbShow(false); bl.q = $("blQ").value = ""; } if (b.dataset.l === bl.lang) { if (back) blGo(); return; } bl.lang = b.dataset.l; if (blIsLoc()) { bl.q = $("blQ").value = ""; bl.sort = "pop"; } if (bl.menu === "tag") bl.menu = "pick"; bl.ser = ""; bl.shelf = bl.sub = bl.grade = bl.award = ""; bl.medal = false; bl.ar = []; blGo(); });
 $("blMenu").addEventListener("click", (e) => {
   const b = e.target.closest("[data-m]"); if (!b) return;
   if (blIsLoc()) { bl.q = $("blQ").value = ""; bl.sort = "pop"; }
@@ -13736,7 +13762,7 @@ $("blSide").addEventListener("click", (e) => {
 });
 $("blView").addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (!b) return; bl.view = b.dataset.v; try { localStorage.setItem("kbc_bl_view", bl.view); } catch {} blTabs(); });
 $("blSort").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (!b) return; bl.sort = b.dataset.s === "ar" && bl.sort === "ar" ? "ard" : b.dataset.s; blGo(); }); // v620: AR순은 한 번 더 누르면 거꾸로
-{ let t; $("blQ").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { if (vd.on) { vd.q = $("blQ").value.trim(); vd.n = 60; vdPaint(); return; } const had = bl.q; bl.q = $("blQ").value.trim(); if (bl.q && !had) { if (blIsLoc() && BL_LOC[bl.tag].dyn) loc.f.h = ""; else loc.f = {}; } bl.ser = ""; if (bl.q && !blIsLoc() && (!had || bl.menu !== "all")) { bl.menu = "all"; bl.shelf = bl.sub = bl.grade = bl.award = bl.tag = ""; bl.medal = false; bl.ar = []; } /* v602: 찾기는 BEST·수상작·분야를 보던 중이어도 늘 전체에서 */ blGo(); }, 350); }); }
+{ let t; $("blQ").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { if (wb.on) { wb.q = $("blQ").value.trim(); wb.n = 60; wbPaint(); return; } if (vd.on) { vd.q = $("blQ").value.trim(); vd.n = 60; vdPaint(); return; } const had = bl.q; bl.q = $("blQ").value.trim(); if (bl.q && !had) { if (blIsLoc() && BL_LOC[bl.tag].dyn) loc.f.h = ""; else loc.f = {}; } bl.ser = ""; if (bl.q && !blIsLoc() && (!had || bl.menu !== "all")) { bl.menu = "all"; bl.shelf = bl.sub = bl.grade = bl.award = bl.tag = ""; bl.medal = false; bl.ar = []; } /* v602: 찾기는 BEST·수상작·분야를 보던 중이어도 늘 전체에서 */ blGo(); }, 350); }); }
 $("blMore").addEventListener("click", () => blLoad(true));
 $("blGrid").addEventListener("click", (e) => {
   const lo = e.target.closest("li[data-li]"); if (lo) { const L = BL_LOC[bl.tag], n = Number(lo.dataset.li); if (L.dyn) loc.items[n]?.go(lo); else L.open(n); return; }
