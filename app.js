@@ -881,6 +881,7 @@ WIDE.addEventListener("change", () => render());
 // 덕후 이름은 권수가 아니라 비율로, 최근 1년 책으로, 하나만. 분야를 아는 책이 20권은 있어야 붙어요. 등수나 다른 아이와 견주기는 없어요
 const FD = { 과학: ["#6FA8DC", "#B9D8F5"], 역사: ["#C98B5E", "#F0D2B8"], 사회: ["#9B8BC9", "#DAD2F0"], 소설: ["#74B094", "#C6E4D4"], 이야기: ["#EDBB45", "#FFE08A"], 그림책: ["#EE9A9A", "#F8CFCF"], "그 밖": ["#BDB5A4", "#E4DED1"] };
 const FD_GOAL = { 과학: .2, 역사: .1, 사회: .1, 소설: .2 }, FD_MIN = 20, FD_TOP = ["과학", "역사", "사회", "소설"];
+const fdL = (f) => (f === "이야기" ? "동화" : f); /* v683: 화면에는 「동화」로 (자료 속 이름은 그대로) */
 const FD_CAT = { 자연과학: "과학", 기술과학: "과학", 역사: "역사", 사회과학: "사회", 문학: "이야기" };
 const fdMap = new Map(), fdAsked = new Set();
 const fdT = (r) => String(r.title || "").replace(/^\s*\[[^\]]*\]\s*/, "").slice(0, 300);
@@ -919,11 +920,11 @@ function fdTaste(n, k) {
   const b = fdName(n, k);
   return `<div class="fd-card"><div class="fd-hd">${b ? `<span class="fd-nw"><small>최근 1년</small><b class="fd-nm" style="--c:${FD[b.f][1]}">${b.f} 덕후</b></span><span>한글책 100권 중 ${Math.round(b.p * 100)}권이 ${b.f}</span>` : `<b class="fd-nm" style="--c:${FD.이야기[1]}">최근 1년에 읽은 한글책</b>`}</div>
     <div class="fd-bar" aria-hidden="true">${fs.map((f) => `<i style="width:${n[f] / T * 100}%;background:${FD[f][0]}"></i>`).join("")}</div>
-    <div class="fd-lg">${fs.map((f) => `<span><i style="background:${FD[f][0]}"></i>${f} <b>${n[f].toLocaleString()}</b></span>`).join("")}</div><small>이름과 막대는 최근 1년, 아래 책은 지금까지 읽은 전부예요${n["?"] ? ` · 분야 모르는 책 ${n["?"].toLocaleString()}권 제외` : ""}</small></div>`;
+    <div class="fd-lg">${fs.map((f) => `<span><i style="background:${FD[f][0]}"></i>${fdL(f)} <b>${n[f].toLocaleString()}</b></span>`).join("")}</div><small>이름과 막대는 최근 1년, 아래 책은 지금까지 읽은 전부예요${n["?"] ? ` · 분야 모르는 책 ${n["?"].toLocaleString()}권 제외` : ""}</small></div>`;
 }
 const fdOrder = (by) => { const n = (f) => by[f]?.length || 0; return [...FD_TOP].sort((a, b) => n(b) - n(a)).concat("이야기", "그림책").filter(n); };
 const fdNc = (r, f) => `<span class="sp-cv fd-nc" style="--c:${(FD[f] || FD["그 밖"])[1]}" aria-hidden="true">${esc([...String(r.title || "책")][0])}</span>`; // 표지 없는 책: 제목 첫 글자
-const fdHead = (f, n, btn) => `<h4 class="fd-h"><i style="background:${FD[f][0]}"></i>${f}<small>${n.toLocaleString()}권</small>${btn}</h4>`;
+const fdHead = (f, n, btn) => `<h4 class="fd-h"><i style="background:${FD[f][0]}"></i>${fdL(f)}<small>${n.toLocaleString()}권</small>${btn}</h4>`;
 // 같은 분야를 좋아하는 선배 책장: 책장을 공개한 집의 같은 학년부터 위 학년까지, 가까운 학년 순 (등수 없음)
 const fdMt = new Map();
 function fdMates(box, f) {
@@ -1021,7 +1022,7 @@ function paintShelfPage() {
     tb.hidden = !a.length || !m.length;
     tb.innerHTML = [[b0, "앱에서 쓴 기록", a.length], [b0 + IMP, "옮긴 기록", m.length]].map(([k, t, n]) => `<button type="button" data-k="${k}" class="${k === spKey ? "on" : ""}" aria-pressed="${k === spKey}">${t} ${n.toLocaleString()}</button>`).join(""); }
   const f = $("monthFilter").value;
-  $("spHead").textContent = `${fd ? (spKey === "fd:그 밖" ? "그 밖의 책" : spKey.slice(3)) : SHELVES[spKey.replace(IMP, "")] || ""}${imp && $("spTabs").hidden ? " · 옮긴 기록" : ""} · ${items.length.toLocaleString()}권${f === "home" ? " (우리 집 책장)" : f !== "all" ? ` (${f.replace("-", "년 ")}월)` : ""}`;
+  $("spHead").textContent = `${fd ? (spKey === "fd:그 밖" ? "그 밖의 책" : fdL(spKey.slice(3))) : SHELVES[spKey.replace(IMP, "")] || ""}${imp && $("spTabs").hidden ? " · 옮긴 기록" : ""} · ${items.length.toLocaleString()}권${f === "home" ? " (우리 집 책장)" : f !== "all" ? ` (${f.replace("-", "년 ")}월)` : ""}`;
   [...$("spView").children].forEach((b) => { b.classList.toggle("on", b.dataset.v === v); b.setAttribute("aria-pressed", String(b.dataset.v === v)); });
   $("spMt").innerHTML = ""; if (fd) fdMates($("spMt"), spKey.slice(3)); // 분야 목록에서도 선배 책장으로
   $("spList").className = v === "l" ? "sp-list" : "shelf sp-grid";
@@ -13788,7 +13789,7 @@ function blTabs() {
   if (blIsLoc()) $("blNote").innerHTML = `${esc(BL_LOC[bl.tag].note)}${BL_LOC[bl.tag].ask ? ` <button type="button" class="bl-ask" data-ask>틀린 곳 알려주기 🧡</button>` : ""}`;
 }
 const blGo = () => { if (vd.on) vdShow(false); if (wb.on) wbShow(false); blTabs(); blLoad(); $("listsPage").scrollTop = 0; };
-const BL_VIEW = { hub: ["바나나 도서관", ""], lib: ["바나나 도서관", ""], print: ["바나나 학습지 · 프린트", "집에서 뽑아 쓰는 연산 · 한자 · 사자성어 학습지와 QR"] };
+const BL_VIEW = { hub: ["바나나 도서관", ""], lib: ["바나나 도서관", ""], print: ["바나나 학습지 · 프린트", "집에서 뽑아 쓰는 연산 · 한자 · 사자성어 학습지와 QR"], site: ["유용한 사이트", ""] };
 let blBigDone = false;
 
 /* v579: 추천 목록 = 책 묶음 카드 (표지 몇 개 + 권수) */
@@ -13821,7 +13822,7 @@ function blPickPaint() {
 function blView(v) {
   bl.zone = v;
   $("blTitle").textContent = BL_VIEW[v][0]; $("blSubt").textContent = BL_VIEW[v][1]; $("blSubt").hidden = !BL_VIEW[v][1];
-  $("blHub").hidden = v !== "hub"; $("blLib").hidden = v !== "lib"; $("blPrint").hidden = v !== "print"; $("blVidTab").hidden = !sync.myId(); wbTab(); if (vd.on) vdLeave(); if (wb.on) wbShow(false); $("blBack").hidden = v === "hub";
+  $("blHub").hidden = v !== "hub"; $("blLib").hidden = v !== "lib"; $("blPrint").hidden = v !== "print"; $("blSites").hidden = v !== "site"; $("blVidTab").hidden = !sync.myId(); wbTab(); if (vd.on) vdLeave(); if (wb.on) wbShow(false); $("blBack").hidden = v === "hub";
   $("blLang").hidden = v !== "lib"; $("blQw").hidden = v !== "lib" || bl.menu === "pick"; $("listsPage").dataset.zone = v;
   $("blPrintDot").hidden = ![...$("blPrint").querySelectorAll(".lp-dot")].some((d) => !d.hidden);
   if (v === "lib") blGo(); else $("listsPage").scrollTop = 0;
@@ -14021,6 +14022,20 @@ function blAuthor(n, lg, book) { /* v671: 작가 책 모아 보기 = 전체에�
   $("blQ").value = n; blView("lib");
 }
 $("blSmall").addEventListener("click", () => blView("print"));
+/* v683: 유용한 사이트 — 더할 때는 이 목록에 한 줄. t 주제 · n 이름 · u 주소 · d 설명 · g 누구에게 · m 바로 가는 곳 */
+const SITES = [
+  { t: "과학", c: "#CFE3F2", n: "Science Journal for Kids", u: "https://www.sciencejournalforkids.org/", d: "진짜 과학 논문을 쉬운 영어로 고쳐 쓴 글이에요. 쉬운 판과 어려운 판이 같이 있는 글도 있어요", g: "초고~고등 · 영어 · 무료", m: ["두 가지 수준 글만 보기", "https://www.sciencejournalforkids.org/key-word/dual-reading-level/"] },
+  { t: "과학", c: "#CFE8D8", n: "Frontiers for Young Minds", u: "https://kids.frontiersin.org/", d: "과학자가 쓰고, 8~15살 아이들이 먼저 읽어 보고 고친 과학 글이에요", g: "초고~중등 · 영어 · 무료" },
+  { t: "과학", c: "#DAD2F0", n: "Science News Explores", u: "https://www.snexplores.org/", d: "새로 나온 과학 소식을 학생 눈높이로 쓴 기사예요", g: "중등~고등 · 영어 · 무료" },
+  { t: "영어 읽기", c: "#FFE58A", n: "ReadWorks", u: "https://www.readworks.org/", d: "학년별로 고르는 짧은 영어 지문과 문제예요. 부모 계정을 만들면 볼 수 있어요", g: "초등~고등 · 영어 · 무료, 가입 필요" },
+];
+let siteT = "";
+function sitePaint() {
+  $("stTp").innerHTML = ["", ...new Set(SITES.map((s) => s.t))].map((t) => `<button type="button" data-st="${t}" aria-pressed="${t === siteT}">${t || "전체"}</button>`).join("");
+  $("stList").innerHTML = SITES.filter((s) => !siteT || s.t === siteT).map((s) => `<li><i class="ust-ic" style="background:${s.c}" aria-hidden="true">${s.n[0]}</i><div><a class="ust-a" href="${s.u}" target="_blank" rel="noopener"><b>${s.n} ›</b><span>${s.d}</span><small>${s.g}</small></a>${s.m ? `<a class="ust-m" href="${s.m[1]}" target="_blank" rel="noopener">${s.m[0]} ›</a>` : ""}</div></li>`).join("");
+}
+$("blSite").addEventListener("click", () => { siteT = ""; sitePaint(); blView("site"); });
+$("stTp").addEventListener("click", (e) => { const b = e.target.closest("[data-st]"); if (b) { siteT = b.dataset.st; sitePaint(); } });
 $("blBack").addEventListener("click", () => blView("hub"));
 $("blCnt").addEventListener("click", (e) => { if (!e.target.closest("[data-arx]")) return; bl.ar = []; blGo(); });
 $("blLang").addEventListener("click", (e) => { const b = e.target.closest("[data-l]"); if (!b) return; if (b.dataset.l === "wb") { if (!wb.on) wbEnter(); return; } if (b.dataset.l === "vid") { if (wb.on) wbShow(false); if (!vd.on) vdEnter(); return; } const back = vd.on || wb.on; if (vd.on) vdLeave(); if (wb.on) { wbShow(false); bl.q = $("blQ").value = ""; } if (b.dataset.l === bl.lang) { if (back) blGo(); return; } bl.lang = b.dataset.l; if (blIsLoc()) { bl.q = $("blQ").value = ""; bl.sort = "pop"; } if (bl.menu === "tag") bl.menu = "pick"; bl.ser = ""; bl.shelf = bl.sub = bl.grade = bl.award = ""; bl.medal = false; bl.ar = []; blGo(); });
