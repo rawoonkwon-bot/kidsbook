@@ -7247,6 +7247,7 @@ $("pFiles").addEventListener("click", async (e) => {
 });
 // 글 속 책 카드를 누르면 책 소개 + 읽은 친구들 별점
 $("pBody").addEventListener("click", (e) => {
+  if (foTap(e, postNow)) return;
   const c = e.target.closest(".bk-card"); if (!c || !postNow) return;
   const b = postNow.topic?.books?.[Number(c.dataset.bk)]; if (!b) return;
   if (b.isbn) { openSheet(b.isbn, null, { info: true, title: b.title, author: b.by || "", cover: b.cover || "" }); return; }
@@ -9661,6 +9662,8 @@ function foLevel(r) { // → [단계 글씨, 어림인지]
   return ["", false];
 }
 
+// v688: 책마다 적은 그날 메모 (그 기간 것만)
+const foMemo = (ss) => { const w = ss.map((x) => String(x.memo || "").trim()).filter(Boolean).join("\n").slice(0, 600); return w ? { w } : {}; };
 // 그 아이의 그 기간 기록을 카테고리마다 한 묶음으로 (비공개 메모는 뺌)
 function foGather(kid, d0, d1) {
   const mine = (x) => x.kid === kid || (!x.kid && kid === kids[0]?.id);
@@ -9686,7 +9689,7 @@ function foGather(kid, d0, d1) {
       if (r.isbn) seen.add(r.isbn); seen.add(key);
       const [lv, le] = foLevel(r); // v475: 어림 단계는 점선
       let bk = false; try { bk = kbB(r.isbn, r.title); } catch { /* 목록 아직 */ } // v475: 교과서·교과연계 도서는 B 표시
-      items.push({ day: ss.reduce((a, s) => (s.day < a ? s.day : a), ss[0].day), it: { t: String(r.title || "").slice(0, 200), ...(r.cover ? { c: r.cover } : {}), ...(lv ? { l: lv } : {}), ...(le ? { e: 1 } : {}), ...(bk ? { b: 1 } : {}), ...(r.isbn ? { n: r.isbn } : {}), ...(r.authors ? { a: String(r.authors).slice(0, 80) } : {}) } });
+      items.push({ day: ss.reduce((a, s) => (s.day < a ? s.day : a), ss[0].day), it: { t: String(r.title || "").slice(0, 200), ...(r.cover ? { c: r.cover } : {}), ...(lv ? { l: lv } : {}), ...(le ? { e: 1 } : {}), ...(bk ? { b: 1 } : {}), ...(r.isbn ? { n: r.isbn } : {}), ...(r.authors ? { a: String(r.authors).slice(0, 80) } : {}), ...(Number(r.score) > 0 ? { r: Number(r.score) } : {}), ...foMemo(ss) } });
     }
     const byWhat = new Map();
     for (const j of js) {
@@ -9798,12 +9801,15 @@ $("foAdd").addEventListener("click", async () => {
   $("foAdd").disabled = false;
 });
 // 글 속 포트폴리오 묶음의 표지를 누르면 책 소개
-$("bvBody").addEventListener("click", (e) => {
-  const t = e.target.closest(".fo-t"); if (!t || !blogNow) return;
-  const fp = String(t.closest(".fo")?.dataset.fg || "0").split(".").map(Number); let fg = blogNow.topic?.folio?.[fp[0]]; for (const k of fp.slice(1)) fg = fg?.g?.[k]; // v524: 하루 상자 안 묶음
-  const it = fg?.i?.[Number(t.dataset.fi)]; if (!it) return;
-  if (it.n) openSheet(it.n, null, { info: true, title: it.t, author: it.a || "", cover: it.c || "" }); else toast(it.t);
-});
+// v688: 팀방·게시판 글에서도, 표지뿐 아니라 제목을 눌러도 열려요
+const foTap = (e, now) => {
+  const t = e.target.closest("[data-fi]"); if (!t || !now || e.target.closest("a")) return false;
+  const fp = String(t.closest(".fo")?.dataset.fg || "0").split(".").map(Number); let fg = now.topic?.folio?.[fp[0]]; for (const k of fp.slice(1)) fg = fg?.g?.[k]; // v524: 하루 상자 안 묶음
+  const it = fg?.i?.[Number(t.dataset.fi)]; if (!it) return false;
+  if (it.n) openSheet(it.n, null, { info: true, title: it.t, author: it.a || "", cover: it.c || "" }); else if (it.a || it.l) openBookInfo("", it.t, it.a || "", it.c || ""); else toast(it.t);
+  return true;
+};
+$("bvBody").addEventListener("click", (e) => { foTap(e, blogNow); });
 
 // 컴퓨터 화면: 글쓰기 옆에 포트폴리오를 펼쳐 놓고, 보면서 넣고 싶은 것만 골라 넣기
 let fs = { kid: null, range: "month", groups: [], open: new Set() };
@@ -10832,11 +10838,11 @@ const recIdx = () => tickGet("ridx", () => {
   });
   return { byIsbn, byNt, byP3 };
 });
-function recMatch(isbns, nt0, a0, rev) {
+function recMatch(isbns, nt0, a0, rev, only) {
   const I = recIdx(); let best = null;
-  for (const s of isbns) { const x = I.byIsbn.get(s); if (x && (!best || x.i < best.i)) best = x; }
+  for (const s of isbns) { const x = I.byIsbn.get(s); if (x && (!only || only(x.r)) && (!best || x.i < best.i)) best = x; }
   const ok = (x) => { const auOk = a0 && x.au.includes(a0); return (x.nt === nt0 && (nt0.length >= 4 || auOk)) || (auOk && ((nt0.length >= 3 && x.nt.startsWith(nt0)) || (rev && x.nt.length >= 4 && nt0.startsWith(x.nt)))); };
-  for (const x of (nt0.length >= 3 ? I.byP3.get(nt0.slice(0, 3)) : I.byNt.get(nt0)) || []) if ((!best || x.i < best.i) && ok(x)) best = x;
+  for (const x of (nt0.length >= 3 ? I.byP3.get(nt0.slice(0, 3)) : I.byNt.get(nt0)) || []) if ((!best || x.i < best.i) && (!only || only(x.r)) && ok(x)) best = x;
   return best?.r || null;
 }
 const TB_I = new Map(), TB_T = [];
@@ -13831,6 +13837,13 @@ function blLocLoad(more) {
   }).join("") || `<li class="bl-soon muted">맞는 책이 없어요.</li>`;
   $("blMore").hidden = l.length <= loc.n; $("blMore").disabled = false;
 }
+// v688: 도서관 목록에도 지금 고른 아이가 읽은 책 표시 (집중듣기만 한 책은 「들음」)
+const blMine = (b) => {
+  if (PEEK || !records.length) return "";
+  const a0 = String(b.author || "").replace(/\s/g, "").split(/[,·(]/)[0], is = b.isbn ? [b.isbn] : [], nt = nT(blT(b.title));
+  const r = recMatch(is, nt, a0, false, (x) => !isFo(x)) || recMatch(is, nt, a0, false); if (!r) return "";
+  return `<small class="bl-aw bl-rd">${isFo(r) ? (r.done ? "✓ 들음" : "듣는 중") : r.done ? "✓ 읽음" : "읽는 중"}</small>`;
+};
 function blCard(b) {
   if (b.ser && b.ser_n > 1 && !bl.ser && !bl.q && (bl.menu === "best" || bl.menu === "all")) { /* 시리즈는 한 칸 */
     const ar = b.ser_lo == null ? "" : Number(b.ser_lo) === 0 ? "AR 0점대" : `AR ${Number(b.ser_lo).toFixed(1)}${b.ser_hi > b.ser_lo ? `~${Number(b.ser_hi).toFixed(1)}` : ""}`;
@@ -13841,7 +13854,7 @@ function blCard(b) {
   const lab = bl.lang === "ko" ? [b.sub || b.shelf, (b.grade || []).map((g) => (g === "성인" ? "" : g === "고등" ? "고등·성인" : g)).filter(Boolean).join("·")].filter(Boolean).join(" · ")
     : [blSh(b.shelf), b.ar != null ? `AR ${Number(b.ar).toFixed(1)}` : b.ar_est != null ? `AR ${Number(b.ar_est).toFixed(1)}쯤` : ""].filter(Boolean).join(" · ");
   return `<li data-k="${esc(b.k)}">${b.cover ? `<img class="bl-cv" src="${esc(b.cover)}" alt="" loading="lazy">` : `<div class="bl-cv bl-nocv">${esc(blT(b.title))}</div>`}`
-    + `<div class="bl-tx">${bl.menu !== "tag" && (b.tag || []).includes("사서추천") ? `<small class="bl-aw bl-tg">📖 사서추천</small>` : ""}${b.awd && b.awd.length ? `<small class="bl-aw">${esc(blAwd(b.awd).map(blAw).join(" · "))}</small>` : ""}<b class="bl-t">${esc(blT(b.title))}</b>${b.author ? `<small class="bl-a">${blAuHtml(b.author)}</small>` : ""}${lab ? `<small class="bl-l">${esc(lab)}</small>` : ""}<small class="bl-m">${[b.author && blAuHtml(b.author), lab && esc(lab)].filter(Boolean).join(" · ")}</small>`
+    + `<div class="bl-tx">${blMine(b)}${bl.menu !== "tag" && (b.tag || []).includes("사서추천") ? `<small class="bl-aw bl-tg">📖 사서추천</small>` : ""}${b.awd && b.awd.length ? `<small class="bl-aw">${esc(blAwd(b.awd).map(blAw).join(" · "))}</small>` : ""}<b class="bl-t">${esc(blT(b.title))}</b>${b.author ? `<small class="bl-a">${blAuHtml(b.author)}</small>` : ""}${lab ? `<small class="bl-l">${esc(lab)}</small>` : ""}<small class="bl-m">${[b.author && blAuHtml(b.author), lab && esc(lab)].filter(Boolean).join(" · ")}</small>`
     + `${b.warn ? `<small class="bl-w">⚠ ${esc(b.warn)}</small>` : ""}</div></li>`;
 }
 async function blLoad(more) {

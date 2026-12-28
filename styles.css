@@ -7241,3 +7241,9 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
   #cornerPage.is-team .page-in { max-width: 1400px; }
   #cornerPage.is-team .tb:has(> .tb-side) { grid-template-columns: minmax(0, 1fr) clamp(330px, 34%, 376px); }
 }
+
+/* v688: 포트폴리오 묶음 — 별점 · 책 메모 · 줄을 누르면 책 정보 */
+.fo-li .di-sc { display: inline-block; margin-left: 5px; vertical-align: 1px; }
+.fo-w { display: block; margin-top: 3px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink, #1E2420); }
+ul.fo-ls li:has(.fo-w) { align-items: flex-start; }
+#pBody .fo-ls li[data-fi], #bvBody .fo-ls li[data-fi] { cursor: pointer; }
