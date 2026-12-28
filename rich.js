@@ -166,6 +166,16 @@ export function makeRich(root, { placeholder = "", max = 10, onChange = () => {}
     onChange();
     return list.length;
   }
+  // v685: 고른 자리에 글과 사진을 순서대로 붙이기 (사진 자리는 MARK 줄)
+  function pasteDoc(ta, body, list) {
+    if (!ta || !root.contains(ta)) ta = blocks().filter((b) => b.tagName === "TEXTAREA").at(-1);
+    const a = ta.value.slice(0, ta.selectionStart), z = ta.value.slice(ta.selectionEnd);
+    let at = ta, buf = a ? [a] : [], i = 0, first = true;
+    const flush = (tail = "") => { const v = buf.join("\n") + tail; if (first) { ta.value = v; first = false; } else { const n = textBox(v); at.after(n); at = n; } buf = []; };
+    for (const l of String(body || "").split("\n")) { if (l.trim() === MARK) { flush(); if (i < list.length) { const f = photoBox(list[i++]); at.after(f); at = f; } } else buf.push(l); }
+    flush(z); last = at; lastPos = at.value.length - z.length;
+    tidy(); onChange();
+  }
   // 글 쓰던 자리에 책 카드 넣기
   function insertBook(b) {
     let ta = last && root.contains(last) ? last : blocks().filter((x) => x.tagName === "TEXTAREA").at(-1);
@@ -198,7 +208,7 @@ export function makeRich(root, { placeholder = "", max = 10, onChange = () => {}
   set("");
   // 창을 연 뒤 다시 맞춤 (고치기로 열 때 본문 전체가 보이게)
   const fit = () => blocks().filter((b) => b.tagName === "TEXTAREA").forEach(grow);
-  return { set, get, insert, insertBook, books, photos, refresh, focus, fit, clear: () => set("") };
+  return { set, get, insert, insertBook, pasteDoc, books, photos, refresh, focus, fit, clear: () => set("") };
 }
 
 // ---------- 블로그용: 글씨 크기·색까지 되는 편집기 (contenteditable) ----------

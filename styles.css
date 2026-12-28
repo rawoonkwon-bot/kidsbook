@@ -7213,3 +7213,10 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .ust-a b { display: block; font-size: 15.5px; } .ust-a span { display: block; margin: 3px 0; font-size: 13.5px; line-height: 1.5; } .ust-a small { font-size: 12.5px; color: var(--muted); }
 .ust-m { display: inline-block; margin-top: 8px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); font-size: 13px; color: var(--ink); text-decoration: none; }
 #stPage .ust-tp { margin-top: -8px; } #stPage .ust-tip { margin-top: -8px; } #stPage .ust-list { margin-top: -16px; }
+
+/* v685 */
+#postView.no-cmt .re-btn { display: none; }
+.mc-p { border: 1px solid var(--line); border-radius: 9px; background: #FFF2B8; padding: 7px 11px; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
+.mc-p[hidden] { display: none; }
+.rt-ic.mc-c .ico { background: #F6E7B0; }
+.rt-ic.mc-c.done .ico { background: #EDBB45; }

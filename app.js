@@ -4492,6 +4492,7 @@ function openEntry(cat, entry = null, total = false) {
     });
   }
   ejLoad(isNote ? [] : entry?.photos || []); // v331: 메모 사진
+  mcBtn(); // v685
   if (eMulti) paintERows();
   paintPhotos();
   $("dayDialog").close("away"); returnDay = openDayKey || returnDay;
@@ -4636,6 +4637,58 @@ $("eRows").addEventListener("click", (e) => { const b = e.target.closest("[data-
 function paintECover() { $("eBookImg").hidden = !eCover; if (eCover) $("eBookImg").src = eCover; }
 $("eFind").addEventListener("click", () => openTitle($("eBook").dataset.mode || "workbook", (b) => { if (eMulti) { if (!eRows.some((x) => x.what === b.title)) eRowToggle({ what: b.title, cover: b.cover }); return; } $("eWhat").value = b.title; eCover = b.cover || ""; paintECover(); }));
 $("eWhat").addEventListener("input", () => { if (eCover) { eCover = ""; paintECover(); } }); // 이름을 고치면 표지는 뺌
+/* v685: 메모를 복사해서 다른 메모에 붙이면 사진도 같이. 글칸의 글을 전체 선택해 복사하면 메모 전체(글+사진)를 기억해 뒀다가, 붙여 넣는 글이 같을 때만 사진을 넣어요 */
+let memoClip = null; // { text, body, items, from }
+const mcN = (t) => String(t || "").replace(/\s+/g, "");
+const mcPlain = (b) => String(b || "").split("\n").filter((l) => l.trim() !== MARK).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+$("eRich").addEventListener("copy", (e) => {
+  const ta = e.target; if (ta?.tagName !== "TEXTAREA") return;
+  const got = eRich.get(), sel = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+  if (!got.items.length || !mcN(sel) || mcN(sel) !== mcN(ta.value)) return; // 일부만 고르면 그 글자만
+  const text = mcPlain(got.body); e.clipboardData?.setData("text/plain", text); if (e.clipboardData) e.preventDefault();
+  memoClip = { text: e.clipboardData ? text : sel, body: got.body, items: got.items.map((x) => ({ file: x.file, path: x.path })), from: editEntry?.id || "", btn: true }; mcBtn();
+  toast(`글과 사진 ${got.items.length}장을 복사했어요. 다른 메모에 붙여 넣으세요`, 3500);
+});
+const mcBtn = () => { $("ePaste").hidden = !(memoClip?.btn && !(memoClip.from && memoClip.from === editEntry?.id)); };
+$("eCopy").addEventListener("mousedown", (e) => e.preventDefault()); $("ePaste").addEventListener("mousedown", (e) => e.preventDefault());
+$("eCopy").addEventListener("click", () => { // 겹친 네모: 메모 전체(글+사진) 복사
+  const got = eRich.get(); if (!got.items.length && !got.text) { toast("복사할 내용이 없어요"); return; }
+  const text = mcPlain(got.body);
+  memoClip = { text, body: got.body, items: got.items.map((x) => ({ file: x.file, path: x.path })), from: editEntry?.id || "", btn: true };
+  if (text) { try { navigator.clipboard?.writeText(text).catch(() => {}); } catch { /* 「붙여넣기」 단추로 */ } }
+  $("eCopy").classList.add("done"); setTimeout(() => $("eCopy").classList.remove("done"), 1200);
+  toast(`${got.items.length ? `글과 사진 ${got.items.length}장을` : "글을"} 복사했어요. 다른 메모를 열고 「붙여넣기」를 누르세요`, 4000);
+});
+$("ePaste").addEventListener("click", () => { if (memoClip) mcPaste(null); });
+$("eRich").addEventListener("cut", () => { memoClip = null; mcBtn(); });
+document.addEventListener("copy", (e) => { // 포트폴리오 목록에서 메모 글을 끌어서 복사할 때
+  if (e.target?.closest?.("#eRich") || PEEK) return;
+  const n = getSelection()?.anchorNode, row = (n?.nodeType === 1 ? n : n?.parentElement)?.closest?.("[data-edit]"); if (!row) return;
+  const j = journal.find((x) => x.id === row.dataset.edit); if (!j?.photos?.length || CAT[j.cat]?.kind !== "note") return;
+  const s = String(getSelection()); if (!mcN(s) || mcN(s) !== mcN(mcPlain(j.text))) return;
+  memoClip = { text: s, body: j.text, items: j.photos.map((path) => ({ path })), from: j.id, btn: true }; toast(`글과 사진 ${j.photos.length}장을 복사했어요. 다른 메모에 붙여 넣으세요`, 3500);
+});
+const mcFits = (t) => memoClip && mcN(t) === mcN(memoClip.text) && !(memoClip.from && memoClip.from === editEntry?.id); // 같은 메모에 다시 붙이면 글자만
+async function mcPaste(ta) {
+  const m = memoClip, room = MAX_PHOTOS - eRich.photos().length, save = $("entryDialog").querySelector('button[value="save"]');
+  save.disabled = true; toast("사진 넣는 중…", 30000);
+  let bad = 0; const dlg = entryCat, ent = editEntry;
+  try {
+    const paths = m.items.filter((x) => !x.file).map((x) => x.path), urls = paths.length ? await sync.photoUrls(paths) : [], um = new Map(paths.map((p, i) => [p, urls[i]]));
+    const files = await pool(m.items, 3, async (x) => {
+      if (x.file) return x.file;
+      try { const r = await fetch(um.get(x.path)); if (!r.ok) throw 0; const b = await r.blob(); const f = new File([b], x.path.split("/").pop(), { type: b.type || "image/webp" }); prepPhoto(f, true); /* 이미 줄인 사진이라 그대로 */ return f; } catch { return null; }
+    });
+    if (!$("entryDialog").open || entryCat !== dlg || editEntry !== ent) return; // 그사이 창을 닫음
+    let k = 0, used = 0; const list = [];
+    const body = m.body.split("\n").filter((l) => { if (l.trim() !== MARK) return true; const f = files[k++]; if (!f) { bad++; return false; } if (used >= room) return false; used++; list.push({ file: f, url: URL.createObjectURL(f) }); return true; }).join("\n");
+    eRich.pasteDoc(ta, body, list); paintPhotos();
+    toast(bad ? `사진 ${bad}장은 가져오지 못했어요. 다시 붙여 넣어 주세요` : used < m.items.length ? `사진은 ${MAX_PHOTOS}장까지라 ${used}장만 넣었어요` : `글과 사진 ${used}장을 넣었어요. 저장을 눌러 주세요`, 3500);
+  } catch { eRich.pasteDoc(ta, m.text, []); toast("사진은 가져오지 못했어요. 인터넷을 확인해 주세요", 3500); }
+  finally { save.disabled = false; }
+}
+$("eRich").addEventListener("paste", (e) => { if (e.target?.tagName !== "TEXTAREA" || !mcFits(e.clipboardData?.getData("text/plain"))) return; e.preventDefault(); mcPaste(e.target); });
+$("eRich").addEventListener("beforeinput", (e) => { if (e.inputType === "insertFromPaste" || !e.cancelable || !e.data || !mcFits(e.data)) return; e.preventDefault(); mcPaste(e.target); }); /* 글자판의 붙여넣기(일부 안드로이드) */
 $("entryDialog").addEventListener("close", () => { // 책 기록 보기에서 왔으면 그 책으로 돌아가기
   const id = entryBook; if (!id) return;
   setTimeout(() => { entryBook = null; if (!document.querySelector("dialog[open]")) openView(id); }, 120);
@@ -6960,7 +7013,7 @@ $("pCSend").addEventListener("click", async () => {
   let photo = null;
   if (pcPic) { toast("사진 올리는 중…", 30000); try { photo = await upPhoto(pcPic.file, "board"); } catch { toast("사진을 올리지 못했어요. 다시 눌러 주세요"); $("pCSend").disabled = false; return; } }
   try { await sync.addComment(postNow.id, v, reTo.p?.id || null, photo); $("pCIn").value = ""; pcPicSet(null); boardLoaded = ""; await openPost(postNow.id); toast("댓글을 올렸어요"); }
-  catch (e) { toast(sync.isBanErr(e) ? BAN_MSG : "댓글을 올리지 못했어요. 인터넷 연결을 확인해 주세요", 3500); }
+  catch (e) { toast(sync.isBanErr(e) ? BAN_MSG : /team members only/.test(String(e?.message)) ? "팀원만 댓글을 쓸 수 있어요" : "댓글을 올리지 못했어요. 인터넷 연결을 확인해 주세요", 3500); }
   $("pCSend").disabled = false;
 });
 
@@ -14806,7 +14859,12 @@ function pastLoad(force) { if (!AUTH.user || AUTH.offline) return Promise.resolv
 function pastCmtGate(p) {
   const k = p.topic?.corner, sh = $("pCShut"), nw = $("pCNew"); if (!sh || !nw) return;
   const old = k && k !== "news" && k !== "gb" && TM_ST?.[k] === "old" && !sync.amAdmin();
-  sh.hidden = true; nw.hidden = false; if (!old) return;
+  sh.hidden = true; nw.hidden = false; $("postView").classList.remove("no-cmt");
+  if (!old && p.topic?.team && k !== "newbery" && AUTH.user && !AUTH.offline && !sync.amAdmin()) { /* v685: 진행 중인 인증 팀방은 팀원·팀장만 (공지는 시작 전까지 누구나) */
+    sync.teamCmtCan(p.id).then((ok) => { if (postNow?.id !== p.id || ok !== false) return; nw.hidden = true; sh.hidden = false; sh.textContent = "팀원만 댓글을 쓸 수 있어요"; $("postView").classList.add("no-cmt"); }).catch(() => {});
+    return;
+  }
+  if (!old) return;
   pastLoad().then((L) => { if (postNow !== p) return; const x = L.find((y) => y.corner === k); if (!x) return;
     const ok = !!x.mem && !pastShut(x.end); nw.hidden = !ok; sh.hidden = ok; if (!ok) sh.textContent = `🗂 지난 팀방이에요 · ${pastCmtTxt(x.end, x.mem)}`; });
 }
