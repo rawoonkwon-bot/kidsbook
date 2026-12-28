@@ -4048,7 +4048,7 @@ function dxSave() { // 쓰던 칸 하나를 저장 (화면은 다시 안 그려�
 }
 {
   const L = $("diList"), all = () => [...L.querySelectorAll(".dx textarea")];
-  L.addEventListener("input", (e) => { const ta = e.target.closest?.(".dx textarea"); if (!ta) return; const b = ta.parentNode; b.dataset.v = ta.value; b.classList.toggle("e", !ta.value);
+  L.addEventListener("input", (e) => { const ta = e.target.closest?.(".dx textarea"); if (!ta) return; const b = ta.parentNode; b.dataset.v = ta.value; b.classList.toggle("e", !ta.value); const m = b.querySelector(".dx-m s"); if (m) m.textContent = ta.value;
     if (dxDirty && dxDirty !== ta) dxSave(); dxDirty = ta; ta._dc = ta.closest("[data-dc]")?.dataset.dc; clearTimeout(dxT); dxT = setTimeout(dxSave, ta.dataset.dx != null ? 900 : 2500); });
   L.addEventListener("focusout", (e) => { if (!e.target.closest?.(".dx")) return; dxSave(); setTimeout(() => { if (dxWait && !dxOn()) renderDayInline(); }, 60); });
   L.addEventListener("keydown", (e) => { // 화살표 · 지우기로 책 줄을 건너 다음 글로
@@ -4244,6 +4244,8 @@ const dxDoc = (list, day, key) => list.find((j) => j.day === day && j.cat === DX
 const dxTail = (at, keys) => Object.entries(at || {}).filter(([k, v]) => k && !keys.has(k) && String(v).trim()).map(([, v]) => v).join("\n"); /* 지운 책 다음에 쓴 글도 맨 아래에 남겨요 */
 const dxFin = (r, day) => !!r.note && (r.finishes || []).some((f) => f.day === day); /* 한줄평은 다 읽은 날 박스에 */
 const dxRead = (t, cls = "") => (String(t || "").trim() ? `<div class="dx-s${cls}">${linkHtml(esc(String(t).replace(/\s+$/, "")))}</div>` : "");
+const DX_CHIP = `<span class="dx-c">한줄평</span>`; /* v695: 「한줄평」 표시는 글 맨 뒤에 */
+const dxNote = (t) => { const h = dxRead(plainText(t)); return h && `<div class="dx-n">${h.replace(/<\/div>$/, () => `${DX_CHIP}</div>`)}</div>`; };
 const dxTa = (attr, v, max, lab, ph = "") => `<div class="dx${v ? "" : " e"}" data-v="${esc(v)}"><textarea rows="1" ${attr} maxlength="${max}" aria-label="${lab}"${ph ? ` placeholder="${ph}"` : ""} spellcheck="false" autocomplete="off">\n${esc(v)}</textarea></div>`;
 const lsLv = (c, j) => (c.key === "listen" && !j.total && j.what ? vLvTag(j.what) : ""); /* 흘려듣기 제목 앞 듣기 단계 V1~V6 */
 const lsN = (c, j) => { /* 흘려듣기: 이 영상을 몇 번째 들었는지 작은 숫자 (책 줄과 같게) */
@@ -4265,7 +4267,7 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
         const chips = tj.map((j) => `<button type="button" class="t-chip" data-edit="${j.id}" aria-label="읽은 시간 고치기">${fmtMin(j.minutes)}</button>`).join("");
         rows += `<div class="day-item link" data-view="${r.id}">
           ${r.cover ? `<img ${cvAttr(r.cover, r.isbn)} alt="">` : isImp(r) ? "" : `<span class="noc"></span>`}
-          <div class="grow"><span class="di-t"><b>${dayLv(r)}${esc(r.title)}${kbMark(r.isbn, r.title)}</b>${dayNth(r, ss, tickGet("nth", () => nthIndex(records)))}${dayScore(r)}</span><small>${sessionsText(ss)}${chips}</small>${dxFin(r, day) ? own && plainText(r.note) === r.note ? `<div class="dx-n"><span>한줄평</span>${dxTa(`data-dn="${esc(r.id)}"`, r.note, 250, "한줄평")}</div>` : `<div class="dx-n"><span>한줄평</span>${dxRead(plainText(r.note))}</div>` : ""}${own ? rmDayOwn(r, ss) : rmDayHtml(ss)}</div></div>${slot("r:" + r.id)}`; // v290: 잠수네에서 옮긴 기록은 표지 네모 없이 글자만
+          <div class="grow"><span class="di-t"><b>${dayLv(r)}${esc(r.title)}${kbMark(r.isbn, r.title)}</b>${dayNth(r, ss, tickGet("nth", () => nthIndex(records)))}${dayScore(r)}</span><small>${sessionsText(ss)}${chips}</small>${dxFin(r, day) ? own && plainText(r.note) === r.note ? `<div class="dx-n">${dxTa(`data-dn="${esc(r.id)}"`, r.note, 250, "한줄평").replace(/<\/div>$/, () => `<i class="dx-m" aria-hidden="true"><s>${esc(r.note)}</s>${DX_CHIP}</i></div>`)}</div>` : dxNote(r.note) : ""}${own ? rmDayOwn(r, ss) : rmDayHtml(ss)}</div></div>${slot("r:" + r.id)}`; // v290: 잠수네에서 옮긴 기록은 표지 네모 없이 글자만
       }
     }
     {
@@ -8670,7 +8672,7 @@ function pfPane(st, kl, kid) {
   }
   const pdm = st.pday ? pfDayMins(groups(st.pday)) : { all: 0, by: [] };
   const dayHtml = st.pday ? groups(st.pday).map(({ c, rows, tot, dx }) => `<section class="day-group"><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(tot)}</span>` : ""}${rows.length ? `<small>${rows.length}</small>` : ""}</h4>${dxRead(dx[""])}${rows.map((x) => {
-      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img ${cvAttr(x.r.cover, x.r.isbn)} alt="">` : isImp(x.r) ? "" : `<span class="noc"></span>`}<div class="grow"><span class="di-t"><b>${dayLv(x.r)}${esc(x.r.title)}</b>${dayNth(x.r, x.ss, tickGet("nth|" + st.uid + "|" + kid, () => nthIndex(kidRecs(st, kl, kid))))}${dayScore(x.r)}</span><small>${sessionsText(x.ss)}${byBookMins(x)}</small>${dxFin(x.r, st.pday) ? `<div class="dx-n"><span>한줄평</span>${dxRead(plainText(x.r.note))}</div>` : ""}</div></div>${dxRead(dx["r:" + x.r.id])}`;
+      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img ${cvAttr(x.r.cover, x.r.isbn)} alt="">` : isImp(x.r) ? "" : `<span class="noc"></span>`}<div class="grow"><span class="di-t"><b>${dayLv(x.r)}${esc(x.r.title)}</b>${dayNth(x.r, x.ss, tickGet("nth|" + st.uid + "|" + kid, () => nthIndex(kidRecs(st, kl, kid))))}${dayScore(x.r)}</span><small>${sessionsText(x.ss)}${byBookMins(x)}</small>${dxFin(x.r, st.pday) ? dxNote(x.r.note) : ""}</div></div>${dxRead(dx["r:" + x.r.id])}`;
       const j = x.j, mins = j.minutes ? fmtMin(j.minutes) : "", note = c.kind === "note" && !j.what, sg = sgOf(j, rows.map((y) => y.j).filter(Boolean)), many = sg.length > 1;
       const main = jW(j) || mins || c.name, sub = many ? "" : j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
       return `<div class="day-item">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(j.text || "")}</small>` : `<b>${lsLv(c, j)}${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}`}${j.photos?.length && !many ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}${docsHtml(j.files)}</div></div>${many && sg.at(-1) === j && (sgTx(sg) || sg[0].photos?.length) ? `<div class="day-item sg-sum"><div class="grow"><small>${esc(sgTx(sg))}</small>${sg[0].photos?.length ? `<div class="ph-row" data-paths="${esc(sg[0].photos.join("|"))}"></div>` : ""}</div></div>` : ""}${dxRead(dx["j:" + j.id])}`;

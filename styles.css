@@ -7278,7 +7278,8 @@ button.k1-f { cursor: pointer; } .k1-fr { width: 50px; height: 50px; } .k1-f b {
 [data-dc]:focus-within { box-shadow: var(--raise-s), 0 0 0 1.5px #E9C95A; }
 [data-dc] > .dx.e:not(.dx-l):not(:focus-within) { height: 10px; margin: -5px 0; overflow: hidden; z-index: 1; } [data-dc] > .dx-l { min-height: 34px; }
 .day-item .dx::after, .day-item .dx textarea { padding: 1px 0; font-size: 13.5px; line-height: 1.55; }
-.dx-n { display: flex; align-items: baseline; gap: 7px; margin-top: 3px; } .dx-n > span { flex: none; padding: 1px 6px; border-radius: 5px; background: #F3ECDC; color: #7A6A45; font-size: 10.5px; line-height: 1.5; } .dx-n > .dx, .dx-n > .dx-s { flex: 1; min-width: 0; }
+.dx-n { margin-top: 3px; } .dx-c { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 5px; background: #F3ECDC; color: #7A6A45; font-size: 10px; line-height: 1.5; vertical-align: 1px; white-space: nowrap; }
+.dx-n .dx::after { content: none; } .dx-m { grid-area: 1 / 1; min-width: 0; padding: 1px 0; font-style: normal; font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; } .dx-m s { visibility: hidden; text-decoration: none; }
 .dx-s { padding: 3px 6px; font-size: 14.5px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink, #1E2420); } .day-item .dx-s { padding: 1px 0; font-size: 13.5px; line-height: 1.55; }
 .fo-k { margin: 2px 0; font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink, #1E2420); } ul.fo-ls li.fo-kl { display: block; }
 @media (max-width: 899px) { body:has(#diList .dx textarea:focus) :is(.tabbar, #fab) { visibility: hidden; } } /* 휴대폰에서 쓰는 동안 아래 메뉴가 글을 가리지 않게 */
