@@ -7165,6 +7165,7 @@ $("peTeamFo").addEventListener("click", () => { // v423: 팀방 진행글 — �
   if (!kids.length) { toast("먼저 아이를 등록해 주세요"); return; }
   foTeam = true; $("foAdd").textContent = "붙이기";
   if (!kids.some((k) => k.id === fo.kid)) fo.kid = activeKid || kids[0].id;
+  fo.kids = []; // v687: 열 때마다 참가한 아이 하나로 시작 (쌍둥이는 눌러서 더함)
   fo.range = wTeam?.day && wTeam.day < localDay() ? "custom" : "today";
   if (fo.range === "custom") { $("foFrom").value = wTeam.day; $("foTo").value = wTeam.we ? (wTeam.we < localDay() ? wTeam.we : localDay()) : wTeam.day; }
   foPaint(); $("folioDialog").showModal(); foEst();
@@ -9583,7 +9584,7 @@ $("mbGo").addEventListener("click", async () => {
 
 // ---------- 블로그: 포트폴리오 불러오기 (아이 · 기간을 골라 읽은 책 · 들은 것 · 메모를 글에 넣음) ----------
 const FOLIO_MAX = 12, FOLIO_MAX_ITEMS = 60; // 한 글에 묶음 12개, 묶음마다 60개까지
-let fo = { kid: null, range: "month", on: new Set(), groups: [] };
+let fo = { kid: null, kids: [], range: "month", on: new Set(), groups: [] };
 function foDays(range = fo.range, ca = $("foFrom").value, cb = $("foTo").value) {
   const t = new Date(), y = t.getFullYear(), m = t.getMonth(), d = t.getDate();
   if (range === "today") return [localDay(t), localDay(t), "오늘"]; // v423: 팀방 진행글
@@ -9715,20 +9716,32 @@ function foEst() {
   arPull(allRecords.filter((r) => !isFo(r) && !arNum(r.ar) && !isKoTitle(r.title)).map((r) => r.isbn), again); // v477: 다른 회원이 적은 AR
 }
 const foTeamKids = () => foTeam && tm?.info?.members ? new Set(tm.info.members.filter((m) => m.mine && !m.out).map((m) => m.kid_id)) : null;
+// v687: 신청은 한 아이만 했어도 팀방 학년에 맞는 형제(쌍둥이)는 같이 붙일 수 있어요. 탈락한 아이 · 학년이 안 맞는 아이 · 어른은 빼요
+const foTeamOk = (inT) => {
+  if (!inT?.size) return null;
+  const i = tm.info, tg = !i.target || i.target === "전체" ? null : i.target.split("·"), out = new Set(i.members.filter((m) => m.mine && m.out).map((m) => m.kid_id));
+  const gs = new Set(kids.filter((k) => inT.has(k.id)).map(gradeOf));
+  return new Set(kids.filter((k) => inT.has(k.id) || (!out.has(k.id) && !k.adult && (!tg || tg.includes(gradeOf(k)) || (gradeOf(k) && gs.has(gradeOf(k)))))).map((k) => k.id));
+};
+const foIds = () => (foTeam && fo.kids.length ? fo.kids : [fo.kid]);
 function foPaint() {
   $("foKidRow").hidden = kids.length < 2;
-  const inT = foTeamKids(); // v524: 팀방 진행글은 이 팀방에 참가한 아이만 (나머지는 회색 · 못 누름)
-  if (inT && inT.size && !inT.has(fo.kid)) fo.kid = kids.find((k) => inT.has(k.id))?.id || fo.kid;
-  $("foKids").innerHTML = kids.map((k) => { const off = !!(inT && inT.size && !inT.has(k.id)); return `<button type="button" class="${k.id === fo.kid && !off ? "on" : ""}${off ? " fo-off" : ""}" data-k="${esc(k.id)}"${off ? ' disabled aria-disabled="true" title="이 팀방에 참가하지 않은 아이예요"' : ""}>${esc(k.nick)}${off ? "<small>팀방 밖</small>" : ""}</button>`; }).join("");
+  const inT = foTeamKids(), okT = foTeamOk(inT);
+  if (inT && inT.size && !(okT.has(fo.kid) && fo.kids.length) && !inT.has(fo.kid)) fo.kid = kids.find((k) => inT.has(k.id))?.id || fo.kid;
+  if (foTeam) { fo.kids = kids.map((k) => k.id).filter((id) => fo.kids.includes(id) && (!okT || okT.has(id))); if (!fo.kids.length) fo.kids = [fo.kid]; }
+  const ids = foIds(), many = foTeam && kids.filter((k) => !okT || okT.has(k.id)).length > 1;
+  $("foKidLab").innerHTML = many ? "아이 <small>(둘을 같이 골라도 돼요)</small>" : "아이";
+  $("foKids").innerHTML = kids.map((k) => { const off = !!(okT && !okT.has(k.id)), on = !off && ids.includes(k.id); return `<button type="button" class="${on ? "on" : ""}${off ? " fo-off" : ""}" aria-pressed="${on}" data-k="${esc(k.id)}"${off ? ' disabled aria-disabled="true" title="이 팀방 학년이 아니에요"' : ""}>${esc(k.nick)}${off ? "<small>팀방 밖</small>" : ""}</button>`; }).join("");
   [...$("foRange").children].forEach((b) => { b.classList.toggle("on", b.dataset.r === fo.range); b.hidden = foTeam ? !["today", "yest", "custom"].includes(b.dataset.r) : ["today", "yest"].includes(b.dataset.r); });
   $("foCustom").hidden = fo.range !== "custom";
   const [d0, d1] = foDays();
-  fo.groups = d0 && d1 ? foGather(fo.kid, d0, d1) : [];
+  const sets = d0 && d1 ? ids.map((id) => ({ id, g: foGather(id, d0, d1) })) : [];
+  fo.groups = sets.flatMap((x) => x.g);
   $("foRangeTxt").textContent = d0 && d1 ? `${shortDay(d0)} ~ ${shortDay(d1)}` : "날짜를 골라 주세요";
   if (foTeam) fo.on = new Set(fo.groups.map((g) => g.key)); // v423: 팀방은 그 기간 기록을 모두 (비공개 메모는 foGather가 뺌)
   $("foCatsLab").hidden = foTeam;
   $("foCats").innerHTML = fo.groups.length
-    ? foTeam ? `<p class="fo-all"><b>${esc($("foRangeTxt").textContent)} 기록이 모두 붙어요</b><small>${fo.groups.map((g) => `${esc(g.name)} ${g.n}`).join(" · ")}</small></p>`
+    ? foTeam ? `<p class="fo-all"><b>${esc($("foRangeTxt").textContent)} 기록이 모두 붙어요</b>${sets.map((x) => `<small>${sets.length > 1 ? `<b>${esc(kids.find((k) => k.id === x.id)?.nick || "")}</b> ` : ""}${x.g.map((g) => `${esc(g.name)} ${g.n}`).join(" · ") || "기록이 없어요"}</small>`).join("")}</p>`
       : fo.groups.map((g) => `<button type="button" class="${fo.on.has(g.key) ? "on" : ""}" data-c="${esc(g.key)}">${esc(g.name)} <small>${g.n}</small></button>`).join("")
     : `<small class="muted">이 기간에는 기록이 없어요.</small>`;
   $("foAdd").disabled = !fo.groups.some((g) => fo.on.has(g.key));
@@ -9742,7 +9755,9 @@ $("beFolioBtn").addEventListener("click", () => {
   if (!$("foFrom").value) { const t = localDay(); $("foFrom").value = t.slice(0, 8) + "01"; $("foTo").value = t; }
   foPaint(); $("folioDialog").showModal(); foEst();
 });
-$("foKids").addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b && !b.disabled) { fo.kid = b.dataset.k; foPaint(); } });
+$("foKids").addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (!b || b.disabled) return; const id = b.dataset.k;
+  if (foTeam) { if (!fo.kids.includes(id)) fo.kids.push(id); else if (fo.kids.length > 1) fo.kids = fo.kids.filter((x) => x !== id); else return; fo.kid = fo.kids[0]; } else fo.kid = id;
+  foPaint(); });
 $("foRange").addEventListener("click", (e) => { const b = e.target.closest("[data-r]"); if (b) { fo.range = b.dataset.r; foPaint(); } });
 $("foCats").addEventListener("click", (e) => { const b = e.target.closest("[data-c]"); if (!b) return; if (fo.on.has(b.dataset.c)) fo.on.delete(b.dataset.c); else fo.on.add(b.dataset.c); foPaint(); });
 ["foFrom", "foTo"].forEach((id) => $(id).addEventListener("change", foPaint));
@@ -9750,18 +9765,18 @@ $("foAdd").addEventListener("click", async () => {
   const [d0, d1, label] = foDays(), picks = fo.groups.filter((g) => fo.on.has(g.key));
   if (!picks.length) return;
   $("foAdd").disabled = true;
-  const kid = kids.find((k) => k.id === fo.kid);
+  const ids = foIds();
   const R = foTeam ? pRich : bRich; // v423: 팀방 진행글은 게시판 글쓰기에
   const had = new Set(R.folios().map(folioSig)); let dup = 0; // v472: 이미 붙인 묶음은 다시 안 붙여요
   // v472: 팀방 진행글은 하루씩 나눠 붙여요 (어제 · 오늘 두 날이면 날짜마다 따로)
   const nDays = d0 && d1 ? Math.round((new Date(d1 + "T00:00:00") - new Date(d0 + "T00:00:00")) / 864e5) + 1 : 0;
   const dayList = []; if ((foTeam || nDays <= 7) && d0 && d1 && d0 < d1) for (let x = new Date(d0 + "T00:00:00"); localDay(x) <= d1; x.setDate(x.getDate() + 1)) dayList.push(localDay(x));
-  const segs = dayList.length ? dayList.map((dd) => ({ label: shortDay(dd), groups: foGather(fo.kid, dd, dd).filter((g) => fo.on.has(g.key)) })).filter((x) => x.groups.length) : [{ label: d0 && d0 === d1 ? shortDay(d0) : d0 && d1 ? `${shortDay(d0)} ~ ${shortDay(d1)}` : label, groups: picks }]; // v524: 「어제·이번 달」 대신 날짜로 (일주일 넘으면 기간 상자 하나)
+  const segs = ids.flatMap((id) => (dayList.length ? dayList.map((dd) => ({ label: shortDay(dd), groups: foGather(id, dd, dd).filter((g) => fo.on.has(g.key)) })).filter((x) => x.groups.length) : [{ label: d0 && d0 === d1 ? shortDay(d0) : d0 && d1 ? `${shortDay(d0)} ~ ${shortDay(d1)}` : label, groups: ids.length > 1 ? foGather(id, d0, d1).filter((g) => fo.on.has(g.key)) : picks }]).filter((x) => x.groups.length).map((x) => ({ ...x, kid: kids.find((k) => k.id === id) }))); // v524: 「어제·이번 달」 대신 날짜로 (일주일 넘으면 기간 상자 하나)
   const parts = [];
   let room = FOLIO_MAX - R.folios().length, cut = 0;
   try {
     for (const sg of segs) { // v524: 하루치(또는 고른 기간) 포트폴리오 = 상자 하나 · ✕ 하나로 통째로 빼기 · 메모도 상자 안에, 메모 사진은 상자 바로 아래
-      const day = { n: `${kid && kids.length > 1 ? `${kid.nick} · ` : ""}${sg.label} 포트폴리오`, g: [] }, pics = [];
+      const day = { n: `${sg.kid && kids.length > 1 ? `${sg.kid.nick} · ` : ""}${sg.label} 포트폴리오`, g: [] }, pics = [];
       for (const g of sg.groups) {
         if (g.folio) { day.g.push(g.folio); continue; }
         for (const j of g.memo) {

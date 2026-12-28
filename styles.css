@@ -7235,3 +7235,9 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .dv-b { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 11px; background: var(--card); font: inherit; font-size: 14px; color: var(--ink); text-align: left; cursor: pointer; }
 .dv-b b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .dv-b span { margin-left: auto; flex: none; padding: 4px 10px; border-radius: 8px; background: #FFF2B8; font-size: 13px; font-weight: 600; }
 .dv-f { display: block; width: 100%; height: min(75vh, 760px); margin-top: 8px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+
+/* v687: 컴퓨터에서 팀방 화면 넓게 — 오른쪽(대문글 순서 · 출석부)은 10%쯤 줄이고 글 목록을 크게 */
+@media (min-width: 900px) {
+  #cornerPage.is-team .page-in { max-width: 1400px; }
+  #cornerPage.is-team .tb:has(> .tb-side) { grid-template-columns: minmax(0, 1fr) clamp(330px, 34%, 376px); }
+}

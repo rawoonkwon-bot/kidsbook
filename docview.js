@@ -64,7 +64,7 @@ function pdfBox(box, el, f, url, zoom) {
     if (e.target.closest(".dv-go")) { start(); return; }
     if (e.target.closest(".dv-more")) {
       open = !open; const first = ps.firstElementChild;
-      if (open) { io ||= new IntersectionObserver((es) => { for (const x of es) { const s = pages.get(x.target); if (!s) continue; s.near = x.isIntersecting; if (s.near) show(x.target); else hide(x.target); } }, { rootMargin: "1200px 0px" }); for (let n = 2; n <= doc.numPages; n++) io.observe(add(n, first.style.aspectRatio)); }
+      if (open) { io ||= new IntersectionObserver((es) => { for (const x of es) { const s = pages.get(x.target); if (!s) continue; s.near = x.isIntersecting; if (s.near) show(x.target); else hide(x.target); } }, { root: box.closest("dialog"), rootMargin: "1200px 0px" }); for (let n = 2; n <= doc.numPages; n++) io.observe(add(n, first.style.aspectRatio)); }
       else { io?.disconnect(); io = null; for (const d of [...pages.keys()]) if (pages.get(d).n > 1) { hide(d); d.remove(); pages.delete(d); } el.scrollIntoView({ block: "nearest" }); }
       foot(); return;
     }
@@ -72,6 +72,6 @@ function pdfBox(box, el, f, url, zoom) {
     try { const cv = document.createElement("canvas"); await draw(+d.dataset.n, cv, 1800); cv.toBlob((b) => { cv.width = cv.height = 0; if (b && !dead) zoom(URL.createObjectURL(b)); }, "image/jpeg", 0.9); } catch { /* 그대로 */ } finally { delete d.dataset.w; }
   });
   if ((f.size || 0) > BIG) msg.innerHTML = `<button type="button" class="dv-more dv-go">PDF 바로 보기 (${(f.size / 1048576).toFixed(1)}MB) ›</button>`; // 큰 파일은 눌렀을 때만 (데이터)
-  else { const see = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { see.disconnect(); start(); } }, { rootMargin: "300px 0px" }); see.observe(el); }
+  else { const see = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { see.disconnect(); start(); } }, { root: box.closest("dialog"), rootMargin: "300px 0px" }); see.observe(el); }
   live.push({ box, stop() { dead = true; io?.disconnect(); for (const d of pages.keys()) { const cv = d.querySelector("canvas"); if (cv) cv.width = cv.height = 0; } task?.destroy(); el.remove(); } });
 }
