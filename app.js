@@ -306,7 +306,9 @@ const impPart = (r) => !!r.done && (r.finishes || []).length === 1 && !stampFins
 const rdKind = (r) => (isFo(r) ? "fo" : shelfOf(r) === "en" ? "en" : "ko");
 const MAX_READS_PER_YEAR = 20;
 const readsThisYear = (r) => stampFins(r).filter((f) => (f.day || "").startsWith(localDay().slice(0, 4))).length;
+let migN = 0; // v698: 옛 모양을 고친 기록이 있을 때만 켤 때 다시 저장
 function migrate(r) {
+  if (!r.sessions || r.done === undefined || !r.finishes || !r.bonusRounds) migN++;
   if (!r.sessions) {
     const day = r.date ? localDay(new Date(r.date)) : localDay();
     r.sessions = [{ from: r.pageFrom || null, to: r.pageTo || null, day }];
@@ -319,7 +321,7 @@ function migrate(r) {
   if (!r.finishes) r.finishes = r.done ? [{ round: roundOf(r), day: r.doneDay || r.sessions.map((x) => x.day).sort().at(-1), at: r.doneAt || 0 }] : [];
   if (!r.bonusRounds) r.bonusRounds = r.bonus ? [1] : [];
   // v529: 한글책 칸에 잘못 들어간 노부영 영어 그림책은 영어책 칸으로
-  if (r.shelf === "ko" && /노부영/.test(r.title || "") && /[A-Za-z]/.test(r.title || "")) r.shelf = "en";
+  if (r.shelf === "ko" && /노부영/.test(r.title || "") && /[A-Za-z]/.test(r.title || "")) { r.shelf = "en"; migN++; }
   return r;
 }
 const uid = () => crypto.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -375,7 +377,7 @@ const saveRecords = () => {
   recSave();
 };
 viewRecords();
-saveRecords();
+if (migN || (activeKid && records.some((r) => !r.kid))) saveRecords(); // v698: 바뀐 게 없으면 켤 때 기록 전체를 다시 저장하지 않음 (잠수네 기록 만 권 넘는 집에서 휴대폰이 몇 초씩 멈췄음)
 
 // ---------- 계산 ----------
 const sessionPages = (s) => (s.from && s.to ? Math.max(0, s.to - s.from + 1) : s.to || 0);
@@ -4063,10 +4065,12 @@ function dxSave() { // 쓰던 칸 하나를 저장 (화면은 다시 안 그려�
     if (dxPick || document.hidden) return; const a = document.activeElement, s = L.contains(a) ? a.closest("[data-dc]") : null; if (s && (!dxNew || s.dataset.dc === dxNew.split("|")[2])) return;
     if (dxFresh && !dxOn()) { dxFresh = false; dxNew = ""; render(); } else if (dxNew && !dxOn()) { dxNew = ""; renderDayInline(); }
   }, 400));
-  $("diAdd").insertAdjacentHTML("beforebegin", `<div id="dxMore" class="dx-more" hidden></div><input type="file" id="dxIn" accept="image/*" multiple hidden>`);
-  $("dxMore").addEventListener("click", (e) => { const b = e.target.closest("[data-dxnew]"); if (!b || PEEK) return;
-    if (L.contains(document.activeElement)) document.activeElement.blur(); dxSave(); dxNew = `${selDay}|${activeKid || ""}|${b.dataset.dxnew}`; renderDayInline();
-    const ta = [...L.querySelectorAll("[data-dc]")].find((x) => x.dataset.dc === b.dataset.dxnew)?.querySelector(".dx-l textarea"); if (ta) { ta.focus({ preventScroll: true }); ta.closest("[data-dc]").scrollIntoView({ block: "center", behavior: "smooth" }); } });
+  $("diAdd").insertAdjacentHTML("beforebegin", `<input type="file" id="dxIn" accept="image/*" multiple hidden>`);
+  $("eTitle").insertAdjacentHTML("afterend", `<button type="button" id="eDirect" class="e-direct" hidden>${ico("pencil")}<span>포폴 칸에 바로 쓰기</span></button>`); // v698: 들어가는 길은 「이 날 기록 더하기」 하나로
+  $("eDirect").addEventListener("click", () => { const key = entryCat, day = returnDay || selDay; if (!key || PEEK) return;
+    entryCat = null; eRows = []; returnDay = null; dayPanel = null; $("entryDialog").close("direct"); if (document.querySelector('.tab[data-tab="port"][hidden]')) go("port");
+    selDay = day; dxSave(); dxNew = `${day}|${activeKid || ""}|${key}`; render();
+    const ta = [...L.querySelectorAll("[data-dc]")].find((x) => x.dataset.dc === key)?.querySelector(".dx-l textarea"); if (ta) { ta.focus({ preventScroll: true }); ta.closest("[data-dc]").scrollIntoView({ block: "center", behavior: "smooth" }); } });
   $("dxIn").addEventListener("cancel", () => { dxPick = null; });
   $("dxIn").addEventListener("change", async () => { const fs = pickImages($("dxIn")), pk = dxPick; $("dxIn").value = ""; if (!pk) return; if (!fs.length) { dxPick = null; return; }
     try { await dxPhotos(pk, fs); } finally { if (dxPick === pk) dxPick = null; } });
@@ -4099,10 +4103,6 @@ function dxpDel(b) {
   if (!j.photos && !Object.keys(j.at || {}).length) journal = journal.filter((x) => x !== j);
   save(); sync.deletePhotos([p]); if (dxOn()) { dxFresh = true; dxpPaint(pk); } else render();
 }
-function dxMorePaint() { // 그날 아직 안 쓴 칸 이름 (책 칸은 스캔 · 검색으로)
-  const el = $("dxMore"), on = new Set([...$("diList").querySelectorAll("[data-dc]")].map((x) => x.dataset.dc)), l = PEEK ? [] : CATS.filter((c) => !c.book && c.kind !== "note" && !on.has(c.key));
-  el.hidden = !l.length; el.innerHTML = l.map((c) => `<button type="button" data-dxnew="${esc(c.key)}">＋ ${esc(c.name)}</button>`).join("");
-}
 function dxTap(e) { // 박스의 빈 곳 · 쪽수 줄을 누르면 가장 가까운 글 자리로 (표지 · 제목 · 단추는 원래대로) → true 면 여기서 끝
   if (PEEK || e.target.closest("textarea, input, button, a, img, .noc, .di-t, .ph-row, .dg-head, .dg-tot")) return false;
   const g = e.target.closest("[data-dc]"); if (!g) return false; if (e.target.closest(".grow > b")) return false;
@@ -4126,7 +4126,7 @@ function renderDayInline() {
   // 하트 · 댓글은 날짜 제목 오른쪽에 (들어오자마자 보이게)
   $("diRx").innerHTML = html ? rxSlot(`day:${activeKid || "-"}:${selDay}`, `${kn ? kn + " " : ""}${prettyDay(selDay).replace(/ \(.*\)$/, "")} 기록`, "rx-day rx-top") : "";
   $("diList").innerHTML = html || `<p class="di-empty">이 날은 아직 기록이 없어요</p>`;
-  fillPhotoRows($("diList")); dxMorePaint();
+  fillPhotoRows($("diList"));
   fillReacts($("diRx"));
 }
 $("diAdd").addEventListener("click", () => openDay(selDay));
@@ -4619,6 +4619,7 @@ function openEntry(cat, entry = null, total = false) {
       eRich.refresh();
     });
   }
+  $("eDirect").hidden = isNote || !!entry || entryTotal || !!entryBook || PEEK;
   ejLoad(isNote ? [] : entry?.photos || []); // v331: 메모 사진
   mcBtn(); // v685
   if (eMulti) paintERows();
@@ -6767,9 +6768,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").the
   if (!hadSw) return;
   const onNew = async () => {
     if (!(await swReady(r.installing || r.waiting))) return;
-    let last = 0; try { last = +sessionStorage.getItem("kbc:autoRe") || 0; } catch { /* 없음 */ }
-    // 막 열어서 아직 아무것도 안 눌렀으면 조용히 새 버전으로, 아니면 아래 띠만
-    if (!touched && !writingNow() && performance.now() < 20000 && Date.now() - last > 60000) { try { sessionStorage.setItem("kbc:autoRe", Date.now()); } catch { /* 없음 */ } location.reload(); } else showUpdBar();
+    showUpdBar(); // v698: 막 열었을 때 저절로 새로 열지 않음 (화면이 튕기고 두 번 열려서 느렸음). 다음에 열 때는 저절로 새 버전
   };
   if (r.installing || r.waiting) onNew(); else { r.addEventListener("updatefound", onNew, { once: true }); r.update().catch(() => {}); } // v584: 열 때 바로 새 버전을 물어봄 (아이폰은 늦게 물어봄)
 }).catch(() => {});
@@ -7030,15 +7029,15 @@ async function loadBoardNews() {
 setTimeout(() => loadBoardNews(), 1500);
 $("postList").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) openPost(b.dataset.id); });
 
-async function openPost(id) {
+async function openPost(id, quiet = false) { // quiet(v698): 댓글을 쓰거나 지운 뒤 — 보던 글을 비우지 않고 새것만
   if (!$("postView").open) $("postView").showModal();
-  $("pTitle").textContent = "불러오는 중…"; $("pMeta").textContent = ""; $("pBody").textContent = "";
-  $("pComments").innerHTML = ""; $("pActions").innerHTML = ""; $("pRx").hidden = true; $("pBoard").textContent = "";
+  if (!quiet) { $("pTitle").textContent = "불러오는 중…"; $("pMeta").textContent = ""; $("pBody").textContent = "";
+  $("pComments").innerHTML = ""; $("pActions").innerHTML = ""; $("pRx").hidden = true; $("pBoard").textContent = ""; }
   try {
     const p = await sync.getPost(id);
     if (!p) { $("postView").close(); toast("지워진 글이에요"); renderBoard(true); dropCornerPost(id); return; }
     postNow = p;
-    paintPost();
+    paintPost(); tbSync(p);
     if (!viewed.has(id)) {
       viewed.add(id);
       sync.bumpView(id).then((n) => { if (n != null && postNow?.id === id && n !== postNow.views) { postNow.views = n; paintMeta(); boardLoaded = ""; } }).catch(() => viewed.delete(id));
@@ -7143,7 +7142,7 @@ $("pComments").addEventListener("click", async (e) => {
   const r = e.target.closest("[data-r]"); if (r) { setReTo("p", { id: r.dataset.r, nick: r.dataset.n }); return; }
   const b = e.target.closest("[data-c]"); if (!b || !postNow) return;
   if (!confirm("이 댓글을 지울까요?")) return;
-  try { await sync.deleteComment(b.dataset.c, postNow.comments.find((x) => x.id === b.dataset.c)?.photo || null); boardLoaded = ""; openPost(postNow.id); }
+  try { await sync.deleteComment(b.dataset.c, postNow.comments.find((x) => x.id === b.dataset.c)?.photo || null); boardLoaded = ""; openPost(postNow.id, true); }
   catch { toast("지우지 못했어요"); }
 });
 // v568: 게시판 댓글에도 사진 한 장 (방명록과 같은 모양)
@@ -7160,7 +7159,7 @@ $("pCSend").addEventListener("click", async () => {
   $("pCSend").disabled = true;
   let photo = null;
   if (pcPic) { toast("사진 올리는 중…", 30000); try { photo = await upPhoto(pcPic.file, "board"); } catch { toast("사진을 올리지 못했어요. 다시 눌러 주세요"); $("pCSend").disabled = false; return; } }
-  try { await sync.addComment(postNow.id, v, reTo.p?.id || null, photo); $("pCIn").value = ""; pcPicSet(null); boardLoaded = ""; await openPost(postNow.id); toast("댓글을 올렸어요"); }
+  try { await sync.addComment(postNow.id, v, reTo.p?.id || null, photo); $("pCIn").value = ""; pcPicSet(null); boardLoaded = ""; await openPost(postNow.id, true); toast("댓글을 올렸어요"); }
   catch (e) { toast(sync.isBanErr(e) ? BAN_MSG : /team members only/.test(String(e?.message)) ? "팀원만 댓글을 쓸 수 있어요" : "댓글을 올리지 못했어요. 인터넷 연결을 확인해 주세요", 3500); }
   $("pCSend").disabled = false;
 });
@@ -12076,6 +12075,12 @@ function tbPut(p) { // v696: 방금 올린(고친) 글을 서버 목록을 기�
   const o = (tm.posts || []).find((x) => x.id === p.id);
   tm.posts = [{ user_id: AUTH.user?.id, nick: sync.myNick() || "", nComments: 0, ...(o || {}), ...p }, ...(tm.posts || []).filter((x) => x.id !== p.id)];
   tbPaint(); $("cnTeamBoard").hidden = false;
+}
+function tbSync(p) { // v698: 팀방 글을 열거나 댓글을 쓰면 뒤에 있는 팀방 목록의 댓글 수 · 댓글 줄도 바로 맞춤
+  if (!$("cornerPage").open || !tm.board || tm.k !== cnNow || p.topic?.corner !== tm.k) return;
+  const o = (tm.posts || []).find((x) => x.id === p.id), l = [...(p.comments || [])].reverse().map((x) => ({ p: p.id, u: x.user_id, b: String(x.body || "").replace(/\s+/g, " ").trim(), nick: x.nick })); if (!o) return;
+  const was = JSON.stringify([o.nComments, tm.cm?.get(p.id)]); o.nComments = l.length; (tm.cm ||= new Map()).set(p.id, l.filter((x) => x.b));
+  if (was !== JSON.stringify([o.nComments, tm.cm.get(p.id)])) tbPaint();
 }
 async function tbLoad(cn) {
   let b = null; try { b = await sync.teamBoard(cn); } catch { return; }
