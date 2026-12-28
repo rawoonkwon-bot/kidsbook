@@ -4027,8 +4027,50 @@ $("ytNext").addEventListener("click", () => { if (ytYear < new Date().getFullYea
 YT_WIDE.addEventListener?.("change", () => { ytPick = null; renderYearTable(); });
 // 고른 날짜의 기록을 달력 아래에 바로 보여 주기
 let selDay = localDay();
+let dxT = null, dxDirty = null, dxWait = false, dxAt = "";
+const dxOn = () => { const a = document.activeElement; return a?.tagName === "TEXTAREA" && $("diList").contains(a) ? a : null; };
+function dxSave() { // 쓰던 칸 하나를 저장 (화면은 다시 안 그려요)
+  clearTimeout(dxT); const ta = dxDirty; dxDirty = null; if (!ta || PEEK) return;
+  const v = ta.value, d = ta.dataset, [day, kid] = dxAt.split("|"); if (kid !== (activeKid || "")) return;
+  if (d.dx != null) {
+    const key = ta.closest("[data-dc]")?.dataset.dc || ta._dc; if (!key) return;
+    let j = dxDoc(journal, day, key); if (String(j?.at?.[d.dx] || "") === v) return;
+    if (!j) { j = { id: uid(), day, cat: DX(key), at: {} }; journal.push(j); }
+    if (v) j.at[d.dx] = v; else delete j.at[d.dx];
+    j.text = Object.values(j.at).map((x) => String(x).trim()).filter(Boolean).join("\n");
+    if (!Object.keys(j.at).length) journal = journal.filter((x) => x !== j);
+    saveJournal(); return;
+  }
+  const [id, i] = String(d.dn || d.dm || "").split("|"), rc = records.find((x) => x.id === id); if (!rc) return; const t = v.trim();
+  if (d.dn) { if ((rc.note || "") === t) return; if (t) rc.note = t; else { delete rc.note; toast("한줄평을 지웠어요"); } }
+  else { const x = rc.sessions[Number(i)]; if (!x || (x.memo || "") === t) return; if (t) x.memo = t; else delete x.memo; }
+  saveRecords();
+}
+{
+  const L = $("diList"), all = () => [...L.querySelectorAll(".dx textarea")];
+  L.addEventListener("input", (e) => { const ta = e.target.closest?.(".dx textarea"); if (!ta) return; const b = ta.parentNode; b.dataset.v = ta.value; b.classList.toggle("e", !ta.value);
+    if (dxDirty && dxDirty !== ta) dxSave(); dxDirty = ta; ta._dc = ta.closest("[data-dc]")?.dataset.dc; clearTimeout(dxT); dxT = setTimeout(dxSave, ta.dataset.dx != null ? 900 : 2500); });
+  L.addEventListener("focusout", (e) => { if (!e.target.closest?.(".dx")) return; dxSave(); setTimeout(() => { if (dxWait && !dxOn()) renderDayInline(); }, 60); });
+  L.addEventListener("keydown", (e) => { // 화살표 · 지우기로 책 줄을 건너 다음 글로
+    const ta = e.target.closest?.(".dx textarea"); if (!ta || e.isComposing || e.shiftKey || ta.selectionStart !== ta.selectionEnd) return;
+    const p = ta.selectionStart, up = (e.key === "ArrowUp" && !ta.value.slice(0, p).includes("\n") && p === 0) || (e.key === "ArrowLeft" && !p) || (e.key === "Backspace" && !p), dn = (e.key === "ArrowDown" || e.key === "ArrowRight") && p === ta.value.length;
+    if (!up && !dn) return; const a = all(), n = a[a.indexOf(ta) + (up ? -1 : 1)]; if (!n) return; e.preventDefault(); n.focus(); const q = up ? n.value.length : 0; n.setSelectionRange(q, q);
+  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) dxSave(); }); addEventListener("pagehide", dxSave);
+}
+function dxTap(e) { // 박스의 빈 곳 · 쪽수 줄을 누르면 가장 가까운 글 자리로 (표지 · 제목 · 단추는 원래대로) → true 면 여기서 끝
+  if (PEEK || e.target.closest("textarea, input, button, a, img, .noc, .di-t, .ph-row, .dg-head, .dg-tot")) return false;
+  const g = e.target.closest("[data-dc]"); if (!g) return false; if (e.target.closest(".grow > b")) return false;
+  if (String(getSelection())) return true;
+  const a = [...g.querySelectorAll("[data-dx]")]; if (!a.length) return false;
+  let ta = null; const it = e.target.closest(".day-item");
+  if (it) { let x = it.nextElementSibling; while (x && !x.querySelector?.("[data-dx]")) x = x.nextElementSibling; ta = x?.querySelector("[data-dx]"); }
+  else ta = a.map((x) => { const b = x.getBoundingClientRect(); return [Math.abs((b.top + b.bottom) / 2 - e.clientY), x]; }).sort((x, y) => x[0] - y[0])[0][1];
+  if (!ta) return false; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); return true;
+}
 function renderDayInline() {
   if (selDay > localDay()) selDay = localDay();
+  { const k = `${selDay}|${activeKid || ""}`; if (dxOn() && dxAt === k) { dxWait = true; return; } dxSave(); dxAt = k; dxWait = false; } // v692: 쓰는 도중에는 다시 그리지 않아요
   const html = dayGroupsHtml(selDay);
   const am = actMins(selDay, selDay);
   $("diTitle").innerHTML = `${esc(prettyDay(selDay))}${am.all ? ` <span class="act-tot">${ico("clock")} 총 ${fmtMin(am.all)}</span>` : ""}`;
@@ -4086,7 +4128,8 @@ $("diRx").addEventListener("click", (e) => { const rxb = e.target.closest(".rx b
 $("diList").addEventListener("click", (e) => {
   if (e.target.closest(".ph-thumb")) return;
   const rxb = e.target.closest(".rx button"); if (rxb) { rxClick(rxb); return; }
-  if (e.target.closest("[data-tot]")) return;
+  if (e.target.closest("[data-tot], .dx, .dx-n")) return;
+  if (dxTap(e)) return;
   const t = e.target.closest("[data-view],[data-del],[data-edit]"); if (!t) return;
   if (t.dataset.view) { openView(t.dataset.view); return; }
   if (PEEK) return; // 구경 중에는 보기만
@@ -4194,13 +4237,24 @@ const dayScore = (r) => { const v = Number(r.score); return v > 0 ? `<i class="d
 const dayNth = (r, ss, ix) => {
   if (!dayEnd(r, ss, ix)) { const w = isFo(r) ? "듣는 중" : "읽는 중"; return `<i class="dm dm-${rdKind(r)}" role="img" title="${w}" aria-label="${w}"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z"/></svg></i>`; }
   const n = Math.max(1, ...ss.map((x) => ix.get(`${r.id}|${x.round || 1}`) || x.round || 1)), w = `${n}번째 다 ${isFo(r) ? "들었어요" : "읽었어요"}`; return `<i class="sib-n di-n ${rdKind(r)}" title="${w}">${n}</i>`; };
+// ---------- v692: 포폴 박스를 워드처럼 — 책 줄은 기록에서 불러오고, 그 앞 · 사이 · 뒤 아무 데나 바로 써요 ----------
+// 저장: journal 한 줄 { cat: "dx:en", day, at: { "": 맨 위 글, "r:책기록id": 그 책 줄 다음 글, "j:기록id": … }, text: 모두 이은 글(내려받기용) }
+const DX = (k) => `dx:${k}`, DX_MAX = 4000;
+const dxDoc = (list, day, key) => list.find((j) => j.day === day && j.cat === DX(key));
+const dxTail = (at, keys) => Object.entries(at || {}).filter(([k, v]) => k && !keys.has(k) && String(v).trim()).map(([, v]) => v).join("\n"); /* 지운 책 다음에 쓴 글도 맨 아래에 남겨요 */
+const dxFin = (r, day) => !!r.note && (r.finishes || []).some((f) => f.day === day); /* 한줄평은 다 읽은 날 박스에 */
+const dxRead = (t, cls = "") => (String(t || "").trim() ? `<div class="dx-s${cls}">${linkHtml(esc(String(t).replace(/\s+$/, "")))}</div>` : "");
+const dxTa = (attr, v, max, lab, ph = "") => `<div class="dx${v ? "" : " e"}" data-v="${esc(v)}"><textarea rows="1" ${attr} maxlength="${max}" aria-label="${lab}"${ph ? ` placeholder="${ph}"` : ""} spellcheck="false" autocomplete="off">\n${esc(v)}</textarea></div>`;
 const lsLv = (c, j) => (c.key === "listen" && !j.total && j.what ? vLvTag(j.what) : ""); /* 흘려듣기 제목 앞 듣기 단계 V1~V6 */
 const lsN = (c, j) => { /* 흘려듣기: 이 영상을 몇 번째 들었는지 작은 숫자 (책 줄과 같게) */
   if (c.key !== "listen" || j.total || !j.what) return ""; const n = tickGet("lsnth", lsNth).get(j.id); return n ? `<i class="sib-n di-n li" title="${n}번째 들었어요">${n}</i>` : ""; };
 function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기" 창 (기록이 없어도 시간 줄을 보여 줌)
   let html = "";
+  const own = !PEEK && !sheet; // v692: 달력 아래 내 기록에서만 바로 쓰기 (다른 곳은 보기만)
   for (const c of CATS) {
     let rows = "", n = 0;
+    const doc = c.kind === "note" ? null : dxDoc(journal, day, c.key), at = doc?.at || {}, dk = new Set();
+    const slot = (k) => { dk.add(k); return own ? dxTa(`data-dx="${esc(k)}"`, String(at[k] || ""), DX_MAX, "글 쓰기") : dxRead(at[k]); };
     if (c.book || c.hybrid) {
       const byBook = new Map(); // 같은 책은 한 줄로
       for (const x of booksOn(day, c.key)) { const g = byBook.get(x.r.id); if (g) g.ss.push(x.s); else byBook.set(x.r.id, { r: x.r, ss: [x.s] }); }
@@ -4211,7 +4265,7 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
         const chips = tj.map((j) => `<button type="button" class="t-chip" data-edit="${j.id}" aria-label="읽은 시간 고치기">${fmtMin(j.minutes)}</button>`).join("");
         rows += `<div class="day-item link" data-view="${r.id}">
           ${r.cover ? `<img ${cvAttr(r.cover, r.isbn)} alt="">` : isImp(r) ? "" : `<span class="noc"></span>`}
-          <div class="grow"><span class="di-t"><b>${dayLv(r)}${esc(r.title)}${kbMark(r.isbn, r.title)}</b>${dayNth(r, ss, tickGet("nth", () => nthIndex(records)))}${dayScore(r)}</span><small>${sessionsText(ss)}${chips}</small>${rmDayHtml(ss)}</div></div>`; // v290: 잠수네에서 옮긴 기록은 표지 네모 없이 글자만
+          <div class="grow"><span class="di-t"><b>${dayLv(r)}${esc(r.title)}${kbMark(r.isbn, r.title)}</b>${dayNth(r, ss, tickGet("nth", () => nthIndex(records)))}${dayScore(r)}</span><small>${sessionsText(ss)}${chips}</small>${dxFin(r, day) ? own && plainText(r.note) === r.note ? `<div class="dx-n"><span>한줄평</span>${dxTa(`data-dn="${esc(r.id)}"`, r.note, 250, "한줄평")}</div>` : `<div class="dx-n"><span>한줄평</span>${dxRead(plainText(r.note))}</div>` : ""}${own ? rmDayOwn(r, ss) : rmDayHtml(ss)}</div></div>${slot("r:" + r.id)}`; // v290: 잠수네에서 옮긴 기록은 표지 네모 없이 글자만
       }
     }
     {
@@ -4228,7 +4282,13 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
           <div class="grow">${note ? richHtml(j.text, j.photos || [], "ph-row", "dn-text") + docsHtml(j.files) : `${lsN(c, j) ? `<span class="di-t"><b>${lsLv(c, j)}${esc(main)}</b>${lsN(c, j)}</span>` : `<b>${lsLv(c, j)}${esc(main)}</b>`}${sub ? `<small>${esc(sub)}</small>` : ""}${j.photos?.length && !many ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}`}</div>
           <button type="button" class="x" data-del="${j.id}" aria-label="지우기">✕</button></div>`;
         if (many && sg.at(-1) === j && (sgTx(sg) || sg[0].photos?.length)) rows += `<div class="day-item link sg-sum" data-edit="${sg[0].id}"><div class="grow"><small>${esc(sgTx(sg))}</small>${sg[0].photos?.length ? `<div class="ph-row" data-paths="${esc(sg[0].photos.join("|"))}"></div>` : ""}</div></div>`;
+        if (c.kind !== "note") rows += slot("j:" + j.id);
       }
+    }
+    if (c.kind !== "note" && (n || doc || journalOn(day, c.key).some((j) => j.total))) { // 맨 위 글 + 줄마다 다음 글 + 맨 아래 넉넉한 빈 줄
+      for (const k of Object.keys(at)) if (k && !dk.has(k) && String(at[k]).trim()) rows += slot(k); // 지운 책 다음에 쓴 글도 남겨요
+      rows = slot("") + rows; if (own) rows = rows.replace(/<div class="dx( e)?"(?![\s\S]*<div class="dx[ "])/, `<div class="dx dx-l$1"`);
+      if (own && !doc) rows = rows.replace(/(<div class="dx dx-l[^>]*><textarea[^>]*)>/, `$1 placeholder="여기에 바로 써 보세요">`);
     }
     if (c.tot) { // 한글책·영어책·집중듣기·흘려듣기·수학(v567): 제목 줄에서 그날 전체 시간을 바로 적기 (기록이 없는 날도 칸은 보여요)
       const m = journalOn(day, c.key).find((j) => j.total)?.minutes || 0;
@@ -4238,10 +4298,10 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
       const tm = m || bm;
       const tot = PEEK ? (tm ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(tm)}</span>` : "")
         : `<span class="dg-tot" data-tot="${c.key}" data-day="${day}" data-base="${m ? 0 : bm}">${ico("clock")}<input type="number" class="tot-h" inputmode="numeric" min="0" max="23" placeholder="0" value="${tm >= 60 ? Math.floor(tm / 60) : ""}" aria-label="${esc(c.name)} 시간(시간)"><i>시간</i><input type="number" class="tot-m" inputmode="numeric" min="0" max="59" placeholder="0" value="${tm % 60 || ""}" aria-label="${esc(c.name)} 시간(분)"><i>분</i></span>`;
-      if (n || m || (sheet && tot)) html += `<section class="day-group"><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot}${n ? `<small>${n}</small>` : ""}</h4>${rows}</section>`;
+      if (n || m || doc || (sheet && tot)) html += `<section class="day-group"${own ? ` data-dc="${esc(c.key)}"` : ""}><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot}${n ? `<small>${n}</small>` : ""}</h4>${rows}</section>`;
       continue;
     }
-    if (n) html += `<section class="day-group"><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b><small>${n}</small></h4>${rows}</section>`;
+    if (n || doc) html += `<section class="day-group"${own && c.kind !== "note" ? ` data-dc="${esc(c.key)}"` : ""}><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b><small>${n}</small></h4>${rows}</section>`;
   }
   return html;
 }
@@ -5281,6 +5341,7 @@ function renderKids() {
     `<button type="button" class="kid add" data-kid="+" aria-label="자녀 추가·관리">＋</button>`;
 }
 function setKid(id) {
+  dxSave(); // v692: 쓰던 글 먼저
   activeKid = id; saveKids();
   viewRecords(); viewJournal(); refreshCats();
   $("monthFilter").value = "all";
@@ -5561,7 +5622,7 @@ $("cSave").addEventListener("click", () => {
   commitCats();
   // 아이마다 지운 카테고리 → 그 아이의 그 카테고리 기록만 지움
   const ownKid = (j) => j.kid || kids[0]?.id || null;
-  const hit = (j) => catGone.some((g) => g.key === j.cat && (!g.kid || g.kid === ownKid(j)));
+  const hit = (j) => catGone.some((g) => (g.key === j.cat || DX(g.key) === j.cat) && (!g.kid || g.kid === ownKid(j)));
   if (catGone.length) {
     saveJournal();
     const n = allJournal.filter(hit).length;
@@ -5924,7 +5985,7 @@ function diaryHtml(d) {
     const add = (day, html) => (days[day] ||= []).push(html);
     for (const r of recs) for (const s of r.sessions) add(s.day, `<li>${shelfLabel[shelfOf(r)] || BK_C} <b>${esc(r.title)}</b> · ${esc(sessionText(s))}</li>`);
     for (const j of jr) {
-      const c0 = catOf[j.cat], c = c0 ? { ...c0, ...(c0.per?.[k.id] || {}) } : { icon: "", name: j.cat };
+      const c0 = catOf[j.cat], c = c0 ? { ...c0, ...(c0.per?.[k.id] || {}) } : { icon: "", name: String(j.cat).startsWith("dx:") ? `${catOf[j.cat.slice(3)]?.name || ""} 이야기`.trim() : j.cat };
       add(j.day, `<li>${ICON_EMOJI[toIcon(c.icon)] || "•"} ${esc(c.name)}${j.what ? ` · <b>${esc(jW(j))}</b>` : ""}${j.minutes ? ` · ${fmtMin(j.minutes)}` : ""}${plainText(j.text) ? `<div class="memo">${esc(plainText(j.text))}</div>` : ""}${j.photos?.length ? `<div class="memo">📷 사진 ${j.photos.length}장 (앱에서 볼 수 있어요)</div>` : ""}</li>`);
     }
     const rr = recs.filter((r) => shelfOf(r) !== "focus"), foMin = recs.reduce((a, r) => a + (shelfOf(r) === "focus" ? minsOf(r) : 0), 0) + jr.filter((j) => j.cat === "focus").reduce((a, j) => a + (j.minutes || 0), 0);
@@ -5999,7 +6060,7 @@ function portfolioHtml(d, o = {}) {
         const mj = js.filter((j) => j.day.startsWith(ym)).sort((a, b) => a.day.localeCompare(b.day));
         const mb = bs.filter((r) => r.sessions.some((s) => s.day.startsWith(ym)));
         const mm = mj.reduce((a, j) => a + (j.minutes || 0), 0) + (c.kind === "focus" ? mb.reduce((a, r) => a + r.sessions.filter((s) => s.day.startsWith(ym)).reduce((x, s) => x + (s.minutes || 0), 0), 0) : 0);
-        const items = mj.map((j) => {
+        const items = [...mj, ...jr.filter((j) => j.cat === DX(c.key) && j.day.startsWith(ym) && j.text)].sort((a, b) => a.day.localeCompare(b.day)).map((j) => {
           const t = plainText(j.text || "").replaceAll(MARK, "").trim();
           return `<li class="it"><span class="d">${esc(plainDay(j.day).replace(/^\d+년 /, ""))}</span>${j.what ? `<b>${esc(jW(j))}</b>` : ""}${j.minutes ? `${j.what ? " · " : ""}${fmtMin(j.minutes)}` : ""}${j.total ? " (그날 전체)" : ""}${t ? `<div class="memo">${esc(t)}</div>` : ""}${j.photos?.length || j.files?.length ? `<div class="att">${j.photos?.length ? `📷 사진 ${j.photos.length}장 ` : ""}${(j.files || []).map((f) => `📎 ${esc(f.name)}`).join(" ")}</div>` : ""}${phGrid(j.photos, o.ph)}</li>`;
         }).join("");
@@ -8563,6 +8624,7 @@ function pfCats(st, kid) {
 function pfDayData(st, kl, kid, cats) {
   const recs = kidRecs(st, kl, kid);
   const jr = (st.data?.journal || []).filter((j) => j.cat !== "secret" && (j.kid === kid || (!j.kid && kid === kl[0]?.id)));
+  const dxs = new Map(); for (const j of jr) if (j.day && String(j.cat).startsWith("dx:")) dxs.set(`${j.day}|${j.cat.slice(3)}`, j.at || {}); // v692: 박스에 쓴 글
   const byDay = new Map(), at = (d) => { if (!byDay.has(d)) byDay.set(d, { books: [], js: [] }); return byDay.get(d); };
   for (const r of recs) for (const s of r.sessions || []) if (s.day) at(s.day).books.push({ r, s });
   for (const j of jr) if (j.day) at(j.day).js.push(j);
@@ -8580,7 +8642,7 @@ function pfDayData(st, kl, kid, cats) {
         if (c.book && j.book && j.minutes && byBook.has(j.book)) { byBook.get(j.book).mins = (byBook.get(j.book).mins || 0) + j.minutes; continue; }
         rows.push({ j });
       }
-      if (rows.length || tot) out.push({ c, rows, tot });
+      if (rows.length || tot) out.push({ c, rows, tot, dx: dxs.get(`${day}|${c.key}`) || {} });
     }
     return out;
   };
@@ -8607,12 +8669,12 @@ function pfPane(st, kl, kid) {
     cells += `<button type="button" class="${cls}" ${cs.length && !out ? `data-act="pday" data-d="${day}"` : "disabled"} aria-label="${prettyDay(day)}${cs.length ? ` · ${cs.map((c) => c.name).join(", ")}` : ""}"><span class="dn">${d.getDate()}</span>${calMarks(cs)}${cs.length && st.cheer?.get(`${kid}|${st.pm}`)?.has(day) ? CHEER_SVG : ""}</button>`;
   }
   const pdm = st.pday ? pfDayMins(groups(st.pday)) : { all: 0, by: [] };
-  const dayHtml = st.pday ? groups(st.pday).map(({ c, rows, tot }) => `<section class="day-group"><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(tot)}</span>` : ""}${rows.length ? `<small>${rows.length}</small>` : ""}</h4>${rows.map((x) => {
-      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img ${cvAttr(x.r.cover, x.r.isbn)} alt="">` : isImp(x.r) ? "" : `<span class="noc"></span>`}<div class="grow"><span class="di-t"><b>${dayLv(x.r)}${esc(x.r.title)}</b>${dayNth(x.r, x.ss, tickGet("nth|" + st.uid + "|" + kid, () => nthIndex(kidRecs(st, kl, kid))))}${dayScore(x.r)}</span><small>${sessionsText(x.ss)}${byBookMins(x)}</small></div></div>`;
+  const dayHtml = st.pday ? groups(st.pday).map(({ c, rows, tot, dx }) => `<section class="day-group"><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(tot)}</span>` : ""}${rows.length ? `<small>${rows.length}</small>` : ""}</h4>${dxRead(dx[""])}${rows.map((x) => {
+      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img ${cvAttr(x.r.cover, x.r.isbn)} alt="">` : isImp(x.r) ? "" : `<span class="noc"></span>`}<div class="grow"><span class="di-t"><b>${dayLv(x.r)}${esc(x.r.title)}</b>${dayNth(x.r, x.ss, tickGet("nth|" + st.uid + "|" + kid, () => nthIndex(kidRecs(st, kl, kid))))}${dayScore(x.r)}</span><small>${sessionsText(x.ss)}${byBookMins(x)}</small>${dxFin(x.r, st.pday) ? `<div class="dx-n"><span>한줄평</span>${dxRead(plainText(x.r.note))}</div>` : ""}</div></div>${dxRead(dx["r:" + x.r.id])}`;
       const j = x.j, mins = j.minutes ? fmtMin(j.minutes) : "", note = c.kind === "note" && !j.what, sg = sgOf(j, rows.map((y) => y.j).filter(Boolean)), many = sg.length > 1;
       const main = jW(j) || mins || c.name, sub = many ? "" : j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
-      return `<div class="day-item">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(j.text || "")}</small>` : `<b>${lsLv(c, j)}${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}`}${j.photos?.length && !many ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}${docsHtml(j.files)}</div></div>${many && sg.at(-1) === j && (sgTx(sg) || sg[0].photos?.length) ? `<div class="day-item sg-sum"><div class="grow"><small>${esc(sgTx(sg))}</small>${sg[0].photos?.length ? `<div class="ph-row" data-paths="${esc(sg[0].photos.join("|"))}"></div>` : ""}</div></div>` : ""}`;
-    }).join("")}</section>`).join("") : "";
+      return `<div class="day-item">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(j.text || "")}</small>` : `<b>${lsLv(c, j)}${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}`}${j.photos?.length && !many ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}${docsHtml(j.files)}</div></div>${many && sg.at(-1) === j && (sgTx(sg) || sg[0].photos?.length) ? `<div class="day-item sg-sum"><div class="grow"><small>${esc(sgTx(sg))}</small>${sg[0].photos?.length ? `<div class="ph-row" data-paths="${esc(sg[0].photos.join("|"))}"></div>` : ""}</div></div>` : ""}${dxRead(dx["j:" + j.id])}`;
+    }).join("")}${dxRead(dxTail(dx, new Set(rows.map((x) => (x.r ? "r:" + x.r.id : "j:" + x.j.id)))))}</section>`).join("") : "";
   const attHtml = attOtherHas(st.uid, `${kid}|${st.pm}|month`) ? ` · <b class="att-ok">${attMedal(m)}개근!</b>` : ""; // v570: 다른 집 달력에도 개근 도장
   const momCal = !!kl.find((k) => k.id === kid)?.adult; // v577: 다른 집도 엄마(어른) 달력은 분홍 (내 포트폴리오와 같게)
   return `<div class="port-wrap pf-nb"><div class="port-cal${momCal ? " cal-mom" : ""}" style="position:relative">
@@ -9681,6 +9743,7 @@ function foGather(kid, d0, d1) {
       if (memo.length) out.push({ key: c.key, name: c.name, n: memo.length, memo });
       continue;
     }
+    const by = new Map(), kt = new Map(); // v692: 기록 id → 묶음 줄 (박스에 쓴 글을 그 줄 다음에)
     const items = [], days = new Map(), seen = new Set(); // 같은 책(ISBN 또는 제목이 같음)은 한 번만
     const norm = (s) => String(s || "").replace(/\s+/g, "").toLowerCase();
     const day = (k) => { if (!days.has(k)) days.set(k, { tot: null, etc: 0 }); return days.get(k); };
@@ -9688,11 +9751,11 @@ function foGather(kid, d0, d1) {
       if (shelfOf(r) !== c.key) continue;
       const ss = r.sessions.filter((s) => inR(s.day)); if (!ss.length) continue;
       for (const s of ss) day(s.day).etc += s.minutes || 0;
-      const key = norm(r.title); if ((r.isbn && seen.has(r.isbn)) || seen.has(key)) continue;
+      const key = norm(r.title); if ((r.isbn && seen.has(r.isbn)) || seen.has(key)) { by.set("r:" + r.id, kt.get(key)); continue; }
       if (r.isbn) seen.add(r.isbn); seen.add(key);
       const [lv, le] = foLevel(r); // v475: 어림 단계는 점선
       let bk = false; try { bk = kbB(r.isbn, r.title); } catch { /* 목록 아직 */ } // v475: 교과서·교과연계 도서는 B 표시
-      items.push({ day: ss.reduce((a, s) => (s.day < a ? s.day : a), ss[0].day), it: { t: String(r.title || "").slice(0, 200), ...(r.cover ? { c: r.cover } : {}), ...(lv ? { l: lv } : {}), ...(le ? { e: 1 } : {}), ...(bk ? { b: 1 } : {}), ...(r.isbn ? { n: r.isbn } : {}), ...(r.authors ? { a: String(r.authors).slice(0, 80) } : {}), ...(Number(r.score) > 0 ? { r: Number(r.score) } : {}), ...foMemo(ss), ...foNote(r, inR) } });
+      items.push({ day: ss.reduce((a, s) => (s.day < a ? s.day : a), ss[0].day), it: { t: String(r.title || "").slice(0, 200), ...(r.cover ? { c: r.cover } : {}), ...(lv ? { l: lv } : {}), ...(le ? { e: 1 } : {}), ...(bk ? { b: 1 } : {}), ...(r.isbn ? { n: r.isbn } : {}), ...(r.authors ? { a: String(r.authors).slice(0, 80) } : {}), ...(Number(r.score) > 0 ? { r: Number(r.score) } : {}), ...foMemo(ss), ...foNote(r, inR) } }); by.set("r:" + r.id, items.at(-1).it); kt.set(key, items.at(-1).it);
     }
     const byWhat = new Map();
     for (const j of js) {
@@ -9700,18 +9763,21 @@ function foGather(kid, d0, d1) {
       if (!j.what) continue;
       const w = jW(j), g = byWhat.get(w) || { day: j.day, m: 0, c: "" };
       g.m += j.minutes || 0; if (j.day < g.day) g.day = j.day; if (j.cover && !g.c) g.c = j.cover;
-      byWhat.set(w, g);
+      byWhat.set(w, g); (g.ids ||= []).push("j:" + j.id);
     }
     for (const [what, g] of byWhat) {
-      if (seen.has(norm(what))) continue; seen.add(norm(what));
-      items.push({ day: g.day, it: { t: String(what).slice(0, 200), ...(g.c ? { c: g.c } : {}), ...(c.kind === "time" && g.m ? { m: fmtMin(g.m) } : {}) } });
+      if (seen.has(norm(what))) { for (const k of g.ids) by.set(k, kt.get(norm(what))); continue; } seen.add(norm(what));
+      items.push({ day: g.day, it: { t: String(what).slice(0, 200), ...(g.c ? { c: g.c } : {}), ...(c.kind === "time" && g.m ? { m: fmtMin(g.m) } : {}) } }); for (const k of g.ids) by.set(k, items.at(-1).it); kt.set(norm(what), items.at(-1).it);
     }
+    let hd = "", tl = ""; const put = (a, b) => (a ? `${a}\n${b}` : b).slice(0, DX_MAX);
+    for (const j of jr.filter((x) => x.cat === DX(c.key)).sort((a, b) => a.day.localeCompare(b.day))) for (const [k, v0] of Object.entries(j.at || {})) {
+      const v = String(v0).replace(/\s+$/, ""), it = by.get(k); if (!v.trim()) continue; if (!k) hd = put(hd, v); else if (it) it.k = put(it.k, v); else tl = put(tl, v); }
     // 그날 전체 시간을 따로 적은 날은 그 시간을, 아니면 하나씩 적은 시간을 더함
     let mins = 0; for (const v of days.values()) mins += c.tot && v.tot != null ? v.tot : v.etc + (v.tot || 0);
-    if (!items.length && !mins) continue;
+    if (!items.length && !mins && !hd && !tl) continue;
     items.sort((a, b) => a.day.localeCompare(b.day));
     const unit = c.book || c.hybrid ? "권" : c.key === "listen" ? "편" : "가지";
-    out.push({ key: c.key, name: c.name, n: items.length, folio: { n: c.name, s: [items.length ? `${items.length}${unit}` : "", mins ? fmtMin(mins) : ""].filter(Boolean).join(" · "), i: items.slice(0, FOLIO_MAX_ITEMS).map((x) => x.it) }, rows: items, mins });
+    out.push({ key: c.key, name: c.name, n: items.length, folio: { n: c.name, s: [items.length ? `${items.length}${unit}` : "", mins ? fmtMin(mins) : ""].filter(Boolean).join(" · "), i: items.slice(0, FOLIO_MAX_ITEMS).map((x) => x.it), ...(hd ? { h: hd } : {}), ...(tl ? { z: tl } : {}) }, rows: items, mins });
   }
   return out;
 }
@@ -14698,6 +14764,10 @@ function rmCover(r) { if (RM.cover) r.cover = RM.cover; else if (!r.cover && RM.
 const rmDayHtml = (ss) => {
   const memos = ss.map((s) => s.memo).filter(Boolean), ps = ss.flatMap((s) => s.photos || []);
   return (memos.length ? `<small class="rm-memo">${memos.map(esc).join("<br>")}</small>` : "") + (ps.length ? `<div class="ph-row" data-paths="${esc(ps.join("|"))}"></div>` : "");
+};
+const rmDayOwn = (r, ss) => { // v692: 내 포폴에서는 책 메모도 그 자리에서 고쳐요
+  const ps = ss.flatMap((s) => s.photos || []);
+  return ss.filter((s) => s.memo).map((s) => dxTa(`data-dm="${esc(r.id)}|${r.sessions.indexOf(s)}"`, s.memo, 300, "책 메모")).join("") + (ps.length ? `<div class="ph-row" data-paths="${esc(ps.join("|"))}"></div>` : "");
 };
 // 모아보기: 책 표지 · 그 기간의 메모 · 사진
 const mbCov = (c) => (c ? `<img src="${esc(c)}" alt="" style="flex:none;width:30px;height:43px;object-fit:cover;margin-right:8px;border-radius:4px">` : `<span style="flex:none;width:30px;height:43px;margin-right:8px;border-radius:4px;background:#EEE9DD"></span>`);

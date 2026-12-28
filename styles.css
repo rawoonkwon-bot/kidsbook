@@ -7268,3 +7268,17 @@ button.k1-f { cursor: pointer; } .k1-fr { width: 50px; height: 50px; } .k1-f b {
 #k1L:empty { display: none; } .k1-lh { display: flex; align-items: center; justify-content: space-between; } .k1-lh h4 { margin: 0; } .k1-lh button { width: 38px; height: 38px; border: 0; background: none; font-size: 18px; color: inherit; cursor: pointer; } .k1-lh button:disabled { opacity: .25; }
 .k1 ol { margin: 6px 0 0; padding-left: 34px; font-size: 13.5px; } .k1 ol li { padding: 3px 0; } .k1 ol li::marker { color: var(--muted); font-size: 11.5px; } .k1 ol button { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; } .k1 ol small { margin-left: 7px; color: var(--muted); font-size: 11.5px; }
 .k1-past { display: grid; gap: 4px; font-size: 13px; color: #5E5B53; } .k1-cf { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 18px auto; max-width: 320px; }
+
+/* v692: 포폴 박스를 워드처럼 — 책 줄 사이 아무 데나 바로 쓰기 */
+.dx { display: grid; position: relative; margin: 0; } .dx::after { content: attr(data-v) " "; visibility: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dx::after, .dx textarea { grid-area: 1 / 1; min-width: 0; box-sizing: border-box; width: 100%; padding: 3px 6px; font: inherit; font-size: 14.5px; line-height: 1.65; letter-spacing: inherit; }
+.dx textarea { display: block; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: 0; resize: none; overflow: hidden; min-height: 0; height: 100%; color: var(--ink, #1E2420); overflow-wrap: anywhere; cursor: text; }
+.day-group .dx textarea:focus { outline: 0; box-shadow: none; background: none; } .dx textarea::placeholder { color: #B3AD9E; opacity: 1; }
+[data-dc] { cursor: text; } [data-dc] .day-item.link { cursor: text; } [data-dc] .day-item img, [data-dc] .day-item .noc, [data-dc] .di-t, [data-dc] .day-item .grow > b { cursor: pointer; }
+[data-dc]:focus-within { box-shadow: var(--raise-s), 0 0 0 1.5px #E9C95A; }
+[data-dc] > .dx.e:not(.dx-l):not(:focus-within) { height: 10px; margin: -5px 0; overflow: hidden; z-index: 1; } [data-dc] > .dx-l { min-height: 34px; }
+.day-item .dx::after, .day-item .dx textarea { padding: 1px 0; font-size: 13.5px; line-height: 1.55; }
+.dx-n { display: flex; align-items: baseline; gap: 7px; margin-top: 3px; } .dx-n > span { flex: none; padding: 1px 6px; border-radius: 5px; background: #F3ECDC; color: #7A6A45; font-size: 10.5px; line-height: 1.5; } .dx-n > .dx, .dx-n > .dx-s { flex: 1; min-width: 0; }
+.dx-s { padding: 3px 6px; font-size: 14.5px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink, #1E2420); } .day-item .dx-s { padding: 1px 0; font-size: 13.5px; line-height: 1.55; }
+.fo-k { margin: 2px 0; font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink, #1E2420); } ul.fo-ls li.fo-kl { display: block; }
+@media (max-width: 899px) { body:has(#diList .dx textarea:focus) :is(.tabbar, #fab) { visibility: hidden; } } /* 휴대폰에서 쓰는 동안 아래 메뉴가 글을 가리지 않게 */
