@@ -7200,8 +7200,7 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 /* v682 포폴 책 줄: 아이가 준 별점 */
 .di-sc { flex: none; padding: 2.7px 4px 1.3px; border-radius: 4px; background: #E8E0F2; color: #61497F; font-style: normal; font-size: 8.5px; font-weight: 500; line-height: 1.15; }
 
-/* v683: 바나나 도서관 → 유용한 사이트 */
-.bl-small.ust-box { background: #fff; box-shadow: var(--raise-s), inset 0 0 0 1.5px #E4DCCB; }
+/* v684: 무료 영어 읽을거리 */
 .ust-tp { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .ust-tp button { border: 1px solid var(--line); border-radius: 9px; background: var(--card); padding: 6px 12px; font: inherit; font-size: 13.5px; color: var(--ink); cursor: pointer; }
 .ust-tp button[aria-pressed="true"] { background: #FFF2B8; border-color: transparent; font-weight: 700; }
@@ -7213,3 +7212,4 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .ust-a { display: block; color: var(--ink); text-decoration: none; }
 .ust-a b { display: block; font-size: 15.5px; } .ust-a span { display: block; margin: 3px 0; font-size: 13.5px; line-height: 1.5; } .ust-a small { font-size: 12.5px; color: var(--muted); }
 .ust-m { display: inline-block; margin-top: 8px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); font-size: 13px; color: var(--ink); text-decoration: none; }
+#stPage .ust-tp { margin-top: -8px; } #stPage .ust-tip { margin-top: -8px; } #stPage .ust-list { margin-top: -16px; }

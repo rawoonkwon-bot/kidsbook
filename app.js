@@ -13789,7 +13789,7 @@ function blTabs() {
   if (blIsLoc()) $("blNote").innerHTML = `${esc(BL_LOC[bl.tag].note)}${BL_LOC[bl.tag].ask ? ` <button type="button" class="bl-ask" data-ask>틀린 곳 알려주기 🧡</button>` : ""}`;
 }
 const blGo = () => { if (vd.on) vdShow(false); if (wb.on) wbShow(false); blTabs(); blLoad(); $("listsPage").scrollTop = 0; };
-const BL_VIEW = { hub: ["바나나 도서관", ""], lib: ["바나나 도서관", ""], print: ["바나나 학습지 · 프린트", "집에서 뽑아 쓰는 연산 · 한자 · 사자성어 학습지와 QR"], site: ["유용한 사이트", ""] };
+const BL_VIEW = { hub: ["바나나 도서관", ""], lib: ["바나나 도서관", ""], print: ["바나나 학습지 · 프린트", "집에서 뽑아 쓰는 연산 · 한자 · 사자성어 학습지와 QR"] };
 let blBigDone = false;
 
 /* v579: 추천 목록 = 책 묶음 카드 (표지 몇 개 + 권수) */
@@ -13822,7 +13822,7 @@ function blPickPaint() {
 function blView(v) {
   bl.zone = v;
   $("blTitle").textContent = BL_VIEW[v][0]; $("blSubt").textContent = BL_VIEW[v][1]; $("blSubt").hidden = !BL_VIEW[v][1];
-  $("blHub").hidden = v !== "hub"; $("blLib").hidden = v !== "lib"; $("blPrint").hidden = v !== "print"; $("blSites").hidden = v !== "site"; $("blVidTab").hidden = !sync.myId(); wbTab(); if (vd.on) vdLeave(); if (wb.on) wbShow(false); $("blBack").hidden = v === "hub";
+  $("blHub").hidden = v !== "hub"; $("blLib").hidden = v !== "lib"; $("blPrint").hidden = v !== "print"; $("blVidTab").hidden = !sync.myId(); wbTab(); if (vd.on) vdLeave(); if (wb.on) wbShow(false); $("blBack").hidden = v === "hub";
   $("blLang").hidden = v !== "lib"; $("blQw").hidden = v !== "lib" || bl.menu === "pick"; $("listsPage").dataset.zone = v;
   $("blPrintDot").hidden = ![...$("blPrint").querySelectorAll(".lp-dot")].some((d) => !d.hidden);
   if (v === "lib") blGo(); else $("listsPage").scrollTop = 0;
@@ -14022,7 +14022,7 @@ function blAuthor(n, lg, book) { /* v671: 작가 책 모아 보기 = 전체에�
   $("blQ").value = n; blView("lib");
 }
 $("blSmall").addEventListener("click", () => blView("print"));
-/* v683: 유용한 사이트 — 더할 때는 이 목록에 한 줄. t 주제 · n 이름 · u 주소 · d 설명 · g 누구에게 · m 바로 가는 곳 */
+/* v684: 영어책 → 추천 목록 → 무료 영어 읽을거리 — 더할 때는 이 목록에 한 줄. t 주제 · n 이름 · u 주소 · d 설명 · g 누구에게 · m 바로 가는 곳 */
 const SITES = [
   { t: "과학", c: "#CFE3F2", n: "Science Journal for Kids", u: "https://www.sciencejournalforkids.org/", d: "진짜 과학 논문을 쉬운 영어로 고쳐 쓴 글이에요. 쉬운 판과 어려운 판이 같이 있는 글도 있어요", g: "초고~고등 · 영어 · 무료", m: ["두 가지 수준 글만 보기", "https://www.sciencejournalforkids.org/key-word/dual-reading-level/"] },
   { t: "과학", c: "#CFE8D8", n: "Frontiers for Young Minds", u: "https://kids.frontiersin.org/", d: "과학자가 쓰고, 8~15살 아이들이 먼저 읽어 보고 고친 과학 글이에요", g: "초고~중등 · 영어 · 무료" },
@@ -14034,7 +14034,8 @@ function sitePaint() {
   $("stTp").innerHTML = ["", ...new Set(SITES.map((s) => s.t))].map((t) => `<button type="button" data-st="${t}" aria-pressed="${t === siteT}">${t || "전체"}</button>`).join("");
   $("stList").innerHTML = SITES.filter((s) => !siteT || s.t === siteT).map((s) => `<li><i class="ust-ic" style="background:${s.c}" aria-hidden="true">${s.n[0]}</i><div><a class="ust-a" href="${s.u}" target="_blank" rel="noopener"><b>${s.n} ›</b><span>${s.d}</span><small>${s.g}</small></a>${s.m ? `<a class="ust-m" href="${s.m[1]}" target="_blank" rel="noopener">${s.m[0]} ›</a>` : ""}</div></li>`).join("");
 }
-$("blSite").addEventListener("click", () => { siteT = ""; sitePaint(); blView("site"); });
+$("stOpen").addEventListener("click", () => { siteT = ""; sitePaint(); $("stPage").showModal(); $("stPage").scrollTop = 0; });
+$("stClose").addEventListener("click", () => $("stPage").close());
 $("stTp").addEventListener("click", (e) => { const b = e.target.closest("[data-st]"); if (b) { siteT = b.dataset.st; sitePaint(); } });
 $("blBack").addEventListener("click", () => blView("hub"));
 $("blCnt").addEventListener("click", (e) => { if (!e.target.closest("[data-arx]")) return; bl.ar = []; blGo(); });
