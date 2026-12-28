@@ -13799,7 +13799,7 @@ function blDynLoad(L) {
     if (x.sec && x.sec !== last) { const hd = `${x.tag ? `<i>${esc(x.tag)}</i>` : ""}<b>${esc(x.h)}</b> <small>${sn.get(x.sec)}권</small>`; h += `<li class="bl-sec">${x.goal ? `<details><summary>${hd}<span class="bl-sec-g">학습목표</span></summary><p>${esc(x.goal).replace(/\n/g, "<br>")}</p></details>` : `<div>${hd}</div>`}</li>`; }
     last = x.sec;
     const m = x.m.filter(Boolean).join(" · ");
-    h += `<li data-li="${i}">${x.c ? `<img class="bl-cv" src="${esc(x.c)}" alt="" loading="lazy">` : `<div class="bl-cv bl-nocv">${esc(x.t)}</div>`}<div class="bl-tx">${x.b ? `<small class="bl-aw">${esc(x.b)}</small>` : ""}${x.rec ? `<small class="bl-aw bl-rd">✓ 읽음</small>` : ""}<b class="bl-t">${esc(x.t)}</b>${x.a ? `<small class="bl-a">${esc(x.a)}</small>` : ""}${m ? `<small class="bl-l">${esc(m)}</small>` : ""}<small class="bl-m">${esc([x.a, m].filter(Boolean).join(" · "))}</small>${x.x ? `<small class="bl-x">${esc(x.x)}</small>` : ""}</div></li>`;
+    h += `<li data-li="${i}">${x.c ? `<img class="bl-cv" src="${esc(x.c)}" alt="" loading="lazy">` : `<div class="bl-cv bl-nocv">${esc(x.t)}</div>`}<div class="bl-tx">${x.b ? `<small class="bl-aw">${esc(x.b)}</small>` : ""}${x.rec ? BL_CK : ""}<b class="bl-t">${esc(x.t)}</b>${x.a ? `<small class="bl-a">${esc(x.a)}</small>` : ""}${m ? `<small class="bl-l">${esc(m)}</small>` : ""}<small class="bl-m">${esc([x.a, m].filter(Boolean).join(" · "))}</small>${x.x ? `<small class="bl-x">${esc(x.x)}</small>` : ""}</div></li>`;
   });
   $("blCnt").textContent = `${blNum(l.length)}권`;
   $("blGrid").innerHTML = h || `<li class="bl-soon muted">맞는 책이 없어요.</li>`;
@@ -13833,16 +13833,17 @@ function blLocLoad(more) {
   $("blCnt").textContent = `${blNum(l.length)}권`;
   $("blGrid").innerHTML = l.slice(0, loc.n).map((i) => {
     const r = loc.mine.get(i), t = L.title(i), a = L.au(i), c = r?.cover || L.cover(i), m = L.meta(i).filter(Boolean).join(" · "), w = L.badge(i);
-    return `<li data-li="${i}">${c ? `<img class="bl-cv" src="${esc(c)}" alt="" loading="lazy">` : `<div class="bl-cv bl-nocv">${esc(t)}</div>`}<div class="bl-tx">${w ? `<small class="bl-aw">${esc(w)}</small>` : ""}${r ? `<small class="bl-aw bl-rd">✓ 읽음</small>` : ""}<b class="bl-t">${esc(t)}</b>${a ? `<small class="bl-a">${blAuHtml(a)}</small>` : ""}${m ? `<small class="bl-l">${esc(m)}</small>` : ""}<small class="bl-m">${[a && blAuHtml(a), m && esc(m)].filter(Boolean).join(" · ")}</small></div></li>`;
+    return `<li data-li="${i}">${c ? `<img class="bl-cv" src="${esc(c)}" alt="" loading="lazy">` : `<div class="bl-cv bl-nocv">${esc(t)}</div>`}<div class="bl-tx">${w ? `<small class="bl-aw">${esc(w)}</small>` : ""}${r ? BL_CK : ""}<b class="bl-t">${esc(t)}</b>${a ? `<small class="bl-a">${blAuHtml(a)}</small>` : ""}${m ? `<small class="bl-l">${esc(m)}</small>` : ""}<small class="bl-m">${[a && blAuHtml(a), m && esc(m)].filter(Boolean).join(" · ")}</small></div></li>`;
   }).join("") || `<li class="bl-soon muted">맞는 책이 없어요.</li>`;
   $("blMore").hidden = l.length <= loc.n; $("blMore").disabled = false;
 }
-// v688: 도서관 목록에도 지금 고른 아이가 읽은 책 표시 (집중듣기만 한 책은 「들음」)
+// v688: 도서관 목록에도 지금 고른 아이가 읽은 책 표시 (다 읽은 책 · 집중듣기로 다 들은 책)
+const BL_CK = `<small class="bl-aw bl-rd" role="img" title="읽은 책" aria-label="읽은 책">✓</small>`;
 const blMine = (b) => {
   if (PEEK || !records.length) return "";
   const a0 = String(b.author || "").replace(/\s/g, "").split(/[,·(]/)[0], is = b.isbn ? [b.isbn] : [], nt = nT(blT(b.title));
-  const r = recMatch(is, nt, a0, false, (x) => !isFo(x)) || recMatch(is, nt, a0, false); if (!r) return "";
-  return `<small class="bl-aw bl-rd">${isFo(r) ? (r.done ? "✓ 들음" : "듣는 중") : r.done ? "✓ 읽음" : "읽는 중"}</small>`;
+  const r = recMatch(is, nt, a0, false, (x) => x.done); if (!r) return "";
+  return BL_CK; /* v689: 글씨 없이 체크만 (다 읽은 책 · 다 들은 책) */
 };
 function blCard(b) {
   if (b.ser && b.ser_n > 1 && !bl.ser && !bl.q && (bl.menu === "best" || bl.menu === "all")) { /* 시리즈는 한 칸 */
