@@ -2646,6 +2646,7 @@ function openStamp(newId, sh) {
   $("stampRule1").textContent = `${per}개를 다 채우면 졸업장을 받고 새 스탬프판이 시작돼요`;
   $("stampRule2").textContent = `스탬프 ${F.th[0] - 1}개쯤마다 과일 친구가 한 단계씩 자라요. ${per}개를 채우면 다 자란 친구가 과수원으로 가요`;
   $("certList").innerHTML = boards ? `<b>받은 졸업장</b>` + F.grown.map((g, i) => `<button type="button" data-cert="${i}">${i + 1}번째 졸업장${g.size !== STAMPS_PER_BOARD ? ` (${g.size}칸)` : ""} · ${prettyDay(dayOfStamp(list[g.end - 1]))}</button>`).join("") : "";
+  k1Strip();
   if (!$("stampPage").open) $("stampPage").showModal();
   // 방금 받은 스탬프로 한 판을 다 채웠으면 졸업장을 바로 보여 줘요
   if (full && newId && on.some((x) => x.r.id === newId)) setTimeout(() => openCert(board), 1200);
@@ -9664,6 +9665,8 @@ function foLevel(r) { // → [단계 글씨, 어림인지]
 
 // v688: 책마다 적은 그날 메모 (그 기간 것만)
 const foMemo = (ss) => { const w = ss.map((x) => String(x.memo || "").trim()).filter(Boolean).join("\n").slice(0, 600); return w ? { w } : {}; };
+// v691: 한줄평은 그 기간에 다 읽은 책에만 (며칠 읽은 책에 날마다 되풀이되지 않게)
+const foNote = (r, inR) => { const v = plainText(r.note || "").trim().slice(0, 600); return v && (r.finishes || []).some((f) => inR(f.day)) ? { v } : {}; };
 // 그 아이의 그 기간 기록을 카테고리마다 한 묶음으로 (비공개 메모는 뺌)
 function foGather(kid, d0, d1) {
   const mine = (x) => x.kid === kid || (!x.kid && kid === kids[0]?.id);
@@ -9689,7 +9692,7 @@ function foGather(kid, d0, d1) {
       if (r.isbn) seen.add(r.isbn); seen.add(key);
       const [lv, le] = foLevel(r); // v475: 어림 단계는 점선
       let bk = false; try { bk = kbB(r.isbn, r.title); } catch { /* 목록 아직 */ } // v475: 교과서·교과연계 도서는 B 표시
-      items.push({ day: ss.reduce((a, s) => (s.day < a ? s.day : a), ss[0].day), it: { t: String(r.title || "").slice(0, 200), ...(r.cover ? { c: r.cover } : {}), ...(lv ? { l: lv } : {}), ...(le ? { e: 1 } : {}), ...(bk ? { b: 1 } : {}), ...(r.isbn ? { n: r.isbn } : {}), ...(r.authors ? { a: String(r.authors).slice(0, 80) } : {}), ...(Number(r.score) > 0 ? { r: Number(r.score) } : {}), ...foMemo(ss) } });
+      items.push({ day: ss.reduce((a, s) => (s.day < a ? s.day : a), ss[0].day), it: { t: String(r.title || "").slice(0, 200), ...(r.cover ? { c: r.cover } : {}), ...(lv ? { l: lv } : {}), ...(le ? { e: 1 } : {}), ...(bk ? { b: 1 } : {}), ...(r.isbn ? { n: r.isbn } : {}), ...(r.authors ? { a: String(r.authors).slice(0, 80) } : {}), ...(Number(r.score) > 0 ? { r: Number(r.score) } : {}), ...foMemo(ss), ...foNote(r, inR) } });
     }
     const byWhat = new Map();
     for (const j of js) {
@@ -14954,4 +14957,105 @@ $("pastList").addEventListener("click", (e) => {
   const g = e.target.closest("[data-pg]"); if (g) { const k = g.dataset.pg, first = $("pastList").querySelector("[data-pg]")?.dataset.pg; past.open[k] = k === "__old" ? true : !(past.open[k] ?? k === first); pastPaint(); return; }
   const m = e.target.closest("[data-pm]"); if (m) { const k = m.dataset.pm; past.more[k] = (past.more[k] || (k === "all" ? 20 : 10)) + (k === "all" ? 20 : 10); pastPaint(); return; }
   const b = e.target.closest("[data-pc]"); if (b) openCorner(b.dataset.pc);
+});
+
+// ---------- v691: 1000권 읽기 도전 — 100권마다 과일 친구 한 명, 점 하나가 책 한 권 ----------
+// kid.k1000 = [{ sh: "en" | "ko" | "all", from: 시작한 날, to?: 다 하고 새로 시작한 지난 도전의 마지막 날 }] — 권수는 늘 기록에서 세요 (따로 저장 안 함)
+const K1_COL = ["#FFC928", "#F2543D", "#4457B8", "#F0566F", "#43A85A", "#86B83F", "#F3D63A", "#D3304A", "#FF8A24", "#FF9FB0"];
+const K1_W = { en: "영어책", ko: "한글책", all: "책" }, K1_ORD = ["첫", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉", "열"];
+const K1 = { set: null, h: -1 }; let k1Asked = "";
+const k1Cur = () => { const l = kidNow()?.k1000; return Array.isArray(l) && l.length && !l.at(-1).to ? l.at(-1) : null; };
+function k1Events(c) { // 다 읽은 때마다 하나 [{ r, day, at }] · 잠수네에서 옮긴 기록도 그 날짜로 세고, 여러 날 나눠 읽은 긴 책은 한 번으로
+  const out = [], imp = new Map();
+  for (const r of readRecs()) {
+    const sh = shelfOf(r); if (c.sh === "all" ? sh !== "en" && sh !== "ko" : sh !== c.sh) continue;
+    for (const f of r.finishes || []) {
+      const day = f.day || (f.at ? localDay(new Date(f.at)) : ""); if (!day) continue;
+      if (fromFile(f)) { const k = fdUk(r); if (!imp.has(k)) imp.set(k, []); imp.get(k).push({ r, a: day, at: f.at || 0 }); } else out.push({ r, day, at: f.at || 0 });
+    }
+  }
+  for (const ev of imp.values()) { ev.sort((x, y) => (x.a < y.a ? -1 : x.a > y.a ? 1 : 0)); const no = impJoined(ev); for (const e of ev) if (!no.has(e)) out.push({ r: e.r, day: e.a, at: e.at }); }
+  return out.filter((e) => e.day >= c.from && (!c.to || e.day <= c.to)).sort((x, y) => (x.day < y.day ? -1 : x.day > y.day ? 1 : x.at - y.at)).slice(0, 1000);
+}
+function k1Strip() { // 스탬프판 위 한 줄
+  const b = $("k1Go"), k = kidNow(); b.hidden = !!PEEK || !k; if (b.hidden) return;
+  const c = k1Cur(), n = c ? k1Events(c).length : 0;
+  b.innerHTML = `${fruitSvg("banana", 4, 0, "k1-gi")}<span><b>1000권 읽기 도전</b><small>${!c ? "100권마다 과일 친구가 한 명씩 자라요" : n >= 1000 ? `${K1_W[c.sh]} 1000권 완주!` : `${K1_W[c.sh]} ${n.toLocaleString()} / 1000권`}</small></span><i aria-hidden="true">›</i>`;
+}
+const k1Dots = (n, col) => { // 점 100개 (채운 점 · 빈 점을 선 두 줄로)
+  const p = (a, b) => { let d = ""; for (let i = a; i < b; i++) d += `M${5 + i % 10 * 10} ${5 + Math.floor(i / 10) * 10}h0`; return d; };
+  return `<svg class="k1-d" viewBox="0 0 100 100" aria-hidden="true"><path class="e" d="${p(n, 100)}"/>${n ? `<path d="${p(0, n)}" style="stroke:${col}"/>` : ""}</svg>`; };
+const k1Friends = (n, tap) => `<div class="k1-g">${FRUITS.map((f, i) => { const g = Math.max(0, Math.min(100, n - i * 100)), t = tap && g ? "button" : "div";
+  return `<${t}${t === "button" ? ` type="button" data-h="${i}" aria-label="${i * 100 + 1}번째 책부터 보기"` : ""} class="k1-f${g >= 100 ? "" : g ? " now" : " off"}">${fruitSvg(f.k, !g || g >= 100 ? 4 : Math.min(3, Math.floor((g - 1) / 25)), 0, "k1-fr")}<b>${g ? `${g}권` : (i + 1) * 100}</b>${k1Dots(g, K1_COL[i])}</${t}>`; }).join("")}</div>`;
+const K1_EN = ["그림책", "리더스", "챕터북", "소설", "지식책"], K1_KO = ["그림책", "이야기", "소설", "과학", "역사", "사회"];
+function k1Table(ev, sh) { // 수준 × 책 종류(영어책) · 분야(한글책)
+  const l = ev.filter((e) => shelfOf(e.r) === sh); if (!l.length) return "";
+  const cols = [...(sh === "en" ? K1_EN : K1_KO), "그 밖"], rows = [...(sh === "en" ? EN_G : KO_G), ""], m = new Map(rows.map((g) => [g, {}]));
+  for (const { r } of l) { const g = recLevel(r).g, k = sh === "en" ? kindDb.get(stT(r)) : fdOf(r), o = m.get(rows.includes(g) ? g : ""), c = cols.includes(k) ? k : "그 밖"; o[c] = (o[c] || 0) + 1; }
+  const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0), cs = cols.filter((c) => rows.some((g) => m.get(g)[c])), rs = rows.filter((g) => sum(m.get(g)));
+  const nm = (g) => (!g ? "모름" : sh === "ko" ? g : g === "AR 6+" ? "AR 6 이상" : `${g}점대`);
+  return `<div class="k1-c"><h4>${sh === "en" ? "영어책" : "한글책"}, 어떤 책을 읽었나</h4><div class="k1-tw"><table><thead><tr><th>수준</th>${cs.map((c) => `<th>${fdL(c)}</th>`).join("")}<th>모두</th></tr></thead><tbody>${rs.map((g) => { const o = m.get(g), mx = Math.max(...cs.map((c) => o[c] || 0));
+    return `<tr><th>${nm(g)}</th>${cs.map((c) => `<td${g && o[c] === mx && mx > 1 ? ' class="m"' : ""}>${o[c] || ""}</td>`).join("")}<td><b>${sum(o)}</b></td></tr>`; }).join("")}<tr class="s"><th>모두</th>${cs.map((c) => `<td>${rs.reduce((a, g) => a + (m.get(g)[c] || 0), 0)}</td>`).join("")}<td>${l.length}</td></tr></tbody></table></div></div>`;
+}
+async function k1Load(ev) { // 모르는 수준 · 종류는 서버에 물어보고 다시 그려요
+  const rs = [...new Set(ev.map((e) => e.r))], key = `${activeKid}|${rs.length}`; if (!rs.length || k1Asked === key || !AUTH.user || AUTH.offline) return; k1Asked = key;
+  const en = rs.filter((r) => shelfOf(r) === "en"), ts = en.map(stT).filter((t) => t && !kindDb.has(t)), again = () => { if ($("k1Page").open && !K1.set) k1Paint(); };
+  await Promise.allSettled([loadLvEst(rs), fdLoad(rs.filter((r) => shelfOf(r) === "ko")), ts.length ? sync.statKinds(ts).then((m) => { for (const [k, v] of m) kindDb.set(k, v); }) : null]);
+  again(); arPull(en.map((r) => r.isbn), again);
+}
+const k1Day = (d) => { const [y, m, x] = d.split("-"); return `${y}년 ${+m}월 ${+x}일`; };
+function k1Paint() {
+  const k = kidNow(), c = k1Cur(), box = $("k1Box"); if (!k) return;
+  if (K1.set || !c) { // 시작하기 · 고치기
+    const S = (K1.set ||= { sh: stampSh, from: localDay() }), t = localDay(), ch = (a, on, tx) => `<button type="button" ${a} class="${on ? "on" : ""}" aria-pressed="${on}">${tx}</button>`;
+    box.innerHTML = `<h2>${c && !S.nw ? "도전 고치기" : "1000권 읽기 도전!"}</h2><p>100권을 읽을 때마다 과일 친구가 한 명씩 다 자라요.<br>열 명을 모두 키우면 1000권이에요.</p>
+      ${c ? "" : `<div class="k1-c">${k1Friends(0)}</div>`}
+      ${kids.length > 1 && !c ? `<div class="k1-q"><b>누구의 도전인가요?</b><div>${kids.map((x) => ch(`data-kd="${esc(x.id)}"`, x.id === activeKid, esc(x.nick))).join("")}</div></div>` : ""}
+      <div class="k1-q"><b>어떤 책으로 할까요?</b><div>${[["en", "영어책"], ["ko", "한글책"], ["all", "둘 다 합쳐서"]].map(([v, w]) => ch(`data-sh="${v}"`, S.sh === v, w)).join("")}</div></div>
+      <div class="k1-q"><b>언제부터 셀까요?</b><div>${ch('data-fr="t"', S.from === t, "오늘부터")}<input type="date" id="k1From" max="${t}" value="${S.from}" aria-label="시작한 날" class="${S.from === t ? "" : "on"}"></div><p>지난 날짜를 고르면 그날부터 읽은 책도 같이 세요</p></div>
+      <button type="button" class="btn dark k1-ok" data-k1="save">${c && !S.nw ? "이렇게 고칠게요" : "도전 시작하기"}</button>${c ? `<div class="k1-lk"><button type="button" data-k1="back">그만두고 돌아가기</button></div>` : ""}`;
+    return;
+  }
+  const ev = k1Events(c), n = ev.length, full = n >= 1000, w = K1_W[c.sh], last = full ? ev[999].day : localDay(), days = Math.max(1, Math.round(dayNo(last) - dayNo(c.from)) + 1), i = Math.min(9, Math.floor(n / 100));
+  const past = (k.k1000 || []).filter((x) => x.to);
+  box.innerHTML = `<h2>${esc(k.nick)}의<br>${w} 1000권 ${full ? "완주!" : "읽기"}</h2>
+    <div class="k1-c"><div class="k1-n"><b>${n.toLocaleString().replace(",", "")}</b><span>/ 1000권</span><em>${days.toLocaleString()}일${full ? " 만에" : "째"}</em></div><div class="k1-bar"><i style="width:${n / 10}%"></i></div><p>${full ? `${k1Day(c.from)} ~ ${k1Day(last)}` : `${K1_ORD[i]} 번째 친구까지 ${(i + 1) * 100 - n}권 남았어요 · 점 하나가 책 한 권`}</p></div>
+    <div class="k1-c">${k1Friends(n, true)}</div>${full ? `<button type="button" class="btn dark k1-ok" data-k1="cert">상장 보기</button>` : ""}
+    <div id="k1L"></div>${c.sh !== "ko" ? k1Table(ev, "en") : ""}${c.sh !== "en" ? k1Table(ev, "ko") : ""}
+    <div class="k1-lk">${n ? `<button type="button" data-k1="list">읽은 책 목록</button>` : ""}${full ? `<button type="button" data-k1="new">새 도전 시작하기</button>` : `<button type="button" data-k1="edit">기간 고치기</button><button type="button" data-k1="stop">그만하기</button>`}</div>
+    ${past.length ? `<div class="k1-past"><b>지난 도전</b>${past.map((x) => `<span>${K1_W[x.sh]} 1000권 · ${k1Day(x.from)} ~ ${k1Day(x.to)}</span>`).join("")}</div>` : ""}`;
+  k1List(ev); k1Load(ev);
+}
+function k1List(ev) { // 100권씩 읽은 책 목록 (과일 친구를 누르거나 「읽은 책 목록」)
+  const el = $("k1L"); if (!el) return; const h = K1.h, part = h < 0 ? [] : ev.slice(h * 100, h * 100 + 100);
+  if (!part.length) { el.innerHTML = ""; return; }
+  const top = Math.ceil(ev.length / 100);
+  el.innerHTML = `<div class="k1-c"><div class="k1-lh"><h4>${h * 100 + 1}~${h * 100 + part.length}번째 책</h4><span><button type="button" data-h="${h - 1}" aria-label="앞 100권"${h ? "" : " disabled"}>‹</button><button type="button" data-h="${h + 1}" aria-label="다음 100권"${h + 1 < top ? "" : " disabled"}>›</button><button type="button" data-h="-1" aria-label="목록 닫기">✕</button></span></div><ol start="${h * 100 + 1}">${part.map((e) => `<li><button type="button" data-id="${esc(e.r.id)}">${esc(String(e.r.title || "").replace(/^\s*\[[^\]]*\]\s*/, ""))}</button><small>${+e.day.slice(5, 7)}.${+e.day.slice(8)}</small></li>`).join("")}</ol></div>`;
+}
+function k1Open() { K1.set = null; K1.h = -1; k1Paint(); if (!$("k1Page").open) $("k1Page").showModal(); $("k1Page").scrollTop = 0; }
+$("k1Go").addEventListener("click", k1Open);
+$("k1Page").addEventListener("close", () => { K1.set = null; if ($("stampPage").open) openStamp(null, stampSh); });
+$("k1Box").addEventListener("change", (e) => { if (e.target.id !== "k1From" || !K1.set) return; const v = e.target.value; K1.set.from = v && v <= localDay() ? v : localDay(); k1Paint(); });
+$("k1Box").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b || b.disabled || PEEK) return; const d = b.dataset, k = kidNow(), c = k1Cur(); if (!k) return;
+  if (d.id) { openView(d.id); return; }
+  if (d.h != null) { const ev = k1Events(c), go = K1.h < 0; K1.h = +d.h; k1List(ev); if (go) $("k1L").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+  if (d.kd) { if (d.kd !== activeKid) { setKid(d.kd); if (k1Cur()) K1.set = null; } k1Paint(); return; }
+  if (d.sh) { K1.set.sh = d.sh; k1Paint(); return; }
+  if (d.fr) { K1.set.from = localDay(); k1Paint(); return; }
+  if (d.k1 === "save") {
+    const S = K1.set, l = Array.isArray(k.k1000) ? k.k1000 : [], nw = { sh: S.sh, from: S.from };
+    if (c && !S.nw) l[l.length - 1] = nw; else { if (c) l[l.length - 1] = { ...c, to: k1Events(c).at(-1)?.day || localDay() }; l.push(nw); }
+    k.k1000 = l; saveKids(); K1.set = null; K1.h = -1; k1Paint(); $("k1Page").scrollTop = 0; toast(c && !S.nw ? "도전을 고쳤어요" : `${k.nick}의 1000권 읽기를 시작했어요!`);
+  } else if (d.k1 === "back") { K1.set = null; k1Paint(); }
+  else if (d.k1 === "edit") { K1.set = { sh: c.sh, from: c.from }; k1Paint(); $("k1Page").scrollTop = 0; }
+  else if (d.k1 === "new") { K1.set = { sh: c.sh, from: localDay(), nw: true }; k1Paint(); $("k1Page").scrollTop = 0; }
+  else if (d.k1 === "stop") { if (!confirm("1000권 읽기 도전을 그만할까요?\n읽은 책 기록은 그대로 남아요.")) return; k.k1000 = k.k1000.slice(0, -1); if (!k.k1000.length) delete k.k1000; saveKids(); $("k1Page").close(); toast("도전을 그만했어요. 언제든 다시 시작할 수 있어요"); }
+  else if (d.k1 === "list") { const ev = k1Events(c); K1.h = Math.ceil(ev.length / 100) - 1; k1List(ev); $("k1L").scrollIntoView({ block: "start", behavior: "smooth" }); }
+  else if (d.k1 === "cert") {
+    const ev = k1Events(c), to = ev.at(-1).day;
+    $("cert").innerHTML = `<img class="cert-logo" src="/logo.svg" alt=""><p class="cert-kicker">바나나북코드</p><h2>1000권 읽기 상장</h2><p class="cert-name"><b>${esc(k.nick)}</b>${gradeOf(k) ? ` <small>${gradeOf(k)}</small>` : ""}</p>
+      <p class="cert-body">위 어린이는 ${k1Day(c.from)}부터<br>${k1Day(to)}까지 ${c.sh === "all" ? "책" : K1_W[c.sh]} <b>1000권</b>을 끝까지 읽었기에<br>이 상장을 드립니다.</p><div class="k1-cf">${FRUITS.map((f) => fruitSvg(f.k, 4, 0, "k1-fr")).join("")}</div><p class="cert-date">${k1Day(to)}</p>`;
+    $("certPage").showModal(); $("certPage").scrollTop = 0;
+  }
 });
