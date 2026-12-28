@@ -6,7 +6,7 @@ import * as sync from "./sync.js";
 import { jamItem } from "./jam.js"; // v443: 가져온 잠수네 기록 알아보기
 import { ico, toIcon, ICON_EMOJI, PICK } from "./icons.js";
 import { faceSvg, validFace, FACE_COLORS, FACE_COUNT, LEAD_MARKS, leadSvg, attSvg } from "./faces.js";
-import { makeRich, makeRichCE, richHtml, plainText, folioHtml, folioSig, linkHtml, ytCards, MARK } from "./rich.js";
+import { clipParts, clipLoad, makeRich, makeRichCE, richHtml, plainText, folioHtml, folioSig, linkHtml, ytCards, MARK } from "./rich.js";
 import { editPhoto } from "./photoedit.js?v565";
 // v564: 사진 꾸미기 — 이미 올린 사진이면 받아 와서 고쳐요
 async function peEdit(p) { try { let f = p.file; if (!f) { const b = await (await fetch(p.url)).blob(); f = new File([b], "photo.jpg", { type: b.type || "image/jpeg" }); } return await editPhoto(f); } catch { toast("이 사진은 꾸미지 못했어요"); return null; } }
@@ -4442,6 +4442,16 @@ function makeFileBox(add, input, list, note) {
     },
   };
 }
+// v686: 붙인 파일을 글에서 바로 보기 (PDF · 워드 · 엑셀 · 파워포인트). 부품은 파일이 있는 글에서만 받아요
+let docMod = null, docUrl = "";
+const docZoom = (u) => { if (docUrl) URL.revokeObjectURL(docUrl); docUrl = u; openPhoto([u], 0); };
+async function docsShow(id, files, office = false) {
+  const box = $(id), key = String(Math.random()); docMod?.clearDocs(box); box.innerHTML = ""; box.dataset.k = key;
+  if (!files?.some((f) => /\.(pdf|docx?|xlsx?|pptx?)$/i.test(f?.path || "")) || !sync.myId() || AUTH.offline) return;
+  try { docMod ||= await import("./docview.js"); } catch { return; } // 못 받으면 전처럼 내려받기만
+  if (box.dataset.k === key && box.closest("dialog").open) docMod.mountDocs(box, files, { url: sync.fileViewUrl, office, zoom: docZoom });
+}
+for (const [v, d] of [["postView", "pDocs"], ["blogView", "bvDocs"]]) $(v)?.addEventListener("close", () => { $(d).dataset.k = ""; docMod?.clearDocs($(d)); });
 // 붙인 파일 목록 (누르면 내려받기)
 function docsHtml(fs) {
   const sz = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round((n || 0) / 1024))}KB`);
@@ -4500,8 +4510,9 @@ function openEntry(cat, entry = null, total = false) {
   requestAnimationFrame(() => eRich.fit());
 }
 // 일기 사진: 최대 10장, 올리기 전에 작게 줄임(긴 쪽 1280px)
-const MAX_PHOTOS = 10; // 한 글에 사진 최대 장수
-const BLOG_MAX_PHOTOS = 30; // 블로그 글은 30장까지
+const MAX_PHOTOS = 10; // 포폴 메모 · 뉴베리 워크북 사진 장수
+const POST_MAX_PHOTOS = 50; // v686: 게시판 · 팀방 글 (서버 posts 제한도 50)
+const BLOG_MAX_PHOTOS = 50; // 블로그 글 (v686: 30 → 50, 서버 blogs 제한도 50)
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 한 장 최대 5MB (올리기 전에 긴 쪽 1280px로 줄여서 보통 0.5MB 아래)
 // 메모: 사진이 글 사이에 들어감 (도구줄의 카메라 버튼)
 const eRich = makeRich($("eRich"), { placeholder: "오늘 있었던 일을 적어 보세요", max: MAX_PHOTOS, onChange: (gone) => { if (gone?.file) URL.revokeObjectURL(gone.url); paintPhotos(); } });
@@ -4596,7 +4607,7 @@ function prewarm(files) {
 }
 document.addEventListener("change", (e) => {
   const t = e.target;
-  if (t instanceof HTMLInputElement && t.type === "file" && t.files?.length) prewarm([...t.files].filter((f) => f.type.startsWith("image/") && f.size < 40e6).slice(0, 30));
+  if (t instanceof HTMLInputElement && t.type === "file" && t.files?.length) prewarm([...t.files].filter((f) => f.type.startsWith("image/") && f.size < 40e6).slice(0, 50));
 }, true);
 let eCover = "";
 // 흘려듣기·수학: 이 아이가 최근에 본 영상 / 푼 문제집을 버튼으로 보여 주고, 누르면 이름·표지를 채움
@@ -4637,6 +4648,23 @@ $("eRows").addEventListener("click", (e) => { const b = e.target.closest("[data-
 function paintECover() { $("eBookImg").hidden = !eCover; if (eCover) $("eBookImg").src = eCover; }
 $("eFind").addEventListener("click", () => openTitle($("eBook").dataset.mode || "workbook", (b) => { if (eMulti) { if (!eRows.some((x) => x.what === b.title)) eRowToggle({ what: b.title, cover: b.cover }); return; } $("eWhat").value = b.title; eCover = b.cover || ""; paintECover(); }));
 $("eWhat").addEventListener("input", () => { if (eCover) { eCover = ""; paintECover(); } }); // 이름을 고치면 표지는 뺌
+/* v686: 워드 등에서 복사한 글을 붙일 때 그림 안내 (끝의 작은 글자는 안 될 때 까닭을 찾는 표시) */
+function clipSay(st, x) {
+  if (st === "start") { toast("그림까지 가져오는 중…", 30000); return; }
+  if (!x.bad && !x.over) { toast(`그림 ${x.put}장을 같이 넣었어요`, 2500); return; }
+  toast(x.over ? `사진 수가 넘쳐서 ${x.put}장만 넣었어요` : x.put ? `그림 ${x.put}장을 넣고 ${x.bad}장은 못 가져왔어요. 못 가져온 그림은 카메라로 넣어 주세요 (${x.code})` : `그림은 못 가져와서 글만 넣었어요. 그림은 캡처해서 카메라로 넣어 주세요 (${x.code})`, 7000);
+}
+$("eRich").addEventListener("paste", (e) => {
+  const ta = e.target; if (ta?.tagName !== "TEXTAREA" || mcFits(e.clipboardData?.getData("text/plain"))) return;
+  let c = null; try { c = clipParts(e.clipboardData); } catch { /* 글자만 */ } if (!c) return;
+  e.preventDefault(); e.stopImmediatePropagation(); const plain = e.clipboardData.getData("text/plain"), ent = editEntry; clipSay("start");
+  clipLoad(c).then(({ list, bad }) => {
+    if (!$("entryDialog").open || editEntry !== ent) return;
+    const room = MAX_PHOTOS - eRich.photos().length; let used = 0, over = 0; const ph = [], body = [];
+    for (const x of list) if (!x.photo) body.push(x.text); else if (used < room) { used++; ph.push(x.photo); body.push(MARK); } else over++;
+    eRich.pasteDoc(ta, used ? body.join("\n") : plain, ph); paintPhotos(); clipSay("done", { put: used, bad, over, code: c.code });
+  }).catch(() => clipSay("done", { put: 0, bad: c.n, over: 0, code: c.code }));
+});
 /* v685: 메모를 복사해서 다른 메모에 붙이면 사진도 같이. 글칸의 글을 전체 선택해 복사하면 메모 전체(글+사진)를 기억해 뒀다가, 붙여 넣는 글이 같을 때만 사진을 넣어요 */
 let memoClip = null; // { text, body, items, from }
 const mcN = (t) => String(t || "").replace(/\s+/g, "");
@@ -6914,6 +6942,7 @@ function paintPost() {
   { const paint = () => { $("pBody").innerHTML = richHtml(p.body, p.photos || [], "ph-row inl", "rt-p", p.topic?.books || [], foFix(p.topic?.folio, () => { if (postNow?.id === p.id && $("postView").open) paint(); }), p.topic?.pw); }; paint(); } // 사진·책 카드는 글 사이에 (예전 글 사진은 맨 아래)
   fillPhotoRows($("pBody"));
   $("pFiles").innerHTML = (p.topic?.files || []).map((f, i) => `<li><button type="button" class="file-dl" data-i="${i}">${ico("download")}<b>${esc(f.name)}</b><small>${fmtSize(f.size)}</small></button></li>`).join("");
+  { const hid = (p.topic?.corner === NB && p.topic.team === "gate") || p.topic?.news; docsShow("pDocs", hid ? [] : p.topic?.files, true); } // v686 (뉴베리 워크북은 바나나로 받는 자료라, 신문은 신문 보기가 따로 있어서 뺌)
   $("pRx").hidden = false;
   gbwShow(p); // v389: 글방쪽지 글 — 아이 글 써 보기
   paintRx($("pLike"), $("pCmtGo"), p.nLikes, p.liked, p.comments.length, mine);
@@ -7024,11 +7053,11 @@ let writing = null;
 const NB = "newbery"; // 사랑방 코너 「준나린의 뉴베리방」
 let wTeam = null, wTeamPre = null, foTeam = false; // v423: 팀방 글쓰기
 const MAX_POST_BOOKS = 20; // 글 하나에 넣는 책 카드 수
-const pRich = makeRichCE($("peRich"), { placeholder: "내용을 적어 주세요", max: MAX_PHOTOS, onEdit: peEdit, onChange: (gone) => { if (gone?.file) URL.revokeObjectURL(gone.url); paintWPhotos(); } });
+const pRich = makeRichCE($("peRich"), { placeholder: "내용을 적어 주세요", max: POST_MAX_PHOTOS, onEdit: peEdit, onClip: clipSay, onChange: (gone) => { if (gone?.file) URL.revokeObjectURL(gone.url); paintWPhotos(); } });
 function paintWPhotos() {
   const n = pRich.photos().length;
-  $("pePhotoCount").textContent = `${n}/${MAX_PHOTOS}`;
-  $("pePhotoAdd").disabled = n >= MAX_PHOTOS;
+  $("pePhotoCount").textContent = `${n}/${POST_MAX_PHOTOS}`;
+  $("pePhotoAdd").disabled = n >= POST_MAX_PHOTOS;
 }
 // 첨부 파일: 문서만, 한 개 10MB · 글 하나에 3개까지
 const MAX_FILES = 3, MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -7228,8 +7257,8 @@ $("pBody").addEventListener("click", (e) => {
 });
 $("pePhotoFile").addEventListener("change", () => {
   const files = pickImages($("pePhotoFile"));
-  const room = MAX_PHOTOS - pRich.photos().length;
-  if (files.length > room) toast(`사진은 ${MAX_PHOTOS}장까지 넣을 수 있어요`);
+  const room = POST_MAX_PHOTOS - pRich.photos().length;
+  if (files.length > room) toast(`사진은 ${POST_MAX_PHOTOS}장까지 넣을 수 있어요`);
   pRich.insert(files.slice(0, room).map((f) => ({ file: f, url: URL.createObjectURL(f) })));
   $("pePhotoFile").value = "";
   paintWPhotos();
@@ -9164,6 +9193,7 @@ function paintBlogPost() {
     el.dataset.bv = String(b.id); paint();
   }
   $("bvPhotos").innerHTML = docsHtml(b.topic?.files);
+  docsShow("bvDocs", b.topic?.files, !!b.is_public); // v686
   $("bvTags").innerHTML = (b.tags || []).map((t) => `<button type="button" data-tag="${esc(t)}">#${esc(t)}</button>`).join("");
   $("bvActions").innerHTML = [mine ? actBtn("pub", b.is_public ? "lock-open" : "lock", "볼 수 있는 사람 바꾸기", !b.is_public) : "", mine ? actBtn("edit", "pencil", "고치기") : "", mine || sync.amAdmin() ? actBtn("del", "trash", "지우기") : "", !mine && !sync.amAdmin() && sync.myId() ? actBtn("report", "flag", "신고") : ""].join("");
   // 댓글은 공개 글에만
@@ -9242,7 +9272,7 @@ const blCnt = (b) => (b.like_count ? `<span class="bl-cnt hb">${ico("heart")}${b
 var scN = new Map(), scNAt = 0;
 // 블로그 글쓰기 · 고치기
 let bEditing = null, bTags = [];
-const bRich = makeRichCE($("beRich"), { placeholder: "오늘 이야기를 적어 보세요", max: BLOG_MAX_PHOTOS, onEdit: peEdit, onChange: (gone) => { if (gone?.file) URL.revokeObjectURL(gone.url); paintBPhotos(); } });
+const bRich = makeRichCE($("beRich"), { placeholder: "오늘 이야기를 적어 보세요", max: BLOG_MAX_PHOTOS, onEdit: peEdit, onClip: clipSay, onChange: (gone) => { if (gone?.file) URL.revokeObjectURL(gone.url); paintBPhotos(); } });
 const MAX_TAGS = 10;
 // 아이 진행글 카테고리를 골랐을 때만 포트폴리오 칸(컴퓨터)·단추(휴대폰)를 보여 주고, 그 아이 기록으로 맞춤
 const beJin = () => {

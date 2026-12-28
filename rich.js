@@ -82,6 +82,57 @@ export function richHtml(body, photos = [], rowCls = "ph-row", textCls = "rt-p",
   return out.join("");
 }
 
+// ---------- v686: 워드·한글·구글 문서에서 복사한 글 붙여넣기 — 그림도 같이 ----------
+// 워드 글 속 그림은 html에는 "내 컴퓨터 파일" 주소만 있고, 진짜 그림은 rtf 안에 16진수로 들어 있어요
+export function rtfPics(rtf) {
+  const s = String(rtf || ""), out = [], end = (i) => { let d = 0; for (let k = i; k < s.length; k++) { const c = s[k]; if (c === "\\") k++; else if (c === "{") d++; else if (c === "}" && !--d) return k; } return s.length; };
+  const skip = []; for (const w of ["{\\*\\listpicture", "{\\nonshppict"]) for (let i = s.indexOf(w); i >= 0; i = s.indexOf(w, i + 1)) skip.push([i, end(i)]);
+  for (let i = s.indexOf("{\\pict"); i >= 0; ) {
+    const z = end(i), at = i; i = s.indexOf("{\\pict", z);
+    if (skip.some(([a, b]) => at > a && at < b)) continue;
+    let g = s.slice(at + 1, z), p; do { p = g; g = g.replace(/\{[^{}]*\}/g, " "); } while (g !== p); // 안쪽 묶음은 버림
+    const type = /\\pngblip/.test(g) ? "image/png" : /\\jpegblip/.test(g) ? "image/jpeg" : "", hex = g.replace(/\\[a-z]+-?\d* ?/gi, " ").replace(/[^0-9a-f]/gi, "");
+    if (!type || hex.length < 200) { out.push(null); continue; }
+    const b = new Uint8Array(hex.length >> 1); for (let k = 0; k < b.length; k++) b[k] = parseInt(hex.substr(k * 2, 2), 16);
+    out.push(new File([b], `word${out.length + 1}.${type.slice(6)}`, { type }));
+  }
+  return out;
+}
+const CLIP_BLOCK = new Set(["P", "DIV", "LI", "TR", "TABLE", "UL", "OL", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE", "SECTION", "ARTICLE", "FIGURE", "FIGCAPTION", "PRE", "HR"]);
+// 붙여 넣는 것 안에 그림이 있으면 { parts:[글자 | 그림(Promise<File|null>)], n, code }, 없으면 null (그때는 전처럼 글자만)
+export function clipParts(dt) {
+  if (!dt) return null;
+  const html = dt.getData("text/html") || "", plain = dt.getData("text/plain") || "", files = [...(dt.files || [])].filter((f) => f.type.startsWith("image/"));
+  const doc = /<img\b/i.test(html) ? new DOMParser().parseFromString(html, "text/html") : null;
+  const small = (m) => ["width", "height"].some((k) => { const v = parseFloat(m.getAttribute(k)); return v > 0 && v <= 24; });
+  const imgs = doc ? [...doc.body.querySelectorAll("img")].filter((m) => !small(m)) : [];
+  if (!imgs.length) return files.length && !plain.trim() ? { parts: files.map((f) => Promise.resolve(f)), n: files.length, code: `f${files.length}` } : null; // 그림만 복사한 것
+  const local = imgs.filter((m) => !/^(data:image|blob:|https?:)/i.test(m.getAttribute("src") || "")), pics = local.length ? rtfPics(dt.getData("text/rtf")) : [];
+  const from = pics.some(Boolean) ? pics : files.length === local.length || (local.length === 1 && files.length) ? files : [];
+  const get = (m) => {
+    const src = m.getAttribute("src") || "", k = local.indexOf(m);
+    if (k >= 0) return Promise.resolve(from[k] || null);
+    return fetch(src).then((r) => (r.ok ? r.blob() : null)).then((b) => (b && b.type.startsWith("image/") && b.size > 100 ? new File([b], "paste." + b.type.slice(6).replace(/\W.*/, ""), { type: b.type }) : null)).catch(() => null);
+  };
+  const parts = []; let cur = "", open = false;
+  const nl = (force) => { if (open || force) { parts.push(cur.replace(/\u00a0/g, " ").replace(/ +/g, " ").trim()); cur = ""; open = false; } };
+  const walk = (node) => { for (const ch of node.childNodes) {
+    if (ch.nodeType === 3) { const t = ch.textContent.replace(/[\t\r\n ]+/g, " "); if (t !== " " || open) { cur += t; if (t.trim() || /\u00a0/.test(t)) open = true; } continue; }
+    if (ch.nodeType !== 1 || /^(STYLE|SCRIPT|TITLE|META|LINK|XML)$/.test(ch.tagName)) continue;
+    if (ch.tagName === "IMG") { if (imgs.includes(ch)) { nl(); parts.push(get(ch)); } continue; }
+    if (ch.tagName === "BR") { nl(true); continue; }
+    const bl = CLIP_BLOCK.has(ch.tagName); if (bl) nl(); walk(ch); if (bl) nl(); else if (/^T[DH]$/.test(ch.tagName)) cur += " ";
+  } };
+  walk(doc.body); nl();
+  while (parts[0] === "") parts.shift(); while (parts.at(-1) === "") parts.pop();
+  return { parts, n: imgs.length, code: `h${imgs.length} l${local.length} r${pics.filter(Boolean).length}/${pics.length} f${files.length}` };
+}
+// 그림을 다 받아서 글 순서대로: [{text}|{photo}] 와 못 가져온 수
+export async function clipLoad(c) {
+  let bad = 0; const got = await Promise.all(c.parts.map((x) => (typeof x === "string" ? { text: x } : x.then((f) => (f ? { photo: { file: f, url: URL.createObjectURL(f) } } : (bad++, null))))));
+  return { list: got.filter(Boolean), bad };
+}
+
 // 편집기: root 안에 글칸(textarea)과 사진을 번갈아 둠
 export function makeRich(root, { placeholder = "", max = 10, onChange = () => {} } = {}) {
   let last = null, lastPos = 0;
@@ -213,7 +264,7 @@ export function makeRich(root, { placeholder = "", max = 10, onChange = () => {}
 
 // ---------- 블로그용: 글씨 크기·색까지 되는 편집기 (contenteditable) ----------
 // 같은 저장 모양(사진 자리 표시 + 꾸밈 표시)을 쓰고, 화면에는 정해진 class 의 span 만 둠
-export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => {}, onEdit = null } = {}) { // v564: onEdit(p) → 고친 File (사진 꾸미기)
+export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => {}, onEdit = null, onClip = null } = {}) { // v564: onEdit(p) → 고친 File (사진 꾸미기)
   root.contentEditable = "true";
   root.classList.add("ce");
   root.dataset.ph = placeholder;
@@ -289,8 +340,20 @@ export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => 
     prev = now; paintEmpty(); onChange();
   }
   root.addEventListener("input", () => { if (figs().length !== prev.length || [...root.childNodes].some((n) => n.nodeType === 3)) tidy(); changed(); });
-  // 붙여넣기는 글자만
-  root.addEventListener("paste", (e) => { e.preventDefault(); const t = (e.clipboardData || window.clipboardData).getData("text/plain"); document.execCommand("insertText", false, t); });
+  // 붙여넣기: 그림이 있으면 그림도(v686), 없으면 글자만
+  root.addEventListener("paste", (e) => { e.preventDefault();
+    let clip = null; try { clip = onClip && clipParts(e.clipboardData); } catch { /* 못 읽으면 글자만 */ }
+    if (clip) {
+      const plain = e.clipboardData.getData("text/plain"); onClip("start");
+      clipLoad(clip).then(({ list, bad }) => {
+        if (!root.isConnected || !root.getClientRects().length) return; // 그사이 창을 닫음
+        if (!list.some((x) => x.photo)) { restore(); document.execCommand("insertText", false, plain); onClip("done", { put: 0, bad, over: 0, code: clip.code }); return; }
+        const r = restore(); if (!r.collapsed) document.execCommand("delete");
+        const over = insertParts(list); onClip("done", { put: list.filter((x) => x.photo).length - over, bad, over, code: clip.code });
+      }).catch(() => onClip("done", { put: 0, bad: clip.n, over: 0, code: clip.code }));
+      return;
+    }
+    const t = (e.clipboardData || window.clipboardData).getData("text/plain"); document.execCommand("insertText", false, t); });
   document.addEventListener("selectionchange", () => {
     const s = getSelection(); if (!s.rangeCount) return;
     const r = s.getRangeAt(0);

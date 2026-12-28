@@ -7220,3 +7220,18 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .mc-p[hidden] { display: none; }
 .rt-ic.mc-c .ico { background: #F6E7B0; }
 .rt-ic.mc-c.done .ico { background: #EDBB45; }
+
+/* v686: 붙인 파일 글에서 바로 보기 */
+.dv-box:empty { display: none; }
+.dv-box { margin-top: 18px; display: grid; gap: 16px; }
+.dv { min-width: 0; }
+.dv-n { margin: 0 0 8px; font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.dv-ps { display: grid; gap: 10px; }
+.dv-p { width: 100%; background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); font-size: 13px; color: var(--muted); cursor: zoom-in; }
+.dv-p canvas { display: block; width: 100%; height: auto; }
+.dv-m { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+.dv-m:empty { display: none; }
+.dv-more { width: 100%; padding: 11px 14px; border: 1px solid var(--line); border-radius: 11px; background: #FFF2B8; font: inherit; font-size: 14.5px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.dv-b { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 11px; background: var(--card); font: inherit; font-size: 14px; color: var(--ink); text-align: left; cursor: pointer; }
+.dv-b b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .dv-b span { margin-left: auto; flex: none; padding: 4px 10px; border-radius: 8px; background: #FFF2B8; font-size: 13px; font-weight: 600; }
+.dv-f { display: block; width: 100%; height: min(75vh, 760px); margin-top: 8px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }

@@ -1000,7 +1000,7 @@ export async function uploadFile(file, folder = "board") {
   if (!type) throw new Error("type");
   const c = await client();
   const path = `${user.id}/${["board", "blog", "jr", "private", "wb"].includes(folder) ? folder : "board"}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await c.storage.from(FILES).upload(path, file, { contentType: type, upsert: false });
+  const { error } = await c.storage.from(FILES).upload(path, file.type === type ? file : file.slice(0, file.size, type), { contentType: type, upsert: false }); // v686: 종류를 안 알려 주는 파일(한글 등)도
   if (error) throw error;
   return path;
 }
