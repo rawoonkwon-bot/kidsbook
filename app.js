@@ -4247,7 +4247,7 @@ const dxRead = (t, cls = "") => (String(t || "").trim() ? `<div class="dx-s${cls
 const dxTa = (attr, v, max, lab, ph = "") => `<div class="dx${v ? "" : " e"}" data-v="${esc(v)}"><textarea rows="1" ${attr} maxlength="${max}" aria-label="${lab}"${ph ? ` placeholder="${ph}"` : ""} spellcheck="false" autocomplete="off">\n${esc(v)}</textarea></div>`;
 const lsLv = (c, j) => (c.key === "listen" && !j.total && j.what ? vLvTag(j.what) : ""); /* 흘려듣기 제목 앞 듣기 단계 V1~V6 */
 const lsN = (c, j) => { /* 흘려듣기: 이 영상을 몇 번째 들었는지 작은 숫자 (책 줄과 같게) */
-  if (c.key !== "listen" || j.total || !j.what) return ""; const n = tickGet("lsnth", lsNth).get(j.id); return n ? `<i class="sib-n di-n li" title="${n}번째 들었어요">${n}</i>` : ""; };
+  if (c.key !== "listen" || j.total || !j.what) return ""; const n = tickGet("lsnth", () => lsNth()).get(j.id); return n ? `<i class="sib-n di-n li" title="${n}번째 들었어요">${n}</i>` : ""; };
 function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기" 창 (기록이 없어도 시간 줄을 보여 줌)
   let html = "";
   const own = !PEEK && !sheet; // v692: 달력 아래 내 기록에서만 바로 쓰기 (다른 곳은 보기만)
@@ -8513,9 +8513,9 @@ function lsGroup(jn, own) { /* 같은 영상은 한 칸, 최근 본 순서. own:
   }
   return [...m.values()].sort((x, y) => y.d.localeCompare(x.d));
 }
-function lsNth() { /* 흘려듣기 기록 id → 그 영상을 몇 번째 들었는지 */
+function lsNth(list = journal) { /* 흘려듣기 기록 id → 그 영상을 몇 번째 들었는지 */
   const c = new Map(), out = new Map();
-  for (const j of journal.filter((x) => x.cat === "listen" && !x.total && String(x.what || "").trim()).sort((a, b) => String(a.day).localeCompare(String(b.day)))) {
+  for (const j of list.filter((x) => x.cat === "listen" && !x.total && String(x.what || "").trim()).sort((a, b) => String(a.day).localeCompare(String(b.day)))) {
     const { k } = lsKey(j.what); if (!k) continue; c.set(k, (c.get(k) || 0) + 1); out.set(j.id, c.get(k));
   }
   return out;
@@ -9727,6 +9727,25 @@ function foLevel(r) { // → [단계 글씨, 어림인지]
 
 // v688: 책마다 적은 그날 메모 (그 기간 것만)
 const foMemo = (ss) => { const w = ss.map((x) => String(x.memo || "").trim()).filter(Boolean).join("\n").slice(0, 600); return w ? { w } : {}; };
+// v693: 내 포폴과 똑같이 — 쪽수 · 시간(p), 몇 번째 읽었는지(q, 0이면 읽는 중), 책장 색(y)
+const foRead = (r, ss, ix, js) => {
+  const m = js.reduce((a, j) => a + (j.book === r.id && !j.total && j.minutes ? j.minutes : 0), 0), p = [sessionsText(ss), m ? fmtMin(m) : ""].filter(Boolean).join(" · ").replace(/^쪽수 없음( · )?/, "");
+  return { ...(p ? { p } : {}), q: dayEnd(r, ss, ix) ? Math.max(1, ...ss.map((x) => ix.get(`${r.id}|${x.round || 1}`) || x.round || 1)) : 0, y: rdKind(r) };
+};
+const foV = (t) => { try { return vLvOf(t) || 0; } catch { return 0; } };
+// 사진을 글에 넣을 수 있게 가져오기 (한 글에 들어가는 만큼만) → { parts, left: 자리가 없어 못 넣은 수 }
+async function foPics(paths, room) {
+  const use = paths.slice(0, Math.max(0, room)), parts = []; let urls = []; if (use.length) { try { urls = await sync.photoUrls(use); } catch { /* 사진 없이 */ } }
+  for (let k = 0; k < use.length; k++) { if (!urls[k]) continue; try { const b = await (await fetch(urls[k])).blob(); parts.push({ photo: { file: b, url: URL.createObjectURL(b) } }); } catch { /* 이 사진만 뺌 */ } }
+  return { parts, left: paths.length - use.length };
+}
+// 묶음 줄마다 사진 자리 f: [이 상자의 몇 번째 사진부터, 몇 장] · 상자 pn: 모두 몇 장 — 글을 볼 때 rich.js가 제자리에 끼워요
+async function foPut(box, list, pics, room) { let left = 0; for (const { it, paths } of list) { const x = await foPics(paths, room - pics.length); left += x.left; delete it.f; if (x.parts.length) it.f = [pics.length, x.parts.length]; pics.push(...x.parts); } if (pics.length) box.pn = pics.length; else delete box.pn; return left; }
+const foMemoBox = (j, name) => { // 메모 글 + 사진이 있던 자리(MARK)
+  const L = String(j.text || "").split("\n"), m = L.filter((l) => l.trim() !== MARK).join("\n").trim(), n = j.photos?.length || 0; if (!m && !n) return null;
+  let k = 0; const mx = L.filter((l) => l.trim() !== MARK || k++ < n); for (; k < n; k++) mx.push(MARK);
+  return { n: `${shortDay(j.day)} ${name}`, m: m.slice(0, 4000), ...(n ? { mx: mx.join("\n").slice(0, 4000) } : {}) };
+};
 // v691: 한줄평은 그 기간에 다 읽은 책에만 (며칠 읽은 책에 날마다 되풀이되지 않게)
 const foNote = (r, inR) => { const v = plainText(r.note || "").trim().slice(0, 600); return v && (r.finishes || []).some((f) => inR(f.day)) ? { v } : {}; };
 // 그 아이의 그 기간 기록을 카테고리마다 한 묶음으로 (비공개 메모는 뺌)
@@ -9734,7 +9753,7 @@ function foGather(kid, d0, d1) {
   const mine = (x) => x.kid === kid || (!x.kid && kid === kids[0]?.id);
   const inR = (day) => !!day && day >= d0 && day <= d1;
   const recs = allRecords.filter(mine), jr = allJournal.filter((j) => mine(j) && inR(j.day));
-  const out = [];
+  const out = [], ix = tickGet("nthk|" + kid, () => nthIndex(recs)), ln = tickGet("lsnk|" + kid, () => lsNth(allJournal.filter(mine)));
   for (const c of catsFor(kid).map((x) => decorate(x))) {
     if (c.key === "secret") continue;
     const js = jr.filter((j) => j.cat === c.key);
@@ -9743,6 +9762,7 @@ function foGather(kid, d0, d1) {
       if (memo.length) out.push({ key: c.key, name: c.name, n: memo.length, memo });
       continue;
     }
+    const ph = []; // v693: 책 메모 · 기록에 붙인 사진 [{ it: 묶음 줄, paths }] — 그 줄 자리에 보여요
     const by = new Map(), kt = new Map(); // v692: 기록 id → 묶음 줄 (박스에 쓴 글을 그 줄 다음에)
     const items = [], days = new Map(), seen = new Set(); // 같은 책(ISBN 또는 제목이 같음)은 한 번만
     const norm = (s) => String(s || "").replace(/\s+/g, "").toLowerCase();
@@ -9755,19 +9775,27 @@ function foGather(kid, d0, d1) {
       if (r.isbn) seen.add(r.isbn); seen.add(key);
       const [lv, le] = foLevel(r); // v475: 어림 단계는 점선
       let bk = false; try { bk = kbB(r.isbn, r.title); } catch { /* 목록 아직 */ } // v475: 교과서·교과연계 도서는 B 표시
-      items.push({ day: ss.reduce((a, s) => (s.day < a ? s.day : a), ss[0].day), it: { t: String(r.title || "").slice(0, 200), ...(r.cover ? { c: r.cover } : {}), ...(lv ? { l: lv } : {}), ...(le ? { e: 1 } : {}), ...(bk ? { b: 1 } : {}), ...(r.isbn ? { n: r.isbn } : {}), ...(r.authors ? { a: String(r.authors).slice(0, 80) } : {}), ...(Number(r.score) > 0 ? { r: Number(r.score) } : {}), ...foMemo(ss), ...foNote(r, inR) } }); by.set("r:" + r.id, items.at(-1).it); kt.set(key, items.at(-1).it);
+      items.push({ day: ss.reduce((a, s) => (s.day < a ? s.day : a), ss[0].day), it: { t: String(r.title || "").slice(0, 200), ...(r.cover ? { c: r.cover } : {}), ...(lv ? { l: lv } : {}), ...(le ? { e: 1 } : {}), ...(bk ? { b: 1 } : {}), ...(r.isbn ? { n: r.isbn } : {}), ...(r.authors ? { a: String(r.authors).slice(0, 80) } : {}), ...(Number(r.score) > 0 ? { r: Number(r.score) } : {}), ...foMemo(ss), ...foNote(r, inR), ...foRead(r, ss, ix, js) } }); { const pp = ss.flatMap((x) => x.photos || []); if (pp.length) ph.push({ it: items.at(-1).it, paths: pp }); } by.set("r:" + r.id, items.at(-1).it); kt.set(key, items.at(-1).it);
     }
     const byWhat = new Map();
     for (const j of js) {
       if (j.total) day(j.day).tot = (day(j.day).tot || 0) + (j.minutes || 0); else day(j.day).etc += j.minutes || 0;
-      if (!j.what) continue;
+      if (j.gbPost && j.gbPub !== true) continue; // 나만 보기로 쓴 글방쪽지 글은 안 붙여요
+      const sg = sgOf(j, js), many = sg.length > 1, end = !many || sg.at(-1) === j, tx = j.total || (c.book && j.book) || !end ? "" : many ? sgTx(sg) : String(j.text || "").trim();
+      const pp = end && !j.total ? (many ? sg[0] : j).photos || [] : [];
+      if (!j.what) { // 이름 없이 메모만 쓴 기록도 그대로
+        if (tx || pp.length) byWhat.set("\0" + j.id, { raw: { t: j.minutes ? fmtMin(j.minutes) : c.name, ...(tx ? { w: tx.slice(0, 1000) } : {}) }, day: j.day, id: "j:" + j.id, pp });
+        continue;
+      }
       const w = jW(j), g = byWhat.get(w) || { day: j.day, m: 0, c: "" };
       g.m += j.minutes || 0; if (j.day < g.day) g.day = j.day; if (j.cover && !g.c) g.c = j.cover;
+      if (many) g.m -= j.minutes || 0; if (tx) (g.tx ||= []).push(tx); if (ln.has(j.id)) g.q = Math.max(g.q || 0, ln.get(j.id)); (g.pp ||= []).push(...pp); g.v ||= c.key === "listen" ? foV(j.what) : 0; /* 여러 권을 한 번에 적은 시간은 「합해 몇 분」으로 */
       byWhat.set(w, g); (g.ids ||= []).push("j:" + j.id);
     }
     for (const [what, g] of byWhat) {
+      if (g.raw) { items.push({ day: g.day, it: g.raw }); by.set(g.id, g.raw); if (g.pp.length) ph.push({ it: g.raw, paths: g.pp }); continue; }
       if (seen.has(norm(what))) { for (const k of g.ids) by.set(k, kt.get(norm(what))); continue; } seen.add(norm(what));
-      items.push({ day: g.day, it: { t: String(what).slice(0, 200), ...(g.c ? { c: g.c } : {}), ...(c.kind === "time" && g.m ? { m: fmtMin(g.m) } : {}) } }); for (const k of g.ids) by.set(k, items.at(-1).it); kt.set(norm(what), items.at(-1).it);
+      items.push({ day: g.day, it: { t: String(what).slice(0, 200), ...(g.c ? { c: g.c } : {}), ...(g.m ? { m: fmtMin(g.m) } : {}), ...(g.v ? { u: g.v } : {}), ...(g.q ? { q: g.q, y: "li" } : {}), ...(g.tx ? { w: g.tx.join("\n").slice(0, 1000) } : {}) } }); if (g.pp?.length) ph.push({ it: items.at(-1).it, paths: g.pp }); for (const k of g.ids) by.set(k, items.at(-1).it); kt.set(norm(what), items.at(-1).it);
     }
     let hd = "", tl = ""; const put = (a, b) => (a ? `${a}\n${b}` : b).slice(0, DX_MAX);
     for (const j of jr.filter((x) => x.cat === DX(c.key)).sort((a, b) => a.day.localeCompare(b.day))) for (const [k, v0] of Object.entries(j.at || {})) {
@@ -9777,7 +9805,7 @@ function foGather(kid, d0, d1) {
     if (!items.length && !mins && !hd && !tl) continue;
     items.sort((a, b) => a.day.localeCompare(b.day));
     const unit = c.book || c.hybrid ? "권" : c.key === "listen" ? "편" : "가지";
-    out.push({ key: c.key, name: c.name, n: items.length, folio: { n: c.name, s: [items.length ? `${items.length}${unit}` : "", mins ? fmtMin(mins) : ""].filter(Boolean).join(" · "), i: items.slice(0, FOLIO_MAX_ITEMS).map((x) => x.it), ...(hd ? { h: hd } : {}), ...(tl ? { z: tl } : {}) }, rows: items, mins });
+    out.push({ key: c.key, name: c.name, n: items.length, folio: { n: c.name, s: [items.length ? `${items.length}${unit}` : "", mins ? fmtMin(mins) : ""].filter(Boolean).join(" · "), i: items.slice(0, FOLIO_MAX_ITEMS).map((x) => x.it), ...(hd ? { h: hd } : {}), ...(tl ? { z: tl } : {}) }, ph, rows: items, mins });
   }
   return out;
 }
@@ -9845,25 +9873,21 @@ $("foAdd").addEventListener("click", async () => {
   const dayList = []; if ((foTeam || nDays <= 7) && d0 && d1 && d0 < d1) for (let x = new Date(d0 + "T00:00:00"); localDay(x) <= d1; x.setDate(x.getDate() + 1)) dayList.push(localDay(x));
   const segs = ids.flatMap((id) => (dayList.length ? dayList.map((dd) => ({ label: shortDay(dd), groups: foGather(id, dd, dd).filter((g) => fo.on.has(g.key)) })).filter((x) => x.groups.length) : [{ label: d0 && d0 === d1 ? shortDay(d0) : d0 && d1 ? `${shortDay(d0)} ~ ${shortDay(d1)}` : label, groups: ids.length > 1 ? foGather(id, d0, d1).filter((g) => fo.on.has(g.key)) : picks }]).filter((x) => x.groups.length).map((x) => ({ ...x, kid: kids.find((k) => k.id === id) }))); // v524: 「어제·이번 달」 대신 날짜로 (일주일 넘으면 기간 상자 하나)
   const parts = [];
-  let room = FOLIO_MAX - R.folios().length, cut = 0;
+  let room = FOLIO_MAX - R.folios().length, cut = 0, left = 0, pr = (foTeam ? POST_MAX_PHOTOS : BLOG_MAX_PHOTOS) - R.photos().length;
   try {
     for (const sg of segs) { // v524: 하루치(또는 고른 기간) 포트폴리오 = 상자 하나 · ✕ 하나로 통째로 빼기 · 메모도 상자 안에, 메모 사진은 상자 바로 아래
       const day = { n: `${sg.kid && kids.length > 1 ? `${sg.kid.nick} · ` : ""}${sg.label} 포트폴리오`, g: [] }, pics = [];
       for (const g of sg.groups) {
-        if (g.folio) { day.g.push(g.folio); continue; }
-        for (const j of g.memo) {
-          const mt = String(j.text || "").split("\n").filter((l) => l.trim() !== MARK).join("\n").trim();
-          if (mt) day.g.push({ n: `${shortDay(j.day)} ${g.name}`, m: mt.slice(0, 4000) });
-          const paths = j.photos || []; let urls = []; if (paths.length) { try { urls = await sync.photoUrls(paths); } catch { /* 사진 없이 */ } }
-          for (let k = 0; k < paths.length; k++) { if (!urls[k]) continue; try { const b = await (await fetch(urls[k])).blob(); pics.push({ photo: { file: b, url: URL.createObjectURL(b) } }); } catch { /* 이 사진만 뺌 */ } }
-        }
+        if (g.folio) { day.g.push(g.folio); if (room > 0) left += await foPut(day, g.ph, pics, pr); continue; }
+        for (const j of g.memo) { const it = foMemoBox(j, g.name); if (!it) continue; day.g.push(it); if (room > 0 && j.photos?.length) left += await foPut(day, [{ it, paths: j.photos }], pics, pr); }
       }
+      pr -= pics.length;
       if (!day.g.length && !pics.length) continue;
       if (day.g.length) { const sig = folioSig(day); if (had.has(sig)) { dup++; continue; } had.add(sig); if (room > 0) { parts.push({ folio: day }); room--; } else { cut++; continue; } }
       parts.push(...pics);
     }
     if (dup && !parts.length) { toast("이미 붙인 포트폴리오예요"); $("foAdd").disabled = false; return; }
-    const skipped = R.insertParts(parts);
+    const skipped = R.insertParts(parts) + left;
     $("folioDialog").close(); if (foTeam) paintWPhotos(); else paintBPhotos();
     toast(skipped || cut ? `글에 넣었어요. ${[skipped ? `사진 ${skipped}장` : "", cut ? `묶음 ${cut}개` : ""].filter(Boolean).join(", ")}은 자리가 없어 빠졌어요` : dup ? `글에 넣었어요 · 이미 붙인 묶음 ${dup}개는 뺐어요` : "글에 넣었어요", skipped || cut || dup ? 4000 : undefined);
   } catch { toast("불러오지 못했어요. 다시 눌러 주세요", 3000); }
@@ -9882,13 +9906,10 @@ $("bvBody").addEventListener("click", (e) => { foTap(e, blogNow); });
 
 // 컴퓨터 화면: 글쓰기 옆에 포트폴리오를 펼쳐 놓고, 보면서 넣고 싶은 것만 골라 넣기
 let fs = { kid: null, range: "month", groups: [], open: new Set() };
-async function foMemoParts(name, j) { // v524: 메모는 메모 상자로 (내 글과 구분) · 사진은 상자 바로 아래
-  const mt = String(j.text || "").split("\n").filter((l) => l.trim() !== MARK).join("\n").trim();
-  const parts = mt ? [{ folio: { n: `${shortDay(j.day)} ${name}`, m: mt.slice(0, 4000) } }] : [];
-  const paths = j.photos || []; let urls = [];
-  if (paths.length) { try { urls = await sync.photoUrls(paths); } catch { /* 사진 없이 */ } }
-  for (let k = 0; k < paths.length; k++) { if (!urls[k]) continue; try { const b = await (await fetch(urls[k])).blob(); parts.push({ photo: { file: b, url: URL.createObjectURL(b) } }); } catch { /* 이 사진만 뺌 */ } }
-  return parts;
+async function foMemoParts(name, j) { // v524: 메모는 메모 상자로 (내 글과 구분) · v693: 사진은 상자 안 제자리에
+  const it = foMemoBox(j, name), pics = []; if (!it) return [];
+  await foPut(it, j.photos?.length ? [{ it, paths: j.photos }] : [], pics, BLOG_MAX_PHOTOS - bRich.photos().length);
+  return [{ folio: it }, ...pics];
 }
 function foSide() {
   const box = $("beFolio"), y = box.scrollTop;
@@ -9918,18 +9939,18 @@ $("beFolio").addEventListener("click", async (e) => {
   const v = e.target.closest("[data-fv]"); if (v) { if (fs.open.has(v.dataset.fv)) fs.open.delete(v.dataset.fv); else fs.open.add(v.dataset.fv); foSide(); return; }
   const t = e.target.closest(".fs-t"); if (t) { t.classList.toggle("open"); return; }
   const b = e.target.closest(".fs-add"); if (!b || b.disabled) return;
-  b.disabled = true;
+  b.disabled = true; let fsLeft = 0;
   try {
     let parts = [];
     if (b.dataset.fg) {
       const g = fs.groups.find((x) => x.key === b.dataset.fg); if (!g) return;
       if (bRich.folios().some((f) => folioSig(f) === folioSig(g.folio))) { toast("이미 붙인 포트폴리오예요"); return; } // v472
       if (bRich.folios().length >= FOLIO_MAX) { toast(`묶음은 한 글에 ${FOLIO_MAX}개까지 넣을 수 있어요`); return; }
-      parts = [{ folio: g.folio }];
+      { const pics = []; fsLeft = await foPut(g.folio, g.ph, pics, BLOG_MAX_PHOTOS - bRich.photos().length); parts = [{ folio: g.folio }, ...pics]; }
     } else for (const g of fs.groups) { const j = g.memo?.find((x) => x.id === b.dataset.fm); if (j) { parts = await foMemoParts(g.name, j); break; } }
     { const mf = parts.find((x) => x.folio?.m); if (mf) { if (bRich.folios().some((f) => folioSig(f) === folioSig(mf.folio))) { toast("이미 붙인 메모예요"); return; } if (bRich.folios().length >= FOLIO_MAX) { toast(`묶음은 한 글에 ${FOLIO_MAX}개까지 넣을 수 있어요`); return; } } }
     if (!parts.length) return;
-    const skipped = bRich.insertParts(parts); paintBPhotos();
+    const skipped = bRich.insertParts(parts) + fsLeft; paintBPhotos();
     toast(skipped ? `글에 넣었어요. 사진 ${skipped}장은 자리가 없어 빠졌어요` : "글에 넣었어요", skipped ? 3500 : undefined);
   } catch { toast("넣지 못했어요. 다시 눌러 주세요", 3000); } finally { b.disabled = false; }
 });

@@ -7282,3 +7282,8 @@ button.k1-f { cursor: pointer; } .k1-fr { width: 50px; height: 50px; } .k1-f b {
 .dx-s { padding: 3px 6px; font-size: 14.5px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink, #1E2420); } .day-item .dx-s { padding: 1px 0; font-size: 13.5px; line-height: 1.55; }
 .fo-k { margin: 2px 0; font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink, #1E2420); } ul.fo-ls li.fo-kl { display: block; }
 @media (max-width: 899px) { body:has(#diList .dx textarea:focus) :is(.tabbar, #fab) { visibility: hidden; } } /* 휴대폰에서 쓰는 동안 아래 메뉴가 글을 가리지 않게 */
+
+/* v693: 붙인 포폴을 내 포폴과 똑같이 */
+.fo-li .sib-n.di-n { min-width: 11px; height: 11px; margin: 0 0 0 5px; padding: 0 2px; font-size: 7.5px; line-height: 11px; vertical-align: 1px; } @supports (text-box: trim-both cap alphabetic) { .fo-li .sib-n.di-n { height: auto; padding: 2.8px 2px; line-height: 1; } }
+.fo-li .dm { margin-left: 5px; vertical-align: 0; } ul.fo-ls li small.fo-p { display: block; margin: 1px 0 0; font-size: 12px; }
+.fo .ph-row { margin: 5px 0 3px; } .fo-m + .ph-row, .ph-row + .fo-m { margin-top: 6px; }

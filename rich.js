@@ -9,13 +9,23 @@ export const FMARK = "\uE004";
 // 묶음 한 개: 제목 줄(이름 + 합계) · 작은 표지 줄 · 목록(v472: 처음부터 펼침, 접을 수 있음)
 // 같은 묶음인지 보는 열쇠 (두 번 붙이지 않게): 이름 + 합계 + 목록 제목
 export const folioSig = (f) => Array.isArray(f?.g) ? ["day", f?.n || "", ...f.g.map((x) => folioSig(x))].join("¦") : [f?.n || "", f?.s || "", f?.m || "", ...(Array.isArray(f?.i) ? f.i.map((x) => x.t) : [])].join("|");
-export const folioHtml = (f, g = 0) => {
-  if (Array.isArray(f?.g)) return `<section class="fo-day" data-fg="${g}"><p class="fo-dh">📚 ${esc(f?.n || "포트폴리오")}</p>${f.g.map((x, k) => folioHtml(x, `${g}.${k}`)).join("")}</section>`; // v524: 하루치 포트폴리오를 한 상자로
-  if (typeof f?.m === "string") return `<section class="fo fo-memo" data-fg="${g}"><p class="fo-h"><b>📝 ${esc(f?.n || "메모")}</b></p><p class="fo-m">${linkHtml(esc(f.m))}</p></section>`; // v524: 포트폴리오에서 가져온 메모는 상자로 (내 글과 구분)
+// v693: 제목 뒤 — 몇 번째 읽음 · 들음 (0이면 읽는 중 반달). 예전에 붙인 묶음(q 없음)은 그대로
+const FO_Y = new Set(["ko", "en", "fo", "li"]);
+const foNth = (x) => { if (x.q == null) return ""; const n = Number(x.q) || 0, y = FO_Y.has(x.y) ? x.y : "ko", w = y === "fo" || y === "li" ? ["듣는 중", "들었어요"] : ["읽는 중", "읽었어요"];
+  return n ? `<i class="sib-n di-n ${y}" title="${n}번째 ${w[1]}">${n}</i>` : `<i class="dm dm-${y}" role="img" title="${w[0]}" aria-label="${w[0]}"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z"/></svg></i>`; };
+const foRow = (x, ps) => (ps && Array.isArray(x?.f) ? `<div class="ph-row" data-paths="${esc(ps.slice(x.f[0], x.f[0] + x.f[1]).join("|"))}"></div>` : "");
+const foMemoIn = (f, ps) => { // 메모 상자: 사진이 있던 자리에 그대로
+  const p = (t) => (t.trim() ? `<p class="fo-m">${linkHtml(esc(t.trim()))}</p>` : ""); if (!ps || !Array.isArray(f.f) || typeof f.mx !== "string") return p(f.m) + foRow(f, ps);
+  let k = f.f[0], h = "", tx = [], im = []; const end = f.f[0] + f.f[1], row = () => { if (im.length) h += `<div class="ph-row" data-paths="${esc(im.join("|"))}"></div>`; im = []; };
+  for (const l of f.mx.split("\n")) { if (l.trim() === MARK) { h += p(tx.join("\n")); tx = []; if (k < end) im.push(ps[k++]); } else { if (l.trim()) row(); tx.push(l); } }
+  row(); h += p(tx.join("\n")); while (k < end) im.push(ps[k++]); row(); return h; };
+export const folioHtml = (f, g = 0, ps = null) => { // ps: 이 상자에 딸린 사진 주소들 (있으면 제자리에)
+  if (Array.isArray(f?.g)) return `<section class="fo-day" data-fg="${g}"><p class="fo-dh">📚 ${esc(f?.n || "포트폴리오")}</p>${f.g.map((x, k) => folioHtml(x, `${g}.${k}`, ps)).join("")}</section>`; // v524: 하루치 포트폴리오를 한 상자로
+  if (typeof f?.m === "string") return `<section class="fo fo-memo" data-fg="${g}"><p class="fo-h"><b>📝 ${esc(f?.n || "메모")}</b></p>${foMemoIn(f, ps)}</section>`; // v524: 포트폴리오에서 가져온 메모는 상자로 (내 글과 구분)
   const its = Array.isArray(f?.i) ? f.i : [], cv = its.some((x) => x.c);
   // v472: 표지 줄 따로 없이 목록 줄마다 작은 표지 · 「목록」 글씨 없이 바로 보여요
   return `<section class="fo" data-fg="${g}"><p class="fo-h"><b>${esc(f?.n || "")}</b>${f?.s ? `<span>${esc(f.s)}</span>` : ""}</p>`
-    + (f?.h ? `<p class="fo-k">${linkHtml(esc(f.h))}</p>` : "") + (its.length ? `<ul class="fo-ls">${its.map((x, k) => `<li data-fi="${k}">${x.c ? `<button type="button" class="fo-t" data-fi="${k}" title="${esc(x.t)}"><img src="${esc(x.c)}" alt="" loading="lazy"></button>` : cv ? `<span class="fo-t0"></span>` : ""}<span class="fo-li">${x.l ? `<span class="fo-lv${x.e ? " fo-e" : ""}"${x.e ? ` title="기록으로 어림한 단계"` : ""}>${esc(x.l)}</span>` : ""}${esc(x.t)}${x.b ? `<span class="fo-b" title="교과서·교과연계 도서" aria-label="교과서·교과연계 도서">B</span>` : ""}${x.m ? `<small>${esc(x.m)}</small>` : ""}${Number(x.r) > 0 ? `<i class="di-sc" title="별점 ${Number(x.r)}점">${Number(x.r)}점</i>` : ""}${x.v ? `<span class="fo-w">“${linkHtml(esc(x.v))}”</span>` : ""}${x.w ? `<span class="fo-w">${linkHtml(esc(x.w))}</span>` : ""}</span></li>${x.k ? `<li class="fo-kl"><p class="fo-k">${linkHtml(esc(x.k))}</p></li>` : ""}`).join("")}</ul>` : "")
+    + (f?.h ? `<p class="fo-k">${linkHtml(esc(f.h))}</p>` : "") + (its.length ? `<ul class="fo-ls">${its.map((x, k) => `<li data-fi="${k}">${x.c ? `<button type="button" class="fo-t" data-fi="${k}" title="${esc(x.t)}"><img src="${esc(x.c)}" alt="" loading="lazy"></button>` : cv ? `<span class="fo-t0"></span>` : ""}<span class="fo-li">${x.u ? `<span class="fo-lv vlv" title="영어 듣기 단계 V${Number(x.u)}">V${Number(x.u)}</span>` : ""}${x.l ? `<span class="fo-lv${x.e ? " fo-e" : ""}"${x.e ? ` title="기록으로 어림한 단계"` : ""}>${esc(x.l)}</span>` : ""}${esc(x.t)}${x.b ? `<span class="fo-b" title="교과서·교과연계 도서" aria-label="교과서·교과연계 도서">B</span>` : ""}${foNth(x)}${Number(x.r) > 0 ? `<i class="di-sc" title="별점 ${Number(x.r)}점">${Number(x.r)}점</i>` : ""}${x.p || x.m ? `<small class="fo-p">${esc(x.p || x.m)}</small>` : ""}${x.v ? `<span class="fo-w">“${linkHtml(esc(x.v))}”</span>` : ""}${x.w ? `<span class="fo-w">${linkHtml(esc(x.w))}</span>` : ""}</span></li>${ps && x.f ? `<li class="fo-kl">${foRow(x, ps)}</li>` : ""}${x.k ? `<li class="fo-kl"><p class="fo-k">${linkHtml(esc(x.k))}</p></li>` : ""}`).join("")}</ul>` : "")
     + (f?.z ? `<p class="fo-k">${linkHtml(esc(f.z))}</p>` : "") + `</section>`;
 };
 export const bookCardHtml = (b, i, tag = "button") => `<${tag}${tag === "button" ? ' type="button"' : ""} class="bk-card" data-bk="${i}">${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy">` : `<span class="noimg"></span>`}<span><b>${esc(b.title)}</b>${b.by || b.pub ? `<small>${esc([b.by, b.pub].filter(Boolean).join(" · "))}</small>` : ""}</span></${tag}>`;
@@ -74,7 +84,10 @@ export function richHtml(body, photos = [], rowCls = "ph-row", textCls = "rt-p",
     if (tabs?.[n]) { flushText(); flushPics(); out.push(tabs[n].html); n = tabs[n].end - 1; continue; }
     if (l.trim() === MARK) { flushText(); if (i < photos.length) { ws.push(wOf(i)); pics.push(photos[i++]); } }
     else if (l.trim() === BMARK) { flushText(); flushPics(); if (j < books.length) { out.push(bookCardHtml(books[j], j)); j++; } }
-    else if (l.trim() === FMARK) { flushText(); flushPics(); if (q < folios.length) out.push(folioHtml(folios[q], q)); q++; }
+    else if (l.trim() === FMARK) { flushText(); flushPics(); const fo = folios[q], pn = Number(fo?.pn) || 0; let m = 0, z = n + 1;
+      for (let y = n + 1; pn && m < pn && y < lines.length && (lines[y].trim() === MARK || !lines[y].trim()); y++) if (lines[y].trim() === MARK) { m++; z = y + 1; }
+      const ok = pn && m === pn && i + pn <= photos.length; /* 상자에 딸린 사진이 다 있으면 제자리에, 몇 장 뺐으면 상자 아래에 */
+      if (fo) out.push(folioHtml(fo, q, ok ? photos.slice(i, i + pn) : null)); if (ok) { i += pn; n = z - 1; } q++; }
     else { flushPics(); text.push(l); }
   }
   flushText(true); flushPics();
