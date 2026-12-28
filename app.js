@@ -4128,6 +4128,7 @@ $("diRx").addEventListener("click", (e) => { const rxb = e.target.closest(".rx b
 $("diList").addEventListener("click", (e) => {
   if (e.target.closest(".ph-thumb")) return;
   const rxb = e.target.closest(".rx button"); if (rxb) { rxClick(rxb); return; }
+  const pen = e.target.closest("[data-pen]"); if (pen) { const ta = [...pen.closest("[data-dc]").querySelectorAll(".dx-l textarea")].at(-1); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } return; }
   if (e.target.closest("[data-tot], .dx, .dx-n")) return;
   if (dxTap(e)) return;
   const t = e.target.closest("[data-view],[data-del],[data-edit]"); if (!t) return;
@@ -4244,6 +4245,7 @@ const dxDoc = (list, day, key) => list.find((j) => j.day === day && j.cat === DX
 const dxTail = (at, keys) => Object.entries(at || {}).filter(([k, v]) => k && !keys.has(k) && String(v).trim()).map(([, v]) => v).join("\n"); /* 지운 책 다음에 쓴 글도 맨 아래에 남겨요 */
 const dxFin = (r, day) => !!r.note && (r.finishes || []).some((f) => f.day === day); /* 한줄평은 다 읽은 날 박스에 */
 const dxRead = (t, cls = "") => (String(t || "").trim() ? `<div class="dx-s${cls}">${linkHtml(esc(String(t).replace(/\s+$/, "")))}</div>` : "");
+const dgPen = (rows, c) => (rows.includes('class="dx dx-l') ? `<button type="button" class="dg-pen" data-pen aria-label="${esc(c.name)} 칸에 글 쓰기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.2L16.2 4.6a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.2 19z M14.2 6.6l3.2 3.2"/></svg></button>` : ""); /* v696: 글을 쓸 수 있는 칸에는 연필 */
 const DX_CHIP = `<span class="dx-c">한줄평</span>`; /* v695: 「한줄평」 표시는 글 맨 뒤에 */
 const dxNote = (t) => { const h = dxRead(plainText(t)); return h && `<div class="dx-n">${h.replace(/<\/div>$/, () => `${DX_CHIP}</div>`)}</div>`; };
 const dxTa = (attr, v, max, lab, ph = "") => `<div class="dx${v ? "" : " e"}" data-v="${esc(v)}"><textarea rows="1" ${attr} maxlength="${max}" aria-label="${lab}"${ph ? ` placeholder="${ph}"` : ""} spellcheck="false" autocomplete="off">\n${esc(v)}</textarea></div>`;
@@ -4290,7 +4292,6 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
     if (c.kind !== "note" && (n || doc || journalOn(day, c.key).some((j) => j.total))) { // 맨 위 글 + 줄마다 다음 글 + 맨 아래 넉넉한 빈 줄
       for (const k of Object.keys(at)) if (k && !dk.has(k) && String(at[k]).trim()) rows += slot(k); // 지운 책 다음에 쓴 글도 남겨요
       rows = slot("") + rows; if (own) rows = rows.replace(/<div class="dx( e)?"(?![\s\S]*<div class="dx[ "])/, `<div class="dx dx-l$1"`);
-      if (own && !doc) rows = rows.replace(/(<div class="dx dx-l[^>]*><textarea[^>]*)>/, `$1 placeholder="여기에 바로 써 보세요">`);
     }
     if (c.tot) { // 한글책·영어책·집중듣기·흘려듣기·수학(v567): 제목 줄에서 그날 전체 시간을 바로 적기 (기록이 없는 날도 칸은 보여요)
       const m = journalOn(day, c.key).find((j) => j.total)?.minutes || 0;
@@ -4300,10 +4301,10 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
       const tm = m || bm;
       const tot = PEEK ? (tm ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(tm)}</span>` : "")
         : `<span class="dg-tot" data-tot="${c.key}" data-day="${day}" data-base="${m ? 0 : bm}">${ico("clock")}<input type="number" class="tot-h" inputmode="numeric" min="0" max="23" placeholder="0" value="${tm >= 60 ? Math.floor(tm / 60) : ""}" aria-label="${esc(c.name)} 시간(시간)"><i>시간</i><input type="number" class="tot-m" inputmode="numeric" min="0" max="59" placeholder="0" value="${tm % 60 || ""}" aria-label="${esc(c.name)} 시간(분)"><i>분</i></span>`;
-      if (n || m || doc || (sheet && tot)) html += `<section class="day-group"${own ? ` data-dc="${esc(c.key)}"` : ""}><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot}${n ? `<small>${n}</small>` : ""}</h4>${rows}</section>`;
+      if (n || m || doc || (sheet && tot)) html += `<section class="day-group"${own ? ` data-dc="${esc(c.key)}"` : ""}><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot}${n ? `<small>${n}</small>` : ""}${dgPen(rows, c)}</h4>${rows}</section>`;
       continue;
     }
-    if (n || doc) html += `<section class="day-group"${own && c.kind !== "note" ? ` data-dc="${esc(c.key)}"` : ""}><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b><small>${n}</small></h4>${rows}</section>`;
+    if (n || doc) html += `<section class="day-group"${own && c.kind !== "note" ? ` data-dc="${esc(c.key)}"` : ""}><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b><small>${n}</small>${dgPen(rows, c)}</h4>${rows}</section>`;
   }
   return html;
 }
@@ -7400,7 +7401,7 @@ $("peSave").addEventListener("click", async () => {
     if (!writing) pdDrop(); // v370: 올렸으면 임시저장 지움
     $("postEdit").close();
     toast(writing ? "글을 고쳤어요" : "글을 올렸어요");
-    if ($("cornerPage").open) openCorner(cnNow);
+    if ($("cornerPage").open) { if (wTeam && wTeam.k !== NB && wTeam.k === cnNow && tm.k === cnNow && tm.board) { tbPut({ id, title, topic, created_at: publish || (writing ? writing.created_at : new Date().toISOString()) }); tbLoad(cnNow); } else openCorner(cnNow); } // v696: 팀방은 쓴 글을 목록에 바로 넣고, 새 목록은 뒤에서
     board = bd; boardLoaded = ""; renderBoard(true);
     openPost(id);
   } catch (e) { toast(sync.isBanErr(e) ? BAN_MSG : e?.sch ? e.message : /not corner head|team gate/.test(String(e?.message || "")) && wTeam ? (wTeam.we ? (wTeam.kind === "gate" ? "대문글은 맡은 분만, 한 주에 하나만 쓸 수 있어요" : "대문글이 올라온 뒤, 그 주 안에만 쓸 수 있어요") : wTeam.kind === "gate" ? "대문글은 그날 주자만, 하루에 하나만 쓸 수 있어요" : "대문글이 올라온 뒤, 그날 안에만 쓸 수 있어요") : "올리지 못했어요. 인터넷 연결을 확인해 주세요", 3500); }
@@ -12014,6 +12015,11 @@ function tmWin(w) {
 }
 const TB_DOW = ["일", "월", "화", "수", "목", "금", "토"];
 const tbDow = (d) => TB_DOW[new Date(d + "T00:00:00").getDay()];
+function tbPut(p) { // v696: 방금 올린(고친) 글을 서버 목록을 기다리지 않고 바로 보여 줌
+  const o = (tm.posts || []).find((x) => x.id === p.id);
+  tm.posts = [{ user_id: AUTH.user?.id, nick: sync.myNick() || "", nComments: 0, ...(o || {}), ...p }, ...(tm.posts || []).filter((x) => x.id !== p.id)];
+  tbPaint(); $("cnTeamBoard").hidden = false;
+}
 async function tbLoad(cn) {
   let b = null; try { b = await sync.teamBoard(cn); } catch { return; }
   if (cnNow !== cn || !b) return;
@@ -12062,7 +12068,7 @@ function tbPaint() {
   const nts = posts.filter((p) => p.topic.team === "notice");
   const pinT = (p) => Number(p.topic.pinAt) || Date.parse(p.created_at);
   const pins = nts.filter((p) => p.topic.pin !== false).sort((a, b) => pinT(b) - pinT(a)).slice(0, 3);
-  const rest = nts.filter((p) => !pins.includes(p)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const nOld = nts.filter((p) => !pins.includes(p)).sort((a, b) => b.created_at.localeCompare(a.created_at)), nTop = [...pins, ...nOld].slice(0, 4), rest = nOld.filter((p) => !nTop.includes(p)); // v696: 공지는 4개까지 그냥 보이고, 그보다 많을 때만 접음
   const nm = sync.cornerInfo(tm.k)?.name || "";
   // 목록 제목: 팀방 이름·날짜 머리말은 빼고 부제만 (한 줄에 다 보이게)
   const tT = (p, w) => { let x = String(p.title || "").trim(); if (nm && x.startsWith(nm)) x = x.slice(nm.length).trim(); else if (nm && x.startsWith(`[${nm}`)) x = x.slice(nm.length + 1).replace("]", " ·").trim();
@@ -12070,7 +12076,7 @@ function tbPaint() {
     return x.replace(new RegExp(`^(\\d+/\\d+\\s*)?${w}\\s*[·:\\-]?\\s*`), "").trim(); };
   const line = (p, tag, cls, tx, sub = "") => `<button type="button" class="tb-l ${cls}" data-pid="${p.id}">${cls.includes("prog") ? `<span class="tb-ar" aria-hidden="true">↳</span>` : ""}${tag}${nwSchTag(p)}<b>${tx}</b>${p.nComments ? `<span class="tb-cn" aria-label="댓글 ${p.nComments}개">[${p.nComments}]</span>` : ""}<small>${sub}</small></button>`;
   const noteL = (p) => `<div class="tb-nr">${line(p, `<span class="tb-tag note">공지</span>`, "note", esc(tT(p, "공지") || p.title), `${esc(p.nick)}`)}${canNote && p.user_id === me ? `<button type="button" class="link-btn" data-tbpin="${p.id}" data-on="${pins.includes(p) ? 0 : 1}">${pins.includes(p) ? "고정 풀기" : "다시 고정"}</button>` : ""}</div>`;
-  const N = pins.map(noteL).join("") + (rest.length ? `<button type="button" class="tb-more" data-tbold>${tm.oldN ? "지난 공지 접기" : `지난 공지 ${rest.length}개`}</button>${tm.oldN ? rest.map(noteL).join("") : ""}` : "");
+  const N = nTop.map(noteL).join("") + (rest.length ? `<button type="button" class="tb-more" data-tbold>${tm.oldN ? "지난 공지 접기" : `지난 공지 ${rest.length}개`}</button>${tm.oldN ? rest.map(noteL).join("") : ""}` : "");
   const NW = canNote ? `<span class="tb-note-w">${B.head ? `<button type="button" class="link-btn" data-tbguide>팀장 안내</button>` : ""}<button type="button" class="link-btn" data-tbw="notice">공지 쓰기</button></span>` : "";
   if (!days.length) { $("cnTeamBoard").innerHTML = `<div class="tb-main">${NW}${N ? `<div class="tb-list">${N}</div>` : ""}<p class="muted tb-empty">참가자가 생기면 대문글 순서가 저절로 짜여요.</p></div>`; return; }
   // v443: 모집 중에는 순서가 계속 바뀌니 모집 마지막 날(시작 전날)부터 보여 줌 · 팀장·관리자는 늘 보임

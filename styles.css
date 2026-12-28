@@ -7290,3 +7290,8 @@ button.k1-f { cursor: pointer; } .k1-fr { width: 50px; height: 50px; } .k1-f b {
 .fo .ph-row { margin: 5px 0 3px; } .fo-m + .ph-row, .ph-row + .fo-m { margin-top: 6px; }
 /* v694: 한줄평 · 메모가 길어도 표지는 책 제목 옆(맨 위)에 */
 .day-group .day-item { align-items: flex-start; } .day-group .day-item > .x { align-self: center; } .day-group .day-item > :is(img, .noc) { margin-top: 1px; }
+
+/* v696: 붙인 포폴 표지는 제목 첫 줄에 맞춤 · 글을 쓸 수 있는 칸에는 연필 */
+ul.fo-ls li { align-items: flex-start; } ul.fo-ls :is(.fo-t, .fo-t0) { margin-top: 2px; }
+.dg-pen { flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin: -5px -6px -5px 0; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; color: #A08A52; cursor: pointer; } .dg-pen svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; } .day-group:focus-within .dg-pen { color: var(--forest); background: #FBEFC4; }
+[data-dc] { transition: background-color .15s, box-shadow .15s; } [data-dc]:has(.dx textarea:focus) { background: #FFF8DD; box-shadow: 0 0 0 2.5px #F2C230, 0 6px 18px rgba(160, 125, 20, .16); } [data-dc]:has(.dx textarea:focus) .dg-pen { background: #F9DE7E; color: var(--forest); }
