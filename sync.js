@@ -19,6 +19,20 @@ if (!ls.getItem("kbc:syncUser") && ls.getItem(JAMV) !== null) { ls.removeItem(KE
 // 비밀번호 재설정 메일 링크로 들어왔는지 (Supabase가 주소를 정리하기 전에 확인)
 export const RECOVERY = /type=recovery/.test(location.hash);
 
+// v708: 아이 기기 (엄마가 만든 번호로 들어온 로그인) — { kid, nick, del }. 서버도 이 로그인을 알아보고 따로 막아요
+const KIDF = "kbc:kidDev";
+let kidDev = null;
+export const kidDevice = () => kidDev;
+const jwtOf = (t) => { try { return JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); } catch { return {}; } };
+async function kidCheck(session) {
+  const was = readJSON(KIDF, null), am = jwtOf(session?.access_token || "").amr || [];
+  if (!was && am.some((m) => /password|oauth/.test(m?.method || m))) return; // 비밀번호 · 카카오로 들어온 보통 로그인
+  try {
+    const { data, error } = await withTimeout(sb.rpc("kid_me"), 6000); if (error) throw error;
+    kidDev = data?.kid ? data : null;
+    if (kidDev) ls.setItem(KIDF, JSON.stringify(kidDev)); else ls.removeItem(KIDF);
+  } catch { kidDev = was; } // 인터넷이 느리면 지난번 것
+}
 let sb = null, user = null, isPublic = true, timer = null, pushing = null, edits = 0;
 const readJSON = (k, d) => { try { return JSON.parse(ls.getItem(k)) ?? d; } catch { return d; } };
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error("timeout")), ms))]);
@@ -254,7 +268,8 @@ async function pushNow() {
       if (error) { if (error.code === "23505") continue; throw error; } // 그 사이 다른 기기가 처음 저장함
       res = data;
     }
-    const { error: e2 } = await sb.from("userprivate").upsert({ user_id: user.id, data: { journal: secrets, wish, ...(Object.keys(levels).length ? { levels } : {}) } }, { onConflict: "user_id" });
+    // 아이 기기는 비공개 메모 · 나중에 볼 책을 받지 않으니 올리지도 않아요 (엄마 것을 빈칸으로 덮지 않게)
+    const { error: e2 } = kidDev ? { error: null } : await sb.from("userprivate").upsert({ user_id: user.id, data: { journal: secrets, wish, ...(Object.keys(levels).length ? { levels } : {}) } }, { onConflict: "user_id" });
     if (e2) throw e2;
     ls.setItem(SAT, res.updated_at); ls.setItem(JAMV, jv);
     savePushSnap(res.updated_at, pub);
@@ -371,27 +386,43 @@ async function takeMove() {
     await withTimeout(c.auth.setSession({ access_token: t.a, refresh_token: t.r }), 8000);
   } catch { /* 못 받으면 보통처럼 로그인 화면 */ }
 }
+const wipe = () => { for (const k of [...SYNCED, SUSER, SAT, DIRTY, EMAIL, SNAP, JAMV, PSNAP, KIDF, "kbc:activeKid"]) ls.removeItem(k); };
+// 아이로 들어가기: 여덟 자리 번호 → 서버(kid-join)가 아이 기기용 로그인을 줘요
+export async function kidJoin(code, name) {
+  const c = await client(), cfg = readJSON(CFG, null);
+  const r = await withTimeout(fetch(`${cfg.url}/functions/v1/kid-join`, { method: "POST", headers: { "Content-Type": "application/json", apikey: cfg.key }, body: JSON.stringify({ code, name }) }), 20000);
+  const d = await r.json();
+  if (d?.err || !d?.a) return { err: d?.err || "server" };
+  const { error } = await c.auth.setSession({ access_token: d.a, refresh_token: d.r }); if (error) throw error;
+  ls.setItem(KIDF, JSON.stringify({ kid: d.kid, nick: d.nick, del: !!d.del }));
+  return { ok: true };
+}
+export const kidCodeNew = (kid, del) => rpc("kid_code_new", { p_kid: kid, p_del: !!del });
+export const kidList = () => rpc("kid_list");
+export const kidCut = (id) => rpc("kid_cut", { p_id: id });
 export async function boot() {
   await takeMove();
   try {
     const c = await client();
     const { data } = await withTimeout(c.auth.getSession(), 6000);
     user = data.session?.user || null;
+    if (user) await kidCheck(data.session);
   } catch {
-    const id = ls.getItem(SUSER);
+    const id = ls.getItem(SUSER); kidDev = readJSON(KIDF, null);
     if (id) return { user: { id, email: ls.getItem(EMAIL) || "" }, offline: true };
     return { user: null, error: true };
   }
-  if (!user) return { user: null };
+  if (!user) { const kidOut = !!ls.getItem(KIDF); if (kidOut) { wipe(); kidDev = null; } return { user: null, kidOut }; } // v708: 엄마가 끊은 아이 기기
   // v246: 서버에서 지워진 계정이 폰에 남아 있으면(예: 합친 빈 계정) 조용히 로그아웃하고 로그인 화면으로
   try {
     const c = await client();
     const { error } = await withTimeout(c.auth.getUser(), 6000);
     if (error && (error.status === 403 || error.status === 404 || /not.?found|does not exist|user_not_found/i.test(`${error.code || ""} ${error.message || ""}`))) {
       await c.auth.signOut({ scope: "local" }).catch(() => {});
-      for (const k of [...SYNCED, SUSER, SAT, DIRTY, EMAIL, SNAP, JAMV, PSNAP, "kbc:activeKid"]) ls.removeItem(k);
-      user = null;
-      return { user: null };
+      const kidOut = !!ls.getItem(KIDF);
+      wipe();
+      user = null; kidDev = null;
+      return { user: null, kidOut };
     }
   } catch { /* 인터넷이 느리면 그냥 진행 */ }
   ls.setItem(EMAIL, user.email || "");
@@ -477,8 +508,9 @@ export async function signOut() {
   await flush();
   if (ls.getItem(DIRTY)) throw new Error("unsynced");
   const c = await client();
-  await c.auth.signOut();
-  for (const k of [...SYNCED, SUSER, SAT, DIRTY, EMAIL, SNAP, JAMV, PURL, PSNAP, "kbc:activeKid"]) ls.removeItem(k);
+  if (kidDev) { const { data } = await c.auth.getSession(); await rpc("kid_cut", { p_id: jwtOf(data?.session?.access_token || "").session_id }).catch(() => {}); }
+  await c.auth.signOut({ scope: "local" }); // v708: 이 기기만 (엄마가 컴퓨터에서 로그아웃해도 아이 기기는 그대로)
+  for (const k of [...SYNCED, SUSER, SAT, DIRTY, EMAIL, SNAP, JAMV, PURL, PSNAP, KIDF, "kbc:activeKid"]) ls.removeItem(k);
   urlCache.clear();
   await bigFlush(); // 큰 서랍에서도 다 지운 뒤에
 }
@@ -487,6 +519,11 @@ export const currentEmail = () => user?.email || ls.getItem(EMAIL) || "";
 export const myProviders = () => user?.app_metadata?.providers || [user?.app_metadata?.provider].filter(Boolean);
 // v600: 보호자 확인 · 개인정보 동의 (날짜만 계정에 남아요)
 export const guardianOk = () => rpc("guardian_ok");
+// v708: 우리 집 기기 (한 집 5대) — 서버 my_dev_conf.on_ 이 켜져 있을 때만 일해요
+export const devCheck = (dev, kind, name, back = false) => rpc("dev_check", { p_dev: dev, p_kind: kind, p_name: name, p_back: back });
+export const devList = (dev) => rpc("dev_list", { p_dev: dev });
+export const devDrop = (id, dev) => rpc("dev_drop", { p_id: id, p_dev: dev });
+export const devName = (id, name, dev) => rpc("dev_name", { p_id: id, p_name: name, p_dev: dev });
 export const guardianAgree = (ver) => rpc("guardian_agree", { p_ver: ver });
 export const deleteMeIfEmpty = () => goneBy("delete_me_if_empty");
 export const deleteMe = (nick) => goneBy("delete_me", { p_confirm: nick }); // 회원 탈퇴 (서버가 별명을 다시 확인)

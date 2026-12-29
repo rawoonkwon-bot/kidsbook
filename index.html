@@ -132,6 +132,7 @@
         </div>
       </div>
 
+      <button type="button" class="kn-open" id="knOpen" hidden><span>아이가 쓴 한줄평 <b id="knN"></b>개를 확인해 주세요</span><span>›</span></button>
       <h3 class="sec-title" id="readingHead" hidden>📖 요즘 읽는 중</h3>
       <div class="reading" id="reading" hidden></div>
 
@@ -1178,6 +1179,7 @@
       <button type="button" class="set-row" id="setTutorial"><span class="si" data-ico="help-circle"></span><span class="st"><b>사용법 다시 보기</b><small>처음에 본 6장짜리 안내</small></span><span>›</span></button>
       <button type="button" class="set-row" id="setNick"><span class="si" data-ico="pencil"></span><span class="st"><b>엄마 별명</b><small id="setNickTxt"></small></span><span>›</span></button>
       <button type="button" class="set-row" id="setKids"><span class="si" data-ico="mood-kid"></span><span class="st"><b>자녀 관리</b><small>아이 추가 · 수정 · 삭제 · 엄마도 기록하기</small></span><span>›</span></button>
+      <button type="button" class="set-row" id="setDev" hidden><span class="si" data-ico="device-mobile"></span><span class="st"><b>우리 집 기기</b><small id="setDevTxt">지금 쓰는 휴대폰 · 컴퓨터 보기</small></span><span>›</span></button>
       <button type="button" class="set-row" id="setCats"><span class="si" data-ico="folder"></span><span class="st"><b>포트폴리오 카테고리 편집</b><small>칸 추가 · 이름 · 순서 바꾸기</small></span><span>›</span></button>
       <details class="set-box set-fold"><summary class="set-row"><span class="si" data-ico="upload"></span><span class="st"><b>잠수네 자료 올리기</b><small>책벌레 기록(엑셀·PDF) · 진행글(PDF)</small></span><span class="sf-go">›</span></summary>
         <button type="button" class="set-row" id="setSuju"><span class="si" data-ico="upload"></span><span class="st"><b>잠수네 책벌레 가져오기 (엑셀·PDF)</b><small>잠수네 엑셀(.xlsx·.xls)이나 PDF 파일의 책 기록을 아이 기록으로 옮겨요</small></span><span>›</span></button>
@@ -1205,6 +1207,41 @@
     </form>
   </dialog>
   <!-- v600: 보호자 확인 · 개인정보 동의 (한 번만) -->
+  <dialog id="kidDevDialog">
+    <form method="dialog" class="sheet mydv-sheet">
+      <h3 id="kdT">아이 기기 연결</h3>
+      <ol class="kd-how"><li>아이 기기에서 바나나북코드를 열고, 로그인하지 말고 첫 화면 맨 아래 <b>「아이로 들어가기」</b>를 눌러요</li><li>아래에서 만든 번호를 한 번만 넣어요</li></ol>
+      <label class="kd-opt" id="kdOpt"><span><b>기록 지우기도 허락</b><small>꺼 두면 아이는 지울 수 없어요</small></span><input type="checkbox" id="kdDel" /></label>
+      <button type="button" class="btn dark" id="kdMake">번호 만들기</button>
+      <div class="kd-box" id="kdBox" hidden><b id="kdNum"></b><small id="kdLeft"></small></div>
+      <p class="err" id="kdErr" role="alert"></p>
+      <h4 class="kd-h" id="kdListT" hidden>연결된 기기</h4>
+      <ul class="mydv-list" id="kdList"></ul>
+      <p class="mydv-left">아이 기기에는 이 아이의 책장과 포트폴리오만 보여요. 게시판 · 블로그 · 방명록 · 설정 · 비공개 메모 · 형제 기록은 안 보이고, 아이가 쓴 한줄평은 엄마가 확인한 뒤 공개돼요. 형제 기록은 아이 기기에서 바꾸거나 지울 수 없어요.</p>
+      <button type="button" class="btn" id="kdClose">닫기</button>
+    </form>
+  </dialog>
+  <dialog id="knDialog">
+    <form method="dialog" class="sheet mydv-sheet">
+      <h3>아이가 쓴 한줄평</h3>
+      <p class="k-help">공개하면 다른 한줄평처럼 보여요. 공개 전에는 우리 집에서만 보여요.</p>
+      <ul class="kn-list" id="knList"></ul>
+      <button type="button" class="btn" id="knClose">닫기</button>
+    </form>
+  </dialog>
+  <!-- v708: 우리 집 기기 (서버 스위치가 꺼져 있으면 안 보여요) -->
+  <dialog id="devDialog">
+    <form method="dialog" class="sheet mydv-sheet">
+      <h3 id="dvT">우리 집 기기</h3>
+      <p class="k-help" id="dvS"></p>
+      <ul class="mydv-list" id="dvList"></ul>
+      <p class="mydv-left" id="dvLeft"></p>
+      <p class="err" id="dvErr" role="alert"></p>
+      <button type="button" class="btn dark" id="dvBack" hidden>이 기기 다시 쓰기</button>
+      <button type="button" class="btn" id="dvClose">닫기</button>
+    </form>
+  </dialog>
+
   <dialog id="guardDialog">
     <form method="dialog" class="sheet gd-sheet">
       <h3>개인정보 동의 부탁드려요</h3>
@@ -1991,7 +2028,16 @@
           <button type="button" id="auMode">처음이에요 · 회원가입</button>
           <button type="button" id="auForgot">비밀번호를 잊었어요</button>
         </div>
+        <button type="button" class="au-kid" id="auKid">아이로 들어가기 ›</button>
         <a class="auth-priv" href="/privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>
+      </form>
+      <form class="auth" id="kidForm" novalidate hidden>
+        <b class="kf-t">아이로 들어가기</b>
+        <p class="auth-help">엄마 휴대폰에서 설정 → 자녀 관리 → 「아이 기기 연결」을 누르면 번호가 나와요.</p>
+        <input class="sub-input kf-n" id="kfNum" inputmode="numeric" autocomplete="off" placeholder="0000 0000" aria-label="엄마가 만든 번호 여덟 자리" />
+        <button type="submit" class="btn lime big" id="kfGo">들어가기</button>
+        <p class="auth-msg" id="kfMsg" role="status"></p>
+        <div class="auth-links"><button type="button" id="kfBack">‹ 엄마 로그인으로</button></div>
       </form>
     </div>
   </div>

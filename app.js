@@ -223,6 +223,9 @@ const $ = (id) => document.getElementById(id);
 // 시작하기 전에 로그인을 확인하고 계정 기록과 맞춤 (그동안 첫 화면이 보임)
 const AUTH = await sync.boot();
 const PARAMS = new URLSearchParams(location.search);
+const KID = AUTH.user ? sync.kidDevice() : null; // v708: 아이 기기 { kid, nick, del }
+const WIN = !KID && AUTH.user && !PARAMS.get("peek") ? PARAMS.get("w") : null; // v708: 보기만 하는 새 창 (lib · book · post · blog · mom)
+var winReady = false;
 const PEEK_ID = AUTH.user && !AUTH.offline ? PARAMS.get("peek") : null;
 let PEEK = PEEK_ID ? await sync.fetchUser(PEEK_ID).catch(() => null) : null;
 let PEEK_UID = PEEK_ID || null; // 구경 중인 집 (책 응원을 보낼 곳)
@@ -249,7 +252,10 @@ const localStore = {
   setItem: (k, v) => { if (localStorage.getItem(k) === String(v)) return; localStorage.setItem(k, v); sync.touched(k); },
   removeItem: (k) => { if (localStorage.getItem(k) === null) return; localStorage.removeItem(k); sync.touched(k); },
 };
-let store = PEEK ? memStore : localStore;
+// 새 창에서는 이 기기 기록을 읽기만 하고, 바뀐 것은 저장하지 않아요 (원래 창 기록을 덮어쓰지 않게)
+const winMem = new Map(), winNo = () => { if (winReady) toast("보기만 하는 창이에요. 기록은 원래 창에서 해 주세요", 3000); };
+const winStore = { getItem: (k) => (winMem.has(k) ? winMem.get(k) : localStorage.getItem(k)), setItem: (k, v) => { if (k === "kbc:journal:v1" || k === "kbc:wish:v1") winNo(); winMem.set(k, String(v)); }, removeItem: (k) => winMem.set(k, null) };
+let store = PEEK ? memStore : WIN ? winStore : localStore;
 const REC_KEY = "kbc:records:v1";
 const BONUS = 50; // 독후활동 보너스 포인트
 const STAMPS_PER_BOARD = 50;
@@ -331,7 +337,7 @@ const readJSON = (k, d) => { if (store === memStore && memObj.has(k)) return mem
 // 모든 기록은 자녀(kid)별로 저장. 화면에는 지금 고른 자녀의 기록만 보여 줌
 const KIDS_KEY = "kbc:kids:v1", ACTIVE_KEY = "kbc:activeKid";
 let kids = readJSON(KIDS_KEY, []);
-let activeKid = store.getItem(ACTIVE_KEY);
+let activeKid = KID ? KID.kid : store.getItem(ACTIVE_KEY);
 if (!kids.some((k) => k.id === activeKid)) activeKid = kids[0]?.id || null;
 const saveKids = () => {
   store.setItem(KIDS_KEY, JSON.stringify(kids));
@@ -363,9 +369,11 @@ const kidOfNow = () => kids.find((k) => k.id === activeKid) || null;
 
 const tickMemo = new Map(); // v288: 한 번 그리는 동안만 쓰는 계산 기억 (아래 tickGet)
 // v292: 내 기록은 sync.js 가 읽고 씀(잠수네 기록은 폰에 가볍게 줄여 둠 — jam.js). 구경할 때는 메모리(memStore)
-const recLoad = () => (store === localStore ? sync.loadRecords() : readJSON(REC_KEY, []));
-const recSave = () => { if (store === localStore) sync.saveRecords(allRecords); else store.setItem(REC_KEY, JSON.stringify(allRecords)); };
-let allRecords = recLoad().map(migrate);
+const recLoad = () => (store !== memStore ? sync.loadRecords() : readJSON(REC_KEY, []));
+const recSave = () => { if (store === winStore) { winNo(); return; } if (store === localStore) sync.saveRecords(allRecords); else store.setItem(REC_KEY, JSON.stringify(allRecords)); };
+// 아이가 쓴 한줄평은 엄마가 공개하기 전까지 noteKid 에 있어요. 아이 기기에서는 쓴 그대로 보여 줘요
+const kidNote = (r) => { if (KID && r.noteKid) { r.note = r.noteKid; delete r.noteKid; } return r; };
+let allRecords = recLoad().map(migrate).map(kidNote);
 let records = [];
 const viewRecords = () => { records = allRecords.filter(mineNow); tickMemo.clear(); };
 // 지금 보는 자녀의 기록(records)을 전체 기록에 반영해서 저장
@@ -703,6 +711,7 @@ function placeKidBar(tab) {
   else if (kb.parentNode === home) $("usageBand").before(kb);
 }
 function go(tab) {
+  if (KID && tab !== "shelf" && tab !== "port") tab = "shelf"; // v708: 아이 기기는 내 책장 · 포트폴리오만
   document.querySelectorAll(".tab").forEach((s) => (s.hidden = s.dataset.tab !== tab));
   document.querySelectorAll(".tabbar button").forEach((b) => b.toggleAttribute("aria-current", b.dataset.go === tab));
   document.querySelectorAll(".tabbar button[aria-current]").forEach((b) => b.setAttribute("aria-current", "page"));
@@ -710,9 +719,9 @@ function go(tab) {
   placeKidBar(tab); // v302: 홈에서는 동그라미 4개 위(내 기록 바로 위), 포트폴리오에서는 맨 위
   if (tab === "stats") { setTimeout(() => stView()); renderStats(); renderBrowse(); renderWeekNotes(); }
   placeYt(tab); // v469: 소식에서는 1년 기록표를 수학 공부 시간 옆으로 (달별 기록표 대신)
-  if (tab === "port") { renderCalendar(); if (typeof mtPaint === "function") { if (PEEK) $("myTeams").hidden = true; else mtPaint(); } } // v523: 참가한 팀방은 우리 집에서만
+  if (tab === "port") { renderCalendar(); if (typeof mtPaint === "function") { if (PEEK || KID) $("myTeams").hidden = true; else mtPaint(); } } // v523: 참가한 팀방은 우리 집에서만
   if (tab === "board") setTimeout(() => renderBoard()); // 게시판 코드가 아래에 있어서 한 박자 뒤에
-  setTimeout(() => loadBoardNews()); // 게시판 새 글 표시 (1분에 한 번만 물어봄)
+  if (!KID) setTimeout(() => loadBoardNews()); // 게시판 새 글 표시 (1분에 한 번만 물어봄)
   if (tab === "home") setTimeout(() => { renderPopular(); renderNbRow(); renderShort(); renderNn(); });
   if (tab === "blog") setTimeout(() => renderMyBlog());
   window.scrollTo(0, 0);
@@ -790,7 +799,7 @@ function render() {
   $("ringPoint").innerHTML = `<b>${pts.toLocaleString()}</b>`;
   $("ssSub").textContent = `한글 ${frOf("ko").on} · 영어 ${frOf("en").on}`; $("rpSub").textContent = `이번 달 ${monthN}권`;
 
-  renderTbCard();
+  renderTbCard(); knPaint();
   // 요즘 읽는 중
   const reading = records.filter((r) => !r.done && !r.stopped && r.sessions.some((s) => s.to)).sort((a, b) => lastDay(b).localeCompare(lastDay(a)));
   $("readingHead").textContent = `📖 요즘 읽는 중 (${reading.length})`;
@@ -3346,7 +3355,7 @@ $("viewDialog").addEventListener("close", () => {
     returnDay = null; entryBook = r.id;
     $("eWhat").value = r.title;
   }
-  else if (v === "delete" && confirm(`'${r.title}' 기록을 모두 지울까요?${(r.sessions || []).length > 1 ? `\n읽은 날 ${new Set(r.sessions.map((s) => s.day)).size}일(${[...new Set(r.sessions.map((s) => s.day))].slice(-3).map(shortDay).join(", ")}) 기록이 모두 지워져요.\n하루만 지우려면 취소하고 날짜를 눌러 주세요.` : ""}${journal.some((j) => j.book === r.id) ? "\n포트폴리오에 적힌 이 책의 읽은 시간도 함께 지워져요." : ""}`)) {
+  else if (v === "delete" && !kidNoDel() && confirm(`'${r.title}' 기록을 모두 지울까요?${(r.sessions || []).length > 1 ? `\n읽은 날 ${new Set(r.sessions.map((s) => s.day)).size}일(${[...new Set(r.sessions.map((s) => s.day))].slice(-3).map(shortDay).join(", ")}) 기록이 모두 지워져요.\n하루만 지우려면 취소하고 날짜를 눌러 주세요.` : ""}${journal.some((j) => j.book === r.id) ? "\n포트폴리오에 적힌 이 책의 읽은 시간도 함께 지워져요." : ""}`)) {
     records = records.filter((x) => x.id !== r.id);
     const jn = journal.length; journal = journal.filter((j) => j.book !== r.id); if (journal.length !== jn) saveJournal(); // v513: 그날 읽은 시간도 같이 (한 번 더 안 지워도 되게)
     saveRecords(); render();
@@ -3904,7 +3913,7 @@ function catsFor(kid, list = catList) {
 let CATS = [], CAT = {};
 const refreshCats = () => {
   CAT = Object.fromEntries(catList.map((c) => [c.key, decorate(catForKid(c, activeKid))]));
-  CATS = catsFor(activeKid).filter((c) => !c.hidden).map((c) => CAT[c.key]);
+  CATS = catsFor(activeKid).filter((c) => !c.hidden && !(KID && c.key === "secret")).map((c) => CAT[c.key]);
 };
 refreshCats();
 
@@ -4301,7 +4310,7 @@ $("diList").addEventListener("click", (e) => {
   if (t.dataset.view) { openView(t.dataset.view); return; }
   if (PEEK) return; // 구경 중에는 보기만
   if (t.dataset.del) {
-    if (!confirm("이 기록을 지울까요?")) return;
+    if (kidNoDel() || !confirm("이 기록을 지울까요?")) return;
     if (dxOn()) dxOn().blur(); dxSave(); /* 쓰던 도중에 ✕ */
     const gone = journal.find((j) => j.id === t.dataset.del); sgPass(gone);
     if (gone?.photos?.length) sync.deletePhotos(gone.photos);
@@ -4620,7 +4629,7 @@ $("dayList").addEventListener("click", (e) => {
     return;
   }
   if (t.dataset.del) {
-    if (!confirm("이 기록을 지울까요?")) return;
+    if (kidNoDel() || !confirm("이 기록을 지울까요?")) return;
     const gone = journal.find((j) => j.id === t.dataset.del); sgPass(gone);
     if (gone?.photos?.length) sync.deletePhotos(gone.photos);
     if (gone?.files?.length) sync.deleteFiles(gone.files.map((f) => f.path));
@@ -5562,12 +5571,13 @@ function renderKids() {
     `<button type="button" class="kid add" data-kid="+" aria-label="자녀 추가·관리">＋</button>`;
 }
 function setKid(id) {
+  if (KID) id = KID.kid;
   dxSave(); // v692: 쓰던 글 먼저
   activeKid = id; saveKids();
   viewRecords(); viewJournal(); refreshCats();
   $("monthFilter").value = "all";
   renderKids(); render();
-  if (typeof mtPaint === "function" && !PEEK) mtPaint(); // v531: 참가한 팀방은 고른 아이 것만
+  if (typeof mtPaint === "function" && !PEEK && !KID) mtPaint(); // v531: 참가한 팀방은 고른 아이 것만
 }
 $("statKids").addEventListener("click", (e) => {
   const b = e.target.closest("[data-kid]"); if (b && b.dataset.kid !== activeKid) setKid(b.dataset.kid);
@@ -5593,7 +5603,7 @@ function openKids(first) {
   if (!kidDraft.length) kidDraft.push({ id: uid(), nick: "", g: -1, sex: "" });
   $("kTitle").textContent = first ? "반가워요! 자녀를 등록해 주세요" : "자녀 관리";
   $("kCancel").hidden = first;
-  paintKids();
+  paintKids(); if (!first) kdLoad();
   $("kidsDialog").showModal();
   if (first) setTimeout(() => $("kList").querySelector("input")?.focus(), 50);
 }
@@ -5607,11 +5617,13 @@ function paintKids() {
     <button type="button" class="x" data-rm="${i}" aria-label="엄마 기록 빼기">✕</button></li>` : `<li><input class="sub-input" value="${esc(k.nick)}" maxlength="10" placeholder="닉네임 (예: 시운)" aria-label="${i + 1}번째 자녀 닉네임" />
     <select class="grade-pick" aria-label="${i + 1}번째 자녀 학년"><option value="-1"${k.g < 0 ? " selected" : ""}>학년</option>${GRADES.map((g, j) => `<option value="${j}"${k.g === j ? " selected" : ""}>${g}</option>`).join("")}</select>
     <span class="sx-pick" role="group" aria-label="${i + 1}번째 자녀 남아·여아"><button type="button" class="m" data-sx="m" data-i="${i}" aria-pressed="${k.sex === "m"}">남</button><button type="button" class="f" data-sx="f" data-i="${i}" aria-pressed="${k.sex === "f"}">여</button></span>
-    ${kidDraft.length > 1 ? `<button type="button" class="x" data-rm="${i}" aria-label="${esc(k.nick || "이 자녀")} 지우기">✕</button>` : ""}</li>`).join("");
+    ${kidDraft.length > 1 ? `<button type="button" class="x" data-rm="${i}" aria-label="${esc(k.nick || "이 자녀")} 지우기">✕</button>` : ""}${!kidsFirst && kids.some((x) => x.id === k.id) ? `<button type="button" class="kd-go" data-kd="${esc(k.id)}"><span>아이 기기 연결</span><small>${((n) => (n ? `${n}대 연결됨 ›` : "›"))((KDL || []).filter((x) => x.kid === k.id).length)}</small></button>` : ""}</li>`).join("");
 }
+var KDL = null, KDK = null, KDT = 0; // 연결된 아이 기기 목록 · 지금 연 아이 · 남은 시간 시계
 $("kList").addEventListener("click", (e) => {
   const s = e.target.closest("[data-sx]");
   if (s) { syncKids(); const k = kidDraft[Number(s.dataset.i)]; if (k) k.sex = k.sex === s.dataset.sx ? "" : s.dataset.sx; paintKids(); return; }
+  const kd = e.target.closest("[data-kd]"); if (kd) { syncKids(); kdOpen(kd.dataset.kd); return; } // v708
   const b = e.target.closest("[data-rm]"); if (!b) return;
   syncKids(); kidDraft.splice(Number(b.dataset.rm), 1); paintKids();
 });
@@ -5651,6 +5663,76 @@ $("kSave").addEventListener("click", () => {
   if (kidsFirst && !PEEK && !allRecords.length) kwOpen(); // v429: 처음 등록하면 첫 책 찍기 한 장
   else toast(kidsFirst ? `${kids.map((k) => k.nick).join(", ")} 등록 완료! 🎉` : "자녀 정보를 저장했어요");
 });
+// ---------- v708: 아이 기기 연결 (엄마가 번호를 만들고, 아이 기기에서 한 번 넣어요) ----------
+const kidNoDel = () => { if (!KID || KID.del) return false; toast("기록 지우기는 엄마가 할 수 있어요"); return true; };
+async function kdLoad() { if (!AUTH.user || AUTH.offline || KID || PEEK) return; try { KDL = await sync.kidList() || []; } catch { return; } if ($("kidsDialog").open) { syncKids(); paintKids(); } if ($("kidDevDialog").open) kdPaint(); }
+function kdOpen(id) {
+  KDK = kids.find((k) => k.id === id); if (!KDK) return;
+  $("kdT").textContent = `${KDK.nick} 기기 연결`; $("kdDel").checked = false; $("kdErr").textContent = "";
+  kdCode(null); kdPaint(); $("kidDevDialog").showModal(); kdLoad();
+}
+function kdPaint() {
+  const l = (KDL || []).filter((x) => x.kid === KDK?.id);
+  $("kdListT").hidden = !l.length;
+  $("kdList").innerHTML = l.map((d) => `<li><span class="grow"><b>${esc(d.name)}</b><small>마지막으로 쓴 날 · ${dvAgo(d.last)}${d.del ? " · 지우기 허락" : ""}</small></span><button type="button" class="mydv-b rm" data-cut="${esc(d.id)}">끊기</button></li>`).join("");
+}
+function kdCode(c, secs = 0) {
+  clearInterval(KDT); $("kdBox").hidden = !c; $("kdMake").hidden = !!c; $("kdOpt").hidden = !!c;
+  if (!c) return;
+  const end = Date.now() + secs * 1000, tick = () => {
+    const s = Math.max(0, Math.round((end - Date.now()) / 1000)); $("kdLeft").textContent = `${Math.floor(s / 60)}분 ${String(s % 60).padStart(2, "0")}초 안에 넣어 주세요 · 한 번만 쓸 수 있어요`;
+    if (!s) kdCode(null); else if (s % 5 === 0) kdLoad(); // 연결되면 아래 목록에 바로 보이게
+  };
+  $("kdNum").textContent = `${c.slice(0, 4)} ${c.slice(4)}`; tick(); KDT = setInterval(tick, 1000);
+}
+$("kdMake").addEventListener("click", async () => {
+  $("kdMake").disabled = true; $("kdErr").textContent = "";
+  try { const r = await sync.kidCodeNew(KDK.id, $("kdDel").checked); kdCode(r.code, r.secs); }
+  catch (e) { $("kdErr").textContent = /nokid/.test(e?.message || "") ? "아이 정보가 아직 계정에 안 올라갔어요. 잠시 뒤에 다시 눌러 주세요." : /full/.test(e?.message || "") ? "우리 집 기기가 꽉 찼어요. 설정 → 우리 집 기기에서 하나 빼 주세요." : "번호를 못 만들었어요. 인터넷 연결을 확인해 주세요."; }
+  $("kdMake").disabled = false;
+});
+$("kdList").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-cut]"); if (!b || !confirm("이 기기 연결을 끊을까요?\n아이가 쓴 기록은 그대로 남아요. 다시 쓰려면 새 번호를 만들면 돼요.")) return;
+  b.disabled = true; try { await sync.kidCut(b.dataset.cut); await kdLoad(); toast("연결을 끊었어요"); } catch { b.disabled = false; $("kdErr").textContent = "끊지 못했어요. 인터넷 연결을 확인해 주세요."; }
+});
+$("kidDevDialog").addEventListener("close", () => { clearInterval(KDT); if ($("kidsDialog").open) { syncKids(); paintKids(); } });
+$("kdClose").addEventListener("click", () => $("kidDevDialog").close());
+// 아이가 쓴 한줄평 — 엄마가 보고 공개해요
+const knList = () => (KID || PEEK || WIN ? [] : allRecords.filter((r) => r.noteKid));
+function knPaint() {
+  const l = knList(); $("knOpen").hidden = !l.length; $("knN").textContent = l.length;
+  if (!$("knDialog").open) return;
+  if (!l.length) { $("knDialog").close(); return; }
+  $("knList").innerHTML = l.map((r) => `<li><b>${esc(r.title || "")}</b><small>${esc(kids.find((k) => k.id === r.kid)?.nick || "")}${r.note ? ` · 지금 한줄평 「${esc(r.note)}」` : ""}</small><p>${esc(r.noteKid)}</p><div><button type="button" class="mydv-b rm" data-kn="x" data-id="${esc(r.id)}">지우기</button><button type="button" class="mydv-b" data-kn="ok" data-id="${esc(r.id)}">공개하기</button></div></li>`).join("");
+}
+$("knOpen").addEventListener("click", () => { $("knDialog").showModal(); knPaint(); });
+$("knClose").addEventListener("click", () => $("knDialog").close());
+$("knList").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-kn]"), r = b && allRecords.find((x) => x.id === b.dataset.id); if (!r) return;
+  if (b.dataset.kn === "x" && !confirm("아이가 쓴 이 한줄평을 지울까요?")) return;
+  if (b.dataset.kn === "ok") r.note = r.noteKid; delete r.noteKid;
+  recSave(); viewRecords(); render(); toast(b.dataset.kn === "ok" ? "한줄평을 공개했어요" : "지웠어요");
+});
+// 아이 기기 화면 · 보기만 하는 창: 열 수 있는 창을 정해 둬요
+const KID_OK = new Set("scanSheet recordPage scSheet kidWelcome firstCheer finishSheet activityPage orchardPage stampPage k1Page certPage qrPage bookPage shelfPage viewDialog dayDialog entryDialog manualDialog rpDialog titleDialog photoView lexGo esPage esEdit esRd esSp".split(" "));
+const WIN_NO = new Set("scanSheet recordPage finishSheet activityPage entryDialog manualDialog titleDialog postEdit blogEdit shortEdit bulkDialog kidsDialog catsDialog settingsDialog stampSizePage anyDialog sujuDialog jinDialog kidPick tutorial guardDialog newsDialog a2Dialog devDialog kidDevDialog nickDialog esEdit".split(" "));
+if (KID || WIN) {
+  const open0 = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () {
+    if (KID ? !KID_OK.has(this.id) : WIN_NO.has(this.id)) { if (KID) toast("엄마 화면에서 볼 수 있어요"); else winNo(); return; }
+    return open0.call(this);
+  };
+}
+if (KID) {
+  document.body.classList.add("kidm"); if (!KID.del) document.body.classList.add("nodel");
+  document.querySelector(".brand h1").textContent = `${KID.nick}의 책장`;
+  document.querySelector(".top-btns").insertAdjacentHTML("beforeend", `<button type="button" class="nwin" id="kidOut">나가기</button>`);
+  $("kidOut").addEventListener("click", async () => {
+    if (!confirm("이 기기에서 나갈까요?\n다시 들어오려면 엄마가 만든 새 번호가 필요해요.")) return;
+    try { await sync.signOut(); location.replace(location.pathname); } catch { toast("아직 못 올린 기록이 있어요. 인터넷을 켜고 다시 눌러 주세요", 4000); }
+  });
+}
+
 // ===== v429: 첫 책 — 아이 등록 직후 한 장 · 첫 기록 축하 (과수원 바나나) =====
 const fbNick = () => { const k = kids.find((x) => x.id === activeKid) || kids.find((x) => !x.adult) || kids[0]; return k?.nick || ""; };
 function kwOpen() {
@@ -5948,7 +6030,7 @@ function openSettings() {
   $("setPrivate").checked = !sync.getPublic();
   $("setNickTxt").textContent = sync.myNick() ? `${sync.myNick()} · 게시판에 이 이름으로 보여요` : "게시판에서 쓸 이름을 정해 주세요";
   $("setAdmin").hidden = !sync.amAdmin(); $("setSub").hidden = true; if (AUTH.user && !AUTH.offline && !sync.amAdmin()) sync.isSub().then((v) => { $("setSub").hidden = !v; }).catch(() => {}); /* v705 */
-  paintKakaoLink(); paintMailLogin();
+  paintKakaoLink(); paintMailLogin(); $("setDev").hidden = !DV.on; // v708
   $("settingsDialog").showModal();
 }
 $("setPrivate").addEventListener("change", async (e) => {
@@ -6160,7 +6242,7 @@ function enterPeek(data, kid, uid = null, who = null) {
 }
 function exitPeek() {
   if (PARAMS.get("peek")) { location.href = "/#stats"; return; } // 주소로 들어온 구경은 다시 열기
-  PEEK = null; PEEK_UID = null; store = localStore; mem.clear(); memObj.clear();
+  PEEK = null; PEEK_UID = null; store = WIN ? winStore : localStore; mem.clear(); memObj.clear();
   loadState();
   document.body.classList.remove("peek"); $("peekBar").hidden = true;
   popAt = 0; nbAt = 0; snAt = 0; // 구경하는 동안 숨겼던 홈의 인기글·요즘 책 읽는 집을 돌아오면 바로 다시 그림
@@ -6603,7 +6685,7 @@ $("bulkAll").addEventListener("change", () => {
 });
 $("bulkDel").addEventListener("click", () => {
   const n = records.filter((r) => bulkSel.has(r.id)).length;
-  if (!n) return;
+  if (!n || kidNoDel()) return;
   if (!confirm(`${n}권의 기록을 지울까요?\n읽은 날짜 · 별점 · 독후활동 글 · 포트폴리오에 적힌 읽은 시간이 함께 지워지고 되돌릴 수 없어요.`)) return;
   records = records.filter((r) => !bulkSel.has(r.id));
   { const jn = journal.length; journal = journal.filter((j) => !(j.book && bulkSel.has(j.book))); if (journal.length !== jn) saveJournal(); } // v513
@@ -6883,7 +6965,7 @@ sync.onRemote(() => { if (PEEK) return; loadState(); renderKids(); render(); });
 renderKids();
 render();
 /* v706: 포트폴리오에서 새로 열면 아래쪽 함수들이 준비된 뒤에 그려요 (전에는 오늘 기록이 있으면 여기서 멈춰 시작 화면만 보였음) */
-if (location.hash === "#port") queueMicrotask(() => go("port")); else go(["port", "stats", "board", "blog", "shelf"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home");
+if (location.hash === "#port") queueMicrotask(() => go("port")); else go(KID ? "shelf" : ["port", "stats", "board", "blog", "shelf"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home");
 warmUpDetector();
 // v364: 서비스워커가 "우리 보관함에 없는 표지"를 알려 주면, 로그인한 폰이 작게 줄여(200px webp) 한 번만 올려 둠 → 다음부터 모두 빨리
 const coverQ = [], coverSeen = new Set(); let coverBusy = 0, coverDone = 0;
@@ -6975,9 +7057,9 @@ setInterval(() => { if (!document.hidden) checkVer(0); }, 30 * 60 * 1000); // �
 // 지금 store(내 기록 또는 구경 중인 친구 기록)에서 화면 상태를 다시 읽기
 function loadState() {
   kids = readJSON(KIDS_KEY, []);
-  activeKid = store.getItem(ACTIVE_KEY);
+  activeKid = KID ? KID.kid : store.getItem(ACTIVE_KEY);
   if (!kids.some((k) => k.id === activeKid)) activeKid = kids[0]?.id || null;
-  allRecords = recLoad().map(migrate); viewRecords();
+  allRecords = recLoad().map(migrate).map(kidNote); viewRecords();
   allJournal = readJSON(JOURNAL_KEY, []); viewJournal();
   const cl = readJSON(CATS_KEY, null);
   catList = (Array.isArray(cl) ? cl : [...DEFAULT_CATS]).map((c) => ({ ...c, icon: toIcon(c.icon), ...(c.key === "secret" && c.name === "나만보기" ? { name: "비공개 메모" } : {}) }));
@@ -10213,7 +10295,7 @@ function showAuth(mode, msg = "") {
   $("auGo").textContent = t[0];
   $("auMode").textContent = t[1]; $("auMode").hidden = !t[1];
   $("auForgot").hidden = mode !== "login";
-  $("auSns").hidden = mode === "reset" || mode === "newpw";
+  $("auSns").hidden = mode === "reset" || mode === "newpw"; $("auKid").hidden = mode !== "login"; $("kidForm").hidden = true; // v708
   $("auEmail").hidden = mode === "newpw";
   $("auPass").hidden = mode === "reset";
   $("auPass").value = "";
@@ -10251,6 +10333,21 @@ $("auSns").addEventListener("click", async (e) => {
   try { await sync.signInWith(b.dataset.p); } catch (err) { $("auMsg").textContent = sync.koError(err); b.disabled = false; }
 });
 $("auForgot").addEventListener("click", () => showAuth("reset"));
+// v708: 아이로 들어가기
+const kfOpen = (msg = "") => { $("authForm").hidden = true; $("kidForm").hidden = false; $("kfNum").value = ""; $("kfMsg").textContent = msg; };
+$("auKid").addEventListener("click", () => { kfOpen(); $("kfNum").focus(); });
+$("kfBack").addEventListener("click", () => showAuth("login"));
+$("kfNum").addEventListener("input", () => { const n = $("kfNum").value.replace(/\D/g, "").slice(0, 8); $("kfNum").value = n.length > 4 ? `${n.slice(0, 4)} ${n.slice(4)}` : n; });
+$("kidForm").addEventListener("submit", async (e) => {
+  e.preventDefault(); const n = $("kfNum").value.replace(/\D/g, "");
+  if (n.length !== 8) { $("kfMsg").textContent = "숫자 여덟 개를 모두 넣어 주세요."; return; }
+  $("kfGo").disabled = true; $("kfMsg").textContent = "잠시만요…";
+  try {
+    const r = await sync.kidJoin(n, dvWhat()[1]); if (r.ok) { location.replace(location.pathname); return; }
+    $("kfMsg").textContent = { code: "번호가 맞지 않거나 시간이 지났어요. 엄마에게 새 번호를 받아 주세요.", wait: "여러 번 틀려서 잠깐 쉬어요. 10분 뒤에 다시 해 주세요." }[r.err] || "들어가지 못했어요. 새 번호로 다시 해 주세요.";
+  } catch { $("kfMsg").textContent = "인터넷 연결을 확인하고 다시 해 주세요."; }
+  $("kfGo").disabled = false;
+});
 
 // v600: 보호자 확인 · 개인정보 동의 — 계정마다 한 번. 새로 가입한 분은 꼭, 쓰시던 분은 「다음에」(하루 뒤 다시)
 const GD_VER = "2026-12-30";
@@ -10279,14 +10376,119 @@ async function askGuard(must) {
   });
 }
 
+// ---------- v708: 우리 집 기기 (한 집 5대, 넘으면 하나 빼기) ----------
+// 서버 스위치(my_dev_conf.on_)가 꺼져 있으면 아무것도 적지 않고 화면도 안 보여요. 꺼진 동안은 하루 한 번만 물어봐요
+const DV_KEY = "kbc:dev", DV_OFF = "kbc:devOff";
+var DV = { on: false };
+function dvId() {
+  let v = ""; try { v = localStorage.getItem(DV_KEY) || ""; } catch {}
+  if (!/^[0-9a-f-]{36}$/.test(v)) { v = crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16)); /* 옛 사파리 */ try { localStorage.setItem(DV_KEY, v); } catch { return ""; } }
+  return v;
+}
+function dvWhat() { // 기기 이름: 아이폰 · 사파리 / 윈도우 컴퓨터 · 크롬
+  const u = navigator.userAgent, pad = /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1);
+  const [kind, nm] = pad ? ["tablet", "아이패드"] : /iPhone/.test(u) ? ["phone", "아이폰"] : /Android/.test(u) ? (/Mobile/.test(u) ? ["phone", "안드로이드 휴대폰"] : ["tablet", "안드로이드 태블릿"]) : /Windows/.test(u) ? ["pc", "윈도우 컴퓨터"] : /Macintosh/.test(u) ? ["pc", "맥 컴퓨터"] : ["pc", "컴퓨터"];
+  const br = isStandalone() ? "앱" : /Whale/.test(u) ? "웨일" : /SamsungBrowser/.test(u) ? "삼성 인터넷" : /Edg/.test(u) ? "엣지" : /CriOS|Chrome/.test(u) ? "크롬" : /Firefox|FxiOS/.test(u) ? "파이어폭스" : /Safari/.test(u) ? "사파리" : "";
+  return [kind, br ? `${nm} · ${br}` : nm];
+}
+const dvAgo = (t) => { const n = Math.round((new Date(localDay()) - new Date(localDay(new Date(t)))) / 864e5); return n <= 0 ? "오늘" : n === 1 ? "어제" : n < 30 ? `${n}일 전` : `${Math.floor(n / 30)}달 전`; };
+function dvPaint(st, err = "") {
+  DV = { ...DV, ...st };
+  const gate = !!DV.gate, l = DV.list || [], full = l.length >= DV.lim;
+  $("dvT").textContent = !gate ? "우리 집 기기" : full ? `우리 집 기기가 ${DV.lim}대로 꽉 찼어요` : "이 기기는 목록에서 빠져 있어요";
+  $("dvS").textContent = !gate ? `한 집에 ${DV.lim}대까지 쓸 수 있어요. 안 쓰는 기기는 빼 주세요.` : full ? "안 쓰는 기기를 하나 빼면 이 기기에서 바로 쓸 수 있어요. 기록은 그대로 남아 있어요." : "다시 쓰려면 아래 단추를 눌러 주세요. 기록은 그대로 남아 있어요.";
+  $("dvList").innerHTML = l.map((d) => `<li><span class="grow"><b>${esc(d.name)}</b><small>${d.me ? "지금 이 기기" : `마지막으로 쓴 날 · ${dvAgo(d.last)}`}</small></span>${gate ? "" : `<button type="button" class="mydv-b" data-nm="${esc(d.id)}">이름</button>`}${d.me ? "" : `<button type="button" class="mydv-b rm" data-rm="${esc(d.id)}"${DV.left > 0 || d.old ? "" : " disabled"}>빼기</button>`}</li>`).join("");
+  $("dvLeft").textContent = DV.left > 0 ? `이번 달에 ${DV.left}번 더 뺄 수 있어요. 한 달 넘게 안 쓴 기기는 횟수에 안 세요.` : "이번 달에 뺄 수 있는 횟수를 다 썼어요. 다음 달 1일에 다시 뺄 수 있어요. 급하시면 bananabookcode@gmail.com 으로 알려 주세요.";
+  $("dvBack").hidden = !gate || full; $("dvClose").textContent = gate ? "로그아웃" : "닫기"; $("dvErr").textContent = err;
+}
+async function dvEnter(back) { // 이 기기 넣기 — 되면 true
+  const r = await sync.devCheck(dvId(), ...dvWhat(), back);
+  if (!r?.on) { DV = { on: false }; return true; }
+  if (r.ok) { DV = { on: true }; return true; }
+  DV = { ...r, on: true, gate: true }; return false;
+}
+async function devGate() {
+  if (!AUTH.user || AUTH.offline || PEEK || A2_INAPP()) return; // 카카오톡 · 네이버 안에서 잠깐 연 것은 안 세요
+  try { if (localStorage.getItem(DV_OFF) === localDay()) return; } catch {}
+  if (!dvId()) return;
+  try { if (await dvEnter(false)) { if (!DV.on) { try { localStorage.setItem(DV_OFF, localDay()); } catch {} } return; } } catch { return; } // 서버에 못 물어보면 막지 않아요
+  dvPaint({}); $("devDialog").showModal();
+}
+$("devDialog").addEventListener("cancel", (e) => { if (DV.gate) e.preventDefault(); });
+$("dvList").addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b || b.disabled) return;
+  const id = b.dataset.rm || b.dataset.nm, d = (DV.list || []).find((x) => x.id === id); if (!d) return;
+  if (b.dataset.nm) {
+    const v = prompt("기기 이름을 적어 주세요 (예: 엄마 휴대폰)", d.name); if (v == null) return;
+    try { dvPaint(await sync.devName(id, v, dvId())); } catch { dvPaint({}, "바꾸지 못했어요. 인터넷 연결을 확인해 주세요."); }
+    return;
+  }
+  if (!confirm(`「${d.name}」을(를) 뺄까요?\n그 기기에서는 다시 들어올 때 등록해야 해요. 기록은 지워지지 않아요.`)) return;
+  b.disabled = true;
+  try {
+    const st = await sync.devDrop(id, dvId());
+    if (DV.gate && await dvEnter(true)) { $("devDialog").close(); toast("이 기기를 등록했어요"); return; }
+    dvPaint(DV.gate ? {} : st);
+  } catch (x) { dvPaint(/swaps/.test(String(x?.message || "")) ? { left: 0 } : {}, /swaps/.test(String(x?.message || "")) ? "" : "빼지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요."); }
+});
+$("dvBack").addEventListener("click", async () => {
+  try { if (await dvEnter(true)) { $("devDialog").close(); toast("이 기기를 등록했어요"); } else dvPaint({}); } catch { dvPaint({}, "등록하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요."); }
+});
+$("dvClose").addEventListener("click", async () => {
+  if (!DV.gate) { $("devDialog").close(); return; }
+  try { await sync.signOut(); location.reload(); } catch { dvPaint({}, "로그아웃하지 못했어요. 인터넷 연결을 확인해 주세요."); }
+});
+$("setDev").addEventListener("click", async () => {
+  try { const st = await sync.devList(dvId()); if (!st?.on) return; DV = { on: true }; dvPaint(st); $("settingsDialog").close("away"); $("devDialog").showModal(); } catch { toast("불러오지 못했어요. 인터넷 연결을 확인해 주세요", 3000); }
+});
+
+// ---------- v708: PC 「새 창」 — 보던 화면을 옆에 띄워요 (보기만) ----------
+const NW_IC = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-7"/><path d="M15 3h6v6M21 3l-9.500 9.500"/></svg>';
+function nwinGo(q, w = 760) {
+  const h = Math.min(860, screen.availHeight - 60);
+  if (!window.open(`/?${new URLSearchParams(q)}${q.peek ? "#port" : ""}`, "_blank", `popup,width=${Math.min(w, screen.availWidth - 40)},height=${h}`)) toast("새 창이 막혔어요. 브라우저에서 팝업을 허용해 주세요", 4000);
+}
+const NW_LIB = ["zone", "lang", "menu", "shelf", "sub", "grade", "ar", "q", "sort", "tag", "ser", "serLine", "award", "az", "medal"];
+const nwinQ = {
+  lib: () => { const s = {}; for (const k of NW_LIB) if (bl[k] !== undefined && bl[k] !== "" && !(Array.isArray(bl[k]) && !bl[k].length)) s[k] = bl[k]; return { w: "lib", s: JSON.stringify(s), z: vd.on ? "vid" : wb.on ? "wb" : "" }; },
+  book: () => ({ w: "book", i: bpNow.isbn || "", t: bpNow.title || $("bpTitle").textContent || "", a: bpNow.author || "", c: /^https:/.test(bpNow.cover || "") ? bpNow.cover : "" }),
+  post: () => ({ w: "post", id: postNow?.id || "" }), blog: () => ({ w: "blog", id: blogNow?.id || "" }), mom: () => ({ w: "mom", id: momNow?.uid || "" }),
+  port: () => ({ peek: sync.myId(), kid: activeKid || "" }),
+};
+if (AUTH.user && !AUTH.offline && !KID && !WIN && !PEEK) {
+  const add = (el, k, pos = "beforeend") => el?.insertAdjacentHTML(pos, `<button type="button" class="nwin ic" data-nw="${k}" title="새 창으로 보기" aria-label="새 창으로 보기">${NW_IC}</button>`);
+  add($("listsPage").querySelector(".page-top"), "lib"); add($("bookPage").querySelector(".page-top"), "book"); add($("postView").querySelector(".page-top"), "post");
+  add($("blogView").querySelector(".page-top"), "blog"); add($("momPage").querySelector(".page-top"), "mom"); add(document.querySelector('[data-tab="port"] .ph-btns'), "port", "afterbegin");
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest?.("[data-nw]"); if (!b) return; e.preventDefault(); e.stopPropagation();
+    const q = nwinQ[b.dataset.nw](); if ("id" in q && !q.id) return; nwinGo(q, b.dataset.nw === "lib" || b.dataset.nw === "port" ? 1100 : 760);
+  }, true);
+}
+function winOpenTarget() {
+  document.body.classList.add("winm"); const g = (k) => PARAMS.get(k) || "", D = { lib: "listsPage", book: "bookPage", post: "postView", blog: "blogView", mom: "momPage" }[WIN];
+  const d = D && $(D); if (!d) { location.replace("/"); return; }
+  d.querySelector(".page-in").insertAdjacentHTML("afterbegin", `<p class="win-ro">${NW_IC}보기만 하는 창이에요 · 책 기록과 글쓰기는 원래 창에서 해 주세요</p>`);
+  setTimeout(() => {
+    hideWelcome(); winReady = true;
+    if (WIN === "lib") { let s = {}; try { s = JSON.parse(g("s")); } catch {} for (const k of NW_LIB) if (k in s) bl[k] = s[k]; $("blQ").value = bl.q || ""; d.showModal(); blView(["hub", "lib", "print"].includes(bl.zone) ? bl.zone : "hub"); if (g("z") === "vid") vdShow(true); else if (g("z") === "wb") wbShow(true); }
+    else if (WIN === "book") openBookInfo(g("i"), g("t"), g("a"), g("c"));
+    else if (WIN === "post") openPost(g("id")); else if (WIN === "blog") openBlogPost(g("id")); else openMom(g("id"));
+    d.addEventListener("close", () => setTimeout(() => { if (!document.querySelector("dialog[open]")) window.close(); }, 200));
+  }, 0);
+}
+
 if (PEEK) {
+  if (PEEK_ID === sync.myId()) { $("peekWho").textContent = "내 기록 · 보기만 하는 창이에요. 기록은 원래 창에서 해 주세요"; $("peekBack").textContent = "창 닫기"; $("peekBack").addEventListener("click", (e) => { e.stopImmediatePropagation(); window.close(); }, true); } // v708
   document.body.classList.add("peek");
   $("peekBar").hidden = false;
   hideWelcome();
 } else {
   if (PEEK_ID) { history.replaceState(null, "", location.pathname); toast("지금은 볼 수 없는 책장이에요 (나만 보기로 바뀌었을 수 있어요)", 3500); }
   const mergeAt = (() => { try { return +localStorage.getItem(MERGE_KEY) || 0; } catch { return 0; } })(), merging = mergeAt && Date.now() - mergeAt < 864e5; // v359: 합치기 하루 안
-  if (!AUTH.user) showAuth("login", AUTH.error ? "인터넷에 연결한 뒤 다시 열어 주세요." : merging ? "예전에 가입한 이메일과 비밀번호로 로그인해 주세요. 로그인하면 카카오를 연결해 드려요." : "");
+  if (AUTH.kidOut) { showAuth("login"); kfOpen("연결이 끝났어요. 엄마에게 새 번호를 받아 주세요."); }
+  else if (KID) { welcome.addEventListener("click", hideWelcome); setTimeout(hideWelcome, 900); }
+  else if (WIN) winOpenTarget();
+  else if (!AUTH.user) showAuth("login", AUTH.error ? "인터넷에 연결한 뒤 다시 열어 주세요." : merging ? "예전에 가입한 이메일과 비밀번호로 로그인해 주세요. 로그인하면 카카오를 연결해 드려요." : "");
   else if (merging && !sync.myProviders().includes("kakao")) {
     try { localStorage.removeItem(MERGE_KEY); } catch {}
     setTimeout(async () => { hideWelcome(); if (confirm("예전 계정으로 들어왔어요 🙂\n이제 카카오를 이 계정에 연결할까요?\n(카카오로 잠깐 갔다가 돌아와요)")) { try { await sync.linkWith("kakao"); } catch { toast("연결하지 못했어요. 설정 → 카카오 계정 연결에서 다시 해 주세요", 4000); } } }, 900);
@@ -10296,7 +10498,8 @@ if (PEEK) {
   else if (!kids.length) setTimeout(async () => { hideWelcome(); await askGuard(true); openKids(true); }, 900);
   else if (PROFILE && PROFILE.tu_seen === false) setTimeout(async () => { hideWelcome(); await askGuard(false); openTutorial(); }, 900); // 이미 가입한 회원: 사용법 한 번
   else { welcome.addEventListener("click", hideWelcome); setTimeout(hideWelcome, 1300); setTimeout(() => maybeNews().finally(() => askGuard(false).finally(() => setTimeout(() => maybeA2(), 400))), 1500); }
-  if (AUTH.user && sync.amAdmin() && (() => { try { return localStorage.getItem("kbc:usageDay") !== localDay(); } catch { return true; } })()) setTimeout(checkUsage, 2500); // v358: 저장 공간 확인은 하루 한 번
+  if (!KID && !WIN) setTimeout(devGate, 1600); // v708
+  if (AUTH.user && !KID && !WIN && sync.amAdmin() && (() => { try { return localStorage.getItem("kbc:usageDay") !== localDay(); } catch { return true; } })()) setTimeout(checkUsage, 2500); // v358: 저장 공간 확인은 하루 한 번
 }
 
 // ---------- v276: 예전 주소(kidsbook-theta.vercel.app)로 들어오면 이사 안내 ----------
@@ -10336,6 +10539,7 @@ setTimeout(maybeMove, 1600);
 const NEWS_KEY = "kbc-news-seen";
 let newsNow = null;
 async function maybeNews() {
+  if (KID || WIN) return;
   if (PEEK || !AUTH.user || AUTH.offline || OLD_HOST) return; // 예전 주소에서는 이사 안내만
   let n; try { n = await sync.latestPopup(); } catch { return; }
   if (!n) return;
@@ -10960,6 +11164,7 @@ let alAt = 0; // v350: 마지막으로 알림을 확인한 때
 // v428: 평소에는 마지막으로 받은 뒤 생긴 것만 받아 붙여요 (30일치 전체는 처음 · 종을 눌렀을 때만) — 서버 부담 줄이기
 let alRaw = null, alFetchAt = 0, alUid = "";
 async function checkAlerts(full = false) {
+  if (KID || WIN) return; // v708
   $("bellBtn").hidden = !sync.myId();
   if (!sync.myId()) return;
   alAt = Date.now();
@@ -15244,7 +15449,7 @@ function vsMoveDay(r, s, nd) {
   vsDoneSync(r);
 }
 $("vsDel").addEventListener("click", () => {
-  const { r, s } = VS || {}; if (!r || !s || VS.add) return;
+  const { r, s } = VS || {}; if (!r || !s || VS.add || kidNoDel()) return;
   if (r.sessions.length <= 1) { toast("읽은 날이 하루뿐이에요. 책 기록 아래 「지우기」로 지워 주세요", 3200); return; }
   if (!confirm(`${prettyDay(s.day)} 기록만 지울까요?\n다른 날 기록은 그대로 남아요.`)) return;
   const od = s.day, rd = s.round || 1;
