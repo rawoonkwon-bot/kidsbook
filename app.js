@@ -5944,7 +5944,7 @@ function openSettings() {
   $("acctEmail").textContent = sync.currentEmail() ? `${sync.currentEmail()} 로 로그인했어요${AUTH.offline ? " (지금은 인터넷 없음)" : ""}` : "";
   $("setPrivate").checked = !sync.getPublic();
   $("setNickTxt").textContent = sync.myNick() ? `${sync.myNick()} · 게시판에 이 이름으로 보여요` : "게시판에서 쓸 이름을 정해 주세요";
-  $("setAdmin").hidden = !sync.amAdmin();
+  $("setAdmin").hidden = !sync.amAdmin(); $("setSub").hidden = true; if (AUTH.user && !AUTH.offline && !sync.amAdmin()) sync.isSub().then((v) => { $("setSub").hidden = !v; }).catch(() => {}); /* v705 */
   paintKakaoLink(); paintMailLogin();
   $("settingsDialog").showModal();
 }
@@ -8660,7 +8660,7 @@ async function nbEssays(root, st, kid) {
   const box = root.querySelector(".nb-es"), l = st.essays.filter((x) => x.kid === kid); if (!box || box.dataset.kid !== kid || !l.length) return;
   const bk = l.filter((x) => x.kind === "book").length, nick = (st.data?.kids || []).find((k) => k.id === kid)?.nick || "아이";
   box.innerHTML = `<button type="button" class="nb-eg"><span><b>${esc(nick)}의 바나나문집</b><small>${[bk && `독후감 ${bk}편`, l.length - bk && `창작 글 ${l.length - bk}편`].filter(Boolean).join(" · ")}</small></span><i aria-hidden="true">›</i></button>`;
-  box.firstChild.addEventListener("click", async () => { try { (await import("./essay.js?v674")).openShared(l, nick, st.uid, kid); } catch { toast("바나나문집을 못 열었어요. 인터넷 연결을 확인해 주세요"); } });
+  box.firstChild.addEventListener("click", async () => { try { (await import("./essay.js?v705")).openShared(l, nick, st.uid, kid); } catch { toast("바나나문집을 못 열었어요. 인터넷 연결을 확인해 주세요"); } });
 }
 // v502: 남의 집 책장 — 그 집 아이 흘려듣기 (같은 영상은 한 칸, 최근 본 순서로 옆으로 넘기기 · 누르면 내 흘려듣기 기록 창)
 // v503: 뺄 영상(서버 video_hide) — 폰에 기억해 두고, 홈 영상 줄을 그릴 때 새로 받아요
@@ -9842,12 +9842,12 @@ $("rpBody").addEventListener("click", (e) => {
   $("rpDialog").close(); openView(b.dataset.rpid);
 });
 $("rpClose").addEventListener("click", () => $("rpDialog").close());
-$("esStrip").addEventListener("click", async () => { try { (await import("./essay.js?v674")).openShelf(esCtx()); } catch { alert("바나나문집을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
+$("esStrip").addEventListener("click", async () => { try { (await import("./essay.js?v705")).openShelf(esCtx()); } catch { alert("바나나문집을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
 $("rEs").addEventListener("click", async () => {
   const x = rec?.existing; if (!x) return;
-  try { (await import("./essay.js?v674")).openShelf(esCtx(), { kid: x.kid || activeKid, title: x.title, authors: x.authors || "", publisher: x.publisher || "", cover: x.cover || "", isbn: x.isbn || "" }); } catch { alert("바나나문집을 못 열었어요. 인터넷 연결을 확인해 주세요."); }
+  try { (await import("./essay.js?v705")).openShelf(esCtx(), { kid: x.kid || activeKid, title: x.title, authors: x.authors || "", publisher: x.publisher || "", cover: x.cover || "", isbn: x.isbn || "" }); } catch { alert("바나나문집을 못 열었어요. 인터넷 연결을 확인해 주세요."); }
 });
-$("setGb").addEventListener("click", async () => { try { (await import("./essay.js?v674")).openGlbang(esCtx()); } catch { alert("글방 연결을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
+$("setGb").addEventListener("click", async () => { try { (await import("./essay.js?v705")).openGlbang(esCtx()); } catch { alert("글방 연결을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
 $("portMb").addEventListener("click", () => {
   if (!kids.length) { toast("먼저 아이를 등록해 주세요"); return; }
   if (!kids.some((k) => k.id === mb.kid)) mb.kid = activeKid || kids[0].id;
@@ -11834,6 +11834,12 @@ const agoText = (t) => {
   if (String(t).length > 10 && ms < DAY) { const m = Math.floor(ms / 60000); return m < 5 ? "방금 전" : m < 60 ? `${m}분 전` : `${Math.floor(m / 60)}시간 전`; }
   const n = Math.floor(ms / DAY); return n <= 0 ? "오늘 기록" : n === 1 ? "어제 기록" : `${n}일 전`;
 };
+// v705: 부관리자 화면 · 운영자의 「부관리자」 칸 (sub.js 는 열 때만 불러와요)
+const subCtx = () => ({ sync, esc, ago, toast, plainText, localDay, usePct, tmHow, MENU_KO, MENU_GROUPS, SCREEN_NM, openPost, openFb, reg: () => { regMode = true; regCount = 0; openScanner(); },
+  view: (k, ref) => { if (k === "guest") loadBlog(ref).then((st) => openGuest(st)).catch(() => toast("불러오지 못했어요")); else if (k.startsWith("blog")) openBlogPost(ref); else openPost(ref); },
+  changed: (a) => { if (a === "ar" || a === "undo") arMetaCache.clear(); if (a === "vd" || a === "undo") vd.rows = null; if (a === "rep" || a === "undo") boardLoaded = ""; if (a === "app") sync.loadCorners().then(() => paintSarRows()).catch(() => {}); } });
+$("setSub").addEventListener("click", async () => { $("settingsDialog").close("away"); try { (await import("./sub.js?v705")).openSub(subCtx()); } catch { toast("열지 못했어요. 인터넷 연결을 확인해 주세요"); } });
+$("admSubFold").addEventListener("toggle", async () => { if (!$("admSubFold").open) return; try { (await import("./sub.js?v705")).paintSubAdmin(subCtx(), $("admSub")); } catch { $("admSub").innerHTML = `<p class="muted">불러오지 못했어요</p>`; } });
 $("setAdmin").addEventListener("click", () => { $("settingsDialog").close(); openAdmin(); });
 async function openAdmin() {
   $("admList").innerHTML = `<li class="muted">불러오는 중…</li>`; $("admTiles").innerHTML = ""; $("admStore").textContent = ""; $("admMenu").innerHTML = `<p class="muted">불러오는 중…</p>`; $("admIsbn").hidden = true; admRepSum(null); paintAdmToday(); paintAdmEs();
@@ -11927,7 +11933,7 @@ function paintAdmKids() {
 // v334: 메뉴 사용 — 아래 메뉴 · 자주 쓰는 버튼 · 바나나책방 서랍 · 사랑방을 한 표에 (관리자 계정은 빼고 셈)
 let admMenuDays = 7;
 const MENU_GROUPS = [
-  ["아래 메뉴", [["m_home", "홈"], ["m_port", "포트폴리오"], ["m_blog", "블로그"], ["m_board", "게시판"], ["m_stats", "소식"]]],
+  ["아래 메뉴", [["m_home", "홈"], ["m_port", "포트폴리오"], ["m_blog", "블로그"], ["m_shelf", "내 책장"], ["m_stats", "소식"]]],
   ["자주 쓰는 버튼", [["m_scan", "책 스캔"], ["m_short", "바나나그램 쓰기"], ["m_snmore", "바나나그램 더 보기"], ["m_wblog", "블로그 새 글"], ["m_wpost", "게시판 새 글"], ["m_book", "책 페이지 열기"], ["m_mom", "이웃 집 구경"], ["m_bell", "알림 종"], ["m_bn", "바나나 서랍"]]],
   ["바나나 도서관", [["open", "도서관 열기"], ["nsl", "논술학원 선정도서"], ["tb", "교과서 수록도서"], ["snu", "서울대 추천도서"], ["ct", "고전 시간여행"], ["us", "미국 학교 추천"], ["os", "원서 주제별 목록"], ["ws", "연산 학습지 뽑기"]]],
   ["바나나 사랑방", [["sar_news", "신문 읽어주는 엄마"], ["sar_gb", "글방쪽지"]]],
@@ -11943,7 +11949,7 @@ async function paintAdmMenu() {
     box.innerHTML = `<div class="aw-days">${[7, 30].map((d) => `<button type="button" data-mnd="${d}" aria-pressed="${d === admMenuDays}">${d}일</button>`).join("")}<small>최근 ${admMenuDays}일 · 회원 <b>${st.users}명</b>이 눌렀어요</small></div>
       <table class="kg-tb mn-tb"><thead><tr><th>메뉴</th><th></th><th>횟수</th><th>회원</th></tr></thead>${MENU_GROUPS.map(([g, xs]) => `<tbody><tr class="mn-g"><th colspan="4">${g}</th></tr>${xs.map(row).join("")}</tbody>`).join("")}</table>
       ${st.who.length ? `<details class="mn-who"><summary>많이 누른 회원 ${st.who.length}명</summary><ol class="aw-l">${st.who.map((x) => `<li>${esc(x.nick)} <small>${x.n}번 · 주로 ${esc(MENU_KO[x.top] || x.top)}</small></li>`).join("")}</ol></details>` : ""}
-      <p class="muted mn-note">아래 메뉴·버튼은 12월 10일부터 세요 · 같은 메뉴를 10초 안에 또 누르면 한 번으로 · 관리자 계정은 빼고 셈</p>`;
+      <p class="muted mn-note">아래 메뉴·버튼은 12월 10일부터, 내 책장은 12월 30일부터 세요 · 같은 메뉴를 10초 안에 또 누르면 한 번으로 · 관리자 계정은 빼고 셈</p>`;
   } catch { box.innerHTML = `<p class="muted">불러오지 못했어요</p>`; }
 }
 $("admMenu").addEventListener("click", (e) => { const b = e.target.closest("[data-mnd]"); if (b) { admMenuDays = +b.dataset.mnd; paintAdmMenu(); } });
@@ -12943,7 +12949,7 @@ $("cnGbW").addEventListener("click", async (e) => {
   }
   { const d = localDay(); // 홈 독후감 책장 '다른 글' 탭에도 (책장은 늘 우리 집만 봐요)
     const { error } = await (await sync.sbClient()).from("essay_books").insert({ user_id: sync.myId(), kind: "other", kid: k.id, title: `「${p.title}」을 읽고`.slice(0, 200), ym: d.slice(0, 7), grp: "글방쪽지", cat: "글방쪽지", pieces: [{ k: "kid", l: "글", x: body }] });
-    if (error) toast("바나나문집에는 못 넣었어요 · 포트폴리오에는 남아요", 3000); else import("./essay.js?v674").then((m) => m.esStale?.()).catch(() => {}); }
+    if (error) toast("바나나문집에는 못 넣었어요 · 포트폴리오에는 남아요", 3000); else import("./essay.js?v705").then((m) => m.esStale?.()).catch(() => {}); }
   gbwEnsureCat();
   allJournal.push({ id: uid(), day: localDay(), cat: "gb", kid: k.id, gbPost: p.id, gbTitle: p.title, gbBody: body, gbPub: gbwPub, text: `「${p.title}」 글방쪽지를 읽고\n\n${body}` });
   store.setItem(JOURNAL_KEY, JSON.stringify(allJournal)); viewJournal(); render();

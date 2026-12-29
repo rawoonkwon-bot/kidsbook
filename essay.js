@@ -359,11 +359,11 @@ export function wGrid(g) {
   const H = g[hi].map(s), at = (re) => H.findIndex((h) => re.test(h)), ct = at(/^(작품|제목|책 ?제목|도서명)/), ca = at(/저자|지은이|작가|글쓴이/), ck = at(/분류|갈래|종류|장르/);
   let cw = at(/주차|회차|차시|시기|묶음/); if (cw < 0 && ct > 0 && !H[ct - 1]) cw = ct - 1;
   let y = "", m = ""; for (const r of g.slice(0, hi + 1)) for (const c of r) { y ||= (s(c).match(/(20\d\d)\s*년/) || [])[1] || ""; m ||= (s(c).match(/(?:^|\D)(\d{1,2})\s*월/) || [])[1] || ""; }
-  const weeks = []; let a = "", k = "", w = null;
+  const weeks = []; let a = "", k = "", w = null, was = null;
   for (const r of g.slice(hi + 1)) {
     if (!r.some((c) => s(c))) { a = k = ""; continue; }
     const wk = cw >= 0 ? wOneLine(r[cw]) : "", t = wOneLine(r[ct]);
-    if (wk) { const q = wk.match(/^(.*?(?:주차|주|회차|회|차시))\s*\(?(.*?)\)?$/); w = { n: q ? q[1] : wk, sub: q ? q[2] : "", works: [] }; weeks.push(w); a = k = ""; }
+    if (wk && wk !== was) { was = wk; /* v705: 줄마다 같은 주차가 적힌 표는 한 묶음으로 */ const q = wk.match(/^(.*?(?:주차|주|회차|회|차시))\s*\(?(.*?)\)?$/); w = { n: q ? q[1] : wk, sub: q ? q[2] : "", works: [] }; weeks.push(w); a = k = ""; }
     if (!t) continue;
     if (!w) weeks.push(w = { n: "", sub: "", works: [] });
     if (ca >= 0) a = wOneLine(r[ca]) || a; if (ck >= 0) k = wOneLine(r[ck]).slice(0, 10) || k;
@@ -382,8 +382,8 @@ function wPaint() {
   const n = D.weeks.reduce((a, x) => a + wParse(x.tx).length, 0);
   $("esWkBody").innerHTML = `${D.to.room ? `<p class="es-note" style="margin:0 0 12px">「${esc(D.to.name)}」 글방에 연결된 아이들 문집에 똑같이 나와요.</p>` : ""}
   <div class="es-f"><label for="wkYm">어느 달인가요?</label><input class="es-in" id="wkYm" type="month" value="${esc(D.ym)}"></div>
-  <div class="es-f"><b>파일로 넣기</b><div class="wk-up"><label class="es-btn sm">${ico("upload")}엑셀<input type="file" id="wkXl" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label><label class="es-btn sm">${ico("camera")}사진<input type="file" id="wkPh" accept="image/*" hidden></label></div>
-   <p class="es-note${D.err ? " bad" : ""}" id="wkMsg" aria-live="polite">${D.msg || "엑셀에는 「작품명」이나 「제목」 칸이 있어야 해요. 사진은 AI가 읽어서 틀린 글자가 있을 수 있어요."}</p></div>
+  <div class="es-f"><b>파일로 넣기</b><div class="wk-up"><label class="es-btn sm">${ico("upload")}엑셀<input type="file" id="wkXl" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label><label class="es-btn sm">${ico("camera")}표 사진<input type="file" id="wkPh" accept="image/*" hidden></label></div>
+   <p class="es-note${D.err ? " bad" : ""}" id="wkMsg" aria-live="polite">${D.msg || "엑셀에는 「작품명」이나 「제목」 칸이 있어야 해요. 사진은 작품 표만 나오게 올려 주세요. 외부 AI(미국 Anthropic)로 보내 글자를 읽고, 틀린 글자가 있을 수 있어요."}</p></div>
   ${D.weeks.map((x, i) => `<div class="es-f wk-e"><div class="es-row"><input class="es-in" data-wi="${i}" data-f="n" value="${esc(x.n)}" placeholder="1주차" maxlength="30" aria-label="묶음 이름" style="flex:0 0 92px"><input class="es-in" data-wi="${i}" data-f="sub" value="${esc(x.sub)}" placeholder="주제 (안 써도 돼요)" maxlength="80" aria-label="주제" style="flex:1;min-width:0">${D.weeks.length > 1 ? `<button type="button" class="es-btn sm red" data-wx="${i}" aria-label="${esc(x.n || "이 묶음")} 지우기">✕</button>` : ""}</div>
    <textarea class="es-in" data-wi="${i}" data-f="tx" rows="${Math.min(14, Math.max(5, String(x.tx).split("\n").length + 1))}" placeholder="[시]\n작품, 지은이\n[소설]\n작품, 지은이" aria-label="작품들">${esc(x.tx)}</textarea></div>`).join("")}
   <p class="es-note">한 줄에 작품 하나씩, 쉼표 뒤에 지은이를 적어요.</p>

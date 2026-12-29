@@ -2102,6 +2102,11 @@ export async function alertsBundle(since) {
   return { list: data?.alerts || [], seen: data?.seen ? Date.parse(data.seen) : 0, read: Array.isArray(data?.read) ? data.read : [], followers: data?.followers || [] };
 }
 export const adminPickStats = (days = 7) => rpc("admin_pick_stats", { p_days: days });
+// v705: 부관리자 — 설정을 열 때 한 번만 물어봐요 (등록된 분만 화면이 열리고, 숫자와 처리할 일만 와요)
+let subOk = null; export const isSub = async () => { if (!user) return false; if (subOk?.[0] !== user.id) { const id = user.id, v = !!(await rpc("is_sub")); subOk = [id, v]; } return subOk[1]; };
+export const subHome = () => rpc("sub_home"), subFlow = (day = null) => rpc("sub_flow", { p_day: day }), subStat = (what, days = 7) => rpc("sub_stat", { p_what: what, p_days: days });
+export const subApp = (id, st, memo = "") => rpc("sub_app", { p_id: id, p_status: st, p_memo: memo }), subAr = (id, on) => rpc("sub_ar", { p_id: id, p_apply: on }), subVd = (id, on) => rpc("sub_vd", { p_id: id, p_apply: on }), subRep = (k, id, hide) => rpc("sub_rep", { p_kind: k, p_id: id, p_hide: hide });
+export const adminSubList = () => rpc("admin_sub_list"), adminSubFind = (q) => rpc("admin_sub_find", { p_nick: q }), adminSubSet = (uid, on) => rpc("admin_sub_set", { p_uid: uid, p_on: on }), adminSubUndo = (id) => rpc("admin_sub_undo", { p_id: id });
 export const adminMenuStats = (days = 7) => rpc("admin_menu_stats", { p_days: days }); // v334: 메뉴 사용
 // v322: 바나나 사랑방 코너별 누른 기록 (관리자만)
 export const adminSarStats = (days = 7) => rpc("admin_sar_stats", { p_days: days });

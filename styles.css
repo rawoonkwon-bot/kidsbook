@@ -3806,10 +3806,10 @@ a.ulink:hover { text-decoration-color: currentColor; }
 .sar-row.is-new .sar-soon { background: #fff; color: #C2392B; font-weight: 800; max-width: 55%; overflow: hidden; text-overflow: ellipsis; border: 1px solid #F3C6BF; }
 /* v344: 회원 관리 — 컴퓨터에서는 넓게, 회원 목록은 두 줄로 */
 @media (min-width: 900px) {
-  #adminPage .page-in { max-width: 900px; }
-  #adminPage .adm-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  #adminPage .adm-list > li:only-child { grid-column: 1 / -1; }
-  #adminPage .adm-list > li > .adm-row { height: 100%; }
+  :is(#adminPage, #subPage) .page-in { max-width: 900px; }
+  :is(#adminPage, #subPage) .adm-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  :is(#adminPage, #subPage) .adm-list > li:only-child { grid-column: 1 / -1; }
+  :is(#adminPage, #subPage) .adm-list > li > .adm-row { height: 100%; }
 }
 /* v345: 코너 목록 — 글쓴이를 날짜 옆 오른쪽으로 붙이고 제목을 더 길게 */
 #cnList .plr-w { width: auto; max-width: 96px; text-align: right; }
@@ -4630,31 +4630,31 @@ dialog.td-dlg { overflow: hidden; }
 .tb-early { font-size: 12px; margin: 0 0 6px; }
 
 /* v443: 관리자 화면 — 모든 칸을 같은 카드로, 작게 · 촘촘하게 */
-#adminPage .adm-sub { margin: -6px 0 8px; font-size: 12px; }
-#adminPage .adm-c { display: block; background: var(--card, #FBFAF6); border-radius: 14px; box-shadow: var(--raise-s); padding: 10px 12px; margin: 0 0 8px; }
-#adminPage .adm-c > .adm-h, #adminPage .adm-c > summary.adm-h { margin: 0; font-size: 15px; gap: 6px; }
-#adminPage .adm-c > .adm-h small { font-size: 11.5px; font-weight: 600; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#adminPage .adm-fold.adm-c > summary .af-go { flex: none; font-size: 12px; }
-#adminPage .adm-fold.adm-c[open] > summary { margin-bottom: 8px; }
-#adminPage .adm-c > .adm-h + * { margin-top: 8px; }
-#adminPage .adm-tiles { gap: 6px; margin: 8px 0 0; }
-#adminPage .adm-tiles div, #adminPage .act-tiles div { background: #fff; box-shadow: none; border-radius: 10px; padding: 6px 4px; }
-#adminPage .adm-tiles b, #adminPage .act-tiles b { font-size: 18px; line-height: 1.2; }
-#adminPage .adm-tiles small, #adminPage .act-tiles small { font-size: 11px; }
-#adminPage .adm-act { margin: 8px 0 0; }
-#adminPage .adm-act .act-h { margin: 0 0 6px; }
-#adminPage .adm-act .act-h b { font-size: 13px; }
-#adminPage .act-tiles { gap: 6px; }
-#adminPage .adm-c .adm-ws, #adminPage .adm-c .adm-menu { background: transparent; box-shadow: none; padding: 0; }
-#adminPage .adm-c .adm-isbn { background: #fff; box-shadow: none; border-radius: 10px; padding: 7px 10px; font-size: 13px; }
-#adminPage .adm-c .adm-todo > * { margin: 6px 0 0; }
-#adminPage .adm-c .adm-reg { background: #fff; box-shadow: none; padding: 9px 10px; margin: 0 0 6px; }
-#adminPage .adm-c .adm-reg .ico { width: 32px; height: 32px; padding: 7px; }
-#adminPage .adm-c .adm-reg b { font-size: 14px; }
-#adminPage .adm-bad { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 999px; background: #E24B4A; color: #fff; font-size: 11px; font-weight: 800; text-align: center; line-height: 18px; }
-#adminPage .ca-done { margin-top: 6px; }
-#adminPage .ca-done > summary { cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--forest); padding: 2px 0; }
-#adminPage .ca-done[open] > summary { margin-bottom: 6px; }
+:is(#adminPage, #subPage) .adm-sub { margin: -6px 0 8px; font-size: 12px; }
+:is(#adminPage, #subPage) .adm-c { display: block; background: var(--card, #FBFAF6); border-radius: 14px; box-shadow: var(--raise-s); padding: 10px 12px; margin: 0 0 8px; }
+:is(#adminPage, #subPage) .adm-c > .adm-h, :is(#adminPage, #subPage) .adm-c > summary.adm-h { margin: 0; font-size: 15px; gap: 6px; }
+:is(#adminPage, #subPage) .adm-c > .adm-h small { font-size: 11.5px; font-weight: 600; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(#adminPage, #subPage) .adm-fold.adm-c > summary .af-go { flex: none; font-size: 12px; }
+:is(#adminPage, #subPage) .adm-fold.adm-c[open] > summary { margin-bottom: 8px; }
+:is(#adminPage, #subPage) .adm-c > .adm-h + * { margin-top: 8px; }
+:is(#adminPage, #subPage) .adm-tiles { gap: 6px; margin: 8px 0 0; }
+:is(#adminPage, #subPage) .adm-tiles div, :is(#adminPage, #subPage) .act-tiles div { background: #fff; box-shadow: none; border-radius: 10px; padding: 6px 4px; }
+:is(#adminPage, #subPage) .adm-tiles b, :is(#adminPage, #subPage) .act-tiles b { font-size: 18px; line-height: 1.2; }
+:is(#adminPage, #subPage) .adm-tiles small, :is(#adminPage, #subPage) .act-tiles small { font-size: 11px; }
+:is(#adminPage, #subPage) .adm-act { margin: 8px 0 0; }
+:is(#adminPage, #subPage) .adm-act .act-h { margin: 0 0 6px; }
+:is(#adminPage, #subPage) .adm-act .act-h b { font-size: 13px; }
+:is(#adminPage, #subPage) .act-tiles { gap: 6px; }
+:is(#adminPage, #subPage) .adm-c .adm-ws, :is(#adminPage, #subPage) .adm-c .adm-menu { background: transparent; box-shadow: none; padding: 0; }
+:is(#adminPage, #subPage) .adm-c .adm-isbn { background: #fff; box-shadow: none; border-radius: 10px; padding: 7px 10px; font-size: 13px; }
+:is(#adminPage, #subPage) .adm-c .adm-todo > * { margin: 6px 0 0; }
+:is(#adminPage, #subPage) .adm-c .adm-reg { background: #fff; box-shadow: none; padding: 9px 10px; margin: 0 0 6px; }
+:is(#adminPage, #subPage) .adm-c .adm-reg .ico { width: 32px; height: 32px; padding: 7px; }
+:is(#adminPage, #subPage) .adm-c .adm-reg b { font-size: 14px; }
+:is(#adminPage, #subPage) .adm-bad { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 999px; background: #E24B4A; color: #fff; font-size: 11px; font-weight: 800; text-align: center; line-height: 18px; }
+:is(#adminPage, #subPage) .ca-done { margin-top: 6px; }
+:is(#adminPage, #subPage) .ca-done > summary { cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--forest); padding: 2px 0; }
+:is(#adminPage, #subPage) .ca-done[open] > summary { margin-bottom: 6px; }
 
 /* v443: 잠수네 가져올 기간 · 가져온 기록 지우기 */
 .suju-span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; font-size: 13px; }
@@ -4669,11 +4669,11 @@ dialog.td-dlg { overflow: hidden; }
 .jd-row small { flex: 1; min-width: 0; color: var(--muted); font-size: 12px; }
 .jd-del { flex: none; border: 1px solid #E2A6A6; color: #A32D2D; background: #FFF5F5; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .jd-del.arm { background: #A32D2D; color: #fff; border-color: #A32D2D; }
-#adminPage .page-in { gap: 0; }
-#adminPage .page-title { margin-bottom: 4px; }
-#adminPage .adm-c > summary.adm-h { font-weight: 700; color: var(--forest-d); }
-#adminPage .adm-c p.muted { margin: 6px 0 0; font-size: 13px; }
-#adminPage .adm-c > summary.adm-h small { font-size: 11.5px; font-weight: 600; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(#adminPage, #subPage) .page-in { gap: 0; }
+:is(#adminPage, #subPage) .page-title { margin-bottom: 4px; }
+:is(#adminPage, #subPage) .adm-c > summary.adm-h { font-weight: 700; color: var(--forest-d); }
+:is(#adminPage, #subPage) .adm-c p.muted { margin: 6px 0 0; font-size: 13px; }
+:is(#adminPage, #subPage) .adm-c > summary.adm-h small { font-size: 11.5px; font-weight: 600; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* v448: 독서 리포트 아이 고르기 */
 #rpKids { margin: -4px 0 10px; }
@@ -6885,37 +6885,37 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
   .bw-card .mom-chips { margin: 0; }
 }
 /* ----- 관리 화면 ----- */
-#adminPage .page-in { max-width: 760px; }
-#adminPage .page-title, .adm-t2 h2 { margin: 0 0 10px; font-size: 22px; font-weight: 700; color: var(--ink); }
+:is(#adminPage, #subPage) .page-in { max-width: 760px; }
+:is(#adminPage, #subPage) .page-title, .adm-t2 h2 { margin: 0 0 10px; font-size: 22px; font-weight: 700; color: var(--ink); }
 .adm-t2 { display: flex; align-items: baseline; justify-content: space-between; margin: 16px 0 0; } .adm-t2 small { font-size: 14px; color: #5F685F; }
-#adminPage .adm-c, #adminPage .adm-arq.adm-flow { background: #fff; border: 0; border-radius: 16px; box-shadow: none; padding: 14px 16px; margin: 0 0 12px; }
-#adminPage .adm-first { padding: 2px 16px; }
+:is(#adminPage, #subPage) .adm-c, :is(#adminPage, #subPage) .adm-arq.adm-flow { background: #fff; border: 0; border-radius: 16px; box-shadow: none; padding: 14px 16px; margin: 0 0 12px; }
+:is(#adminPage, #subPage) .adm-first { padding: 2px 16px; }
 .adm-r { display: block; width: 100%; box-sizing: border-box; border: 0; border-top: 1px solid #ECE7DC; background: none; padding: 0; font: inherit; color: inherit; text-align: left; }
 .adm-first > .adm-r:first-child { border-top: 0; }
 .adm-r > summary, button.adm-r, div.adm-r { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; list-style: none; cursor: pointer; font-size: 15px; } div.adm-r { cursor: default; }
 .adm-r > summary::-webkit-details-marker, .fl-g > summary::-webkit-details-marker, .fl-md > summary::-webkit-details-marker { display: none; }
 .adm-r span { font-size: 14px; color: #4F574F; } .adm-r span.adm-red { color: #B3261E; font-weight: 700; }
 .adm-r[open] { padding-bottom: 12px; }
-#adminPage .adm-r .adm-arq { margin: 0 0 8px; }
+:is(#adminPage, #subPage) .adm-r .adm-arq { margin: 0 0 8px; }
 .adm-h3 { margin: 0 0 4px; font-size: 17px; font-weight: 700; }
 .td-top { display: flex; justify-content: space-between; align-items: flex-end; } .td-top small { display: block; font-size: 13px; color: #5F685F; } .td-top b { display: block; font-size: 32px; line-height: 1.2; } .td-top b i { font-style: normal; font-size: 16px; font-weight: 500; } .td-top .r { text-align: right; } .td-top .r b { font-size: 22px; line-height: 1.4; }
 .td-h { height: 60px; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px; align-items: end; margin: 14px 0 4px; } .td-h i { max-width: 28px; width: 100%; min-height: 2px; background: #6F9F97; border-radius: 3px; }
 .td-x { display: flex; justify-content: space-between; font-size: 12px; color: #5F685F; }
-#adminPage .td-n { padding: 2px 16px; } .td-n > div { display: grid; grid-template-columns: minmax(0, 1fr) 64px 104px; align-items: center; min-height: 44px; border-top: 1px solid #ECE7DC; font-size: 15px; } .td-n > div:first-child { border-top: 0; } .td-n b, .td-n small { text-align: right; } .td-n small { font-size: 13px; color: #5F685F; }
+:is(#adminPage, #subPage) .td-n { padding: 2px 16px; } .td-n > div { display: grid; grid-template-columns: minmax(0, 1fr) 64px 104px; align-items: center; min-height: 44px; border-top: 1px solid #ECE7DC; font-size: 15px; } .td-n > div:first-child { border-top: 0; } .td-n b, .td-n small { text-align: right; } .td-n small { font-size: 13px; color: #5F685F; }
 .td-p { display: grid; grid-template-columns: 104px minmax(0, 1fr) 44px; gap: 10px; align-items: center; min-height: 34px; font-size: 14px; } .td-p > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .td-p u { height: 12px; border-radius: 6px; background: #F0EDE5; overflow: hidden; } .td-p u i { display: block; height: 12px; border-radius: 6px; background: #6F9F97; } .td-p b { text-align: right; }
 .m-row { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; border: 0; border-top: 1px solid #ECE7DC; background: none; padding: 9px 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; } .m-row:disabled { cursor: default; }
 .m-row .av { flex: none; width: 40px; height: 40px; } .m-a { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; } .m-n { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; } .m-n b { font-size: 15.5px; }
 .m-a > small { font-size: 13px; color: #5F685F; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .m-r { flex: none; text-align: right; font-size: 14px; } .m-r b { display: block; font-size: 15px; } .m-r small { font-size: 12px; color: #5F685F; } .m-row .go { flex: none; font-style: normal; font-size: 18px; color: #8A9188; }
-#adminPage .adm-list { gap: 0; margin: 0; } #adminPage .adm-list li:first-child .m-row { border-top: 0; }
+:is(#adminPage, #subPage) .adm-list { gap: 0; margin: 0; } :is(#adminPage, #subPage) .adm-list li:first-child .m-row { border-top: 0; }
 .adm-sel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0; } .adm-sel select { min-width: 0; min-height: 44px; border: 1px solid #DDD6C7; border-radius: 12px; background: #fff; padding: 0 8px; font: inherit; font-size: 14px; color: var(--ink); }
-#adminPage .adm-flow > details > summary { font-size: 15px; color: var(--ink); min-height: 24px; } #adminPage .adm-flow .adm-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } #adminPage .adm-flow .adm-tiles div { padding: 6px 0; } #adminPage .adm-flow .adm-tiles small { font-size: 11.5px; }
+:is(#adminPage, #subPage) .adm-flow > details > summary { font-size: 15px; color: var(--ink); min-height: 24px; } :is(#adminPage, #subPage) .adm-flow .adm-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } :is(#adminPage, #subPage) .adm-flow .adm-tiles div { padding: 6px 0; } :is(#adminPage, #subPage) .adm-flow .adm-tiles small { font-size: 11.5px; }
 .fl-g { border-top: 1px solid #ECE7DC; } .fl-g > summary { display: flex; align-items: center; gap: 6px; min-height: 48px; list-style: none; cursor: pointer; font-size: 15px; color: var(--ink) !important; } .fl-g > summary span { color: #5F685F; } .fl-g > summary::after { content: "⌄"; margin-left: auto; color: #5F685F; } .fl-g[open] > summary::after { content: "⌃"; }
 .fl-md > summary { min-height: 44px; display: flex; align-items: center; justify-content: center; list-style: none; cursor: pointer; font-size: 14px; font-weight: 700; color: var(--forest) !important; border-top: 1px solid #ECE7DC; }
 #admUserPage .au-head { display: block; background: #fff; border-radius: 16px; padding: 16px; } .au-t { display: flex; align-items: center; gap: 12px; } .au-t .av { width: 48px; height: 48px; flex: none; } .au-t b { font-size: 20px; } .au-t .m-n { margin-top: 4px; }
 .au-i { display: grid; gap: 8px; margin: 14px 0 0; font-size: 14px; } .au-i > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; } .au-i span { color: #5F685F; } .au-i b { font-weight: 500; overflow-wrap: anywhere; } .au-i b span { color: inherit; } .au-i small { color: #5F685F; }
 .au-sh { width: 100%; min-height: 44px; margin-top: 14px; border: 1px solid #DDD6C7; border-radius: 12px; background: #fff; font: inherit; font-size: 15px; font-weight: 700; color: var(--ink); cursor: pointer; }
 .vs { list-style: none; margin: 4px 0 14px; padding: 2px 16px; background: #fff; border-radius: 16px; } .vs li { display: grid; grid-template-columns: 82px minmax(0, 1fr) auto; gap: 8px; padding: 10px 0; border-top: 1px solid #ECE7DC; font-size: 14px; line-height: 1.45; } .vs li:first-child { border-top: 0; } .vs li.muted { display: block; } .vs li > span:first-child small { display: block; font-size: 13px; color: #5F685F; } .vs i { font-style: normal; }
-#adminPage .adm-fold.adm-c[open] > summary .af-go { font-size: 0; }
+:is(#adminPage, #subPage) .adm-fold.adm-c[open] > summary .af-go { font-size: 0; }
 .tab[data-tab="stats"] .st-box .vbars { margin-bottom: 24px; }
 .adm-sel select { font-size: 13px; padding: 0 4px; }
 #auHead.au-head > .au-t { display: flex; flex-direction: row; align-items: center; text-align: left; gap: 12px; } #auHead .au-t > div { min-width: 0; } #auHead .au-t b { display: block; font-size: 20px; }
@@ -7345,3 +7345,12 @@ ul.fo-ls li { align-items: flex-start; } ul.fo-ls :is(.fo-t, .fo-t0) { margin-to
 /* v704: 메모도 다른 칸처럼 바로 쓰기 */
 .day-group .day-item.mm { cursor: text; padding-left: 0; } .day-group .day-item.mm > .x { align-self: flex-start; cursor: pointer; } .day-item.mm .dx::after, .day-item.mm .dx textarea { padding: 1px 6px; font-size: 15px; line-height: 1.6; } .day-item.mm .dx-l { min-height: 34px; }
 .day-item.mm .dx.e:not(.dx-l):not(:focus-within) { height: 10px; overflow: hidden; } .mm-ln { margin: 2px 6px 6px; font-size: 13.5px; overflow-wrap: anywhere; } .day-item.mm .yt-card { margin: 4px 6px 8px; }
+/* v705: 부관리자 화면 */
+.mn-tb td:first-child, .mn-tb td:nth-child(3), .mn-tb td:nth-child(4) { white-space: nowrap; } :is(#adminPage, #subPage) .mn-tb { max-width: none; }
+.s-r { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid #F1EDE3; } .s-r .m-a { min-width: 0; display: grid; overflow-wrap: anywhere; } .s-r b, .s-ap > b { font-size: 14.5px; } .s-r small, .s-ap small { color: #5F685F; font-size: 13px; } .s-r em { font-style: normal; font-weight: 700; color: var(--forest); }
+.s-bs { display: flex; gap: 6px; flex: none; } .s-b { border: 1px solid #DDD5C5; background: #fff; border-radius: 999px; padding: 7px 13px; font: inherit; font-size: 13px; color: #24302A; white-space: nowrap; cursor: pointer; } .s-b.on { background: var(--forest); border-color: var(--forest); color: #fff; } .s-b:disabled { opacity: .5; }
+.s-ap { display: grid; gap: 4px; padding: 10px 0; border-top: 1px solid #F1EDE3; } .s-ap p { margin: 0; font-size: 14px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; } .s-ap .s-bs { justify-content: flex-end; margin-top: 4px; }
+.s-one { margin: 8px 0 4px; font-size: 13px; color: #5F685F; } :is(#adminPage, #subPage) .s-n { padding: 0; } .s-n > div > span { min-width: 0; overflow-wrap: anywhere; } :is(#adminPage, #subPage) .adm-tiles.s-t4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#subPage .adm-reg.s-reg { width: 100%; background: #fff; border-radius: 16px; box-shadow: none; padding: 14px 16px; margin: 0 0 12px; } .s-f { display: flex; gap: 8px; align-items: center; margin: 10px 0 0; } .s-f .sub-input { flex: 1; min-width: 0; margin: 0; }
+.s-tb > summary { cursor: pointer; font-size: 14px; padding: 5px 0; } .s-tb small, .s-fn { font-size: 12.5px; color: #5F685F; overflow-wrap: anywhere; line-height: 1.6; }
+.s-r .m-a small { white-space: normal; overflow: visible; } .s-n b, .s-n > div > small { white-space: nowrap; } :is(#adminPage, #subPage) .s-n > div { grid-template-columns: minmax(0, 1fr) auto minmax(84px, auto); gap: 10px; }

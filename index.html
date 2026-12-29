@@ -1172,6 +1172,7 @@
         <b>설정</b>
         <span></span>
       </div>
+      <button type="button" class="set-row" id="setSub" hidden><span class="si" data-ico="star"></span><span class="st"><b>부관리자</b><small>처리할 일과 오늘 숫자</small></span><span>›</span></button>
       <button type="button" class="set-row" id="setAdmin" hidden><span class="si" data-ico="crown"></span><span class="st"><b>회원 관리</b><small>관리자에게만 보여요 · 회원 · 신고된 글</small></span><span>›</span></button>
       <button type="button" class="set-row" id="setA2hs"><span class="si" data-ico="device-mobile"></span><span class="st"><b>바탕화면에 고정하기</b><small>앱처럼 아이콘으로 바로 열기</small></span><span>›</span></button>
       <button type="button" class="set-row" id="setTutorial"><span class="si" data-ico="help-circle"></span><span class="st"><b>사용법 다시 보기</b><small>처음에 본 6장짜리 안내</small></span><span>›</span></button>
@@ -2041,11 +2042,19 @@
       <details class="adm-fold adm-c"><summary class="adm-h">코너 통계 <small>최근 30일 · 코너에 들어온 회원</small><span class="af-go">펼치기 ›</span></summary>
       <div class="adm-ws adm-corner" id="admCorner"></div>
       </details>
+      <details class="adm-fold adm-c" id="admSubFold"><summary class="adm-h">부관리자 <small id="admSubSum">정하기 · 한 일 보기</small><span class="af-go">펼치기 ›</span></summary><div id="admSub"><p class="muted">불러오는 중…</p></div></details>
       <details class="adm-fold adm-c"><summary class="adm-h">관리 도구 <small>책 등록 모드 · 전체 백업</small><span class="af-go">펼치기 ›</span></summary>
       <p class="adm-isbn" id="admIsbn" hidden></p>
       <button type="button" class="adm-reg" id="admReg"><span data-ico="barcode"></span><span><b>책 등록 모드</b><small>도서관에서 바코드를 찍어 함께 쓰는 책 목록에 넣어요 (내 책장엔 안 남아요)</small></span></button>
       <button type="button" class="adm-reg" id="admBackup"><span data-ico="download"></span><span><b>전체 백업 내려받기</b><small>모든 회원 기록을 파일 하나로 받아요 (비밀 기록 포함 · 컴퓨터에만 보관하세요)</small></span></button>
       </details>
+    </div>
+  </dialog>
+  <!-- v705: 부관리자 화면 (sub.js) -->
+  <dialog id="subPage" class="page">
+    <div class="page-in">
+      <div class="page-top"><button type="button" class="x-btn" id="subClose" aria-label="닫기">✕</button></div>
+      <div id="subBody"></div>
     </div>
   </dialog>
   <dialog id="admRepPage" class="page">
