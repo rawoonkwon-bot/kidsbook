@@ -5514,7 +5514,7 @@ function setKid(id) {
   viewRecords(); viewJournal(); refreshCats();
   $("monthFilter").value = "all";
   renderKids(); render();
-  if (typeof mtPaint === "function" && !PEEK) { mtPaint(); if (MT) sarRe(); } // v531: 참가한 팀방은 고른 아이 것만
+  if (typeof mtPaint === "function" && !PEEK) mtPaint(); // v531: 참가한 팀방은 고른 아이 것만
 }
 $("statKids").addEventListener("click", (e) => {
   const b = e.target.closest("[data-kid]"); if (b && b.dataset.kid !== activeKid) setKid(b.dataset.kid);
@@ -14863,8 +14863,8 @@ function paintSarRows() {
     const main = x.key === "news" || x.key === "gb" || x.key === NB;
     (main ? box : tbx).insertBefore(Object.assign(document.createElement("div"), { innerHTML: `<button type="button" class="sar-row${x.hidden ? " is-prep" : rec && main ? " is-new" : ""}" data-sar="${esc(x.key)}"><span class="sar-ic${x.icon === "heart" ? " is-heart" : ""}" aria-hidden="true">${x.key === "gb" ? GB_LOGO : icHtml(x.icon)}</span><span class="sar-t">${esc(x.name)}</span><span class="sar-soon">${x.hidden ? "준비 중 · 회원에겐 안 보여요" : x.key === NB ? nbBadge() : main ? esc(x.note || "") : TM_ST || !AUTH.user ? tmBadge(x) : ""}</span></button>` }).firstChild, main ? ms : null);
   }
-  { // 팀방 기호 = 종류(햇살 매일 · 달력 일주일 · 고리 링크), 상자 분홍 바탕 = 지금 고른 아이가 참가 중 (대장님 A안 12/29). 종류를 모르면 원래 기호 그대로
-    const kn = kidNow()?.nick, my = new Set([...(MT || []).filter((x) => !x.out && (!kn || x.kid_nick === kn)).map((x) => x.corner), ...TM_MY]); // TM_MY = 팀장에게 링크를 받은 링크 팀방
+  { // 팀방 기호 = 종류(햇살 매일 · 달력 일주일 · 고리 링크), 상자 분홍 바탕 = 우리 집이 참가 중 (대장님 A안 12/29). 종류를 모르면 원래 기호 그대로
+    const my = new Set([...(MT || []).filter((x) => !x.out).map((x) => x.corner), ...sync.myCorners(), ...TM_MY]); // 우리 집 아이 누구든 참가 중이거나 내가 팀장인 방 (대장님 12/29) · TM_MY = 팀장에게 링크를 받은 링크 팀방
     for (const r of tbx?.querySelectorAll(".sar-row[data-sar]") || []) {
       const k = r.dataset.sar, ic = r.querySelector(".sar-ic"), ty = TM_TY[k], mine = my.has(k) && !["old", "end"].includes(TM_ST?.[k]); if (mine) r.dataset.my = "1";
       if (ty) { ic.classList.remove("is-heart"); ic.innerHTML = `<i class="ti ti-${ty}"></i>`; }
