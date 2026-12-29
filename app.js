@@ -6879,7 +6879,8 @@ sync.onRemote(() => { if (PEEK) return; loadState(); renderKids(); render(); });
 // ---------- 시작 ----------
 renderKids();
 render();
-go(["port", "stats", "board", "blog", "shelf"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home");
+/* v706: 포트폴리오에서 새로 열면 아래쪽 함수들이 준비된 뒤에 그려요 (전에는 오늘 기록이 있으면 여기서 멈춰 시작 화면만 보였음) */
+if (location.hash === "#port") queueMicrotask(() => go("port")); else go(["port", "stats", "board", "blog", "shelf"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home");
 warmUpDetector();
 // v364: 서비스워커가 "우리 보관함에 없는 표지"를 알려 주면, 로그인한 폰이 작게 줄여(200px webp) 한 번만 올려 둠 → 다음부터 모두 빨리
 const coverQ = [], coverSeen = new Set(); let coverBusy = 0, coverDone = 0;
@@ -8679,7 +8680,7 @@ function vEn(t) { /* 보여 줄 때는 영어 이름으로 (적힌 기록은 그
   let a = null; try { a = vAlias(t); } catch { /* 앱이 막 켜질 때 */ }
   return (a && a.en && /[a-z]/i.test(a.en) ? a.en : "") || String(t || "");
 }
-const jW = (j) => (j.cat === "listen" ? vEn(j.what) : j.what); /* 기록 한 줄의 이름 */
+function jW(j) { return j.cat === "listen" ? vEn(j.what) : j.what; } /* 기록 한 줄의 이름 · v706: 포트폴리오에서 새로 열 때 먼저 쓰여서 함수로 */
 const vOr = (b) => !!b.original && b.original !== b.title && /^[\x20-\x7e\u00c0-\u024f\u2018-\u201d]+$/.test(b.original) && /[a-z]/i.test(b.original); /* 찾기 줄: 원제가 영어면 원제 먼저 */
 const vKo = (t) => { const e = vEn(t), k = vAlias(t)?.title || String(t || ""); return k !== e && /[가-힣]/.test(k) ? k : ""; };
 function vAliasPull() {
