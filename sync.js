@@ -1245,6 +1245,12 @@ export async function likeNewsRead(id, on) {
   const { error } = on ? await c.from("news_read_likes").insert({ read_id: id, user_id: user.id }) : await c.from("news_read_likes").delete().eq("read_id", id).eq("user_id", user.id);
   if (error && error.code !== "23505") throw error;
 }
+export async function teamGatePost(k, day) { // v700: 그 팀방 그날의 대문글 하나 (없으면 null)
+  const c = await client();
+  const { data, error } = await c.from("posts").select("id").eq("topic->>corner", k).eq("topic->>team", "gate").eq("topic->>day", day).limit(1);
+  if (error) throw error;
+  return data?.[0] ? getPost(data[0].id) : null;
+}
 export async function getPost(id) {
   const c = await client();
   const [{ data: post, error }, { data: comments }, { data: mine }] = await Promise.all([

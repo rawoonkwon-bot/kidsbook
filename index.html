@@ -1705,6 +1705,8 @@
         <input type="file" id="pePhotoFile" accept="image/*" multiple hidden />
         <input type="file" id="peFile" accept=".pdf,.xlsx,.xls,.docx,.doc,.pptx,.ppt,.hwp,.hwpx,.txt,.csv" multiple hidden />
       </div>
+      <!-- v700: 팀방 출석글을 쓰면서 그날 대문글 다시 보기 -->
+      <div class="pe-gate" id="peGate" hidden><button type="button" class="pe-gb" id="peGateBtn" aria-expanded="false" aria-controls="peGateBox">대문글 보기</button><section class="pe-gx" id="peGateBox" hidden></section></div>
       <ul class="file-list" id="peFiles"></ul>
       <label class="pop-chk" id="peCornerRow" hidden>코너 글로 올리기 <select id="peCorner"></select> <small>(코너장만)</small></label>
       <div class="pe-sch" id="peSchRow" hidden><label><input type="checkbox" id="peSch" /> ⏰ 예약 올리기 <small>정한 시간에 저절로 올라가요 · 그 전엔 나와 관리자만 보여요</small></label><input type="datetime-local" id="peSchAt" hidden /></div>

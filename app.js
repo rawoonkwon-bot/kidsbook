@@ -3984,6 +3984,13 @@ function renderCalendar() {
 const YT_WIDE = matchMedia("(min-width: 900px)");
 let ytYear = new Date().getFullYear(), ytPick = null, ytMode = "a";
 const ytFmt = (m, tight) => { m = Math.round(m); if (!m) return "–"; const h = Math.floor(m / 60), r = m % 60; return h ? `${h}h${r ? (tight ? "" : " ") + r + "m" : ""}` : `${r}m`; };
+/* v700: 기록이 있는 날을 한 번에 모아 둠 (날마다 catsOn 을 부르면 1년 표에서 1초 넘게 멈춤). catsOn(day).length > 0 과 같은 뜻 */
+function recDaySet() {
+  const cs = new Map(CATS.map((c) => [c.key, c])), out = new Set();
+  for (const r of records) { const c = cs.get(shelfOf(r)); if (c && (c.book || c.hybrid)) for (const x of r.sessions) out.add(x.day); }
+  for (const j of journal) { const k = String(j.cat || ""), c = cs.get(k), d = k.startsWith("dx:") ? cs.get(k.slice(3)) : null; if ((c && !(c.tot && j.total)) || (d && d.kind !== "note")) out.add(j.day); }
+  return out;
+}
 function renderYearTable() {
   const box = $("yearTable"); if (!box?.open) return;
   const today = localDay(), now = new Date(), wide = YT_WIDE.matches, Y = ytYear;
@@ -4005,10 +4012,11 @@ function renderYearTable() {
   for (const j of journal) add(j.day, j.cat, j.minutes || 0);
   const cats = catsFor(activeKid).filter((c) => c.kind !== "note").map((c) => CAT[c.key] || c)
     .filter((c) => !c.hidden || Object.values(md).some((o) => o[c.key]));
+  const has = recDaySet();
   for (const c of cols) {
     c.days = []; c.rec = 0; c.sum = {};
     for (const m of c.ms) { const last = new Date(Y, m + 1, 0).getDate(); for (let d = 1; d <= last; d++) { const day = localDay(new Date(Y, m, d)); if (day <= today) c.days.push(day); } }
-    for (const day of c.days) { if (catsOn(day).length || md[day]) c.rec++; for (const k in md[day] || {}) c.sum[k] = (c.sum[k] || 0) + md[day][k]; }
+    for (const day of c.days) { if (has.has(day) || md[day]) c.rec++; for (const k in md[day] || {}) c.sum[k] = (c.sum[k] || 0) + md[day][k]; }
   }
   const tight = (!wide && cols.length >= 4) || cols.length >= 12;
   const td = (c, v) => (c.days.length ? `<td>${v}</td>` : `<td class="fut"></td>`);
@@ -7291,10 +7299,31 @@ function openWrite(p = null) {
     }
   }
   if (!wTeam) { $("peSchAt").min = ""; $("peSchAt").max = ""; }
+  peGateReset(); // v700
   $("postEdit").showModal();
   if (!p && wTeam?.kind !== "notice") pdOffer();
   requestAnimationFrame(() => pRich.fit()); setTimeout(() => pRich.fit(), 300);
 }
+/* v700: 출석글 쓰기 화면의 「대문글 보기」 — 쓰던 글은 그대로 두고 글 칸 아래에 그날 대문글을 펼쳐요 */
+let peG = null; // { key, p }
+function peGateReset() {
+  const on = !!wTeam && wTeam.kind === "prog" && !!wTeam.day; $("peGate").hidden = !on; $("peGateBox").hidden = true; $("peGateBox").innerHTML = "";
+  $("peGateBtn").textContent = "대문글 보기"; $("peGateBtn").setAttribute("aria-expanded", "false"); peG = null;
+}
+async function peGateToggle() {
+  const box = $("peGateBox"), b = $("peGateBtn"), open = box.hidden; if (!wTeam) return;
+  box.hidden = !open; b.textContent = open ? "대문글 접기" : "대문글 보기"; b.setAttribute("aria-expanded", String(open)); if (!open) return;
+  const key = `${wTeam.k}|${wTeam.day}`, show = () => { const r = b.getBoundingClientRect(), d = $("postEdit"); d.scrollBy({ top: r.top - innerHeight * 0.4, behavior: "smooth" }); };
+  if (peG?.key === key) { show(); return; }
+  box.innerHTML = `<p class="muted">대문글을 불러오는 중…</p>`; show();
+  let p; try { p = await sync.teamGatePost(wTeam.k, wTeam.day); } catch { box.innerHTML = `<p class="muted">대문글을 불러오지 못했어요. 접었다가 다시 눌러 주세요.</p>`; return; }
+  if (!wTeam || key !== `${wTeam.k}|${wTeam.day}` || !$("postEdit").open) return;
+  if (!p) { box.innerHTML = `<p class="muted">이 날 대문글을 찾지 못했어요</p>`; return; }
+  peG = { key, p };
+  const paint = () => { if (peG?.p !== p) return; box.innerHTML = `<h3>${esc(p.title)}</h3><p class="pe-gm">${esc(p.nick || "")} · ${tmMd(wTeam.day)} 대문글</p><div class="post-body">${richHtml(p.body, p.photos || [], "ph-row inl", "rt-p", p.topic?.books || [], foFix(p.topic?.folio, paint), p.topic?.pw)}</div>`; fillPhotoRows(box.querySelector(".post-body")); };
+  paint(); show();
+}
+$("peGateBtn").addEventListener("click", peGateToggle);
 $("bWrite").addEventListener("click", () => openWrite());
 // v272: 게시판 글 찾기 (지금 고른 게시판의 최근 글 300개에서 제목·내용·별명으로)
 function bFindOpen(on) {
