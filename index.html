@@ -261,6 +261,9 @@
       <div class="tiles" id="statTiles"></div>
       <p class="st-lg" id="stLg"><span><i style="background:var(--ko)"></i>한글책</span><span><i style="background:var(--en)"></i>영어책</span><span><i style="background:var(--fo)"></i>집중듣기</span></p>
 
+      <!-- v699: 학년으로 보기 (단계별 기록을 합침) -->
+      <div class="st-box yy" id="yyBox" hidden></div>
+
       <div class="st-grid">
       <div class="st-box">
       <div class="st-h"><h3>읽은 시간</h3><select class="st-sel" id="timeRange" aria-label="기간"><option value="w">이번 주</option><option value="m">이번 달</option></select></div>
@@ -271,11 +274,6 @@
       <div class="st-box">
       <div class="st-h"><h3>읽은 책</h3></div>
       <div class="split" id="statSplit"></div>
-      </div>
-      <!-- v414 → v469 → v644: 단계별 (나만 보여요) — 한 번에 한 책장씩 -->
-      <div class="st-box" id="jkBox" hidden>
-      <div class="st-h"><h3>단계별 기록 <small class="only-me">나만 보여요</small></h3></div>
-      <div id="jkTable"></div>
       </div>
       <div class="st-box">
       <div class="st-h"><h3 id="catH">분야</h3><select class="st-sel" id="catFilter" aria-label="책장 고르기"><option value="ko">한글책</option><option value="en">영어책</option><option value="focus">집중듣기</option></select></div>

@@ -5050,64 +5050,92 @@ async function loadLvEst(recs) { // 진짜 값 없는 책만, 처음 한 번 서
     estGot = !!(a?.size || b?.size);
     for (const k of en) if (!a?.done?.has(k)) lvAsked.delete("en" + k); for (const k of ko) if (!b?.done?.has(k)) lvAsked.delete("ko" + k);
   } catch { /* 못 찾아도 진짜 값으로만 보여요 */ }
-  if (!small) lvBusy = false; done(); paintJk(true);
+  if (!small) lvBusy = false; done(); paintYy(true);
   if (estGot) { try { if (!$("dayInline").closest("[hidden]")) renderDayInline(); } catch { /* 달력 아님 */ } } if (estGot) lvMomRepaint(); // v483: 큰 물음이 끝나도 그날 기록을 다시 그려요
 }
-let jkMetric = "n", jkPer = "m", jkSh = ""; // 단계별 기록: n 권수 · p 쪽수 / m 달별 · y 연도별 / v644: ko · en · fo 한 책장씩
-$("jkTable")?.addEventListener("change", (e) => { const s = e.target.closest("select[data-j]"); if (!s) return; if (s.dataset.j === "s") jkSh = s.value; else if (s.dataset.j === "m") jkMetric = s.value; else jkPer = s.value; paintJk(); });
-function paintJk(again) {
-  const box = $("jkBox"); if (!box) return;
-  box.hidden = PEEK || !records.length; if (box.hidden) return;
-  const inSh = (k) => records.filter((r) => k === "fo" ? isFo(r) : !isFo(r) && (shelfOf(r) === "en") === (k === "en"));
-  if (!jkSh) jkSh = [["ko", inSh("ko").length], ["en", inSh("en").length], ["fo", inSh("fo").length]].sort((a, b) => b[1] - a[1])[0][0];
-  const recs = inSh(jkSh);
-  if (again !== true) loadLvEst(recs);
-  // v470: 달마다(또는 해마다) 단계별 권수·쪽수 — 가장 많이 읽은 단계 칸만 진하게
-  const now = new Date(), phone = matchMedia("(max-width: 600px)").matches, byY = jkPer === "y", byP = jkMetric === "p";
-  let keys;
-  if (byY) { const y0 = now.getFullYear(); keys = Array.from({ length: phone ? 4 : 6 }, (_, i) => String(y0 - (phone ? 3 : 5) + i)); }
-  else { const N = phone ? 6 : 12; keys = Array.from({ length: N }, (_, i) => localDay(new Date(now.getFullYear(), now.getMonth() - N + 1 + i, 1)).slice(0, 7)); }
-  const L = byY ? 4 : 7, inK = new Set(keys), C = { en: {}, ko: {} }, E = { en: {}, ko: {} }, unk = { en: 0, ko: 0 };
-  const put = (sh, k, v, e) => { C[sh][k] = (C[sh][k] || 0) + v; if (e) E[sh][k] = (E[sh][k] || 0) + v; };
-  for (const r of recs) {
-    const x = recLevel(r);
-    if (byP) {
-      for (const ss of r.sessions || []) { const k = ss.day?.slice(0, L), p = sessionPages(ss); if (!inK.has(k) || !p) continue; if (!x.g) { unk[x.sh] += p; continue; } put(x.sh, k + "|" + x.g, p, x.est); }
-    } else {
-      const ks = new Set([...(r.sessions || []).map((q) => q.day), ...(r.finishes || []).map((f) => f.day)].filter(Boolean).map((d) => d.slice(0, L)).filter((k) => inK.has(k)));
-      for (const k of ks) { if (!x.g) { unk[x.sh]++; continue; } put(x.sh, k + "|" + x.g, 1, x.est); }
-    }
-  }
-  if (byY) { const has = (k) => [C.en, C.ko].some((o) => Object.keys(o).some((x) => x.startsWith(k + "|"))); const i0 = keys.findIndex(has); if (i0 > 0) keys = keys.slice(i0); } // 기록이 없는 앞쪽 해는 빼요
-  const lab = (sh, g) => g;
-  const chart = (sh, G, name, col) => {
-    const c = C[sh], e = E[sh]; if (!Object.keys(c).length) return "";
-    const used = G.filter((g) => keys.some((k) => c[k + "|" + g]));
-    const lo = G.indexOf(used[0]), hi = G.indexOf(used[used.length - 1]), rows = G.slice(lo, hi + 1).reverse();
-    const mx = Math.max(1, ...Object.values(c)), u = byP ? "쪽" : "권";
-    const fmt = (v) => (v >= 10000 ? (v / 10000).toFixed(1).replace(/\.0$/, "") + "만" : v >= 1000 ? (v / 1000).toFixed(1).replace(/\.0$/, "") + "천" : String(v));
-    // 그 달(그해) 가장 많이 읽은 단계만 진하게
-    const top = keys.map((k) => { let best = null, n = 0; for (const g of G) { const v = c[k + "|" + g] || 0; if (v > n) { best = g; n = v; } } return best; });
-    const cells = rows.map((g) => `<div class="jst-row"><b>${lab(sh, g)}</b>${keys.map((k, i) => {
-      const v = c[k + "|" + g] || 0, ev = e[k + "|" + g] || 0; if (!v) return `<i></i>`;
-      const isTop = top[i] === g, a = isTop ? 1 : 0.2;
-      return `<i class="on${isTop ? " top dk" : ""}${ev === v ? " est" : ""}" style="--a:${a}" title="${byY ? k + "년" : Number(k.slice(5)) + "월"} ${g} ${v.toLocaleString()}${u}${ev ? ` (추정 ${ev.toLocaleString()}${u})` : ""}">${fmt(v)}</i>`; }).join("")}</div>`).join("");
-    return `<div class="jst" style="--c:${col}">
-      <div class="jst-g" style="--n:${keys.length}">${cells}</div>
-      <div class="jst-m" style="--n:${keys.length}"><b></b>${keys.map((k) => `<span>${byY ? k.slice(2) + "년" : Number(k.slice(5)) + "월"}</span>`).join("")}</div>
-      ${unk[sh] ? `<p class="jst-u">${sh === "en" ? "AR" : "단계"} 모름 ${unk[sh].toLocaleString()}${u}은 빼고 셌어요</p>` : ""}
-    </div>`;
-  };
-  const col = `var(--${jkSh})`, html = chart("en", EN_G, "", col) + chart("ko", KO_G, "", col);
-  const sel = (j, cur, opts, l) => `<select class="st-sel" data-j="${j}" aria-label="${l}">${opts.map(([k, t]) => `<option value="${k}"${cur === k ? " selected" : ""}>${t}</option>`).join("")}</select>`;
-  $("jkTable").innerHTML = `<div class="jst-sels">${sel("s", jkSh, [["ko", "한글책"], ["en", "영어책"], ["fo", "집중듣기"]], "책장")}${sel("p", jkPer, [["m", "달별"], ["y", "연도별"]], "기간")}${sel("m", jkMetric, [["n", "권수"], ["p", "쪽수"]], "세는 것")}</div>` + (html
-    ? `<div class="jst-wrap">${html}</div><p class="jk-help">진한 칸이 ${byY ? "그해" : "그 달"} 가장 많이 읽은 단계예요.${Object.keys(C.en).length ? " AR 2는 2.0부터 2.9까지예요." : ""}${Object.keys(E.en).length || Object.keys(E.ko).length ? " 빗금 칸은 회원들 기록으로 어림한 책이에요." : ""}</p>`
-    : `<p class="jk-help">이 기간에 단계를 아는 책 기록이 아직 없어요.</p>`);
+// ---------- v699: 학년으로 보기 — 3월~다음 해 2월 한 장 (달마다 막대 + 단계별 · 분야별 표). 「단계별 기록」을 합침 ----------
+const YY = { sy: 0, sh: "", m: "n", cells: new Map(), kid: "" }, yyAvg = new Map(), yyAsk = new Set();
+const YY_KO = ["그림책", "이야기", "소설", "과학", "역사", "사회", "그 밖"], YY_EN = ["그림책", "리더스", "챕터북", "소설", "지식책", "만화·사전", "학습서"], YY_LAB = { 그림책: "이야기 그림책", 이야기: "동화" }, YY_UNK = "모르는 책";
+const yyIn = (k) => records.filter((r) => k === "focus" ? isFo(r) : !isFo(r) && (shelfOf(r) === "en") === (k === "en"));
+const yyMon = (sy) => Array.from({ length: 12 }, (_, i) => localDay(new Date(sy, 2 + i, 1)).slice(0, 7));
+const yyKey = (r) => fdT(r).replace(/\s*(\[|\([^)]*[#=~]).*$/, "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "") || r.id; // 같은 책을 여러 날 적은 것 묶기
+function yyGroup(recs) { // 잠수네에서 옮긴 제목은 끝에 글자 찌꺼기가 붙은 것이 있어(「Dry EW」) 찌꺼기 없는 같은 제목이 있으면 합침
+  const G = new Map(); for (const r of recs) { const k = yyKey(r); if (!G.has(k)) G.set(k, []); G.get(k).push(r); }
+  for (const [k, g] of [...G]) { const m = fdT(g[0]).replace(/\s*(\[|\([^)]*[#=~]).*$/, "").match(/^(.*[a-z].*?)\s+([A-Za-z]{2,4})$/); if (!m) continue; const b = k.slice(0, -m[2].length); if (b !== k && G.has(b) && (/^[A-Z]+$/.test(m[2]) || b.length >= 16)) { G.get(b).push(...g); G.delete(k); } }
+  const J = [...G].map(([k, g]) => { const t = fdT(g[0]).replace(/\s*(\[|\([^)]*[#=~]|\().*$/, ""), w = t.split(/\s+/), bad = /[가-힣]/.test(t) && w.some((x) => /[A-Za-z]/.test(x)); const h = w.filter((x) => !/[A-Za-z@]/.test(x)).join("").replace(/[^가-힣]/g, "").replace(/완독$/, ""), b = new Set(); for (let i = 0; i < h.length - 1; i++) b.add(h.slice(i, i + 2)); return { k, h, b, bad, no: (t.match(/[가-힣]\s*\d+(?=\s*(:|$))/) || [""])[0].replace(/\D/g, "") }; }).filter((x) => x.h.length >= 4);
+  J.sort((a, b) => a.bad - b.bad); // 한글 제목: 깨진 글자(「복잡한 MAS 읽는」)가 섞인 것은 거의 같은 제목에 합침
+  for (let i = 0; i < J.length; i++) { const a = J[i]; if (!G.has(a.k)) continue; for (let j = i + 1; j < J.length; j++) { const c = J[j]; if (!G.has(c.k) || a.no !== c.no || !(a.bad || c.bad || a.h === c.h)) continue; if (Math.min(a.b.size, c.b.size) < 3) continue; let n = 0; for (const x of a.b) if (c.b.has(x)) n++; if (a.h === c.h || (2 * n) / (a.b.size + c.b.size) >= 0.78) { G.get(a.k).push(...G.get(c.k)); G.delete(c.k); } } }
+  return [...G.values()];
 }
+const yySy = (ym) => Number(ym.slice(0, 4)) - (Number(ym.slice(5, 7)) < 3 ? 1 : 0);
+async function yyLoad(recs, sy, gi) { // 분야 · 종류 · 학년 또래 (앱을 여는 동안 기억, 못 받으면 있는 것만)
+  if (!AUTH.user || AUTH.offline) return; let got = false; const jobs = [];
+  if (YY.sh === "ko") jobs.push(fdLoad(recs).then((x) => { got ||= x; }));
+  else { const ts = [...new Set(recs.map(stT))].filter((t) => t && !catAsked.has("t" + t)); for (const t of ts) catAsked.add("t" + t);
+    if (ts.length) jobs.push(sync.statKinds(ts).then((m) => { for (const [k, v] of m) kindDb.set(k, v); got = true; }).catch(() => { for (const t of ts) catAsked.delete("t" + t); })); }
+  const ak = `${sy}|${gi}`; if (gi >= 0 && gi < 17 && !yyAsk.has(ak)) { yyAsk.add(ak); jobs.push(sync.sbClient().then((c) => c.rpc("grade_mid", { p_sy: sy, p_gi: gi })).then(({ data }) => { if (Array.isArray(data)) { yyAvg.set(ak, new Map(data.map((x) => [`${x.sh}|${x.ym}`, x]))); got = true; } }).catch(() => {})); }
+  await Promise.all(jobs);
+  if (got) paintYy(true);
+}
+function paintYy(again) {
+  const box = $("yyBox"); if (!box) return; box.hidden = PEEK || !records.length; if (box.hidden) return;
+  const kid = kids.find((k) => k.id === activeKid), now = schoolYear(), gi0 = kid && !kid.adult ? gradeIdx(kid) : -1, giOf = (sy) => (gi0 < 0 ? -1 : gi0 - (now - sy)), gn = (sy) => { const g = giOf(sy); return g >= 0 ? GRADES[g] : ""; };
+  if (YY.kid !== activeKid) { YY.kid = activeKid; YY.sy = 0; YY.sh = ""; }
+  if (!YY.sh) YY.sh = ["ko", "en", "focus"].map((k) => [k, yyIn(k).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const all = yyIn(YY.sh), days = (r) => [...(r.sessions || []).map((x) => x.day), ...(r.finishes || []).map((x) => x.day)].filter(Boolean);
+  let y0 = now; for (const r of records) for (const s of r.sessions || []) if (s.day && /^20\d\d-/.test(s.day)) { const y = yySy(s.day); if (y < y0) y0 = y; }
+  if (!YY.sy) YY.sy = now; const sy = YY.sy, M = yyMon(sy), mi = new Map(M.map((m, i) => [m, i])), P = YY.m === "p", u = P ? "쪽" : "권", cur = localDay().slice(0, 7);
+  const recs = all.filter((r) => days(r).some((d) => mi.has(d.slice(0, 7)))), ko = YY.sh === "ko";
+  const me = Array(12).fill(0), A = {}, B = {}, TA = {}, TB = {}; let all1 = 0; YY.cells = new Map();
+  const put = (T, tk, row, i, v, r) => { (T[row] ||= Array(12).fill(0))[i] += v; const k = `${tk}|${row}|${i}`; if (!YY.cells.has(k)) YY.cells.set(k, []); YY.cells.get(k).push([r, v]); };
+  for (const g of yyGroup(recs)) { // 한 책 = 한 달에 한 권 (며칠에 나눠 읽어도), 합계도 한 권
+    const by = {}; let lv = "", f = "";
+    for (const r of g) { for (const d of days(r)) { const i = mi.get(d.slice(0, 7)); if (i != null) by[i] ||= 0; } for (const s of r.sessions || []) { const i = mi.get(s.day?.slice(0, 7)); if (i != null) by[i] += sessionPages(s); }
+      lv ||= recLevel(r).g || ""; if (!f) { const kd = ko ? fdOf(r) : kindDb.get(stT(r)); if ((ko ? YY_KO : YY_EN).includes(kd)) f = kd; } }
+    lv ||= YY_UNK; f ||= YY_UNK; const r = g.find((x) => x.cover) || g[0]; let y = 0;
+    for (const k in by) { const i = +k, v = P ? by[k] : 1; if (!v) continue; y += v; me[i] += v; put(A, "a", lv, i, v, r); put(B, "b", f, i, v, r); }
+    if (!P) y = Math.min(1, y); all1 += y; TA[lv] = (TA[lv] || 0) + y; TB[f] = (TB[f] || 0) + y;
+  }
+  const av = M.map((m) => { const x = yyAvg.get(`${sy}|${giOf(sy)}`)?.get(`${YY.sh}|${m}`); const v = x && (P ? x.p : x.n); return v != null ? { v: Math.round(Number(v)), k: x.k } : null; }), hasAv = av.some(Boolean);
+  const mx = Math.max(1, ...me, ...av.map((x) => x?.v || 0)), n = (v) => (v ? v.toLocaleString() : ""), nick = esc(kid?.nick || "우리 아이"), la = [...av].map((x, i) => (x ? i : -1)).filter((i) => i >= 0).pop();
+  const mon = (i) => `${Number(M[i].slice(5))}월`, fut = (i) => M[i] > cur;
+  const sel = (j, v, o, l) => `<select class="st-sel" data-yy="${j}" aria-label="${l}">${o.map(([k, t]) => `<option value="${k}"${String(v) === String(k) ? " selected" : ""}>${t}</option>`).join("")}</select>`;
+  const row = (tk, k, a, top, cls, name, tot) => `<tr class="${cls}"><th scope="row">${name}</th>${a.map((v, i) => `<td class="${top && cls !== "un" && v && v === top[i] ? "hi" : ""}${fut(i) ? " fut" : ""}">${v ? `<button type="button" data-yyc="${esc(`${tk}|${k}|${i}`)}">${n(v)}</button>` : ""}</td>`).join("")}<td class="sum">${n(tot)}</td></tr>`;
+  const table = (T, order, tk) => { const ks = [...order.filter((k) => T[k]), ...(T[YY_UNK] ? [YY_UNK] : [])]; if (!ks.length) return `<p class="none">이 해에는 기록이 없어요</p>`;
+    const top = M.map((_, i) => Math.max(0, ...ks.filter((k) => k !== YY_UNK).map((k) => T[k][i])));
+    return `<div class="yy-sc"><table class="yy-t${P ? " p" : ""}"><thead><tr><th></th>${M.map((_, i) => `<th scope="col">${parseInt(mon(i))}<i>월</i></th>`).join("")}<th scope="col">합계</th></tr></thead><tbody>${ks.map((k) => row(tk, k, T[k], top, k === YY_UNK ? "un" : "", esc(tk === "b" && ko ? YY_LAB[k] || k : k), (tk === "a" ? TA : TB)[k])).join("")}<tr class="tt"><th scope="row">합계</th>${me.map((v) => `<td>${n(v)}</td>`).join("")}<td class="sum">${n(all1)}</td></tr></tbody></table></div>`; };
+  const dist = () => { // 종류(분야)별 분포 — 한 가지 색으로 (대장님 12/29)
+    const od = ko ? YY_KO : YY_EN, ks = [...od.filter((k) => TB[k]).sort((a, b) => TB[b] - TB[a]), ...(TB[YY_UNK] ? [YY_UNK] : [])]; if (!all1 || !ks.length) return "";
+    const top = Math.max(...ks.map((k) => TB[k]));
+    return `<h4>${ko ? "분야" : "종류"}별 분포<small>${sy}년 3월부터 모두</small></h4><ul class="yy-dl" style="--c:var(--${YY.sh === "focus" ? "fo" : YY.sh})">${ks.map((k) => `<li${k === YY_UNK ? ` class="u"` : ""}><b>${esc((ko && YY_LAB[k]) || k)}</b><span><i style="width:${(TB[k] / top) * 100}%"></i></span><small>${n(TB[k])}${u}<em>${Math.round((TB[k] / all1) * 100)}%</em></small></li>`).join("")}</ul>`; };
+  const keep = [...box.querySelectorAll(".yy-sc")].map((x) => x.scrollLeft);
+  box.innerHTML = `<div class="st-h"><h3>학년으로 보기 <small class="only-me">나만 보여요</small></h3></div>
+    <div class="yy-top">${sel("sy", sy, Array.from({ length: now - y0 + 1 }, (_, i) => now - i).map((y) => [y, `${y}년${gn(y) ? " " + gn(y) : ""}`]), "학년")}${sel("sh", YY.sh, [["ko", "한글책"], ["en", "영어책"], ["focus", "집중듣기"]], "책장")}${sel("m", YY.m, [["p", "쪽수"], ["n", "권수"]], "세는 것")}</div>
+    <div class="yy-sum"><div><small>${nick} · ${sy}년 3월부터 모두</small><b>${all1.toLocaleString()}<em>${u}</em></b></div>${la != null ? `<div><small>${mon(la)} ${nick}</small><b>${me[la].toLocaleString()}<em>${u}</em></b></div><div class="avg"><small>${mon(la)} ${gn(sy)} 또래</small><b>${av[la].v.toLocaleString()}<em>${u}</em></b></div>` : ""}</div>
+    ${hasAv ? `<p class="yy-lg"><span><i style="background:var(--${YY.sh === "focus" ? "fo" : YY.sh})"></i>${nick}</span><span><i class="a"></i>${gn(sy)} 또래</span></p>` : ""}
+    <div class="yy-g" style="--c:var(--${YY.sh === "focus" ? "fo" : YY.sh})">${M.map((_, i) => `<button type="button" class="yy-c" data-yym="${i}" aria-label="${mon(i)} ${me[i].toLocaleString()}${u}${av[i] ? `, ${gn(sy)} 또래 ${av[i].v.toLocaleString()}${u}` : ""}"><span class="yy-b"><i class="me" style="height:${(me[i] / mx) * 100}%"></i>${av[i] ? `<i class="avg" style="height:${(av[i].v / mx) * 100}%"></i>` : ""}</span><small>${mon(i)}</small></button>`).join("")}</div>
+    <p class="yy-info" id="yyInfo">막대를 누르면 그 달 숫자가 나와요</p>
+    <h4>단계별<small>숫자를 누르면 책 목록</small></h4>${table(A, [...(ko ? KO_G : [...KO_G, ...EN_G])].reverse(), "a")}
+    <h4>${ko ? "분야별" : "책 종류별"}<small>숫자를 누르면 책 목록</small></h4>${table(B, ko ? YY_KO : YY_EN, "b")}
+    ${dist()}
+    <p class="yy-note">${P ? "" : "같은 책을 여러 날 읽어도 한 달에 한 권, 합계에서도 한 권으로 세요. "}${hasAv ? `${gn(sy)} 또래는 그 달에 기록한 아이들을 ${u}수대로 줄 세웠을 때 한가운데 아이예요.` : gn(sy) ? `${gn(sy)} 또래는 기록한 아이가 10명이 넘는 달부터 나와요.` : ""}</p>`;
+  const li = Math.max(0, ...M.map((_, i) => (me[i] ? i : -1)));
+  box.querySelectorAll(".yy-sc").forEach((s, k) => { const td = s.querySelectorAll("thead th")[li + 1], h = s.querySelector("thead th"); s.scrollLeft = again === true && keep[k] != null ? keep[k] : Math.max(0, td.offsetLeft + td.offsetWidth - s.clientWidth + 6); });
+  YY.now = { me, av, u, nick, g: gn(sy), mon };
+  if (again !== true) { yyLoad(recs, sy, giOf(sy)); loadLvEst(recs); }
+}
+$("yyBox")?.addEventListener("change", (e) => { const s = e.target.closest("select[data-yy]"); if (!s) return; YY[s.dataset.yy] = s.dataset.yy === "sy" ? Number(s.value) : s.value; paintYy(); });
+$("yyBox")?.addEventListener("click", (e) => {
+  const m = e.target.closest("[data-yym]"); if (m) { const i = +m.dataset.yym, x = YY.now; $("yyInfo").innerHTML = `<b>${x.mon(i)}</b> ${x.nick} ${x.me[i].toLocaleString()}${x.u}${x.av[i] ? ` · ${x.g} 또래 ${x.av[i].v.toLocaleString()}${x.u} (${x.av[i].k}명)` : ""}`; return; }
+  const c = e.target.closest("[data-yyc]"); if (!c) return; const l = [...(YY.cells.get(c.dataset.yyc) || [])].sort((a, b) => b[1] - a[1]), [, k, i] = c.dataset.yyc.split("|");
+  let d = $("yyDlg"); if (!d) { d = document.createElement("dialog"); d.id = "yyDlg"; d.className = "yy-dlg"; document.body.append(d); d.addEventListener("click", (ev) => { const b = ev.target.closest("[data-r]"); if (b) { d.close(); openView(b.dataset.r); } else if (ev.target === d || ev.target.closest("[data-x]")) d.close(); }); }
+  const S9 = 200; d.innerHTML = `<div class="yy-dh"><h3>${YY.now.mon(+i)} · ${esc((YY.sh === "ko" && YY_LAB[k]) || k)} <small>${l.length.toLocaleString()}권</small></h3><button type="button" class="x" data-x aria-label="닫기">✕</button></div><ul>${l.slice(0, S9).map(([r, v]) => `<li><button type="button" data-r="${esc(r.id)}">${r.cover ? `<img ${cvAttr(r.cover, r.isbn)} alt="" loading="lazy">` : `<span class="noc"></span>`}<span><b>${esc(fdT(r))}</b>${YY.m === "p" ? `<small>${v.toLocaleString()}쪽</small>` : ""}</span></button></li>`).join("")}</ul>${l.length > S9 ? `<p class="muted">많이 읽은 순으로 ${S9}권까지 보여요</p>` : ""}`;
+  d.showModal(); d.scrollTop = 0;
+});
 function renderStats() {
   const kidNow = kids.find((k) => k.id === activeKid);
   $("statsTitle").textContent = kidNow ? `${kidNow.nick} 독서 통계` : "독서 통계";
-  paintKings(); paintArHelp(); paintJk();
+  paintKings(); paintArHelp(); paintYy();
   // 통계 볼 아이 고르기 (아이가 둘 이상일 때)
   $("statKids").hidden = kids.length < 2;
   $("statKids").innerHTML = kids.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("");
