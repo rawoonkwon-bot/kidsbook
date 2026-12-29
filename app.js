@@ -4125,6 +4125,12 @@ function dxSave() { // 쓰던 칸 하나를 저장 (화면은 다시 안 그려�
     if (!Object.keys(j.at).length && !j.photos?.length) journal = journal.filter((x) => x !== j);
     saveJournal(); dxFresh = true; return;
   }
+  if (d.mt != null) {
+    const [mid, k] = d.mt.split("|"), key = ta.closest("[data-dc]")?.dataset.dc || ta._dc; let j = mid && journal.find((x) => x.id === mid);
+    if (!j) { if (!key || !v.trim()) return; j = { id: uid(), day, cat: key, what: "", minutes: null, text: "" }; journal.push(j); d.mt = `${j.id}|0`; const it = ta.closest("[data-mm]"); if (it) it.dataset.mm = j.id; }
+    const m = mmSplit(j.text, j.photos), at = Math.min(Number(k) || 0, m.t.length - 1); if (m.t[at] === v) return;
+    m.t[at] = v; j.text = mmJoin(m).text; saveJournal(); dxFresh = true; return;
+  }
   const [id, i] = String(d.dn || d.dm || "").split("|"), rc = records.find((x) => x.id === id); if (!rc) return; const t = v.trim();
   if (d.dn) { if ((rc.note || "") === t) return; if (t) rc.note = t; else { delete rc.note; toast("한줄평을 지웠어요"); } }
   else { const x = rc.sessions[Number(i)]; if (!x || (x.memo || "") === t) return; if (t) x.memo = t; else delete x.memo; }
@@ -4133,7 +4139,7 @@ function dxSave() { // 쓰던 칸 하나를 저장 (화면은 다시 안 그려�
 {
   const L = $("diList"), all = () => [...L.querySelectorAll(".dx textarea")];
   L.addEventListener("input", (e) => { const ta = e.target.closest?.(".dx textarea"); if (!ta) return; const b = ta.parentNode; b.dataset.v = ta.value; b.classList.toggle("e", !ta.value); const m = b.querySelector(".dx-m s"); if (m) m.textContent = ta.value;
-    if (dxDirty && dxDirty !== ta) dxSave(); dxDirty = ta; ta._dc = ta.closest("[data-dc]")?.dataset.dc; clearTimeout(dxT); dxT = setTimeout(dxSave, ta.dataset.dx != null ? 900 : 2500); });
+    if (dxDirty && dxDirty !== ta) dxSave(); dxDirty = ta; ta._dc = ta.closest("[data-dc]")?.dataset.dc; clearTimeout(dxT); dxT = setTimeout(dxSave, ta.dataset.dx != null || ta.dataset.mt != null ? 900 : 2500); });
   L.addEventListener("focusout", (e) => { if (!e.target.closest?.(".dx")) return; dxSave(); setTimeout(() => { if (dxWait && !dxOn()) renderDayInline(); }, 60); });
   L.addEventListener("keydown", (e) => { // 화살표 · 지우기로 책 줄을 건너 다음 글로
     const ta = e.target.closest?.(".dx textarea"); if (!ta || e.isComposing || e.shiftKey || ta.selectionStart !== ta.selectionEnd) return;
@@ -4141,6 +4147,7 @@ function dxSave() { // 쓰던 칸 하나를 저장 (화면은 다시 안 그려�
     if (!up && !dn) return; const a = all(), n = a[a.indexOf(ta) + (up ? -1 : 1)]; if (!n) return; e.preventDefault(); n.focus(); const q = up ? n.value.length : 0; n.setSelectionRange(q, q);
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden) dxSave(); }); addEventListener("pagehide", dxSave);
+  L.addEventListener("paste", (e) => { const ta = e.target.closest?.("[data-mt]"); if (!ta || String(e.clipboardData?.getData("text/plain") || "").trim()) return; const fs = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith("image/")); if (!fs.length) return; e.preventDefault(); dxSave(); mmPhotos(mmPk(ta.closest("[data-dc]"), ta), fs); });
   // v697: 안 쓴 칸 열기 · 사진. 단추를 눌러도 글자판과 커서를 놓치지 않게
   L.addEventListener("mousedown", (e) => { if (e.target.closest?.("[data-pen], [data-cam], [data-dxx]")) e.preventDefault(); });
   L.addEventListener("focusout", () => setTimeout(() => {
@@ -4169,7 +4176,32 @@ function dxpPaint(pk) { // 쓰는 도중에도 사진 줄만 새로
   const b = ta.closest(".dx"); if (b.nextElementSibling?.matches(".dxp")) b.nextElementSibling.remove();
   b.insertAdjacentHTML("afterend", dxpRow(pk.slot, dxDoc(journal, pk.day, pk.key)?.ph?.[pk.slot])); fillPhotoRows(s);
 }
+const mmFind = (pk) => { const on = pk.kid === (activeKid || ""), j = (on ? journal : allJournal).find((x) => x.id === pk.mm); return { j, save: () => { if (on) saveJournal(); else store.setItem(JOURNAL_KEY, JSON.stringify(allJournal)); } }; };
+function mmPaint(id) { const it = [...$("diList").querySelectorAll("[data-mm]")].find((x) => x.dataset.mm === id), j = journal.find((x) => x.id === id); if (!it || !j) { dxOn()?.blur(); renderDayInline(); return; }
+  const last = !!it.querySelector(".dx-l"); it.querySelector(".grow").innerHTML = mmIn(id, mmSplit(j.text, j.photos)); if (last) [...it.querySelectorAll(".dx")].at(-1).classList.add("dx-l"); fillPhotoRows(it); }
+async function mmPhotos(pk, files) { // 커서가 있던 줄 바로 아래에
+  if (!sync.canUpload()) { toast("사진은 인터넷에 연결돼 있을 때 올릴 수 있어요", 3000); return; }
+  const room = MAX_PHOTOS - (mmFind(pk).j?.photos?.length || 0), use = files.slice(0, Math.max(0, room)); if (!use.length) { toast(`사진은 메모 하나에 ${MAX_PHOTOS}장까지 넣을 수 있어요`, 3000); return; }
+  let n = 0; toast(`사진 올리는 중 0/${use.length}`, 60000);
+  const got = (await pool(use, 3, async (f) => { try { return await upPhoto(f, pk.key === "secret" ? "private" : ""); } catch { return null; } finally { toast(`사진 올리는 중 ${++n}/${use.length}`, 60000); } })).filter(Boolean);
+  if (got.length) {
+    dxSave(); let { j, save } = mmFind(pk);
+    if (!j) { const on = pk.kid === (activeKid || ""); j = { id: pk.mm || uid(), day: pk.day, cat: pk.key, what: "", minutes: null, text: "", ...(on || !pk.kid ? {} : { kid: pk.kid }) }; (on ? journal : allJournal).push(j); }
+    const m = mmSplit(j.text, j.photos), at = Math.min(pk.at, m.t.length - 1), tx = m.t[at], e = tx.indexOf("\n", pk.pos), cut = e < 0 || pk.pos >= tx.length ? tx.length : e;
+    if (cut >= tx.length && m.p[at]) m.p[at].unshift(...got); else { m.t.splice(at, 1, tx.slice(0, cut), tx.slice(cut + 1)); m.p.splice(at, 0, got); }
+    mmPut(j, m); save(); dxFresh = true; if (pk.kid === (activeKid || "") && pk.day === selDay) mmPaint(j.id);
+  }
+  toast(got.length < use.length ? PHOTO_FAIL(use.length - got.length) : files.length > use.length ? `사진은 메모 하나에 ${MAX_PHOTOS}장까지라 ${got.length}장만 넣었어요` : `사진 ${got.length}장을 넣었어요`, got.length < use.length ? 5000 : 2500);
+  setTimeout(() => { if (dxFresh && !dxOn() && !dxPick) { dxFresh = false; dxNew = ""; render(); } }, 500);
+}
+function mmDel(b) { // 메모 속 사진 빼기
+  const id = b.closest("[data-mm]").dataset.mm, at = Number(b.closest("[data-dxp]").dataset.dxp), p = b.dataset.dxx; dxSave(); const j = journal.find((x) => x.id === id); if (!j) return;
+  if (!confirm("이 사진을 뺄까요?")) return; const m = mmSplit(j.text, j.photos); if (!m.p[at]?.includes(p)) return;
+  m.p[at] = m.p[at].filter((x) => x !== p); mmPut(j, m); saveJournal(); sync.deletePhotos([p]); if (dxOn()) { dxFresh = true; mmPaint(id); } else render();
+}
+const mmPk = (s, ta) => { const it = ta.closest("[data-mm]"); return { day: selDay, kid: activeKid || "", key: s.dataset.dc, mm: it.dataset.mm, at: Number(ta.dataset.mt.split("|")[1]) || 0, pos: ta.selectionStart ?? ta.value.length }; };
 async function dxPhotos(pk, files) {
+  if (pk.mm != null) return mmPhotos(pk, files);
   if (!sync.canUpload()) { toast("사진은 인터넷에 연결돼 있을 때 올릴 수 있어요", 3000); return; }
   const room = MAX_PHOTOS - (dxpDoc(pk).j?.photos?.length || 0), use = files.slice(0, Math.max(0, room)); if (!use.length) { toast(`사진은 한 칸에 ${MAX_PHOTOS}장까지 넣을 수 있어요`, 3000); return; }
   let n = 0; toast(`사진 올리는 중 0/${use.length}`, 60000);
@@ -4186,18 +4218,18 @@ function dxpDel(b) {
   save(); sync.deletePhotos([p]); if (dxOn()) { dxFresh = true; dxpPaint(pk); } else render();
 }
 function dxTap(e) { // 박스의 빈 곳 · 쪽수 줄을 누르면 가장 가까운 글 자리로 (표지 · 제목 · 단추는 원래대로) → true 면 여기서 끝
-  if (PEEK || e.target.closest("textarea, input, button, a, img, .noc, .di-t, .ph-row, .dg-head, .dg-tot")) return false;
+  if (PEEK || e.target.closest("[data-edit]") && e.target.closest("[data-dc]")?.querySelector("[data-mm]")) return false; if (e.target.closest("textarea, input, button, a, img, .noc, .di-t, .ph-row, .dg-head, .dg-tot")) return false;
   const g = e.target.closest("[data-dc]"); if (!g) return false; if (e.target.closest(".grow > b")) return false;
   if (String(getSelection())) return true;
-  const a = [...g.querySelectorAll("[data-dx]")]; if (!a.length) return false;
-  let ta = null; const it = e.target.closest(".day-item");
+  const a = [...g.querySelectorAll("[data-dx], [data-mt]")]; if (!a.length) return false;
+  let ta = null; const it = e.target.closest(".day-item:not(.mm)");
   if (it) { let x = it.nextElementSibling; while (x && !x.querySelector?.("[data-dx]")) x = x.nextElementSibling; ta = x?.querySelector("[data-dx]"); }
   else ta = a.map((x) => { const b = x.getBoundingClientRect(); return [Math.abs((b.top + b.bottom) / 2 - e.clientY), x]; }).sort((x, y) => x[0] - y[0])[0][1];
   if (!ta) return false; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); return true;
 }
 function renderDayInline() {
   if (selDay > localDay()) selDay = localDay();
-  { const k = `${selDay}|${activeKid || ""}`; if (dxOn() && dxAt === k) { dxWait = true; return; } dxSave(); dxAt = k; dxWait = false; } // v692: 쓰는 도중에는 다시 그리지 않아요
+  { const k = `${selDay}|${activeKid || ""}`; if (dxOn() && dxAt === k) { dxWait = true; return; } dxSave(); dxAt = k; dxWait = false; if (!PEEK && journal.some((j) => j.day === selDay && mmEmpty(j))) { journal = journal.filter((j) => !(j.day === selDay && mmEmpty(j))); saveJournal(); } /* 글을 다 지운 메모 */ } // v692: 쓰는 도중에는 다시 그리지 않아요
   const html = dayGroupsHtml(selDay);
   const am = actMins(selDay, selDay);
   $("diTitle").innerHTML = `${esc(prettyDay(selDay))}${am.all ? ` <span class="act-tot">${ico("clock")} 총 ${fmtMin(am.all)}</span>` : ""}`;
@@ -4254,8 +4286,9 @@ document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.
 $("diRx").addEventListener("click", (e) => { const rxb = e.target.closest(".rx button"); if (rxb) rxClick(rxb); });
 $("diList").addEventListener("click", (e) => {
   if (e.target.closest(".ph-thumb")) return;
-  const dxx = e.target.closest("[data-dxx]"); if (dxx) { dxpDel(dxx); return; }
-  const cam = e.target.closest("[data-cam]"); if (cam) { const s = cam.closest("[data-dc]"), a = dxOn(), ta = a && s.contains(a) && a.dataset.dx != null ? a : [...s.querySelectorAll(".dx-l textarea")].at(-1); if (!ta) return;
+  const dxx = e.target.closest("[data-dxx]"); if (dxx) { if (dxx.closest("[data-mm]")) mmDel(dxx); else dxpDel(dxx); return; }
+  const cam = e.target.closest("[data-cam]"); if (cam) { const s = cam.closest("[data-dc]"), a = dxOn(), ta = a && s.contains(a) && (a.dataset.dx != null || a.dataset.mt != null) ? a : [...s.querySelectorAll(".dx-l textarea")].at(-1); if (!ta) return;
+    if (ta.dataset.mt != null) { if (ta !== a) ta.setSelectionRange(ta.value.length, ta.value.length); dxSave(); dxPick = mmPk(s, ta); $("dxIn").click(); return; }
     dxPick = { day: selDay, kid: activeKid || "", key: s.dataset.dc, slot: ta.dataset.dx }; $("dxIn").click(); return; }
   const rxb = e.target.closest(".rx button"); if (rxb) { rxClick(rxb); return; }
   const pen = e.target.closest("[data-pen]"); if (pen) { const ta = [...pen.closest("[data-dc]").querySelectorAll(".dx-l textarea")].at(-1); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } return; }
@@ -4266,6 +4299,7 @@ $("diList").addEventListener("click", (e) => {
   if (PEEK) return; // 구경 중에는 보기만
   if (t.dataset.del) {
     if (!confirm("이 기록을 지울까요?")) return;
+    if (dxOn()) dxOn().blur(); dxSave(); /* 쓰던 도중에 ✕ */
     const gone = journal.find((j) => j.id === t.dataset.del); sgPass(gone);
     if (gone?.photos?.length) sync.deletePhotos(gone.photos);
     if (gone?.files?.length) sync.deleteFiles(gone.files.map((f) => f.path));
@@ -4384,6 +4418,20 @@ const dxSeeTail = (doc, keys) => dxRead(dxTail(doc?.at, keys)) + phRowH(Object.e
 const DX_CHIP = `<span class="dx-c">한줄평</span>`; /* v695: 「한줄평」 표시는 글 맨 뒤에 */
 const dxNote = (t) => { const h = dxRead(plainText(t)); return h && `<div class="dx-n">${h.replace(/<\/div>$/, () => `${DX_CHIP}</div>`)}</div>`; };
 const dxTa = (attr, v, max, lab, ph = "") => `<div class="dx${v ? "" : " e"}" data-v="${esc(v)}"><textarea rows="1" ${attr} maxlength="${max}" aria-label="${lab}"${ph ? ` placeholder="${ph}"` : ""} spellcheck="false" autocomplete="off">\n${esc(v)}</textarea></div>`;
+/* v704: 메모도 다른 칸처럼 그 자리에서 바로 써요. 메모 글의 사진 자리(MARK)를 기준으로 글 · 사진 묶음을 번갈아 나눠요 → t[0] p[0] t[1] p[1] … t[끝] */
+const mmSplit = (text, photos = []) => {
+  const t = [], p = []; let cur = [], pics = null, i = 0;
+  for (const l of String(text || "").split("\n")) { if (l.trim() === MARK) { if (!pics) { t.push(cur.join("\n")); cur = []; pics = []; p.push(pics); } if (i < photos.length) pics.push(photos[i++]); } else { pics = null; cur.push(l); } }
+  t.push(cur.join("\n")); if (i < photos.length) { const rest = photos.slice(i); if (pics) pics.push(...rest); else { p.push(rest); t.push(""); } }
+  return { t, p };
+};
+const mmJoin = (m) => ({ text: m.t.flatMap((x, i) => [...(x || (i && i < m.t.length - 1) ? [x] : []), ...(m.p[i] || []).map(() => MARK)]).join("\n"), photos: m.p.flat() });
+const mmPut = (j, m) => { for (let i = m.p.length - 1; i >= 0; i--) if (!m.p[i].length) { m.t.splice(i, 2, [m.t[i], m.t[i + 1]].filter((x) => x.trim()).join("\n")); m.p.splice(i, 1); } const o = mmJoin(m); j.text = o.text; if (o.photos.length) j.photos = o.photos; else delete j.photos; };
+const mmOk = (j) => !j.what && !j.files?.length && !/[\uE000-\uF8FF]/.test(j.text || "") && !/<table/.test(richHtml(j.text, j.photos || [])); /* 문서 파일을 붙였거나 표가 든 메모는 예전처럼 창에서 고쳐요 */
+const mmEmpty = (j) => CAT[j.cat]?.kind === "note" && !j.what && !j.minutes && !j.photos?.length && !j.files?.length && !String(j.text || "").trim();
+const mmLinks = (t) => { const u = [...String(t).matchAll(/(?:https?:\/\/|www\.)[^\s<>"]+/gi)].map((x) => x[0]).filter((x) => !/youtu\.?be/i.test(x)); return ytCards(t).join("") + (u.length ? `<p class="mm-ln">${u.map((x) => linkHtml(esc(x))).join("<br>")}</p>` : ""); };
+const mmIn = (id, m) => m.t.map((x, i) => dxTa(`data-mt="${esc(id)}|${i}"`, x, 20000, "메모 쓰기") + mmLinks(x) + (m.p[i]?.length ? `<div class="ph-row dxp" data-dxp="${i}" data-paths="${esc(m.p[i].join("|"))}"></div>` : "")).join("");
+const mmRow = (j) => `<div class="day-item mm" data-mm="${esc(j?.id || "")}"><div class="grow">${mmIn(j?.id || "", mmSplit(j?.text, j?.photos))}</div>${j ? `<button type="button" class="x" data-del="${esc(j.id)}" aria-label="지우기">✕</button>` : ""}</div>`;
 const lsLv = (c, j) => (c.key === "listen" && !j.total && j.what ? vLvTag(j.what) : ""); /* 흘려듣기 제목 앞 듣기 단계 V1~V6 */
 const lsN = (c, j) => { /* 흘려듣기: 이 영상을 몇 번째 들었는지 작은 숫자 (책 줄과 같게) */
   if (c.key !== "listen" || j.total || !j.what) return ""; const n = tickGet("lsnth", () => lsNth()).get(j.id); return n ? `<i class="sib-n di-n li" title="${n}번째 들었어요">${n}</i>` : ""; };
@@ -4393,7 +4441,7 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
   for (const c of CATS) {
     let rows = "", n = 0;
     const doc = c.kind === "note" ? null : dxDoc(journal, day, c.key), at = doc?.at || {}, dk = new Set();
-    const slot = (k) => { dk.add(k); return own ? dxTa(`data-dx="${esc(k)}"`, String(at[k] || ""), DX_MAX, "글 쓰기") + dxpRow(k, doc?.ph?.[k]) : dxSee(doc, k); }, fresh = own && c.kind !== "note" && dxNew === `${day}|${activeKid || ""}|${c.key}`;
+    const slot = (k) => { dk.add(k); return own ? dxTa(`data-dx="${esc(k)}"`, String(at[k] || ""), DX_MAX, "글 쓰기") + dxpRow(k, doc?.ph?.[k]) : dxSee(doc, k); }, fresh = own && dxNew === `${day}|${activeKid || ""}|${c.key}`;
     if (c.book || c.hybrid) {
       const byBook = new Map(); // 같은 책은 한 줄로
       for (const x of booksOn(day, c.key)) { const g = byBook.get(x.r.id); if (g) g.ss.push(x.s); else byBook.set(x.r.id, { r: x.r, ss: [x.s] }); }
@@ -4415,6 +4463,7 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
         // 박스 제목에 종류 이름·아이콘이 있으니, 기록에는 내용만
         const mins = j.minutes ? fmtMin(j.minutes) : "", sg = sgOf(j, journal), many = sg.length > 1;
         const note = c.kind === "note" && !j.what;
+        if (own && note && mmOk(j)) { rows += mmRow(j); continue; }
         const main = j.total ? `${c.key === "listen" || c.kind === "focus" ? "전체 들은 시간" : c.kind === "book" ? "전체 읽은 시간" : "전체 한 시간"} ${mins}` : jW(j) || mins || c.name;
         const sub = many ? "" : j.total ? j.text || "" : j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
         rows += `<div class="day-item link" data-edit="${j.id}">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}
@@ -4424,6 +4473,7 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
         if (c.kind !== "note") rows += slot("j:" + j.id);
       }
     }
+    if (c.kind === "note" && own) { if (fresh && !rows.includes("data-mm=")) rows += mmRow(null); rows = rows.replace(/<div class="dx( e)?"(?![\s\S]*<div class="dx[ "])/, `<div class="dx dx-l$1"`); }
     if (c.kind !== "note" && (n || doc || fresh || journalOn(day, c.key).some((j) => j.total))) { // 맨 위 글 + 줄마다 다음 글 + 맨 아래 넉넉한 빈 줄
       for (const k of new Set([...Object.keys(at), ...Object.keys(doc?.ph || {})])) if (k && !dk.has(k) && (String(at[k] || "").trim() || doc.ph?.[k]?.length)) rows += slot(k); // 지운 책 다음에 쓴 글도 남겨요
       rows = slot("") + rows; if (own) rows = rows.replace(/<div class="dx( e)?"(?![\s\S]*<div class="dx[ "])/, `<div class="dx dx-l$1"`);
@@ -4439,7 +4489,7 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
       if (n || m || doc || fresh || (sheet && tot)) html += `<section class="day-group"${own ? ` data-dc="${esc(c.key)}"` : ""}><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot}${n ? `<small>${n}</small>` : ""}${dgPen(rows, c)}</h4>${rows}</section>`;
       continue;
     }
-    if (n || doc || fresh) html += `<section class="day-group"${own && c.kind !== "note" ? ` data-dc="${esc(c.key)}"` : ""}><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${n ? `<small>${n}</small>` : ""}${dgPen(rows, c)}</h4>${rows}</section>`;
+    if (n || doc || fresh) html += `<section class="day-group"${own && (c.kind !== "note" || rows.includes("data-mm=")) ? ` data-dc="${esc(c.key)}"` : ""}><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${n ? `<small>${n}</small>` : ""}${dgPen(rows, c)}</h4>${rows}</section>`;
   }
   return html;
 }
@@ -4701,7 +4751,7 @@ function openEntry(cat, entry = null, total = false) {
       eRich.refresh();
     });
   }
-  $("eDirect").hidden = isNote || !!entry || entryTotal || !!entryBook || PEEK;
+  $("eDirect").hidden = !!entry || entryTotal || !!entryBook || PEEK;
   ejLoad(isNote ? [] : entry?.photos || []); // v331: 메모 사진
   mcBtn(); // v685
   if (eMulti) paintERows();
