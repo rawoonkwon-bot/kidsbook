@@ -5514,7 +5514,7 @@ function setKid(id) {
   viewRecords(); viewJournal(); refreshCats();
   $("monthFilter").value = "all";
   renderKids(); render();
-  if (typeof mtPaint === "function" && !PEEK) mtPaint(); // v531: 참가한 팀방은 고른 아이 것만
+  if (typeof mtPaint === "function" && !PEEK) { mtPaint(); if (MT) sarRe(); } // v531: 참가한 팀방은 고른 아이 것만
 }
 $("statKids").addEventListener("click", (e) => {
   const b = e.target.closest("[data-kid]"); if (b && b.dataset.kid !== activeKid) setKid(b.dataset.kid);
@@ -7172,6 +7172,7 @@ function paintPost() {
   $("pFiles").innerHTML = (p.topic?.files || []).map((f, i) => `<li><button type="button" class="file-dl" data-i="${i}">${ico("download")}<b>${esc(f.name)}</b><small>${fmtSize(f.size)}</small></button></li>`).join("");
   { const hid = (p.topic?.corner === NB && p.topic.team === "gate") || p.topic?.news; docsShow("pDocs", hid ? [] : p.topic?.files, true); } // v686 (뉴베리 워크북은 바나나로 받는 자료라, 신문은 신문 보기가 따로 있어서 뺌)
   $("pRx").hidden = false;
+  $("pPrint").hidden = !gateCan(p); // 대문글 하나 인쇄
   gbwShow(p); // v389: 글방쪽지 글 — 아이 글 써 보기
   paintRx($("pLike"), $("pCmtGo"), p.nLikes, p.liked, p.comments.length, mine);
   if ($("pWho").dataset.id !== p.id || !mine) { $("pWho").hidden = true; $("pWho").dataset.id = p.id; }
@@ -12241,6 +12242,22 @@ async function tbCmFill(ps) { // 더 보기로 펼친 글의 댓글은 그때 �
   const cn = cnNow; if (!(await tbCmLoad(ps)) || cnNow !== cn) return;
   for (const p of ps) { const el = $("cnTeamBoard").querySelector(`.tb-cs[data-pid="${p.id}"]`), h = tbCmHtml(p); if (el && h) { el.innerHTML = h; el.hidden = false; } }
 }
+/* 대문글 인쇄는 그 팀방에 참가한 사람 · 팀장 · 글쓴이 · 관리자만 */
+const gateCan = (p) => p?.topic?.team === "gate" && !!p.topic.day && p.topic.corner !== NB && !!AUTH.user && (p.user_id === sync.myId() || sync.amAdmin() || (MT || []).some((x) => x.corner === p.topic.corner) || (tm.k === p.topic.corner && !!tm.board && (tm.board.head || (tm.board.members || []).some((m) => m.u === sync.myId()))));
+$("pPrint").addEventListener("click", () => { if (gateCan(postNow)) gatePrint($("pPrint"), postNow); });
+/* 대문글 하나 인쇄 · PDF (대장님 12/29) — 글과 사진을 쓴 순서대로 */
+async function gatePrint(b, p) {
+  const nm = sync.cornerInfo(p.topic.corner)?.name || "팀방"; b.disabled = true; toast("인쇄할 글을 준비하고 있어요", 20000);
+  try {
+    const ph = await smallPhotos([...new Set(p.photos || [])]);
+    const d = new DOMParser().parseFromString(richHtml(p.body, p.photos || [], "ph-row", "rt-p", p.topic?.books || [], [], p.topic?.pw), "text/html").body;
+    d.querySelectorAll(".yt-card, script").forEach((x) => x.remove());
+    d.querySelectorAll(".ph-row[data-paths]").forEach((x) => { const ps = x.dataset.paths.split("|").filter((u) => ph[u]); x.outerHTML = `<div class="gp${ps.length > 1 ? " two" : ""}">${ps.map((u) => `<img src="${esc(ph[u])}" alt="">`).join("")}</div>`; });
+    toast("인쇄할 글을 열었어요", 1500);
+    $("pdfFrame").srcdoc = docPage(p.title || `${nm} 대문글`, `${esc(nm)} 대문글 · ${esc(plainDay(p.topic.day))} · ${esc(p.nick || "")}`, `<style>.gt{border:0}.gt p{white-space:pre-line}.gt a{color:inherit;word-break:break-all}.gp{margin:10px 0}.gp img{display:block;max-width:70%;max-height:110mm;border-radius:6px;break-inside:avoid}.gp.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.gp.two img{max-width:100%}</style><article class="gt">${d.innerHTML}</article>`);
+    $("pdfView").dataset.name = p.title || `${nm} 대문글`; $("pdfView").showModal();
+  } catch { toast("열지 못했어요. 다시 해 주세요", 3000); } finally { b.disabled = false; }
+}
 function tbPaint() {
   const B = tm.board, me = AUTH.user?.id, now = new Date(), days = B.days || [], d = tm.sel;
   // v609: 일주일에 한 번 팀방 — 한 칸이 한 주. 「오늘」(t)은 지금이 들어 있는 주의 대문글 날
@@ -12310,7 +12327,9 @@ function tbPaint() {
     const left = pr.length - vis.length;
     const more = !isTop && left ? `<button type="button" class="tb-more in" data-tbopen="${day}">출석 ${nDid(day)}명 보기</button>` : isTop && day !== t && day !== top && day !== lastP && pr.length ? `<button type="button" class="tb-more in" data-tbopen="${day}">접기</button>` : "";
     return `<div class="tb-day" data-tbd="${day}">${h}${vis.map(pl).join("")}${more}${!pr.length && g && isTop && !isFut(g) ? `<p class="muted tb-none">아직 출석글이 없어요</p>` : ""}</div>`; };
-  const L1 = N + shown.slice(0, dn).map(block).join("") + (shown.length > dn ? `<button type="button" class="tb-more" data-tbdn>지난 날 더 보기</button>` : "");
+  const gs = shown.map(gateOf).filter(Boolean); // 대문글만 모아 보기 (책읽는라봉이님 의견 12/29)
+  if (gs.length > 1) L += `<div class="tb-flt" role="group"><button type="button" data-tbo="0" aria-pressed="${!tm.gOnly}">모두</button><button type="button" data-tbo="1" aria-pressed="${!!tm.gOnly}">대문글만 ${gs.length}</button></div>`;
+  const L1 = tm.gOnly && gs.length > 1 ? gs.map((g) => line(g, `<span class="tb-tag gate">대문글</span>`, "gate", `<span class="tb-dt">${dB(g.topic.day)}</span> ${esc(tT(g, "대문글"))}`, esc(g.nick))).join("") : N + shown.slice(0, dn).map(block).join("") + (shown.length > dn ? `<button type="button" class="tb-more" data-tbdn>지난 날 더 보기</button>` : "");
   L += L1 ? `<div class="tb-list">${L1}</div>` : `<p class="muted tb-empty">첫 대문글이 올라오면 여기에 글이 쌓여요.</p>`;
   // 오른쪽: 순서 달력 — v472: 한 줄에 한 주(평일만 월~금 · 매일 월~일), 예약결석한 차례는 빨갛게, 팀장은 날짜를 눌러 맞바꾸기
   const wk = wkly ? 1 : B.days_mode === "daily" ? 7 : 5, absDay = (x) => abs.has(`${x.u}|${x.day}`);
@@ -12405,11 +12424,12 @@ $("cnTeamBoard").addEventListener("click", async (e) => {
   const dy = e.target.closest("[data-tbday]");
   if (dy && tm.swap && dy.classList.contains("rest")) return; // v523: 쉬는 날은 맞바꾸기 없음
   if (dy && tm.swap && B.head) { tm.swapA = tm.swapA === dy.dataset.tbday ? null : dy.dataset.tbday; tbPaint(); return; }
-  if (dy) { const day = tm.sel = dy.dataset.tbday; (tm.open ||= new Set()).add(day); tm.dn = 400; tbPaint(); // v581: 달력에서 누르면 그날 묶음으로
+  if (dy) { tm.gOnly = false; const day = tm.sel = dy.dataset.tbday; (tm.open ||= new Set()).add(day); tm.dn = 400; tbPaint(); // v581: 달력에서 누르면 그날 묶음으로
     const el = $("cnTeamBoard").querySelector(`[data-tbd="${day}"]`); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); else { const x = B.days.find((y) => y.day === day); toast(x ? `${tm.wk?.get(day) ? `${tm.wk.get(day).wn}주` : tmMd(day)} 대문글은 ${x.nick || "?"}님 차례예요` : `${tmMd(day)}은 쉬는 날이에요`); } return; }
   if (e.target.closest("[data-tbguide]")) { tmGuide(tm.k); return; }
   const wy = e.target.closest("[data-tbwhy]"); if (wy) { toast(wy.dataset.tbwhy, 3000); return; }
   const op = e.target.closest("[data-tbopen]"); if (op) { const s = (tm.open ||= new Set()), day = op.dataset.tbopen; s.has(day) ? s.delete(day) : s.add(day); tbPaint(); return; }
+  { const f = e.target.closest("[data-tbo]"); if (f) { tm.gOnly = f.dataset.tbo === "1"; tbPaint(); return; } }
   if (e.target.closest("[data-tbdn]")) { tm.dn = (tm.dn || 3) + 7; tbPaint(); return; }
   if (e.target.closest("[data-tbold]")) { tm.oldN = !tm.oldN; tbPaint(); return; }
   const pid = e.target.closest("[data-pid]"); if (pid) { openPost(pid.dataset.pid); return; }
@@ -14831,6 +14851,7 @@ const sarList = () => sync.cornersAll().filter((x) => !x.hidden || sync.amAdmin(
 // v584: 팀방 줄 오른쪽은 늘 상태만 — 진행 중 / 모집 중 / 마감 · 언제 시작 (새 글은 그림 위 빨간 점으로만)
 const tmBadge = (x) => { const st = TM_ST?.[x.key], bg = TM_BEG?.[x.key];
   return st === "go" ? "진행 중" : st === "on" ? "모집 중" : st === "full" ? (bg ? `마감 · ${tmMd(bg)} 시작` : "마감") : st === "end" ? "끝남 · 포폴에 보관" : esc(x.note || ""); };
+function sarRe() { paintSarRows(); if (sarLat) sarDots(true); } // 다시 그려도 빨간 점은 그대로
 function paintSarRows() {
   const box = document.querySelector("#sarWrap .sar-rows"); if (!box) return;
   const ap = $("sarApply"); if (ap) ap.hidden = !AUTH.user || PEEK || AUTH.offline; // v398: 코너 신청서
@@ -14842,11 +14863,20 @@ function paintSarRows() {
     const main = x.key === "news" || x.key === "gb" || x.key === NB;
     (main ? box : tbx).insertBefore(Object.assign(document.createElement("div"), { innerHTML: `<button type="button" class="sar-row${x.hidden ? " is-prep" : rec && main ? " is-new" : ""}" data-sar="${esc(x.key)}"><span class="sar-ic${x.icon === "heart" ? " is-heart" : ""}" aria-hidden="true">${x.key === "gb" ? GB_LOGO : icHtml(x.icon)}</span><span class="sar-t">${esc(x.name)}</span><span class="sar-soon">${x.hidden ? "준비 중 · 회원에겐 안 보여요" : x.key === NB ? nbBadge() : main ? esc(x.note || "") : TM_ST || !AUTH.user ? tmBadge(x) : ""}</span></button>` }).firstChild, main ? ms : null);
   }
+  { // 팀방 기호 = 종류(햇살 매일 · 달력 일주일 · 고리 링크), 상자 분홍 바탕 = 지금 고른 아이가 참가 중 (대장님 A안 12/29). 종류를 모르면 원래 기호 그대로
+    const kn = kidNow()?.nick, my = new Set([...(MT || []).filter((x) => !x.out && (!kn || x.kid_nick === kn)).map((x) => x.corner), ...TM_MY]); // TM_MY = 팀장에게 링크를 받은 링크 팀방
+    for (const r of tbx?.querySelectorAll(".sar-row[data-sar]") || []) {
+      const k = r.dataset.sar, ic = r.querySelector(".sar-ic"), ty = TM_TY[k], mine = my.has(k) && !["old", "end"].includes(TM_ST?.[k]); if (mine) r.dataset.my = "1";
+      if (ty) { ic.classList.remove("is-heart"); ic.innerHTML = `<i class="ti ti-${ty}"></i>`; }
+      if (ty || mine) { const t = [ty && { day: "매일 인증", week: "일주일에 한 번 인증", link: "링크로 모집" }[ty], mine ? "참가 중" : ""].filter(Boolean).join(", "); ic.removeAttribute("aria-hidden"); ic.setAttribute("role", "img"); ic.setAttribute("aria-label", t); r.title = t; }
+    }
+  }
   { const tw = $("sarTeam"); if (tw) tw.hidden = !tbx?.children.length && (!ap || ap.hidden); } // v456
-  if (tbx && TM_ST) { // v584: 늘 진행 중 → 모집 중 → 마감(시작 기다림) → 그 밖 → 끝남 (같으면 빨리 시작하는 방부터)
-    const rk = { go: 0, on: 1, full: 2, end: 4 }, rows = [...tbx.querySelectorAll(".sar-row[data-sar]")];
+  if (tbx && TM_ST) { // 내 팀방 → 우리 아이 학년이 참가할 수 있는 모집 중 → 진행 중 → 학년이 다른 모집 중 → 마감(시작 기다림) → 그 밖 → 끝남 (같으면 빨리 시작하는 방부터, 책읽는라봉이님 의견 12/29)
+    for (const r of tbx.querySelectorAll(".sar-row[data-sar]")) { const g = TM_ST[r.dataset.sar] === "on" ? tmGrTx(r.dataset.sar) : ""; if (g) r.querySelector(".sar-soon").insertAdjacentHTML("beforebegin", `<small class="sar-gr">${g}</small>`); } /* 모집 중인 방만 모집 학년 */
+    const rk = { on: 0, go: 1, full: 2, end: 4 }, rows = [...tbx.querySelectorAll(".sar-row[data-sar]")];
     for (const r of rows) { const st = TM_ST[r.dataset.sar]; if (st === "old") r.remove(); else if (st && !r.classList.contains("is-prep")) r.classList.add(`is-${st}`); } // v523: 끝나고 3일 지난 팀방은 홈에서 빼고 포폴 「참가한 팀방」으로
-    rows.filter((r) => r.isConnected).map((r, i) => [r, rk[TM_ST[r.dataset.sar]] ?? 3, TM_BEG[r.dataset.sar] || "9", i]).sort((a, b) => a[1] - b[1] || a[2].localeCompare(b[2]) || a[3] - b[3]).forEach(([r]) => tbx.appendChild(r));
+    rows.filter((r) => r.isConnected).map((r, i) => [r, r.dataset.my ? -1 : TM_ST[r.dataset.sar] === "on" && !tmGrOk(r.dataset.sar) ? 1.5 : rk[TM_ST[r.dataset.sar]] ?? 3, TM_BEG[r.dataset.sar] || "9", i]).sort((a, b) => a[1] - b[1] || a[2].localeCompare(b[2]) || a[3] - b[3]).forEach(([r]) => tbx.appendChild(r));
   }
   pastBtn(); // v559
   { // v516 · v523: 팀방이 많으면 휴대폰 5개 · PC 3줄(9개)만 보이고 「더 보기」
@@ -14869,7 +14899,7 @@ var MT = null, MT_PG = 0;
 function mtLoad(open) {
   const box = $("myTeams"); if (!box) return;
   if (!AUTH.user || AUTH.offline || PEEK) { box.hidden = true; return; }
-  sync.myTeams().then((d) => { MT = Array.isArray(d) ? d : []; mtPaint(); if (open && !box.hidden) { box.open = true; box.scrollIntoView({ block: "start", behavior: "smooth" }); } }).catch(() => {});
+  sync.myTeams().then((d) => { MT = Array.isArray(d) ? d : []; mtPaint(); sarRe(); if (open && !box.hidden) { box.open = true; box.scrollIntoView({ block: "start", behavior: "smooth" }); } }).catch(() => {});
 }
 function mtPaint() {
   const box = $("myTeams"); if (!box || !MT) return;
@@ -14905,9 +14935,20 @@ document.addEventListener("click", (e) => { if (e.target.closest("#mtAll")) mtAl
 document.addEventListener("click", async (e) => { const b = e.target.closest("#mtList [data-mt], #mtDlg [data-mt]"); if (!b) return; if (b.closest("#mtDlg")) $("mtDlg").close(); try { localStorage.setItem("kbc:mtSeen:" + b.dataset.mt, "1"); } catch {} b.querySelector(".myt-new")?.remove(); mtPaint(); await openCorner(b.dataset.mt); });
 setTimeout(() => mtLoad(), 2500);
 var TM_ST = null; // v523: { 코너키: "on"(모집 중) | "full"(마감) | "go"(진행 중) }
+var TM_SG = "";
+var TM_MY = new Set(); // 팀장이 「링크 보내기」로 링크를 보내 준 링크 팀방
+var TM_TY = {}; // 코너키 → 팀방 종류 day | week | link (신청서에 저장된 진행 방식으로만 정해요)
+var TM_TG = {}; // 코너키 → 모집 학년 ("초1·초2" · "" = 전체)
+function tmGrTx(k) { // 모집 학년 짧게: 초1,2 · 초3-5 · 초5~ (고3까지면 ~) · 전체면 안 적음 (대장님 12/29)
+  const t = TM_TG[k]; if (!t || t === "전체") return "";
+  const ix = t.split("·").map((g) => GRADES.indexOf(g)).filter((i) => i >= 0).sort((a, b) => a - b), runs = []; for (const i of ix) { const l = runs[runs.length - 1]; if (l && l[1] === i - 1) l[1] = i; else runs.push([i, i]); }
+  const end = GRADES.indexOf("고3"), sh = (a, b) => (GRADES[a][0] === GRADES[b][0] ? GRADES[b].slice(1) : GRADES[b]);
+  return runs.map(([a, b]) => a === b ? GRADES[a] : b === end ? `${GRADES[a]}~` : `${GRADES[a]}${b - a === 1 ? "," : "-"}${/^\d/.test(GRADES[a]) ? GRADES[b] : sh(a, b)}`).join(", ");
+}
+const tmGrOk = (k) => { const t = TM_TG[k]; return !t || t === "전체" || !kids.some((x) => gradeOf(x)) || kids.some((x) => t.split("·").includes(gradeOf(x))); }; // 우리 집 아이가 들어갈 수 있는 학년인지
 var TM_BEG = {}; // v584: 코너키 → 시작하는 날
 var TM_END = {}; // v559: 코너키 → 끝나는 날
-function tmStLoad() { if (!AUTH.user || AUTH.offline) return; sync.teamStatus().then((d) => { if (!Array.isArray(d)) return; const m = {}; for (const x of d) { m[x.corner] = x.st === "full" && x.start && x.start <= localDay() ? "go" : x.st; /* v584: 마감된 방은 시작하는 날부터 진행 중 */ if (x.end) TM_END[x.corner] = x.end; if (x.start) TM_BEG[x.corner] = x.start; } const ch = JSON.stringify(m) !== JSON.stringify(TM_ST); TM_ST = m; if (ch) paintSarRows(); else pastBtn(); }).catch(() => {}); }
+function tmStLoad() { if (!AUTH.user || AUTH.offline) return; sync.teamStatus().then((d) => { if (!Array.isArray(d)) return; const m = {}; for (const x of d) { m[x.corner] = x.st === "full" && x.start && x.start <= localDay() ? "go" : x.st; /* v584: 마감된 방은 시작하는 날부터 진행 중 */ if (x.end) TM_END[x.corner] = x.end; if (x.start) TM_BEG[x.corner] = x.start; TM_TG[x.corner] = x.target || ""; TM_TY[x.corner] = x.mode === "link" ? "link" : x.mode === "checkin" ? { weekly: "week", daily: "day", weekday: "day" }[x.days] || "" : ""; if (x.my) TM_MY.add(x.corner); else TM_MY.delete(x.corner); } const sg = JSON.stringify([m, TM_TG, TM_TY, [...TM_MY]]), ch = sg !== TM_SG; TM_SG = sg; TM_ST = m; if (ch) sarRe(); else pastBtn(); }).catch(() => {}); }
 setTimeout(tmStLoad, 1500); addEventListener("kbc:corners", () => setTimeout(tmStLoad, 300));
 paintSarRows();
 matchMedia("(min-width: 900px)").addEventListener?.("change", () => paintSarMore());
