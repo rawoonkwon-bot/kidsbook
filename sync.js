@@ -2226,12 +2226,16 @@ export async function deleteRecComment(id) {
   if (error) throw error;
 }
 
+// 신청 링크 팀방 팀장: 별명으로 회원 찾기 · 방명록 비밀글로 한꺼번에
+export async function linkFind(corner, names) { const c = await client(); const { data, error } = await c.rpc("link_find", { p_corner: corner, p_names: names }); if (error) throw error; return data || []; }
+export async function linkSend(corner, users, body) { const c = await client(); const { data, error } = await c.rpc("link_send", { p_corner: corner, p_users: users, p_body: body }); if (error) throw error; return data || 0; }
+
 // ---------- 내 댓글·답글 고치기 (게시판 · 블로그 · 방명록 · 책 기록) ----------
 const EDIT_TABLES = new Set(["comments", "blog_comments", "guestbook", "rec_comments"]);
-export async function editComment(table, id, body) {
+export async function editComment(table, id, body, secret = null) { // secret: 방명록 비밀글 바꾸기 (null이면 그대로)
   if (!EDIT_TABLES.has(table) || !user) throw new Error("edit");
   const c = await client();
-  const { data, error } = await c.from(table).update({ body }).eq("id", id).eq("user_id", user.id).select("id, body, edited_at");
+  const { data, error } = await c.from(table).update({ body, ...(secret === null ? {} : { secret }) }).eq("id", id).eq("user_id", user.id).select(`id, body, edited_at${secret === null ? "" : ", secret"}`);
   if (error) throw error;
   if (!data?.length) throw new Error("not mine");
   return data[0];

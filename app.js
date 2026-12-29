@@ -686,9 +686,9 @@ const setImgs = (el, list) => {
 
 // 포인트 획득 효과
 let burstTimer, burstDone;
-function burst(n, then) {
+function burst(n, then, sub = "") {
   if (!n) { then?.(); return; }
-  $("burstN").textContent = `+${n}`;
+  $("burstN").textContent = `+${n}`; $("burstS").textContent = sub; $("burstS").hidden = !sub;
   $("burst").hidden = false;
   burstDone = () => { clearTimeout(burstTimer); $("burst").hidden = true; burstDone = null; then?.(); maybeReturn(); };
   burstTimer = setTimeout(() => burstDone?.(), 1500);
@@ -2489,8 +2489,9 @@ function saveRecord() {
   }
   flow = { r, pages: gained };
   $("recordPage").close("saved");
-  if (firstBk) fcOpen(finished ? () => $("finishSheet").showModal() : null); // v429: 첫 기록은 축하부터
-  else if (finished) $("finishSheet").showModal();
+  if (firstBk) fcOpen(finished ? fsOpen : null); // v429: 첫 기록은 축하부터
+  else if (finished) fsOpen();
+  else if (sum) { sumAdd(gained); sumEnd(); } // 이어 담다가 읽는 중인 책으로 끝낸 때
   else burst(gained, () => toast(`📖 ${to}쪽까지 읽었어요!${minutes ? ` · ${fmtMin(minutes)}` : ""}${ov}`, ov ? 3500 : undefined));
 }
 $("rSave").type = "button";
@@ -2512,10 +2513,28 @@ $("recordPage").addEventListener("close", () => { rec = null; });
 // ---------- 3) 다 읽었을 때 마무리 ----------
 let flow = null; // { r, pages }
 let firstBook = false; // v429: 방금 저장한 게 이 아이 책장 첫 책인지
+// 이어서 한 권 더 담기 (대장님 12/29): 스탬프는 저절로, 점수 그림은 모아 두었다가 다 담으면 한 번에
+let sum = null, sumT = 0; // { pts, ids: [다 읽은 기록] }
+function sumAdd(pts, id) { sum ||= { pts: 0, ids: [] }; sum.pts += pts || 0; if (id) sum.ids.push(id); }
+function sumEnd() {
+  clearInterval(sumT); sumT = 0; const m = sum; if (!m) return; sum = null; const k = m.ids.length;
+  burst(m.pts, () => { if (k) stampAfter(m.ids.at(-1), m.ids); }, k > 1 ? `${k}권 · 스탬프 ${k}개` : "");
+}
+function sumWatch() { // 바코드·검색을 하다가 그만두면 모아 둔 점수를 보여 줌
+  clearInterval(sumT); let idle = 0;
+  sumT = setInterval(() => { if (!sum) { clearInterval(sumT); sumT = 0; return; } idle = $("scanner").hidden && $("burst").hidden && !document.hidden && !document.querySelector("dialog[open]") ? idle + 1 : 0; if (idle >= 5) sumEnd(); }, 600);
+}
+function fsOpen() {
+  const d = $("finishSheet"), n = (sum?.ids.length || 0) + 1;
+  d.querySelector(".finish-h").textContent = n > 1 ? `이어서 ${n}권째 읽었어요` : "오늘도 한 권 읽었어요";
+  d.querySelector(".finish-sub").textContent = n > 1 ? `스탬프 ${n}개를 찍었어요` : "스탬프를 찍었어요";
+  d.returnValue = ""; d.showModal();
+}
 $("finishSheet").addEventListener("close", () => {
-  const f = flow; if (!f) return;
-  if ($("finishSheet").returnValue === "activity") openActivity(f.r, { pages: f.pages, fromFlow: true });
-  else { flow = null; burst(f.pages, () => stampAfter(f.r.id)); } // '스탬프 바로 받기' (창을 그냥 닫아도 스탬프는 받음)
+  const f = flow, v = $("finishSheet").returnValue; if (!f) return;
+  if (v === "activity") { openActivity(f.r, { pages: f.pages, fromFlow: true }); return; }
+  flow = null; sumAdd(f.pages, f.r.id);
+  if (v === "more") { openScanner(); sumWatch(); } else sumEnd(); // 「다 담았어요」 · ✕ (스탬프는 저장할 때 이미 찍힘)
 });
 
 // ---------- 4) 독후 활동 ----------
@@ -2587,7 +2606,7 @@ function finishActivity(kind) {
   saveRecords(); render();
   act = null; flow = null;
   $("activityPage").close("finished");
-  if (a.fromFlow) burst(a.pages + extra, () => stampAfter(r.id));
+  if (a.fromFlow) { sumAdd(a.pages + extra, r.id); sumEnd(); }
   else if (extra) burst(extra, () => toast("✏️ 독후활동을 저장했어요"));
   else toast(stars ? `★ ${stars}점을 저장했어요` : "저장했어요");
 }
@@ -2605,11 +2624,11 @@ let stampOn = [], stampSh = "ko";
 const shWord = (sh) => sh === "en" ? "영어책" : "한글책";
 const rewardKey = (sh) => sh === "en" ? "rewardEn" : "reward";
 // v449: 다 읽고 나면 — 첫 스탬프·과일 친구가 자랄 때·판을 다 채울 때만 스탬프판, 평소엔 작은 알림
-function stampAfter(newId) {
+function stampAfter(newId, ids = [newId]) { // ids: 이어서 담은 책 모두
   const r = records.find((x) => x.id === newId);
   if (!r || isFo(r)) return openStamp(newId);
   const sh = shelfOf(r) === "en" ? "en" : "ko", n = stampList(sh).length, plan = stampPlanOf(kidNow(), sh);
-  const F = fruitOf(n, plan), P = fruitOf(Math.max(0, n - 1), plan);
+  const F = fruitOf(n, plan), P = fruitOf(Math.max(0, n - ids.filter((id) => { const x = records.find((y) => y.id === id); return x && (shelfOf(x) === "en" ? "en" : "ko") === sh; }).length), plan);
   if (n <= 1 || F.cur.stage !== P.cur.stage || F.grown.length !== P.grown.length || F.cur.idx !== P.cur.idx || F.cur.on >= F.cur.per) return openStamp(newId);
   toast(`<span>🎉 ${shWord(sh)} 스탬프 ${F.cur.on}/${F.cur.per}</span> <button type="button" class="tst-go" data-stampgo="${sh}">스탬프판 보기</button>`, 4000, true);
 }
@@ -3342,11 +3361,13 @@ const wishKey = (isbn, title) => (isbn ? `i:${isbn}` : `t:${String(title || "").
 const wishT = (w) => w.t || "";
 const wishOf = (isbn, title, t = "") => wishAll().find((w) => wishT(w) === t && w.kid === (activeKid || null) && wishKey(w.isbn, w.title) === wishKey(isbn, title));
 const wishKidsOf = (info, t = "") => new Set(wishAll().filter((w) => wishT(w) === t && wishKey(w.isbn, w.title) === wishKey(info.isbn, info.title)).map((w) => w.kid || null));
-function wishSet(info, t, kidIds) { // 이 책을 이 아이들 칸에만 두기
+function wishSet(info, t, kidIds, g) { // 이 책을 이 아이들 칸에만 두기 (g: 빌릴 책 카테고리 이름, undefined면 그대로)
   const k = wishKey(info.isbn, info.title), want = new Set(kidIds);
   const all = wishAll(), keep = all.filter((w) => !(wishT(w) === t && wishKey(w.isbn, w.title) === k && !want.has(w.kid || null)));
+  const same = (w) => wishT(w) === t && wishKey(w.isbn, w.title) === k, have0 = t === "lib" ? (g === undefined ? all.find((w) => same(w) && w.g)?.g || "" : g) : "";
+  if (t === "lib" && g !== undefined) for (const w of keep) if (same(w)) { if (g) w.g = g; else delete w.g; }
   const have = new Set(keep.filter((w) => wishT(w) === t && wishKey(w.isbn, w.title) === k).map((w) => w.kid || null));
-  const add = [...want].filter((id) => !have.has(id)).map((kid) => ({ id: crypto.randomUUID?.() || String(Date.now() + Math.random()), kid, ...(t ? { t } : {}), isbn: info.isbn || "", title: info.title || "", authors: info.authors || "", cover: info.cover || "", at: Date.now() }));
+  const add = [...want].filter((id) => !have.has(id)).map((kid) => ({ id: crypto.randomUUID?.() || String(Date.now() + Math.random()), kid, ...(t ? { t } : {}), ...(have0 ? { g: have0 } : {}), isbn: info.isbn || "", title: info.title || "", authors: info.authors || "", cover: info.cover || "", at: Date.now() }));
   store.setItem(WISH_KEY, JSON.stringify([...add, ...keep]));
 }
 const WISH_WORD = { "": "나중에 볼 책", lib: "도서관에서 빌릴 책" };
@@ -3355,18 +3376,20 @@ const IC_LIB = SVG_I('<path d="M3 9l9-5 9 5"/><path d="M4 9h16"/><path d="M6 10v
 const IC_BOOK = SVG_I('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>');
 const IC_EAR = SVG_I('<path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>');
 // v504: 아이가 둘 이상이면 「누구 책으로 담을까요?」를 물어요 (처음엔 지금 담겨 있는 아이 · 없으면 지금 고른 아이)
-function kidPick(title, head, preset) {
+function kidPick(title, head, preset, cat) { // cat: { g } 빌릴 책 카테고리도 같이 고르기
   return new Promise((done) => {
     const d = $("kidPick"), sel = new Set(preset);
     const kidsOnly = kids.filter((k) => !k.adult).length ? kids.filter((k) => !k.adult) : kids; // v619: 「아이 모두」는 아이만 (엄마 줄은 빼요)
+    let g = cat?.g || ""; const one = kids.length < 2;
     const allOn = () => kidsOnly.every((k) => sel.has(k.id));
     $("kpH").textContent = head; $("kpT").textContent = title || "";
-    const paint = () => { $("kpList").innerHTML = kids.map((k) => `<button type="button" class="kp-kid${sel.has(k.id) ? " on" : ""}" data-kp="${esc(k.id)}">${esc(k.nick)}${gradeOf(k) ? ` <small>${gradeOf(k)}</small>` : ""}<i aria-hidden="true">${sel.has(k.id) ? "✓" : ""}</i></button>`).join("") + `<button type="button" class="kp-kid kp-all${allOn() ? " on" : ""}" data-kp="*">아이 모두<i aria-hidden="true">${allOn() ? "✓" : ""}</i></button>`; };
+    const paint = () => { $("kpCat").hidden = !cat; if (cat) $("kpCat").innerHTML = `<p class="lc-h">카테고리 <small>안 골라도 돼요</small></p>${libCatPick(g)}`; $("kpList").hidden = one; $("kpList").innerHTML = one ? "" : kids.map((k) => `<button type="button" class="kp-kid${sel.has(k.id) ? " on" : ""}" data-kp="${esc(k.id)}">${esc(k.nick)}${gradeOf(k) ? ` <small>${gradeOf(k)}</small>` : ""}<i aria-hidden="true">${sel.has(k.id) ? "✓" : ""}</i></button>`).join("") + `<button type="button" class="kp-kid kp-all${allOn() ? " on" : ""}" data-kp="*">아이 모두<i aria-hidden="true">${allOn() ? "✓" : ""}</i></button>`; };
     const end = (v) => { d.removeEventListener("click", onClick); d.removeEventListener("close", onClose); if (d.open) d.close(); done(v); };
     const onClick = (e) => {
+      const q = e.target.closest("[data-lcg]"); if (q) { if (q.dataset.lcg === "+") { const nm = libCatNew(); if (nm) g = nm; } else g = g === q.dataset.lcg ? "" : q.dataset.lcg; paint(); return; }
       const b = e.target.closest("[data-kp]");
       if (b) { const id = b.dataset.kp; if (id === "*") { if (allOn()) kidsOnly.forEach((k) => sel.delete(k.id)); else kidsOnly.forEach((k) => sel.add(k.id)); } else if (sel.has(id)) sel.delete(id); else sel.add(id); paint(); return; }
-      if (e.target.closest("#kpOk")) end([...sel]); else if (e.target.closest("#kpNo") || e.target === d) end(null);
+      if (e.target.closest("#kpOk")) end(Object.assign([...sel], { g })); else if (e.target.closest("#kpNo") || e.target === d) end(null);
     };
     const onClose = () => end(null);
     d.addEventListener("click", onClick); d.addEventListener("close", onClose);
@@ -3376,16 +3399,18 @@ function kidPick(title, head, preset) {
 async function wishAsk(info, t = "") {
   if (PEEK) return false;
   const now = wishKidsOf(info, t);
+  const cat = t === "lib" && libCats().length ? { g: wishAll().find((w) => w.t === "lib" && w.g && wishKey(w.isbn, w.title) === wishKey(info.isbn, info.title))?.g || "" } : null;
   if (kids.length < 2) {
-    const me = activeKid || null, on = now.has(me);
-    wishSet(info, t, on ? [...now].filter((x) => x !== me) : [...now, me]);
+    const me = activeKid || null, on = now.has(me); let g;
+    if (cat && !on) { const got = await kidPick(info.title, "빌릴 책으로 담을까요?", [me], cat); if (!got) return null; g = got.g; }
+    wishSet(info, t, on ? [...now].filter((x) => x !== me) : [...now, me], g);
     toast(on ? `${WISH_WORD[t]}에서 뺐어요` : `${WISH_WORD[t]}에 담았어요 ${t ? "📚" : "🔖"}`);
     render(); return !on;
   }
   const pre = now.size ? [...now] : [activeKid || kids[0]?.id];
-  const got = await kidPick(info.title, t ? "누구 빌릴 책으로 담을까요?" : "누구 책으로 담을까요?", pre);
+  const got = await kidPick(info.title, t ? "누구 빌릴 책으로 담을까요?" : "누구 책으로 담을까요?", pre, cat);
   if (!got) return null;
-  wishSet(info, t, got);
+  wishSet(info, t, got, cat ? got.g : undefined);
   toast(got.length ? `${got.map((id) => kids.find((k) => k.id === id)?.nick || "").filter(Boolean).join(" · ")} ${t ? "빌릴 책" : "책"}으로 담았어요` : `${WISH_WORD[t]}에서 뺐어요`);
   render(); return got.length > 0;
 }
@@ -3423,7 +3448,18 @@ function callPick(l) {
   return l2.filter((x) => { const k = [x.room, x.sep, x.cls, x.book, x.vol].join("|"); return !seen.has(k) && seen.add(k); }).sort((a, b) => CALL_SHUT.test(a.room + a.sep) - CALL_SHUT.test(b.room + b.sep) || callCmp(a, b));
 }
 const libCfg = () => wishAll().find((w) => w.t === "libcfg") || { region: "", libs: [] };
-function libCfgSet(c) { const all = wishAll().filter((w) => w.t !== "libcfg"); store.setItem(WISH_KEY, JSON.stringify([{ id: "libcfg", t: "libcfg", region: c.region || "", libs: (c.libs || []).slice(0, 8) }, ...all])); }
+function libCfgSet(c) { const all = wishAll().filter((w) => w.t !== "libcfg"); store.setItem(WISH_KEY, JSON.stringify([{ id: "libcfg", t: "libcfg", region: c.region || "", libs: (c.libs || []).slice(0, 8), ...(c.cats?.length ? { cats: c.cats } : {}) }, ...all])); }
+// 빌릴 책 카테고리 (회원 의견, 대장님 12/29): 이름은 책 항목의 g에, 순서는 설정의 cats에. 카테고리가 있으면 아이 단추 대신 카테고리 단추
+const libCats = () => { const a = [...(libCfg().cats || [])], on = new Set(a); for (const w of wishAll()) if (w.t === "lib" && w.g && !on.has(w.g)) { on.add(w.g); a.push(w.g); } return a; };
+const libCatPick = (g) => `<div class="lc-pick">${libCats().map((n) => `<button type="button" class="kp-kid${n === g ? " on" : ""}" data-lcg="${esc(n)}" aria-pressed="${n === g}">${esc(n)}${n === g ? `<i aria-hidden="true">✓</i>` : ""}</button>`).join("")}<button type="button" class="kp-kid lc-mk" data-lcg="+">＋ 새로 만들기</button></div>`;
+function libCatName(old = "") { // 이름 묻기 (새로 만들기 · 이름 바꾸기)
+  const n = (prompt(old ? "카테고리 이름 바꾸기" : "새 카테고리 이름 (예: 첫째 취향책)", old) || "").replace(/\s+/g, " ").trim().slice(0, 16); if (!n || n === old) return "";
+  if (libCats().includes(n)) { toast("같은 이름이 이미 있어요"); return ""; }
+  return n;
+}
+function libCatNew() { const a = libCats(); if (a.length >= 20) { toast("카테고리는 20개까지 만들 수 있어요"); return ""; } const n = libCatName(); if (n) libCfgSet({ ...libCfg(), cats: [...a, n] }); return n; }
+const LC_NONE = "\u0001"; let libGs = new Set(); // 켠 카테고리 (비어 있으면 모두)
+const libShown = () => { if (!libCats().length) return libItems(libKid); return libItems("").filter((w) => !libGs.size || libGs.has(w.g || LC_NONE)); };
 const libItems = (kid) => wishAll().filter((w) => w.t === "lib" && (!kid || w.kid === kid));
 $("wishCard").addEventListener("click", () => { if (!Number($("wishCard").dataset.n)) { toast("책을 찾아서 열고 「나중에 볼 책」을 누르면 여기에 담겨요", 4500); return; } openShelfPage("wish"); });
 function paintLibStrip(all) {
@@ -3613,7 +3649,7 @@ function libNow(l, title) {
 const BADA_URL = (t) => `https://books.nl.go.kr/nill/contents/NI2010000000.do?schM=searchResultTotalList&search_type=SIMPLE&search_field1=total&collection=dan&value1=${encodeURIComponent(String(t).replace(/[\[\](){}<>]/g, " ").trim())}`; // v659: 책바다 국가상호대차 — 제목으로 전국 검색
 const nowBtn = (l, b) => { const u = libNow(l, b.w.title); return u ? `<a class="lb-now" href="${esc(u)}" target="_blank" rel="noopener">지금 확인 ›</a>` : ""; };
 let libKid = "", libRegionLibs = null, libEdit = false, libSeq = 0, libDraw = null, libDesc = (() => { try { return localStorage.getItem("kbc-libdesc") === "1"; } catch { return false; } })(), libDel = null; // libDel: 「책 빼기」에서 고른 책 열쇠들 (null이면 보통 화면)
-function libOpen() { libKid = ""; libDel = null; libEdit = !libCfg().libs.length; $("libDialog").showModal(); $("libDialog").scrollTop = 0; paintLib(); const r = libCfg().region; if (libEdit && r && !libRegionLibs) libLoadRegion(r); } // v523: 시·도만 골라 둔 채 열면 멈추던 것
+function libOpen() { libKid = ""; libGs.clear(); libDel = null; libEdit = !libCfg().libs.length; $("libDialog").showModal(); $("libDialog").scrollTop = 0; paintLib(); const r = libCfg().region; if (libEdit && r && !libRegionLibs) libLoadRegion(r); } // v523: 시·도만 골라 둔 채 열면 멈추던 것
 $("libStrip").addEventListener("click", libOpen);
 $("libClose").addEventListener("click", () => $("libDialog").close());
 function paintLibMine() {
@@ -3641,10 +3677,14 @@ $("libDialog").addEventListener("change", (e) => { if (e.target.id === "libRegio
 $("libDialog").addEventListener("input", (e) => { if (e.target.id === "libQ") paintLibList(); });
 $("libDialog").addEventListener("click", (e) => {
   const k = e.target.closest("[data-libk]"); if (k) { libKid = k.dataset.libk; if (libDel) libDel = new Set(); paintLib(); return; }
+  const gb = e.target.closest("[data-libg]"); if (gb) { const g = gb.dataset.libg; if (!g) libGs.clear(); else if (!libGs.delete(g)) libGs.add(g); if (libDel) libDel = new Set(); paintLib(); return; } // 여러 개 함께 켜기
   const dk = e.target.closest("[data-libd]"); if (dk) { const v = dk.dataset.libd; if (!libDel.delete(v)) libDel.add(v); paintLibDel(); return; }
   const b = e.target.closest("[data-lib]");
   if (b?.dataset.lib === "edit") { libEdit = true; const r = libCfg().region; if (r && !libRegionLibs) libLoadRegion(r); else paintLibMine(); return; }
   if (b?.dataset.lib === "pick") { libDel = libDel ? null : new Set(); libEdit = false; paintLib(); $("libDialog").scrollTop = 0; return; }
+  if (b?.dataset.lib === "cats") { libCatSheet("edit"); return; }
+  if (b?.dataset.lib === "newcat") { if (libCatNew()) { paintLib(); toast("「고르기」를 눌러 책을 카테고리에 넣어 보세요", 4000); } return; }
+  if (b?.dataset.lib === "put") { if (libDel?.size) libCatSheet("put", [...libDel]); return; }
   if (b?.dataset.lib === "all") { const ks = libUniq().map((x) => x.k); libDel = new Set(ks.every((x) => libDel.has(x)) ? [] : ks); paintLibDel(); return; }
   if (b?.dataset.lib === "del") { // 고른 책을 목록에서 빼기 (아이를 골라 두었으면 그 아이 것만)
     const n = libDel.size, who = libKid ? kids.find((x) => x.id === libKid)?.nick || "" : ""; if (!n) return;
@@ -3659,26 +3699,60 @@ $("libDialog").addEventListener("click", (e) => {
   const bk = e.target.closest("[data-libb]"); if (bk) { const w = wishAll().find((x) => x.id === bk.dataset.libb); if (w) openBookInfo(w.isbn, w.title, w.authors, w.cover); }
 });
 const IC_BIN = `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7M10.3 11v5M13.7 11v5"/></svg>`;
-const libUniq = () => { const m = new Map(); for (const w of libItems(libKid)) { const k = wishKey(w.isbn, w.title), o = m.get(k); if (o) o.kids.push(w.kid); else m.set(k, { k, w, kids: [w.kid] }); } return [...m.values()]; };
+const libUniq = () => { const m = new Map(); for (const w of libShown()) { const k = wishKey(w.isbn, w.title), o = m.get(k); if (o) o.kids.push(w.kid); else m.set(k, { k, w, kids: [w.kid] }); } return [...m.values()]; };
+const libWho = (b) => [...(kids.length < 2 ? [] : b.kids.map((id) => kids.find((k) => k.id === id)?.nick || "")), b.w.g || ""].filter(Boolean).join(" · "); // 아이 · 카테고리
+const IC_PEN = SVG_I('<path d="M4 20l1-4.2L16.2 4.6a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.2 19z"/><path d="M14.2 6.6l3.2 3.2"/>');
+function libCatSheet(mode, keys) { // mode: "put" 고른 책 넣기 · "edit" 카테고리 편집
+  const d = $("libCat"); let g = "";
+  const cnt = (n) => new Set(libItems("").filter((w) => w.g === n).map((w) => wishKey(w.isbn, w.title))).size;
+  const paint = () => {
+    const put = mode === "put", a = libCats();
+    $("lcH").textContent = put ? "어느 카테고리에 넣을까요?" : "카테고리 편집"; $("lcT").textContent = put ? `고른 책 ${keys.length}권` : "지워도 책은 목록에 그대로 남아요";
+    $("lcBody").innerHTML = put ? libCatPick(g).replace(/<\/div>$/, `${libItems("").some((w) => w.g && keys.includes(wishKey(w.isbn, w.title))) ? `<button type="button" class="kp-kid${g === LC_NONE ? " on" : ""}" data-lcg="${LC_NONE}">카테고리에서 빼기</button>` : ""}</div>`)
+      : `<ul class="lc-list">${a.map((n) => `<li data-n="${esc(n)}"><span class="lc-dh" role="button" aria-label="${esc(n)} 끌어서 순서 바꾸기">≡</span><b>${esc(n)}</b><small>${cnt(n)}권</small><button type="button" data-lce="name" aria-label="${esc(n)} 이름 바꾸기">${IC_PEN}</button><button type="button" data-lce="del" aria-label="${esc(n)} 지우기">${IC_BIN}</button></li>`).join("")}</ul><button type="button" class="kp-kid lc-mk" data-lcg="+">＋ 새로 만들기</button>`;
+    $("lcOk").hidden = !put; $("lcOk").disabled = put && !g; $("lcNo").textContent = put ? "닫기" : "다 했어요";
+  };
+  const all = (f) => { const l = wishAll(); for (const w of l) if (w.t === "lib") f(w); store.setItem(WISH_KEY, JSON.stringify(l)); };
+  d.onclick = (e) => {
+    const q = e.target.closest("[data-lcg]"); if (q) { const v = q.dataset.lcg; if (v === "+") { const n = libCatNew(); if (n) g = n; } else g = g === v ? "" : v; paint(); return; }
+    const x = e.target.closest("[data-lce]"), n = x?.closest("li").dataset.n;
+    if (x?.dataset.lce === "name") { const m = libCatName(n); if (m) { const c = libCats().map((y) => (y === n ? m : y)); all((w) => { if (w.g === n) w.g = m; }); libCfgSet({ ...libCfg(), cats: c }); if (libGs.delete(n)) libGs.add(m); paint(); } return; }
+    if (x?.dataset.lce === "del") { const k = cnt(n); if (k && !confirm(`「${n}」 카테고리를 지울까요?\n\n안에 든 책 ${k}권은 「안 나눈 책」으로 남아요.`)) return; const c = libCats().filter((y) => y !== n); all((w) => { if (w.g === n) delete w.g; }); libCfgSet({ ...libCfg(), cats: c }); paint(); return; }
+    if (e.target.closest("#lcOk") && g) { const K = new Set(keys); all((w) => { if (K.has(wishKey(w.isbn, w.title))) { if (g === LC_NONE) delete w.g; else w.g = g; } }); toast(g === LC_NONE ? `${keys.length}권을 카테고리에서 뺐어요` : `${keys.length}권을 「${g}」에 넣었어요`); libDel = null; d.close(); return; }
+    if (e.target.closest("#lcNo") || e.target === d) d.close();
+  };
+  d.onpointerdown = (e) => { // ≡를 잡고 끌어서 순서 바꾸기
+    const h = e.target.closest(".lc-dh"), li = h?.closest("li"); if (!li) return; e.preventDefault(); li.classList.add("dragging");
+    const mv = (m) => { const p = li.previousElementSibling, q = li.nextElementSibling, mid = (z) => { const b = z.getBoundingClientRect(); return b.top + b.height / 2; }; if (p && m.clientY < mid(p)) p.before(li); else if (q && m.clientY > mid(q)) q.after(li); };
+    const up = () => { document.removeEventListener("pointermove", mv); document.removeEventListener("pointerup", up); document.removeEventListener("pointercancel", up); li.classList.remove("dragging"); libCfgSet({ ...libCfg(), cats: [...$("lcBody").querySelectorAll("li")].map((z) => z.dataset.n) }); };
+    document.addEventListener("pointermove", mv); document.addEventListener("pointerup", up); document.addEventListener("pointercancel", up);
+  };
+  d.onclose = () => { d.onclick = d.onpointerdown = d.onclose = null; if ($("libDialog").open) paintLib(); };
+  paint(); d.showModal();
+}
 function paintLibDel() { // v612: 책 빼기 — 골라서 빼거나 모두 빼기
   const L = libUniq(), n = libDel.size, all = L.length && n === L.length;
   $("libBody").innerHTML = `<div class="ld-all"><button type="button" class="ld-row" data-lib="all" aria-pressed="${!!all}"><i class="ld-ck${all ? " on" : ""}" aria-hidden="true"></i><b>모두 고르기</b><small>${L.length}권</small></button></div>
-    <ul class="lb-list ld-list">${L.map((x) => `<li><button type="button" class="ld-row" data-libd="${esc(x.k)}" aria-pressed="${libDel.has(x.k)}"><i class="ld-ck${libDel.has(x.k) ? " on" : ""}" aria-hidden="true"></i>${imgOr(x.w.cover, x.w.title, "lb-cv", x.w.isbn, x.w.authors)}<span class="lb-tx"><b>${esc(x.w.title)}</b><small>${esc(kids.length < 2 ? "" : x.kids.map((id) => kids.find((k) => k.id === id)?.nick || "").filter(Boolean).join(" · "))}</small></span></button></li>`).join("")}</ul>
-    <div class="ld-bar"><button type="button" class="btn ghost" data-lib="pick">취소</button><button type="button" class="btn dark" data-lib="del"${n ? "" : " disabled"}>${n ? `${n}권 빼기` : "뺄 책을 골라 주세요"}</button></div>`;
+    <ul class="lb-list ld-list">${L.map((x) => `<li><button type="button" class="ld-row" data-libd="${esc(x.k)}" aria-pressed="${libDel.has(x.k)}"><i class="ld-ck${libDel.has(x.k) ? " on" : ""}" aria-hidden="true"></i>${imgOr(x.w.cover, x.w.title, "lb-cv", x.w.isbn, x.w.authors)}<span class="lb-tx"><b>${esc(x.w.title)}</b><small>${esc(libWho(x))}</small></span></button></li>`).join("")}</ul>
+    <div class="ld-bar"><button type="button" class="btn ghost" data-lib="del"${n ? "" : " disabled"}>목록에서 빼기</button><button type="button" class="btn dark" data-lib="put"${n ? "" : " disabled"}>${n ? `${n}권 카테고리에 넣기` : "책을 골라 주세요"}</button></div>`;
 }
 async function paintLib() {
-  libDraw = null; const seq = ++libSeq, items0 = libItems(libKid), byKey = new Map();
+  libDraw = null; const seq = ++libSeq, cats = libCats(), items0 = (() => { if (cats.length) libKid = ""; for (const g of libGs) if (g !== LC_NONE && !cats.includes(g)) libGs.delete(g); if (!cats.length) libGs.clear(); return libShown(); })(), byKey = new Map();
   for (const w of items0) { const k = wishKey(w.isbn, w.title), o = byKey.get(k); if (o) o.kids.push(w.kid); else byKey.set(k, { w, kids: [w.kid] }); }
   const books = [...byKey.values()], all = libItems("");
   $("libTotal").textContent = books.length ? `${books.length}권` : "";
-  $("libKids").hidden = kids.length < 2; // v504: 담을 땐 아이마다, 도서관 화면은 「모두」로 함께 (아이 이름이 책마다 붙어요)
-  $("libKids").innerHTML = [["", "모두", new Set(all.map((w) => wishKey(w.isbn, w.title))).size], ...kids.map((k) => [k.id, k.nick, libItems(k.id).length])].map(([id, t, n]) => `<button type="button" data-libk="${esc(id)}" aria-selected="${id === libKid}">${esc(t)} ${n}</button>`).join("");
+  const cnt = (l) => new Set(l.map((w) => wishKey(w.isbn, w.title))).size, none = cnt(all.filter((w) => !w.g));
+  $("libKids").hidden = !all.length && !cats.length;
+  $("libKids").classList.toggle("lc", !!cats.length);
+  $("libKids").innerHTML = cats.length // 카테고리가 있으면 카테고리만, 없으면 아이마다
+    ? `<button type="button" class="lc-pen" data-lib="cats" aria-label="카테고리 편집">${IC_PEN}</button>` + [["", "모두", cnt(all)], ...cats.map((g) => [g, g, cnt(all.filter((w) => w.g === g))]), ...(none ? [[LC_NONE, "안 나눈 책", none]] : [])].map(([g, t, n]) => `<button type="button" data-libg="${esc(g)}" aria-selected="${g ? libGs.has(g) : !libGs.size}">${esc(t)} ${n}</button>`).join("")
+    : [["", "모두", cnt(all)], ...(kids.length < 2 ? [] : kids).map((k) => [k.id, k.nick, libItems(k.id).length])].map(([id, t, n]) => `<button type="button" data-libk="${esc(id)}" aria-selected="${id === libKid}">${esc(t)} ${n}</button>`).join("") + `<button type="button" class="lc-mk" data-lib="newcat">＋ 카테고리</button>`;
   if (!all.length) libDel = null;
-  $("libPick").hidden = !books.length && !libDel; $("libPick").classList.toggle("on", !!libDel); $("libPick").innerHTML = libDel ? "취소" : IC_BIN; $("libPick").setAttribute("aria-label", libDel ? "취소" : "빌릴 책 빼기"); $("libMine").hidden = !!libDel;
+  $("libPick").hidden = !books.length && !libDel; $("libPick").classList.toggle("on", !!libDel); $("libPick").innerHTML = libDel ? "취소" : "고르기"; $("libPick").setAttribute("aria-label", libDel ? "취소" : "책 골라서 카테고리에 넣기 · 목록에서 빼기"); $("libMine").hidden = !!libDel;
   if (libDel) { paintLibDel(); return; }
   paintLibMine();
   const body = $("libBody"), c = libCfg();
-  const who = (b) => kids.length < 2 ? "" : b.kids.map((id) => kids.find((k) => k.id === id)?.nick || "").filter(Boolean).join(" · ");
+  const who = libWho;
   // v504: 빌린 책은 「빌렸어요」를 누르면 목록에서 빠져요
   const row = (b, st, kdc) => `<li class="lb-li"><button type="button" class="lb-bk" data-libb="${esc(b.w.id)}">${imgOr(b.w.cover, b.w.title, "lb-cv", b.w.isbn, b.w.authors)}<span class="lb-tx"><b>${esc(b.w.title)}</b><small>${[kdc, who(b)].filter(Boolean).map(esc).join(" · ")}</small></span>${st ? `<em class="lb-st ${st === "대출 가능" ? "ok" : st === "대출 중" ? "no" : ""}">${st}</em>` : ""}</button><button type="button" class="lb-got" data-lib="got" data-w="${esc(b.w.id)}">빌렸어요</button></li>`;
   if (!books.length) { body.innerHTML = `<p class="muted lb-none">아직 빌릴 책이 없어요. 책 페이지에서 「📚 도서관에서 빌릴 책」을 눌러 담아 보세요</p>`; return; }
@@ -3728,7 +3802,7 @@ async function paintLib() {
   const ill = (b) => { const t = b.w.title || "", l = c.libs.find((x) => libNow(x, t)), u = l ? libNow(l, t) : "";
     return `<div class="lb-ill">${u ? `<a class="lb-now" href="${esc(u)}" target="_blank" rel="noopener">동네 누리집 ›</a>` : ""}<a class="lb-now" href="${esc(BADA_URL(t))}" target="_blank" rel="noopener">책바다 전국 상호대차 ›</a></div>`; };
   const rowX = (b) => row(b, "", "").replace(/<li class="lb-li">/, '<li class="lb-li lb-x">').replace(/<\/li>$/, `${ill(b)}</li>`);
-  body.innerHTML = (found.size ? `<div class="lb-sort"><p>${libDesc ? "큰 번호부터 · 거꾸로 보기" : "작은 번호부터 · 책장에 꽂힌 순서"}</p><button type="button" data-lib="sort" aria-label="청구기호 순서 바꾸기 (지금 ${libDesc ? "큰" : "작은"} 번호부터)">청구기호 순 ${libDesc ? "↓" : "↑"}</button></div>` : "") + secs
+  body.innerHTML = (found.size ? `<div class="lb-sort"><p>${libGs.size ? `고른 카테고리 ${libGs.size}개 · ${books.length}권` : libDesc ? "큰 번호부터 · 거꾸로 보기" : "작은 번호부터 · 책장에 꽂힌 순서"}</p><button type="button" data-lib="sort" aria-label="청구기호 순서 바꾸기 (지금 ${libDesc ? "큰" : "작은"} 번호부터)">청구기호 순 ${libDesc ? "↓" : "↑"}</button></div>` : "") + secs
     + (fail.length ? `<details class="lb-lib" open><summary><b>지금 답을 못 받은 책</b><small>${fail.length}권 · 잠시 뒤 다시 열어 주세요</small></summary><ul class="lb-list">${fail.map((b) => row(b, "", "")).join("")}</ul></details>` : "")
     + (miss.length ? `<details class="lb-lib"><summary><b>고른 도서관에 없는 책</b><small>${miss.length}권 · 상호대차로 찾아보세요</small></summary><ul class="lb-list">${miss.map(rowX).join("")}</ul></details>` : "")
     + (noIsbn.length ? `<details class="lb-lib"><summary><b>바코드 번호가 없어 찾을 수 없는 책</b><small>${noIsbn.length}권 · 제목으로 찾아보세요</small></summary><ul class="lb-list">${noIsbn.map(rowX).join("")}</ul></details>` : "")
@@ -5317,7 +5391,7 @@ function closeScanner() {
 $("fab").addEventListener("click", () => { returnDay = null; preferShelf = null; openScanner(); });
 $("fbGo").addEventListener("click", () => { returnDay = null; preferShelf = null; openScanner(); }); // v426
 $("fbAlt").addEventListener("click", () => { returnDay = null; preferShelf = null; openTitle(); });
-$("closeScan").addEventListener("click", () => { closeScanner(); if (regMode) { regMode = false; return; } maybeReturn(); });
+$("closeScan").addEventListener("click", () => { closeScanner(); if (regMode) { regMode = false; return; } maybeReturn(); if (sum) sumEnd(); });
 $("scanManual").addEventListener("click", () => { closeScanner(); openManual(); });
 $("scanTitle").addEventListener("click", () => { closeScanner(); openTitle(); });
 // ---------- 바코드(ISBN) 없는 책: 제목으로 등록 ----------
@@ -11902,6 +11976,7 @@ async function openCorner(cn) {
   { const kn = kids.filter((k) => !k.adult && k.nick); $("cnKidNick").hidden = !lk || cn === NB || PEEK || !kn.length; /* v559: 바깥 신청 링크 위에 우리 아이 별명 (눌러서 복사) */
     if (lk && kn.length) { const mn = sync.myNick(), v = (k) => (mn ? `${k.nick} · ${mn}` : k.nick); /* v609: 같은 별명 아이가 있어 엄마 별명도 같이 복사 */
       $("cnKidNick").innerHTML = `<p>아이 이름 칸에 <b>엄마 별명까지</b> 같이 적어 주세요</p><div>${kn.map((k) => `<button type="button" class="cn-kn-b" data-kn="${esc(v(k))}">${esc(v(k))} <small>복사</small></button>`).join("")}</div>`; } }
+  $("cnSendBtn").hidden = !head || old || cn === NB || info?.mode !== "link"; // 신청 링크 팀방: 팀원에게 링크 보내기
   $("cnEditBtn").hidden = !head || old; // v395: 코너장·관리자는 코너 화면에서 안내·링크 고치기
   const ck = !old && info?.mode === "checkin"; $("cnBoard").hidden = !ck; // v398: 날짜별 인증 코너
   if (ck) { if (!list.length) $("cnList").innerHTML = ""; cnbLoad(cn, head); }
@@ -12876,6 +12951,30 @@ $("cneSave").addEventListener("click", async () => {
 });
 $("cnClose").addEventListener("click", () => $("cornerPage").close());
 $("cnEditBtn").addEventListener("click", () => openCnEdit(cnNow, true));
+// 신청 링크 팀방 팀장: 별명을 붙여 넣으면 회원을 찾아 한꺼번에 방명록 비밀글로 (대장님 12/29)
+{ let cn = "", rows = [], on = new Map(); // on: 회원 id → 별명
+  const link = () => /https?:\/\/\S+/.test($("lsBody").value), paint = () => {
+    $("lsOut").innerHTML = rows.map(({ q, l }) => (!l.length ? `<p class="ls-no"><b>${esc(q)}</b> 못 찾았어요 · 엄마 별명으로 적어 보세요</p>` : `${l.length > 1 ? `<p class="ls-q"><b>${esc(q)}</b> 여러 분이 있어요 · 골라 주세요</p>` : ""}<div class="ls-r">${l.map((x) => `<button type="button" class="kp-kid${on.has(x.uid) ? " on" : ""}" data-lsu="${esc(x.uid)}" data-n="${esc(x.nick)}" aria-pressed="${on.has(x.uid)}">${esc(x.nick)}${x.kid ? ` <small>${esc(x.kid)}</small>` : ""}${on.has(x.uid) ? `<i aria-hidden="true">✓</i>` : ""}</button>`).join("")}</div>`)).join("");
+    $("lsN").textContent = `${$("lsBody").value.length}/300`; $("lsGo").disabled = !on.size || !link(); $("lsGo").textContent = !on.size ? "받을 분을 찾아 주세요" : !link() ? "링크를 넣어 주세요" : `${on.size}명에게 보내기`; };
+  $("cnSendBtn").addEventListener("click", () => { cn = cnNow; rows = []; on = new Map(); $("lsNames").value = ""; $("lsBody").value = `「${sync.cornerInfo(cn)?.name || "팀방"}」 링크예요 🎉\n신청한 아이 별명을 넣고 들어가 주세요.\n\n`; paint(); $("lsDlg").showModal(); });
+  $("lsBody").addEventListener("input", paint);
+  $("lsFind").addEventListener("click", async () => {
+    const names = [...new Set($("lsNames").value.split(/[,\n]+/).map((x) => x.trim()).filter(Boolean))]; if (!names.length) { toast("별명을 먼저 적어 주세요"); return; }
+    if (names.length > 40) { toast("한 번에 40명까지 보낼 수 있어요"); return; }
+    $("lsFind").disabled = true;
+    try { const f = await sync.linkFind(cn, names), me = sync.myId(); rows = names.map((q) => ({ q, l: f.filter((x) => x.q === q && x.uid !== me) })).filter((x) => x.l.length || !f.some((y) => y.q === x.q)); on = new Map(rows.filter((x) => x.l.length === 1).map((x) => [x.l[0].uid, x.l[0].nick])); paint(); }
+    catch { toast("찾지 못했어요. 잠시 뒤 다시 해 주세요"); } finally { $("lsFind").disabled = false; }
+  });
+  $("lsDlg").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-lsu]"); if (b) { if (!on.delete(b.dataset.lsu)) on.set(b.dataset.lsu, b.dataset.n); paint(); return; }
+    if (e.target.closest("#lsNo") || e.target === $("lsDlg")) { $("lsDlg").close(); return; }
+    if (!e.target.closest("#lsGo") || !on.size) return;
+    if (!confirm(`${[...on.values()].join(", ")}\n\n${on.size}명의 방명록에 비밀글로 보낼까요?`)) return;
+    $("lsGo").disabled = true;
+    try { const n = await sync.linkSend(cn, [...on.keys()], $("lsBody").value.trim()); $("lsDlg").close(); toast(n < on.size ? `${n}명에게 보냈어요 · 같은 글을 이미 받은 분은 뺐어요` : `${n}명에게 보냈어요 💌`, 4000); }
+    catch (x) { toast(/too many/.test(x?.message) ? "오늘 보낼 수 있는 수를 넘었어요" : "보내지 못했어요. 잠시 뒤 다시 해 주세요"); paint(); }
+  });
+}
 $("cnList").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) openPost(b.dataset.id); });
 $("cnWrite").addEventListener("click", () => { wCornerPre = cnNow; openWrite(); });
 $("cnGuide").addEventListener("click", () => { if (cnNow === "gb") location.href = "/gb.html"; else openPost(CN_OP.news); });
@@ -13574,6 +13673,8 @@ document.addEventListener("click", async (e) => {
     const box = document.createElement("div"); box.className = "cmt-ed";
     box.innerHTML = `<textarea rows="2" maxlength="${Number(open.dataset.max) || 300}" aria-label="댓글 고치기"></textarea><div><button type="button" class="pill-btn" data-eds>저장</button><button type="button" class="link-btn" data-edx>취소</button></div>`;
     box.dataset.id = open.dataset.ed; box.dataset.tb = open.dataset.tb;
+    const g = box.dataset.tb === "guestbook" ? gbNow?.gb?.find((x) => x.id === box.dataset.id && !x.parent_id) : null; // 방명록은 고칠 때 비밀글로도 바꿀 수 있어요 (답글은 첫 글을 따라가요)
+    if (g) { const stuck = g.secret && gbNow.gb.some((x) => x.parent_id === g.id && x.user_id !== g.user_id); box.firstChild.insertAdjacentHTML("afterend", `<label class="cmt-sec"><input type="checkbox"${g.secret ? " checked" : ""}${stuck ? " disabled" : ""}> 비밀글 <small>${stuck ? "답글이 달려 있어서 공개로는 못 바꿔요" : "주인만 봐요"}</small></label>`); }
     box.querySelector("textarea").value = p.textContent;
     p.hidden = true; p.after(box); box.querySelector("textarea").focus();
     return;
@@ -13584,14 +13685,17 @@ document.addEventListener("click", async (e) => {
   const save = e.target.closest("[data-eds]"); if (!save) return;
   const body = box.querySelector("textarea").value.trim();
   if (!body) { toast("내용을 적어 주세요"); return; }
-  if (body === p?.textContent) { box.remove(); if (p) p.hidden = false; return; }
+  const ck = box.querySelector(".cmt-sec input"), g0 = ck && gbNow?.gb?.find((x) => x.id === box.dataset.id), sec = g0 && ck.checked !== !!g0.secret ? ck.checked : null;
+  if (sec === null && body === p?.textContent) { box.remove(); if (p) p.hidden = false; return; }
   save.disabled = true;
   try {
-    const row = await sync.editComment(box.dataset.tb, box.dataset.id, body);
+    const row = await sync.editComment(box.dataset.tb, box.dataset.id, body, sec);
     for (const list of [postNow?.comments, gbNow?.gb]) { const x = list?.find((y) => y.id === box.dataset.id); if (x) Object.assign(x, row); }
     if (p) { p.innerHTML = linkHtml(esc(row.body)); p.hidden = false; }
     const m = box.closest("li")?.querySelector(`[data-em="${CSS.escape(box.dataset.id)}"]`); if (m) m.textContent = " · 수정됨";
-    box.remove(); toast("고쳤어요");
+    box.remove();
+    if (sec !== null) { if (!!row.secret !== sec) throw new Error("secret"); for (const x of gbNow.gb) if (x.parent_id === row.id) x.secret = row.secret; paintGuest(); toast(sec ? "비밀글로 바꿨어요 🔒 이제 주인만 봐요" : "모두 볼 수 있게 바꿨어요"); return; }
+    toast("고쳤어요");
   } catch { save.disabled = false; toast("고치지 못했어요. 인터넷 연결을 확인해 주세요"); }
 });
 
@@ -15124,7 +15228,7 @@ function fmtUnder(root) {
 $("bCnNote").addEventListener("click", (e) => { const b = e.target.closest("[data-cn]"); if (b) { sync.pickLogAdd("sar_" + b.dataset.cn); openCorner(b.dataset.cn); } });
 
 // v534: 포트폴리오에서 띄우는 창마다 오른쪽 위에 작은 ✕ (맨 아래 「취소」까지 안 내려가도 되게)
-for (const id of ["entryDialog", "titleDialog", "manualDialog", "mbDialog", "pdfDialog", "folioDialog", "kidPick", "finishSheet"]) {
+for (const id of ["entryDialog", "titleDialog", "manualDialog", "mbDialog", "pdfDialog", "folioDialog", "kidPick", "finishSheet", "libCat", "lsDlg"]) {
   const d = $(id); if (!d || d.querySelector(":scope > .dlg-x")) continue;
   const x = document.createElement("button"); x.type = "button"; x.className = "dlg-x"; x.setAttribute("aria-label", "닫기"); x.textContent = "✕";
   x.addEventListener("click", () => d.close("")); d.prepend(x); d.classList.add("has-x");

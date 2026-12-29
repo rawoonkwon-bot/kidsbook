@@ -513,15 +513,16 @@
     <form method="dialog" class="sheet center">
       <div class="grab" aria-hidden="true"></div>
       <h2 class="finish-h">오늘도 한 권 읽었어요</h2>
-      <p class="finish-sub">어떻게 마무리할까요?</p>
+      <p class="finish-sub">스탬프를 찍었어요</p>
       <button class="choice dark" value="activity">
         <span class="ci"><span data-ico="pencil"></span></span>
         <span class="ct"><b>독후활동 하기</b><small>별점 주고 내 생각 적기 · +50점</small></span><span>›</span>
       </button>
-      <button class="choice" value="stamp">
-        <span class="ci"><span data-ico="star"></span></span>
-        <span class="ct"><b>스탬프 바로 받기</b><small>독후활동은 다음에 할게요</small></span><span>›</span>
+      <button class="choice" value="more">
+        <span class="ci"><span data-ico="barcode"></span></span>
+        <span class="ct"><b>이어서 한 권 더 담기</b><small>바로 다음 책 바코드 찍기</small></span><span>›</span>
       </button>
+      <button class="fs-done" value="end">다 담았어요</button>
     </form>
   </dialog>
 
@@ -796,7 +797,7 @@
 
   <!-- 포인트 획득 효과 -->
   <div class="burst" id="burst" hidden>
-    <div class="burst-ring"><b id="burstN"></b><span>독서 포인트 획득 ✨</span></div>
+    <div class="burst-ring"><b id="burstN"></b><span>독서 포인트 획득 ✨</span><small id="burstS" hidden></small></div>
   </div>
 
   <!-- 책장에서 책 눌렀을 때 -->
@@ -1337,7 +1338,31 @@
       <p class="kp-h" id="kpH">누구 책으로 담을까요?</p>
       <p class="kp-t" id="kpT"></p>
       <div class="kp-list" id="kpList"></div>
+      <div id="kpCat" hidden></div>
       <div class="kp-acts"><button type="button" class="btn" id="kpNo">닫기</button><button type="button" class="btn dark" id="kpOk">담기</button></div>
+    </form>
+  </dialog>
+  <!-- 신청 링크 팀방: 팀원에게 링크 보내기 (방명록 비밀글) -->
+  <dialog id="lsDlg" class="sheet kp">
+    <form method="dialog" class="kp-in ls-in">
+      <p class="kp-h">팀원에게 링크 보내기</p>
+      <p class="kp-t">한 사람씩 방명록 비밀글로 들어가요</p>
+      <label for="lsNames">받을 분</label>
+      <textarea id="lsNames" rows="3" maxlength="1500" placeholder="별명을 쉼표나 줄 바꿈으로 나눠 붙여 넣어 주세요&#10;예: 첫째 · 가나맘, 다라맘"></textarea>
+      <button type="button" class="btn ls-find" id="lsFind">회원 찾기</button>
+      <div id="lsOut"></div>
+      <label for="lsBody">보낼 말 <small id="lsN"></small></label>
+      <textarea id="lsBody" rows="5" maxlength="300"></textarea>
+      <div class="kp-acts"><button type="button" class="btn" id="lsNo">닫기</button><button type="button" class="btn dark" id="lsGo" disabled>보내기</button></div>
+    </form>
+  </dialog>
+  <!-- 빌릴 책 카테고리: 고른 책 넣기 · 편집 -->
+  <dialog id="libCat" class="sheet kp">
+    <form method="dialog" class="kp-in">
+      <p class="kp-h" id="lcH"></p>
+      <p class="kp-t" id="lcT"></p>
+      <div id="lcBody"></div>
+      <div class="kp-acts"><button type="button" class="btn" id="lcNo">닫기</button><button type="button" class="btn dark" id="lcOk">넣기</button></div>
     </form>
   </dialog>
 
@@ -2049,7 +2074,7 @@
 
   <dialog id="cornerPage" class="page">
     <div class="page-in">
-      <div class="page-top"><button type="button" class="x-btn" id="cnClose" aria-label="닫기">✕</button><button type="button" class="link-btn cn-edit" id="cnEditBtn" hidden>✏️ 안내 고치기</button></div>
+      <div class="page-top"><button type="button" class="x-btn" id="cnClose" aria-label="닫기">✕</button><span class="cn-acts"><button type="button" class="link-btn cn-edit" id="cnSendBtn" hidden>🔗 링크 보내기</button><button type="button" class="link-btn cn-edit" id="cnEditBtn" hidden>✏️ 안내 고치기</button></span></div>
       <div class="nb-logo" id="cnLogo" role="img" aria-label="Claire's Bookclub" hidden></div>
       <h2 class="page-title" id="cnTitle"></h2>
       <p class="cn-intro" id="cnIntro" hidden></p>
