@@ -137,12 +137,12 @@ function infoRowsHtml(x, ar, extra = []) {
   if (ey) rows.push(["수준", `<span class="fo-lv bi-ey">${ey}</span>`]); // v717
   if (en && ar.show) rows.push(["AR", (ar.has ? `<b class="bi-ar">${esc(ar.val)}</b>` : `${est ? `<span class="bi-est">${esc(est)}</span><small class="bi-ref">추정</small>` : `<span class="bi-und">미정</span>`}${ar.find ? `<a class="bi-find" href="${esc(ar.find)}" target="_blank" rel="noopener">AR 찾기 ↗</a>` : ""}${`<a class="bi-find bi-wendy" href="${esc(wendyUrl(isbn, title))}" data-t="${esc(wendyTerm(isbn, title))}" target="_blank" rel="noopener">웬디북 ↗</a>`}${ar.put ? `<button type="button" class="bi-put" data-arno>적기</button>` : ""}`) + ar.nu]);
   else if (ar.nu) rows.push(["수상", ar.nu]);
-  if (en && ar.show && ar.lex) { const L = ar.lex; rows.push(["렉사일", L.txt ? `<b class="bi-lex">${esc(L.txt)}</b>${L.ref ? `<small class="bi-ref">참고값</small>` : ""}${L.edit ? `<button type="button" class="bi-put" data-lexno aria-label="렉사일 고치기">✏️</button>` : ""}` : `<span class="bi-und">미정</span><a class="bi-find" data-lexfind data-t="${esc(title)}" href="https://hub.lexile.com/find-a-book" target="_blank" rel="noopener">렉사일 찾기 ↗</a>${L.edit ? `<button type="button" class="bi-put" data-lexno>적기</button>` : ""}`]); }
+  if (en && ar.show && ar.lex) { const L = ar.lex; rows.push(["렉사일", L.txt ? `<b class="bi-lex">${esc(L.txt)}</b>${L.txt === "NP" ? `<small class="bi-ref">숫자를 매기지 않는 책</small>` : ""}${L.ref ? `<small class="bi-ref">참고값</small>` : ""}${L.edit ? `<button type="button" class="bi-put" data-lexno aria-label="렉사일 고치기">✏️</button>` : ""}` : `<span class="bi-und">미정</span><a class="bi-find" data-lexfind data-t="${esc(title)}" href="https://hub.lexile.com/find-a-book" target="_blank" rel="noopener">렉사일 찾기 ↗</a>${L.edit ? `<button type="button" class="bi-put" data-lexno>적기</button>` : ""}`]); }
   const ml = midLabel(title, authors, publisher), parts = ml ? ml.split(" · ") : [];
   const lv = (parts.find((p) => /수준$/.test(p)) || "").replace(/\s*수준$/, ""), tp = parts.filter((p) => p && !/수준$/.test(p));
   const lx = en ? lvLine(title, authors) : "";
-  if (!(en && ar.has) && !ey && (lv || lx)) rows.push([en ? "수준" : "학년", [lv, lx].filter(Boolean).map(esc).join(" · ")]); // 영어책은 AR이 있으면 수준 줄은 빼요
-  else if (!en && !lv) { const k = koEst(title, ar.again, x.series, isbn); if (k) rows.push(["학년", `<b class="bi-lvest">${esc(k)}</b>`]); } // v712: 도서번호(ISBN) 대상 · 교과 연계 · 사서 추천 등으로 정한 학년
+  if (!(en && ar.has) && !ey && (lv || lx)) rows.push([en ? "수준" : "학년", [en ? lv : grP(lv), lx].filter(Boolean).map(esc).join(" · ")]); // 영어책은 AR이 있으면 수준 줄은 빼요
+  else if (!en && !lv) { const k = koEst(title, ar.again, x.series, isbn); if (k) rows.push(["학년", `<b class="bi-lvest">${esc(grP(k))}</b>`]); } // v712: 도서번호(ISBN) 대상 · 교과 연계 · 사서 추천 등으로 정한 학년
   { const g = genreOf(isbn, title, ar.again); if (g) rows.push(["분류", `<span class="bi-gen">${esc(g)}</span><small class="bi-ref">도서관 분류</small>`]); } // v576
   const bf = en ? bftLine(title, authors).split(" · ") : [];
   if (bf[0]) rows.push(["분야", esc(bf[0])]);
@@ -192,9 +192,9 @@ function paintSInfo(force) {
   // v292: 스캔 화면에도 렉사일 줄 (미국 학교 추천 목록 참고값이 있으면 그 값, 없으면 "미정 · 렉사일 찾기")
   // v293: 회원이 적은 값을 불러오고, 바코드 있는 책이면 여기서 바로 "적기"
   if (!sLex || sLex.isbn !== (x.isbn || "") || sLex.title !== x.title) {
-    let lref = null; try { const i = usHit(x.isbn, x.title, x.authors); if (i >= 0 && US_LEX[i] && US_LEX[i] !== "NP") lref = Number(US_LEX[i]); } catch { /* 목록 없음 */ }
+    let lref = null; try { const i = usHit(x.isbn, x.title, x.authors); if (i >= 0 && US_LEX[i]) lref = usLexV(US_LEX[i]); } catch { /* 목록 없음 */ }
     const c = sLex = { isbn: x.isbn || "", title: x.title, au: Array.isArray(x.authors) ? x.authors[0] || "" : x.authors || "", lex: lref, can: true, ref: lref != null };
-    if (c.isbn && !isKoTitle(x.title)) sync.bookLex(c.isbn).then((m) => { if (!m || sLex !== c || m.lex == null) return; Object.assign(c, { lex: m.lex, can: !!m.can, mine: !!m.mine, by: m.by || "", ref: false }); sInfoLater(); }).catch(() => {});
+    if (c.isbn && !isKoTitle(x.title)) sync.bookLex(c.isbn).then((m) => { if (!m || sLex !== c || lexOf(m) == null) return; Object.assign(c, { lex: lexOf(m), can: !!m.can, mine: !!m.mine, by: m.by || "", ref: false }); sInfoLater(); }).catch(() => {});
   }
   const lhas = sLex.lex != null;
   const lex = { txt: lhas ? lexTxt(sLex.lex) : "", ref: !!sLex.ref && lhas, edit: !!sLex.isbn && !!sync.myId() && !PEEK && (!lhas || sLex.can || sLex.ref) };
@@ -1272,7 +1272,7 @@ function lexInline(e, cur = () => lexCur, repaint = () => paintBpInfo(true)) {
   if (t.closest("[data-lexfind]")) return true; // 제목 복사는 아래 lexCopy (누르는 순간 바로)
   if (t.closest("[data-lexno]")) {
     const c = cur(), dd = t.closest("dd"), v = c?.lex != null && !c.ref ? lexTxt(c.lex).replace(/L$/, "") : "";
-    dd.innerHTML = `<span class="bi-edit"><input class="bi-in" inputmode="text" maxlength="7" placeholder="예: 680" aria-label="렉사일" value="${esc(v)}" /><b class="lex-l">L</b><button type="button" class="bi-save" data-lexsave>저장</button><button type="button" class="bi-put" data-lexcancel>취소</button></span>`;
+    dd.innerHTML = `<span class="bi-edit"><input class="bi-in" inputmode="text" maxlength="7" placeholder="680, NP" aria-label="렉사일" value="${esc(v)}" /><b class="lex-l">L</b><button type="button" class="bi-save" data-lexsave>저장</button><button type="button" class="bi-put" data-lexcancel>취소</button></span>`;
     const inp = dd.querySelector(".bi-in"); inp.focus();
     inp.addEventListener("keydown", (k) => { if (k.key === "Enter") { k.preventDefault(); dd.querySelector("[data-lexsave]").click(); } });
     return true;
@@ -1290,8 +1290,11 @@ function lexToAr(L) {
   for (let i = 1; i < LEX_AR.length; i++) { const [x1, y1] = LEX_AR[i], [x0, y0] = LEX_AR[i - 1]; if (L <= x1) return Math.round((y0 + ((L - x0) / (x1 - x0)) * (y1 - y0)) * 10) / 10; }
   return 10.6;
 }
-const lexTxt = (n) => (n == null ? "" : n < 0 ? `BR${-n}L` : `${n}L`);
-const lexNum = (v) => { const t = String(v || "").trim().toUpperCase().replace(/\s+/g, "").replace(/L$/, ""); const m = /^(BR)?(\d{1,4})$/.exec(t); if (!m) return null; const n = Number(m[2]) * (m[1] ? -1 : 1); return n >= -1000 && n <= 2200 ? n : null; };
+/* v720: NP = 시 · 노래 · 글이 거의 없는 책처럼 렉사일이 숫자를 매기지 않는 책. 앱 안에서는 "NP", DB book_lex.lex는 비워 둠 */
+const usLexV = (v) => { const m = /^(BR)?[A-Z]*(\d+)L?$/.exec(String(v)); return v === "NP" ? "NP" : m ? Number(m[2]) * (m[1] ? -1 : 1) : null; }; /* HL510 → 510 */
+const lexOf = (m) => (m?.np ? "NP" : m?.lex ?? null);
+const lexTxt = (n) => (n == null ? "" : n === "NP" ? "NP" : n < 0 ? `BR${-n}L` : `${n}L`);
+const lexNum = (v) => { const t = String(v || "").trim().toUpperCase().replace(/\s+/g, "").replace(/L$/, ""); if (t === "NP") return "NP"; const m = /^(BR)?(\d{1,4})$/.exec(t); if (!m) return null; const n = Number(m[2]) * (m[1] ? -1 : 1); return n >= -1000 && n <= 2200 ? n : null; };
 let lexCur = null; // { isbn, title, lex, can, ref }
 const lexInfo = () => { const c = lexCur; if (!c) return null; const has = c.lex != null; return { txt: has ? lexTxt(c.lex) : "", ref: !!c.ref && has, edit: !!c.isbn && !!sync.myId() && !PEEK && (!has || c.can || c.ref) }; };
 function lexShow() {
@@ -1306,12 +1309,12 @@ function lexPaint(en, title, au) {
   $("bpLexRow").hidden = !en; $("bpLexForm").hidden = true;
   if (!en) { lexCur = null; $("bpLexCred").hidden = true; return; }
   const xi = bpIsbn();
-  let ref = null; try { const i = usHit(xi, title, au); if (i >= 0 && US_LEX[i] && US_LEX[i] !== "NP") ref = Number(US_LEX[i]); } catch { /* 목록 없음 */ }
+  let ref = null; try { const i = usHit(xi, title, au); if (i >= 0 && US_LEX[i]) ref = usLexV(US_LEX[i]); } catch { /* 목록 없음 */ }
   lexCur = { isbn: xi, title, au: Array.isArray(au) ? au[0] || "" : au || "", lex: ref, can: true, ref: ref != null };
   lexShow();
   if (!xi) return;
   const want = xi;
-  sync.bookLex(want).then((m) => { if (!m || lexCur?.isbn !== want) return; Object.assign(lexCur, { lex: m.lex, can: !!m.can, mine: !!m.mine, by: m.by || "", ref: false }); lexShow(); }).catch(() => {});
+  sync.bookLex(want).then((m) => { if (!m || lexCur?.isbn !== want) return; Object.assign(lexCur, { lex: lexOf(m), can: !!m.can, mine: !!m.mine, by: m.by || "", ref: false }); lexShow(); }).catch(() => {});
 }
 $("bpLexEd").addEventListener("click", () => { $("bpLexForm").hidden = false; $("bpLexEd").hidden = true; $("bpLexIn").value = lexCur?.lex != null && !lexCur.ref ? lexTxt(lexCur.lex).replace(/L$/, "") : ""; $("bpLexIn").focus(); });
 // v284: 렉사일 찾기 — 아이폰은 새 창이 열리는 순간 복사를 끊어서, 앱 안 안내창에서 "제목 복사"와 "렉사일 열기"를 따로 눌러요
@@ -1344,6 +1347,7 @@ document.addEventListener("click", (e) => {
 // 렉사일 저장 (책 페이지·스캔 책 정보 창 같이 씀). 저장되면 true
 // v500: 적은 렉사일을 바로 단계에 붙여요 — 이 책 바코드로(기기에 기억) + 제목·작가 성으로(book_lv 줄, 바코드 없는 잠수네 기록에도)
 function lexSpread(c, n) {
+  if (n === "NP") return; /* 숫자가 없어 단계(AR)로 바꾸지 않아요 */
   try { const m = lxSrvMap(); m.set(c.isbn, n); localStorage.setItem(LX_SRV_KEY, JSON.stringify(Object.fromEntries(m))); } catch { /* 기억 못 해도 괜찮아요 */ }
   const k = arNorm(c.title), au = String(c.au || "").split(/[,;·]/)[0].trim().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/\s+/).filter((w) => /[a-z]/.test(w)).pop() || "";
   const redraw = () => { try { renderDayInline(); } catch { /* 달력 아님 */ } try { lvMomRepaint(); } catch { /* 없음 */ } };
@@ -1358,19 +1362,19 @@ function lexSpread(c, n) {
 async function lexSaveTo(c, raw) {
   if (!c?.isbn) { toast("바코드(ISBN)가 있는 책만 렉사일을 적을 수 있어요"); return false; }
   const n = lexNum(raw);
-  if (n == null) { toast("렉사일은 숫자로 적어 주세요 (예: 680, BR100)"); return false; }
+  if (n == null) { toast("렉사일은 숫자로 적어 주세요 (예: 680, BR100, NP)"); return false; }
   let st; try { st = await sync.setBookLex(c.isbn, n); } catch { toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요"); return false; }
   if (st === "locked") { toast("이 책은 다른 회원이 먼저 렉사일을 적어 두었어요"); c.can = false; if (c === lexCur) { $("bpLexForm").hidden = true; lexPaint(true, c.title, ""); } return false; }
   if (st !== "ok" && st !== "same") { toast("저장하지 못했어요"); return false; }
   Object.assign(c, { lex: n, can: true, mine: true, by: sync.myNick() || "", ref: false });
-  toast(`렉사일 ${lexTxt(n)}로 저장했어요`);
+  toast(n === "NP" ? "렉사일 NP(숫자를 매기지 않는 책)로 저장했어요" : `렉사일 ${lexTxt(n)}로 저장했어요`);
   lexSpread(c, n);
   if (bpNow?.isbn === c.isbn && c !== lexCur && lexCur?.isbn === c.isbn) { Object.assign(lexCur, { lex: n, can: true, mine: true, by: c.by, ref: false }); lexShow(); }
   return true;
 }
 async function lexSave() {
   const c = lexCur; if (!c?.isbn) return;
-  if (lexNum($("bpLexIn").value) == null) { toast("렉사일은 숫자로 적어 주세요 (예: 680, BR100)"); $("bpLexIn").focus(); return; }
+  if (lexNum($("bpLexIn").value) == null) { toast("렉사일은 숫자로 적어 주세요 (예: 680, BR100, NP)"); $("bpLexIn").focus(); return; }
   if (await lexSaveTo(c, $("bpLexIn").value)) { $("bpLexForm").hidden = true; lexShow(); }
 }
 $("bpLexOk").addEventListener("click", lexSave);
@@ -1504,6 +1508,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   if ((!sheet || sheet.isbn !== isbn) && book && rec && rec.isbn === isbn && !rec.existing) {
     rec.book = { ...(rec.book || {}), ...book };
     if (book.pages && !$("rTotal").value) { $("rTotal").value = book.pages; $("rTotal").dispatchEvent(new Event("input", { bubbles: true })); }
+    paintLc();
   }
   if (!sheet || sheet.isbn !== isbn) return;
   sheet.book = book; sheet.partial = false;
@@ -1712,7 +1717,34 @@ const paintShelf = () => {
   $("timeLabel").textContent = "시간"; $("timeOpt").hidden = false; /* v567: 청독도 적고 싶을 때만 */ $("timeIco").innerHTML = ico(fo ? "ear" : "clock"); // v511: 이름은 「시간」
   if ($("rState")) paintState();
   $("rDone").nextElementSibling.textContent = chosenShelf === "focus" ? "다 들음" : "완독";
+  paintLc();
 };
+/* v720: 책을 찍고 기록하는 화면에서 단계 · 분야를 바로 골라요 (아는 책은 채워 두고, 안 골라도 저장돼요). 영어책 단계는 AR 칸으로 */
+/* v720: 청독에 한글판이 올라와 있으면 원서로 바꾸는 한 줄 (새 기록에서만, 한 권으로 정해지는 책만) */
+function paintOrig() {
+  const el = $("rOrig"), mine = rec, t = rec ? lcRec().title : ""; el.hidden = true; el._b = null;
+  if (!rec || rec.existing || PEEK || chosenShelf !== "focus" || !t || !isKoTitle(t)) return;
+  origFind(t, 1).then(({ rows, one }) => { if (rec !== mine || chosenShelf !== "focus" || !one || !rows[0] || lcRec().title !== t) return; el._b = rows[0]; el.innerHTML = `영어로 들었으면 원서로 바꾸기 ›<b>${esc(rows[0].title)}</b>`; el.hidden = false; }).catch(() => {});
+}
+$("rOrig").addEventListener("click", () => {
+  const b = $("rOrig")._b, d = rDay, pick = rec?.pick; if (!b) return;
+  openRecord({ isbn: b.isbn || null, self: !b.isbn, pick, book: { title: b.title, authors: b.authors || [], publisher: b.publisher || "", cover: b.cover || "", series: b.series || "", pages: b.pages || null } });
+  rDay = d; paintDate(); chosenShelf = "focus"; shelfManual = true; paintShelf(); toast("원서로 바꿨어요");
+});
+const lcRec = () => { const r0 = rec.existing, b = rec.book || {}; return { title: rec.self ? $("rTitle").value.trim() : r0?.title || b.title || "", isbn: rec.isbn || r0?.isbn || "", series: r0?.series || b.series || "", authors: r0?.authors || (b.authors || []).join(", "), publisher: r0?.publisher || b.publisher || "", category: r0?.category || b.category || "", shelf: "ko", gr: r0?.gr }; };
+const lcKo = (t) => chosenShelf === "ko" || (chosenShelf === "focus" && isKoTitle(t));
+function paintLc(asked) {
+  if (!rec) return; if (!asked) paintOrig();
+  const mine = rec, r = lcRec(), ko = lcKo(r.title), g0 = ko ? koGrade(r) : "", g = rec.lcGr ?? (KO_GR.includes(g0) ? g0 : ""), c = rec.lcCat ?? (BOOK_CATS.includes(r.category) ? r.category : "");
+  $("rLcRow").hidden = !!PEEK; $("rLv").hidden = !ko; $("rLcT").textContent = ko ? "단계" : "분야";
+  const opt = (name, list, v) => `<option value="">${name}</option>` + list.map((x) => `<option${x === v ? " selected" : ""}>${x}</option>`).join("");
+  $("rLv").innerHTML = opt("단계", KO_GR, g); $("rCat").innerHTML = opt("분야", BOOK_CATS, c);
+  $("rLv").classList.toggle("none", !g); $("rCat").classList.toggle("none", !c);
+  if (ko && !g && r.title && !asked) loadLvEst([r]).then(() => { if (rec === mine && document.activeElement !== $("rLv")) paintLc(true); }).catch(() => {});
+}
+$("rLv").addEventListener("change", (e) => { if (!rec) return; rec.lcGr = e.target.value; e.target.classList.toggle("none", !e.target.value); });
+$("rCat").addEventListener("change", (e) => { if (!rec) return; rec.lcCat = e.target.value; e.target.classList.toggle("none", !e.target.value); });
+$("rTitle").addEventListener("change", () => paintLc());
 // AR BookFinder 검색 주소: 외국 ISBN이면 ISBN으로, 한국에서 찍은 책(979-11, 978-89)이나 ISBN이 없으면 제목+작가로
 // AR 참고값 (Bookshare 목록 + AR BookFinder 값 · 제목과 작가 성으로 맞춤) — 회원이 적은 값이 없을 때만 보여요
 let AR_REF = null;
@@ -2263,7 +2295,7 @@ $("rMine").addEventListener("click", (e) => {
   setImg($("rCover"), r.cover);
   const nIsbn = rec.scanIsbn || (/^97[89]\d{10}$/.test(r.isbn || "") ? r.isbn : null);
   rec.isbn = nIsbn; $("rTiming").textContent = nIsbn ? `ISBN ${nIsbn}` : "";
-  rec.arLock = false; $("arRow").hidden = false; $("rAr").value = r.ar || ""; rec.arAuto = null;
+  rec.arLock = false; $("arRow").hidden = false; $("rAr").value = r.ar || ""; rec.arAuto = null; paintLc();
   if (!shelfManual && chosenShelf !== "focus") { const s = shelfOf(r); if (s === "ko" || s === "en") { chosenShelf = s; paintShelf(); } }
   if (!r.ar) refreshRecAr();
   $("rMine").hidden = true; $("rFindList").hidden = true;
@@ -2470,6 +2502,8 @@ function saveRecord() {
       coverKeep(r.isbn, r.cover); // v376: 표지 그림도 우리 보관함에
     }
   }
+  if (rec.lcCat != null) r.category = rec.lcCat; /* v720 */
+  if (rec.lcGr != null && lcKo(r.title)) { const v = rec.lcGr === "고등+" ? "고등" : rec.lcGr; if (v) r.gr = v; else delete r.gr; if (!PEEK) sync.gradePick(koKeys(r.title, "", r.isbn)[0], v); }
   const gained = noPg ? 0 : backfill ? Math.max(0, to - from + 1) : to - prev;
   const finished = noPg || !!(r.totalPages && to >= r.totalPages);
   if (finished && !r.done) {
@@ -3182,7 +3216,7 @@ function fillView(r) {
   paintMid("vMid", r.title, r.authors, r.isbn, r.publisher);
   { const ko = isKoTitle(r.title) || shelfOf(r) === "ko"; $("vLevel").innerHTML = ""; // v712: 한글책 학년 — 모르거나 다르면 회원이 골라요
     const put = () => { const el = $("vLevel"); if (!ko || viewing?.id !== r.id || el.querySelector("#vGr:not([hidden])")) return; const g = koGrade(r);
-      el.innerHTML = `<span class="v-gr">${esc(g || "학년 모름")}</span>${PEEK ? "" : `<button type="button" class="jk-ed" id="vGrEd">${KO_GR.includes(g) ? "고치기" : "학년 고르기"}</button><select id="vGr" hidden aria-label="학년"><option value="">${r.gr ? "내가 고른 것 지우기" : "학년 고르기"}</option>${KO_GR.map((x) => `<option${x === r.gr ? " selected" : ""}>${x}</option>`).join("")}</select>`}`; };
+      el.innerHTML = `<span class="v-gr">${esc(g || "학년 모름")}</span>${PEEK ? "" : `<button type="button" class="jk-ed" id="vGrEd">${KO_GR.includes(g) ? "고치기" : "학년 고르기"}</button><select id="vGr" hidden aria-label="학년"><option value="">${r.gr ? "내가 고른 것 지우기" : "학년 고르기"}</option>${KO_GR.map((x) => `<option${x === grP(r.gr) ? " selected" : ""}>${x}</option>`).join("")}</select>`}`; };
     put(); if (ko) loadLvEst([r]).then(put).catch(() => {}); }
   // v522: 책 정보는 같은 모양 꼬리표 한 줄 (책장 · 쪽수 · 시간 · 단계 · 우리 집 책) — v526: 독서 포인트는 뺌 (쪽수와 헷갈려요 · 통계에 합계가 있어요)
   $("vMeta").innerHTML = [SHELVES[shelfOf(r)], r.totalPages && `${r.totalPages}쪽`, (minsOf(r) + bookMins(r)) && fmtMin(minsOf(r) + bookMins(r))].filter(Boolean).map((x) => `<span class="v-chip">${esc(x)}</span>`).join("");
@@ -3315,8 +3349,8 @@ $("vLevel").addEventListener("click", (e) => { if (!e.target.closest("#vGrEd")) 
 $("vLevel").addEventListener("change", (e) => {
   if (e.target.id !== "vGr" || !viewing || PEEK) return;
   const v = e.target.value, r = viewing; e.target.hidden = true;
-  if (v) r.gr = v; else delete r.gr;
-  saveRecords(); sync.gradePick(koKeys(r.title, "", r.isbn)[0], v); fillView(r); toast(v ? `${v} 책으로 적었어요. 고마워요` : "고른 학년을 지웠어요");
+  if (v) r.gr = v === "고등+" ? "고등" : v; else delete r.gr;
+  saveRecords(); sync.gradePick(koKeys(r.title, "", r.isbn)[0], v === "고등+" ? "고등" : v); fillView(r); toast(v ? `${v} 책으로 적었어요. 고마워요` : "고른 학년을 지웠어요");
 });
 $("vCat").addEventListener("change", () => { if (!viewing) return; viewing.category = $("vCat").value; saveRecords(); render(); toast("분야를 바꿨어요"); });
 $("vTotalSave").addEventListener("click", () => {
@@ -5118,7 +5152,7 @@ const foPages = () => tickGet("fop", () => records.filter(isFo).reduce((a, r) =>
 // v414: 잠수네 단계별 — 단계 × 연도 (그해 끝까지 읽은 권수 · 그해 읽은 쪽수). 내 기록으로만, 다른 집 구경 중엔 안 보여요
 // v469: 우리 단계별 — 영어책은 미국 학년(AR 기준), 한글책은 유아~고등. 진짜 값 먼저, 없으면 회원 잠수네 기록으로 추정 (나만 보여요)
 const EN_G = ["AR 0", "AR 1", "AR 2", "AR 3", "AR 4", "AR 5", "AR 6+"]; // v644: 「1학년」 대신 AR 숫자로 (대장님 12/26)
-const KO_GR = ["유아", "초1~2", "초3~4", "초5~6", "중등", "고등"], KO_G = [...KO_GR, "어린이", "청소년", "어른"]; // v712: 학년을 아는 책은 학년, 모르면 도서번호(ISBN)에 적힌 대상
+const KO_GR = ["유아", "초1~2", "초3~4", "초5~6", "중등", "고등+"], KO_G = [...KO_GR, "어린이", "청소년"], grP = (g) => (g === "고등" || g === "어른" ? "고등+" : g || ""); /* v720: 「고등」 「어른」은 화면에 「고등+」로 */ // v712: 학년을 아는 책은 학년, 모르면 도서번호(ISBN)에 적힌 대상
 const arGrade = (a) => (a >= 6 ? "AR 6+" : `AR ${Math.max(0, Math.floor(a))}`);
 const lvEst = { en: new Map(), ko: new Map() }, lvAsked = new Set(); let lvBusy = false;
 function recLevel(r) { // → { sh, g }  v712: 잠수네 단계는 쓰지 않아요
@@ -5134,12 +5168,12 @@ function recLex(r) {
   const L = r.isbn ? lxSrvMap().get(r.isbn) : null; return L != null ? L : lvLexN(r);
 }
 // v712: 한글책 학년 — ① 내가 고른 학년 ② 우리 DB에서 학년을 아는 책 ③ 추천 목록 ④ 도서번호(ISBN) 대상(어린이 · 청소년 · 어른)
-const koDb = (r) => koKeys(r.title, r.series, r.isbn).map((x) => lvEst.ko.get(x)).filter((x) => KO_G.includes(x));
+const koDb = (r) => koKeys(r.title, r.series, r.isbn).map((x) => lvEst.ko.get(x)).filter((x) => KO_G.includes(grP(x))); /* 「어른」은 도서번호만 보고 붙은 것이라 아는 학년이 있으면 그것 먼저 */
 function koGrade(r) {
-  if (KO_GR.includes(r.gr)) return r.gr;
-  const d = koDb(r), a = d.find((x) => KO_GR.includes(x)); if (a) return a;
+  if (KO_GR.includes(grP(r.gr))) return grP(r.gr);
+  const d = koDb(r), a = d.find((x) => x !== "어른" && KO_GR.includes(grP(x))); if (a) return grP(a);
   let s = ""; try { s = midLabel(r.title, r.authors, r.publisher) || ""; } catch { /* 목록을 아직 못 읽음 */ }
-  return (s.includes(" 수준") && koGr1(s.split(" 수준")[0])) || d[0] || "";
+  return grP((s.includes(" 수준") && koGr1(s.split(" 수준")[0])) || d[0]);
 }
 let estWait = Promise.resolve();
 async function loadLvEst(recs) { // 진짜 값 없는 책만, 처음 한 번 서버에 물어봐요
@@ -5150,7 +5184,7 @@ async function loadLvEst(recs) { // 진짜 값 없는 책만, 처음 한 번 서
   const ko = [];
   for (const r of recs) {
     const x = recLevel(r);
-    if (x.sh === "en" || KO_GR.includes(r.gr)) continue; // v712: 한글책 학년만 물어봐요
+    if (x.sh === "en" || KO_GR.includes(grP(r.gr))) continue; // v712: 한글책 학년만 물어봐요
     const t = String(r.title || "");
     const ks = koKeys(t, r.series, r.isbn);
     for (const k of ks) if (k && k.length >= 2 && !lvAsked.has(x.sh + k)) { lvAsked.add(x.sh + k); ko.push(k); } // 물어본 표시 (못 받은 묶음은 아래에서 지워 다시 물어요)
@@ -5444,16 +5478,32 @@ function openTitle(mode = "book", onPick = null) {
   $("titleDialog").showModal();
   setTimeout(() => $("tIn").focus(), 50);
 }
+/* v720: 청독 · 영어책 칸에서 한글 이름으로 찾아도 영어 원서가 먼저 나오게 (한글 이름 → 원서 이름, 뒤의 1은 여러 권 시리즈) */
+const KO_ORIG = [[/해리포터.*마법사의돌/, "Philosopher's Stone|Sorcerer's Stone"], [/해리포터.*비밀의방/, "Chamber of Secrets"], [/해리포터.*아즈카반/, "Prisoner of Azkaban"], [/해리포터.*불의잔/, "Goblet of Fire"], [/해리포터.*불사조/, "Order of the Phoenix"], [/해리포터.*혼혈왕자/, "Half-Blood Prince"], [/해리포터.*죽음의성물/, "Deathly Hallows"], [/^해리포터/, "Harry Potter", 1],
+  [/윔피키드/, "Wimpy Kid", 1], [/마법의시간여행|매직트리하우스/, "Magic Tree House", 1], [/나무집/, "Treehouse", 1], [/퍼시잭슨/, "Percy Jackson", 1], [/나니아/, "Narnia", 1], [/샬롯의거미줄/, "Charlotte's Web"], [/찰리와초콜릿공장/, "Charlie and the Chocolate Factory"], [/^마틸다/, "^Matilda$"], [/꼬마거인/, "The BFG"], [/^(아름다운아이|원더$)/, "^Wonder$"], [/^구덩이/, "^Holes$"], [/기억전달자/, "The Giver"], [/제로니모/, "Geronimo Stilton", 1], [/도그맨/, "Dog Man", 1], [/배드가이즈/, "The Bad Guys", 1], [/이상한나라의앨리스/, "Alice's Adventures in Wonderland"], [/비밀의(화원|정원)/, "The Secret Garden"], [/^빨[간강]머리앤/, "Anne of Green Gables"], [/^호빗/, "Hobbit"], [/반지의제왕/, "Lord of the Rings", 1], [/헝거게임/, "Hunger Games", 1], [/마녀를잡아라/, "^The Witches$"], [/멋진여우/, "Fantastic Mr"], [/제임스와.*복숭아/, "James and the Giant Peach"], [/조지.*마법의?약/, "George's Marvel"], [/탐정네이트/, "Nate the Great", 1], [/주니비/, "Junie B", 1], [/^피터팬/, "Peter Pan"], [/^보물섬/, "Treasure Island"], [/프린들/, "Frindle"], [/호리드헨리/, "Horrid Henry", 1], [/웨이[싸사]이드/, "Wayside School", 1], [/고양이전사들/, "Warriors", 1], [/언더팬츠|빤스맨/, "Captain Underpants", 1], [/^어린왕자/, "The Little Prince"], [/^작은아씨들/, "Little Women"]];
+async function origFind(q, n = 6) { // → { rows: [책], one: 책 한 권으로 정해지는지 }
+  const none = { rows: [], one: false }; if (!/[가-힣]/.test(q)) return none;
+  await twinLoad(); const k = normTitle(String(q).split("(")[0]).replace(/[^0-9a-z가-힣]/g, ""), t = k.length >= 3 && TWIN?.TWIN_KO[Object.keys(TWIN.TWIN_KO).find((x) => x === k || (k.length >= 4 && x.startsWith(k)))]?.[0];
+  const m = t ? null : KO_ORIG.find(([re]) => re.test(k)); if (!t && !m) return none;
+  const ps = t ? [`^${t[0]}$`] : m[1].split("|"), low = (x) => String(x || "").toLowerCase().replace(/[’‘]/g, "'"), bare = (x) => x.replace(/^\^|\$$/g, "");
+  const fit = (b) => ps.some((p) => { const w = low(bare(p)), x = low(b.title); return p[0] === "^" ? x.split(/[:(]/)[0].trim() === w : x.includes(w) || (m?.[2] && low(b.series).includes(w)); });
+  const ok = (b) => fit(b) && !/[가-힣]/.test(b.title) && !/\b(y|las|los|et|les|und|der|die)\b/i.test(b.title), enNo = (x) => (/^978[01]/.test(x || "") ? x : ""); /* 다른 나라 판 번호는 떼고 */
+  let rows = (await Promise.all(ps.map((p) => sync.libPhrase(bare(p), 40).catch(() => [])))).flat().filter(ok).map((b) => ({ title: b.title, authors: b.author ? [b.author] : [], isbn: enNo(b.isbn), cover: b.cover || "", series: String(b.series || "").replace(/[\s,(]*#?\s*(\d+)\)?\s*$/, " $1"), h: b.houses || 0 })).sort((a, b) => !!b.isbn - !!a.isbn || b.h - a.h).filter((b, i, L) => L.findIndex((x) => low(x.title) === low(b.title)) === i);
+  if (t && !rows.length) rows = [{ title: t[0], authors: t[2] ? [t[2][0].toUpperCase() + t[2].slice(1)] : [], isbn: t[1] || "", cover: "" }];
+  if (!rows.length) { try { const r = await fetch(`/api/search?q=${encodeURIComponent(bare(ps[0]))}`); rows = r.ok ? ((await r.json()).results || []).filter((b) => ok(b) && enNo(b.isbn)) : []; } catch { rows = []; } }
+  return { rows: rows.slice(0, n), one: !m?.[2] };
+}
 async function tSearch() {
   const q = $("tIn").value.trim(), my = ++tSeq;
   if (q.length < (tMode === "media" ? 1 : 2)) { $("tFound").innerHTML = ""; return; }
   if (tMode === "media") return isYtUrl(q) ? ytLookup(q, my) : mediaSearch(q, my);
   $("tFound").innerHTML = `<small>찾는 중…</small>`;
   try {
-    const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`), list = r.ok ? (await r.json()).results || [] : [];
+    const enP = tMode === "book" && (preferShelf === "focus" || preferShelf === "en") ? Promise.race([origFind(q, 9), new Promise((ok) => setTimeout(() => ok({ rows: [] }), 6000))]).catch(() => ({ rows: [] })) : { rows: [] }; // v720
+    const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`), found = r.ok ? (await r.json()).results || [] : [], en = (await enP).rows, list = [...en, ...found];
     if (my !== tSeq) return; // 그 사이 다시 친 글자가 있으면 버림
     tFoundList = list;
-    $("tFound").innerHTML = list.length ? `<small>찾은 책 · 눌러서 골라요</small>` + list.map((b, i) => `<button type="button" class="find-item" data-f="${i}">
+    $("tFound").innerHTML = list.length ? `<small>${en.length ? "영어책" : "찾은 책"} · 눌러서 골라요</small>` + list.map((b, i) => `${en.length && i === en.length ? "<small>한글책</small>" : ""}<button type="button" class="find-item" data-f="${i}">
         ${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="" loading="lazy">` : `<span class="noimg"></span>`}
         <span><b>${esc(b.title)}</b><small>${esc([(b.authors || []).join(", "), b.publisher, b.pages && `${b.pages}쪽`].filter(Boolean).join(" · "))}</small></span></button>`).join("")
       : `<small>찾지 못했어요. 아래 버튼으로 ${tMode === "book" ? "제목만 적어 기록할" : "이름을 그대로 적을"} 수 있어요.</small>`;
@@ -13722,7 +13772,7 @@ async function openReg(isbn) {
   $("regCount").textContent = regCount ? `오늘 ${regCount}권 등록` : "";
   $("regIsbn").textContent = `ISBN ${isbn}`;
   $("regTitle").value = ""; $("regAuthor").value = ""; $("regPages").value = ""; $("regAr").value = ""; $("regLex").value = ""; regLv0 = { ar: null, lex: null }; // v515: AR·렉사일도
-  Promise.all([sync.bookAr(isbn).catch(() => null), sync.bookLex(isbn).catch(() => null)]).then(([ar, lx]) => { if (regIsbn !== isbn) return; const lex = typeof lx === "object" && lx ? lx.lex ?? lx.v ?? null : lx;
+  Promise.all([sync.bookAr(isbn).catch(() => null), sync.bookLex(isbn).catch(() => null)]).then(([ar, lx]) => { if (regIsbn !== isbn) return; const lex = typeof lx === "object" && lx ? lexOf(lx) ?? lx.v ?? null : lx;
     regLv0 = { ar, lex: Number.isFinite(Number(lex)) && lex !== null ? Number(lex) : null };
     if (ar != null && !$("regAr").value) $("regAr").value = ar; if (regLv0.lex != null && !$("regLex").value) $("regLex").value = lexTxt(regLv0.lex); });
   $("regNote").textContent = "책 정보를 찾는 중…";
@@ -13750,7 +13800,7 @@ $("regNext").addEventListener("click", async () => {
   const arRaw = $("regAr").value.trim().replace(",", "."), lexRaw = $("regLex").value.trim();
   const ar = arRaw ? Math.round(Number(arRaw) * 10) / 10 : null, lex = lexRaw ? lexNum(lexRaw) : null;
   if (arRaw && !(ar > 0 && ar < 15)) { toast("AR은 0.1 ~ 14.9 사이 숫자로 적어 주세요"); $("regAr").focus(); return; }
-  if (lexRaw && lex == null) { toast("렉사일은 숫자로 적어 주세요 (예: 560, BR100)"); $("regLex").focus(); return; }
+  if (lexRaw && lex == null) { toast("렉사일은 숫자로 적어 주세요 (예: 560, BR100, NP)"); $("regLex").focus(); return; }
   const b = { isbn: regIsbn, title, authors: $("regAuthor").value.trim(), publisher: "", cover: $("regCover").getAttribute("src") || "", pages };
   const extra = [];
   try {
@@ -14174,7 +14224,7 @@ BL_LOC["*dh"] = {
   open: (i) => { const x = DH.rows[i], m = loc.mine.get(i), is = m?.isbn || x.isbn; if (is) openSheet(is, null, { info: true, title: blT(x.title), author: dhAu(i), cover: m?.cover || x.cover || "" }); else toast("책 번호가 없는 책이에요. 제목으로 찾아 주세요"); },
   grp: [["c", "책장", ["과학", "소설"].map((f) => [f + " 덕후", (i) => DH.rows[i].f === f])], ["g", "읽은 친구 학년", DH_G.map((g) => [g, (i) => DH.rows[i].bands.includes(g)])]],
   sorts: { pop: "함께 읽은", abc: "가나다순" }, cmp: { pop: (p, q) => p - q },
-  meta: (i) => [DH.rows[i].bands.join("·")], badge: (i) => (DH.rows[i].hi ? "고등 이상" : ""), /* v668: 소설 가운데 고등·성인용으로 적힌 책 */
+  meta: (i) => [DH.rows[i].bands.join("·")], badge: (i) => (DH.rows[i].hi ? "고등+" : ""), /* v668: 소설 가운데 고등·성인용으로 적힌 책 */
 };
 async function dhOpen() {
   if (!DH.rows.length) { try { DH.rows = await sync.libFans(); } catch { DH.rows = []; } }

@@ -679,6 +679,10 @@ export async function libCover(k, au) { // v628: 제목 열쇠로 도서관 표�
     return !x || !y || y.includes(x) || x.includes(y) ? b.cover : "";
   } catch { return ""; }
 }
+export async function libPhrase(p, n = 40) { // v720: 제목이나 시리즈에 그 말이 통째로 든 영어책
+  const c = await client(), w = p.replace(/[%_,()"\\*]/g, " ").trim(), { data, error } = await withTimeout(c.from("lib_book").select("title,author,isbn,series,cover,houses").eq("lang", "en").or(`title.ilike."%${w}%",series.ilike."%${w}%"`).order("houses", { ascending: false }).limit(n), 5000);
+  return error ? [] : data || [];
+}
 export async function libList(o, from = 0, n = 60) { // o: { lang, best, shelf, sub, grade, ar, q, sort }
   try {
     const c = await client();
@@ -907,7 +911,7 @@ export async function bookLex(isbn) {
 export async function setBookLex(isbn, lex) {
   if (!user || !/^\d{13}$/.test(isbn || "")) return "bad";
   const c = await client();
-  const { data, error } = await c.rpc("set_book_lex", { p_isbn: isbn, p_lex: lex });
+  const { data, error } = await c.rpc("set_book_lex", { p_isbn: isbn, p_lex: lex === "NP" ? null : lex }); /* v720: NP는 비움 */
   bookInfoForget(isbn);
   if (error) throw error;
   return data;
