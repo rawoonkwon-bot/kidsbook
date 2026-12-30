@@ -2898,10 +2898,8 @@ div.hr-cv { display: flex; align-items: center; justify-content: center; padding
 .bi-est { display: inline-block; border: 1.5px dashed #1F3A6E; color: #1F3A6E; background: #F3F6FC; border-radius: 999px; padding: 0 9px; font-size: 13px; font-weight: 700; } /* v444: 잠수네 단계로 추정한 AR 범위 */
 .kb-mk { display: inline-block; width: .8em; height: .8em; min-width: 11px; min-height: 11px; margin-left: 3px; vertical-align: -.02em; cursor: pointer; line-height: 0; } /* 노란 B = 교과서·교과연계 */
 .kb-mk svg { width: 100%; height: 100%; display: block; }
-.kb-dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #2F7A45; margin-left: 3px; vertical-align: .28em; } /* 초록 점 = 잠수네 위클리 */
 .shelf .kb-badge { position: absolute; top: 4px; right: 4px; line-height: 0; display: flex; align-items: center; gap: 2px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.3)); }
 .shelf .kb-badge .kb-mk { width: 14px; height: 14px; min-width: 0; min-height: 0; margin: 0; }
-.shelf .kb-badge .kb-dot { width: 7px; height: 7px; margin: 0; box-shadow: 0 0 0 1.5px #fff; }
 /* 책방 서랍 「교과서·교과연계」: 교과서 수록 / 수업 연계 탭 */
 .cb-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .cb-hd .page-title { margin-right: auto; }

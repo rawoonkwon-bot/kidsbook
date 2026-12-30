@@ -586,16 +586,16 @@ const introMem = new Map(); // v351: 추천 목록 한 줄 소개는 잘 안 바
 // v444: 추정 단계 표 — jam_ar_est(J 단계 → AR 범위), book_jlv(영어책 J 단계), book_kolv(한글 수준 추정). 못 읽으면 조용히 빈 값
 // 교과연계도서 바나나 목록 (kb_list: ISBN·제목 열쇠) — 3일에 한 번 서버에서, 그 사이엔 기기 보관함(kbc-data-v1). 못 받으면 지난 것 또는 null
 let kbP = null;
-const KB_URL = "/__kb_list_v2"; // v2: bi·bk(교과수업 연계도서) 더함
+const KB_URL = "/__kb_list_v3"; // v3: bi·bk(교과수업 연계도서)만
 export function kbList() {
   if (!kbP) kbP = (async () => {
     let old = null;
-    try { const c = await caches.open("kbc-data-v1"); const r = await c.match(KB_URL); if (r) { old = await r.json(); if (Date.now() - (old.at || 0) < 3 * 864e5) return old; } } catch {}
+    try { const c = await caches.open("kbc-data-v1"); c.delete("/__kb_list_v2").catch(() => {}); const r = await c.match(KB_URL); if (r) { old = await r.json(); if (Date.now() - (old.at || 0) < 3 * 864e5) return old; } } catch {}
     try {
       const c = await client();
       const { data, error } = await withTimeout(c.rpc("kb_list"), 8000);
-      if (error || !data?.i) throw error;
-      const o = { at: Date.now(), v: data.v, i: data.i, k: data.k || [], bi: data.bi || [], bk: data.bk || [] };
+      if (error || !data?.bi) throw error;
+      const o = { at: Date.now(), v: data.v, bi: data.bi, bk: data.bk || [] };
       try { const cc = await caches.open("kbc-data-v1"); await cc.put(KB_URL, new Response(JSON.stringify(o), { headers: { "content-type": "application/json" } })); } catch {}
       return o;
     } catch { return old; }

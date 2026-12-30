@@ -4378,7 +4378,7 @@ function nthIndex(list) {
   return out;
 }
 // 제목 뒤 숫자 동그라미 (책장과 같은 모양)
-// v617: 숫자 = 그날 다 읽었다(몇 번째) · 아직이면 숫자 대신 반달 ◐ (초록 점은 위클리, 노란 B는 교과도서라 다른 모양으로)
+// v617: 숫자 = 그날 다 읽었다(몇 번째) · 아직이면 숫자 대신 반달 ◐ (노란 B는 교과도서라 다른 모양으로)
 const dayEnd = (r, ss, ix) => ss.some((x) => { const n = x.round || 1; return (r.finishes || []).some((f) => (f.round || 1) === n) && !ix.mid.has(`${r.id}|${n}`) && !(r.sessions || []).some((y) => (y.round || 1) === n && y.day > x.day); });
 const dayScore = (r) => { const v = Number(r.score); return v > 0 ? `<i class="di-sc" title="별점 ${v}점">${v}점</i>` : ""; }; /* v682: 아이가 준 별점 (안 준 책은 없음) */
 const dayNth = (r, ss, ix) => {
@@ -11347,9 +11347,9 @@ function usMark(i, w) {
 const usMarkName = (i) => { const s = US[i][3], n = s.some((x) => x.startsWith("뉴베리 대상")) ? "뉴베리 대상" : s.some((x) => x.startsWith("뉴베리 아너")) ? "뉴베리 아너" : ""; return [n, s.some((x) => !x.startsWith("뉴베리")) ? "미국 학교 추천" : ""].filter(Boolean).join(" · "); };
 const usKey = (t) => nT(String(t || "").replace(/^\s*(the|a|an)\s+/i, ""));
 const usLast = (a) => nT(String(a || "").replace(/\s+jr\.?$/i, "").split(/[\s,]+/).filter(Boolean).pop());
-// 표시: 노란 B = 교과서 수록도서(textbook.js) + 교과수업 연계도서(DB class_books), 작은 초록 점 = 잠수네 위클리(DB grade_books, 목록으로는 안 보여 줌)
+// 표시: 노란 B = 교과서 수록도서(textbook.js) + 교과수업 연계도서(DB class_books)
 // 제목 글자에는 넣지 않고 보여 줄 때만 제목 뒤에 붙여요
-var KB_I = null, KB_K = null, KB_BI = null, KB_BK = null, KB_TI = null, KB_TK = null;
+var KB_BI = null, KB_BK = null, KB_TI = null, KB_TK = null;
 function kbIn(I, K, isbn, title) {
   if (!I) return false;
   if (isbn && I.has(String(isbn))) return true;
@@ -11365,12 +11365,11 @@ function kbTb() {
   for (const x of MID_TB) { const k = nT(x[3]); if (k) KB_TK.add(k); if (x[9]) KB_TI.add(x[9]); }
 }
 function kbB(isbn, title) { kbTb(); return kbIn(KB_TI, KB_TK, isbn, title) || kbIn(KB_BI, KB_BK, isbn, title); }
-function kbHit(isbn, title) { return kbB(isbn, title) || kbIn(KB_I, KB_K, isbn, title); }
+function kbHit(isbn, title) { return kbB(isbn, title); }
 function kbMark(isbn, title) {
-  return (kbB(isbn, title) ? `<span class="kb-mk" role="img" aria-label="교과서·교과연계 도서" title="교과서·교과연계 도서"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#FFCC00"/><text x="10" y="14.6" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="13.5" fill="#fff">B</text></svg></span>` : "")
-    + (kbIn(KB_I, KB_K, isbn, title) ? `<span class="kb-dot" aria-hidden="true"></span>` : "");
+  return (kbB(isbn, title) ? `<span class="kb-mk" role="img" aria-label="교과서·교과연계 도서" title="교과서·교과연계 도서"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#FFCC00"/><text x="10" y="14.6" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="13.5" fill="#fff">B</text></svg></span>` : "");
 }
-function kbTitle(id, isbn, title) { const el = $(id); if (!el) return; el.querySelectorAll(".kb-mk, .kb-dot").forEach((x) => x.remove()); const m = kbMark(isbn, title); if (m) el.insertAdjacentHTML("beforeend", m); }
+function kbTitle(id, isbn, title) { const el = $(id); if (!el) return; el.querySelectorAll(".kb-mk").forEach((x) => x.remove()); const m = kbMark(isbn, title); if (m) el.insertAdjacentHTML("beforeend", m); }
 function usLoaded(m) {
   US = m.US; US_COVER = m.US_COVER || {}; US_INTRO = m.US_INTRO || {}; US_LEX = m.US_LEX || {}; US_T.clear(); US_I.clear();
   for (const k in US_COVER) if (US_COVER[k][1]) US_I.set(US_COVER[k][1], Number(k));
@@ -11431,7 +11430,7 @@ function usPick(i) {
 }
 // 책장 표지의 작은 국기 · 스캔 칩에 쓰려고 미리 불러 둬요
 import("./us.js").then((m) => { usLoaded(m); try { render(); } catch {} }).catch(() => {});
-sync.kbList().then((o) => { if (!o?.i) return; KB_I = new Set(o.i); KB_K = new Set(o.k || []); KB_BI = new Set(o.bi || []); KB_BK = new Set(o.bk || []); try { render(); } catch {} }).catch(() => {}); // 노란 B · 초록 점
+sync.kbList().then((o) => { if (!o?.bi) return; KB_BI = new Set(o.bi || []); KB_BK = new Set(o.bk || []); try { render(); } catch {} }).catch(() => {}); // 노란 B
 document.addEventListener("click", (e) => { if (!e.target.closest?.(".kb-mk")) return; e.preventDefault(); e.stopPropagation(); toast("교과서·교과연계 도서예요"); }, true);
 
 // ---------- 하트 · 댓글 (인스타처럼 간결한 기호) ----------
