@@ -7343,3 +7343,6 @@ body.winm > :is(header, main, .tabbar, .fab) { visibility: hidden; } body.winm :
 #yearTable, #yyBox, .pf-folds [data-fold="yearTable"] { display: none !important; } .pf-folds:has([data-fold="yearTable"]) { grid-template-columns: 1fr; } /* v712: 잠근 통계 */
 .bi-ey { font-size: 13px; padding: 1px 10px; } /* v717 */
 .bi-pl { font-weight: 700; } /* v717 */
+/* v718: 새 회원 받기 멈춤 안내 */
+.welcome p.au-closed { word-break: keep-all; margin: 0; padding: 11px 12px; border-radius: 12px; background: #FBFAF6; color: #4A4D57; font-size: 14px; line-height: 1.55; text-align: center; }
+.auth-links:has(#auMode[hidden]) { justify-content: center; }

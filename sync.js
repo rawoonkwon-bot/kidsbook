@@ -2,6 +2,7 @@
 // 기록은 휴대폰(localStorage)에 먼저 저장하고, 로그인돼 있으면 잠시 뒤 계정(userdata 표)에 올림
 import { jamPack, jamUnpack, jamPublic, jamEmpty } from "./jam.js";
 import { bigInit, ls, bigFlush, bigMode } from "./bigstore.js";
+const URL_ERR = (() => { try { const q = new URLSearchParams(`${location.hash.slice(1)}&${location.search.slice(1)}`); return `${q.get("error_description") || ""} ${q.get("error_code") || ""}`; } catch { return ""; } })(); /* v718: 로그인 모듈이 주소를 지우기 전에 */
 const LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm";
 // v292: jam = 잠수네에서 가져온 기록을 가볍게 줄인 것 (jam.js) — 폰에도 계정에도 따로 둠
 const KEYS = { kids: "kbc:kids:v1", cats: "kbc:cats:v1", records: "kbc:records:v1", journal: "kbc:journal:v1", wish: "kbc:wish:v1", jam: "kbc:jam:v1" };
@@ -432,6 +433,7 @@ export async function boot() {
 
 // ---------- 로그인 · 가입 ----------
 const KO_ERR = [
+  [/database error saving new user|signup_paused|signups? not allowed/i, "지금은 새 회원을 받지 않아요. 전에 이메일로 가입하셨다면 이메일로 로그인해 주세요."], /* v718 */
   [/invalid login credentials/i, "이메일이나 비밀번호가 맞지 않아요."],
   [/email not confirmed/i, "메일함에서 인증 링크를 먼저 눌러 주세요."],
   [/already registered|already been registered/i, "이미 가입된 이메일이에요. 로그인해 주세요."],
@@ -484,6 +486,9 @@ export async function setEmailLogin(email, password) {
   if (error) throw error;
   return { confirm: change, email: change ? want : cur };
 }
+// v718: 새 회원을 받는 중인지 (서버가 정해요) · 카카오에서 돌아온 주소의 오류 글
+export const joinOpen = () => withTimeout(rpc("join_open"), 6000).then((v) => v !== false);
+export const joinRefused = () => /database error saving new user|signup_paused|signups? not allowed/i.test(URL_ERR);
 // 가입: 인증 메일이 가면 true
 export async function signUp(email, password) {
   const c = await client();

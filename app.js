@@ -10077,6 +10077,9 @@ $("beFolio").addEventListener("click", async (e) => {
 const welcome = $("welcome");
 const hideWelcome = () => { if (welcome.classList.contains("out")) return; welcome.classList.add("out"); setTimeout(() => (welcome.hidden = true), 400); };
 let auMode = "login";
+/* v718: 새 회원 받기를 멈췄으면 「회원가입」 대신 안내를 보여요 */
+let joinOk = null, joinAsk = null;
+const paintJoin = () => { const l = auMode === "login"; if (l) $("auMode").hidden = joinOk !== true; const no = l && joinOk === false; $("auClosed").hidden = !no; if (no) { $("auSns").querySelector(".kakao").lastChild.textContent = " 카카오로 로그인"; if (sync.joinRefused()) $("auClosed").innerHTML = "지금은 새 회원을 받지 않아요.<br />이메일로 가입하셨다면 아래에서 로그인해 주세요."; } };
 function showAuth(mode, msg = "") {
   auMode = mode;
   $("authForm").hidden = false;
@@ -10093,6 +10096,8 @@ function showAuth(mode, msg = "") {
   $("auPass").autocomplete = mode === "login" ? "current-password" : "new-password";
   $("auHelp").textContent = { signup: "가입하면 기록이 계정에 저장돼서 다른 휴대폰에서도 볼 수 있어요.", reset: "가입한 이메일로 비밀번호를 다시 만드는 링크를 보내요.", newpw: "새로 쓸 비밀번호를 적어 주세요." }[mode] || "";
   $("auMsg").textContent = msg;
+  joinAsk ||= sync.joinOpen().then((v) => { joinOk = v; }).catch(() => { joinOk = true; }).then(() => { if (!joinOk && auMode === "signup") showAuth("login"); else paintJoin(); });
+  paintJoin();
 }
 $("authForm").addEventListener("submit", async (e) => {
   e.preventDefault();
