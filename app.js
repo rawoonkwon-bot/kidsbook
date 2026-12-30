@@ -4507,10 +4507,10 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
       const tm = m || bm;
       const tot = PEEK ? (tm ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(tm)}</span>` : "")
         : `<span class="dg-tot" data-tot="${c.key}" data-day="${day}" data-base="${m ? 0 : bm}">${ico("clock")}<input type="number" class="tot-h" inputmode="numeric" min="0" max="23" placeholder="0" value="${tm >= 60 ? Math.floor(tm / 60) : ""}" aria-label="${esc(c.name)} 시간(시간)"><i>시간</i><input type="number" class="tot-m" inputmode="numeric" min="0" max="59" placeholder="0" value="${tm % 60 || ""}" aria-label="${esc(c.name)} 시간(분)"><i>분</i></span>`;
-      if (n || m || doc || fresh || (sheet && tot)) html += `<section class="day-group"${own ? ` data-dc="${esc(c.key)}"` : ""}><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot}${n ? `<small>${n}</small>` : ""}${dgPen(rows, c)}</h4>${rows}</section>`;
+      if (n || m || doc || fresh || (sheet && tot)) html += `<section class="day-group"${own ? ` data-dc="${esc(c.key)}"` : ""}><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot}${n && !own ? `<small>${n}</small>` : ""}${dgPen(rows, c)}</h4>${rows}</section>`;
       continue;
     }
-    if (n || doc || fresh) html += `<section class="day-group"${own && (c.kind !== "note" || rows.includes("data-mm=")) ? ` data-dc="${esc(c.key)}"` : ""}><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${n ? `<small>${n}</small>` : ""}${dgPen(rows, c)}</h4>${rows}</section>`;
+    if (n || doc || fresh) html += `<section class="day-group"${own && (c.kind !== "note" || rows.includes("data-mm=")) ? ` data-dc="${esc(c.key)}"` : ""}><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${n && !own ? `<small>${n}</small>` : ""}${dgPen(rows, c)}</h4>${rows}</section>`;
   }
   return html;
 }
