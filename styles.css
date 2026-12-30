@@ -7341,3 +7341,5 @@ body.winm > :is(header, main, .tabbar, .fab) { visibility: hidden; } body.winm :
 @media (min-width: 900px) { .yrt[open] .yrt-body { max-width: 760px; } #mathYt .yrt[open] .yrt-body, #statYt .yrt[open] .yrt-body { max-width: none; } }
 .h5d-band[hidden] { display: none; }
 #yearTable, #yyBox, .pf-folds [data-fold="yearTable"] { display: none !important; } .pf-folds:has([data-fold="yearTable"]) { grid-template-columns: 1fr; } /* v712: 잠근 통계 */
+.bi-ey { font-size: 13px; padding: 1px 10px; } /* v717 */
+.bi-pl { font-weight: 700; } /* v717 */

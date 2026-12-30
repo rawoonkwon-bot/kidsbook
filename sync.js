@@ -602,6 +602,18 @@ export function kbList() {
   })();
   return kbP;
 }
+// v717: AR이 없는 쉬운 영어책 — en_early() → { b: 보드북 제목 열쇠, y: 유아 제목 열쇠 } · 하루 보관
+export async function enEarly() {
+  const U = "/__en_early_v1"; let old = null;
+  try { const c = await caches.open("kbc-data-v1"), r = await c.match(U); if (r) { old = await r.json(); if (Date.now() - (old.at || 0) < 864e5) return old; } } catch {}
+  try {
+    const c = await client(), { data, error } = await withTimeout(c.rpc("en_early"), 8000);
+    if (error || !data?.y) throw error;
+    const o = { at: Date.now(), b: data.b || [], y: data.y, p: data.p || [], f: data.f || [] };
+    try { const cc = await caches.open("kbc-data-v1"); await cc.put(U, new Response(JSON.stringify(o), { headers: { "content-type": "application/json" } })); } catch {}
+    return o;
+  } catch { return old; }
+}
 // 교과수업 연계도서(class_books) 한 학년 — 책방 서랍 「교과서·교과연계」의 수업 연계 탭
 export async function classBooks(grade) {
   try {
@@ -649,7 +661,8 @@ export async function libList(o, from = 0, n = 60) { // o: { lang, best, shelf, 
   try {
     const c = await client();
     let q = c.from("lib_book").select("k,title,author,isbn,series,cover,pub_date,shelf,sub,grade,ar,best,src,warn,aw,awd,aw_year,tag,ser,ser_n,ser_no,ser_top,ser_kind,ser_lo,ser_hi,ar_est", from ? {} : { count: "exact" }).eq("lang", o.lang);
-    if (o.ser) q = q.eq("ser", o.ser).eq("ser_dup", false); /* 시리즈 하나 펼쳐 보기 */
+    if (o.serIn) q = q.in("ser", o.serIn).eq("ser_dup", false); /* v717: 출판사 단계 하나(시리즈 이름 여러 개) */
+    else if (o.ser) q = q.eq("ser", o.ser).eq("ser_dup", false); /* 시리즈 하나 펼쳐 보기 */
     else if (!o.tag && !o.prize && !o.q) q = q.eq("ser_top", true); /* 목록에서는 시리즈를 한 칸으로 */
     else if (o.q) q = q.or("ser_top.eq.true,ser.not.is.null"); /* 뺀 책은 찾기에도 안 나오게 */
     if (o.serOnly) q = o.serKind ? q.eq("ser_kind", o.serKind) : q.not("ser", "is", null);
