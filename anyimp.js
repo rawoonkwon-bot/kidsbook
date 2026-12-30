@@ -110,6 +110,6 @@ export function templateCsv() {
   const rows = [["책장", "책제목", "지은이", "쪽수", "다 읽은 날", "별점", "메모", "ISBN"],
     ["한글책", "마당을 나온 암탉", "황선미", "200", "2026-12-01", "5", "잎싹이 멋있었다", ""],
     ["영어책", "Magic Tree House 1", "Mary Pope Osborne", "70", "2026-12-03", "4", "", ""],
-    ["집중듣기", "Charlotte's Web", "E. B. White", "", "2026-12-05", "", "", ""]];
+    ["청독", "Charlotte's Web", "E. B. White", "", "2026-12-05", "", "", ""]];
   return "﻿" + rows.map((r) => r.map((x) => (/[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x)).join(",")).join("\r\n");
 }

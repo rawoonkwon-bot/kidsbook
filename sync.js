@@ -1410,7 +1410,7 @@ export async function homeTop5(ko, days = 60, top = 12) {
   if (error) throw error;
   return data || [];
 }
-// v483: 홈 「친구들이 보는 영상」 — 공개한 집의 흘려듣기, 최근 한 달, 두 집 이상 본 영상 (누가 봤는지는 안 옴)
+// v483: 홈 「친구들이 보는 영상」 — 공개한 집의 영어영상, 최근 한 달, 두 집 이상 본 영상 (누가 봤는지는 안 옴)
 export async function videoHide() { // v503: 목록에서 뺄 영상 열쇠 (관리자가 넣음)
   const c = await client(); const { data, error } = await c.from("video_hide").select("k"); if (error) throw error; return (data || []).map((x) => x.k);
 }
@@ -1434,7 +1434,7 @@ export async function libVideoLevels() { // 영어 영상 듣기 단계 { 영상
   if (!user) return {};
   const c = await client(); const { data, error } = await c.rpc("lib_video_levels"); if (error) throw error; return data || {};
 }
-export async function listenNames() { // 회원들이 흘려듣기에 적은 영상 이름 [{k, t, en, c, n, ks}] (찾기에서 먼저)
+export async function listenNames() { // 회원들이 영어영상에 적은 영상 이름 [{k, t, en, c, n, ks}] (찾기에서 먼저)
   if (!user) return [];
   const c = await client(); const { data, error } = await c.rpc("listen_names"); if (error) throw error; return data || [];
 }
@@ -2170,7 +2170,7 @@ export async function removeAvatar() {
   } catch { /* 다음에 */ }
 }
 
-// ---------- 기록(책·흘려듣기·메모…) 하나하나의 하트 · 댓글 ----------
+// ---------- 기록(책·영어영상·메모…) 하나하나의 하트 · 댓글 ----------
 export async function recReacts(owner, ids) {
   const out = new Map(ids.map((id) => [id, { n: 0, mine: false, c: 0 }]));
   if (!ids.length) return out;

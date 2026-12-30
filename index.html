@@ -102,8 +102,8 @@
         <div class="pop-head"><h3 class="sec-title">요즘 별 다섯 개 인기책</h3><span class="h5-tabs" id="h5Tabs" role="tablist"><button type="button" data-l="ko" role="tab" aria-label="한글책">한책</button><button type="button" data-l="en" role="tab" aria-label="영어책">영책</button></span></div>
         <div class="sec-card h5-card"><ul class="h5-row" id="h5Row"></ul><button type="button" class="sec-foot" id="h5More">더 보기 <span aria-hidden="true">→</span></button></div>
       </div>
-      <div id="vidWrap" hidden><!-- v483: 친구들이 보는 영상 (공개한 집 흘려듣기 · 최근 한 달 · 두 집 이상) -->
-        <div class="pop-head"><h3 class="sec-title">친구들이 보는 영상 <small class="h5-sub">최근 한 달 흘려듣기</small></h3></div>
+      <div id="vidWrap" hidden><!-- v483: 친구들이 보는 영상 (공개한 집 영어영상 · 최근 한 달 · 두 집 이상) -->
+        <div class="pop-head"><h3 class="sec-title">친구들이 보는 영상 <small class="h5-sub">최근 한 달 영어영상</small></h3></div>
         <div class="sec-card h5-card"><ul class="h5-row vid-row" id="vidRow"></ul><button type="button" class="sec-foot" id="vidMore">더 보기 <span aria-hidden="true">→</span></button></div>
       </div>
       <div id="momWrap" hidden>
@@ -141,7 +141,7 @@
         <h3 class="sec-title"><svg class="bk-ic bk-face" viewBox="198 3 94 100" aria-hidden="true"><g fill="none" stroke="#1E2420" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="245" cy="60" r="38" fill="#F4A3A3" stroke="none"/><path d="M230 56 q4-5 8 0 M252 56 q4-5 8 0"/><path d="M232 72 Q245 92 258 72 Z" fill="#1E2420"/><path d="M262 20 l4 10 l10 2 l-8 6 l2 10 l-8-5 l-8 5 l2-10 l-8-6 l10-2 z" stroke-width="2.8"/></g></svg> 내 책장 <small id="shelfN"></small></h3>
         <span class="shelf-tools"><button type="button" class="bulk-open" id="bulkOpen" aria-label="책장 편집 (골라서 지우기)" title="골라서 지우기">편집</button><select id="monthFilter" aria-label="월별 보기"></select></span>
       </div>
-      <div class="sh-duo"><!-- v655: PC는 두 단 (한글책 | 영어책, 집중듣기 | 흘려듣기) -->
+      <div class="sh-duo"><!-- v655: PC는 두 단 (한글책 | 영어책, 청독 | 영어영상) -->
       <section class="shelf-sec">
         <h4 class="shelf-title ko"><span data-ico="book"></span>한글책 <span id="countKo"></span></h4>
         <ul class="shelf" id="shelfKo"></ul>
@@ -153,12 +153,12 @@
         <p class="empty" id="emptyEn">아직 영어책 기록이 없어요.</p>
       </section>
       <section class="shelf-sec">
-        <h4 class="shelf-title fo"><span data-ico="ear"></span>집중듣기 <span id="countFo"></span></h4>
+        <h4 class="shelf-title fo"><span data-ico="ear"></span>청독 <span id="countFo"></span></h4>
         <ul class="shelf" id="shelfFo"></ul>
-        <p class="empty" id="emptyFo">아직 집중듣기 기록이 없어요.</p>
+        <p class="empty" id="emptyFo">아직 청독 기록이 없어요.</p>
       </section>
       <section class="shelf-sec" id="lsSec" hidden>
-        <h4 class="shelf-title li"><span data-ico="headphones"></span>흘려듣기 <span id="countLs"></span></h4>
+        <h4 class="shelf-title li"><span data-ico="headphones"></span>영어영상 <span id="countLs"></span></h4>
         <button type="button" id="moreLs" class="shelf-more side" hidden>더 보기 ›</button>
         <ul class="h5-row ls-row" id="shelfLs"></ul>
       </section>
@@ -259,7 +259,7 @@
       <details class="rk" id="kings" hidden><summary><div class="rk-h"><b>🏆 이번 달 독서왕</b><small id="kingsMon"></small><i aria-hidden="true">⌄</i></div><p class="rk-sum" id="kingsSum"></p></summary><div class="rk-band" id="kingsBand" role="radiogroup" aria-label="학년대"></div><ol id="kingsList"></ol><p class="rk-me" id="kingsMe"></p><p class="rk-foot">한글책+영어책 스탬프 · 매달 1일 새로 시작</p></details>
       <details class="rk arh" id="arHelp" hidden><summary><div class="rk-h"><b>🔎 이달의 AR 도우미</b><small id="arHelpMon"></small><i aria-hidden="true">⌄</i></div><p class="rk-sum" id="arHelpSum"></p></summary><ol id="arHelpList"></ol><p class="rk-foot">영어책 AR 지수를 찾아 적어 준 엄마들이에요 · 매달 1일 새로 시작</p></details>
       <div class="tiles" id="statTiles"></div>
-      <p class="st-lg" id="stLg"><span><i style="background:var(--ko)"></i>한글책</span><span><i style="background:var(--en)"></i>영어책</span><span><i style="background:var(--fo)"></i>집중듣기</span></p>
+      <p class="st-lg" id="stLg"><span><i style="background:var(--ko)"></i>한글책</span><span><i style="background:var(--en)"></i>영어책</span><span><i style="background:var(--fo)"></i>청독</span></p>
 
       <!-- v699: 학년으로 보기 (단계별 기록을 합침) -->
       <div class="st-box yy" id="yyBox" hidden></div>
@@ -268,7 +268,7 @@
       <div class="st-box">
       <div class="st-h"><h3>읽은 시간</h3><select class="st-sel" id="timeRange" aria-label="기간"><option value="w">이번 주</option><option value="m">이번 달</option></select></div>
       <div class="tchips3" id="timeTotals"></div>
-      <div class="tchart" id="timeChart" role="img" aria-label="한글책 · 영어책 · 집중듣기 시간 막대그래프"></div>
+      <div class="tchart" id="timeChart" role="img" aria-label="한글책 · 영어책 · 청독 시간 막대그래프"></div>
       <p class="tinfo" id="timeInfo"></p>
       </div>
       <div class="st-box">
@@ -276,7 +276,7 @@
       <div class="split" id="statSplit"></div>
       </div>
       <div class="st-box">
-      <div class="st-h"><h3 id="catH">분야</h3><select class="st-sel" id="catFilter" aria-label="책장 고르기"><option value="ko">한글책</option><option value="en">영어책</option><option value="focus">집중듣기</option></select></div>
+      <div class="st-h"><h3 id="catH">분야</h3><select class="st-sel" id="catFilter" aria-label="책장 고르기"><option value="ko">한글책</option><option value="en">영어책</option><option value="focus">청독</option></select></div>
       <div class="hbars" id="statCats"></div>
       </div>
       <div class="st-box">
@@ -375,7 +375,7 @@
       <p class="s-wendy" id="sWendy" hidden>AR 못 찾았나요? <a id="sWendyA" target="_blank" rel="noopener">🛒 웬디북에서 찾아보기 ↗</a></p>
       <button class="btn lime big" value="ok" id="sOk">확인</button>
       <button class="link-btn s-read" value="read" id="sRead" hidden>📖 읽은 책으로 기록하기</button>
-      <div class="s-kind" id="sKind" hidden><button class="btn big" value="kfo" id="sKFo">집듣으로 기록</button><button class="btn big" value="kread" id="sKRead">영어책으로 기록</button></div>
+      <div class="s-kind" id="sKind" hidden><button class="btn big" value="kfo" id="sKFo">청독으로 기록</button><button class="btn big" value="kread" id="sKRead">영어책으로 기록</button></div>
       <p class="timing" id="sTiming"></p>
     </form>
   </dialog>
@@ -425,7 +425,7 @@
         <div class="seg" id="shelfPick" role="radiogroup" aria-label="책장">
           <button type="button" role="radio" data-shelf="ko"><span data-ico="book"></span>한글책</button>
           <button type="button" role="radio" data-shelf="en"><span data-ico="abc"></span>영어책</button>
-          <button type="button" role="radio" data-shelf="focus"><span data-ico="ear"></span>집중듣기</button>
+          <button type="button" role="radio" data-shelf="focus"><span data-ico="ear"></span>청독</button>
         </div>
       </div>
 
@@ -473,7 +473,7 @@
         <div class="st-wrap"><div class="stars half" id="rStars" role="radiogroup" aria-label="평점"></div><small class="st-hint">같은 별을 한 번 더 누르면 반 개 (★5 → 4.5)</small></div>
       </div>
       <div class="field" id="focusRow" hidden>
-        <span><span id="timeIco" data-ico="ear"></span><span id="timeLabel">집중듣기 시간</span> <small id="timeOpt" hidden>(적고 싶을 때만)</small></span>
+        <span><span id="timeIco" data-ico="ear"></span><span id="timeLabel">청독 시간</span> <small id="timeOpt" hidden>(적고 싶을 때만)</small></span>
         <div class="min-row"><input id="rHour" type="number" inputmode="numeric" min="0" placeholder="0" aria-label="시간" /><span>시간</span><input id="rMin" type="number" inputmode="numeric" min="0" max="59" placeholder="0" aria-label="분" /><span>분</span></div>
         <div class="t-add" data-h="rHour" data-m="rMin"><button type="button" data-add="5">+5분</button><button type="button" data-add="10">+10분</button><button type="button" data-add="30">+30분</button><button type="button" data-add="60">+1시간</button></div>
       </div>
@@ -895,7 +895,7 @@
       <dl class="rec-info">
         <dt>별점</dt><dd id="vScore"></dd>
         <dt id="vNoteDt">한줄평</dt><dd id="vNoteDd"><span id="vNote"></span> <button type="submit" class="v-note-ed" value="noteEdit" id="vNoteEd">✏️ 고치기</button></dd>
-        <dt>책장</dt><dd><div class="seg small v-shelf" id="vShelf" role="radiogroup" aria-label="책장 바꾸기"><button type="button" role="radio" data-shelf="ko">한글책</button><button type="button" role="radio" data-shelf="en">영어책</button><button type="button" role="radio" data-shelf="focus">집중듣기</button></div></dd>
+        <dt>책장</dt><dd><div class="seg small v-shelf" id="vShelf" role="radiogroup" aria-label="책장 바꾸기"><button type="button" role="radio" data-shelf="ko">한글책</button><button type="button" role="radio" data-shelf="en">영어책</button><button type="button" role="radio" data-shelf="focus">청독</button></div></dd>
         <dt>분야</dt><dd><select id="vCat" aria-label="분야"></select></dd>
         <dt id="vArT">AR</dt><dd id="vArD"><span class="v-arshow" id="vArShow" hidden></span><div class="v-ar"><input id="vAr" type="number" inputmode="decimal" step="0.1" min="0.1" max="14.9" placeholder="예: 2.6" aria-label="AR 지수" /><button type="button" class="btn mini" id="vArSave">저장</button><a class="ar-find" id="vArFind" target="_blank" rel="noopener">🔎 AR 찾기 ↗</a></div><small class="ar-say" id="vArSay" hidden></small></dd>
       </dl>
@@ -1187,7 +1187,7 @@
         <button type="button" class="set-row" id="setImport"><span class="si" data-ico="upload"></span><span class="st"><b>기록 파일 다시 올리기</b><small>내려받은 파일(.zip 또는 .json)로 복원해요</small></span><span>›</span></button>
       </details>
       <p class="set-note" id="acctEmail"></p>
-      <p class="set-note">흘려듣기 영상 정보·포스터: TMDB (The Movie Database)<br>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+      <p class="set-note">영어영상 정보·포스터: TMDB (The Movie Database)<br>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
       <p class="set-note">책 수준·주제 표시는 전국국어교사모임 물꼬방 추천 도서 목록, 사서추천도서 목록, 미국 공공도서관(Radnor Memorial Library 등)·뉴욕타임스·School Library Journal 추천 목록 등을 참고했어요.</p>
       <p class="set-note">영어책 AR 지수는 회원이 적은 값이 없으면 Bookshare의 Accelerated Reader 목록 값을 참고값으로 보여 줘요.</p>
       <label class="set-row set-check"><span class="si" data-ico="lock"></span><span class="st"><b>나만 보기</b><small>체크하면 다른 사람이 우리 아이 책장을 볼 수 없어요</small></span><input type="checkbox" id="setPrivate" /></label>
@@ -1279,7 +1279,7 @@
         <button type="button" role="radio" data-f="all" aria-checked="true">전체</button>
         <button type="button" role="radio" data-f="ko" aria-checked="false">한글책</button>
         <button type="button" role="radio" data-f="en" aria-checked="false">영어책</button>
-        <button type="button" role="radio" data-f="focus" aria-checked="false">집중듣기</button>
+        <button type="button" role="radio" data-f="focus" aria-checked="false">청독</button>
       </div>
       <div class="bulk-bar"><label class="bulk-all"><input type="checkbox" id="bulkAll" /><span>전체 선택</span></label><small id="bulkCount"></small></div>
       <ul class="bulk-list" id="bulkList"></ul>
@@ -1453,7 +1453,7 @@
         <summary style="color:var(--forest);font-weight:700;cursor:pointer">어떤 파일이면 되나요?</summary>
         <ul style="margin:6px 0 0;padding-left:22px;line-height:1.6">
           <li>첫 줄에 칸 이름이 있으면 돼요. <b>책제목</b>(또는 제목·도서명) 칸만 있어도 가져와요.</li>
-          <li>지은이 · 다 읽은 날 · 책장(한글책/영어책/집중듣기) · 별점 · 메모 · 쪽수 · ISBN 칸이 있으면 같이 들어와요.</li>
+          <li>지은이 · 다 읽은 날 · 책장(한글책/영어책/청독) · 별점 · 메모 · 쪽수 · ISBN 칸이 있으면 같이 들어와요.</li>
           <li>날짜가 없는 책은 오늘 날짜로 들어가요. 같은 책·같은 날짜는 건너뛰어서 다시 올려도 겹치지 않아요.</li>
           <li>잠수네에서 받은 파일은 저작권 문제로 가져올 수 없어요.</li>
         </ul>
@@ -2222,7 +2222,7 @@
         <section class="tu-card"><div class="tu-art"><svg width="230" height="180" viewBox="0 0 230 180"><rect x="70" y="8" width="90" height="164" rx="16" fill="#1F2420"/><rect x="76" y="20" width="78" height="140" rx="8" fill="#FBF9F4"/><rect x="86" y="62" width="58" height="34" fill="#fff" stroke="#1F2420" stroke-width="1"/><g stroke="#1F2420" stroke-width="2"><line x1="92" y1="68" x2="92" y2="90"/><line x1="97" y1="68" x2="97" y2="90"/><line x1="100" y1="68" x2="100" y2="90"/><line x1="106" y1="68" x2="106" y2="90"/><line x1="111" y1="68" x2="111" y2="90"/><line x1="115" y1="68" x2="115" y2="90"/><line x1="121" y1="68" x2="121" y2="90"/><line x1="126" y1="68" x2="126" y2="90"/><line x1="131" y1="68" x2="131" y2="90"/><line x1="137" y1="68" x2="137" y2="90"/></g><line x1="80" y1="79" x2="150" y2="79" stroke="#E24B4A" stroke-width="2"/><rect x="88" y="120" width="54" height="22" rx="11" fill="#FFCC00"/><text x="115" y="135" text-anchor="middle" font-size="10" fill="#1E2420">책 스캔</text><svg x="188" y="36" width="30" height="30" viewBox="0 0 24 24"><rect x="3" y="5" width="4.5" height="16" rx="1.2" fill="#2F5D3A"/><rect x="8.5" y="3" width="4.5" height="18" rx="1.2" fill="#C89B3C"/><rect x="14.2" y="6" width="4.5" height="15.5" rx="1.2" fill="#B7C9A8" transform="rotate(-14 16.4 21)"/><path d="M2 21.5h20" stroke="#2F5D3A" stroke-width="1.6" stroke-linecap="round"/></svg><text x="18" y="120" font-size="26">✨</text></svg></div><h3>찍으면 끝!<br>책 뒤 바코드만 찍어요</h3><p>노란 <b>책 스캔</b> 버튼을 누르고 책 뒷면 바코드에 카메라를 대면 표지·제목·쪽수가 저절로 채워져요.</p><p>누구 기록인지 고르고, 몇 쪽까지 읽었는지만 적으면 기록 끝!</p></section>
         <section class="tu-card"><div class="tu-art tu-art-s"><svg width="230" height="170" viewBox="0 0 230 180"><rect x="55" y="10" width="120" height="160" rx="8" fill="#B9CFE6"/><circle cx="70" cy="25" r="11" fill="#FFEBDD"/><path d="M70 18 63 24h2v7h4v-4h2v4h4v-7h2z" fill="#B95A26"/><circle cx="160" cy="25" r="11" fill="#2F7A45"/><path d="M155 25l3.5 3.5 6.5-7" stroke="#fff" stroke-width="2.5" fill="none"/><circle cx="160" cy="52" r="11" fill="#2F7A45"/><text x="160" y="56.5" text-anchor="middle" font-size="12" fill="#fff">4</text><rect x="61" y="134" width="27" height="26" rx="6" fill="#FBF9F4"/><rect x="65.75" y="152.0" width="20.0" height="5.0" rx="1.25" fill="#2F5D3A"/><rect x="67.0" y="145.75" width="17.5" height="5.0" rx="1.25" fill="#C89B3C"/><rect x="65.75" y="139.5" width="20.0" height="5.0" rx="1.25" fill="#B95A26"/><rect x="130" y="138" width="42" height="22" rx="11" fill="#FBF9F4"/><g transform="translate(132.5 140) scale(0.9)"><circle cx="10" cy="10" r="10" fill="#2F3D7A"/><path d="M10 4.3l1.75 3.6 3.95.55-2.87 2.75.7 3.9L10 13.25 6.47 15.1l.7-3.9L4.3 8.45l3.95-.55z" fill="#fff"/></g><g transform="translate(151.5 140) scale(0.9)"><defs><linearGradient id="tuNg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3D27A"/><stop offset="1" stop-color="#C9962A"/></linearGradient></defs><circle cx="10" cy="10" r="10" fill="url(#tuNg)"/><circle cx="10" cy="10" r="8.3" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".8"/><text x="10" y="13.6" text-anchor="middle" font-size="10" font-weight="800" fill="#6B4A08" font-family="sans-serif">뉴</text></g><rect x="55" y="166" width="120" height="4" fill="#DDE5D3"/><rect x="55" y="166" width="70" height="4" fill="#2F7A45"/></svg></div><h3>책장 표지에 붙는 표시</h3><div class="tu-legend"><span class="tb" style="background:#2F7A45;color:#fff">✓</span><span>끝까지 다 읽은 책 (완독)</span><svg class="tu-ico" viewBox="0 0 18 14" width="22" height="17"><rect x="1" y="10" width="16" height="4" rx="1" fill="#2F5D3A"/><rect x="2" y="5" width="14" height="4" rx="1" fill="#C89B3C"/><rect x="1" y="0" width="16" height="4" rx="1" fill="#B95A26"/></svg><span>다시 읽을 때마다 책이 한 권씩 쌓여요</span><span class="tu-bar"></span><span>읽는 중인 책은 진도 막대</span><span class="tb" style="background:#FFEBDD;color:#B95A26">⌂</span><span>우리 집 책장에 있는 책</span><span class="tu-two"><span class="tb" style="background:#2F7A45;color:#fff">4</span><span class="tb" style="background:#2E6FB0;color:#fff">중</span></span><span>교과서에 실린 책 (학년)</span><svg class="tu-ico" viewBox="0 0 20 20" width="22" height="22"><circle cx="10" cy="10" r="10" fill="#2F3D7A"/><path d="M10 4.3l1.75 3.6 3.95.55-2.87 2.75.7 3.9L10 13.25 6.47 15.1l.7-3.9L4.3 8.45l3.95-.55z" fill="#fff"/></svg><span>미국 학교 추천도서</span><span class="tu-two"><svg class="tu-ico" viewBox="0 0 20 20" width="22" height="22"><g transform="translate(0 0) scale(1.0)"><defs><linearGradient id="tuLg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3D27A"/><stop offset="1" stop-color="#C9962A"/></linearGradient></defs><circle cx="10" cy="10" r="10" fill="url(#tuLg)"/><circle cx="10" cy="10" r="8.3" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".8"/><text x="10" y="13.6" text-anchor="middle" font-size="10" font-weight="800" fill="#6B4A08" font-family="sans-serif">뉴</text></g></svg><svg class="tu-ico" viewBox="0 0 20 20" width="22" height="22"><g transform="translate(0 0) scale(1.0)"><defs><linearGradient id="tuLs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E9ECEF"/><stop offset="1" stop-color="#A7AEB6"/></linearGradient></defs><circle cx="10" cy="10" r="10" fill="url(#tuLs)"/><circle cx="10" cy="10" r="8.3" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".8"/><text x="10" y="13.6" text-anchor="middle" font-size="10" font-weight="800" fill="#4A525B" font-family="sans-serif">뉴</text></g></svg></span><span>뉴베리 대상(금) · 아너(은)</span></div></section>
         <section class="tu-card"><div class="tu-art"><svg width="230" height="180" viewBox="0 0 230 180"><rect x="25" y="20" width="180" height="120" rx="14" fill="#FBF9F4"/><g fill="#2F7A45"><circle cx="50" cy="45" r="9"/><circle cx="75" cy="45" r="9"/><circle cx="100" cy="45" r="9"/><circle cx="125" cy="45" r="9"/><circle cx="150" cy="45" r="9"/><circle cx="175" cy="45" r="9" fill="#C89B3C"/><circle cx="50" cy="72" r="9"/><circle cx="75" cy="72" r="9"/><circle cx="100" cy="72" r="9" fill="#E3DED2"/><circle cx="125" cy="72" r="9" fill="#E3DED2"/><circle cx="150" cy="72" r="9" fill="#E3DED2"/><circle cx="175" cy="72" r="9" fill="#E3DED2"/></g><g fill="#E3DED2"><circle cx="50" cy="99" r="9"/><circle cx="75" cy="99" r="9"/><circle cx="100" cy="99" r="9"/><circle cx="125" cy="99" r="9"/><circle cx="150" cy="99" r="9"/><circle cx="175" cy="99" r="9"/></g><text x="115" y="128" text-anchor="middle" font-size="11" fill="#7C7F8A">8 / 50</text><text x="190" y="165" font-size="30">🎓</text><text x="20" y="168" font-size="24">🎁</text></svg></div><h3>한 권 다 읽으면<br>스탬프 하나!</h3><p>한글책·영어책 스탬프판이 따로 있어요. <b>50개</b>를 모으면 졸업장이 나오고, 약속한 선물도 적어 둘 수 있어요.</p><p>읽은 쪽수만큼 <b>독서 포인트</b>도 쌓여요.</p></section>
-        <section class="tu-card"><div class="tu-art"><svg width="230" height="180" viewBox="0 0 230 180"><rect x="15" y="20" width="110" height="110" rx="12" fill="#FBF9F4"/><g fill="#DDE5D3"><rect x="25" y="45" width="16" height="16" rx="4"/><rect x="45" y="45" width="16" height="16" rx="4" fill="#2F7A45"/><rect x="65" y="45" width="16" height="16" rx="4"/><rect x="85" y="45" width="16" height="16" rx="4" fill="#E8834E"/><rect x="25" y="65" width="16" height="16" rx="4" fill="#378ADD"/><rect x="45" y="65" width="16" height="16" rx="4"/><rect x="65" y="65" width="16" height="16" rx="4" fill="#2F7A45"/><rect x="85" y="65" width="16" height="16" rx="4"/><rect x="25" y="85" width="16" height="16" rx="4"/><rect x="45" y="85" width="16" height="16" rx="4" fill="#E8834E"/><rect x="65" y="85" width="16" height="16" rx="4"/></g><text x="70" y="36" text-anchor="middle" font-size="10" fill="#55595F">11월</text><rect x="135" y="40" width="85" height="110" rx="12" fill="#FBF9F4"/><rect x="145" y="52" width="65" height="38" rx="6" fill="#B9CFE6"/><rect x="145" y="98" width="55" height="5" rx="2" fill="#1F2420"/><rect x="145" y="110" width="65" height="4" rx="2" fill="#C8C3B8"/><rect x="145" y="120" width="45" height="4" rx="2" fill="#C8C3B8"/><text x="152" y="142" font-size="10" fill="#7C7F8A">💬 3</text></svg></div><h3>포트폴리오 · 블로그</h3><p><b>포트폴리오</b>: 피아노, 수학, 흘려듣기처럼 매일 한 일을 달력에 쌓아요. 메모와 사진도 남겨요.</p><p><b>블로그</b>: 읽은 책 이야기를 사진과 함께 쓰고, 다른 엄마들과 댓글을 나눠요.</p></section>
+        <section class="tu-card"><div class="tu-art"><svg width="230" height="180" viewBox="0 0 230 180"><rect x="15" y="20" width="110" height="110" rx="12" fill="#FBF9F4"/><g fill="#DDE5D3"><rect x="25" y="45" width="16" height="16" rx="4"/><rect x="45" y="45" width="16" height="16" rx="4" fill="#2F7A45"/><rect x="65" y="45" width="16" height="16" rx="4"/><rect x="85" y="45" width="16" height="16" rx="4" fill="#E8834E"/><rect x="25" y="65" width="16" height="16" rx="4" fill="#378ADD"/><rect x="45" y="65" width="16" height="16" rx="4"/><rect x="65" y="65" width="16" height="16" rx="4" fill="#2F7A45"/><rect x="85" y="65" width="16" height="16" rx="4"/><rect x="25" y="85" width="16" height="16" rx="4"/><rect x="45" y="85" width="16" height="16" rx="4" fill="#E8834E"/><rect x="65" y="85" width="16" height="16" rx="4"/></g><text x="70" y="36" text-anchor="middle" font-size="10" fill="#55595F">11월</text><rect x="135" y="40" width="85" height="110" rx="12" fill="#FBF9F4"/><rect x="145" y="52" width="65" height="38" rx="6" fill="#B9CFE6"/><rect x="145" y="98" width="55" height="5" rx="2" fill="#1F2420"/><rect x="145" y="110" width="65" height="4" rx="2" fill="#C8C3B8"/><rect x="145" y="120" width="45" height="4" rx="2" fill="#C8C3B8"/><text x="152" y="142" font-size="10" fill="#7C7F8A">💬 3</text></svg></div><h3>포트폴리오 · 블로그</h3><p><b>포트폴리오</b>: 피아노, 수학, 영어영상처럼 매일 한 일을 달력에 쌓아요. 메모와 사진도 남겨요.</p><p><b>블로그</b>: 읽은 책 이야기를 사진과 함께 쓰고, 다른 엄마들과 댓글을 나눠요.</p></section>
         <section class="tu-card"><div class="tu-art"><svg width="230" height="180" viewBox="0 0 230 180"><rect x="10" y="8" width="102" height="50" rx="12" fill="#FBF9F4" stroke="#E3DED2"/><g transform="translate(51 16)"><rect x="0" y="0" width="20" height="16" rx="2" fill="#2F7A45"/><path d="M10 1v14" stroke="#fff" stroke-width="1.5"/><path d="M3 5h5M3 8h5M12 5h5M12 8h5" stroke="#CFE8D6" stroke-width="1.2"/></g><text x="61" y="50" text-anchor="middle" font-size="10" font-weight="700" fill="#1F2420">교과서 수록도서</text><rect x="118" y="8" width="102" height="50" rx="12" fill="#FBF9F4" stroke="#E3DED2"/><g transform="translate(155 15)"><rect width="27" height="18" rx="4.5" fill="#1F3A6E"/><text x="13.5" y="12.8" text-anchor="middle" font-size="9.5" font-weight="800" fill="#fff" font-family="sans-serif">SNU</text></g><text x="169" y="50" text-anchor="middle" font-size="10" font-weight="700" fill="#1F2420">서울대 추천도서</text><rect x="10" y="66" width="102" height="50" rx="12" fill="#FBF9F4" stroke="#E3DED2"/><g transform="translate(51 76) scale(1.0)"><circle cx="10" cy="10" r="10" fill="#2F3D7A"/><path d="M10 4.3l1.75 3.6 3.95.55-2.87 2.75.7 3.9L10 13.25 6.47 15.1l.7-3.9L4.3 8.45l3.95-.55z" fill="#fff"/></g><text x="61" y="108" text-anchor="middle" font-size="10" font-weight="700" fill="#1F2420">미국 학교 추천</text><rect x="118" y="66" width="102" height="50" rx="12" fill="#FBF9F4" stroke="#E3DED2"/><g transform="translate(158 74)" fill="none" stroke="#B95A26" stroke-width="1.8" stroke-linejoin="round"><path d="M5 7V1h12v6"/><rect x="1" y="7" width="20" height="9" rx="2"/><path d="M5 13h12v7H5z" fill="#fff"/></g><text x="169" y="108" text-anchor="middle" font-size="10" font-weight="700" fill="#1F2420">연산 학습지 뽑기</text><rect x="40" y="128" width="150" height="44" rx="12" fill="#FBF9F4"/><circle cx="62" cy="150" r="9" fill="#EECB6A"/><circle cx="80" cy="150" r="9" fill="#C9B8E6"/><circle cx="98" cy="150" r="9" fill="#BFD8C2"/><text x="145" y="154" text-anchor="middle" font-size="10" fill="#55595F">친구 책장 구경</text></svg></div><h3>추천도서 · 학습지 · 친구 책장</h3><p>홈의 <b>바나나 도서관</b>을 누르면 <b>교과서 수록도서</b>, <b>서울대 추천도서</b>, <b>미국 학교 추천</b> 목록에서 읽을 책을 골라요. 맨 위 <b>연산 학습지 뽑기</b>는 학년별 문제지를 인쇄하고 QR로 정답 확인!</p><p><b>소식</b> 탭에서는 같은 학년, 같은 책을 읽은 친구 책장을 구경해요.</p></section>
       </div></div>
       <div class="tu-dots" id="tuDots"><i></i><i></i><i></i><i></i><i></i><i></i></div>

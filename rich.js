@@ -29,7 +29,9 @@ export const folioHtml = (f, g = 0, ps = null) => { // ps: 이 상자에 딸린 
     + (f?.z ? `<p class="fo-k">${linkHtml(esc(f.z))}</p>` : "") + foRow(f?.zp, ps) + `</section>`;
 };
 export const bookCardHtml = (b, i, tag = "button") => `<${tag}${tag === "button" ? ' type="button"' : ""} class="bk-card" data-bk="${i}">${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy">` : `<span class="noimg"></span>`}<span><b>${esc(b.title)}</b>${b.by || b.pub ? `<small>${esc([b.by, b.pub].filter(Boolean).join(" · "))}</small>` : ""}</span></${tag}>`;
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const jOff = (s) => (s.includes("[") ? s.replace(/\[\s*J[KD]?\s*[\d-]{0,3}\s*\]\s*/gi, "") : s); // v714: 제목에 적힌 [J5] · [JK5] · [JD4] 표시는 보여 줄 때만 뗌 (회원 기록은 그대로)
+const TERM = { "흘려듣기": "영어영상", "집중듣기": "청독" }; // v714: 예전에 붙인 포트폴리오의 칸 이름
+const esc = (s) => { s = jOff(String(s ?? "")); return (Object.hasOwn(TERM, s) ? TERM[s] : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); };
 
 // 글씨 꾸미기(블로그): 고른 글자를 "\uE000 s3c2u \uE001 글자 \uE002" 로 저장. 크기 s1(작게)/s3(크게), 색 c1~c4, 밑줄 u (v340) 만 허용
 const TOK = /\uE000(s[13])?(c[1-4])?(u)?\uE001([^\uE000-\uE002]*)\uE002/g;

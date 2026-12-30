@@ -8,7 +8,7 @@
   --lime-ink: #2C3A00;
   --ko: #E8834E;      /* 한글책 */
   --en: #3E7CB1;      /* 영어책 */
-  --fo: #8E4EC6;      /* 집중듣기 */
+  --fo: #8E4EC6;      /* 청독 */
   --cal: #C9E2F6;     /* 캘린더 기록한 날 */
   --radius: 18px;
   --shadow: 0 6px 22px rgba(20, 22, 40, .10);
@@ -1595,7 +1595,7 @@ i.lk .ico { width: 13px; height: 13px; }
 .ong-acts { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .ong-acts .x { width: 32px; height: 32px; border-radius: 50%; padding: 0; font-size: 14px; }
 .ong-more { width: 100%; border: 0; background: none; color: var(--forest); font: inherit; font-size: 14px; font-weight: 700; padding: 10px; cursor: pointer; }
-/* 흘려듣기: 최근 본 영상 */
+/* 영어영상: 최근 본 영상 */
 .e-rows { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; } /* v673 */
 .e-rows[hidden] { display: none; }
 .e-rows li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: #FBFAF5; }
@@ -5218,7 +5218,7 @@ ul.fo-ls li small { color: var(--muted); margin-left: 6px; }
 /* v610: 옆으로 밀지 않고 한눈에 — 과일은 한 줄에 다섯, 친구들은 다음 줄로 */
 .or-krow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: visible; } .or-kind { width: auto; min-width: 0; } .or-frow { flex-wrap: wrap; overflow: visible; }
 .or-fc small { font-size: 10px; }
-/* v501: 책 표지 위 몇 번 읽었는지 숫자 — 훨씬 작게, 집중듣기(.fo)가 글상자 .fo 여백을 받아 이상하던 것 고침 */
+/* v501: 책 표지 위 몇 번 읽었는지 숫자 — 훨씬 작게, 청독(.fo)가 글상자 .fo 여백을 받아 이상하던 것 고침 */
 .sib-n.fo { margin: 0; padding: 0 4px; border-radius: 999px; }
 .rd-n { min-width: 15px; height: 15px; padding: 0 3.5px; font-size: 9.5px; line-height: 15px; border-width: 1px; left: 4px; bottom: 4px; box-shadow: 0 1px 2px rgba(0, 0, 0, .2); }
 .rd-n.fo { padding: 0 3.5px; }
@@ -5227,7 +5227,7 @@ ul.fo-ls li small { color: var(--muted); margin-left: 6px; }
 .vids-sec { margin-bottom: 14px; }
 .vids-sec .sec-title { margin: 0 0 6px; }
 .vids-sec .vid-row .muted { padding: 14px 6px; font-size: 13px; }
-/* v502: 남의 집 책장 흘려듣기 줄 */
+/* v502: 남의 집 책장 영어영상 줄 */
 .nb-ls .h5-card { margin-top: 4px; }
 
 /* v503: 인기책 순위 더 보기 — 엄마책장처럼 표지 격자 + 표지 위 순위 */
@@ -7050,7 +7050,7 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
   .sh-duo .wl-card .wl-th i:not(.no) { font-size: 6.5px; padding: 2px; }
 }
 .fd-hd .fd-nw { display: inline-flex; align-items: baseline; gap: 9px; } .fd-nw small, .fd-1y { font-size: 13px; color: #5F685F; } .fd-nw .fd-nm { color: var(--ink); }
-/* 흘려듣기도 책과 같은 크기, 같은 줄로 (대장님 12/26: PC에서 펼치면 앞 8편이 겹치던 것) */
+/* 영어영상도 책과 같은 크기, 같은 줄로 (대장님 12/26: PC에서 펼치면 앞 8편이 겹치던 것) */
 .tab[data-tab="shelf"] .sh-duo .ls-row { display: grid; grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 10px 0 0; padding: 0; overflow: visible; }
 .sh-duo .ls-row .h5-cv { aspect-ratio: 3 / 4; }
 @media (min-width: 900px) {
@@ -7084,7 +7084,7 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 /* 남의 집 책장 맨 아래 바나나문집: 단추 하나, 누르면 새 화면 (대장님 12/27) */
 .nb-eg { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin: 18px 0 0; padding: 16px 18px; border: 0; border-radius: 18px; background: var(--card); box-shadow: var(--raise); font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
 .nb-eg b { display: inline; font-size: 16.5px; background: linear-gradient(transparent 62%, #F6DD93 62%); padding: 0 3px; margin-left: -3px; } .nb-eg small { display: block; margin-top: 5px; font-size: 13.5px; color: var(--muted); } .nb-eg i { font-style: normal; font-size: 22px; color: var(--muted); }
-/* 남의 집 흘려듣기도 책과 같은 크기 (대장님 12/27) */
+/* 남의 집 영어영상도 책과 같은 크기 (대장님 12/27) */
 .nb-ls .h5-card { background: none; box-shadow: none; border-radius: 0; padding: 0; overflow: visible; }
 .nb-ls .h5-card .h5-row.vid-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 36px) / 4); gap: 12px; margin: 0; padding: 0 0 8px; scroll-padding: 0; }
 .nb-ls .h5-cv { aspect-ratio: 3 / 4; }
@@ -7096,7 +7096,7 @@ dialog.hc-page { padding: 0; background: #F3EFE6; }
 .lb-sort p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
 .lb-sort button { flex: none; min-height: 40px; border: 1px solid #D9CFBB; background: #fff; border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); cursor: pointer; }
 
-/* 흘려듣기 듣기 단계 이름표 (AR과 같은 모양, 색만 다름) */
+/* 영어영상 듣기 단계 이름표 (AR과 같은 모양, 색만 다름) */
 .fo-lv.vlv { background: #FBE3D2; color: #8A3F12; }
 /* v664: 도서관 「학습서」 탭 (관리자만) */
 .wb-kinds { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
