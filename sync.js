@@ -433,7 +433,7 @@ export async function boot() {
 
 // ---------- 로그인 · 가입 ----------
 const KO_ERR = [
-  [/database error saving new user|signup_paused|signups? not allowed/i, "지금은 새 회원을 받지 않아요. 전에 이메일로 가입하셨다면 이메일로 로그인해 주세요."], /* v718 */
+  [/database error saving new user|signup_paused|signups? not allowed/i, "아직 가입하지 않은 계정이에요. 승인코드를 넣고 가입하거나, 전에 쓰던 방법으로 로그인해 주세요."], /* v719 */
   [/invalid login credentials/i, "이메일이나 비밀번호가 맞지 않아요."],
   [/email not confirmed/i, "메일함에서 인증 링크를 먼저 눌러 주세요."],
   [/already registered|already been registered/i, "이미 가입된 이메일이에요. 로그인해 주세요."],
@@ -489,10 +489,27 @@ export async function setEmailLogin(email, password) {
 // v718: 새 회원을 받는 중인지 (서버가 정해요) · 카카오에서 돌아온 주소의 오류 글
 export const joinOpen = () => withTimeout(rpc("join_open"), 6000).then((v) => v !== false);
 export const joinRefused = () => /database error saving new user|signup_paused|signups? not allowed/i.test(URL_ERR);
+// v719: 승인코드 — 맞으면 이 기기에 열쇠를 두고, 가입할 때(이메일) 또는 돌아온 뒤(카카오) 그 열쇠로 확인해요
+const JKEY = "kbc:joinKey";
+export async function joinCheck(code) {
+  const k = [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  const r = await withTimeout(rpc("join_code_check", { p_code: code, p_key: k }), 10000);
+  if (r === "ok") ls.setItem(JKEY, k);
+  return r;
+}
+/* 들어와도 되는 계정이면 true. 서버가 답을 못 하면 그냥 지나가요 (서버가 쓰기를 따로 막아요) */
+export async function joinPassed() {
+  try {
+    if (!(await withTimeout(rpc("join_waiting"), 8000))) { ls.removeItem(JKEY); return true; }
+    const k = ls.getItem(JKEY); if (!k) return false;
+    const ok = (await withTimeout(rpc("join_claim", { p_key: k }), 8000)) === true; if (ok) ls.removeItem(JKEY); return ok;
+  } catch { return true; }
+}
+export const joinCodes = () => rpc("join_code_list").then((d) => d || []), joinMake = (memo) => rpc("join_code_make", { p_memo: memo }), joinCancel = (code) => rpc("join_code_cancel", { p_code: code }), adminIdle = () => rpc("admin_idle").then((d) => d || []);
 // 가입: 인증 메일이 가면 true
 export async function signUp(email, password) {
   const c = await client();
-  const { data, error } = await c.auth.signUp({ email, password, options: { emailRedirectTo: location.origin } });
+  const { data, error } = await c.auth.signUp({ email, password, options: { emailRedirectTo: location.origin, ...(ls.getItem(JKEY) ? { data: { join_key: ls.getItem(JKEY) } } : {}) } });
   if (error) throw error;
   if (data.user && data.user.identities?.length === 0) throw new Error("already registered");
   if (data.session) { user = data.user; ls.setItem(EMAIL, user.email || ""); await withTimeout(reconcile(), 15000).catch(() => {}); return false; }

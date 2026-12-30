@@ -10077,9 +10077,36 @@ $("beFolio").addEventListener("click", async (e) => {
 const welcome = $("welcome");
 const hideWelcome = () => { if (welcome.classList.contains("out")) return; welcome.classList.add("out"); setTimeout(() => (welcome.hidden = true), 400); };
 let auMode = "login";
-/* v718: 새 회원 받기를 멈췄으면 「회원가입」 대신 안내를 보여요 */
-let joinOk = null, joinAsk = null;
-const paintJoin = () => { const l = auMode === "login"; if (l) $("auMode").hidden = joinOk !== true; const no = l && joinOk === false; $("auClosed").hidden = !no; if (no) { $("auSns").querySelector(".kakao").lastChild.textContent = " 카카오로 로그인"; if (sync.joinRefused()) $("auClosed").innerHTML = "지금은 새 회원을 받지 않아요.<br />이메일로 가입하셨다면 아래에서 로그인해 주세요."; } };
+/* v719: 가입은 승인코드를 받은 분만. joinOk = 누구나 가입, joinPass = 코드를 확인함, joinHold = 로그인은 했지만 코드를 아직 확인하지 못함 */
+let joinOk = null, joinAsk = null, joinPass = false, joinHold = false;
+const kkoText = (t) => { $("auSns").querySelector(".kakao").lastChild.textContent = ` ${t}`; };
+function paintJoin() {
+  const l = auMode === "login", no = joinOk === false;
+  if (l) $("auMode").hidden = joinOk !== true;
+  $("joinBox").hidden = !(no && l) && !joinHold; $("joinYes").hidden = !(no && joinPass && auMode === "signup");
+  $("auSns").querySelector(".sns-tip").hidden = no && auMode === "signup";
+  kkoText(!no ? "카카오로 시작하기" : l ? "카카오로 로그인" : "카카오로 가입하기");
+}
+const JC_ERR = { no: "맞는 코드가 아니에요. 다시 확인해 주세요.", used: "이미 쓴 코드예요. 새 코드를 받아 주세요.", old: "기간이 지난 코드예요. 새 코드를 받아 주세요.", wait: "여러 번 틀려서 잠깐 막혔어요. 15분 뒤에 다시 해 주세요." };
+async function joinGo() {
+  const v = $("joinIn").value.trim(), m = $("joinMsg"); if (!v) { m.textContent = "승인코드를 적어 주세요."; $("joinIn").focus(); return; }
+  $("joinBtn").disabled = true; m.textContent = "잠시만요…";
+  try {
+    const r = await sync.joinCheck(v);
+    if (r !== "ok") m.textContent = JC_ERR[r] || JC_ERR.no;
+    else if (joinHold) { if (await sync.joinPassed()) { location.replace(location.pathname); return; } m.textContent = JC_ERR.no; }
+    else { m.textContent = ""; joinPass = true; showAuth("signup"); }
+  } catch { m.textContent = "확인하지 못했어요. 인터넷 연결을 보고 다시 해 주세요."; }
+  $("joinBtn").disabled = false;
+}
+$("joinBtn").addEventListener("click", joinGo);
+$("joinIn").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); joinGo(); } });
+/* 카카오로 처음 들어온 계정: 코드가 확인될 때까지 첫 화면에 코드 칸만 */
+function joinStop() {
+  joinHold = true; $("authForm").hidden = false; for (const x of $("authForm").children) x.hidden = x.id !== "joinBox" && x.id !== "joinOut";
+  $("joinT").textContent = "승인코드를 넣으면 시작할 수 있어요."; paintJoin(); $("joinBox").hidden = $("joinOut").hidden = false;
+}
+$("joinOut").addEventListener("click", async () => { try { await sync.signOut(); } catch { /* 그래도 처음 화면으로 */ } location.replace(location.pathname); });
 function showAuth(mode, msg = "") {
   auMode = mode;
   $("authForm").hidden = false;
@@ -10096,7 +10123,7 @@ function showAuth(mode, msg = "") {
   $("auPass").autocomplete = mode === "login" ? "current-password" : "new-password";
   $("auHelp").textContent = { signup: "가입하면 기록이 계정에 저장돼서 다른 휴대폰에서도 볼 수 있어요.", reset: "가입한 이메일로 비밀번호를 다시 만드는 링크를 보내요.", newpw: "새로 쓸 비밀번호를 적어 주세요." }[mode] || "";
   $("auMsg").textContent = msg;
-  joinAsk ||= sync.joinOpen().then((v) => { joinOk = v; }).catch(() => { joinOk = true; }).then(() => { if (!joinOk && auMode === "signup") showAuth("login"); else paintJoin(); });
+  joinAsk ||= sync.joinOpen().then((v) => { joinOk = v; }).catch(() => { joinOk = true; }).then(() => { if (!joinOk && !joinPass && auMode === "signup") showAuth("login"); else paintJoin(); });
   paintJoin();
 }
 $("authForm").addEventListener("submit", async (e) => {
@@ -10283,13 +10310,13 @@ if (PEEK) {
   if (AUTH.kidOut) { showAuth("login"); kfOpen("연결이 끝났어요. 엄마에게 새 번호를 받아 주세요."); }
   else if (KID) { welcome.addEventListener("click", hideWelcome); setTimeout(hideWelcome, 900); }
   else if (WIN) winOpenTarget();
-  else if (!AUTH.user) showAuth("login", AUTH.error ? "인터넷에 연결한 뒤 다시 열어 주세요." : merging ? "예전에 가입한 이메일과 비밀번호로 로그인해 주세요. 로그인하면 카카오를 연결해 드려요." : "");
+  else if (!AUTH.user) showAuth("login", AUTH.error ? "인터넷에 연결한 뒤 다시 열어 주세요." : merging ? "예전에 가입한 이메일과 비밀번호로 로그인해 주세요. 로그인하면 카카오를 연결해 드려요." : sync.joinRefused() ? sync.koError({ message: "signup_paused" }) : "");
   else if (merging && !sync.myProviders().includes("kakao")) {
     try { localStorage.removeItem(MERGE_KEY); } catch {}
     setTimeout(async () => { hideWelcome(); if (confirm("예전 계정으로 들어왔어요 🙂\n이제 카카오를 이 계정에 연결할까요?\n(카카오로 잠깐 갔다가 돌아와요)")) { try { await sync.linkWith("kakao"); } catch { toast("연결하지 못했어요. 설정 → 카카오 계정 연결에서 다시 해 주세요", 4000); } } }, 900);
   }
   else if (sync.RECOVERY) showAuth("newpw");
-  else if (PROFILE === null) setTimeout(async () => { hideWelcome(); await askGuard(true); openTutorial(() => openNick(true)); }, 900); // 처음 가입: 사용법 → 엄마 별명 → 아이 등록
+  else if (PROFILE === null) setTimeout(async () => { if (!(await sync.joinPassed())) { joinStop(); return; } hideWelcome(); await askGuard(true); openTutorial(() => openNick(true)); }, 900); // 처음 가입: 사용법 → 엄마 별명 → 아이 등록
   else if (!kids.length) setTimeout(async () => { hideWelcome(); await askGuard(true); openKids(true); }, 900);
   else if (PROFILE && PROFILE.tu_seen === false) setTimeout(async () => { hideWelcome(); await askGuard(false); openTutorial(); }, 900); // 이미 가입한 회원: 사용법 한 번
   else { welcome.addEventListener("click", hideWelcome); setTimeout(hideWelcome, 1300); setTimeout(() => maybeNews().finally(() => askGuard(false).finally(() => setTimeout(() => maybeA2(), 400))), 1500); }
@@ -11844,6 +11871,22 @@ const subCtx = () => ({ sync, esc, ago, toast, plainText, localDay, usePct, tmHo
   view: (k, ref) => { if (k === "guest") loadBlog(ref).then((st) => openGuest(st)).catch(() => toast("불러오지 못했어요")); else if (k.startsWith("blog")) openBlogPost(ref); else openPost(ref); },
   changed: (a) => { if (a === "ar" || a === "undo") arMetaCache.clear(); if (a === "vd" || a === "undo") vd.rows = null; if (a === "rep" || a === "undo") boardLoaded = ""; if (a === "app") sync.loadCorners().then(() => paintSarRows()).catch(() => {}); } });
 $("setSub").addEventListener("click", async () => { $("settingsDialog").close("away"); try { (await import("./sub.js?v705")).openSub(subCtx()); } catch { toast("열지 못했어요. 인터넷 연결을 확인해 주세요"); } });
+/* v719: 승인코드 */
+async function paintJoinCodes() {
+  try {
+    const L = await sync.joinCodes(), on = L.filter((x) => x.state === "on").length;
+    $("admJcSum").textContent = on ? `${on}개 기다리는 중` : "받은 분만 가입해요";
+    $("admJcList").innerHTML = L.map((x) => `<li><span><b>${esc(x.code)}</b><small>${x.memo ? `${esc(x.memo)} · ` : ""}${x.state === "done" ? `${admDay(x.done_at)} 가입했어요${x.nick ? ` (${esc(x.nick)})` : ""}` : x.state === "old" ? "기간이 지났어요" : `${admDay(x.exp_at)}까지`}</small></span>${x.state === "on" ? `<button type="button" data-jc="${esc(x.code)}">복사</button><button type="button" class="x" data-jx="${esc(x.code)}">취소</button>` : ""}</li>`).join("") || `<li class="muted">아직 만든 코드가 없어요</li>`;
+  } catch { $("admJcList").innerHTML = `<li class="muted">불러오지 못했어요</li>`; }
+}
+const jcCopy = async (c) => { const t = `바나나북코드 승인코드: ${c}\nhttps://www.bananabookcode.com 첫 화면에 넣고 가입해 주세요. 한 번만 쓸 수 있고, 7일 뒤에는 못 써요.`; try { await navigator.clipboard.writeText(t); toast("코드와 주소를 복사했어요. 카톡에 붙여 넣어 보내 주세요", 3500); } catch { toast(c, 6000); } };
+$("admJcFold").addEventListener("toggle", () => { if ($("admJcFold").open) paintJoinCodes(); });
+$("admJcMake").addEventListener("click", async () => { const b = $("admJcMake"); b.disabled = true; try { const c = await sync.joinMake($("admJcMemo").value); $("admJcMemo").value = ""; await paintJoinCodes(); toast(`승인코드 ${c}를 만들었어요`, 3000); } catch { toast("만들지 못했어요. 다시 눌러 주세요"); } b.disabled = false; });
+$("admJcList").addEventListener("click", async (e) => {
+  const c = e.target.closest("[data-jc]"); if (c) { jcCopy(c.dataset.jc); return; }
+  const x = e.target.closest("[data-jx]"); if (!x || !confirm(`승인코드 ${x.dataset.jx}를 취소할까요?\n이 코드로는 가입할 수 없게 돼요.`)) return;
+  try { await sync.joinCancel(x.dataset.jx); await paintJoinCodes(); } catch { toast("취소하지 못했어요"); }
+});
 $("admSubFold").addEventListener("toggle", async () => { if (!$("admSubFold").open) return; try { (await import("./sub.js?v705")).paintSubAdmin(subCtx(), $("admSub")); } catch { $("admSub").innerHTML = `<p class="muted">불러오지 못했어요</p>`; } });
 $("setAdmin").addEventListener("click", () => { $("settingsDialog").close(); openAdmin(); });
 async function openAdmin() {
@@ -11851,8 +11894,9 @@ async function openAdmin() {
   if (!$("adminPage").open) $("adminPage").showModal();
   try {
     const [ms, reps, acts, kg] = await Promise.all([sync.adminMembers(), sync.adminReports(), sync.adminActivity(7).catch(() => []), sync.adminKidGrades().catch(() => [])]);
+    const idl = new Map((await sync.adminIdle().catch(() => [])).map((x) => [x.user_id, x]));
     const am = new Map(acts.map((a) => [a.user_id, a])), gm = new Map(kg.map((g) => [g.user_id, g.grades || []]));
-    admMembers = ms.map((m) => ({ ...m, act: am.get(m.user_id) || null, grades: gm.get(m.user_id) || [] }));
+    admMembers = ms.map((m) => ({ ...m, act: am.get(m.user_id) || null, grades: gm.get(m.user_id) || [], idle: idl.get(m.user_id) || null }));
     paintAdmKids();
     paintAdmAct();
     const now = Date.now();
@@ -13469,7 +13513,7 @@ $("admVdReq").addEventListener("click", async (e) => {
 });
 // 최근 7일 활용도 · 골라 보기 칩
 const ACT_K = [["books", "📖", "책"], ["pf_days", "📅", "포트폴리오", "일"], ["blogs", "✍️", "블로그"], ["posts", "📝", "게시판"], ["cmts", "💬", "댓글"], ["guest", "📒", "방명록"], ["likes", "❤️", "하트"], ["ar", "🔎", "AR"]];
-const ACT_F = [["", "전체"], ["books", "책 기록"], ["pf_days", "포트폴리오"], ["write", "블로그·게시판"], ["ar", "AR 적어 준 회원"], ["none", "활동 없음"]];
+const ACT_F = [["", "전체"], ["books", "책 기록"], ["pf_days", "포트폴리오"], ["write", "블로그·게시판"], ["ar", "AR 적어 준 회원"], ["none", "이번 주 활동 없음"], ["idle", "활동한 적 없음"]];
 const actSum = (a) => (a ? ACT_K.reduce((n, [k]) => n + (a[k] || 0), 0) : 0);
 function paintAdmAct() {
   const ms = admMembers, n = (f) => ms.filter(f).length, wk = Date.now() - 7 * DAY;
@@ -13495,7 +13539,7 @@ function paintAdmList() {
   let list = admMembers.filter((m) => !q || (m.nick || "").toLowerCase().includes(q) || (m.email || "").toLowerCase().includes(q));
   const a = (m) => m.act || {};
   if (admGr) list = list.filter((m) => m.grades?.includes(admGr));
-  if (admFilt) list = list.filter((m) => admFilt === "none" ? !actSum(m.act) : admFilt === "write" ? a(m).blogs || a(m).posts : a(m)[admFilt]);
+  if (admFilt) list = list.filter((m) => admFilt === "idle" ? !!m.idle : admFilt === "none" ? !actSum(m.act) : admFilt === "write" ? a(m).blogs || a(m).posts : a(m)[admFilt]);
   const tm = (t) => (t ? Date.parse(t) : 0);
   list = [...list].sort(admSort === "joined" ? (a, b) => tm(b.joined) - tm(a.joined) : admSort === "books" ? (a, b) => b.books - a.books
     : admSort === "busy" ? (x, y) => actSum(y.act) - actSum(x.act) || tm(y.act?.last_at) - tm(x.act?.last_at) // v410: 7일 동안 한 일(책·포트폴리오·글·댓글·AR)이 많은 순
@@ -13503,11 +13547,12 @@ function paintAdmList() {
   // v410: 한 번에 20명씩 페이지로
   const pages = Math.max(1, Math.ceil(list.length / ADM_PG)); if (admPage >= pages) admPage = pages - 1;
   const all = list.length; list = list.slice(admPage * ADM_PG, admPage * ADM_PG + ADM_PG);
+  $("admCnt").hidden = admFilt !== "idle"; if (admFilt === "idle") $("admCnt").textContent = `${all}명 · 가입한 뒤 기록도 글도 없는 회원이에요`;
   $("admPager").innerHTML = pages > 1 ? `<button type="button" data-pg="${admPage - 1}"${admPage ? "" : " disabled"} aria-label="앞 페이지">‹</button>${Array.from({ length: pages }, (_, i) => `<button type="button" data-pg="${i}" class="${i === admPage ? "on" : ""}">${i + 1}</button>`).join("")}<button type="button" data-pg="${admPage + 1}"${admPage < pages - 1 ? "" : " disabled"} aria-label="뒤 페이지">›</button><small>${all}명</small>` : "";
   $("admList").innerHTML = list.map((m) => {
     const tags = [m.user_id === sync.myId() ? `<i class="tag adm">관리자</i>` : "", now - Date.parse(m.joined) < 7 * DAY ? `<i class="tag new">새 회원</i>` : "",
       now - (tm(m.last_record) || tm(m.joined)) > 14 * DAY ? `<i class="tag idle">2주 넘게 쉼</i>` : "", m.banned ? `<i class="tag ban">글쓰기 막힘</i>` : ""].join("");
-    return `<li><button type="button" class="m-row lg" data-u="${esc(m.user_id)}">${avatar(m.nick || "?", null, "av")}<span class="m-a"><span class="m-n"><b>${esc(m.nick || "(별명 없음)")}</b>${grChips(m)}${tags}</span><small>${actLine(m.act)}</small></span><span class="m-r"><b>${m.books.toLocaleString()}권</b><small>${agoText(m.act?.last_at || m.last_record)}</small></span></button></li>`;
+    return `<li><button type="button" class="m-row lg" data-u="${esc(m.user_id)}">${avatar(m.nick || "?", null, "av")}<span class="m-a"><span class="m-n"><b>${esc(m.nick || "(별명 없음)")}</b>${grChips(m)}${tags}</span><small>${admFilt === "idle" ? `가입 ${admDay(m.joined)}` : actLine(m.act)}</small></span><span class="m-r">${admFilt === "idle" ? `<small>마지막 접속</small><b>${admDay(m.idle?.seen)}</b>` : `<b>${m.books.toLocaleString()}권</b><small>${agoText(m.act?.last_at || m.last_record)}</small>`}</span></button></li>`;
   }).join("") || `<li class="muted">찾는 회원이 없어요</li>`;
 }
 const ADM_PG = 20; let admPage = 0;

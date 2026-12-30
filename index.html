@@ -1953,7 +1953,13 @@
       <h2>바나나북코드</h2>
       <p>오늘 읽은 책, 콕 찍어 기록해요</p>
       <form class="auth" id="authForm" novalidate hidden>
-        <p class="au-closed" id="auClosed" hidden>지금은 새 회원을 받지 않아요.<br />다시 열면 여기에 적어 둘게요.</p>
+        <div class="au-closed" id="joinBox" hidden>
+          <p id="joinT">승인코드를 받은 분만 가입할 수 있어요.</p>
+          <div class="jc-row"><input class="sub-input" id="joinIn" maxlength="12" placeholder="승인코드" aria-label="승인코드" autocomplete="off" autocapitalize="characters" spellcheck="false" /><button type="button" id="joinBtn">확인</button></div>
+          <p class="jc-msg" id="joinMsg" role="status"></p>
+        </div>
+        <div class="au-closed" id="joinYes" hidden><p><b>승인코드를 확인했어요.</b><br />카카오나 이메일로 가입해 주세요.</p></div>
+        <button type="button" class="au-kid" id="joinOut" hidden>로그아웃</button>
         <div class="sns" id="auSns">
           <button type="button" class="sns-btn kakao" data-p="kakao"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5C6.8 3.5 2.6 6.8 2.6 10.9c0 2.6 1.7 4.9 4.3 6.2l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.4 0 .9.1 1.3.1 5.2 0 9.4-3.3 9.4-7.4S17.2 3.5 12 3.5z" fill="#191600"/></svg>카카오로 시작하기</button>
           <button type="button" class="sns-btn google" data-p="google" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z" fill="#4285F4"/><path d="M12 22c2.7 0 5-.9 6.6-2.5l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z" fill="#34A853"/><path d="M6.4 13.9a6 6 0 0 1 0-3.8V7.5H3.1a10 10 0 0 0 0 9z" fill="#FBBC05"/><path d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.5l3.3 2.6C7.2 7.8 9.4 6 12 6z" fill="#EA4335"/></svg>구글로 시작하기</button>
@@ -2005,9 +2011,14 @@
       <div id="admToday"><p class="muted">불러오는 중…</p></div>
       <details class="adm-fold adm-c" id="admEsFold"><summary class="adm-h">바나나문집 본 사람 <small id="admEsSum">최근 7일</small><span class="af-go">펼치기 ›</span></summary><div class="adm-ws adm-es" id="admEs"><p class="muted">불러오는 중…</p></div></details><!-- v675 -->
       <div class="adm-arq adm-ws adm-flow adm-c" id="admFlow" hidden></div>
+      <details class="adm-fold adm-c" id="admJcFold"><summary class="adm-h">승인코드 <small id="admJcSum">받은 분만 가입해요</small><span class="af-go">펼치기 ›</span></summary>
+        <div class="jc-row jc-new"><input class="sub-input" id="admJcMemo" maxlength="30" placeholder="누구에게 줄까요 (메모)" aria-label="메모" autocomplete="off" /><button type="button" id="admJcMake">코드 만들기</button></div>
+        <ul class="jc-l" id="admJcList"></ul>
+      </details>
       <details class="adm-fold adm-c" id="admMemFold"><summary class="adm-h">회원 <small id="admMemSum">찾기 · 골라 보기</small><span class="af-go">펼치기 ›</span></summary>
       <input id="admQ" class="sub-input" type="search" placeholder="별명이나 이메일로 찾기" autocomplete="off" />
       <div class="adm-sel"><select id="admGr" aria-label="학년"><option value="">학년 전체</option></select><select id="admFilt" aria-label="활동"></select><select id="admSort" aria-label="줄 세우기"><option value="act">최근 활동순</option><option value="busy">이번 주 활발한 순</option><option value="joined">가입순</option><option value="books">책 많은 순</option></select></div>
+      <p class="muted jc-cnt" id="admCnt" hidden></p>
       <ul class="adm-list" id="admList"></ul>
       <div class="adm-pager" id="admPager"></div>
       </details>

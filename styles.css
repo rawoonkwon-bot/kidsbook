@@ -7343,6 +7343,20 @@ body.winm > :is(header, main, .tabbar, .fab) { visibility: hidden; } body.winm :
 #yearTable, #yyBox, .pf-folds [data-fold="yearTable"] { display: none !important; } .pf-folds:has([data-fold="yearTable"]) { grid-template-columns: 1fr; } /* v712: 잠근 통계 */
 .bi-ey { font-size: 13px; padding: 1px 10px; } /* v717 */
 .bi-pl { font-weight: 700; } /* v717 */
-/* v718: 새 회원 받기 멈춤 안내 */
-.welcome p.au-closed { word-break: keep-all; margin: 0; padding: 11px 12px; border-radius: 12px; background: #FBFAF6; color: #4A4D57; font-size: 14px; line-height: 1.55; text-align: center; }
+/* v719: 승인코드 */
+.au-closed { padding: 12px; border-radius: 12px; background: #FBFAF6; text-align: center; word-break: keep-all; }
+.welcome .au-closed p { margin: 0; color: #4A4D57; font-size: 14px; line-height: 1.55; }
+.jc-row { display: flex; gap: 8px; margin-top: 10px; }
+.jc-row input { flex: 1; min-width: 0; margin: 0; }
+.jc-row button { flex: none; border: 0; border-radius: 12px; padding: 0 16px; background: var(--forest); color: #F3EFE6; font: inherit; font-size: 14.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.jc-row button:disabled { opacity: .5; }
+.au-closed .jc-row input { text-align: center; letter-spacing: .1em; text-transform: uppercase; }
+.welcome .au-closed .jc-msg { color: #8A3B2E; font-size: 13.5px; } .jc-msg:not(:empty) { padding-top: 8px; }
 .auth-links:has(#auMode[hidden]) { justify-content: center; }
+.jc-new { margin: 2px 0 6px; }
+.jc-l { list-style: none; margin: 0; padding: 0; }
+.jc-l li { display: flex; align-items: center; gap: 6px; padding: 11px 2px; border-top: 1px solid var(--line); font-size: 14.5px; }
+.jc-l li:first-child { border-top: 0; }
+.jc-l li > span { flex: 1; min-width: 0; } .jc-l b { letter-spacing: .08em; } .jc-l small { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+.jc-l button { border: 0; background: none; padding: 8px; color: var(--forest); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; } .jc-l button.x { color: var(--muted); font-weight: 500; }
+.jc-cnt { margin: 2px 2px 8px; font-size: 13px; }
