@@ -7333,7 +7333,7 @@ function openWrite(p = null) {
   paintWTopic();
   $("peDraft").textContent = "임시저장"; $("peDraft").hidden = !!p; // v370: 새 글만
   { // v423: 팀방 대문글·진행글 — 게시판·코너 고르기·예약은 숨기고 머리말을 저절로
-    wTeam = p?.topic?.team ? { k: p.topic.corner, kind: p.topic.team, day: p.topic.day, pin: p.topic.pin, pinAt: p.topic.pinAt, we: p.topic.we, wn: p.topic.wn } : wTeamPre; wTeamPre = null;
+    wTeam = p?.topic?.team ? { k: p.topic.corner, kind: p.topic.team, day: p.topic.day, pin: p.topic.pin, pinAt: p.topic.pinAt, we: p.topic.we, wn: p.topic.wn, late: p.topic.team === "gate" && tm.k === p.topic.corner && !!tm.board?.head } : wTeamPre; wTeamPre = null;
     $("peBoard").hidden = !!wTeam; $("peTeamFo").hidden = !wTeam || !["prog", "gate"].includes(wTeam.kind); // v452: 대문글에도 포트폴리오
     if (wTeam) {
       $("peCornerRow").hidden = true; $("peDraft").hidden = !!p || !["prog", "gate"].includes(wTeam.kind); // v581: 팀방 글도 임시저장
@@ -7549,7 +7549,7 @@ $("peSave").addEventListener("click", async () => {
     }
     { const win = wTeam && tmWin(wTeam); // v581: 팀방 글이 올라가는 시각 확인
       if (win && (!writing || Date.parse(writing.created_at) > Date.now())) { const at = publish ? new Date(publish) : new Date();
-        if (at < win.from || at > win.to) throw Object.assign(new Error(wTeam.we ? `${wTeam.wn}주 ${wTeam.kind === "gate" ? "대문글" : "출석글"}은 ${tmMd(localDay(win.from))}부터 ${tmMd(wTeam.we)} 밤 12시 사이에 올라가야 해요${at < win.from ? " · 예약 올리기를 켜 주세요" : ""}` : wTeam.kind === "gate" ? `${tmMd(wTeam.day)} 대문글은 전날 오후 4시 ~ 밤 10시 사이에 올라가야 해요${at < win.from ? " · 예약 올리기를 켜 주세요" : ""}` : `${tmMd(wTeam.day)} 출석글은 그날 밤 12시 전까지만 돼요`), { sch: 1 }); } }
+        if (at < win.from || at > win.to) throw Object.assign(new Error(wTeam.we ? `${wTeam.wn}주 ${wTeam.kind === "gate" ? "대문글" : "출석글"}은 ${tmMd(localDay(win.from))}부터 ${tmMd(wTeam.we)} 밤 12시 사이에 올라가야 해요${at < win.from ? " · 예약 올리기를 켜 주세요" : ""}` : wTeam.kind === "gate" ? wTeam.late ? `${tmMd(wTeam.day)} 대문글은 전날 오후 4시 ~ 그날 밤 12시 사이에 올라가야 해요${at < win.from ? " · 예약 올리기를 켜 주세요" : ""}` : `${tmMd(wTeam.day)} 대문글은 전날 오후 4시 ~ 밤 10시 사이에 올라가야 해요${at < win.from ? " · 예약 올리기를 켜 주세요" : ""}` : `${tmMd(wTeam.day)} 출석글은 그날 밤 12시 전까지만 돼요`), { sch: 1 }); } }
     const id = await sync.savePost({ id: writing?.id, board: bd, title, body, photos: paths, topic, publish });
     if (publish) toast(`⏰ ${new Date(publish).getMonth() + 1}/${new Date(publish).getDate()} ${String(new Date(publish).getHours()).padStart(2, "0")}:${String(new Date(publish).getMinutes()).padStart(2, "0")}에 올라가요`, 3500);
     // 관리자: 앱 켤 때 팝업으로 알리기 (체크를 바꿨을 때만)
@@ -12355,6 +12355,7 @@ function tmWin(w) {
   if (!w?.day || !["gate", "prog"].includes(w.kind)) return null;
   const y = +w.day.slice(0, 4), m = +w.day.slice(5, 7) - 1, d = +w.day.slice(8, 10);
   if (w.we) return { from: new Date(y, m, d - 2), to: new Date(w.we + "T23:59:59") }; /* v609: 일주일에 한 번 — 이틀 전부터 그 주 마지막 날 밤 12시 */
+  if (w.late && w.kind === "gate") return { from: new Date(y, m, d - 1, 16), to: new Date(y, m, d, 23, 59, 59) }; // v721: 팀장은 누구 차례든 그날 밤 12시까지
   return w.kind === "gate" ? { from: new Date(y, m, d - 1, 16), to: new Date(y, m, d - 1, 22) } : { from: new Date(y, m, d - 1, 16), to: new Date(y, m, d, 23, 59, 59) };
 }
 const TB_DOW = ["일", "월", "화", "수", "목", "금", "토"];
@@ -12460,15 +12461,18 @@ function tbPaint() {
   const wDays = [tRow && live(t) && !((mineOn(t) || did.has(`${me}|${t}`)) && nxG) /* 오늘 출석글이나 대문글을 이미 쓴 분께는 다음 날 단추만 */ ? t : "", nxG ? nxG.day : ""].filter(Boolean); // 대문글이 올라온 날: 오늘 · 다음 날(미리)
   const hasDraft = (k, day) => { try { return !!localStorage.getItem(PD_KEY({ k: tm.k, kind: k, day })); } catch { return false; } };
   const nRow = days.find((x) => x.day === tom && !gateOf(tom)), nw = nRow && tmWin({ kind: "gate", day: tom }); // v582: 내일 대문글은 오늘 밤 10시까지
-  const why = wkly ? "이번 주 대문글이 올라오면 쓸 수 있어요" : tRow && !live(t) ? "오늘은 대문글이 없어서 출석글을 쓸 수 없어요" : "다음 대문글이 올라오면 쓸 수 있어요";
+  const lateG = !wkly && B.head && nowT ? [tRow, days.find((x) => x.day === tom)].find((x) => x && !gateOf(x.day) && gW(x.day).to.getTime() < nowT) : null; // v721: 밤 10시를 넘긴 대문글은 팀장이 (누구 차례였든)
+  const anyG = B.head ? days.filter((x) => (wkly ? tm.wk.get(x.day).we : x.day) >= tReal && !gateOf(x.day) && x.day !== lateG?.day && !(amIn && x.day === myG?.day)) : []; // v721: 팀장은 아무 날이나 골라서 (그날 차례인 분 이름도 같이)
+  const why = wkly ? "이번 주 대문글이 올라오면 쓸 수 있어요" : tRow && !live(t) ? "오늘 대문글이 올라오면 출석글을 쓸 수 있어요" : "다음 대문글이 올라오면 쓸 수 있어요";
   const strip = wkly ? `<div class="wk-st" style="--n:${days.length}">${days.map((x) => { const w = tm.wk.get(x.day), c = x.day === wNow?.day ? "now" : w.we < tReal ? "old" : ""; return `<button type="button" class="${c}" data-tbday="${x.day}"><span>${w.wn}주</span><b>${tmMd(x.day)}</b><small>${solo ? (c === "now" ? "이번 주" : c ? "끝" : "예정") : esc(x.nick || "?")}</small></button>`; }).join("")}</div>` : "";
-  let L = strip + `<div class="tb-acts">${amIn && myG ? `<button type="button" class="tb-gw${gOpen ? "" : " wait"}" data-tbw="gate" data-d="${myG.day}">${dB(myG.day)} 대문글 ${gOpen ? "쓰기" : "예약"}</button>` : ""}`
+  let L = strip + `<div class="tb-acts">${lateG ? `<button type="button" class="tb-gw" data-tbw="gate" data-late="1" data-d="${lateG.day}">${dB(lateG.day)} 대문글 쓰기</button>` : ""}${amIn && myG ? `<button type="button" class="tb-gw${gOpen ? "" : " wait"}" data-tbw="gate" data-d="${myG.day}">${dB(myG.day)} 대문글 ${gOpen ? "쓰기" : "예약"}</button>` : ""}`
     + (!amIn ? "" : wDays.length ? wDays.map((x) => `<button type="button" class="tb-pw" data-tbw="prog" data-d="${x}">${dB(x)} ${wkly ? "출석글 쓰기" : "글쓰기"}</button>`).join("") : wkly && (myG || tReal > B.end) ? "" : `<button type="button" class="tb-pw off" data-tbwhy="${esc(why)}">${wkly ? "출석글 쓰기" : "글쓰기"}</button>`)
-    + (amIn && myG && hasDraft("gate", myG.day) ? `<button type="button" class="tb-dr" data-tbw="gate" data-d="${myG.day}"><i>!</i> 임시대문글 있음</button>` : "") + `${NW}</div>`
+    + (amIn && myG && hasDraft("gate", myG.day) ? `<button type="button" class="tb-dr" data-tbw="gate" data-d="${myG.day}"><i>!</i> 임시대문글 있음</button>` : "") + (lateG && hasDraft("gate", lateG.day) ? `<button type="button" class="tb-dr" data-tbw="gate" data-late="1" data-d="${lateG.day}"><i>!</i> 임시대문글 있음</button>` : "") + `${NW}</div>`
+    + (anyG.length ? `<div class="tb-abs" style="margin:6px 0 10px"><select id="tbAnyG" aria-label="다른 날 대문글 쓰기"><option value="">팀장 · 다른 날 대문글 쓰기</option>${anyG.map((x) => `<option value="${x.day}">${tmMd(x.day)} (${tbDow(x.day)})${solo || !x.nick ? "" : ` · ${esc(x.nick)}님 차례`}</option>`).join("")}</select></div>` : "")
     + (amIn && wkly ? `<p class="tb-hint">${myG && gOpen ? `${TB_DOW[(B.wday + 5) % 7]}요일부터 미리 쓰거나 예약할 수 있고, 늦게 올려도 돼요` : wDays.length ? (did.has(`${me}|${t}`) ? "이번 주는 출석했어요 ✓" : `${dW(tm.wk.get(wDays[0]).we)} 밤 12시까지 한 번 쓰면 출석이에요`) : ""}</p>` : amIn && myG ? `<p class="tb-hint">대문글은 전날 오후 4시~밤 10시 · 예약도 돼요</p>` : "");
   if (wkly && wNow && !live(t) && !(myG && myG.day === t)) L += `<div class="tb-miss"><p><b>이번 주 대문글이 아직 없어요</b> · ${esc(wNow.nick || "?")}님이 올리면 출석글을 쓸 수 있어요</p></div>`;
-  if (!wkly && tRow && !live(t)) L += `<div class="tb-miss"><p>오늘은 대문글이 올라오지 않아 출석이 없어요 · 모두 결석이에요</p></div>`;
-  if (nRow && nowT >= nw.from) L += `<div class="tb-miss"><p>${nowT > nw.to ? `내일(${dW(tom)})은 대문글이 올라오지 않아 출석이 없어요 · 모두 결석이에요` : `<b>내일(${dW(tom)}) 대문글이 아직 없어요</b> · ${esc(nRow.nick || "?")}님 차례 (오늘 밤 10시까지)`}</p></div>`;
+  if (!wkly && tRow && !live(t)) L += `<div class="tb-miss"><p>${lateG?.day === t ? `<b>오늘 대문글이 아직 없어요</b> · 팀장님은 오늘 밤 12시까지 올릴 수 있어요` : `<b>오늘 대문글이 아직 없어요</b> · 팀장님이 오늘 안에 올리면 출석글을 쓸 수 있어요. 안 올라오면 모두 결석이에요`}</p></div>`;
+  if (nRow && nowT >= nw.from) L += `<div class="tb-miss"><p>${nowT > nw.to ? (lateG?.day === tom ? `<b>내일(${dW(tom)}) 대문글이 아직 없어요</b> · 마감은 지났지만 팀장님은 내일 밤 12시까지 올릴 수 있어요` : `<b>내일(${dW(tom)}) 대문글이 아직 없어요</b> · 팀장님이 내일 안에 올리면 출석글을 쓸 수 있어요. 안 올라오면 모두 결석이에요`) : `<b>내일(${dW(tom)}) 대문글이 아직 없어요</b> · ${esc(nRow.nick || "?")}님 차례 (오늘 밤 10시까지)`}</p></div>`;
   if (restM.has(t)) L += `<div class="tb-rest"><b>오늘은 쉬는 날</b><p>${esc(restM.get(t))}이라 대문글·출석글이 없고 결석으로 세지 않아요</p></div>`;
   tm.open ||= new Set(); const cmV = [];
   const nDid = (day) => new Set(posts.filter((p) => ["prog", "gate"].includes(p.topic.team) && p.topic.day === day && !isFut(p)).map((p) => p.user_id)).size;
@@ -12552,6 +12556,7 @@ function tbPaint() {
   tbCmFill(cmV);
 }
 $("cnTeamBoard").addEventListener("change", async (e) => { // v515: 팀장·관리자 예약결석 날짜 바꾸기
+  if (e.target.id === "tbAnyG") { const x = e.target.value; e.target.value = ""; if (x) { wTeamPre = { k: tm.k, kind: "gate", day: x, late: true, ...(tm.wk?.get(x) || {}) }; openWrite(); } return; } // v721
   const sl = e.target.closest(".tb-absmv"); if (!sl) return; const from = sl.dataset.from, to = sl.value; if (!to || to === from) return;
   if (!confirm(`${tmMd(from)} 예약결석을 ${tmMd(to)}로 옮길까요?`)) { sl.value = from; return; }
   sl.disabled = true;
@@ -12588,7 +12593,7 @@ $("cnTeamBoard").addEventListener("click", async (e) => {
   if (e.target.closest("[data-tbdn]")) { tm.dn = (tm.dn || 3) + 7; tbPaint(); return; }
   if (e.target.closest("[data-tbold]")) { tm.oldN = !tm.oldN; tbPaint(); return; }
   const pid = e.target.closest("[data-pid]"); if (pid) { openPost(pid.dataset.pid); return; }
-  const w = e.target.closest("[data-tbw]"); if (w) { wTeamPre = { k: tm.k, kind: w.dataset.tbw, day: w.dataset.d || localDay(), ...(w.dataset.tbw !== "notice" && tm.wk?.get(w.dataset.d) || {}) }; openWrite(); return; }
+  const w = e.target.closest("[data-tbw]"); if (w) { wTeamPre = { k: tm.k, kind: w.dataset.tbw, day: w.dataset.d || localDay(), ...(w.dataset.late ? { late: true } : {}), ...(w.dataset.tbw !== "notice" && tm.wk?.get(w.dataset.d) || {}) }; openWrite(); return; }
   const pn = e.target.closest("[data-tbpin]"); // v455: 공지 고정 풀기 · 다시 고정 (쓴 사람만)
   if (pn) { const on = pn.dataset.on === "1"; pn.disabled = true;
     try { const p = await sync.getPost(pn.dataset.tbpin); await sync.savePost({ id: p.id, board: p.board, title: p.title, body: p.body, photos: p.photos || [], topic: { ...(p.topic || {}), pin: on, ...(on ? { pinAt: Date.now() } : {}) } }); toast(on ? "공지를 다시 고정했어요" : "공지 고정을 풀었어요"); }
