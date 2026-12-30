@@ -1,7 +1,6 @@
 import { Scanner, warmUpDetector } from "./scanner.js";
 import { lookupBook, lookupQuick } from "./lookup.js";
 import { toIsbn13 } from "./isbn.js";
-import { readSujuNetRows, buildSujuNetRecords } from "./sujunet.js";
 import * as sync from "./sync.js";
 import { jamItem } from "./jam.js"; // v443: 가져온 잠수네 기록 알아보기
 import { ico, toIcon, ICON_EMOJI, PICK } from "./icons.js";
@@ -6695,107 +6694,8 @@ $("bulkDel").addEventListener("click", () => {
   toast(`${n}권의 기록을 지웠어요`, 3000);
 });
 
-// ---------- 잠수네 엑셀 가져오기 ----------
-let sujuPlan = null;
-// v414: 엑셀 줄 수와 가져오는 권수가 다른 까닭을 나눠서 보여 줘요
-function sujuWhy(p) {
-  const n = (w) => p.skipped.filter((x) => x.why === w).length, have = n("이미 있는 기록"), noDay = n("읽은 날짜 없음");
-  const parts = [have && `이미 가져온 기록 ${have.toLocaleString()}줄은 건너뛰어요`, noDay && `읽은 날짜가 없는 ${noDay.toLocaleString()}줄은 빼요`, p.merged && `같은 날 같은 책 ${p.merged.toLocaleString()}줄은 읽은 횟수로 더해요`].filter(Boolean);
-  return parts.length ? `<br><small>${parts.join(" · ")}</small>` : "";
-}
-let sujuKind = ""; // "" = 한글책·영어책, "focus" = 집중듣기
-let sujuSpan = 0; // v443: 0 = 전체, 12 = 최근 1년, 6 = 최근 6개월
-const SUJU_MAX = 20000; // v370: 잠수네 기록 상한 (한 계정 모든 아이 합쳐서), v431: 1만 → 2만
-async function sujuRefresh() {
-  sujuPlan = null; $("sujuSave").disabled = true;
-  const file = $("sujuFile").files[0], kidId = $("sujuKid").value;
-  $("sujuFileName").textContent = file ? file.name : "파일 고르기"; $("sujuFileName").closest(".sj-file")?.classList.toggle("on", !!file);
-  if (!file || !kidId) { $("sujuPreview").textContent = ""; return; }
-  let rows, pdfInfo = null;
-  const isPdf = /\.pdf$/i.test(file.name) || file.type === "application/pdf";
-  if (isPdf) {
-    $("sujuPreview").textContent = "PDF를 읽는 중이에요…";
-    try {
-      const { readSujuNetPdf } = await import("./sujupdf.js");
-      const got = await readSujuNetPdf(new Uint8Array(await file.arrayBuffer()));
-      rows = got.rows; pdfInfo = got.info;
-    } catch (e) {
-      if ($("sujuFile").files[0] !== file) return;
-      const why = String(e?.message || e);
-      $("sujuPreview").textContent = why === "no-text" ? "글자를 읽을 수 없는 PDF예요. 화면을 찍은 사진이 아니라, 잠수네에서 PDF로 저장한 파일을 골라 주세요."
-        : why === "not-bookworm" ? "책벌레 읽은책 목록을 찾지 못했어요. 잠수네 책벌레 화면을 PDF로 저장한 파일인지 확인해 주세요."
-        : "PDF를 읽지 못했어요. 인터넷 연결을 확인하고 다시 골라 주세요.";
-      return;
-    }
-    if ($("sujuFile").files[0] !== file || $("sujuKid").value !== kidId) return;
-  } else {
-    const buf = await file.arrayBuffer(), sig = new Uint8Array(buf.slice(0, 4));
-    const oldXls = sig[0] === 0xD0 && sig[1] === 0xCF && sig[2] === 0x11 && sig[3] === 0xE0; // 아주 옛날 엑셀 형식
-    try { if (oldXls) throw new Error("old-xls"); rows = await readSujuNetRows(buf); if (!rows.length || !("책제목" in rows[0])) throw new Error("not-bookworm"); }
-    catch (e) {
-      $("sujuPreview").textContent = oldXls ? "이 엑셀 파일은 옛날 형식이라 읽지 못해요. 잠수네에서 PDF로 받아서 올려 주세요."
-        : String(e?.message) === "not-bookworm" ? "책벌레 읽은책 목록이 아닌 것 같아요. 잠수네 책벌레에서 내려받은 파일인지 확인해 주세요."
-        : "엑셀 파일을 읽지 못했어요. 잠수네에서 내려받은 엑셀(.xlsx·.xls) 파일이나 PDF 파일인지 확인해 주세요.";
-      return;
-    }
-  }
-  const plan = buildSujuNetRecords(rows, kidId, allRecords.filter((r) => r.kid === kidId), sujuKind === "focus");
-  // v443: 가져올 기간 — 엑셀의 읽은 날짜로 최근 N개월 것만 (잠수네 쪽은 그대로)
-  plan.old = 0;
-  if (sujuSpan) {
-    const n0 = new Date(), cut = localDay(new Date(n0.getFullYear(), n0.getMonth() - sujuSpan, n0.getDate()));
-    const keep = plan.toAdd.filter((r) => (lastDay0(r) || "") >= cut);
-    plan.old = plan.toAdd.length - keep.length; plan.toAdd = keep; plan.cutDay = cut;
-  }
-  // v370: 잠수네 기록은 한 계정에 2만 권까지(v431) — 넘으면 새로 가져올 것 중 아주 옛날 기록부터 빼요 (이미 있는 기록·최근 책은 그대로)
-  const jamHave = allRecords.filter(isImp).length, jamRoom = Math.max(0, SUJU_MAX - jamHave);
-  plan.cut = 0;
-  if (plan.toAdd.length > jamRoom) {
-    plan.cut = plan.toAdd.length - jamRoom;
-    plan.toAdd = sortByLastDay(plan.toAdd).slice(0, jamRoom);
-  }
-  sujuPlan = plan;
-  const kidName = kids.find((k) => k.id === kidId)?.nick || "자녀";
-  const ex = plan.toAdd.slice(0, 3).map((r) => `· ${r.title}`).join("\n");
-  $("sujuPreview").innerHTML = plan.toAdd.length
-    ? `<b>${esc(kidName)}의 ${sujuKind === "focus" ? "집중듣기" : "기록으"}로 ${plan.toAdd.length}권을 가져올까요?</b>` +
-      sujuWhy(plan) +
-      `<br><small>${esc(ex)}${plan.toAdd.length > 3 ? "\n· …" : ""}</small>`.replace(/\n/g, "<br>")
-    : (plan.fills.length ? `<b>새로 가져올 책은 없어요.</b>` : `가져올 새 기록이 없어요.`) + sujuWhy(plan);
-  if (plan.old) $("sujuPreview").innerHTML += `<br><small>${plan.cutDay.replace(/-/g, ".")} 전에 읽은 ${plan.old.toLocaleString()}권은 빼요 (가져올 기간: ${sujuSpan === 12 ? "최근 1년" : `최근 ${sujuSpan}개월`})</small>`;
-  if (plan.fills.length) $("sujuPreview").innerHTML += `<br>이미 있는 책 ${plan.fills.length}권에 잠수네 단계를 채워 넣어요 (나만 보여요)`;
-  if (plan.cut) $("sujuPreview").innerHTML += `<br><small>잠수네 기록은 한 계정에 ${SUJU_MAX.toLocaleString()}권까지라, 가장 옛날 기록 ${plan.cut.toLocaleString()}권은 빼고 가져와요${jamHave ? ` (지금 ${jamHave.toLocaleString()}권 있어요)` : ""}</small>`;
-  if (pdfInfo && plan.toAdd.length) {
-    const st = plan.toAdd.filter((r) => r.score).length, hm = plan.toAdd.filter((r) => r.home).length;
-    $("sujuPreview").innerHTML += `<br><small>별점 ${st}권 · 우리 집 책장 ${hm}권${plan.toAdd.length - st ? ` · 별점 없이 ${plan.toAdd.length - st}권` : ""}</small>`;
-  }
-  $("sujuSave").disabled = !plan.toAdd.length && !plan.fills.length;
-}
-$("setSuju").addEventListener("click", () => {
-  if (!kids.length) { toast("먼저 자녀를 추가해 주세요"); return; }
-  $("settingsDialog").close("away");
-  $("sujuFile").value = "";
-  $("sujuKid").innerHTML = kids.map((k) => `<option value="${k.id}">${esc(k.nick)}</option>`).join("");
-  $("sujuKid").value = activeKid && kids.some((k) => k.id === activeKid) ? activeKid : kids[0].id;
-  sujuKidsPaint(); // v496: 아이를 맨 위에 단추로
-  $("sujuPreview").textContent = ""; $("sujuFileName").textContent = "파일 고르기"; $("sujuFileName").closest(".sj-file")?.classList.remove("on"); $("sujuSave").disabled = true;
-  sujuPlan = null;
-  sujuKind = ""; for (const b of $("sujuKind").querySelectorAll("[data-kind]")) b.setAttribute("aria-pressed", String(!b.dataset.kind));
-  sujuSpan = 0; for (const b of $("sujuSpan").querySelectorAll("[data-span]")) b.setAttribute("aria-pressed", String(b.dataset.span === "0"));
-  $("sujuDialog").showModal();
-});
-$("sujuFile").addEventListener("change", sujuRefresh);
-$("sujuKind").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-kind]"); if (!b) return;
-  sujuKind = b.dataset.kind; for (const x of $("sujuKind").querySelectorAll("[data-kind]")) x.setAttribute("aria-pressed", String(x === b));
-  sujuRefresh();
-});
-$("sujuSpan").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-span]"); if (!b) return;
-  sujuSpan = +b.dataset.span;
-  for (const x of $("sujuSpan").querySelectorAll("[data-span]")) x.setAttribute("aria-pressed", String(x === b));
-  sujuRefresh();
-});
+// v711: 잠수네 기록 · 진행글 가져오기는 뺐어요 (저작권). 이미 가져온 기록 보기와 지우기는 그대로
+const SUJU_MAX = 20000; // 예전 가져오기 상한 (관리자 화면에서 봄)
 // v443: 가져온 잠수네 기록 지우기 — 잠수네 서랍 모양 그대로인 기록(+ 가져온 그대로의 모양)만, 아이마다
 const isJamRec = (r) => isImp(r) && (!!jamItem(r) || (r.done === true && typeof r.doneDay === "string" && r.date === `${r.doneDay}T12:00:00+09:00` && !r.shelf && r.description === ""));
 let jamDelArm = null;
@@ -6829,90 +6729,6 @@ $("jamDelList").addEventListener("click", async (e) => {
   paintJamDel();
   toast(`${name}의 잠수네 기록 ${n.toLocaleString()}권을 지웠어요`, 3500);
 });
-// 잠수네 진행글 PDF → 내 블로그 글 (기기 안에서 처리, 나만 보기로 저장)
-const JIN_MAX = 40, JIN_NEW = "__jin_new";
-let jinItems = [], jinBusy = false;
-const jinHead = (it) => `${it.date ? `원래 쓴 날: ${it.date.join(".")}\n` : ""}원래 제목: ${it.orig}\n\n`;
-const jinDay = (it) => (it.date ? it.date[0] * 10000 + it.date[1] * 100 + it.date[2] : 99999999);
-function jinPaint(msg) {
-  const n = jinItems.filter((x) => !x.dup).length;
-  $("jinList").innerHTML = jinItems.map((it, i) => `<li${it.dup ? ' class="dup"' : ""}><input type="text" data-i="${i}" maxlength="100" value="${esc(it.title)}"${it.dup ? " disabled" : ""} aria-label="제목" /><small>${it.dup ? "이미 올린 글" : `${it.date ? it.date.join(".") : "날짜 없음"}${it.pics.length ? ` · 그림 ${it.pics.length}` : ""}${it.dropped ? ` · 사진 ${it.dropped}장 빠짐` : ""}`}</small></li>`).join("");
-  $("jinStatus").textContent = msg ?? (jinItems.length ? (n ? `${n}편을 올릴 수 있어요. 제목은 여기서 고칠 수 있어요.${jinItems.some((x) => !x.dup && x.dropped) ? ` 그림은 한 글에 ${BLOG_MAX_PHOTOS}장까지라, 넘는 글은 뒤쪽 사진이 빠져요.` : ""}` : "모두 이미 올린 글이에요.") : "");
-  $("jinCatRow").hidden = !n; $("jinPubRow").hidden = !n; $("jinPubNote").hidden = !n || $("jinPub").value !== "1"; $("jinSave").disabled = jinBusy || !n;
-}
-$("setJin").addEventListener("click", () => {
-  if (!AUTH.user || AUTH.offline) { toast("로그인하고 인터넷에 연결돼 있을 때 쓸 수 있어요"); return; }
-  $("settingsDialog").close("away");
-  ensureJinCats().catch(() => {});
-  // 분류는 비워 두고 직접 고르게 (아이가 둘 이상이면 다른 아이 쪽에 잘못 담기 쉬워서)
-  $("jinCat").innerHTML = `<option value="" disabled selected>분류를 골라 주세요</option>` + jinCats().map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("") + `<option value="${NOCAT}">미분류</option>`;
-  $("jinCat").value = "";
-  $("jinFile").value = ""; $("jinPub").value = "0"; jinItems = []; jinPaint();
-  $("jinDialog").showModal();
-});
-$("jinPub").addEventListener("change", () => jinPaint($("jinStatus").textContent));
-$("jinList").addEventListener("input", (e) => { const i = e.target.dataset?.i; if (i != null && jinItems[i]) jinItems[i].title = e.target.value; });
-$("jinFile").addEventListener("change", async () => {
-  const all = [...$("jinFile").files].filter((f) => /\.pdf$/i.test(f.name)); const files = all.slice(0, JIN_MAX);
-  if (all.length > JIN_MAX) toast(`한 번에 ${JIN_MAX}개까지 가져올 수 있어요`);
-  $("jinFile").value = ""; if (!files.length || jinBusy) return;
-  jinBusy = true; jinItems = []; jinPaint("PDF 읽을 준비를 하는 중…");
-  let bad = 0;
-  try {
-    const J = await import("./jinpdf.js"); await J.loadLib();
-    let mine = []; try { mine = await sync.blogList(sync.myId(), true); } catch { /* 겹침 확인만 못 함 */ }
-    const have = new Set(mine.map((b) => String(b.body || "").split("\n\n")[0]));
-    for (let i = 0; i < files.length; i++) {
-      jinPaint(`읽는 중… ${i + 1} / ${files.length}`);
-      try {
-        const p = await J.parsePdf(new Uint8Array(await files[i].arrayBuffer()), { maxPics: BLOG_MAX_PHOTOS });
-        const pics = [];
-        for (const x of p.pics) { let b = null; try { b = x.kind === "col" ? await J.collageBlob(x.label, x.imgs) : await J.photoBlob(x.img); } catch { /* 이 그림만 뺌 */ } pics.push(b); }
-        let c = -1; const body = p.body.split("\n").filter((l) => (l === J.MARK ? !!pics[++c] : true)).join("\n");
-        const it = { title: p.title, orig: p.title, date: p.date, body, pics: pics.filter(Boolean), dropped: p.dropped || 0 };
-        it.dup = have.has(jinHead(it).trim());
-        jinItems.push(it);
-      } catch { bad++; }
-    }
-    jinItems.sort((a, b) => jinDay(a) - jinDay(b));
-  } catch { toast("PDF를 읽지 못했어요. 인터넷 연결을 확인해 주세요", 3500); }
-  jinBusy = false; jinPaint();
-  if (bad) toast(`${bad}개는 읽지 못했어요. 잠수네 글을 저장한 PDF인지 확인해 주세요`, 4000);
-});
-$("jinSave").addEventListener("click", async () => {
-  const todo = jinItems.filter((x) => !x.dup); if (!todo.length || jinBusy) return;
-  if (todo.some((x) => !x.title.trim())) { toast("제목이 빈 글이 있어요"); return; }
-  if (!$("jinCat").value) { toast("어느 분류에 담을지 골라 주세요"); $("jinCat").focus(); return; }
-  jinBusy = true; $("jinSave").disabled = true; let done = 0;
-  const pub = $("jinPub").value === "1";
-  try {
-    let cat = $("jinCat").value === NOCAT ? null : $("jinCat").value || null;
-    if (cat === JIN_NEW) { const list = [...sync.myBlogCats(), { id: uid(), name: "진행글" }]; await sync.setBlogCats(list); cat = list[list.length - 1].id; $("jinCat").innerHTML = `<option value="${esc(cat)}">진행글</option>`; $("jinCat").value = cat; }
-    for (const it of todo) {
-      $("jinStatus").textContent = `올리는 중… ${done + 1} / ${todo.length}`;
-      const paths = await pool(it.pics, 3, (b) => upPhoto(b, "blog", true));
-      await sync.saveBlog({ title: it.title.trim().slice(0, 100), body: (jinHead(it) + it.body).slice(0, 20000), photos: paths, topic: null, tags: [], cat, is_public: pub });
-      it.dup = true; done++;
-    }
-    jinItems = []; myBlog = null;
-    $("jinDialog").close(); toast(pub ? `${done}편을 블로그에 공개로 올렸어요` : `${done}편을 블로그에 올렸어요. 지금은 나만 볼 수 있어요`, 4000);
-  } catch (e) { toast(sync.isBanErr(e) ? BAN_MSG : `${done}편까지 올렸어요. 인터넷 연결을 확인하고 다시 눌러 주세요`, 4000); }
-  jinBusy = false; if (jinItems.length) jinPaint();
-});
-$("sujuKid").addEventListener("change", sujuRefresh);
-function sujuKidsPaint() { const v = $("sujuKid").value; $("sujuKids").innerHTML = kids.map((k) => `<button type="button" role="radio" data-k="${esc(k.id)}" aria-checked="${k.id === v}">${esc(k.nick)}${gradeOf(k) ? ` <small>${gradeOf(k)}</small>` : ""}</button>`).join(""); }
-$("sujuKids").addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (!b) return; $("sujuKid").value = b.dataset.k; sujuKidsPaint(); $("sujuKid").dispatchEvent(new Event("change")); });
-$("sujuSave").addEventListener("click", () => {
-  const p = sujuPlan; if (!p || (!p.toAdd.length && !p.fills.length)) return;
-  for (const f of p.fills) { const r = allRecords.find((x) => x.id === f.id); if (r && !r.srcLevel) r.srcLevel = f.jk; } // 이미 있는 책에 단계만 채움
-  allRecords = [...p.toAdd, ...allRecords];
-  recSave(); // 기록은 동기화 대상
-  viewRecords(); render();
-  sujuPlan = null;
-  $("sujuDialog").close("saved");
-  toast(p.toAdd.length ? `${BK_C} ${p.toAdd.length}권을 가져왔어요!` : `잠수네 단계 ${p.fills.length}권을 채웠어요`, 3200, true);
-});
-
 // ---------- v414: 다른 앱·개인 엑셀 기록 가져오기 ----------
 let anyPlan = null;
 const ANY_NAME = { title: "책제목", authors: "지은이", day: "날짜", shelf: "책장", score: "별점", note: "메모", pages: "쪽수", isbn: "ISBN", reads: "횟수", series: "시리즈", publisher: "출판사" };
@@ -6924,6 +6740,7 @@ async function anyRefresh() {
   $("anyPreview").textContent = "파일을 읽는 중이에요…";
   let rows;
   try { const M = await import("./anyimp.js"); rows = await M.readAnyRows(file); if ($("anyFile").files[0] !== file) return;
+    if (M.isJamFile(rows)) { $("anyPreview").textContent = "잠수네에서 받은 파일은 저작권 문제로 더 이상 가져올 수 없어요."; return; }
     anyPlan = M.buildAnyRecords(rows, kidId, allRecords.filter((r) => r.kid === kidId), localDay()); }
   catch (e) { $("anyPreview").textContent = String(e?.message) === "old-xls" ? "옛날 엑셀(.xls) 형식은 읽지 못해요. 엑셀에서 '다른 이름으로 저장 → Excel 통합 문서(.xlsx)'로 바꿔 올려 주세요." : "파일을 읽지 못했어요. 엑셀(.xlsx)이나 CSV 파일인지 확인해 주세요."; return; }
   const p = anyPlan;
@@ -8551,6 +8368,8 @@ function blogTags(st) {
 // v467: 글 수는 카테고리 「전체」와 같게(바나나그램 따로)
 // 볼 수 있는 사람: all 모두 · nb 서로 이웃만 · me 나만 (서버가 막고, 여기는 표시만)
 const seeOf = (b) => (b?.is_public ? "all" : b?.nb ? "nb" : "me");
+const jinMoved = (body) => /^\s*원래 (쓴 날|제목): /.test(String(body || "")); // v711: 잠수네에서 옮긴 진행글은 나만 보기로만 (서버도 같이 막아요)
+const JIN_LOCK = "잠수네에서 옮긴 글은 저작권 문제로 나만 볼 수 있어요";
 const seeCols = (v) => ({ is_public: v === "all", nb: v === "nb" });
 const seeGet = (id) => $(id).querySelector('[aria-checked="true"]')?.dataset.v || "all";
 const seeSet = (id, v) => { for (const b of $(id).children) b.setAttribute("aria-checked", String(b.dataset.v === v)); };
@@ -9675,6 +9494,7 @@ $("beCat").addEventListener("change", beJin);
 $("bvSee").addEventListener("click", async (e) => {
   const t = e.target.closest("[data-v]"), p = blogNow; if (!t || !p) return;
   const v = t.dataset.v, was = seeOf(p); if (v === was) { $("bvSeeBox").hidden = true; return; }
+  if (v !== "me" && jinMoved(p.body)) { toast(JIN_LOCK, 3500); return; }
   seeSet("bvSee", v); $("bvSee").inert = true;
   try {
     await sync.setBlogSee(p.id, seeCols(v));
@@ -9687,7 +9507,7 @@ $("bvSee").addEventListener("click", async (e) => {
 });
 const bvSeePaint = () => { $("bvSeeP").textContent = seeNote(seeGet("bvSee")); };
 const beSeePaint = () => { $("beSeeP").textContent = seeNote(seeGet("beSee")); };
-$("beSee").addEventListener("click", (e) => { const t = e.target.closest("[data-v]"); if (!t) return; seeSet("beSee", t.dataset.v); if (t.dataset.v === "nb") seeLoad(beSeePaint); else beSeePaint(); if (t.dataset.v !== "me" && /^원래 (쓴 날|제목):/.test(bEditing?.body || "")) toast("책 표지 그림이 들어 있을 수 있어요. 공개해도 괜찮은지 한 번 봐 주세요", 4500); });
+$("beSee").addEventListener("click", (e) => { const t = e.target.closest("[data-v]"); if (!t) return; seeSet("beSee", t.dataset.v); if (t.dataset.v === "nb") seeLoad(beSeePaint); else beSeePaint(); if (t.dataset.v !== "me" && jinMoved(bEditing?.body)) { seeSet("beSee", "me"); beSeePaint(); toast(JIN_LOCK, 3500); } });
 const cleanTag = (t) => String(t || "").replace(/^#+/, "").replace(/[\s,#]+/g, "").slice(0, 20);
 function paintBPhotos() {
   const n = bRich.photos().length;
@@ -9857,7 +9677,7 @@ $("beSave").addEventListener("click", async () => {
     if (fx.docs.length) topic = { ...(topic || {}), files: fx.docs };
     const oldTp = bEditing?.topic?.photo;
     if (oldTp && oldTp !== topic?.photo) removed.push(oldTp);
-    const id = await sync.saveBlog({ id: bEditing?.id, title, body, photos: paths, topic, tags: bTags, cat: $("beCat").value || null, ...seeCols(seeGet("beSee")) });
+    const id = await sync.saveBlog({ id: bEditing?.id, title, body, photos: paths, topic, tags: bTags, cat: $("beCat").value || null, ...seeCols(jinMoved(body) ? "me" : seeGet("beSee")) });
     if (removed.length) sync.deletePhotos(removed);
     if (fx.gone.length) sync.deleteFiles(fx.gone);
     fresh.forEach((x) => URL.revokeObjectURL(x.url)); bRich.clear();
@@ -12865,7 +12685,7 @@ function caPaintGr() {
   $("caWho").textContent = !sel.length ? "참가할 학년을 하나 이상 눌러 주세요" : sel.length === CA_GALL.length ? "전체 학년 — 누구나 참가할 수 있어요" : `${sel.join(" · ")} 아이만 참가할 수 있어요`;
 }
 const caTarget = () => { const sel = CA_GALL.filter((g) => caOn.has(g)); return sel.length === CA_GALL.length ? "전체" : sel.join("·"); };
-const CA_MDESC = { link: "🎉 몰입데이처럼 짧은 이벤트예요. 신청 링크로 사람을 모아요. 대문글 순서·인증·결석은 없고, 승인되면 「안내 고치기」에서 신청 링크와 안내 글을 적어요.", checkin: "기존 잠수네 팀방 방식이에요. 날짜마다 글을 올려 인증해요.", special: "한 권 깊이 읽기처럼 다양한 아이디어예요. 방법은 관리자와 상의해요." };
+const CA_MDESC = { link: "🎉 몰입데이처럼 짧은 이벤트예요. 신청 링크로 사람을 모아요. 대문글 순서·인증·결석은 없고, 승인되면 「안내 고치기」에서 신청 링크와 안내 글을 적어요.", checkin: "날짜마다 글을 올려 인증하는 팀방이에요.", special: "한 권 깊이 읽기처럼 다양한 아이디어예요. 방법은 관리자와 상의해요." };
 async function openCa() {
   const t = localDay(); $("caStart").min = caAdd(t, 1); $("caStart").max = caAdd(t, 14); if (!$("caStart").value || $("caStart").value < caAdd(t, 1) || $("caStart").value > caAdd(t, 14)) $("caStart").value = caAdd(t, 10);
   caEndRange();
@@ -15624,11 +15444,19 @@ $("pastList").addEventListener("click", (e) => {
   const b = e.target.closest("[data-pc]"); if (b) openCorner(b.dataset.pc);
 });
 
-// ---------- v691: 1000권 읽기 도전 — 100권마다 과일 친구 한 명, 점 하나가 책 한 권 ----------
-// kid.k1000 = [{ sh: "en" | "ko" | "all", from: 시작한 날, to?: 다 하고 새로 시작한 지난 도전의 마지막 날 }] — 권수는 늘 기록에서 세요 (따로 저장 안 함)
+// ---------- v691 · v709: (몇) 권 읽기 도전 — 목표 권수와 기간(최대 3개월)은 집마다. 목표를 열로 나눠 과일 친구 열 명, 점 하나가 책 한 권 ----------
+// kid.k1000 = [{ sh: "en" | "ko" | "all", from: 시작한 날, n?: 목표 권수(없으면 1000), end?: 끝나는 날(없으면 3개월), to?: 다 하고 새로 시작한 지난 도전의 마지막 날 }] — 권수는 늘 기록에서 세요 (따로 저장 안 함)
 const K1_COL = ["#FFC928", "#F2543D", "#4457B8", "#F0566F", "#43A85A", "#86B83F", "#F3D63A", "#D3304A", "#FF8A24", "#FF9FB0"];
 const K1_W = { en: "영어책", ko: "한글책", all: "책" }, K1_ORD = ["첫", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉", "열"];
 const K1 = { set: null, h: -1 }; let k1Asked = "";
+const k1N = (c) => Math.min(1000, Math.max(10, Math.round((+c?.n || 1000) / 10) * 10)); // 목표 권수 (10권 단위, 10~1000)
+const k1Mon = (day, m) => { const [y, mo, d] = day.split("-").map(Number), last = new Date(y, mo + m, 0).getDate(); return localDay(new Date(y, mo - 1 + m, Math.min(d, last), 12)); };
+const k1Prev = (day) => { const [y, m, d] = day.split("-").map(Number); return localDay(new Date(y, m - 1, d - 1, 12)); };
+const k1Last = (from, m = 3) => k1Prev(k1Mon(from, m)); // 시작한 날부터 m개월 (1월 1일부터 3개월 → 3월 31일)
+const k1End = (c) => { const x = k1Last(c.from); return c.end && c.end >= c.from && c.end < x ? c.end : x; };
+const k1M = (c) => [1, 2, 3].find((m) => k1Last(c.from, m) === k1End(c)) || 0; // 0 = 끝나는 날을 직접 고름
+const k1Fit = (S) => { const t = localDay(), x = k1Last(S.from); if (S.m) { while (S.m < 3 && k1Last(S.from, S.m) < t) S.m++; S.end = k1Last(S.from, S.m); } else S.end = !S.end || S.end > x ? x : S.end < t ? t : S.end; }; // 이미 지난 날에 끝나지 않게
+const k1Min = () => { const t = localDay(); let d = k1Mon(t, -3); while (k1Last(d) < t) { const [y, m, x] = d.split("-").map(Number); d = localDay(new Date(y, m - 1, x + 1, 12)); } return d; }; // 고를 수 있는 가장 이른 날 (아직 안 끝난 3개월)
 const k1Cur = () => { const l = kidNow()?.k1000; return Array.isArray(l) && l.length && !l.at(-1).to ? l.at(-1) : null; };
 function k1Events(c) { // 다 읽은 때마다 하나 [{ r, day, at }] · 잠수네에서 옮긴 기록도 그 날짜로 세고, 여러 날 나눠 읽은 긴 책은 한 번으로
   const out = [], imp = new Map();
@@ -15640,18 +15468,19 @@ function k1Events(c) { // 다 읽은 때마다 하나 [{ r, day, at }] · 잠수
     }
   }
   for (const ev of imp.values()) { ev.sort((x, y) => (x.a < y.a ? -1 : x.a > y.a ? 1 : 0)); const no = impJoined(ev); for (const e of ev) if (!no.has(e)) out.push({ r: e.r, day: e.a, at: e.at }); }
-  return out.filter((e) => e.day >= c.from && (!c.to || e.day <= c.to)).sort((x, y) => (x.day < y.day ? -1 : x.day > y.day ? 1 : x.at - y.at)).slice(0, 1000);
+  const end = k1End(c), to = c.to && c.to < end ? c.to : end;
+  return out.filter((e) => e.day >= c.from && e.day <= to).sort((x, y) => (x.day < y.day ? -1 : x.day > y.day ? 1 : x.at - y.at)).slice(0, k1N(c));
 }
 function k1Strip() { // 스탬프판 위 한 줄
   const b = $("k1Go"), k = kidNow(); b.hidden = !!PEEK || !k; if (b.hidden) return;
-  const c = k1Cur(), n = c ? k1Events(c).length : 0;
-  b.innerHTML = `${fruitSvg("banana", 4, 0, "k1-gi")}<span><b>1000권 읽기 도전</b><small>${!c ? "100권마다 과일 친구가 한 명씩 자라요" : n >= 1000 ? `${K1_W[c.sh]} 1000권 완주!` : `${K1_W[c.sh]} ${n.toLocaleString()} / 1000권`}</small></span><i aria-hidden="true">›</i>`;
+  const c = k1Cur(), n = c ? k1Events(c).length : 0, N = k1N(c), left = c ? Math.round(dayNo(k1End(c)) - dayNo(localDay())) : 0;
+  b.innerHTML = `${fruitSvg("banana", 4, 0, "k1-gi")}<span><b>${c ? `${N}권 읽기 도전` : "몇 권 읽기 도전"}</b><small>${!c ? "읽을 권수와 기간을 정해 보세요" : n >= N ? `${K1_W[c.sh]} ${N}권 완주!` : `${K1_W[c.sh]} ${n} / ${N}권 · ${left < 0 ? "기간이 끝났어요" : left ? `${left}일 남음` : "오늘까지"}`}</small></span><i aria-hidden="true">›</i>`;
 }
-const k1Dots = (n, col) => { // 점 100개 (채운 점 · 빈 점을 선 두 줄로)
+const k1Dots = (n, col, st) => { // 점 st개 (채운 점 · 빈 점을 선 두 줄로)
   const p = (a, b) => { let d = ""; for (let i = a; i < b; i++) d += `M${5 + i % 10 * 10} ${5 + Math.floor(i / 10) * 10}h0`; return d; };
-  return `<svg class="k1-d" viewBox="0 0 100 100" aria-hidden="true"><path class="e" d="${p(n, 100)}"/>${n ? `<path d="${p(0, n)}" style="stroke:${col}"/>` : ""}</svg>`; };
-const k1Friends = (n, tap) => `<div class="k1-g">${FRUITS.map((f, i) => { const g = Math.max(0, Math.min(100, n - i * 100)), t = tap && g ? "button" : "div";
-  return `<${t}${t === "button" ? ` type="button" data-h="${i}" aria-label="${i * 100 + 1}번째 책부터 보기"` : ""} class="k1-f${g >= 100 ? "" : g ? " now" : " off"}">${fruitSvg(f.k, !g || g >= 100 ? 4 : Math.min(3, Math.floor((g - 1) / 25)), 0, "k1-fr")}<b>${g ? `${g}권` : (i + 1) * 100}</b>${k1Dots(g, K1_COL[i])}</${t}>`; }).join("")}</div>`;
+  return `<svg class="k1-d" viewBox="0 0 100 ${Math.ceil(st / 10) * 10}" style="height:${Math.ceil(st / 10) * 5}px" aria-hidden="true"><path class="e" d="${p(n, st)}"/>${n ? `<path d="${p(0, n)}" style="stroke:${col}"/>` : ""}</svg>`; };
+const k1Friends = (n, tap, st) => `<div class="k1-g">${FRUITS.map((f, i) => { const g = Math.max(0, Math.min(st, n - i * st)), t = tap && g ? "button" : "div";
+  return `<${t}${t === "button" ? ` type="button" data-h="${i}" aria-label="${i * st + 1}번째 책부터 보기"` : ""} class="k1-f${g >= st ? "" : g ? " now" : " off"}">${fruitSvg(f.k, !g || g >= st ? 4 : Math.min(3, Math.floor((g - 1) * 4 / st)), 0, "k1-fr")}<b>${g ? `${g}권` : (i + 1) * st}</b>${k1Dots(g, K1_COL[i], st)}</${t}>`; }).join("")}</div>`;
 const K1_EN = ["그림책", "리더스", "챕터북", "소설", "지식책"], K1_KO = ["그림책", "이야기", "소설", "과학", "역사", "사회"];
 function k1Table(ev, sh) { // 수준 × 책 종류(영어책) · 분야(한글책)
   const l = ev.filter((e) => shelfOf(e.r) === sh); if (!l.length) return "";
@@ -15672,55 +15501,66 @@ const k1Day = (d) => { const [y, m, x] = d.split("-"); return `${y}년 ${+m}월 
 function k1Paint() {
   const k = kidNow(), c = k1Cur(), box = $("k1Box"); if (!k) return;
   if (K1.set || !c) { // 시작하기 · 고치기
-    const S = (K1.set ||= { sh: stampSh, from: localDay() }), t = localDay(), ch = (a, on, tx) => `<button type="button" ${a} class="${on ? "on" : ""}" aria-pressed="${on}">${tx}</button>`;
-    box.innerHTML = `<h2>${c && !S.nw ? "도전 고치기" : "1000권 읽기 도전!"}</h2><p>100권을 읽을 때마다 과일 친구가 한 명씩 다 자라요.<br>열 명을 모두 키우면 1000권이에요.</p>
-      ${c ? "" : `<div class="k1-c">${k1Friends(0)}</div>`}
+    const S = (K1.set ||= { sh: stampSh, from: localDay(), n: 1000, m: 3 }), t = localDay(), N = k1N(S), x3 = k1Last(S.from), D = (k1Fit(S), Math.round(dayNo(S.end) - dayNo(S.from)) + 1), ch = (a, on, tx) => `<button type="button" ${a} class="${on ? "on" : ""}" aria-pressed="${on}">${tx}</button>`;
+    box.innerHTML = `<h2>${c && !S.nw ? "도전 고치기" : `${N}권 읽기 도전!`}</h2><p>${N / 10}권마다 과일 친구가 한 명씩 다 자라요.<br>열 명을 모두 키우면 ${N}권이에요.</p>
+      ${c && !S.nw ? "" : `<div class="k1-c">${k1Friends(0, false, N / 10)}</div>`}
+      <div class="k1-q"><b>몇 권을 읽을까요?</b><div>${[100, 300, 500, 1000].map((v) => ch(`data-gn="${v}"`, N === v, `${v}권`)).join("")}<label class="k1-own${[100, 300, 500, 1000].includes(N) ? "" : " on"}">직접 <input type="number" id="k1Num" inputmode="numeric" min="10" max="1000" step="10" value="${[100, 300, 500, 1000].includes(N) ? "" : N}" placeholder="250" aria-label="읽을 권수 직접 쓰기">권</label></div><p>10권 단위로 1000권까지 정할 수 있어요</p></div>
       ${kids.length > 1 && !c ? `<div class="k1-q"><b>누구의 도전인가요?</b><div>${kids.map((x) => ch(`data-kd="${esc(x.id)}"`, x.id === activeKid, esc(x.nick))).join("")}</div></div>` : ""}
       <div class="k1-q"><b>어떤 책으로 할까요?</b><div>${[["en", "영어책"], ["ko", "한글책"], ["all", "둘 다 합쳐서"]].map(([v, w]) => ch(`data-sh="${v}"`, S.sh === v, w)).join("")}</div></div>
-      <div class="k1-q"><b>언제부터 셀까요?</b><div>${ch('data-fr="t"', S.from === t, "오늘부터")}<input type="date" id="k1From" max="${t}" value="${S.from}" aria-label="시작한 날" class="${S.from === t ? "" : "on"}"></div><p>지난 날짜를 고르면 그날부터 읽은 책도 같이 세요</p></div>
+      <div class="k1-q"><b>언제부터 시작할까요?</b><div>${ch('data-fr="t"', S.from === t, "오늘부터")}<input type="date" id="k1From" min="${k1Min()}" max="${t}" value="${S.from}" aria-label="시작한 날" class="${S.from === t ? "" : "on"}"></div><p>지난 날짜를 고르면 그날부터 읽은 책도 같이 세요</p></div>
+      <div class="k1-q"><b>얼마 동안 읽을까요?</b><div>${[1, 2, 3].map((m) => ch(`data-gm="${m}"${k1Last(S.from, m) < t ? " disabled" : ""}`, S.m === m, `${m}개월`)).join("")}<label class="k1-own${S.m ? "" : " on"}">끝나는 날 <input type="date" id="k1To" min="${t}" max="${x3}" value="${S.end}"></label></div><p>기간은 3개월까지 정할 수 있어요</p></div>
+      <div class="k1-sum"><b>${k1Day(S.from)} ~ ${k1Day(S.end)}</b><span>${D}일 동안 ${N}권 · ${N < D ? `${Math.floor(D / N) > 1 ? `${Math.floor(D / N)}일에 한 권쯤` : "하루에 한 권이 조금 안 돼요"}` : `하루에 ${Math.ceil(N / D)}권쯤`}</span></div>
       <button type="button" class="btn dark k1-ok" data-k1="save">${c && !S.nw ? "이렇게 고칠게요" : "도전 시작하기"}</button>${c ? `<div class="k1-lk"><button type="button" data-k1="back">그만두고 돌아가기</button></div>` : ""}`;
     return;
   }
-  const ev = k1Events(c), n = ev.length, full = n >= 1000, w = K1_W[c.sh], last = full ? ev[999].day : localDay(), days = Math.max(1, Math.round(dayNo(last) - dayNo(c.from)) + 1), i = Math.min(9, Math.floor(n / 100));
+  const ev = k1Events(c), n = ev.length, N = k1N(c), st = N / 10, full = n >= N, end = k1End(c), w = K1_W[c.sh], over = !full && localDay() > end, last = full ? ev[N - 1].day : over ? end : localDay(), left = Math.round(dayNo(end) - dayNo(localDay())), days = Math.max(1, Math.round(dayNo(last) - dayNo(c.from)) + 1), i = Math.min(9, Math.floor(n / st));
   const past = (k.k1000 || []).filter((x) => x.to);
-  box.innerHTML = `<h2>${esc(k.nick)}의<br>${w} 1000권 ${full ? "완주!" : "읽기"}</h2>
-    <div class="k1-c"><div class="k1-n"><b>${n.toLocaleString().replace(",", "")}</b><span>/ 1000권</span><em>${days.toLocaleString()}일${full ? " 만에" : "째"}</em></div><div class="k1-bar"><i style="width:${n / 10}%"></i></div><p>${full ? `${k1Day(c.from)} ~ ${k1Day(last)}` : `${K1_ORD[i]} 번째 친구까지 ${(i + 1) * 100 - n}권 남았어요 · 점 하나가 책 한 권`}</p></div>
-    <div class="k1-c">${k1Friends(n, true)}</div>${full ? `<button type="button" class="btn dark k1-ok" data-k1="cert">상장 보기</button>` : ""}
+  box.innerHTML = `<h2>${esc(k.nick)}의<br>${w} ${N}권 ${full ? "완주!" : "읽기"}</h2>
+    <div class="k1-c"><div class="k1-n"><b>${n}</b><span>/ ${N}권</span><em>${full ? `${days}일 만에` : over ? "기간 끝" : left ? `${left}일 남음` : "오늘까지"}</em></div><div class="k1-bar"><i style="width:${n / N * 100}%"></i></div><p>${k1Day(c.from)} ~ ${k1Day(full ? last : end)}<br>${full ? "끝까지 다 읽었어요!" : over ? (n ? `${days}일 동안 ${n}권이나 읽었어요. 정말 잘했어요!` : "다시 시작해 볼까요?") : `${K1_ORD[i]} 번째 친구까지 ${(i + 1) * st - n}권 남았어요 · 점 하나가 책 한 권`}</p></div>
+    <div class="k1-c">${k1Friends(n, true, st)}</div>${full || (over && n) ? `<button type="button" class="btn dark k1-ok" data-k1="cert">상장 보기</button>` : ""}
     <div id="k1L"></div>${c.sh !== "ko" ? k1Table(ev, "en") : ""}${c.sh !== "en" ? k1Table(ev, "ko") : ""}
-    <div class="k1-lk">${n ? `<button type="button" data-k1="list">읽은 책 목록</button>` : ""}${full ? `<button type="button" data-k1="new">새 도전 시작하기</button>` : `<button type="button" data-k1="edit">기간 고치기</button><button type="button" data-k1="stop">그만하기</button>`}</div>
-    ${past.length ? `<div class="k1-past"><b>지난 도전</b>${past.map((x) => `<span>${K1_W[x.sh]} 1000권 · ${k1Day(x.from)} ~ ${k1Day(x.to)}</span>`).join("")}</div>` : ""}`;
+    <div class="k1-lk">${n ? `<button type="button" data-k1="list">읽은 책 목록</button>` : ""}${full || over ? `<button type="button" data-k1="new">새 도전 시작하기</button>` : `<button type="button" data-k1="edit">도전 고치기</button><button type="button" data-k1="stop">그만하기</button>`}</div>
+    ${past.length ? `<div class="k1-past"><b>지난 도전</b>${past.map((x) => `<span>${K1_W[x.sh]} ${k1Events(x).length} / ${k1N(x)}권 · ${k1Day(x.from)} ~ ${k1Day(x.to)}${k1Events(x).length ? ` <button type="button" data-k1="cert" data-p="${k.k1000.indexOf(x)}">상장</button>` : ""}</span>`).join("")}</div>` : ""}`;
   k1List(ev); k1Load(ev);
 }
-function k1List(ev) { // 100권씩 읽은 책 목록 (과일 친구를 누르거나 「읽은 책 목록」)
-  const el = $("k1L"); if (!el) return; const h = K1.h, part = h < 0 ? [] : ev.slice(h * 100, h * 100 + 100);
+function k1List(ev) { // 과일 친구 한 명 몫씩 읽은 책 목록 (과일 친구를 누르거나 「읽은 책 목록」)
+  const el = $("k1L"); if (!el) return; const h = K1.h, st = k1N(k1Cur()) / 10, part = h < 0 ? [] : ev.slice(h * st, h * st + st);
   if (!part.length) { el.innerHTML = ""; return; }
-  const top = Math.ceil(ev.length / 100);
-  el.innerHTML = `<div class="k1-c"><div class="k1-lh"><h4>${h * 100 + 1}~${h * 100 + part.length}번째 책</h4><span><button type="button" data-h="${h - 1}" aria-label="앞 100권"${h ? "" : " disabled"}>‹</button><button type="button" data-h="${h + 1}" aria-label="다음 100권"${h + 1 < top ? "" : " disabled"}>›</button><button type="button" data-h="-1" aria-label="목록 닫기">✕</button></span></div><ol start="${h * 100 + 1}">${part.map((e) => `<li><button type="button" data-id="${esc(e.r.id)}">${esc(String(e.r.title || "").replace(/^\s*\[[^\]]*\]\s*/, ""))}</button><small>${+e.day.slice(5, 7)}.${+e.day.slice(8)}</small></li>`).join("")}</ol></div>`;
+  const top = Math.ceil(ev.length / st);
+  el.innerHTML = `<div class="k1-c"><div class="k1-lh"><h4>${h * st + 1}~${h * st + part.length}번째 책</h4><span><button type="button" data-h="${h - 1}" aria-label="앞 ${st}권"${h ? "" : " disabled"}>‹</button><button type="button" data-h="${h + 1}" aria-label="다음 ${st}권"${h + 1 < top ? "" : " disabled"}>›</button><button type="button" data-h="-1" aria-label="목록 닫기">✕</button></span></div><ol start="${h * st + 1}">${part.map((e) => `<li><button type="button" data-id="${esc(e.r.id)}">${esc(String(e.r.title || "").replace(/^\s*\[[^\]]*\]\s*/, ""))}</button><small>${+e.day.slice(5, 7)}.${+e.day.slice(8)}</small></li>`).join("")}</ol></div>`;
 }
 function k1Open() { K1.set = null; K1.h = -1; k1Paint(); if (!$("k1Page").open) $("k1Page").showModal(); $("k1Page").scrollTop = 0; }
 $("k1Go").addEventListener("click", k1Open);
 $("k1Page").addEventListener("close", () => { K1.set = null; if ($("stampPage").open) openStamp(null, stampSh); });
-$("k1Box").addEventListener("change", (e) => { if (e.target.id !== "k1From" || !K1.set) return; const v = e.target.value; K1.set.from = v && v <= localDay() ? v : localDay(); k1Paint(); });
+$("k1Box").addEventListener("change", (e) => { if (!K1.set) return; const v = e.target.value;
+  if (e.target.id === "k1Num") { if (+v > 0) K1.set.n = k1N({ n: +v }); k1Paint(); if (+v > 0 && +v !== K1.set.n) toast(`${K1.set.n}권으로 맞췄어요 (10권 단위, 1000권까지)`); return; }
+  if (e.target.id === "k1To") { if (v) { K1.set.m = 0; K1.set.end = v; } k1Paint(); return; }
+  if (e.target.id !== "k1From") return; const lo = k1Min(); K1.set.from = !v || v > localDay() ? localDay() : v < lo ? lo : v; if (v && v < lo) toast("기간은 3개월까지라 고를 수 있는 가장 이른 날로 맞췄어요"); k1Paint(); });
+$("k1Box").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "k1Num") { e.preventDefault(); e.target.blur(); } });
 $("k1Box").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b || b.disabled || PEEK) return; const d = b.dataset, k = kidNow(), c = k1Cur(); if (!k) return;
   if (d.id) { openView(d.id); return; }
   if (d.h != null) { const ev = k1Events(c), go = K1.h < 0; K1.h = +d.h; k1List(ev); if (go) $("k1L").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
   if (d.kd) { if (d.kd !== activeKid) { setKid(d.kd); if (k1Cur()) K1.set = null; } k1Paint(); return; }
   if (d.sh) { K1.set.sh = d.sh; k1Paint(); return; }
+  if (d.gm) { K1.set.m = +d.gm; k1Paint(); return; }
+  if (d.gn) { K1.set.n = +d.gn; k1Paint(); return; }
   if (d.fr) { K1.set.from = localDay(); k1Paint(); return; }
   if (d.k1 === "save") {
-    const S = K1.set, l = Array.isArray(k.k1000) ? k.k1000 : [], nw = { sh: S.sh, from: S.from };
-    if (c && !S.nw) l[l.length - 1] = nw; else { if (c) l[l.length - 1] = { ...c, to: k1Events(c).at(-1)?.day || localDay() }; l.push(nw); }
-    k.k1000 = l; saveKids(); K1.set = null; K1.h = -1; k1Paint(); $("k1Page").scrollTop = 0; toast(c && !S.nw ? "도전을 고쳤어요" : `${k.nick}의 1000권 읽기를 시작했어요!`);
+    const S = K1.set, l = Array.isArray(k.k1000) ? k.k1000 : [], nw = { sh: S.sh, from: S.from, n: k1N(S), end: S.end };
+    if (c && !S.nw) l[l.length - 1] = nw; else { if (c) l[l.length - 1] = { ...c, to: ((ev) => (ev.length >= k1N(c) ? ev.at(-1).day : k1End(c) < localDay() ? k1End(c) : localDay()))(k1Events(c)) }; l.push(nw); }
+    k.k1000 = l; saveKids(); K1.set = null; K1.h = -1; k1Paint(); $("k1Page").scrollTop = 0; toast(c && !S.nw ? "도전을 고쳤어요" : `${k.nick}의 ${nw.n}권 읽기를 시작했어요!`);
   } else if (d.k1 === "back") { K1.set = null; k1Paint(); }
-  else if (d.k1 === "edit") { K1.set = { sh: c.sh, from: c.from }; k1Paint(); $("k1Page").scrollTop = 0; }
-  else if (d.k1 === "new") { K1.set = { sh: c.sh, from: localDay(), nw: true }; k1Paint(); $("k1Page").scrollTop = 0; }
-  else if (d.k1 === "stop") { if (!confirm("1000권 읽기 도전을 그만할까요?\n읽은 책 기록은 그대로 남아요.")) return; k.k1000 = k.k1000.slice(0, -1); if (!k.k1000.length) delete k.k1000; saveKids(); $("k1Page").close(); toast("도전을 그만했어요. 언제든 다시 시작할 수 있어요"); }
-  else if (d.k1 === "list") { const ev = k1Events(c); K1.h = Math.ceil(ev.length / 100) - 1; k1List(ev); $("k1L").scrollIntoView({ block: "start", behavior: "smooth" }); }
+  else if (d.k1 === "edit") { K1.set = { sh: c.sh, from: c.from, n: k1N(c), m: k1M(c), end: k1End(c) }; k1Paint(); $("k1Page").scrollTop = 0; }
+  else if (d.k1 === "new") { K1.set = { sh: c.sh, from: localDay(), n: k1N(c), m: k1M(c) || 3, nw: true }; k1Paint(); $("k1Page").scrollTop = 0; }
+  else if (d.k1 === "stop") { if (!confirm("읽기 도전을 그만할까요?\n읽은 책 기록은 그대로 남아요.")) return; k.k1000 = k.k1000.slice(0, -1); if (!k.k1000.length) delete k.k1000; saveKids(); $("k1Page").close(); toast("도전을 그만했어요. 언제든 다시 시작할 수 있어요"); }
+  else if (d.k1 === "list") { const ev = k1Events(c); K1.h = Math.ceil(ev.length / (k1N(c) / 10)) - 1; k1List(ev); $("k1L").scrollIntoView({ block: "start", behavior: "smooth" }); }
   else if (d.k1 === "cert") {
-    const ev = k1Events(c), to = ev.at(-1).day;
-    $("cert").innerHTML = `<img class="cert-logo" src="/logo.svg" alt=""><p class="cert-kicker">바나나북코드</p><h2>1000권 읽기 상장</h2><p class="cert-name"><b>${esc(k.nick)}</b>${gradeOf(k) ? ` <small>${gradeOf(k)}</small>` : ""}</p>
-      <p class="cert-body">위 어린이는 ${k1Day(c.from)}부터<br>${k1Day(to)}까지 ${c.sh === "all" ? "책" : K1_W[c.sh]} <b>1000권</b>을 끝까지 읽었기에<br>이 상장을 드립니다.</p><div class="k1-cf">${FRUITS.map((f) => fruitSvg(f.k, 4, 0, "k1-fr")).join("")}</div><p class="cert-date">${k1Day(to)}</p>`;
+    // 다 읽었으면 그날 날짜로, 기간이 끝났으면 읽은 만큼 (다 키운 친구만)
+    const x = d.p != null ? k.k1000[+d.p] : c, ev = x ? k1Events(x) : []; if (!ev.length) return;
+    const n = ev.length, all = n >= k1N(x), to = all ? ev.at(-1).day : x.to || k1End(x), fr = FRUITS.slice(0, all ? 10 : Math.floor(n / (k1N(x) / 10)));
+    $("cert").innerHTML = `<img class="cert-logo" src="/logo.svg" alt=""><p class="cert-kicker">바나나북코드</p><h2>${n}권 읽기 상장</h2><p class="cert-name"><b>${esc(k.nick)}</b>${gradeOf(k) ? ` <small>${gradeOf(k)}</small>` : ""}</p>
+      <p class="cert-body" style="word-break:keep-all">위 어린이는 ${k1Day(x.from)}부터<br>${k1Day(to)}까지<br>${K1_W[x.sh]} <b>${n}권</b>을 ${all ? "끝까지" : "꾸준히"} 읽었기에<br>이 상장을 드립니다.</p><div class="k1-cf">${fr.map((f) => fruitSvg(f.k, 4, 0, "k1-fr")).join("")}</div><p class="cert-date">${k1Day(to)}</p>`;
     $("certPage").showModal(); $("certPage").scrollTop = 0;
   }
 });

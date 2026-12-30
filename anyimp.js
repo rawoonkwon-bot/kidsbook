@@ -1,5 +1,5 @@
 // v414: 다른 앱·개인 엑셀 기록 가져오기 — 첫 줄의 칸 이름을 보고 알아서 맞춰요 (기기 안에서만, 바깥 검색 없음)
-// 잠수네 책벌레가 아닌 아무 엑셀(.xlsx)·CSV. 우리 '책 기록 엑셀로 받기' 파일을 다시 올려도 돼요.
+// 개인이 만든 아무 엑셀(.xlsx)·CSV. 우리 '책 기록 엑셀로 받기' 파일을 다시 올려도 돼요.
 import { readSujuNetRows } from "./sujunet.js";
 
 // 칸 이름 → 뜻 (띄어쓰기·괄호는 떼고 비교)
@@ -17,6 +17,12 @@ const KEYS = {
   series: /^(시리즈|series)$/,
 };
 const norm = (h) => String(h || "").toLowerCase().replace(/[\s()[\]_\-·.:]/g, "");
+// v711: 잠수네 책벌레에서 받은 파일인지 (칸 이름이나 제목 앞 단계 표시로)
+export function isJamFile(rows) {
+  if (!rows?.length) return false; const h = Object.keys(rows[0]).map(norm);
+  if (["우리집책장", "읽은날짜", "영역"].filter((x) => h.includes(x)).length >= 2) return true;
+  const t = rows.slice(0, 300), n = t.filter((r) => Object.values(r).some((v) => /^\s*\[J[KD]?[\d-]+\]/.test(String(v)))).length; return n >= Math.max(3, t.length * 0.1);
+}
 export function mapHeaders(heads) {
   const m = {};
   for (const h of heads) { const n = norm(h); for (const [k, re] of Object.entries(KEYS)) if (!m[k] && re.test(n)) { m[k] = h; break; } }

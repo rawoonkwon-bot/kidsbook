@@ -1181,10 +1181,8 @@
       <button type="button" class="set-row" id="setKids"><span class="si" data-ico="mood-kid"></span><span class="st"><b>자녀 관리</b><small>아이 추가 · 수정 · 삭제 · 엄마도 기록하기</small></span><span>›</span></button>
       <button type="button" class="set-row" id="setDev" hidden><span class="si" data-ico="device-mobile"></span><span class="st"><b>우리 집 기기</b><small id="setDevTxt">지금 쓰는 휴대폰 · 컴퓨터 보기</small></span><span>›</span></button>
       <button type="button" class="set-row" id="setCats"><span class="si" data-ico="folder"></span><span class="st"><b>포트폴리오 카테고리 편집</b><small>칸 추가 · 이름 · 순서 바꾸기</small></span><span>›</span></button>
-      <details class="set-box set-fold"><summary class="set-row"><span class="si" data-ico="upload"></span><span class="st"><b>잠수네 자료 올리기</b><small>책벌레 기록(엑셀·PDF) · 진행글(PDF)</small></span><span class="sf-go">›</span></summary>
-        <button type="button" class="set-row" id="setSuju"><span class="si" data-ico="upload"></span><span class="st"><b>잠수네 책벌레 가져오기 (엑셀·PDF)</b><small>잠수네 엑셀(.xlsx·.xls)이나 PDF 파일의 책 기록을 아이 기록으로 옮겨요</small></span><span>›</span></button>
+      <details class="set-box set-fold"><summary class="set-row"><span class="si" data-ico="upload"></span><span class="st"><b>글방 연결 · 옮긴 기록 지우기</b><small>글방 선생님 코드 · 예전에 가져온 기록</small></span><span class="sf-go">›</span></summary>
         <button type="button" class="set-row" id="setGb"><span class="si" data-ico="book"></span><span class="st"><b>글방 연결</b><small>글방 선생님 코드로 아이 연결 · 선생님은 내 글방 보기</small></span><span>›</span></button>
-        <button type="button" class="set-row" id="setJin"><span class="si" data-ico="upload"></span><span class="st"><b>잠수네 진행글 가져오기</b><small>영어교실·수학교실 진행글 PDF를 내 블로그 글로 옮겨요</small></span><span>›</span></button>
         <button type="button" class="set-row" id="setJamDel"><span class="si" data-ico="trash"></span><span class="st"><b>가져온 잠수네 기록 지우기</b><small>아이마다 · 바코드로 찍은 기록은 그대로</small></span><span>›</span></button>
       </details>
       <details class="set-box set-fold"><summary class="set-row"><span class="si" data-ico="download"></span><span class="st"><b>내 기록 내려받기 · 올리기</b><small>엑셀 · 한 달치 PDF · 모두 내려받기 · 파일로 복원</small></span><span class="sf-go">›</span></summary>
@@ -1295,47 +1293,14 @@
     </div>
   </dialog>
 
-  <!-- 잠수네 엑셀 가져오기 -->
   <!-- v443: 가져온 잠수네 기록 지우기 -->
   <dialog id="jamDelDialog">
     <form method="dialog" class="jd-in">
       <h3>가져온 잠수네 기록 지우기</h3>
       <p class="k-help">잠수네 엑셀·PDF에서 가져온 기록만 지워요. 바코드로 찍은 기록·직접 적은 기록은 그대로 남아요.</p>
       <div id="jamDelList"></div>
-      <p class="k-help">지운 기록은 7일 동안 관리자에게 말씀하시면 되살릴 수 있어요. 잠수네 엑셀을 다시 올려도 돼요.</p>
+      <p class="k-help">지운 기록은 7일 동안 관리자에게 말씀하시면 되살릴 수 있어요.</p>
       <div class="row"><button class="btn ghost" value="cancel">닫기</button></div>
-    </form>
-  </dialog>
-  <dialog id="sujuDialog">
-    <form method="dialog" class="sheet sj-sheet">
-      <h3>잠수네 기록 가져오기</h3>
-      <p class="sj-sub">잠수네 책벌레에서 내려받은 읽은책 목록(엑셀·PDF)을 넣어 주세요.</p>
-      <div class="sj-step"><b class="sj-n">1</b><span>누구의 기록인가요?</span></div>
-      <div class="sj-kids" id="sujuKids" role="radiogroup" aria-label="아이"></div>
-      <select id="sujuKid" hidden></select>
-      <div class="sj-step"><b class="sj-n">2</b><span>파일</span></div>
-      <label class="suju-pick sj-file" for="sujuFile"><span data-ico="upload"></span><span class="sj-ft"><b id="sujuFileName">파일 고르기</b><small>엑셀(.xlsx) · PDF</small></span></label>
-      <input type="file" id="sujuFile" accept=".xlsx,.xls,.pdf,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
-      <div class="sj-step"><b class="sj-n">3</b><span>어떤 기록인가요?</span></div>
-      <div class="suju-span" id="sujuKind" role="group" aria-label="어떤 기록인가요?"><button type="button" data-kind="" aria-pressed="true">한글책 · 영어책</button><button type="button" data-kind="focus" aria-pressed="false">집중듣기</button></div>
-      <div class="sj-step"><b class="sj-n">4</b><span>가져올 기간</span></div>
-      <div class="suju-span" id="sujuSpan" role="group" aria-label="가져올 기간"><button type="button" data-span="0" aria-pressed="true">전체</button><button type="button" data-span="12" aria-pressed="false">최근 1년</button><button type="button" data-span="6" aria-pressed="false">최근 6개월</button></div>
-      <p class="k-help sj-prev" id="sujuPreview"></p>
-      <details class="k-help sj-more">
-        <summary style="color:var(--forest);font-weight:700;cursor:pointer">알아 두면 좋아요</summary>
-        <ul style="margin:6px 0 0;padding-left:22px;line-height:1.6">
-          <li>읽은 날짜, 쪽수, 횟수, 시리즈가 그대로 들어와요.</li>
-          <li>평가는 별점으로 바뀌어요. 아주 재미있다 5 · 재미있다 4 · 보통이다 3 · 재미없다 2</li>
-          <li>같은 책·같은 날짜는 건너뛰어서, 다시 올려도 겹치지 않아요. 집중듣기와 영어책은 따로 세요.</li>
-          <li>표지는 처음엔 비어 있어요.</li>
-          <li>PDF는 분야·횟수·시리즈가 없어서 비워 두고, 분홍 집 그림이 있는 책은 '우리 집 책장에 있는 책'으로 넣어요. 평가는 5점만 별 5개로 넣어요.</li>
-        </ul>
-      </details>
-      <p class="sj-note">잠수네 책 단계는 저작권 문제로 본인에게만 보여요.</p>
-      <div class="row">
-        <button class="btn ghost" value="cancel">취소</button>
-        <button type="button" class="btn dark" id="sujuSave" disabled>저장</button>
-      </div>
     </form>
   </dialog>
 
@@ -1496,7 +1461,7 @@
           <li>첫 줄에 칸 이름이 있으면 돼요. <b>책제목</b>(또는 제목·도서명) 칸만 있어도 가져와요.</li>
           <li>지은이 · 다 읽은 날 · 책장(한글책/영어책/집중듣기) · 별점 · 메모 · 쪽수 · ISBN 칸이 있으면 같이 들어와요.</li>
           <li>날짜가 없는 책은 오늘 날짜로 들어가요. 같은 책·같은 날짜는 건너뛰어서 다시 올려도 겹치지 않아요.</li>
-          <li>잠수네 책벌레 파일은 '잠수네 자료 올리기'에서 올려 주세요.</li>
+          <li>잠수네에서 받은 파일은 저작권 문제로 가져올 수 없어요.</li>
         </ul>
       </details>
       <button type="button" class="link-btn" id="anyTpl" style="margin:0 0 8px">📄 빈 양식 받기 (엑셀에서 열려요)</button>
@@ -1549,38 +1514,6 @@
     </form>
   </dialog>
 
-  <!-- 잠수네 진행글 PDF 가져오기 -->
-  <dialog id="jinDialog">
-    <form method="dialog" class="sheet">
-      <h3>잠수네 진행글 가져오기</h3>
-      <ol class="k-help" style="margin:0 0 8px;padding-left:22px;text-align:left;line-height:1.6">
-        <li>잠수네에서 내 진행글을 PDF로 저장</li>
-        <li>아래에서 PDF 고르기 (한 번에 40개까지)</li>
-        <li>제목과 분류를 확인하고 블로그에 올리기</li>
-      </ol>
-      <details class="k-help" style="margin:0 0 8px;text-align:left">
-        <summary style="color:var(--forest);font-weight:700;cursor:pointer">알아 두면 좋아요</summary>
-        <ul style="margin:6px 0 0;padding-left:22px;line-height:1.6">
-          <li>글과 사진은 원래 자리대로 들어와요.</li>
-          <li>책 그림은 한글책 · 영어책 · 집중듣기 · 흘려듣기로 한 장씩 모아요.</li>
-          <li>옛날 글부터 차례로 올라가고, 원래 쓴 날은 글 첫머리에 적혀요.</li>
-          <li>이미 올린 글은 건너뛰어요.</li>
-        </ul>
-      </details>
-      <p class="k-help" style="margin:0 0 8px;text-align:left;color:#B95A26;font-weight:700">내가 쓴 글만 올려 주세요. 공개할지는 올리기 전에 고를 수 있어요.</p>
-      <label class="suju-pick" for="jinFile"><span data-ico="upload"></span>PDF 고르기</label>
-      <input type="file" id="jinFile" accept=".pdf,application/pdf" multiple hidden />
-      <p class="k-help" id="jinStatus"></p>
-      <ul class="jin-list" id="jinList"></ul>
-      <label class="k-help" id="jinCatRow" hidden>분류<select id="jinCat"></select></label>
-      <label class="k-help" id="jinPubRow" hidden>공개 범위<select id="jinPub"><option value="0">나만 보기</option><option value="1">공개</option></select></label>
-      <p class="k-help" id="jinPubNote" hidden style="margin:4px 0 0;text-align:left;color:#B95A26">공개하면 글과 사진, 책 표지가 다른 회원에게 보여요.</p>
-      <div class="row">
-        <button class="btn ghost" value="cancel">닫기</button>
-        <button type="button" class="btn dark" id="jinSave" disabled>블로그에 올리기</button>
-      </div>
-    </form>
-  </dialog>
 
   <!-- 자녀 등록 / 관리 -->
   <dialog id="kidsDialog">
@@ -2189,7 +2122,7 @@
       <label id="caCapL">인원 (10~30명)<input id="caCap" type="number" inputmode="numeric" min="10" max="30" step="1" value="15" /></label>
       <div class="lb-like">진행 방식</div>
       <div class="ca-modes" id="caModes"><button type="button" data-m="link">신청 링크로</button><button type="button" data-m="checkin" class="on">날짜별 인증</button><button type="button" data-m="special">특별한 코너 (관리자와 상의)</button></div>
-      <p class="ca-mdesc" id="caMDesc">기존 잠수네 팀방 방식이에요. 날짜마다 글을 올려 인증해요.</p>
+      <p class="ca-mdesc" id="caMDesc">날짜마다 글을 올려 인증하는 팀방이에요.</p>
       <div id="caDaysBox"><div class="lb-like">대문글은 얼마나 자주?</div>
       <div class="ca-modes" id="caDays"><button type="button" data-d="weekday" class="on">평일마다</button><button type="button" data-d="daily">매일</button><button type="button" data-d="weekly">일주일에 한 번</button></div>
       <div id="caWdBox" hidden><div class="lb-like">무슨 요일에?</div><div class="ca-wds" id="caWds"></div></div>
