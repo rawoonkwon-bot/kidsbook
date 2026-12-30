@@ -12554,7 +12554,7 @@ function tbPaint() {
   const line = (p, tag, cls, tx, sub = "") => `<button type="button" class="tb-l ${cls}" data-pid="${p.id}">${cls.includes("prog") ? `<span class="tb-ar" aria-hidden="true">↳</span>` : ""}${tag}${nwSchTag(p)}<b>${tx}</b>${p.nComments ? `<span class="tb-cn" aria-label="댓글 ${p.nComments}개">[${p.nComments}]</span>` : ""}<small>${sub}</small></button>`;
   const noteL = (p) => `<div class="tb-nr">${line(p, `<span class="tb-tag note">공지</span>`, "note", esc(tT(p, "공지") || p.title), `${esc(p.nick)}`)}${canNote && p.user_id === me ? `<button type="button" class="link-btn" data-tbpin="${p.id}" data-on="${pins.includes(p) ? 0 : 1}">${pins.includes(p) ? "고정 풀기" : "다시 고정"}</button>` : ""}</div>`;
   const N = nTop.map(noteL).join("") + (rest.length ? `<button type="button" class="tb-more" data-tbold>${tm.oldN ? "지난 공지 접기" : `지난 공지 ${rest.length}개`}</button>${tm.oldN ? rest.map(noteL).join("") : ""}` : "");
-  const NW = canNote ? `<span class="tb-note-w">${B.head ? `<button type="button" class="link-btn" data-tbguide>팀장 안내</button>` : ""}<button type="button" class="link-btn" data-tbw="notice">공지 쓰기</button></span>` : "";
+  const NW = canNote ? `<span class="tb-note-w">${B.head ? `<button type="button" class="link-btn" data-tbguide>팀장 안내</button><button type="button" class="link-btn" data-tbmsg>모두에게 쪽지</button>` : ""}<button type="button" class="link-btn" data-tbw="notice">공지 쓰기</button></span>` : "";
   if (!days.length) { $("cnTeamBoard").innerHTML = `<div class="tb-main">${NW}${N ? `<div class="tb-list">${N}</div>` : ""}<p class="muted tb-empty">참가자가 생기면 대문글 순서가 저절로 짜여요.</p></div>`; return; }
   // v443: 모집 중에는 순서가 계속 바뀌니 모집 마지막 날(시작 전날)부터 보여 줌 · 팀장·관리자는 늘 보임
   const d0 = days[0].day, open0 = addD(d0, wkly ? -2 : -1);
@@ -13258,6 +13258,28 @@ $("cnEditBtn").addEventListener("click", () => openCnEdit(cnNow, true));
     if (!confirm(`${[...on.values()].join(", ")}\n\n${on.size}명의 방명록에 비밀글로 보낼까요?`)) return;
     $("lsGo").disabled = true;
     try { const n = await sync.linkSend(cn, [...on.keys()], $("lsBody").value.trim()); $("lsDlg").close(); toast(n < on.size ? `${n}명에게 보냈어요 · 같은 글을 이미 받은 분은 뺐어요` : `${n}명에게 보냈어요 💌`, 4000); }
+    catch (x) { toast(/too many/.test(x?.message) ? "오늘 보낼 수 있는 수를 넘었어요" : "보내지 못했어요. 잠시 뒤 다시 해 주세요"); paint(); }
+  });
+}
+// v709: 팀방 팀장이 팀원 모두에게 쪽지 — 각자 방명록에 비밀글로 한 통씩 (처음엔 모두 골라져 있고, 뺄 수도 있어요)
+{ let k = "", all = [], on = new Set();
+  const paint = () => {
+    $("tnWho").innerHTML = all.map((x) => `<button type="button" class="kp-kid${on.has(x.u) ? " on" : ""}" data-tnu="${esc(x.u)}" aria-pressed="${on.has(x.u)}">${esc(x.nick)}${on.has(x.u) ? `<i aria-hidden="true">✓</i>` : ""}</button>`).join("");
+    $("tnAll").textContent = on.size === all.length ? "모두 빼기" : "모두 고르기"; $("tnCnt").textContent = `${all.length}명 중 ${on.size}명`;
+    const t = $("tnBody").value.trim(); $("tnN").textContent = `${$("tnBody").value.length}/300`; $("tnGo").disabled = !on.size || !t; $("tnGo").textContent = !on.size ? "받을 분을 골라 주세요" : !t ? "쪽지를 적어 주세요" : `${on.size}명에게 보내기`; };
+  $("cnTeamBoard").addEventListener("click", (e) => { if (!e.target.closest("[data-tbmsg]") || !tm.board?.head) return;
+    const me = sync.myId(), m = new Map((tm.board.members || []).filter((x) => !x.out && x.u !== me).map((x) => [x.u, { u: x.u, nick: x.nick || "(별명 없음)" }]));
+    if (!m.size) { toast("아직 쪽지를 받을 팀원이 없어요"); return; }
+    if (k !== tm.k) $("tnBody").value = ""; k = tm.k; all = [...m.values()]; on = new Set(m.keys()); $("tnTeam").textContent = sync.cornerInfo(k)?.name || "팀방"; paint(); $("tnDlg").showModal(); });
+  $("tnBody").addEventListener("input", paint);
+  $("tnDlg").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-tnu]"); if (b) { if (!on.delete(b.dataset.tnu)) on.add(b.dataset.tnu); paint(); return; }
+    if (e.target.closest("#tnAll")) { on = on.size === all.length ? new Set() : new Set(all.map((x) => x.u)); paint(); return; }
+    if (e.target.closest("#tnNo") || e.target === $("tnDlg")) { $("tnDlg").close(); return; }
+    if (!e.target.closest("#tnGo") || !on.size) return;
+    if (!confirm(`${on.size}명의 방명록에 비밀글로 한 통씩 보낼까요?`)) return;
+    $("tnGo").disabled = true; const want = on.size;
+    try { const n = await sync.teamNote(k, [...on], $("tnBody").value.trim()); $("tnDlg").close(); $("tnBody").value = ""; toast(n < want ? `${n}명에게 보냈어요 · 같은 글을 이미 받은 분은 뺐어요` : `${n}명에게 보냈어요 💌`, 4000); }
     catch (x) { toast(/too many/.test(x?.message) ? "오늘 보낼 수 있는 수를 넘었어요" : "보내지 못했어요. 잠시 뒤 다시 해 주세요"); paint(); }
   });
 }
@@ -15549,7 +15571,7 @@ function fmtUnder(root) {
 $("bCnNote").addEventListener("click", (e) => { const b = e.target.closest("[data-cn]"); if (b) { sync.pickLogAdd("sar_" + b.dataset.cn); openCorner(b.dataset.cn); } });
 
 // v534: 포트폴리오에서 띄우는 창마다 오른쪽 위에 작은 ✕ (맨 아래 「취소」까지 안 내려가도 되게)
-for (const id of ["entryDialog", "titleDialog", "manualDialog", "mbDialog", "pdfDialog", "folioDialog", "kidPick", "finishSheet", "libCat", "lsDlg"]) {
+for (const id of ["entryDialog", "titleDialog", "manualDialog", "mbDialog", "pdfDialog", "folioDialog", "kidPick", "finishSheet", "libCat", "lsDlg", "tnDlg"]) {
   const d = $(id); if (!d || d.querySelector(":scope > .dlg-x")) continue;
   const x = document.createElement("button"); x.type = "button"; x.className = "dlg-x"; x.setAttribute("aria-label", "닫기"); x.textContent = "✕";
   x.addEventListener("click", () => d.close("")); d.prepend(x); d.classList.add("has-x");

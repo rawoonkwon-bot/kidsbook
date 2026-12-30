@@ -7384,3 +7384,5 @@ body.winm > :is(header, main, .tabbar, .fab) { visibility: hidden; } body.winm :
 @media (min-width: 900px) and (hover: hover) and (pointer: fine) {
   .nwin[data-nw] { display: inline-flex; } #listsPage .page-top .nwin { margin-left: auto; }
 }
+/* v709: 팀방 모두에게 쪽지 */
+.tn-h { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 6px; font-size: 14px; } .tn-h span { color: var(--muted); } .tn-h .link-btn { margin-left: auto; } #tnWho { display: flex; flex-wrap: wrap; gap: 6px; max-height: 30vh; overflow: auto; padding: 1px; } .tn-p { margin: 12px 0 0; font-size: 13.5px; line-height: 1.5; color: #5F685F; }

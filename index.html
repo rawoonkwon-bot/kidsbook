@@ -1381,6 +1381,19 @@
     </form>
   </dialog>
   <!-- 신청 링크 팀방: 팀원에게 링크 보내기 (방명록 비밀글) -->
+  <!-- v709: 팀방 팀장이 팀원 모두에게 쪽지 -->
+  <dialog id="tnDlg" class="sheet kp">
+    <form method="dialog" class="kp-in ls-in">
+      <p class="kp-h">모두에게 쪽지</p>
+      <p class="kp-t" id="tnTeam"></p>
+      <label for="tnBody">보낼 말 <small id="tnN"></small></label>
+      <textarea id="tnBody" rows="5" maxlength="300" placeholder="팀원들에게 전할 말을 적어 주세요"></textarea>
+      <div class="tn-h"><b>받을 분</b> <span id="tnCnt"></span><button type="button" class="link-btn" id="tnAll"></button></div>
+      <div id="tnWho"></div>
+      <p class="tn-p">한 사람씩 방명록 비밀글로 들어가요. 다른 팀원에게는 안 보여요.</p>
+      <div class="kp-acts"><button type="button" class="btn" id="tnNo">닫기</button><button type="button" class="btn dark" id="tnGo" disabled>보내기</button></div>
+    </form>
+  </dialog>
   <dialog id="lsDlg" class="sheet kp">
     <form method="dialog" class="kp-in ls-in">
       <p class="kp-h">팀원에게 링크 보내기</p>
