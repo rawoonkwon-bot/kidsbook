@@ -7362,7 +7362,8 @@ body.winm > :is(header, main, .tabbar, .fab) { visibility: hidden; } body.winm :
 .jc-cnt { margin: 2px 2px 8px; font-size: 13px; }
 /* v720: 기록하기 — 단계 · 분야 */
 .r-lc { display: flex; gap: 6px; }
-.r-lc .st-sel { flex: 1; min-width: 0; min-height: 38px; font-size: 16px; } .r-lc .st-sel[hidden] { display: none; }
-.r-lc .st-sel.none { color: var(--muted); font-weight: 500; }
+.r-lc .st-sel { flex: 1; min-width: 0; min-height: 42px; font-size: 16px; font-weight: 700; background-color: #FFF6D6; border: 1.5px solid #E9C449; border-radius: 12px; color: #5A4500; } .r-lc .st-sel[hidden] { display: none; }
+.r-lc .st-sel.none { background-color: #FDEBD9; border-color: #EFB98A; color: #8A4A12; } /* v722: 안 고른 칸은 살구색 */
+.r-lcest { grid-column: 2; font-size: 12px; color: var(--muted); } .r-lcest[hidden] { display: none; }
 .r-orig { align-self: stretch; margin-left: 50px; border: 0; background: none; padding: 4px 2px; text-align: left; font: inherit; font-size: 13.5px; color: var(--muted); cursor: pointer; } .r-orig[hidden] { display: none; }
 .r-orig b { display: block; margin-top: 1px; color: var(--forest); font-size: 14.5px; }

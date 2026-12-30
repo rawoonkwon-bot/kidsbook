@@ -1735,14 +1735,17 @@ const lcRec = () => { const r0 = rec.existing, b = rec.book || {}; return { titl
 const lcKo = (t) => chosenShelf === "ko" || (chosenShelf === "focus" && isKoTitle(t));
 function paintLc(asked) {
   if (!rec) return; if (!asked) paintOrig();
-  const mine = rec, r = lcRec(), ko = lcKo(r.title), g0 = ko ? koGrade(r) : "", g = rec.lcGr ?? (KO_GR.includes(g0) ? g0 : ""), c = rec.lcCat ?? (BOOK_CATS.includes(r.category) ? r.category : "");
+  const mine = rec, r = lcRec(), ko = lcKo(r.title), g1 = ko ? koGrade(r) : "", soft = !!g1 && !r.gr && koDb(r).every((x) => x === "어른"), kl = rec.kl, g0 = (kl?.g && (!KO_GR.includes(g1) || soft) ? kl.g : g1), est = ko && rec.lcGr == null && !!kl?.g && g0 === kl.g && g0 !== g1 && !kl.sure, g = rec.lcGr ?? (KO_GR.includes(g0) ? g0 : ""), c = rec.lcCat ?? (BOOK_CATS.includes(r.category) ? r.category : "");
   $("rLcRow").hidden = !!PEEK; $("rLv").hidden = !ko; $("rLcT").textContent = ko ? "단계" : "분야";
   const opt = (name, list, v) => `<option value="">${name}</option>` + list.map((x) => `<option${x === v ? " selected" : ""}>${x}</option>`).join("");
   $("rLv").innerHTML = opt("단계", KO_GR, g); $("rCat").innerHTML = opt("분야", BOOK_CATS, c);
   $("rLv").classList.toggle("none", !g); $("rCat").classList.toggle("none", !c);
-  if (ko && !g && r.title && !asked) loadLvEst([r]).then(() => { if (rec === mine && document.activeElement !== $("rLv")) paintLc(true); }).catch(() => {});
+  $("rLcEst").hidden = !est; $("rLcEst").textContent = est ? (kl.src === "loan" ? "어림한 단계 · 자료 국립중앙도서관 도서관 정보나루" : "어림한 단계예요. 다르면 바꿔 주세요") : "";
+  /* v722: 회원 · 추천 목록에 없으면 우리 표(ko_lv)의 단계로 채워 둠. 고르지 않으면 기록에는 안 남아요 */
+  if (ko && (!g || soft) && r.title && !asked) { const k = r.isbn + "|" + r.title, again = () => { if (rec === mine && document.activeElement !== $("rLv")) paintLc(true); };
+    Promise.all([loadLvEst([r]).catch(() => {}), rec.klK === k ? 0 : sync.koLvOf(r.isbn, r.title).then((v) => { if (rec === mine) { rec.klK = k; rec.kl = v; } }).catch(() => {})]).then(again); }
 }
-$("rLv").addEventListener("change", (e) => { if (!rec) return; rec.lcGr = e.target.value; e.target.classList.toggle("none", !e.target.value); });
+$("rLv").addEventListener("change", (e) => { if (!rec) return; rec.lcGr = e.target.value; $("rLcEst").hidden = true; e.target.classList.toggle("none", !e.target.value); });
 $("rCat").addEventListener("change", (e) => { if (!rec) return; rec.lcCat = e.target.value; e.target.classList.toggle("none", !e.target.value); });
 $("rTitle").addEventListener("change", () => paintLc());
 // AR BookFinder 검색 주소: 외국 ISBN이면 ISBN으로, 한국에서 찍은 책(979-11, 978-89)이나 ISBN이 없으면 제목+작가로

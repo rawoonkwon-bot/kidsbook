@@ -810,6 +810,12 @@ export async function ourBook(isbn) {
   return { title: d.title || "", authors: d.authors ? d.authors.split(", ").filter(Boolean) : [], publisher: d.publisher || "", cover: d.cover || "", pages: d.pages > 0 ? d.pages : null,
     description: d.description || "", category: d.category || "", series: d.series || "", source: "우리 DB", lib: d.src === "lib", asked: !!d.asked };
 }
+const KL_G = { 초저: "초1~2", 초중: "초3~4", 초고: "초5~6", 청소년: "중등", "고등+": "고등+" };
+export async function koLvOf(isbn, title) { // v722: 우리 표의 한글책 단계 (그림책처럼 유아일 수도 있는 책은 비워 둠)
+  if (!user) return null;
+  const { data: d, error } = await withTimeout((await client()).rpc("ko_lv_of", { p_isbn: isbn || "", p_title: title || "" }), 6000);
+  return error || !d || d.also || !KL_G[d.lv] ? null : { g: KL_G[d.lv], sure: !!d.sure, src: d.src || "" };
+}
 // v640: 바깥에서 찾은 책 정보를 우리 DB에 (빈 칸만 채움) → 다음부터는 바깥에 안 물어봄
 export async function infoSave(isbn, b) {
   if (!user || !/^\d{13}$/.test(isbn || "") || !b?.title) return;
