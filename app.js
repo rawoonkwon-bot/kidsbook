@@ -8564,10 +8564,10 @@ function vAliasPull() {
   return vAlWait || (vAlWait = sync.videoAliases().then((l) => { if (l.length) { vAl = { d: localDay(), l }; vAlMap = null; try { localStorage.setItem("kbc-valias", JSON.stringify(vAl)); } catch { /* 기억만 못 함 */ } } }).catch(() => {}).finally(() => { vAlWait = null; }));
 }
 /* 영어영상 듣기 단계: 도서관 영상 목록(lib_video)의 V단계를 기록 제목 앞에 (폰에 하루 기억). 목록에 없는 영상은 안 붙임 */
-let vLv = (() => { try { return JSON.parse(localStorage.getItem("kbc-vlvs") || "null"); } catch { return null; } })() || { d: "", m: {} }, vLvAl = null, vLvAlM = null, vLvWait = null, vLvAt = 0;
+let vLv = (() => { try { localStorage.removeItem("kbc-vlvs"); return JSON.parse(localStorage.getItem("kbc-vlvs2") || "null"); } catch { return null; } })() || { d: "", m: {} }, vLvAl = null, vLvAlM = null, vLvWait = null, vLvAt = 0;
 function vLvPull() {
   if (vLv.d === localDay() || vLvWait || Date.now() - vLvAt < 60e3) return; vLvAt = Date.now();
-  vLvWait = sync.libVideoLevels().then((m) => { if (!Object.keys(m).length) return; vLv = { d: localDay(), m }; vLvAl = null; try { localStorage.setItem("kbc-vlvs", JSON.stringify(vLv)); } catch { /* 기억만 못 함 */ } try { renderDayInline(); } catch { /* 달력 아님 */ } lvMomRepaint(); }).catch(() => {}).finally(() => { vLvWait = null; });
+  vLvWait = sync.libVideoLevels().then((m) => { if (!Object.keys(m).length) return; vLv = { d: localDay(), m }; vLvAl = null; try { localStorage.setItem("kbc-vlvs2", JSON.stringify(vLv)); } catch { /* 기억만 못 함 */ } try { renderDayInline(); } catch { /* 달력 아님 */ } lvMomRepaint(); }).catch(() => {}).finally(() => { vLvWait = null; });
 }
 function vLvOf(t) { /* 이름 → 1~6 (모르면 0). 「채널 · 영상 제목」은 영상이 없으면 채널로 */
   vLvPull(); t = String(t || ""); if (vLvAl !== vAl) { vLvAl = vAl; vLvAlM = {}; for (const x of vAl.l) if (vLv.m[x.k]) vLvAlM[x.main] = vLv.m[x.k]; }
@@ -13997,7 +13997,7 @@ async function nslFetch() {
 }
 // ---------- v579: 바나나 도서관 (lib_book: 회원 책 전체 + 교보 BEST · 읽은 집 수만) ----------
 const BL_SHELF = { ko: ["그림책", "동화·명작·고전", "과학·수학·컴퓨터", "사회·역사·철학", "문화·예술·인물", "사전·도감", "학습만화", "청소년·중고등", "기타"],
-  en: ["그림책", "그림책 같은 리더스", "리더스", "챕터북", "소설", "지식책", "사전·만화", "학습서", "기타"] };
+  en: ["그림책", "리더스", "챕터북", "소설", "지식책", "사전·만화", "학습서", "기타"] };
 const blSh = (x) => (x === "사전·만화" ? "만화" : x); /* v610: 사전은 지식책으로 옮겨서 이름은 「만화」로 보여요 (DB 값은 그대로) */
 const BL_SUB = { "청소년·중고등": ["소설", "시·에세이", "인문·철학", "사회·시사", "역사", "과학·수학", "진로·자기계발", "예술"],
   "학습만화": ["한국사", "세계사", "과학", "수학", "동식물·환경", "고전·명작", "교양·경제", "신화·종교"] };
