@@ -1,8 +1,8 @@
 // 책 기록 → 엑셀(.xlsx) 파일. 기기 안에서만 만들어요 (다른 부품 없이).
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const COLS = [
-  ["번호", 6], ["책장", 9], ["분야", 9], ["단계", 7], ["책제목", 40], ["지은이", 16], ["출판사", 16],
-  ["쪽수", 7], ["다 읽은 날", 16], ["횟수", 6], ["별점", 9], ["집", 5], ["메모", 30], ["ISBN", 15],
+  ["다 읽은 날", 16], ["책장", 9], ["제목", 40], ["지은이", 16], ["출판사", 16], ["분야", 10], ["학년 · AR", 10],
+  ["쪽수", 7], ["읽은 횟수", 9], ["별점", 9], ["한줄평", 34], ["우리 집 책", 10], ["ISBN", 15],
 ];
 const SUM_COLS = [["아이", 12], ["전체 책", 9], ["다 읽은 책", 11], ["읽는 중", 9], ["한글책", 9], ["영어책", 9], ["집중듣기", 10], ["다 읽은 쪽수", 13]];
 
@@ -51,12 +51,12 @@ const stars = (n) => (n > 0 ? "★".repeat(Math.min(5, n)) + "☆".repeat(Math.m
 export function bookRows(recs, h) {
   const day = (r) => r.doneDay || (r.finishes || []).map((f) => f.day).filter(Boolean).sort().at(-1) || r.sessions?.map((s) => s.day).filter(Boolean).sort().at(-1) || r.date || "";
   const sorted = [...recs].sort((a, b) => (day(a) < day(b) ? -1 : day(a) > day(b) ? 1 : 0));
-  return sorted.map((r, i) => {
+  return sorted.map((r) => {
     const fin = (r.finishes || []).length || (r.done ? 1 : 0);
     const upto = Math.max(0, ...(r.sessions || []).map((s) => Number(s.to) || 0));
     const when = r.done ? (r.doneDay || day(r)) : `읽는 중${upto ? ` (${upto}쪽까지)` : ""}`;
-    return { r, row: [i + 1, h.shelfName(r), r.category || "", r.srcLevel ? String(r.srcLevel) : "", r.title || "", r.authors || "", r.publisher || "",
-      Number(r.totalPages) || "", when, fin || "", stars(Number(r.score) || 0), r.home ? "O" : "", h.plain(r.note || "").replace(/\s+/g, " ").trim().slice(0, 500), r.isbn || ""] };
+    return { r, row: [when, h.shelfName(r), r.title || "", r.authors || "", r.publisher || "", r.category || "", h.level(r) || "",
+      Number(r.totalPages) || "", fin || "", stars(Number(r.score) || 0), h.plain(r.note || "").replace(/\s+/g, " ").trim().slice(0, 500), r.home ? "O" : "", r.isbn || ""] };
   }).reverse().map((x) => x.row);
 }
 export function buildBookXlsx(kids, records, h) {
@@ -65,7 +65,7 @@ export function buildBookXlsx(kids, records, h) {
   const sheets = [], sum = [];
   list.forEach((k, i) => {
     const recs = records.filter((r) => (kids.length ? r.kid === k.id : true));
-    sheets.push({ name: names[i], xml: sheetXml(COLS, bookRows(recs, h), [3, 3, 3, 3, 2, 2, 2, 4, 3, 3, 5, 3, 2, 3]) });
+    sheets.push({ name: names[i], xml: sheetXml(COLS, bookRows(recs, h), [3, 3, 2, 2, 2, 3, 3, 4, 3, 5, 2, 3, 3]) });
     const done = recs.filter((r) => r.done || (r.finishes || []).length);
     const by = (s) => recs.filter((r) => h.shelfKey(r) === s).length;
     sum.push([k.nick || "", recs.length, done.length, recs.length - done.length, by("ko"), by("en"), by("focus"),

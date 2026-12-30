@@ -39,7 +39,7 @@ function build(recs0, shelfOf0, kidName, today, arOf0, year0) {
   const yList = [...years.keys()].sort().reverse();
   const kf = (d) => (ALL ? d.slice(0, 4) : d.slice(0, 7)), inP = (d) => ALL || (year ? d.startsWith(year) : d.slice(0, 7) >= months[0]);
   let pMin = 0; const pDays = new Set();
-  const byM = new Map(months.map((k) => [k, { ko: 0, en: 0, focus: 0 }])), arM = new Map(months.map((k) => [k, Array(AN).fill(0)]));
+  const byM = new Map(months.map((k) => [k, { ko: 0, en: 0, focus: 0 }]));
   const cnt = { ko: 0, en: 0, focus: 0 }, au = new Map(), se = new Map();
   let mBooks = 0, yBooks = 0, mMin = 0, yMin = 0, all = 0; const mDays = new Set(), yDays = new Set(), stars = [], band = BANDS.map(() => 0), unk = []; let enAll = 0;
   for (const r of recs) {
@@ -47,7 +47,7 @@ function build(recs0, shelfOf0, kidName, today, arOf0, year0) {
     if (!fin.length && !(r.sessions || []).some((x) => x.day && inP(x.day))) continue;
     if (fin.length) { cnt[sh] = (cnt[sh] || 0) + 1; all++; }
     for (const f of fin) {
-      const k = kf(f.day); if (byM.has(k)) { byM.get(k)[sh]++; const a = sh === "en" && arOf(r); if (a) arM.get(k)[Math.min(AN - 1, Math.floor(a))]++; }
+      const k = kf(f.day); if (byM.has(k)) { byM.get(k)[sh]++; }
       if (f.day.startsWith(ym)) mBooks++; if (f.day.startsWith(yr)) yBooks++;
     }
     for (const s of r.sessions || []) {
@@ -78,12 +78,8 @@ function build(recs0, shelfOf0, kidName, today, arOf0, year0) {
   let arHtml = "";
   if (enAll) {
     const bmax = Math.max(1, ...band); // v497: 막대는 AR 아는 책끼리 견줘요 (모름이 많아도 막대가 안 작아지게)
-    // 달마다 AR 단계별 권수 표 (잠수네식) — 그달 가장 많이 읽은 단계에 표시
-    const mRows = months.filter((k) => arM.get(k).some(Boolean)), cols = AH.map((_, i) => i).filter((i) => mRows.some((k) => arM.get(k)[i]));
-    const arTbl = mRows.length ? `<div class="rp-arm"><table><thead><tr><th class="c0">AR</th>${cols.map((i) => `<th>${AH[i]}</th>`).join("")}</tr></thead><tbody>${mRows.map((k) => { const v = arM.get(k), top = Math.max(...v); return `<tr${k === (ALL ? today.slice(0, 4) : ym) ? ' class="now"' : ""}><td>${ALL ? `${k}년` : `${k.slice(2, 4)}.${+k.slice(5)}월`}</td>${cols.map((i) => `<td${v[i] === top ? ' class="mx"' : ""}>${v[i] || ""}</td>`).join("")}</tr>`; }).join("")}</tbody></table><p>숫자는 ${ALL ? "그해" : "그달"} 다 읽은 영어책 권수예요 (집중듣기는 빼요). 칸 위 숫자는 AR 점대(3 = AR 3.0~3.9)이고, 초록 칸이 ${ALL ? "그해" : "그달"} 가장 많이 읽은 단계예요. 같은 책은 여러 날 읽어도 마지막 다 읽은 달에 한 권으로 세요. AR이 없고 렉사일만 있는 책은 렉사일을 AR로 대략 바꿔서 넣었어요.</p></div>` : "";
     const rows = band.map((n, i) => (n ? `<div class="rp-lv"><span>${BANDS[i]}</span><i><em style="width:${(n / bmax) * 100}%;background:${BC[i]}"></em></i><b>${n.toLocaleString()}권</b></div>` : "")).join("");
     arHtml = `<h4 class="rp-h rp-arh">영어책 AR 단계 <small>${ALL ? "지금까지" : year ? `${year}년` : "최근 12달"} 다 읽은 영어책 ${enAll.toLocaleString()}권</small>%%YD%%</h4>
-  ${arTbl}
   <div class="rp-lvs">${rows}${unk.length ? `<button type="button" class="rp-lv rp-unk" data-rpunk><span>AR 모름</span><i><em style="width:${Math.min(100, (unk.length / bmax) * 100)}%"></em></i><b>${unk.length.toLocaleString()}권 ›</b></button>` : ""}</div>
   ${unk.length ? `<div class="rp-unkl" id="rpUnk" hidden><p class="rp-none">책을 누르면 기록이 열려요. AR을 적으면 리포트에 바로 들어가고, 다른 집 같은 책에도 채워져요. 바나나북코드가 매일 새벽 모르는 책의 AR도 찾아서 채워요.</p><ol class="rp-ol rp-st">${unk.sort((a, b) => b.d.localeCompare(a.d)).slice(0, 300).map((x) => `<li><button type="button" data-rpid="${esc(x.id)}"><span>${esc(x.t)}</span><b>${md(x.d)}</b></button></li>`).join("")}</ol></div>` : ""}`;
   }

@@ -34,6 +34,11 @@ function enLabels(title, authors) {
 const MID_LONG = new Map(), MID_SHORT = new Map();
 for (const l of MID.split("\n")) { const [t, au, c] = l.split("\t"); if (!t || !c) continue; if (au) MID_SHORT.set(t, [...(MID_SHORT.get(t) || []), [au, c]]); else MID_LONG.set(t, c); }
 const MID_LV = ["초저", "초중", "초고", "중등", "고등"];
+// v712: 한글책 수준은 학년으로 (초1~2 · 초3~4 · 초5~6). 이어지는 학년은 묶어서 「초3~6」
+const koGr = (ls) => { const e = ["초저", "초중", "초고"].map((x, i) => (ls.includes(x) ? i : -1)).filter((i) => i >= 0), o = [];
+  for (const i of e) { const p = o.at(-1); if (p && p[1] === i - 1) p[1] = i; else o.push([i, i]); }
+  return [...o.map(([a, b]) => `초${a * 2 + 1}~${b * 2 + 2}`), ...ls.filter((x) => !/^초/.test(x))].join("·"); };
+const koGr1 = (s) => { const m = /초([135])~\d|중등|고등/.exec(s); return !m ? "" : m[1] ? `초${m[1]}~${+m[1] + 1}` : m[0]; };
 const MID_HIDE = new Set(["가족 낭독"]); // v243: 띠에서 빼는 분류 // 수준은 이 순서로, 나머지는 주제
 function midLabel(title, authors, publisher = "") {
   const au = String(Array.isArray(authors) ? authors.join(",") : authors || "").replace(/\s/g, "");
@@ -41,7 +46,7 @@ function midLabel(title, authors, publisher = "") {
   const pubOk = (x) => x.length >= 2 && pb.length >= 2 && (pb.includes(x) || x.includes(pb)); // 지은이를 모르는 짧은 제목은 출판사로 맞춤
   const fmt = (ls) => { // 수준(초저~고등)은 한데 묶어 "○○ 수준", 그 뒤에 주제 (주제는 네 개까지)
     const lv = MID_LV.filter((x) => ls.includes(x)), tp = [...new Set(ls.filter((x) => !MID_LV.includes(x) && !MID_HIDE.has(x)))].slice(0, 4);
-    return [lv.length ? `${lv.join("·")} 수준` : "", ...tp].filter(Boolean).join(" · ");
+    return [lv.length ? `${koGr(lv)} 수준` : "", ...tp].filter(Boolean).join(" · ");
   };
   const en = enLabels(title, authors);
   if (en.length) return fmt(en);
@@ -134,8 +139,8 @@ function infoRowsHtml(x, ar, extra = []) {
   const ml = midLabel(title, authors, publisher), parts = ml ? ml.split(" · ") : [];
   const lv = (parts.find((p) => /수준$/.test(p)) || "").replace(/\s*수준$/, ""), tp = parts.filter((p) => p && !/수준$/.test(p));
   const lx = en ? lvLine(title, authors) : "";
-  if (!(en && ar.has) && (lv || lx)) rows.push(["수준", [lv, lx].filter(Boolean).map(esc).join(" · ")]); // 영어책은 AR이 있으면 수준 줄은 빼요
-  else if (!en && !lv) { const k = koEst(title, ar.again, x.series, isbn); if (k) rows.push(["수준", `<b class="bi-lvest">${esc(k)}</b><small class="bi-ref">추정</small>`]); } // v444: 한글책 수준 추정(잠수네 JK 단계)
+  if (!(en && ar.has) && (lv || lx)) rows.push([en ? "수준" : "학년", [lv, lx].filter(Boolean).map(esc).join(" · ")]); // 영어책은 AR이 있으면 수준 줄은 빼요
+  else if (!en && !lv) { const k = koEst(title, ar.again, x.series, isbn); if (k) rows.push(["학년", `<b class="bi-lvest">${esc(k)}</b>`]); } // v712: 도서번호(ISBN) 대상 · 교과 연계 · 사서 추천 등으로 정한 학년
   { const g = genreOf(isbn, title, ar.again); if (g) rows.push(["분류", `<span class="bi-gen">${esc(g)}</span><small class="bi-ref">도서관 분류</small>`]); } // v576
   const bf = en ? bftLine(title, authors).split(" · ") : [];
   if (bf[0]) rows.push(["분야", esc(bf[0])]);
@@ -150,23 +155,14 @@ function infoRowsHtml(x, ar, extra = []) {
 }
 // v444: 추정 단계 — 진짜 값(AR·물꼬방 등)이 없을 때만. 영어는 잠수네 [J숫자] 또는 회원 잠수네 기록에서 모은 J 단계(book_jlv) → AR 범위(jam_ar_est),
 // 한글은 잠수네 JK 단계로 만든 수준(book_kolv). 찾는 동안은 비워 두고, 찾으면 again()으로 다시 그림
-const EST = new Map(); let JAM_EST = null, jamEstAsk = false;
+const EST = new Map(); 
 function enEst(title, again) {
-  if (!JAM_EST) { if (!jamEstAsk) { jamEstAsk = true; sync.jamArEst().then((v) => { JAM_EST = v; jamEstAsk = false; if (Object.keys(v).length) again?.(); }); } return null; }
   { // v521: 같은 시리즈(ORT 7단계 등) 책들의 AR 범위가 있으면 그것 먼저 (잠수네 J 범위보다 좁아요)
     const keys = [arNormLast(title), arNorm(title), arNormFull(title)].filter((k) => k && k.length >= 4), mk = "es:" + keys.join("|");
     if (keys.length && !EST.has(mk)) { EST.set(mk, undefined); sync.enSeriesAr(keys).then((v) => { EST.set(mk, v); if (v) again?.(); }); }
     const v = EST.get(mk); if (v) return v.lo === v.hi ? `${v.lo}쯤` : `${v.lo}~${v.hi}쯤`;
   }
-  const m = String(title || "").match(JAM_PRE);
-  let jk = m && /^j$/i.test(m[1]) && /^\d+$/.test(m[2] || "") ? Number(m[2]) : null;
-  if (jk == null) {
-    const keys = [arNorm(title), arNormFull(title), arNormLast(title)], mk = "en:" + keys.join("|");
-    if (!EST.has(mk)) { EST.set(mk, undefined); sync.bookEst("en", keys).then((v) => { EST.set(mk, v); if (v != null) again?.(); }); return null; }
-    jk = EST.get(mk);
-  }
-  const r = jk != null ? JAM_EST[jk] : null;
-  return r ? `${r[0]}~${r[1]}쯤` : null;
+  return null;
 }
 // v516: 한글책 수준 열쇠 — 제목 전체 · 콜론 앞 · 시리즈(제목에서 숫자 앞 4글자 이상, DB book_kolv의 's:시리즈' 줄). 앞에서부터 먼저 찾은 것
 function koKeys(title, series, isbn) {
@@ -745,7 +741,7 @@ document.querySelectorAll(".tabbar button").forEach((b) => b.addEventListener("c
   new MutationObserver(mirror).observe(mt, { attributes: true, attributeFilter: ["hidden"], subtree: true, childList: true, characterData: true });
   mirror();
 }
-// v469: 포트폴리오의 「1년 기록표」를 컴퓨터 소식 탭에서는 수학 공부 시간 옆에 펼쳐 보여 줘요 (같은 표를 옮겨 와요)
+// v469: 포트폴리오의 「1년 돌아보기」를 컴퓨터 소식 탭에서는 수학 공부 시간 옆에 펼쳐 보여 줘요 (같은 표를 옮겨 와요)
 const ytHome = { p: null, n: null, open: false };
 function placeYt(tab) {
   const yt = $("yearTable"); if (!yt) return;
@@ -990,7 +986,7 @@ const SP_VIEW_KEY = "kbc-shelf-view";
 let spKey = "ko", spPageNo = 1, spSortBy = "recent", spQ = "";
 const spNorm = (t) => String(t || "").toLowerCase().replace(/^\s*\[[^\]]*\]\s*/, "").replace(/[\s.,:;!?'"·\-()]/g, "");
 // v479: 잠수네 한글책도 제목 앞에 단계 [JK5] (영어책은 제목에 [J4]가 원래 붙어 있어요)
-const spTitle = (r) => { const t = String(r.title || ""), lv = String(r.srcLevel || ""); return lv && !/^\s*\[/.test(t) ? `[${lv}] ${t}` : t; };
+const spTitle = (r) => String(r.title || ""); // v712: 옮긴 기록에 단계 표시를 따로 붙이지 않아요
 const spPer = () => (WIDE.matches ? 48 : 24);
 const spView = () => { try { return localStorage.getItem(SP_VIEW_KEY) === "l" ? "l" : "g"; } catch { return "g"; } };
 function openShelfPage(key) {
@@ -1870,9 +1866,7 @@ function arRef(title, authors) {
   if (v == null) { const m = /^[^:]{2,60}?\s*#?\d{1,3}\s*:\s*(.{3,})$/.exec(String(title || "")); if (m) v = arRef0(m[1], authors); }
   if (v == null) return v;
   try {
-    const m = /^J(\d+)$/i.exec(String(jamLevel(title) || "")); let j = m ? Number(m[1]) : null;
-    if (j == null) j = lvEst.en.get(arNorm(title)) ?? lvEst.en.get(arNormFull(title)) ?? lvEst.en.get(arNormLast(title)) ?? null;
-    const rg = j != null ? (lvJam?.[j] || JAM_AR_DEF[j]) : null, a = arNum(v);
+    const m = /^J(\d+)$/i.exec(String(jamLevel(title) || "")), rg = m ? JAM_AR_DEF[Number(m[1])] : null, a = arNum(v);
     if (rg && a && (a < rg[0] - 1.5 || a > rg[1] + 1.5)) return null;
   } catch { /* 표를 아직 못 읽음 */ }
   return v;
@@ -3182,12 +3176,10 @@ function fillView(r) {
   $("vSeries").textContent = r.series ? `시리즈 · ${r.series}` : "";
   $("vEditBtn").hidden = !!PEEK; $("vEditBox").hidden = true;
   paintMid("vMid", r.title, r.authors, r.isbn, r.publisher);
-  { const jl = r.srcLevel || jamLevel(r.title); // v414: 내 책장에서는 단계를 직접 고를 수 있어요
-    // v486: 고르는 칸은 뺐어요 (대장님 12/17). 내 잠수네 기록 단계가 있으면 그대로, 없으면 우리 DB 단계를 글씨로만
-    // v526: 다시 「고치기」로 내 책 단계를 직접 고를 수 있게 (회원 요청 · 나만 보여요)
-    const pick = `<button type="button" class="jk-ed" id="vJkEd">${jl ? "고치기" : "단계 적기"}</button><select id="vJk" hidden aria-label="잠수네 단계"><option value="">${jl ? "단계 지우기" : "단계 고르기"}</option>${jkOpts(r).map((o) => `<option${o === r.srcLevel ? " selected" : ""}>${o}</option>`).join("")}</select>`;
-    $("vLevel").innerHTML = PEEK ? "" : (jl ? `<span class="jk-pick">잠수네 단계 <b>${esc(jl)}</b></span> <span class="only-me">(나만 보여요)</span>` : `<span class="lv-db" id="vLvDb"></span>`) + pick;
-    if (!PEEK && !jl) { const paintDb = () => { const el = $("vLvDb"); if (!el || viewing?.id !== r.id) return; el.textContent = lvDbTxt(r).replace(/^ · /, ""); }; paintDb(); loadLvEst([r]).then(paintDb).catch(() => {}); } } // 내 책장에서만 (계정의 비공개 칸에 보관)
+  { const ko = isKoTitle(r.title) || shelfOf(r) === "ko"; $("vLevel").innerHTML = ""; // v712: 한글책 학년 — 모르거나 다르면 회원이 골라요
+    const put = () => { const el = $("vLevel"); if (!ko || viewing?.id !== r.id || el.querySelector("#vGr:not([hidden])")) return; const g = koGrade(r);
+      el.innerHTML = `<span class="v-gr">${esc(g || "학년 모름")}</span>${PEEK ? "" : `<button type="button" class="jk-ed" id="vGrEd">${KO_GR.includes(g) ? "고치기" : "학년 고르기"}</button><select id="vGr" hidden aria-label="학년"><option value="">${r.gr ? "내가 고른 것 지우기" : "학년 고르기"}</option>${KO_GR.map((x) => `<option${x === r.gr ? " selected" : ""}>${x}</option>`).join("")}</select>`}`; };
+    put(); if (ko) loadLvEst([r]).then(put).catch(() => {}); }
   // v522: 책 정보는 같은 모양 꼬리표 한 줄 (책장 · 쪽수 · 시간 · 단계 · 우리 집 책) — v526: 독서 포인트는 뺌 (쪽수와 헷갈려요 · 통계에 합계가 있어요)
   $("vMeta").innerHTML = [SHELVES[shelfOf(r)], r.totalPages && `${r.totalPages}쪽`, (minsOf(r) + bookMins(r)) && fmtMin(minsOf(r) + bookMins(r))].filter(Boolean).map((x) => `<span class="v-chip">${esc(x)}</span>`).join("");
   $("vMeta").append(V_LEVEL, V_HOME);
@@ -3314,18 +3306,13 @@ $("vShelf").addEventListener("click", (e) => {
   viewing.shelf = to; saveRecords(); render(); fillView(viewing);
   toast(`${SHELVES[to]} 책장으로 옮겼어요`);
 });
-// v414: 잠수네 단계 직접 붙이기 (나만 보는 칸 srcLevel — 공개 기록·다른 집에는 안 나가요)
-// v486: 잠수네 기록을 가져온 집에만 "잠수네 단계" 칸을 보여요
-const hasJamRecs = () => { try { return allRecords.some((x) => isJamRec(x)); } catch { return false; } };
-// v486: 한글책은 잠수네 JK1~JK10만, 영어책은 J0~J10만 (잠수네는 한글책을 모두 JK로 매겨요)
-const jkOpts = (r) => (isKoTitle(r.title) || shelfOf(r) === "ko" ? Array.from({ length: 10 }, (_, i) => `JK${i + 1}`) : Array.from({ length: 11 }, (_, i) => `J${i}`));
-const JK_OPTS = [...Array.from({ length: 9 }, (_, i) => `J${i + 1}`), ...Array.from({ length: 9 }, (_, i) => `JK${i + 1}`)];
-$("vLevel").addEventListener("click", (e) => { if (!e.target.closest("#vJkEd")) return; const sel = $("vJk"); e.target.hidden = true; sel.hidden = false; try { sel.showPicker?.(); } catch { sel.focus(); } });
+// v712: 한글책 학년 고르기 — 내 기록에는 바로, 두 집이 같은 학년을 고르면 다른 집에도 (고른 집 이름은 안 보여요)
+$("vLevel").addEventListener("click", (e) => { if (!e.target.closest("#vGrEd")) return; const sel = $("vGr"); e.target.closest("#vGrEd").hidden = true; sel.hidden = false; try { sel.showPicker?.(); } catch { sel.focus(); } });
 $("vLevel").addEventListener("change", (e) => {
-  if (e.target.id !== "vJk" || !viewing || PEEK) return;
-  const v = e.target.value;
-  if (v) viewing.srcLevel = v; else delete viewing.srcLevel;
-  saveRecords(); fillView(viewing); toast(v ? `잠수네 단계 ${v}로 적었어요 (나만 보여요)` : "잠수네 단계를 지웠어요");
+  if (e.target.id !== "vGr" || !viewing || PEEK) return;
+  const v = e.target.value, r = viewing; e.target.hidden = true;
+  if (v) r.gr = v; else delete r.gr;
+  saveRecords(); sync.gradePick(koKeys(r.title, "", r.isbn)[0], v); fillView(r); toast(v ? `${v} 책으로 적었어요. 고마워요` : "고른 학년을 지웠어요");
 });
 $("vCat").addEventListener("change", () => { if (!viewing) return; viewing.category = $("vCat").value; saveRecords(); render(); toast("분야를 바꿨어요"); });
 $("vTotalSave").addEventListener("click", () => {
@@ -4065,10 +4052,10 @@ function renderCalendar() {
   renderDayInline();
   renderYearTable();
 }
-// ---------- 포트폴리오: 1년 기록표 (아이별, 하루 평균 = 그 기간 시간 ÷ 달력 날 수, 이번 달은 오늘까지 지난 날 수) ----------
-const YT_WIDE = matchMedia("(min-width: 900px)");
-let ytYear = new Date().getFullYear(), ytPick = null, ytMode = "a";
-const ytFmt = (m, tight) => { m = Math.round(m); if (!m) return "–"; const h = Math.floor(m / 60), r = m % 60; return h ? `${h}h${r ? (tight ? "" : " ") + r + "m" : ""}` : `${r}m`; };
+// ---------- 포트폴리오: 1년 돌아보기 (v712) — 하루가 한 칸, 많이 한 날은 진하게. 달을 누르면 그 달에 한 일 ----------
+const STAT_LOCK = true; // v712: 1년 돌아보기 · 학년으로 보기는 잠가 둠 (대장님 12/30). false 로 바꾸고 styles.css 의 「잠근 통계」 줄을 지우면 다시 보여요
+let ytYear = new Date().getFullYear(), ytM = null;
+const ytFmt = (m) => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? `${h}시간${r ? ` ${r}분` : ""}` : `${r}분`; };
 /* v700: 기록이 있는 날을 한 번에 모아 둠 (날마다 catsOn 을 부르면 1년 표에서 1초 넘게 멈춤). catsOn(day).length > 0 과 같은 뜻 */
 function recDaySet() {
   const cs = new Map(CATS.map((c) => [c.key, c])), out = new Set();
@@ -4077,49 +4064,29 @@ function recDaySet() {
   return out;
 }
 function renderYearTable() {
-  const box = $("yearTable"); if (!box?.open) return;
-  const today = localDay(), now = new Date(), wide = YT_WIDE.matches, Y = ytYear;
-  // v414: 컴퓨터는 1~12월을 한 표로 (분기별도 고를 수 있어요). 휴대폰은 석 달씩 + 1년(분기)
-  const picks = wide ? ["1~12월", "분기별"] : ["1~3월", "4~6월", "7~9월", "10~12월", "1년"];
-  if (ytPick == null || ytPick >= picks.length) ytPick = wide ? 0 : Y === now.getFullYear() ? Math.floor(now.getMonth() / 3) : picks.length - 1;
-  $("ytYear").textContent = `${Y}년`;
-  $("ytNext").disabled = Y >= now.getFullYear();
-  $("ytQ").innerHTML = picks.map((t, i) => `<button type="button" role="radio" data-q="${i}" aria-checked="${i === ytPick}">${t}</button>`).join("");
-  let ym = $("ytMode"); if (!ym) { ym = document.createElement("div"); ym.id = "ytMode"; ym.className = "yrt-m"; ym.setAttribute("role", "radiogroup"); ym.setAttribute("aria-label", "하루 평균 · 총시간"); $("ytQ").after(ym); ym.addEventListener("click", (e) => { const b = e.target.closest("[data-ym]"); if (b && b.dataset.ym !== ytMode) { ytMode = b.dataset.ym; renderYearTable(); } }); }
-  ym.innerHTML = [["a", "하루 평균"], ["t", "총시간"]].map(([k, t]) => `<button type="button" role="radio" data-ym="${k}" aria-checked="${ytMode === k}">${t}</button>`).join("");
-  const year = ytPick === picks.length - 1;
-  const cols = year ? [0, 1, 2, 3].map((q) => ({ t: `${q + 1}분기`, ms: [q * 3, q * 3 + 1, q * 3 + 2] }))
-    : Array.from({ length: wide ? 12 : 3 }, (_, i) => { const m = wide ? i : ytPick * 3 + i; return { t: `${m + 1}월`, ms: [m] }; });
-  // 날마다 카테고리별 시간: 스캔한 책 기록(책장) + 포트폴리오에 적은 시간
-  const md = {};
-  const add = (day, k, v) => { if (v && day?.startsWith(`${Y}-`)) { const o = (md[day] ||= {}); o[k] = (o[k] || 0) + v; } };
+  const box = $("yearTable"); if (STAT_LOCK || !box?.open) return;
+  const today = localDay(), now = new Date(), Y = ytYear, p2 = (n) => String(n).padStart(2, "0");
+  $("ytYear").textContent = `${Y}년`; $("ytNext").disabled = Y >= now.getFullYear();
+  const md = {}, add = (day, k, v) => { if (v && day?.startsWith(`${Y}-`)) { const o = (md[day] ||= {}); o[k] = (o[k] || 0) + v; } };
   for (const r of records) for (const ss of r.sessions) add(ss.day, shelfOf(r), ss.minutes || 0);
   for (const j of journal) add(j.day, j.cat, j.minutes || 0);
-  const cats = catsFor(activeKid).filter((c) => c.kind !== "note").map((c) => CAT[c.key] || c)
-    .filter((c) => !c.hidden || Object.values(md).some((o) => o[c.key]));
-  const has = recDaySet();
-  for (const c of cols) {
-    c.days = []; c.rec = 0; c.sum = {};
-    for (const m of c.ms) { const last = new Date(Y, m + 1, 0).getDate(); for (let d = 1; d <= last; d++) { const day = localDay(new Date(Y, m, d)); if (day <= today) c.days.push(day); } }
-    for (const day of c.days) { if (has.has(day) || md[day]) c.rec++; for (const k in md[day] || {}) c.sum[k] = (c.sum[k] || 0) + md[day][k]; }
-  }
-  const tight = (!wide && cols.length >= 4) || cols.length >= 12;
-  const td = (c, v) => (c.days.length ? `<td>${v}</td>` : `<td class="fut"></td>`);
-  let rows = `<tr><td>기록일수</td>${cols.map((c) => td(c, `${c.rec}일`)).join("")}</tr>`;
-  // v469: [하루 평균 | 총시간] — 카테고리마다 그 기간 하루 평균 또는 모두 더한 시간
-  const val = (c, v) => ytFmt(ytMode === "t" ? v : v / (c.days.length || 1), tight);
-  rows += cats.map((cat) => `<tr><td>${esc(cat.name)}</td>${cols.map((c) => td(c, val(c, c.sum[cat.key] || 0))).join("")}</tr>`).join("");
-  rows += `<tr><td>${ytMode === "t" ? "모두" : "합계"}</td>${cols.map((c) => td(c, val(c, cats.reduce((a, cat) => a + (c.sum[cat.key] || 0), 0)))).join("")}</tr>`;
-  $("ytHead").innerHTML = `<th>구분</th>${cols.map((c) => `<th>${c.t}</th>`).join("")}`;
-  $("ytBody").innerHTML = cats.length ? rows : `<tr><td class="yrt-empty" colspan="${cols.length + 1}">시간을 적는 카테고리가 없어요</td></tr>`;
-  box.querySelector("table").classList.toggle("y4", tight && !wide);
-  box.querySelector("table").classList.toggle("y12", cols.length >= 12); // v414
+  const has = recDaySet(), sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
+  const lv = (d) => { const m = sum(md[d]); return !m ? (has.has(d) ? 1 : 0) : m < 30 ? 1 : m < 60 ? 2 : m < 120 ? 3 : 4; };
+  const days = (m) => Array.from({ length: new Date(Y, m + 1, 0).getDate() }, (_, i) => `${Y}-${p2(m + 1)}-${p2(i + 1)}`);
+  const cnt = Array.from({ length: 12 }, (_, m) => days(m).filter((d) => lv(d)).length);
+  if (ytM == null) { ytM = cnt.findLastIndex((x) => x > 0); if (ytM < 0) ytM = Y === now.getFullYear() ? now.getMonth() : 0; }
+  const M = ytM, ds = days(M), by = {}; for (const d of ds) for (const k in md[d] || {}) by[k] = (by[k] || 0) + md[d][k];
+  const all = sum(by), ks = Object.keys(by).sort((a, b) => by[b] - by[a]), top = Math.max(1, ...ks.map((k) => by[k]));
+  const pre = `${Y}-${p2(M + 1)}`, nb = records.filter((r) => (r.finishes || []).some((f) => f.day?.startsWith(pre))).length;
+  $("ytBox").innerHTML = `<div class="yr-g">${cnt.map((c, m) => `<button type="button" class="yr-m${m === M ? " on" : ""}" data-m="${m}" aria-pressed="${m === M}" aria-label="${m + 1}월 ${c}일 기록"${Y === now.getFullYear() && m > now.getMonth() ? " disabled" : ""}><b>${m + 1}월</b><span>${days(m).map((d) => `<i class="${d > today ? "f" : `l${lv(d)}`}"></i>`).join("")}</span><small>${c ? `${c}일` : ""}</small></button>`).join("")}</div>
+    <p class="yr-lg">하루가 한 칸이에요 <i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> 오래 한 날일수록 진해요</p>
+    <div class="yr-d"><h4>${M + 1}월</h4><p>${cnt[M] ? [`<b>${cnt[M]}일</b> 기록`, all ? `모두 <b>${ytFmt(all)}</b>` : "", nb ? `다 읽은 책 <b>${nb}권</b>` : ""].filter(Boolean).join(" · ") : "기록이 없어요"}</p>
+    ${ks.map((k) => `<div class="yr-b"><b>${esc(CAT[k]?.name || SHELVES[k] || "그 밖")}</b><span><i style="width:${(by[k] / top) * 100}%;background:${CAT[k]?.color || "var(--forest)"}"></i></span><small>${ytFmt(by[k])}</small></div>`).join("")}</div>`;
 }
 $("yearTable").addEventListener("toggle", renderYearTable);
-$("ytQ").addEventListener("click", (e) => { const b = e.target.closest("button[data-q]"); if (b) { ytPick = Number(b.dataset.q); renderYearTable(); } });
-$("ytPrev").addEventListener("click", () => { ytYear--; ytPick = null; renderYearTable(); });
-$("ytNext").addEventListener("click", () => { if (ytYear < new Date().getFullYear()) { ytYear++; ytPick = null; renderYearTable(); } });
-YT_WIDE.addEventListener?.("change", () => { ytPick = null; renderYearTable(); });
+$("ytBox").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (b) { ytM = Number(b.dataset.m); renderYearTable(); } });
+$("ytPrev").addEventListener("click", () => { ytYear--; ytM = null; renderYearTable(); });
+$("ytNext").addEventListener("click", () => { if (ytYear < new Date().getFullYear()) { ytYear++; ytM = null; renderYearTable(); } });
 // 고른 날짜의 기록을 달력 아래에 바로 보여 주기
 let selDay = localDay();
 let dxT = null, dxDirty = null, dxWait = false, dxAt = "", dxNew = "", dxPick = null, dxFresh = false;
@@ -5069,7 +5036,7 @@ function paintStCats(again) {
 }
 const stBar = (name, v, max, col, sub = "") => `<div class="hbar" title="${esc(name)} ${v.toLocaleString()}권"><span>${esc(name)}</span><div class="track"><div class="fill" style="width:${Math.max(3, (v / max) * 100)}%;background:${col}"></div></div><span class="val">${v.toLocaleString()}권${sub ? `<small>${sub}</small>` : ""}</span></div>`;
 // ---------- 이번 달 독서왕: 학년대(미취학·초저·초중·초고·중고등)별 이번 달 스탬프 3등까지 ----------
-const KING_BANDS = ["미취학", "초저", "초중", "초고", "중고등"];
+const KING_BANDS = ["미취학", "초1~2", "초3~4", "초5~6", "중고등"];
 const eunNeun = (w) => { const c = (w || "").charCodeAt((w || "").length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? "은" : "는"; };
 const bandOfGi = (i) => (i < 0 || i >= 17 ? -1 : i <= 4 ? 0 : i <= 6 ? 1 : i <= 8 ? 2 : i <= 10 ? 3 : 4);
 let kingsData = null, kingsAt = 0, kingsBand = -1, kingsBusy = false, kingsKid = "";
@@ -5145,31 +5112,28 @@ const foPages = () => tickGet("fop", () => records.filter(isFo).reduce((a, r) =>
 // v414: 잠수네 단계별 — 단계 × 연도 (그해 끝까지 읽은 권수 · 그해 읽은 쪽수). 내 기록으로만, 다른 집 구경 중엔 안 보여요
 // v469: 우리 단계별 — 영어책은 미국 학년(AR 기준), 한글책은 유아~고등. 진짜 값 먼저, 없으면 회원 잠수네 기록으로 추정 (나만 보여요)
 const EN_G = ["AR 0", "AR 1", "AR 2", "AR 3", "AR 4", "AR 5", "AR 6+"]; // v644: 「1학년」 대신 AR 숫자로 (대장님 12/26)
-const KO_G = ["유아", "초저", "초중", "초고", "중등", "고등"];
-// v481: 책 페이지 — 내 잠수네 단계가 없을 때 우리 DB 단계표(회원 잠수네 기록·교과연계 목록으로 모은 것)를 같이 보여 줌
-function lvDbTxt(r) {
-  const t = String(r.title || "");
-  if (isKoTitle(t)) { const k = koKeys(t, r.series, r.isbn).map((x) => lvEst.ko.get(x)).find(Boolean); return k && KO_G.includes(k) ? ` · 우리 DB ${k}` : ""; }
-  const j = lvEst.en.get(arNorm(t)) ?? lvEst.en.get(arNormFull(t)) ?? lvEst.en.get(arNormLast(t)); return j != null ? ` · 우리 DB J${j}` : "";
-}
-const jk2ko = (n) => (n <= 2 ? "유아" : n <= 4 ? "초저" : n <= 6 ? "초중" : n <= 8 ? "초고" : n === 9 ? "중등" : "고등");
+const KO_GR = ["유아", "초1~2", "초3~4", "초5~6", "중등", "고등"], KO_G = [...KO_GR, "어린이", "청소년", "어른"]; // v712: 학년을 아는 책은 학년, 모르면 도서번호(ISBN)에 적힌 대상
 const arGrade = (a) => (a >= 6 ? "AR 6+" : `AR ${Math.max(0, Math.floor(a))}`);
-const lvEst = { en: new Map(), ko: new Map() }, lvAsked = new Set(); let lvJam = null, lvBusy = false;
-function recLevel(r) { // → { sh, g, est }
-  const s0 = shelfOf(r), sh = s0 === "en" || (s0 !== "ko" && !isKoTitle(r.title)) ? "en" : "ko", /* v483: 집중듣기 영어책도 영어 단계로 */ src = String(r.srcLevel || jamLevel(r.title) || "").toUpperCase();
+const lvEst = { en: new Map(), ko: new Map() }, lvAsked = new Set(); let lvBusy = false;
+function recLevel(r) { // → { sh, g }  v712: 잠수네 단계는 쓰지 않아요
+  const s0 = shelfOf(r), sh = s0 === "en" || (s0 !== "ko" && !isKoTitle(r.title)) ? "en" : "ko"; // v483: 집중듣기 영어책도 영어 단계로
   if (sh === "en") {
-    const a = arMine(r) || arNum(arRef(r.title, r.authors));
-    if (a) return { sh, g: arGrade(a), est: false };
-    let j = /^J\d+$/.test(src) ? Number(src.slice(1)) : null;
-    if (j == null) j = lvEst.en.get(arNorm(r.title)) ?? lvEst.en.get(arNormFull(r.title)) ?? lvEst.en.get(arNormLast(r.title)) ?? null;
-    const rg = j != null ? lvJam?.[j] : null;
-    return rg ? { sh, g: arGrade(rg[0]), est: true } : { sh, g: "", est: false }; // 잠수네 J3 → 미국 1학년, J4 → 2학년 (범위 아래쪽 값으로)
+    const a = arMine(r) || arNum(arRef(r.title, r.authors)); if (a) return { sh, g: arGrade(a) };
+    const L = recLex(r); return { sh, g: L != null ? lexAr(L).replace("AR", "AR ").replace("AR 6", "AR 6+") : "" }; // 렉사일이 있으면 AR로 바꿔서
   }
+  return { sh, g: koGrade(r) };
+}
+function recLex(r) {
+  try { const i = usHit(r.isbn, r.title, r.authors), m = i >= 0 && /^(?:HL|AD|GN|BR)?(-?\d+)L?$/.exec(US_LEX[i] || ""); if (m) return /^BR/.test(US_LEX[i]) ? -1 : Number(m[1]); } catch { /* 목록 아직 */ }
+  const L = r.isbn ? lxSrvMap().get(r.isbn) : null; return L != null ? L : lvLexN(r);
+}
+// v712: 한글책 학년 — ① 내가 고른 학년 ② 우리 DB에서 학년을 아는 책 ③ 추천 목록 ④ 도서번호(ISBN) 대상(어린이 · 청소년 · 어른)
+const koDb = (r) => koKeys(r.title, r.series, r.isbn).map((x) => lvEst.ko.get(x)).filter((x) => KO_G.includes(x));
+function koGrade(r) {
+  if (KO_GR.includes(r.gr)) return r.gr;
+  const d = koDb(r), a = d.find((x) => KO_GR.includes(x)); if (a) return a;
   let s = ""; try { s = midLabel(r.title, r.authors, r.publisher) || ""; } catch { /* 목록을 아직 못 읽음 */ }
-  const m = s.match(/(초저|초중|초고|중등|고등)\S* 수준/); if (m) return { sh, g: m[1], est: false };
-  if (/^JK\d+$/.test(src)) return { sh, g: jk2ko(Number(src.slice(2))), est: true };
-  const t = String(r.title || ""), k = koKeys(t, r.series, r.isbn).map((x) => lvEst.ko.get(x)).find(Boolean);
-  return k && KO_G.includes(k) ? { sh, g: k, est: true } : { sh, g: "", est: false };
+  return (s.includes(" 수준") && koGr1(s.split(" 수준")[0])) || d[0] || "";
 }
 let estWait = Promise.resolve();
 async function loadLvEst(recs) { // 진짜 값 없는 책만, 처음 한 번 서버에 물어봐요
@@ -5177,21 +5141,21 @@ async function loadLvEst(recs) { // 진짜 값 없는 책만, 처음 한 번 서
   const small = (recs || []).length <= 60; // v483: 그날 기록·책 하나처럼 적은 물음은 기다리지 않고 바로
   if (!small && lvBusy) { await estWait.catch(() => {}); } // v482: 다른 물음이 끝나면 이어서 (예전엔 그냥 그만둬서 빠짐)
   if (!small && lvBusy) { await estWait.catch(() => {}); }
-  const en = [], ko = [];
+  const ko = [];
   for (const r of recs) {
     const x = recLevel(r);
-    if (x.g && !(x.sh === "ko" && !x.est && !/^JK\d+$/i.test(String(r.srcLevel || jamLevel(r.title) || "")))) continue; // v480: 한글책은 물꼬방 수준이 있어도 우리 DB 단계를 먼저 물어봐요
+    if (x.sh === "en" || KO_GR.includes(r.gr)) continue; // v712: 한글책 학년만 물어봐요
     const t = String(r.title || "");
-    const ks = x.sh === "en" ? [arNorm(t), arNormFull(t), arNormLast(t)] : koKeys(t, r.series, r.isbn);
-    for (const k of ks) if (k && k.length >= 2 && !lvAsked.has(x.sh + k)) { lvAsked.add(x.sh + k); (x.sh === "en" ? en : ko).push(k); } // 물어본 표시 (못 받은 묶음은 아래에서 지워 다시 물어요)
+    const ks = koKeys(t, r.series, r.isbn);
+    for (const k of ks) if (k && k.length >= 2 && !lvAsked.has(x.sh + k)) { lvAsked.add(x.sh + k); ko.push(k); } // 물어본 표시 (못 받은 묶음은 아래에서 지워 다시 물어요)
   }
-  if (!en.length && !ko.length && lvJam) return;
+  if (!ko.length) return;
   let done = () => {}, estGot = false; if (!small) { lvBusy = true; estWait = new Promise((ok) => { done = ok; }); }
   try {
-    const [j, a, b] = await Promise.all([lvJam ? lvJam : sync.jamArEst(), en.length ? sync.bookEstMany("en", en) : null, ko.length ? sync.bookEstMany("ko", ko) : null]);
-    lvJam = j; for (const [k, v] of a || []) lvEst.en.set(k, v); for (const [k, v] of b || []) lvEst.ko.set(k, v);
-    estGot = !!(a?.size || b?.size);
-    for (const k of en) if (!a?.done?.has(k)) lvAsked.delete("en" + k); for (const k of ko) if (!b?.done?.has(k)) lvAsked.delete("ko" + k);
+    const b = await sync.bookEstMany("ko", ko);
+    for (const [k, v] of b || []) lvEst.ko.set(k, v);
+    estGot = !!b?.size;
+    for (const k of ko) if (!b?.done?.has(k)) lvAsked.delete("ko" + k);
   } catch { /* 못 찾아도 진짜 값으로만 보여요 */ }
   if (!small) lvBusy = false; done(); paintYy(true);
   if (estGot) { try { if (!$("dayInline").closest("[hidden]")) renderDayInline(); } catch { /* 달력 아님 */ } } if (estGot) lvMomRepaint(); // v483: 큰 물음이 끝나도 그날 기록을 다시 그려요
@@ -5221,7 +5185,7 @@ async function yyLoad(recs, sy, gi) { // 분야 · 종류 · 학년 또래 (앱�
   if (got) paintYy(true);
 }
 function paintYy(again) {
-  const box = $("yyBox"); if (!box) return; box.hidden = PEEK || !records.length; if (box.hidden) return;
+  const box = $("yyBox"); if (!box) return; box.hidden = STAT_LOCK || PEEK || !records.length; if (box.hidden) return;
   const kid = kids.find((k) => k.id === activeKid), now = schoolYear(), gi0 = kid && !kid.adult ? gradeIdx(kid) : -1, giOf = (sy) => (gi0 < 0 ? -1 : gi0 - (now - sy)), gn = (sy) => { const g = giOf(sy); return g >= 0 ? GRADES[g] : ""; };
   if (YY.kid !== activeKid) { YY.kid = activeKid; YY.sy = 0; YY.sh = ""; }
   if (!YY.sh) YY.sh = ["ko", "en", "focus"].map((k) => [k, yyIn(k).length]).sort((a, b) => b[1] - a[1])[0][0];
@@ -5229,15 +5193,16 @@ function paintYy(again) {
   let y0 = now; for (const r of records) for (const s of r.sessions || []) if (s.day && /^20\d\d-/.test(s.day)) { const y = yySy(s.day); if (y < y0) y0 = y; }
   if (!YY.sy) YY.sy = now; const sy = YY.sy, M = yyMon(sy), mi = new Map(M.map((m, i) => [m, i])), P = YY.m === "p", u = P ? "쪽" : "권", cur = localDay().slice(0, 7);
   const recs = all.filter((r) => days(r).some((d) => mi.has(d.slice(0, 7)))), ko = YY.sh === "ko";
-  const me = Array(12).fill(0), A = {}, B = {}, TA = {}, TB = {}; let all1 = 0; YY.cells = new Map();
+  const me = Array(12).fill(0), B = {}, TA = {}, TB = {}; let all1 = 0; YY.cells = new Map();
   const put = (T, tk, row, i, v, r) => { (T[row] ||= Array(12).fill(0))[i] += v; const k = `${tk}|${row}|${i}`; if (!YY.cells.has(k)) YY.cells.set(k, []); YY.cells.get(k).push([r, v]); };
+  const putA = (lv, y, r) => { const k = `a|${lv}|t`; if (!YY.cells.has(k)) YY.cells.set(k, []); if (y) YY.cells.get(k).push([r, y]); };
   for (const g of yyGroup(recs)) { // 한 책 = 한 달에 한 권 (며칠에 나눠 읽어도), 합계도 한 권
     const by = {}; let lv = "", f = "";
     for (const r of g) { for (const d of days(r)) { const i = mi.get(d.slice(0, 7)); if (i != null) by[i] ||= 0; } for (const s of r.sessions || []) { const i = mi.get(s.day?.slice(0, 7)); if (i != null) by[i] += sessionPages(s); }
       lv ||= recLevel(r).g || ""; if (!f) { const kd = ko ? fdOf(r) : kindDb.get(stT(r)); if ((ko ? YY_KO : YY_EN).includes(kd)) f = kd; } }
     lv ||= YY_UNK; f ||= YY_UNK; const r = g.find((x) => x.cover) || g[0]; let y = 0;
-    for (const k in by) { const i = +k, v = P ? by[k] : 1; if (!v) continue; y += v; me[i] += v; put(A, "a", lv, i, v, r); put(B, "b", f, i, v, r); }
-    if (!P) y = Math.min(1, y); all1 += y; TA[lv] = (TA[lv] || 0) + y; TB[f] = (TB[f] || 0) + y;
+    for (const k in by) { const i = +k, v = P ? by[k] : 1; if (!v) continue; y += v; me[i] += v; put(B, "b", f, i, v, r); }
+    if (!P) y = Math.min(1, y); all1 += y; if (y) TA[lv] = (TA[lv] || 0) + y; putA(lv, y, r); TB[f] = (TB[f] || 0) + y;
   }
   const av = M.map((m) => { const x = yyAvg.get(`${sy}|${giOf(sy)}`)?.get(`${YY.sh}|${m}`); const v = x && (P ? x.p : x.n); return v != null ? { v: Math.round(Number(v)), k: x.k } : null; }), hasAv = av.some(Boolean);
   const mx = Math.max(1, ...me, ...av.map((x) => x?.v || 0)), n = (v) => (v ? v.toLocaleString() : ""), nick = esc(kid?.nick || "우리 아이"), la = [...av].map((x, i) => (x ? i : -1)).filter((i) => i >= 0).pop();
@@ -5246,11 +5211,15 @@ function paintYy(again) {
   const row = (tk, k, a, top, cls, name, tot) => `<tr class="${cls}"><th scope="row">${name}</th>${a.map((v, i) => `<td class="${top && cls !== "un" && v && v === top[i] ? "hi" : ""}${fut(i) ? " fut" : ""}">${v ? `<button type="button" data-yyc="${esc(`${tk}|${k}|${i}`)}">${n(v)}</button>` : ""}</td>`).join("")}<td class="sum">${n(tot)}</td></tr>`;
   const table = (T, order, tk) => { const ks = [...order.filter((k) => T[k]), ...(T[YY_UNK] ? [YY_UNK] : [])]; if (!ks.length) return `<p class="none">이 해에는 기록이 없어요</p>`;
     const top = M.map((_, i) => Math.max(0, ...ks.filter((k) => k !== YY_UNK).map((k) => T[k][i])));
-    return `<div class="yy-sc"><table class="yy-t${P ? " p" : ""}"><thead><tr><th></th>${M.map((_, i) => `<th scope="col">${parseInt(mon(i))}<i>월</i></th>`).join("")}<th scope="col">합계</th></tr></thead><tbody>${ks.map((k) => row(tk, k, T[k], top, k === YY_UNK ? "un" : "", esc(tk === "b" && ko ? YY_LAB[k] || k : k), (tk === "a" ? TA : TB)[k])).join("")}<tr class="tt"><th scope="row">합계</th>${me.map((v) => `<td>${n(v)}</td>`).join("")}<td class="sum">${n(all1)}</td></tr></tbody></table></div>`; };
+    return `<div class="yy-sc"><table class="yy-t${P ? " p" : ""}"><thead><tr><th></th>${M.map((_, i) => `<th scope="col">${parseInt(mon(i))}<i>월</i></th>`).join("")}<th scope="col">합계</th></tr></thead><tbody>${ks.map((k) => row(tk, k, T[k], top, k === YY_UNK ? "un" : "", esc(tk === "b" && ko ? YY_LAB[k] || k : k), TB[k])).join("")}<tr class="tt"><th scope="row">합계</th>${me.map((v) => `<td>${n(v)}</td>`).join("")}<td class="sum">${n(all1)}</td></tr></tbody></table></div>`; };
   const dist = () => { // 종류(분야)별 분포 — 한 가지 색으로 (대장님 12/29)
     const od = ko ? YY_KO : YY_EN, ks = [...od.filter((k) => TB[k]).sort((a, b) => TB[b] - TB[a]), ...(TB[YY_UNK] ? [YY_UNK] : [])]; if (!all1 || !ks.length) return "";
     const top = Math.max(...ks.map((k) => TB[k]));
     return `<h4>${ko ? "분야" : "종류"}별 분포<small>${sy}년 3월부터 모두</small></h4><ul class="yy-dl" style="--c:var(--${YY.sh === "focus" ? "fo" : YY.sh})">${ks.map((k) => `<li${k === YY_UNK ? ` class="u"` : ""}><b>${esc((ko && YY_LAB[k]) || k)}</b><span><i style="width:${(TB[k] / top) * 100}%"></i></span><small>${n(TB[k])}${u}<em>${Math.round((TB[k] / all1) * 100)}%</em></small></li>`).join("")}</ul>`; };
+  const lvBars = () => { // v712: 단계 표 대신 학년(AR) 막대 — 누르면 책 목록
+    const ks = [...(ko ? KO_G : EN_G).filter((k) => TA[k]), ...(TA[YY_UNK] ? [YY_UNK] : [])]; if (!all1 || !ks.length) return "";
+    const top = Math.max(...ks.map((k) => TA[k])), ex = ko && ks.some((k) => ["어린이", "청소년", YY_UNK].includes(k)) && !PEEK;
+    return `<h4>${ko ? "책이 권하는 학년" : "AR"}<small>누르면 책 목록</small></h4><ul class="yy-dl lv" style="--c:var(--${YY.sh === "focus" ? "fo" : YY.sh})">${ks.map((k) => `<li${k === YY_UNK || (ko && !KO_GR.includes(k)) ? ` class="u"` : ""}><button type="button" data-yyc="${esc(`a|${k}|t`)}"><b>${esc(k === YY_UNK ? (ko ? "학년 모름" : "AR 모름") : k)}</b><span><i style="width:${(TA[k] / top) * 100}%"></i></span><small>${n(TA[k])}${u}<em>${Math.round((TA[k] / all1) * 100)}%</em></small></button></li>`).join("")}</ul>${ex ? `<p class="yy-note">「어린이」는 학년까지는 모르는 책이에요. 책을 눌러 학년을 골라 주시면 다른 집에도 도움이 돼요.</p>` : ""}`; };
   const keep = [...box.querySelectorAll(".yy-sc")].map((x) => x.scrollLeft);
   box.innerHTML = `<div class="st-h"><h3>학년으로 보기 <small class="only-me">나만 보여요</small></h3></div>
     <div class="yy-top">${sel("sy", sy, Array.from({ length: now - y0 + 1 }, (_, i) => now - i).map((y) => [y, `${y}년${gn(y) ? " " + gn(y) : ""}`]), "학년")}${sel("sh", YY.sh, [["ko", "한글책"], ["en", "영어책"], ["focus", "집중듣기"]], "책장")}${sel("m", YY.m, [["p", "쪽수"], ["n", "권수"]], "세는 것")}</div>
@@ -5258,9 +5227,9 @@ function paintYy(again) {
     ${hasAv ? `<p class="yy-lg"><span><i style="background:var(--${YY.sh === "focus" ? "fo" : YY.sh})"></i>${nick}</span><span><i class="a"></i>${gn(sy)} 또래</span></p>` : ""}
     <div class="yy-g" style="--c:var(--${YY.sh === "focus" ? "fo" : YY.sh})">${M.map((_, i) => `<button type="button" class="yy-c" data-yym="${i}" aria-label="${mon(i)} ${me[i].toLocaleString()}${u}${av[i] ? `, ${gn(sy)} 또래 ${av[i].v.toLocaleString()}${u}` : ""}"><span class="yy-b"><i class="me" style="height:${(me[i] / mx) * 100}%"></i>${av[i] ? `<i class="avg" style="height:${(av[i].v / mx) * 100}%"></i>` : ""}</span><small>${mon(i)}</small></button>`).join("")}</div>
     <p class="yy-info" id="yyInfo">막대를 누르면 그 달 숫자가 나와요</p>
-    <h4>단계별<small>숫자를 누르면 책 목록</small></h4>${table(A, [...(ko ? KO_G : [...KO_G, ...EN_G])].reverse(), "a")}
     <h4>${ko ? "분야별" : "책 종류별"}<small>숫자를 누르면 책 목록</small></h4>${table(B, ko ? YY_KO : YY_EN, "b")}
     ${dist()}
+    ${lvBars()}
     <p class="yy-note">${P ? "" : "같은 책을 여러 날 읽어도 한 달에 한 권, 합계에서도 한 권으로 세요. "}${hasAv ? `${gn(sy)} 또래는 그 달에 기록한 아이들을 ${u}수대로 줄 세웠을 때 한가운데 아이예요.` : gn(sy) ? `${gn(sy)} 또래는 기록한 아이가 10명이 넘는 달부터 나와요.` : ""}</p>`;
   const li = Math.max(0, ...M.map((_, i) => (me[i] ? i : -1)));
   box.querySelectorAll(".yy-sc").forEach((s, k) => { const td = s.querySelectorAll("thead th")[li + 1], h = s.querySelector("thead th"); s.scrollLeft = again === true && keep[k] != null ? keep[k] : Math.max(0, td.offsetLeft + td.offsetWidth - s.clientWidth + 6); });
@@ -5272,7 +5241,7 @@ $("yyBox")?.addEventListener("click", (e) => {
   const m = e.target.closest("[data-yym]"); if (m) { const i = +m.dataset.yym, x = YY.now; $("yyInfo").innerHTML = `<b>${x.mon(i)}</b> ${x.nick} ${x.me[i].toLocaleString()}${x.u}${x.av[i] ? ` · ${x.g} 또래 ${x.av[i].v.toLocaleString()}${x.u} (${x.av[i].k}명)` : ""}`; return; }
   const c = e.target.closest("[data-yyc]"); if (!c) return; const l = [...(YY.cells.get(c.dataset.yyc) || [])].sort((a, b) => b[1] - a[1]), [, k, i] = c.dataset.yyc.split("|");
   let d = $("yyDlg"); if (!d) { d = document.createElement("dialog"); d.id = "yyDlg"; d.className = "yy-dlg"; document.body.append(d); d.addEventListener("click", (ev) => { const b = ev.target.closest("[data-r]"); if (b) { d.close(); openView(b.dataset.r); } else if (ev.target === d || ev.target.closest("[data-x]")) d.close(); }); }
-  const S9 = 200; d.innerHTML = `<div class="yy-dh"><h3>${YY.now.mon(+i)} · ${esc((YY.sh === "ko" && YY_LAB[k]) || k)} <small>${l.length.toLocaleString()}권</small></h3><button type="button" class="x" data-x aria-label="닫기">✕</button></div><ul>${l.slice(0, S9).map(([r, v]) => `<li><button type="button" data-r="${esc(r.id)}">${r.cover ? `<img ${cvAttr(r.cover, r.isbn)} alt="" loading="lazy">` : `<span class="noc"></span>`}<span><b>${esc(fdT(r))}</b>${YY.m === "p" ? `<small>${v.toLocaleString()}쪽</small>` : ""}</span></button></li>`).join("")}</ul>${l.length > S9 ? `<p class="muted">많이 읽은 순으로 ${S9}권까지 보여요</p>` : ""}`;
+  const S9 = 200; d.innerHTML = `<div class="yy-dh"><h3>${i === "t" ? "" : `${YY.now.mon(+i)} · `}${esc((YY.sh === "ko" && YY_LAB[k]) || k)} <small>${l.length.toLocaleString()}권</small></h3><button type="button" class="x" data-x aria-label="닫기">✕</button></div><ul>${l.slice(0, S9).map(([r, v]) => `<li><button type="button" data-r="${esc(r.id)}">${r.cover ? `<img ${cvAttr(r.cover, r.isbn)} alt="" loading="lazy">` : `<span class="noc"></span>`}<span><b>${esc(fdT(r))}</b>${YY.m === "p" ? `<small>${v.toLocaleString()}쪽</small>` : ""}</span></button></li>`).join("")}</ul>${l.length > S9 ? `<p class="muted">많이 읽은 순으로 ${S9}권까지 보여요</p>` : ""}`;
   d.showModal(); d.scrollTop = 0;
 });
 function renderStats() {
@@ -5314,7 +5283,6 @@ function renderStats() {
   const mmax = Math.max(1, ...months.flatMap((m) => [mp[m].ko, mp[m].en]));
   renderTimeChart();
   renderMath();
-  renderMonthTable();
   const pv = (v) => (v >= 10000 ? (v / 10000).toFixed(1).replace(/\.0$/, "") + "만" : v.toLocaleString());
   $("statMonths").innerHTML = months.map((m) => { const { ko, en } = mp[m]; return `
     <div class="vbar vb2" title="${Number(m.slice(5))}월 한글책 ${ko.toLocaleString()}쪽 · 영어책 ${en.toLocaleString()}쪽"><span class="vb2-in"><span class="vb2-c">${ko ? `<b>${pv(ko)}</b>` : ""}<i style="height:${(ko / mmax) * 78}%;background:var(--ko)"></i></span><span class="vb2-c">${en ? `<b>${pv(en)}</b>` : ""}<i style="height:${(en / mmax) * 78}%;background:var(--en)"></i></span></span><small>${Number(m.slice(5))}월</small></div>`; }).join("");
@@ -6546,11 +6514,11 @@ async function saveFile(blob, name) {
   document.body.append(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
 }
-// 책 기록 → 엑셀 (잠수네 책벌레처럼)
+// 책 기록 → 엑셀
 async function bookXlsx() {
-  saveRecords();
+  saveRecords(); await loadLvEst(allRecords).catch(() => {});
   const { buildBookXlsx } = await import("./xlsx.js");
-  return buildBookXlsx(kids, allRecords, { shelfName: (r) => SHELVES[shelfOf(r)] || "", shelfKey: (r) => shelfOf(r), plain: (t) => plainText(t || "") });
+  return buildBookXlsx(kids, allRecords, { shelfName: (r) => SHELVES[shelfOf(r)] || "", shelfKey: (r) => shelfOf(r), plain: (t) => plainText(t || ""), level: (r) => recLevel(r).g });
 }
 $("setXlsx").addEventListener("click", async () => {
   if (!allRecords.length) { toast("아직 기록한 책이 없어요"); return; }
@@ -7901,7 +7869,7 @@ async function h5Load(l) {
   const oks = await Promise.all(cand.map((b) => imgOk(b.cover)));
   return (h5Cache[l] = cand.filter((_, i) => oks[i]).slice(0, 15)); // v532: 15권 · 옆으로 밀어 보기
 }
-const H5_LV = { yu: "유아", lo: "초저", mid: "초중", hi: "초고", ms: "중등", a0: "AR 0", a1: "AR 1", a2: "AR 2", a3: "AR 3", a4: "AR 4", a5: "AR 5", a6: "AR 6+" }; // v532: 홈 인기책 수준 꼬리표
+const H5_LV = { yu: "유아", lo: "초1~2", mid: "초3~4", hi: "초5~6", ms: "중등", a0: "AR 0", a1: "AR 1", a2: "AR 2", a3: "AR 3", a4: "AR 4", a5: "AR 5", a6: "AR 6+" }; // v532: 홈 인기책 수준 꼬리표
 async function paintH5() {
   const l = h5Lang;
   [...$("h5Tabs").children].forEach((b) => { const on = b.dataset.l === l; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
@@ -7909,7 +7877,7 @@ async function paintH5() {
   if (l !== h5Lang) return;
   if (list == null) { if (!h5Top.length) $("h5Wrap").hidden = true; return; }
   h5Top = list; $("h5Wrap").hidden = false;
-  $("h5Row").innerHTML = h5Top.length ? h5Top.map((b, i) => `<li><button type="button" data-k="${i}" title="${esc(b.title)}"><span class="h5-cv">${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="" loading="lazy">` : `<em>${esc(b.title)}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(b.title)}</b><small>${H5_LV[b.band] ? `${H5_LV[b.band]} · ` : ""}${b.n}명이 ★5</small></button></li>`).join("")
+  $("h5Row").innerHTML = h5Top.length ? h5Top.map((b, i) => `<li><button type="button" data-k="${i}" title="${esc(b.title)}"><span class="h5-cv">${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="" loading="lazy">` : `<em>${esc(b.title)}</em>`}<i class="h5-rk">${i + 1}</i></span><b>${esc(b.title)}</b><small>${l === "en" && H5_LV[b.band] ? `${H5_LV[b.band]} · ` : ""}${b.n}명이 ★5</small></button></li>`).join("")
     : `<li class="h5-none">아직 ${l === "ko" ? "한글책" : "영어책"} 별 다섯 개가 없어요</li>`;
 }
 // v414: 순위 더 보기 — 50위까지, 한글/영어 · 두 달/1년 (한 번 받은 건 이 화면 동안 기억)
@@ -7917,11 +7885,11 @@ const h5dCache = {}; let h5dDays = 60, h5dLang = "ko", h5dBand = "all";
 // 지금 고른 아이 학년으로 처음 띠를 골라 줘요 (학년을 모르면 전체)
 const bandOf = (g) => (/^\d세$/.test(g) ? "yu" : /^초[12]$/.test(g) ? "lo" : /^초[34]$/.test(g) ? "mid" : /^초[56]$/.test(g) ? "hi" : /^(중|고|졸업)/.test(g) ? "ms" : "all");
 // v525: 영어책은 AR 띠 (AR → 렉사일 어림 → 잠수네 J → 시리즈 평균), 한글책은 학년 띠
-const H5_KO = [["yu", "유아"], ["lo", "초저"], ["mid", "초중"], ["hi", "초고"], ["ms", "중등 이상"], ["none", "수준 모름"]]; // v528: 한글책도 책 수준으로
+const H5_KO = [["all", "전체"]]; // v712
 const H5_EN = [["a0", "AR 0"], ["a1", "AR 1"], ["a2", "AR 2"], ["a3", "AR 3"], ["a4", "AR 4"], ["a5", "AR 5"], ["a6", "AR 6+"], ["none", "수준 모름"]];
-const H5_HELP = { ko: "공개 책장 아이들이 별 다섯 개를 준 책이에요. 많은 집이 준 순서예요. 읽은 아이 학년이 아니라 책 수준으로 나눠요 (잠수네 단계·교과연계·시리즈 목록). 유아는 7세까지, 초저는 초1~2, 초중은 초3~4, 초고는 초5~6 책이에요.", en: "공개 책장 아이들이 별 다섯 개를 준 책이에요. 많은 집이 준 순서예요. AR 2는 2.0~2.9예요. AR이 없으면 렉사일·잠수네 단계(J1=AR 0 · J2=1 · J3=2 · J4=3 · J5=4 · J6=5 · J7 이상=6+)·시리즈로 어림해요." };
+const H5_HELP = { ko: "공개 책장 아이들이 별 다섯 개를 준 책이에요. 많은 집이 준 순서예요.", en: "공개 책장 아이들이 별 다섯 개를 준 책이에요. 많은 집이 준 순서예요. AR 2는 2.0~2.9예요. AR이 없으면 렉사일과 시리즈의 AR로 나눠요." };
 async function paintH5d() {
-  { const L = h5dLang === "en" ? H5_EN : H5_KO; if (!L.some(([b]) => b === h5dBand)) h5dBand = h5dLang === "en" ? h5EnBand() : h5KoBand();
+  { const L = h5dLang === "en" ? H5_EN : H5_KO; $("h5dBand").hidden = h5dLang !== "en"; if (h5dLang !== "en" || !L.some(([b]) => b === h5dBand)) h5dBand = h5dLang === "en" ? h5EnBand() : h5KoBand();
     const bar = $("h5dBand"); if (bar.dataset.l !== h5dLang) { bar.dataset.l = h5dLang; bar.classList.add("h5d-ar"); bar.innerHTML = L.map(([b, n]) => `<button type="button" data-b="${b}">${n}</button>`).join(""); $("h5dHelp").textContent = H5_HELP[h5dLang]; } }
   for (const [id, k, v] of [["h5dLang", "l", h5dLang], ["h5dDays", "d", String(h5dDays)], ["h5dBand", "b", h5dBand]]) [...$(id).children].forEach((b) => b.classList.toggle("on", b.dataset[k] === v));
   const key = h5dLang + h5dDays + h5dBand, box = $("h5dList");
@@ -7937,7 +7905,7 @@ async function paintH5d() {
     : `<li class="muted">아직 이 수준 별 다섯 개 책이 없어요. 기록이 쌓이면 채워져요</li>`;
 }
 const h5EnBand = () => ({ yu: "a0", lo: "a1", mid: "a2", hi: "a4", ms: "a5" })[bandOf(gradeOf(kidNow() || {}))] || "a1"; // v525: 처음 띠는 아이 학년으로 어림
-const h5KoBand = () => { const b = bandOf(gradeOf(kidNow() || {})); return b === "all" ? "lo" : b; }; // v528
+const h5KoBand = () => "all"; // v712: 한글책은 학년 띠 없이 전체 순위 // v528
 $("h5More").addEventListener("click", () => { h5dLang = h5Lang; h5dBand = h5Lang === "en" ? h5EnBand() : h5KoBand(); $("h5Dialog").showModal(); paintH5d(); });
 $("h5dBand").addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (!b || b.dataset.b === h5dBand) return; h5dBand = b.dataset.b; paintH5d(); });
 $("h5Close").addEventListener("click", () => $("h5Dialog").close());
@@ -8392,13 +8360,13 @@ async function loadBlog(uid) {
     sync.blogList(uid),
     me ? null : sync.blogCount(uid).catch(() => null),
   ]);
-  return { uid, me, nick: prof?.nick || "(알 수 없음)", face: prof?.face || null, cats: Array.isArray(prof?.blog_cats) ? prof.blog_cats : [], data, list, total, view: "list", cat: "" };
+  return { uid, me, nick: prof?.nick || "(알 수 없음)", face: prof?.face || null, cats: Array.isArray(prof?.blog_cats) ? prof.blog_cats.map((c) => (c.kid ? { ...c, name: String(c.name || "").replace(/ 진행글$/, " 월별 리뷰") } : c)) : [], data, list, total, view: "list", cat: "" };
 }
 // 블로그 카테고리: 글의 cat 이 목록에 없으면(지운 카테고리) 미분류
 const NOCAT = "_none";
 // 블로그 카테고리: 아이마다 "○○ 진행글"이 저절로 생김 (지우거나 이름을 바꿀 수 없고, 별명이 바뀌면 따라 바뀜). 새 블로그에는 "일상"도 기본으로
 // 아이 진행글에는 kid(아이 id)가 붙어 있고, 글쓰기에서 이 카테고리를 고르면 옆에 그 아이 포트폴리오가 보임
-const jinName = (k) => `${k.nick} 진행글`;
+const jinName = (k) => `${k.nick} 월별 리뷰`, jinOld = (k) => `${k.nick} 진행글`; // v712: 「진행글」 → 「월별 리뷰」 (글과 분류는 그대로, 이름만)
 function jinCats() {
   // v562: 아이마다 「아이 이름」 칸(처음 한 번만 만들어 줌 · 그 뒤로는 자유롭게) 밑에 「○○ 진행글」(고정) · 엄마 별명 칸도 처음 한 번
   // 진행글에 sd:1 = 아이 이름 칸을 이미 만들어 줬음, ms:1 = 엄마 칸을 이미 만들어 줬음 (지우거나 바꿔도 다시 안 생겨요) · 하위(parent)는 그대로 지켜요
@@ -8406,7 +8374,7 @@ function jinCats() {
   const keep = (c) => ({ id: c.id, name: c.name, ...(c.kid ? { kid: c.kid } : {}), ...(c.parent ? { parent: c.parent } : {}), ...(c.sd ? { sd: 1 } : {}), ...(c.ms ? { ms: 1 } : {}) });
   const momDone = stored.some((c) => c.ms), mom = sync.myNick();
   const mine = kids.filter((k) => !k.adult).map((k) => { // v284: 엄마(어른)는 진행글 칸을 저절로 만들지 않아요
-    const old = stored.find((c) => c.kid === k.id) || stored.find((c) => !c.kid && c.name === jinName(k)); // 전에 직접 만든 같은 이름이 있으면 그걸 씀
+    const old = stored.find((c) => c.kid === k.id) || stored.find((c) => !c.kid && [jinName(k), jinOld(k)].includes(c.name)); // 전에 직접 만든 같은 이름이 있으면 그걸 씀
     if (old) used.add(old.id);
     const j = { id: old?.id || `jin-${k.id}`, name: jinName(k), kid: k.id, sd: 1, ...(old?.parent ? { parent: old.parent } : {}) };
     let top = null;
@@ -8421,7 +8389,7 @@ function jinCats() {
   const ms = momDone || !!momCat;
   // 이미 생긴 엄마 진행글처럼 지금 아이와 안 맞는 칸은 보통 카테고리로 남겨서(글이 있으면 그대로) 직접 지우거나 이름을 바꿀 수 있게
   // v291: 예전에 저절로 생긴 엄마(어른) 진행글 칸("jin-어른id")은 이제 지워요 (지금까지 그 칸에 쓴 글은 없었어요)
-  const adultJin = new Set(kids.filter((k) => k.adult).flatMap((k) => [`jin-${k.id}`, jinName(k)]));
+  const adultJin = new Set(kids.filter((k) => k.adult).flatMap((k) => [`jin-${k.id}`, jinName(k), jinOld(k)]));
   const rest = stored.filter((c) => !used.has(c.id) && !(c.kid && mine.some((m) => m.j.kid === c.kid)) && !(String(c.id).startsWith("jin-") && (adultJin.has(c.id) || adultJin.has(c.name) || (c.kid && kids.some((k) => k.adult && k.id === c.kid))))).map(keep);
   const jins = mine.map((m) => (ms ? { ...m.j, ms: 1 } : m.j));
   if (mine.some((m) => m.top) || momCat) { // 처음 만들어 줄 때: 아이 이름 칸 → 그 밑 진행글 → 엄마 칸 → 나머지
@@ -8863,7 +8831,7 @@ function paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n) {
   const locked = `<p class="muted bl-msg">${st.data ? "아직 등록한 아이가 없어요." : "책장을 나만 보기로 해 둔 집이에요."}</p>`;
   let pane = "";
   if (t === "gb") pane = `<section class="gb-sec">${gbPreview(st)}</section>${st.gb && st.gb.filter((g) => !g.parent_id).length > 10 ? `<button type="button" class="link-btn kb-all" data-act="guest">방명록 전체 보기 ›</button>` : ""}`;
-  else if (t === "pf") pane = kl.length ? kids + pfPane(st, kl, kidSel) + `<button type="button" class="yt-fold" data-act="kidyt" data-k="${esc(kidSel)}"><span>📊 1년 기록표</span><i aria-hidden="true">›</i></button>` : locked;
+  else if (t === "pf") pane = kl.length ? kids + pfPane(st, kl, kidSel) + (STAT_LOCK ? "" : `<button type="button" class="yt-fold" data-act="kidyt" data-k="${esc(kidSel)}"><span>📊 1년 돌아보기</span><i aria-hidden="true">›</i></button>`) : locked;
   else if (t === "sh") { pane = kl.length ? kids + nbShelfPane(st, kl, kidSel) + `<div class="nb-es" data-kid="${esc(kidSel || "")}"></div>` : locked; setTimeout(() => { fillNh(root, st.uid); nbEssays(root, st, kidSel); fdNbFill(root, st, kl, kidSel); }, 0); }
   else { // v547: 블로그 탭은 짧게 — 인기글 한 줄 + 최근 글 5개 + 「자세히 보기」 (누르면 우리 블로그와 같은 화면)
     const all = st.list.filter((b) => !isShort(b)), rec = all.slice(0, 5);
@@ -9185,7 +9153,7 @@ function paintBcEdit() {
   $("bcSave").classList.toggle("dirty", !!bcSig0 && bcSig() !== bcSig0); // v563: 바꾼 게 있으면 「저장」에 빨간 별표
   const n = new Map(); for (const b of myBlog?.list || []) { const k = bcCatOf(b); if (k) n.set(k, (n.get(k) || 0) + 1); }
   $("bcList").innerHTML = bcDraft.map((c, i) => { const sub = !bcTop(c); // v561: 네이버 모바일처럼 「이름 (글 수) ⋮」 한 줄 · 나머지는 ⋮ 메뉴로
-    return `<li data-i="${i}" class="bc-row${sub ? " bc-sub" : ""}${c.fixed ? " bc-fix" : ""}"><span class="bc-nm">${sub ? '<i class="bc-l" aria-hidden="true">ㄴ</i>' : ""}${esc(c.name)} <small>(${n.get(c.id) || 0})</small></span>${c.fixed ? `<span class="bc-lock" title="아이 진행글은 바꿀 수 없어요" aria-label="바꿀 수 없음">🔒</span>` : `<button type="button" class="bc-dots" data-menu aria-label="${esc(c.name)} 메뉴">⋮</button>`}</li>`;
+    return `<li data-i="${i}" class="bc-row${sub ? " bc-sub" : ""}${c.fixed ? " bc-fix" : ""}"><span class="bc-nm">${sub ? '<i class="bc-l" aria-hidden="true">ㄴ</i>' : ""}${esc(c.name)} <small>(${n.get(c.id) || 0})</small></span>${c.fixed ? `<span class="bc-lock" title="아이 월별 리뷰는 바꿀 수 없어요" aria-label="바꿀 수 없음">🔒</span>` : `<button type="button" class="bc-dots" data-menu aria-label="${esc(c.name)} 메뉴">⋮</button>`}</li>`;
   }).join("") || `<li class="muted bc-empty">아직 카테고리가 없어요 · 오른쪽 위 ＋로 만들어 보세요</li>`;
   $("bcCnt").textContent = `${bcDraft.length}/${MAX_BCATS}`;
   $("bcPlus").hidden = bcDraft.length >= MAX_BCATS;
@@ -9487,6 +9455,7 @@ const MAX_TAGS = 10;
 const beJin = () => {
   const c = jinCats().find((x) => x.id === $("beCat").value);
   $("blogEdit").classList.toggle("jin", !!c?.kid);
+  const t = new Date(); if (t.getDate() <= 7) t.setDate(0); $("beTitle").placeholder = c?.kid ? `${t.getFullYear()}년 ${t.getMonth() + 1}월 리뷰` : "제목"; // v712: 제목을 비워 두면 이 제목으로 (매달 7일까지는 지난달)
   if (c?.kid) { fo.kid = c.kid; if (fs.kid !== c.kid) { fs.kid = c.kid; foSide(); } }
 };
 $("beCat").addEventListener("change", beJin);
@@ -9651,7 +9620,7 @@ $("beTopic").addEventListener("click", (e) => {
   if (e.target.closest("#peTopicAdd") || e.target.closest(".topic-card")) openTopicPick();
 });
 $("beSave").addEventListener("click", async () => {
-  const title = $("beTitle").value.trim(), rich = bRich.get();
+  const title = $("beTitle").value.trim() || ($("blogEdit").classList.contains("jin") ? $("beTitle").placeholder : ""), rich = bRich.get();
   if (!title) { toast("제목을 적어 주세요"); $("beTitle").focus(); return; }
   if ($("beTagIn").value.trim()) { addTagsFrom($("beTagIn").value); $("beTagIn").value = ""; }
   $("beSave").disabled = true;
@@ -9814,6 +9783,7 @@ function foFix(fs, again) {
   const need = [], koNeed = [];
   const out = fs.map((f) => (!Array.isArray(f?.i) ? f : { ...f, i: f.i.map((x) => {
     const y = { ...x };
+    if (y.u) { const n = foV(y.t); if (n) y.u = n; else delete y.u; } // v712: 흘려듣기는 우리가 정한 단계만
     if (!y.b) { try { if (kbB(y.n || "", y.t || "")) y.b = 1; } catch { /* 목록 아직 */ } }
     const lm = /^(BR|HL|AD|GN)?(-?\d+)L$/.exec(String(y.l || ""));
     if (lm) y.l = lexAr(lm[1] === "BR" ? -1 : Number(lm[2]));
@@ -9821,11 +9791,12 @@ function foFix(fs, again) {
       try {
         const [l, e] = foLevel({ title: y.t, authors: y.a || "", isbn: y.n || "", publisher: "", shelf: "en" });
         if (l && !e && (!y.l || y.e || (/^AR/.test(l) && !/^AR/.test(y.l)))) { y.l = l; delete y.e; }
+        else if (y.e) { delete y.l; delete y.e; } // v712: 어림한 단계는 안 보여 줘요
       } catch { /* 없음 */ }
       if (y.n && (!y.l || y.e)) need.push(y.n);
     } else if (y.t) { // v480: 예전에 붙인 한글책도 추천 목록 수준 · DB 단계표(잠수네 기준) 어림으로 보여 줌
       const r = { title: y.t, authors: y.a || "", isbn: y.n || "", publisher: "", shelf: "ko" };
-      try { const [l, e] = foLevel(r); if (l) { y.l = l; if (e) y.e = 1; else delete y.e; } } catch { /* 없음 */ }
+      try { y.l = foLevel(r)[0] || ""; delete y.e; } catch { /* 없음 */ } // v712: 예전 단계는 지우고 새 학년으로 (저장된 글은 그대로)
       if (!foKoTried.has(y.t)) { foKoTried.add(y.t); koNeed.push({ r, was: y.l || "" }); }
     }
     return y;
@@ -9852,22 +9823,11 @@ function foLevel(r) { // → [단계 글씨, 어림인지]
   // v476: 영어책은 AR 점수부터 · v478: 그다음 렉사일(목록 · 회원이 적은 것)을 AR로 바꿔서 · 그다음 잠수네 어림(점선) · 없을 때만 추천 목록 수준(초중 등)
   if (!isKoTitle(r.title)) { // v472: 영어책은 짧게 「AR2」
     { const a = arNum(r.ar) ?? arNum(arRef(r.title, r.authors)); if (a != null) return [arHalf(a), false]; } // v575: 진짜 AR이 있으면 잠수네 어림(점선)보다 먼저 (Number the Stars AR 4.5인데 점선 AR4로 나오던 것)
-    let est = null;
-    try { const x = recLevel(shelfOf(r) === "en" ? r : { ...r, shelf: "en" }); if (x.sh === "en" && x.g) { const l = x.g.replace(/[ +]/g, ""); if (!x.est) { const a = arNum(r.ar) ?? arNum(arRef(r.title, r.authors)); return [a != null ? arHalf(a) : l, false]; } est = l; } } catch { /* 없음 */ }
-    try { const i = usHit(r.isbn, r.title, r.authors); const m = i >= 0 && /^(?:HL|AD|GN|BR)?(-?\d+)L?$/.exec(US_LEX[i] || ""); if (m) return [lexAr(/^BR/.test(US_LEX[i]) ? -1 : Number(m[1])), false]; } catch { /* 없음 */ }
-    { const L = r.isbn ? lxSrvMap().get(r.isbn) : null; if (L != null) return [lexAr(L), false]; } // v478: 회원이 적은 렉사일
-    { const L = lvLexN(r); if (L != null) return [lexAr(L), false]; } // v484: 제목+지은이로 넣은 렉사일 줄도
-    if (est) return [est, true];
+    { const L = recLex(r); if (L != null) return [lexAr(L), false]; } // 렉사일(목록 · 회원이 적은 것 · 제목으로 찾은 것)을 AR로
+    let s = ""; try { s = midLabel(r.title, r.authors, r.publisher) || ""; } catch { /* 목록을 아직 못 읽음 */ }
+    return [s.includes(" 수준") ? s.split(" 수준")[0] : "", false];
   }
-  if (isKoTitle(r.title)) { // v479: 한글책은 내 잠수네 기록 JK 단계가 먼저 (꽉 찬 칸)
-    const m = /^JK(\d+)$/i.exec(String(r.srcLevel || jamLevel(r.title) || "").trim());
-    if (m) return [jk2ko(Number(m[1])), false];
-    const t = String(r.title || ""), k = koKeys(t, r.series, r.isbn).map((x) => lvEst.ko.get(x)).find(Boolean); // v480: 그다음 우리 DB 단계표(잠수네 기준), 그다음 물꼬방 등
-    if (k && KO_G.includes(k)) return [k, false]; // 꽉 찬 칸 (대장님 12/17)
-  }
-  let s = ""; try { s = midLabel(r.title, r.authors, r.publisher) || ""; } catch { /* 목록을 아직 못 읽음 */ }
-  if (s.includes(" 수준")) return [s.split(" 수준")[0], false];
-  return ["", false];
+  return [koGrade(r), false]; // v712
 }
 
 // v688: 책마다 적은 그날 메모 (그 기간 것만)
@@ -12407,7 +12367,7 @@ function tbPaint() {
   const top = shown.find((x) => live(x)) || shown[0], lastP = shown.find((x) => progOf(x).some((p) => !isFut(p))) /* v650: 출석글이 있는 마지막 날은 접지 않고 모두 */, fut = shown.filter((x) => x > t && !live(x)).length, dn = (tm.dn || 3) + fut; // 최근 3일만 (내 예약 대문글은 따로)
   const block = (day) => { const g = gateOf(day), pr = progOf(day), row = days.find((x) => x.day === day), isTop = day === top || day === t || day === lastP || tm.open.has(day);
     const h = g ? line(g, `<span class="tb-tag gate">대문글</span>`, "gate", `<span class="tb-dt">${dB(day)}</span> ${esc(tT(g, "대문글"))}`, esc(g.nick)) : `<div class="tb-l gate none"><span class="tb-tag gate">대문글</span><b><span class="tb-dt">${dB(day)}</span> 대문글 없음</b><small>${esc(row?.nick || "")}</small></div>`;
-    const pl = (p) => line(p, `<span class="tb-tag in">출석</span>`, `prog${p.user_id === me ? " mine" : ""}`, esc(tT(p, "진행글") || "진행글"), `${esc(p.nick)}${kidsOf(p.user_id) ? `<span class="tb-kd"> · ${esc(kidsOf(p.user_id))}</span>` : ""}`) + (p.nComments ? (cmV.push(p), `<button type="button" tabindex="-1" class="tb-cs${p.user_id === me ? " mine" : ""}" data-pid="${p.id}"${tbCmHtml(p) ? "" : " hidden"}>${tbCmHtml(p)}</button>`) : "");
+    const pl = (p) => line(p, `<span class="tb-tag in">출석</span>`, `prog${p.user_id === me ? " mine" : ""}`, esc(tT(p, "리뷰") || "리뷰"), `${esc(p.nick)}${kidsOf(p.user_id) ? `<span class="tb-kd"> · ${esc(kidsOf(p.user_id))}</span>` : ""}`) + (p.nComments ? (cmV.push(p), `<button type="button" tabindex="-1" class="tb-cs${p.user_id === me ? " mine" : ""}" data-pid="${p.id}"${tbCmHtml(p) ? "" : " hidden"}>${tbCmHtml(p)}</button>`) : "");
     const lim = isTop ? pr.length : 0;
     let vis = pr.slice(0, lim); const mine = pr.filter((p) => p.user_id === me && !vis.includes(p)); vis = vis.concat(mine);
     const left = pr.length - vis.length;
@@ -12662,7 +12622,7 @@ const CA_ST = { wait: "기다리는 중", open: "열렸어요 🎉", hold: "보�
 let caMode = "checkin";
 let caMark = 4; /* v653: 팀장 얼굴 (안 고르면 네 번째) */
 let caGate = "rot"; // v514: 대문글 — rot 돌아가며 · head 팀장 혼자
-const CA_GDESC = { rot: "팀장이 먼저, 그다음 늦게 들어온 분부터 하루씩 대문글을 열어요.", head: "팀장이 날마다 대문글을 열어요. 팀원은 진행글만 써요." };
+const CA_GDESC = { rot: "팀장이 먼저, 그다음 늦게 들어온 분부터 하루씩 대문글을 열어요.", head: "팀장이 날마다 대문글을 열어요. 팀원은 리뷰만 써요." };
 let caDays = "weekday", caWd = 1; // v609: 얼마나 자주 — weekday · daily · weekly(요일)
 const caSlots = () => { const st = $("caStart").value, en = $("caEnd").value, o = []; if (!st) return o; for (let x = st, n = 0; n < 31 && (!en || x <= en); x = caAdd(x, 1), n++) if ((new Date(x + "T00:00:00").getDay() || 7) === caWd) o.push(x); return o; };
 function caDaysUi() {
@@ -14099,7 +14059,7 @@ function blSidePaint() {
   h += `</div>`;
   if (bl.shelf === BL_SER && c.ser_line) h += `<div class="bl-grp bl-subs"><b>시리즈</b>${btn("sub", "", "모두", 0, !bl.sub)}${btn("sub", "story", "이야기", c.ser - c.ser_line, bl.sub === "story")}${btn("sub", "line", "단계별 · 파닉스", c.ser_line, bl.sub === "line")}</div>`;
   if (bl.shelf && BL_SUB[bl.shelf] && L === "ko" && !teen) h += `<div class="bl-grp bl-subs"><b>${esc(bl.shelf)}</b>${btn("sub", "", "모두", 0, !bl.sub)}${BL_SUB[bl.shelf].map((x) => btn("sub", x, x, 0, bl.sub === x)).join("")}</div>`;
-  if (L === "ko") { const g = c.grade || {}; const gh = `<div class="bl-grp"><b>학년</b>${btn("g", "", "전체", 0, !bl.grade)}${BL_GRADE.map((x) => btn("g", x, x === "고등" ? "고등·성인" : x, bl.shelf ? blGn(c, x) : g[x] || 0, bl.grade === x)).join("")}</div>`; h = bl.menu === "best" ? gh + h : h + gh; /* BEST는 학년마다 100권이라 학년이 먼저 */ }
+  if (L === "ko") { /* v712: 학년 거르기는 근거 있는 학년이 모일 때까지 숨겨 둠 */ }
   else { const a = bl.shelf === BL_SER ? (bl.sub ? {} : c.ar_ser || {}) : (bl.shelf && (c.ar_shelf || {})[bl.shelf]) || (bl.shelf ? {} : c.ar || {}); h += `<div class="bl-grp"><b>AR 북레벨 <small class="bl-grp-s">여러 개 골라도 돼요</small></b>${btn("ar", "", "전체", 0, !bl.ar.length)}${[0, 1, 2, 3, 4, 5, 6, 7, 8].map((x) => btn("ar", x, x === 8 ? "AR 8 이상" : `AR ${x}점대`, a[x], bl.ar.includes(x))).join("")}</div>`; }
   $("blSide").innerHTML = h;
   blSideOn();
@@ -14297,11 +14257,11 @@ const blMine = (b) => {
 function blCard(b) {
   if (b.ser && b.ser_n > 1 && !bl.ser && !bl.q && (bl.menu === "best" || bl.menu === "all")) { /* 시리즈는 한 칸 */
     const ar = b.ser_lo == null ? "" : Number(b.ser_lo) === 0 ? "AR 0점대" : `AR ${Number(b.ser_lo).toFixed(1)}${b.ser_hi > b.ser_lo ? `~${Number(b.ser_hi).toFixed(1)}` : ""}`;
-    const m = [b.ser_kind === "line" ? "단계별 읽기책" : b.author, b.ser_kind === "line" ? "" : bl.lang === "ko" ? (b.grade || []).filter((g) => g !== "성인").join("·") : blSh(b.shelf), ar].filter(Boolean).join(" · ");
+    const m = [b.ser_kind === "line" ? "단계별 읽기책" : b.author, b.ser_kind === "line" ? "" : bl.lang === "ko" ? "" : blSh(b.shelf), ar].filter(Boolean).join(" · ");
     return `<li data-k="${esc(b.k)}" data-ser="1"><div class="bl-stack">${b.cover ? `<img class="bl-cv" src="${esc(b.cover)}" alt="" loading="lazy">` : `<div class="bl-cv bl-nocv">${esc(b.ser)}</div>`}</div>`
       + `<div class="bl-tx"><b class="bl-t">${esc(b.ser)}</b><small class="bl-m">${esc(m)}</small><small class="bl-aw bl-sr">시리즈 ${b.ser_n}권 ›</small>${b.warn ? `<small class="bl-w">⚠ ${esc(b.warn)}</small>` : ""}</div></li>`;
   }
-  const lab = bl.lang === "ko" ? [b.sub || b.shelf, (b.grade || []).map((g) => (g === "성인" ? "" : g === "고등" ? "고등·성인" : g)).filter(Boolean).join("·")].filter(Boolean).join(" · ")
+  const lab = bl.lang === "ko" ? [b.sub || b.shelf].filter(Boolean).join(" · ")
     : [blSh(b.shelf), b.ar != null ? `AR ${Number(b.ar).toFixed(1)}` : b.ar_est != null ? `AR ${Number(b.ar_est).toFixed(1)}쯤` : ""].filter(Boolean).join(" · ");
   return `<li data-k="${esc(b.k)}">${b.cover ? `<img class="bl-cv" src="${esc(b.cover)}" alt="" loading="lazy">` : `<div class="bl-cv bl-nocv">${esc(blT(b.title))}</div>`}`
     + `<div class="bl-tx">${blMine(b)}${bl.menu !== "tag" && (b.tag || []).includes("사서추천") ? `<small class="bl-aw bl-tg">📖 사서추천</small>` : ""}${b.awd && b.awd.length ? `<small class="bl-aw">${esc(blAwd(b.awd).map(blAw).join(" · "))}</small>` : ""}<b class="bl-t">${esc(blT(b.title))}</b>${b.author ? `<small class="bl-a">${blAuHtml(b.author)}</small>` : ""}${lab ? `<small class="bl-l">${esc(lab)}</small>` : ""}<small class="bl-m">${[b.author && blAuHtml(b.author), lab && esc(lab)].filter(Boolean).join(" · ")}</small>`
@@ -14400,7 +14360,7 @@ function blView(v) {
 }
 /* 바나나 영상: 영어 영상(듣기 단계 V1~V6) · 한국어 다큐 · 유튜브 채널. v659부터 로그인한 회원 모두 (단계 고치기는 관리자만) */
 const VD_LV = ["천천히 또박또박, 아주 쉬운 말", "쉬운 단어, 짧은 이야기", "일상 대화, 보통 속도", "빠른 만화와 만화영화, 긴 이야기", "실사 영화와 대사 많은 만화영화", "아주 빠른 말, 어렵고 전문적인 단어"];
-const VD_EX = ["Peppa Pig, Max &amp; Ruby, Caillou, Super Wings!", "Paw Patrol, Octonauts, Numberblocks, Curious George", "Bluey, Arthur, Horrid Henry, Sofia the First", "Frozen, Moana, Kung Fu Panda, SpongeBob", "Home Alone, Aladdin, Zootopia, CNN 10, Harry&nbsp;Potter&nbsp;1~3", "Interstellar, The Avengers, TED-Ed, Kurzgesagt"]; /* 단계 설명에 보이는 예 */
+const VD_EX = ["Pororo, Thomas &amp; Friends, Trash Truck", "Angelina Ballerina, CBeebies, Team Zenko Go", "Unicorn Academy, Barbie: A Touch of Magic, Tate Kids", "We Bare Bears, SciShow Kids, The Baby-Sitters Club", "CNN 10, BBC Earth, Horrible Histories, The Parent Trap", "TED-Ed, Kurzgesagt, Veritasium, Crash Course"]; /* v712: 우리가 단계를 정한 영상만 */
 const vd = { on: false, rows: null, lang: "en", kind: "video", lv: 0, tp: "", gr: "", age: "", sort: "pop", q: "", n: 60 };
 // v664: 도서관 「학습서」 탭 (v667부터 회원 모두) — 회원 포트폴리오에서 검색으로 고른(표지 있는) 문제집·어휘서·리딩서. 누가 썼는지는 안 남기고 몇 집이 썼는지만
 const wb = { on: false, rows: null, kind: "", ty: "", ser: "", gr: "", sort: "gr", q: "", n: 60 };
@@ -15337,38 +15297,6 @@ document.addEventListener("click", (e) => {
 });
 var VS_REC = null;
 
-// ---------- v333: 달별 기록표 (컴퓨터에서만 보임 · 잠수네 표처럼) ----------
-// 최근 12달 + 평균. 기록한 날 / 분야별 하루 평균(그 달 시간 ÷ 기록한 날) / 하루 평균 합계 / 한 달 총 시간. 앱에 적은 기록만
-function mtHm(m) { m = Math.round(m || 0); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; } // v496: function으로 (소식·통계 탭에서 앱을 열면 먼저 불려서 앱 전체가 멈췄어요)
-function renderMonthTable() {
-  const el = $("mtTable"); if (!el) return;
-  const now = new Date(), thisM = localDay().slice(0, 7);
-  let months = Array.from({ length: 12 }, (_, i) => localDay(new Date(now.getFullYear(), now.getMonth() - 11 + i, 1)).slice(0, 7));
-  const inM = new Set(months);
-  const days = Object.fromEntries(months.map((m) => [m, new Set()])), mins = {}; // mins[cat][month]
-  const add = (day, k, v) => { if (!v || !k) return; const m = day.slice(0, 7); ((mins[k] ||= {})[m] = (mins[k][m] || 0) + v); };
-  for (const r of records) { const k = isFo(r) ? "focus" : shelfOf(r) === "en" ? "en" : "ko"; for (const s of r.sessions || []) { if (!s.day || !inM.has(s.day.slice(0, 7))) continue; days[s.day.slice(0, 7)].add(s.day); add(s.day, k, s.minutes || 0); } }
-  for (const j of journal) { if (!j.day || !inM.has(j.day.slice(0, 7))) continue; days[j.day.slice(0, 7)].add(j.day); if (j.minutes) add(j.day, j.cat, j.minutes); }
-  while (months.length > 1 && !days[months[0]].size) months.shift(); // 기록을 시작한 달부터 (최대 12달)
-  const order = CATS.map((c) => c.key);
-  const keys = Object.keys(mins).sort((a, b) => ((order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99)));
-  const nd = (m) => days[m].size;
-  const used = months.filter((m) => nd(m));
-  const allDays = used.reduce((a, m) => a + nd(m), 0);
-  const tot = (m) => keys.reduce((a, k) => a + (mins[k][m] || 0), 0);
-  const name = (k) => CAT[k]?.name || shelfName(k) || k;
-  const col = (k) => CAT[k]?.color || CAT_COLOR[k] || "#2F5D3A";
-  const cell = (v, txt) => (v ? `<td>${txt}</td>` : `<td class="z">·</td>`);
-  const head = `<thead><tr><th></th>${months.map((m, i) => `<th class="${m === thisM ? "now" : ""}">${i === 0 || m.endsWith("-01") ? `<small>${m.slice(0, 4)}</small>` : ""}${Number(m.slice(5))}월</th>`).join("")}<th class="avg">평균</th></tr></thead>`;
-  const rowDays = `<tr class="mt-days"><th>기록한 날</th>${months.map((m) => cell(nd(m), `${nd(m)}일`)).join("")}<td class="avg">${used.length ? `${Math.round(allDays / used.length)}일` : "·"}</td></tr>`;
-  const rowsCat = keys.map((k) => { const sum = used.reduce((a, m) => a + (mins[k][m] || 0), 0); return `<tr><th><i style="background:${col(k)}"></i>${esc(name(k))}</th>${months.map((m) => { const v = mins[k][m] || 0; return cell(v && nd(m), mtHm(v / nd(m))); }).join("")}<td class="avg">${sum && allDays ? mtHm(sum / allDays) : "·"}</td></tr>`; }).join("");
-  const allMin = used.reduce((a, m) => a + tot(m), 0);
-  const rowSum = `<tr class="mt-sum"><th>하루 평균 합계</th>${months.map((m) => cell(tot(m) && nd(m), mtHm(tot(m) / nd(m)))).join("")}<td class="avg">${allMin && allDays ? mtHm(allMin / allDays) : "·"}</td></tr>`;
-  const rowTot = `<tr class="mt-tot"><th>한 달 총 시간</th>${months.map((m) => cell(tot(m), mtHm(tot(m)))).join("")}<td class="avg">${used.length && allMin ? mtHm(allMin / used.length) : "·"}</td></tr>`;
-  el.innerHTML = head + `<tbody>${rowDays}${rowsCat}${rowSum}${rowTot}</tbody>`;
-  $("mtInfo").textContent = allMin ? "앱에 적은 시간만 모았어요 · 하루 평균 = 그 달 시간 ÷ 기록한 날 · 평균 칸은 기록이 있는 달끼리" : "아직 시간을 적은 기록이 없어요. 책 기록이나 포트폴리오에 읽은 시간을 적으면 여기에 모여요.";
-}
-
 // ---------- v336: 책 기록 보기 짧게 — 진도율 짧은 막대 + 우리 집 책장은 작은 단추로 한 줄에 ----------
 {
   const lab = $("vHome").closest("label"), row = document.createElement("div");
@@ -15487,8 +15415,8 @@ function k1Table(ev, sh) { // 수준 × 책 종류(영어책) · 분야(한글�
   const cols = [...(sh === "en" ? K1_EN : K1_KO), "그 밖"], rows = [...(sh === "en" ? EN_G : KO_G), ""], m = new Map(rows.map((g) => [g, {}]));
   for (const { r } of l) { const g = recLevel(r).g, k = sh === "en" ? kindDb.get(stT(r)) : fdOf(r), o = m.get(rows.includes(g) ? g : ""), c = cols.includes(k) ? k : "그 밖"; o[c] = (o[c] || 0) + 1; }
   const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0), cs = cols.filter((c) => rows.some((g) => m.get(g)[c])), rs = rows.filter((g) => sum(m.get(g)));
-  const nm = (g) => (!g ? "모름" : sh === "ko" ? g : g === "AR 6+" ? "AR 6 이상" : `${g}점대`);
-  return `<div class="k1-c"><h4>${sh === "en" ? "영어책" : "한글책"}, 어떤 책을 읽었나</h4><div class="k1-tw"><table><thead><tr><th>수준</th>${cs.map((c) => `<th>${fdL(c)}</th>`).join("")}<th>모두</th></tr></thead><tbody>${rs.map((g) => { const o = m.get(g), mx = Math.max(...cs.map((c) => o[c] || 0));
+  const nm = (g) => (!g ? "모름" : sh === "ko" ? (KO_GR.includes(g) ? g : `${g} 책`) : g === "AR 6+" ? "AR 6 이상" : `${g}점대`);
+  return `<div class="k1-c"><h4>${sh === "en" ? "영어책" : "한글책"}, 어떤 책을 읽었나</h4><div class="k1-tw"><table><thead><tr><th>${sh === "ko" ? "학년" : "수준"}</th>${cs.map((c) => `<th>${fdL(c)}</th>`).join("")}<th>모두</th></tr></thead><tbody>${rs.map((g) => { const o = m.get(g), mx = Math.max(...cs.map((c) => o[c] || 0));
     return `<tr><th>${nm(g)}</th>${cs.map((c) => `<td${g && o[c] === mx && mx > 1 ? ' class="m"' : ""}>${o[c] || ""}</td>`).join("")}<td><b>${sum(o)}</b></td></tr>`; }).join("")}<tr class="s"><th>모두</th>${cs.map((c) => `<td>${rs.reduce((a, g) => a + (m.get(g)[c] || 0), 0)}</td>`).join("")}<td>${l.length}</td></tr></tbody></table></div></div>`;
 }
 async function k1Load(ev) { // 모르는 수준 · 종류는 서버에 물어보고 다시 그려요

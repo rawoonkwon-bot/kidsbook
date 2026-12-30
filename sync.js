@@ -112,7 +112,7 @@ function mergeData(base, extra) {
     if (!same) { out.records.push({ ...r, kid }); continue; }
     const have = new Set(same.sessions.map(sKey));
     for (const s of r.sessions || []) if (!have.has(sKey(s))) same.sessions.push(s);
-    for (const f of ["totalPages", "score", "note", "bonus", "category", "cover", "description", "home", "ar"]) if (!same[f] && r[f]) same[f] = r[f];
+    for (const f of ["totalPages", "score", "note", "bonus", "category", "cover", "description", "home", "ar", "gr"]) if (!same[f] && r[f]) same[f] = r[f];
     for (const f of r.finishes || []) if (!(same.finishes || []).some((x) => x.round === f.round)) same.finishes = [...(same.finishes || []), f];
     if (r.bonusRounds) same.bonusRounds = [...new Set([...(same.bonusRounds || []), ...r.bonusRounds])];
     if (!same.srcLevel && r.srcLevel) same.srcLevel = r.srcLevel;
@@ -584,7 +584,6 @@ export async function bookRatings(isbn, title, limit = 5) {
 const titleKey = (t) => (t || "").replace(/[^0-9A-Za-z가-힣]/g, "");
 const introMem = new Map(); // v351: 추천 목록 한 줄 소개는 잘 안 바뀌어서 앱을 켜 둔 동안 기억 (기기 저장 공간은 기록에 양보)
 // v444: 추정 단계 표 — jam_ar_est(J 단계 → AR 범위), book_jlv(영어책 J 단계), book_kolv(한글 수준 추정). 못 읽으면 조용히 빈 값
-let jamEstP = null;
 // 교과연계도서 바나나 목록 (kb_list: ISBN·제목 열쇠) — 3일에 한 번 서버에서, 그 사이엔 기기 보관함(kbc-data-v1). 못 받으면 지난 것 또는 null
 let kbP = null;
 const KB_URL = "/__kb_list_v2"; // v2: bi·bk(교과수업 연계도서) 더함
@@ -612,18 +611,6 @@ export async function classBooks(grade) {
     return data || [];
   } catch { return null; }
 }
-export function jamArEst() {
-  if (!jamEstP) jamEstP = (async () => {
-    try {
-      const c = await client();
-      const { data, error } = await withTimeout(c.from("jam_ar_est").select("lv,lo,hi"), 5000);
-      if (error || !data) throw error;
-      const m = {}; for (const r of data) m[r.lv] = [Number(r.lo), Number(r.hi)];
-      return m;
-    } catch { jamEstP = null; return {}; }
-  })();
-  return jamEstP;
-}
 const estMem = new Map();
 export async function bookEst(kind, keys) { // kind "ko" → "초중" 같은 글자, "en" → J 단계 숫자
   keys = [...new Set((keys || []).filter((k) => k && k.length >= 2))];
@@ -632,7 +619,7 @@ export async function bookEst(kind, keys) { // kind "ko" → "초중" 같은 글
   if (estMem.has(mk)) return estMem.get(mk);
   try {
     const c = await client();
-    const q = kind === "ko" ? c.from("book_kolv").select("k,lv").in("k", keys) : c.from("book_jlv").select("k,jk").in("k", keys);
+    const q = kind === "ko" ? c.from("book_grade").select("k,lv:g").in("k", keys) : c.from("book_jlv").select("k,jk").in("k", keys);
     const { data, error } = await withTimeout(q, 4000);
     if (error) return null;
     let v = null;
@@ -729,7 +716,7 @@ export async function bookEstMany(kind, keys) { // v483: 60개씩(한글 주소�
       while (at < parts.length) {
         const part = parts[at++];
         try {
-          const q = kind === "ko" ? c.from("book_kolv").select("k,lv").in("k", part) : c.from("book_jlv").select("k,jk").in("k", part);
+          const q = kind === "ko" ? c.from("book_grade").select("k,lv:g").in("k", part) : c.from("book_jlv").select("k,jk").in("k", part);
           const { data, error } = await withTimeout(q, 8000);
           if (error) continue;
           for (const r of data || []) out.set(r.k, kind === "ko" ? r.lv : r.jk);
@@ -2342,3 +2329,6 @@ export async function worksPhoto(b64) {
   const j = await r.json().catch(() => null); if (!r.ok || !j) throw new Error(j?.error || "fail");
   return j;
 }
+
+// v712: 회원이 고른 한글책 학년 (비우면 지움). 두 집이 같게 고르면 밤에 book_grade 로
+export async function gradePick(k, g) { try { if (!k || !user) return; const c = await client(); await c.rpc("grade_pick", { p_k: k, p_g: g || null }); } catch { /* 내 기록에는 이미 적었어요 */ } }

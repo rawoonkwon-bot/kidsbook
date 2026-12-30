@@ -2836,25 +2836,8 @@ div.hr-cv { display: flex; align-items: center; justify-content: center; padding
 .yrt-top b { font-size: 15px; }
 .yrt-top button { border: 0; background: none; font-size: 18px; color: var(--muted); padding: 0 8px; cursor: pointer; }
 .yrt-top button:disabled { opacity: .3; cursor: default; }
-.yrt-q { display: flex; gap: 4px; margin-bottom: 10px; }
-.yrt-q button { flex: 1; border: 0; border-radius: 999px; background: var(--soft); color: var(--muted); font: inherit; font-size: 12.5px; padding: 7px 0; cursor: pointer; }
-.yrt-q button[aria-checked="true"] { background: var(--forest); color: var(--bg); font-weight: 700; }
-.yrt table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 13.5px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
-.yrt th, .yrt td { padding: 9px 6px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.yrt th { background: var(--sage-l); color: var(--forest-d); font-weight: 700; text-align: center; }
-.yrt th:first-child, .yrt td:first-child { text-align: left; width: 34%; background: var(--soft); white-space: normal; }
-.yrt th:first-child { background: var(--sage-l); }
-.yrt tr:last-child td { border-bottom: 0; color: var(--forest); font-weight: 800; background: var(--sage-l); }
-.yrt td.fut { color: var(--muted); }
-.yrt table.y4 { font-size: 12.5px; }
-.yrt table.y4 th:first-child, .yrt table.y4 td:first-child { width: 27%; }
-.yrt .yrt-empty { text-align: center !important; color: var(--muted); background: transparent !important; font-weight: 500 !important; padding: 18px 6px; }
 @media (min-width: 900px) {
   .yrt[open] .yrt-body { padding: 16px 20px; }
-  .yrt table { font-size: 15px; }
-  .yrt th:first-child, .yrt td:first-child { width: 18%; }
-  .yrt-q { max-width: 520px; }
-  .yrt-q button { font-size: 13.5px; }
 }
 
 /* 책 고르기 (v242): 홈 한 줄 + 모음 화면, 같은 줄 모양 · 목록마다 자기 표시(배지) */
@@ -3672,22 +3655,7 @@ a.ulink:hover { text-decoration-color: currentColor; }
 .sn-im.sn-txcard { display: block; background: #DDE5D3; padding: 9px 9px 28px; overflow: hidden; }
 .sn-txcard > span { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; font-size: 11.5px; line-height: 1.45; color: #1F3D27; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
 /* v333: 달별 기록표 — 컴퓨터에서만 (휴대폰은 그대로) */
-.mt-box { display: none; }
 @media (min-width: 900px) {
-  .mt-box { display: block; grid-column: 1 / -1; }
-  .mt-scroll { overflow-x: auto; }
-  .mt { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .mt th, .mt td { padding: 7px 6px; text-align: center; border-bottom: 1px solid var(--line); }
-  .mt thead th { font-size: 13px; color: var(--muted); font-weight: 700; vertical-align: bottom; }
-  .mt thead th small { display: block; font-size: 11px; font-weight: 600; opacity: .8; }
-  .mt thead th.now { color: var(--forest); }
-  .mt tbody th { text-align: left; font-weight: 700; color: var(--ink); padding-right: 12px; }
-  .mt tbody th i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
-  .mt td.z { color: #C9C3B5; }
-  .mt .avg { background: var(--sage-l); font-weight: 800; color: var(--forest-d); }
-  .mt-days td { color: var(--muted); }
-  .mt-sum th, .mt-sum td, .mt-tot th, .mt-tot td { font-weight: 800; border-top: 2px solid var(--line); }
-  .mt-tot td:not(.z) { color: var(--forest-d); }
 }
 /* v333: 블로그 글감 책 여러 권 */
 #beTopic .topic-pick + .topic-pick, #bvTopic .topic-card + .topic-card { margin-top: 8px; }
@@ -4401,21 +4369,9 @@ dialog.av-pop::backdrop { background: rgba(30, 36, 32, .45); }
 
 /* v414: 컴퓨터 1년 기록표 1~12월 한 표 */
 @media (min-width: 900px) {
-  .yrt table.y12 { font-size: 13px; }
-  .yrt table.y12 th:first-child, .yrt table.y12 td:first-child { width: 11%; }
-  .yrt table.y12 th, .yrt table.y12 td { padding: 9px 4px; }
 }
 
 /* 달마다 AR 단계 표 (v415) */
-.rp-arm { background: var(--card, #fff); border-radius: 16px; padding: 10px 10px 8px; margin-bottom: 8px; overflow-x: auto; }
-.rp-arm table { width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: center; font-variant-numeric: tabular-nums; }
-.rp-arm th { font-size: 11px; font-weight: 600; color: var(--muted); padding: 2px 3px 6px; white-space: nowrap; }
-.rp-arm td { padding: 5px 3px; border-top: 1px solid var(--line, #E2DCCF); white-space: nowrap; }
-.rp-arm td:first-child { text-align: left; color: var(--muted); font-size: 12px; }
-.rp-arm td.mx { font-weight: 800; color: var(--forest, #2F5D3A); background: #E6EFE4; border-radius: 6px; }
-.rp-arm th.c0 { text-align: left; }
-.rp-arm tr.now td:first-child { color: var(--ink); font-weight: 700; }
-.rp-arm p { margin: 6px 2px 0; font-size: 11px; color: var(--muted); }
 
 /* 홈 줄 정리 (v415): 노란색 없이, 스탬프판 한 줄 + 리포트·문집 반반 */
 #stampStripH { background: var(--card); border: 0; box-shadow: var(--raise-s); }
@@ -4877,9 +4833,6 @@ body.peek #qrOpen { display: none; }
   .tab[data-tab="stats"] .page-title { font-size: 21px; margin: 6px 0 0; }
   .tab[data-tab="stats"] .tiles { gap: 10px; margin-top: 8px; }
   .st-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
-  .st-grid > .mt-box { grid-column: span 2; }
-  .st-grid:has(#jkBox:not([hidden])) > .mt-box { grid-column: 1 / -1; }
-  .st-box .mt-scroll { max-height: 230px; overflow: auto; }
   .st-box { padding: 2px 14px 14px; border-radius: 16px; }
   .st-box .sec-title.big { font-size: 16px; margin: 12px 0 8px; }
   .st-box .seg.small button { padding-top: 6px; padding-bottom: 6px; font-size: 12.5px; }
@@ -4915,8 +4868,6 @@ body.peek #qrOpen { display: none; }
   #mathYt .yrt { margin: 0; }
   #mathYt .yrt > summary { display: none; }
   #mathYt .yrt-body { background: var(--card); box-shadow: var(--raise-s); border-radius: 16px; padding: 10px 12px; margin: 0; }
-  #mathYt .yrt table { font-size: 12px; }
-  #mathYt .yrt th, #mathYt .yrt td { padding: 6px 3px; }
 }
 /* v469: 달마다 읽은 쪽수 — 한글책 · 영어책 막대 두 개 */
 .vbar.vb2 .vb2-in { display: flex; gap: 3px; align-items: flex-end; justify-content: center; width: 100%; height: 100%; }
@@ -4979,14 +4930,6 @@ body.peek #qrOpen { display: none; }
 .jst-segs { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; }
 .jst-seg { width: 160px; margin: 0; }
 /* v469: 1년 기록표 — 평균시간(하루) · 총시간 두 줄 */
-.yrt tr.yt-avg td { color: var(--forest); font-weight: 800; background: #EEF3EA; }
-.yrt tr.yt-avg td small { margin-left: 3px; font-size: 10px; font-weight: 600; color: var(--muted); }
-.yrt table.y12 tr.yt-avg td small { display: none; }
-.yrt table.y12 tr.yt-tot td { font-size: 10.5px; letter-spacing: -.3px; padding-left: 1px; padding-right: 2px; }
-.yrt table.y12 tr.yt-tot td:first-child { font-size: 12px; letter-spacing: 0; }
-.yrt-m { display: inline-flex; gap: 2px; background: #EFEDE6; border-radius: 999px; padding: 3px; margin: 0 0 8px; }
-.yrt-m button { border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 700; color: #6B726C; padding: 4px 12px; border-radius: 999px; cursor: pointer; }
-.yrt-m button[aria-checked="true"] { background: #fff; color: var(--forest-d, #234A2E); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 /* v470: 통계 숫자 4칸 한 줄 · 납작하게 (휴대폰 · 컴퓨터 같이) */
 .tab[data-tab="stats"] .tiles .tile { box-shadow: var(--raise-s); }
 @media (min-width: 900px) {
@@ -5245,10 +5188,6 @@ ul.fo-ls li small { color: var(--muted); margin-left: 6px; }
 .rp-ol { grid-template-columns: minmax(0, 1fr); } .rp-ol li { min-width: 0; }
 
 /* v497: AR 단계 표 — 칸 너비 같게, 세로 선 */
-.rp-arm table { table-layout: fixed; }
-.rp-arm th.c0, .rp-arm td:first-child { width: 58px; }
-.rp-arm th + th, .rp-arm td + td { border-left: 1px solid var(--line, #E2DCCF); }
-.rp-arm td.mx { border-radius: 0; }
 /* v497: 아이 이름 옆 해 고르기 (내리는 단추) */
 #rpKids { align-items: center; }
 .rp-ysel { margin-left: auto; flex: none; appearance: none; -webkit-appearance: none; border: 1px solid #E3DAC6; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239A907E' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center; border-radius: 999px; padding: 7px 28px 7px 13px; font: inherit; font-size: 14px; font-weight: 600; color: #3E3A33; }
@@ -7387,3 +7326,20 @@ body.winm > :is(header, main, .tabbar, .fab) { visibility: hidden; } body.winm :
 }
 /* v709: 팀방 모두에게 쪽지 */
 .tn-h { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 6px; font-size: 14px; } .tn-h span { color: var(--muted); } .tn-h .link-btn { margin-left: auto; } #tnWho { display: flex; flex-wrap: wrap; gap: 6px; max-height: 30vh; overflow: auto; padding: 1px; } .tn-p { margin: 12px 0 0; font-size: 13.5px; line-height: 1.5; color: #5F685F; }
+
+/* v712: 1년 돌아보기 · 학년 막대 · 학년 고르기 */
+.yr-g { display: grid; gap: 3px; }
+.yr-m { display: flex; align-items: center; gap: 6px; border: 0; background: none; font: inherit; padding: 3px 4px; border-radius: 8px; cursor: pointer; min-height: 0; color: var(--ink); }
+.yr-m.on { background: var(--soft); } .yr-m:disabled { opacity: .45; cursor: default; }
+.yr-m b { flex: none; width: 30px; text-align: left; font-size: 12px; font-weight: 700; } .yr-m small { flex: none; width: 28px; text-align: right; font-size: 11px; color: var(--muted); }
+.yr-m span { flex: 1; display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 2px; }
+.yr-m i, .yr-lg i { display: block; height: 14px; border-radius: 3px; background: #EFEBE1; }
+.yr-g .f { background: transparent; } :is(.yr-m, .yr-lg) .l1 { background: #FBE9AE; } :is(.yr-m, .yr-lg) .l2 { background: #F7D35E; } :is(.yr-m, .yr-lg) .l3 { background: #E8AE1B; } :is(.yr-m, .yr-lg) .l4 { background: #B87C00; }
+.yr-lg { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin: 8px 4px 0; font-size: 11.5px; color: var(--muted); } .yr-lg i { width: 12px; height: 12px; }
+.yr-d { margin-top: 14px; padding: 12px 4px 0; border-top: 1px solid var(--line); } .yr-d h4 { margin: 0; font-size: 16px; } .yr-d p { margin: 2px 0 8px; font-size: 13.5px; color: var(--muted); } .yr-d p b { color: var(--ink); }
+.yr-b { display: flex; align-items: center; gap: 10px; height: 28px; font-size: 13px; } .yr-b b { flex: none; width: 74px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .yr-b span { flex: 1; } .yr-b i { display: block; height: 10px; border-radius: 5px; } .yr-b small { flex: none; width: 82px; text-align: right; font-size: 12.5px; color: var(--muted); }
+.yy-dl.lv button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; font: inherit; padding: 0; min-height: 0; color: inherit; text-align: left; cursor: pointer; }
+.v-gr { font-weight: 700; }
+@media (min-width: 900px) { .yrt[open] .yrt-body { max-width: 760px; } #mathYt .yrt[open] .yrt-body, #statYt .yrt[open] .yrt-body { max-width: none; } }
+.h5d-band[hidden] { display: none; }
+#yearTable, #yyBox, .pf-folds [data-fold="yearTable"] { display: none !important; } .pf-folds:has([data-fold="yearTable"]) { grid-template-columns: 1fr; } /* v712: 잠근 통계 */
