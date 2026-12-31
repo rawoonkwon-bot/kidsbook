@@ -5886,6 +5886,7 @@ dialog.cl-dlg .page-in { max-width: 560px; padding-top: 6px; }
 /* v548: 한자 그림 카드 & 한자 게임 */
 dialog.hc-page { padding: 0; background: #F3EFE6; }
 .hc-page iframe { display: block; width: 100%; height: 100%; border: 0; }
+dialog.hunt-page { box-sizing: border-box; padding: env(safe-area-inset-top) 0 0; } /* v736 */
 .hc-x { position: absolute; top: 10px; right: 10px; z-index: 5; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #FBF9F4; box-shadow: 2px 2px 6px #D9D2C3, -2px -2px 6px #fff; font-size: 18px; color: #6E776F; cursor: pointer; touch-action: manipulation; } /* v680 */
 
 /* v550: 홈 게시판 인기글 — 팀방 글 표시 */

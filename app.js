@@ -14818,7 +14818,8 @@ function blAuthor(n, lg, book) { /* v671: 작가 책 모아 보기 = 전체에�
 }
 $("blSmall").addEventListener("click", () => blView("print"));
 if (LIB_BACK) { setTimeout(() => { if (!document.querySelector("dialog[open]")) $("listsOpen").click(); }, 400); } /* v734: 함께 채우기를 닫으면 바나나 도서관으로 */
-$("blHunt").hidden = !!KID; $("blHunt").addEventListener("click", () => { location.href = "/hunt.html"; }); // v727: AR · 수준 함께 채우기
+$("blHunt").hidden = !!KID; $("blHunt").addEventListener("click", () => { const f = $("huntFrame"); if (!f.dataset.on) { f.dataset.on = "1"; f.contentWindow.location.replace("/hunt.html"); } $("huntPage").showModal(); }); // v727: AR · 수준 함께 채우기 · v736: 도서관 위에 겹쳐 열어, 닫으면 보던 도서관 그대로
+addEventListener("message", (e) => { if (e.origin === location.origin && e.source === $("huntFrame").contentWindow && e.data?.t === "hunt-close") $("huntPage").close(); });
 /* v684: 영어책 → 추천 목록 → 무료 영어 읽을거리 — 더할 때는 이 목록에 한 줄. t 주제 · n 이름 · u 주소 · d 설명 · g 누구에게 · m 바로 가는 곳 */
 const SITES = [
   { t: "과학", c: "#CFE3F2", n: "Science Journal for Kids", u: "https://www.sciencejournalforkids.org/", d: "진짜 과학 논문을 쉬운 영어로 고쳐 쓴 글이에요. 쉬운 판과 어려운 판이 같이 있는 글도 있어요", g: "초고~고등 · 영어 · 무료", m: ["두 가지 수준 글만 보기", "https://www.sciencejournalforkids.org/key-word/dual-reading-level/"] },
