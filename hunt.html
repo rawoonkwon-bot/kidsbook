@@ -107,12 +107,13 @@ const rpc=async(f,a)=>{const {data,error}=await (await client()).rpc(f,a);if(err
 const val=g=>[g.a!=null?"AR "+Number(g.a).toFixed(1):"",g.l||""].filter(Boolean).join(" · ");
 const links=b=>`<div class="go"><a href="https://www.arbookfind.com/Search?q=${Q((b[4]+" "+b[5]).trim())}" target="_blank" rel="noopener">AR 찾기</a><a href="https://hub.lexile.com/find-a-book/results?field%5Blabel%5D=Titles&amp;field%5Bvalue%5D=title&amp;term=${Q('"'+b[4]+'"')}" target="_blank" rel="noopener">렉사일 찾기</a><a href="https://www.wendybook.com/search/result?term=${Q(b[4])}" target="_blank" rel="noopener">웬디북</a></div>`;
 const key=i=>B[i][md==="en"?6:5];
-const chip=(l,v,f,sub)=>`<div class="ch" role="group" aria-label="${f==="lv"?"수준":"분야"}">${l.map((x,i)=>`<button data-c="${f}" data-v="${E(x)}" aria-pressed="${x===v}">${E(x)}${sub?.[i]?` <small>${sub[i]}</small>`:""}</button>`).join("")}</div>`;
+const nm=x=>x==="청소년"?"중등":x; // 저장은 청소년, 보이는 말은 중등
+const chip=(l,v,f,sub)=>`<div class="ch" role="group" aria-label="${f==="lv"?"수준":"분야"}">${l.map((x,i)=>`<button data-c="${f}" data-v="${E(x)}" aria-pressed="${x===v}">${E(nm(x))}${sub?.[i]?` <small>${sub[i]}</small>`:""}</button>`).join("")}</div>`;
 const rowKo=i=>{
   const b=B[i],k=b[5],g=KO[k],my=g?.my,ed=edit===k,d=D[k]||my||{},done=g&&(g.lv||g.fd);
   const head=`<h2>${E(b[1])}</h2>${b[2]?`<p class="au">${E(b[2])}</p>`:""}${b[3]?`<p class="se">${E(b[3])}</p>`:""}`;
-  const fix=done?`<div class="ok"><b>${E([g.lv,g.fd].filter(Boolean).join(" · "))}</b><span>${g.n}집이 골라 정해졌어요</span></div>`:"";
-  if(my&&!ed)return head+fix+`<div class="ok"><span>내가 고른 것: <b>${E([my.lv,my.fd].filter(Boolean).join(" · "))}</b></span><button class="tx" data-a="ed">고치기</button>${done?"":`<span class="df">${g.n<2?"한 집만 더 같으면 정해져요":"아직 두 집이 같지 않아요"}</span>`}</div>`;
+  const fix=done?`<div class="ok"><b>${E([nm(g.lv),g.fd].filter(Boolean).join(" · "))}</b><span>${g.n}집이 골라 정해졌어요</span></div>`:"";
+  if(my&&!ed)return head+fix+`<div class="ok"><span>내가 고른 것: <b>${E([nm(my.lv),my.fd].filter(Boolean).join(" · "))}</b></span><button class="tx" data-a="ed">고치기</button>${done?"":`<span class="df">${g.n<2?"한 집만 더 같으면 정해져요":"아직 두 집이 같지 않아요"}</span>`}</div>`;
   return head+fix+(g&&!done&&!my?`<p class="se">벌써 ${g.n}집이 골랐어요</p>`:"")+`<p class="lb">수준</p>${chip(LV,d.lv,"lv",LN)}<p class="lb">분야</p>${chip(FD,d.fd,"fd")}<div class="kr">${on?'<button class="sv" data-a="svk">저장</button>':""}<a href="https://search.kyobobook.co.kr/search?keyword=${Q(b[4])}" target="_blank" rel="noopener">교보에서 보기</a></div><p class="er" role="alert" hidden></p>`;
 };
 const row=i=>{
