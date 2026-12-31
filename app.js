@@ -80,7 +80,7 @@ function arInline(e, p, repaint) {
   if (t.closest("[data-arno]")) {
     const dd = t.closest("dd");
     dd.innerHTML = `<span class="bi-edit"><input class="bi-in" type="number" inputmode="decimal" step="0.1" min="0.1" max="14.9" placeholder="예: 2.6" aria-label="AR 지수" /><button type="button" class="bi-save" data-arsave>저장</button><button type="button" class="bi-put" data-arcancel>취소</button></span>`;
-    const inp = dd.querySelector(".bi-in"); inp.focus();
+    const inp = dd.querySelector(".bi-in"); inp.value = arCanEd(p) ? arCur[p].ar || "" : ""; inp.focus();
     inp.addEventListener("keydown", (k) => { if (k.key === "Enter") { k.preventDefault(); dd.querySelector("[data-arsave]").click(); } });
     return true;
   }
@@ -135,7 +135,7 @@ function infoRowsHtml(x, ar, extra = []) {
   const ey = en && ar.show && !ar.has ? earlyOf(title) : "", est = en && ar.show && !ar.has && !ey ? enEst(title, ar.again) : null; // v444: 진짜 AR이 없을 때만 잠수네 단계로 추정한 범위
   { const pl = en && EN_PUBLV?.get(nT(title)); if (pl) extra = [["단계", `<span class="bi-pl">${esc(pl)}</span><small class="bi-ref">출판사가 정한 단계</small>`], ...extra]; }
   if (ey) rows.push(["수준", `<span class="fo-lv bi-ey">${ey}</span>`]); // v717
-  if (en && ar.show) rows.push(["AR", (ar.has ? `<b class="bi-ar">${esc(ar.val)}</b>` : `${est ? `<span class="bi-est">${esc(est)}</span><small class="bi-ref">추정</small>` : `<span class="bi-und">미정</span>`}${ar.find ? `<a class="bi-find" href="${esc(ar.find)}" target="_blank" rel="noopener">AR 찾기 ↗</a>` : ""}${`<a class="bi-find bi-wendy" href="${esc(wendyUrl(isbn, title))}" data-t="${esc(wendyTerm(isbn, title))}" target="_blank" rel="noopener">웬디북 ↗</a>`}${ar.put ? `<button type="button" class="bi-put" data-arno>적기</button>` : ""}`) + ar.nu]);
+  if (en && ar.show) rows.push(["AR", (ar.has ? `<b class="bi-ar">${esc(ar.val)}</b>${ar.edit ? `<button type="button" class="bi-put" data-arno aria-label="AR 고치기">✏️ 고치기</button>` : ""}` : `${est ? `<span class="bi-est">${esc(est)}</span><small class="bi-ref">추정</small>` : `<span class="bi-und">미정</span>`}${ar.find ? `<a class="bi-find" href="${esc(ar.find)}" target="_blank" rel="noopener">AR 찾기 ↗</a>` : ""}${`<a class="bi-find bi-wendy" href="${esc(wendyUrl(isbn, title))}" data-t="${esc(wendyTerm(isbn, title))}" target="_blank" rel="noopener">웬디북 ↗</a>`}${ar.put ? `<button type="button" class="bi-put" data-arno>적기</button>` : ""}`) + ar.nu]);
   else if (ar.nu) rows.push(["수상", ar.nu]);
   if (en && ar.show && ar.lex) { const L = ar.lex; rows.push(["렉사일", L.txt ? `<b class="bi-lex">${esc(L.txt)}</b>${L.txt === "NP" ? `<small class="bi-ref">숫자를 매기지 않는 책</small>` : ""}${L.ref ? `<small class="bi-ref">참고값</small>` : ""}${L.edit ? `<button type="button" class="bi-put" data-lexno aria-label="렉사일 고치기">✏️</button>` : ""}` : `<span class="bi-und">미정</span><a class="bi-find" data-lexfind data-t="${esc(title)}" href="https://hub.lexile.com/find-a-book" target="_blank" rel="noopener">렉사일 찾기 ↗</a>${L.edit ? `<button type="button" class="bi-put" data-lexno>적기</button>` : ""}`]); }
   const ml = midLabel(title, authors, publisher), parts = ml ? ml.split(" · ") : [];
@@ -198,7 +198,7 @@ function paintSInfo(force) {
   }
   const lhas = sLex.lex != null;
   const lex = { txt: lhas ? lexTxt(sLex.lex) : "", ref: !!sLex.ref && lhas, edit: !!sLex.isbn && !!sync.myId() && !PEEK && (!lhas || sLex.can || sLex.ref) };
-  el.innerHTML = infoRowsHtml(x, { show: !$("sAr").hidden, has, val: arB.textContent.replace(/^AR\s*/, ""), nu, find: $("sArFind").getAttribute("href") || "", lex, put: !!sync.myId(), again: () => { if (sInfoArgs === x) sInfoLater(); } });
+  el.innerHTML = infoRowsHtml(x, { show: !$("sAr").hidden, has, val: arB.textContent.replace(/^AR\s*/, ""), nu, find: $("sArFind").getAttribute("href") || "", lex, put: !!sync.myId(), edit: arCanEd("s"), again: () => { if (sInfoArgs === x) sInfoLater(); } });
   el.hidden = !el.innerHTML;
 }
 function paintMid(id, title, authors, isbn, publisher) {
@@ -1182,6 +1182,8 @@ const arCur = {}; // 지금 열려 있는 책: { s: { isbn, ar }, bp: { isbn, ar
 const arMetaCache = new Map();
 const arCredHtml = (m) => !m?.by && !m?.by_me ? "" : `<span>${m.by_me ? "내가 찾아 적었어요" : `${esc(m.by)}님이 찾아 주셨어요`}</span>`; // v244: 🙏(고마워요)는 뺐어요
 // AR이 이미 보이는 책 (v238): 회원이 적은 값·참고값이 있으면 관리자·처음 적은 사람 말고는 찾기·적기를 숨기고 "알려 주기"만
+/* v735: 내가 찾아 적은 AR은 내가 고쳐요 (관리자도). 남이 적은 값은 "알려 주기" */
+const arCanEd = (p) => { const c = arCur[p], m = c?.meta; return !PEEK && !!sync.myId() && !!c?.isbn && m?.ar != null && (!!m.by_me || sync.amAdmin()); };
 const arRepBtn = (p) => `<button type="button" class="ar-rep" data-arrep="${p}">AR이 다른가요? 알려 주기</button>`;
 function arCredPaint(p, isbn, m) {
   const el = $(p + "ArCred"); if (!el) return;
@@ -1190,13 +1192,14 @@ function arCredPaint(p, isbn, m) {
   m = arCur[p].meta;
   const has = m && m.ar != null, ref = !has && !!arCur[p].ref && arCur[p].ar != null, adm = sync.amAdmin();
   const lock = (has || ref) && !adm; // v243: 이미 있는 AR은 관리자만 고쳐요 (적은 사람도 "AR이 다른가요?"로 알려 주기)
-  const rep = lock && !PEEK && !!sync.myId();
+  const rep = lock && !m?.by_me && !PEEK && !!sync.myId();
   el.innerHTML = has ? arCredHtml(m, isbn) + (rep ? arRepBtn(p) : "") : ref ? `<span>Bookshare·AR BookFinder 참고값</span>${rep ? arRepBtn(p) : ""}` : "";
   el.hidden = !el.innerHTML;
   if (lock && $(p + "ArForm").hidden) $(p + "ArEd").hidden = true;
   if (lock) $(p + "ArFind").hidden = true;
   if (p === "s") $("sActs").classList.toggle("has-ar", !lock);
   if (has) { arCur[p].ar = Number(m.ar); arBadge(p, Number(m.ar)); }
+  if (p === "s") sInfoLater(); else bpInfoLater(); // v735: 고치기 단추
 }
 // "AR이 다른가요?" 칸
 document.addEventListener("click", async (e) => {
@@ -1207,8 +1210,7 @@ document.addEventListener("click", async (e) => {
   f = document.createElement("div"); f.className = "ar-repf"; f.id = p + "ArRepF";
   f.innerHTML = `<b>AR이 다른가요?</b><div class="row"><input class="n" type="number" inputmode="decimal" step="0.1" min="0.1" max="14.9" placeholder="예: 4.8" aria-label="맞는 AR" /><input class="src" maxlength="80" placeholder="어디서 봤나요? (선택) 예: 책 뒤표지" aria-label="어디서 봤나요" /></div>
     <small>관리자가 확인한 뒤 고쳐요. 보낸 사람 이름은 다른 회원에게 보이지 않아요.</small><div class="acts"><button type="button" class="btn mini ghost" data-x>닫기</button><button type="button" class="btn mini" data-go>보내기</button></div>`;
-  const at = p === "s" ? $("sMine") : $("bpArCred").nextSibling;
-  at.parentNode.insertBefore(f, at);
+  if (p === "s") $("sMine").parentNode.insertBefore(f, $("sMine")); else $("bpArCred").after(f); // v735: 맨 아래로 옮긴 뒤 칸이 안 열리던 것
   f.querySelector("[data-x]").onclick = () => f.remove();
   f.querySelector("[data-go]").onclick = async () => {
     const ar = arNum(f.querySelector(".n").value.trim());
@@ -1220,7 +1222,7 @@ document.addEventListener("click", async (e) => {
       toast("보냈어요. 관리자가 확인하고 고칠게요 🙏"); f.remove();
     } catch { toast("보내지 못했어요. 잠시 뒤 다시 해 주세요"); }
   };
-  f.querySelector(".n").focus();
+  f.querySelector(".n").focus(); f.scrollIntoView({ block: "center", behavior: "smooth" });
 });
 async function arCredit(p, isbn, fresh = false) {
   const el = $(p + "ArCred"); if (el && arCur[p]?.isbn !== isbn) { el.hidden = true; el.innerHTML = ""; }
@@ -1253,7 +1255,7 @@ function arEditWire(p, onSaved) {
     if (st === "locked") { form.hidden = true; toast("이 책은 다른 회원이 먼저 AR을 적어 두었어요"); arCredit(p, c.isbn, true); return; }
     if (!PEEK) { // 내 기록이 있으면 거기에도 (남의 책장 구경 중이면 책 AR 값만)
       const { read, fo } = recsOf(c.isbn); let ch = false;
-      for (const r of [read, fo]) if (r && !r.ar && shelfOf(r) !== "ko") { r.ar = ar; ch = true; }
+      for (const r of [read, fo]) if (r && r.ar !== ar && (!r.ar || r.ar === c.ar) && shelfOf(r) !== "ko") { r.ar = ar; ch = true; } // v735: 고치면 내 기록의 옛 값도
       if (ch) saveRecords();
     }
     c.ar = ar; form.hidden = true; if (p === "bp") $(p + "ArEd").hidden = false; arBadge(p, ar); onSaved?.(ar);
@@ -3005,7 +3007,7 @@ function paintBpInfo(force) {
   const lists = [];
   if (!$("bpEra").hidden) lists.push(`<button type="button" class="bi-lk" data-era>고전 시간여행 ›</button>`);
   if (ui >= 0 && US[ui][3].some((s) => !s.startsWith("뉴베리"))) lists.push(`<span>미국 학교 추천</span>`);
-  el.innerHTML = infoRowsHtml(x, { show: !$("bpArRow").hidden, has, val: $("bpAr").textContent.replace(/^AR\s*/, ""), nu, find: $("bpArFind").getAttribute("href") || "", lex: lexInfo(), put: !!sync.myId() && !has, again: () => { if (bpInfoArgs === x) bpInfoLater(); } }, lists.length ? [["목록", lists.join(" · ")]] : []);
+  el.innerHTML = infoRowsHtml(x, { show: !$("bpArRow").hidden, has, val: $("bpAr").textContent.replace(/^AR\s*/, ""), nu, find: $("bpArFind").getAttribute("href") || "", lex: lexInfo(), put: !!sync.myId() && !has, edit: arCanEd("bp"), again: () => { if (bpInfoArgs === x) bpInfoLater(); } }, lists.length ? [["목록", lists.join(" · ")]] : []);
   el.hidden = !el.innerHTML;
 }
 // v296: ISBN 없이 기록한 영어책(제목으로 넣은 책 등) — 같은 책의 ISBN을 찾아 AR·렉사일 보기·적기에 써요
@@ -3299,18 +3301,19 @@ function fillView(r) {
   if (arOn) {
     $("vAr").value = r.ar || ""; $("vArSay").hidden = true;
     $("vArFind").href = arFindUrl(r.isbn, r.title, r.authors);
-    vArShow(arWrong(r) ? null : r.ar);
+    vArShow(arWrong(r) ? null : r.ar, !r.isbn);
+    if (r.isbn && sync.myId()) sync.arMeta(r.isbn).then((m) => { if (viewing === r && m?.ar != null && (m.by_me || sync.amAdmin()) && $("vArD").querySelector(".v-ar").hidden) { $("vAr").value = m.ar; vArShow(m.ar, true); } }).catch(() => {}); // v735: 내가 적은 값은 여기서도 고치기
     if (r.isbn) sync.bookAr(r.isbn).then((ar) => {
-      if (viewing !== r || ar == null || Number(ar) === Number(r.ar)) return;
+      if (viewing !== r || ar == null || Number(ar) === Number(r.ar) || $("vArShow").querySelector("[data-varput]") && r.ar) return;
       vArShow(ar); // v243: 다른 회원이 적은 값이 있으면 값만 보여요
     });
   }
 }
 // 기록 보기 AR (v243): 값이 있으면 값만, 없으면 "미정 · AR 찾기 · 적기" → 적기를 누르면 입력칸
-function vArShow(ar) {
+function vArShow(ar, edit) {
   const ed = $("vArD").querySelector(".v-ar"), sh = $("vArShow");
   ed.hidden = true;
-  sh.innerHTML = ar ? `<b class="bi-ar">${Number(ar).toFixed(1)}</b>` : `<span class="bi-und">미정</span><a class="bi-find" href="${esc($("vArFind").getAttribute("href") || "#")}" target="_blank" rel="noopener">AR 찾기 ↗</a><button type="button" class="bi-put" data-varput>적기</button>`;
+  sh.innerHTML = ar ? `<b class="bi-ar">${Number(ar).toFixed(1)}</b>${edit ? ` <button type="button" class="bi-put" data-varput aria-label="AR 고치기">✏️ 고치기</button>` : ""}` : `<span class="bi-und">미정</span><a class="bi-find" href="${esc($("vArFind").getAttribute("href") || "#")}" target="_blank" rel="noopener">AR 찾기 ↗</a><button type="button" class="bi-put" data-varput>적기</button>`;
   sh.hidden = false;
 }
 $("vArShow").addEventListener("click", (e) => { if (!e.target.closest("[data-varput]")) return; $("vArShow").hidden = true; $("vArD").querySelector(".v-ar").hidden = false; $("vAr").focus(); });
@@ -3320,8 +3323,8 @@ $("vArSave").addEventListener("click", () => {
   if (v && !ar) { toast("AR 지수는 0.1부터 14.9까지 숫자로 적어 주세요"); $("vAr").focus(); return; }
   if (ar) viewing.ar = ar; else delete viewing.ar;
   saveRecords();
-  if (ar && viewing.isbn) sync.setBookAr(viewing.isbn, ar).catch(() => {});
-  $("vArSay").hidden = true; vArShow(ar);
+  if (ar && viewing.isbn) { const i = viewing.isbn; sync.setBookAr(i, ar).then((st) => { if (st !== "ok") return; arMetaCache.delete(i); try { const m = arSrvMap(); m.set(i, ar); localStorage.setItem(AR_SRV_KEY, JSON.stringify(Object.fromEntries([...m].slice(-3000)))); } catch { /* 기억만 못 함 */ } }).catch(() => {}); }
+  $("vArSay").hidden = true; vArShow(ar, !!ar);
   toast(ar ? `AR ${ar.toFixed(1)}로 저장했어요` : "AR 지수를 지웠어요");
 });
 $("vAr").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("vArSave").click(); } });
