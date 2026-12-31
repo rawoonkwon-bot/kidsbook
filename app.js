@@ -8487,6 +8487,8 @@ async function ensureJinCats() {
   const list = jinCats();
   if (JSON.stringify(list) !== JSON.stringify(sync.myBlogCats())) await sync.setBlogCats(list);
 }
+// v745: 글 목록 제목 위 카테고리 이름표 — 색은 카테고리 순서대로 (대장님 12/31)
+const catTag = (st, b) => { const i = st.cats.findIndex((c) => c.id === b.cat); return i < 0 ? "" : `<i class="bl-ct bl-ct${i % 6}">${esc(st.cats[i].name)}</i>`; };
 const catOf = (st, b) => (b.cat && st.cats.some((c) => c.id === b.cat) ? b.cat : NOCAT);
 // v535: 하위 카테고리 — 카테고리에 parent(위 카테고리 id). 위 카테고리 다음에 하위가 오게 줄 세우기 (한 단계만)
 const catTop = (cats, c) => !c.parent || !cats.some((t) => t.id === c.parent && !t.parent);
@@ -8796,8 +8798,8 @@ function paintBlog(root, st) {
       ${!shown.length ? `<p class="muted bl-msg">${st.me ? (st.cat ? "이 카테고리에는 아직 글이 없어요." : "아직 쓴 글이 없어요. 위의 글쓰기를 눌러 첫 글을 남겨 보세요!") : "아직 공개한 글이 없어요."}</p>`
       : bgOn(st) ? `<div class="bg-gridv">${shown.map(bgSqH).join("")}</div>`
       : st.view === "grid" ? `<div class="tp-grid">${shown.map((b) => `<button type="button" class="tp-item" data-act="post" data-id="${b.id}">${blogThumb(b, "tp-cover")}<span>${b.is_public ? "" : `<i class="lk${b.nb ? " nb" : ""}">${b.nb ? HEART_SVG : ico("lock")}</i>`}${esc(b.title)}</span></button>`).join("")}</div>`
-      : `<ul class="bl-list">${shown.map((b) => `<li><button type="button" class="bl-row" data-act="post" data-id="${b.id}">${blogThumb(b, "bl-th")}<span class="grow"><b>${esc(b.title)}</b><em class="bl-pv">${esc(plainText(b.body || "").replace(/\s+/g, " ").slice(0, 140))}</em>
-          <small>${!st.cat && catOf(st, b) !== NOCAT ? `${esc(st.cats.find((c) => c.id === b.cat).name)} · ` : ""}${ago(b.created_at)}${b.tags?.length ? ` · #${esc(b.tags[0])}` : ""} · ${seeMeta(b)}${blCnt(b)}</small></span></button></li>`).join("")}</ul>`}
+      : `<ul class="bl-list">${shown.map((b) => `<li><button type="button" class="bl-row" data-act="post" data-id="${b.id}">${blogThumb(b, "bl-th")}<span class="grow">${st.cat ? "" : catTag(st, b)}<b>${esc(b.title)}</b><em class="bl-pv">${esc(plainText(b.body || "").replace(/\s+/g, " ").slice(0, 140))}</em>
+          <small>${ago(b.created_at)}${b.tags?.length ? ` · #${esc(b.tags[0])}` : ""} · ${seeMeta(b)}${blCnt(b)}</small></span></button></li>`).join("")}</ul>`}
     </section></div></div>`;
   if (st.me && st.cat === SCRAP) { const secs = root.querySelectorAll(".bl-main > section"); if (secs.length) secs[secs.length - 1].outerHTML = scrapPaneHtml(); }
   root.classList.toggle("sc-on", !!st.me && st.cat === SCRAP); // v647: 휴대폰은 스크랩을 볼 때 방명록·바나나그램 줄을 접어 바로 보이게
@@ -8939,8 +8941,8 @@ function paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n) {
         <span class="pop-im">${blogThumb(b, "pop-img")}</span><b>${esc(b.title)}</b><small>조회 ${b.views}</small></button>`).join("")}</div></section>` : ""}
     ${all.length || !sh ? `<section><h3 class="sec-title">최근 글</h3>
       ${!rec.length ? `<p class="muted bl-msg">아직 공개한 글이 없어요.</p>`
-      : `<ul class="bl-list">${rec.map((b) => `<li><button type="button" class="bl-row" data-act="post" data-id="${b.id}">${blogThumb(b, "bl-th")}<span class="grow"><b>${esc(b.title)}</b><em class="bl-pv">${esc(plainText(b.body || "").replace(/\s+/g, " ").slice(0, 140))}</em>
-          <small>${catOf(st, b) !== NOCAT ? `${esc(st.cats.find((c) => c.id === b.cat)?.name || "")} · ` : ""}${ago(b.created_at)} · 조회 ${b.views || 0}${blCnt(b)}</small></span></button></li>`).join("")}</ul>`}
+      : `<ul class="bl-list">${rec.map((b) => `<li><button type="button" class="bl-row" data-act="post" data-id="${b.id}">${blogThumb(b, "bl-th")}<span class="grow">${catTag(st, b)}<b>${esc(b.title)}</b><em class="bl-pv">${esc(plainText(b.body || "").replace(/\s+/g, " ").slice(0, 140))}</em>
+          <small>${ago(b.created_at)} · 조회 ${b.views || 0}${blCnt(b)}</small></span></button></li>`).join("")}</ul>`}
       ${st.list.length ? `<button type="button" class="bl-full-btn" data-act="full">📖 ${esc(st.nick)}님 블로그 자세히 보기 <small>글 ${all.length}개${st.list.some(isShort) ? " · 바나나그램" : ""}</small> ›</button>` : ""}
     </section>` : ""}`;
   }
