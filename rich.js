@@ -335,6 +335,7 @@ export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => 
   };
   // 맨 위 칸은 모두 div(글줄) · figure(사진) · aside(묶음)로 맞춤
   function tidy() {
+    const s0 = getSelection(), k0 = s0?.rangeCount && s0.isCollapsed && root.contains(s0.anchorNode) && s0.anchorNode !== root ? [s0.anchorNode, s0.anchorOffset] : null; // v729: 글자를 옮겨 담아도 커서는 그 글자 뒤에 그대로 (안 그러면 맨 위로 가서 한 글자마다 줄이 갈라짐)
     let stray = [];
     const wrap = (before) => { if (!stray.length) return; const d = document.createElement("div"); stray.forEach((n) => d.append(n)); root.insertBefore(d, before); stray = []; };
     for (const n of [...root.childNodes]) {
@@ -346,7 +347,16 @@ export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => 
     if (!root.lastElementChild || isBox(root.lastElementChild)) root.append(line());
     figs().forEach((f) => { if (f.nextElementSibling?.tagName === "FIGURE") f.after(line()); });
     asides().forEach((a) => { if (isBox(a.nextElementSibling)) a.after(line()); });
+    if (k0 && root.contains(k0[0]) && (s0.anchorNode !== k0[0] || s0.anchorOffset !== k0[1])) try { s0.collapse(k0[0], Math.min(k0[1], k0[0].nodeType === 3 ? k0[0].length : k0[0].childNodes.length)); } catch { /* 커서만 못 돌림 */ }
     paintEmpty();
+  }
+  // v729: 커서가 글줄 밖(편집기 맨 바깥)에 놓이면 가까운 글줄 안으로 — two민이네에서 글자가 한 자씩 거꾸로 갈라지던 일
+  function caretIn() {
+    const s = getSelection(); if (!s?.rangeCount || !s.isCollapsed || s.anchorNode !== root) return;
+    const at = root.childNodes[s.anchorOffset], pv = root.childNodes[s.anchorOffset - 1], ok = (n) => n?.nodeType === 1 && !isBox(n) && n.tagName !== "BR";
+    if (ok(at)) s.collapse(at, 0);
+    else if (ok(pv)) { const c = document.createRange(); c.selectNodeContents(pv); c.collapse(false); if (pv.lastChild?.nodeName === "BR") c.setStart(pv, pv.childNodes.length - 1), c.collapse(true); s.removeAllRanges(); s.addRange(c); }
+    else if (!at || isBox(at) || at.nodeName === "BR") { const d = line(); root.insertBefore(d, at || null); if (at?.nodeName === "BR") at.remove(); s.collapse(d, 0); }
   }
   const paintEmpty = () => root.classList.toggle("empty", !figs().length && !asides().length && !root.textContent.replace(/\u200B/g, "").trim());
   function changed() {
@@ -354,7 +364,10 @@ export function makeRichCE(root, { placeholder = "", max = 10, onChange = () => 
     for (const p of prev) if (!now.includes(p)) onChange(p);
     prev = now; paintEmpty(); onChange();
   }
-  root.addEventListener("input", () => { if (figs().length !== prev.length || [...root.childNodes].some((n) => n.nodeType === 3)) tidy(); changed(); });
+  root.addEventListener("beforeinput", (e) => { if (!e.isComposing) caretIn(); });
+  root.addEventListener("compositionstart", caretIn);
+  root.addEventListener("compositionend", () => { if ([...root.childNodes].some((n) => n.nodeType === 3)) { tidy(); changed(); } });
+  root.addEventListener("input", (e) => { if (e.isComposing && figs().length === prev.length) { changed(); return; } /* 글자를 만드는 중에는 건드리지 않음 */ if (figs().length !== prev.length || [...root.childNodes].some((n) => n.nodeType === 3)) tidy(); changed(); });
   // 붙여넣기: 그림이 있으면 그림도(v686), 없으면 글자만
   root.addEventListener("paste", (e) => { e.preventDefault();
     let clip = null; try { clip = onClip && clipParts(e.clipboardData); } catch { /* 못 읽으면 글자만 */ }
