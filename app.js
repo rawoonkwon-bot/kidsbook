@@ -11955,27 +11955,29 @@ const agoText = (t) => {
   const n = Math.floor(ms / DAY); return n <= 0 ? "오늘 기록" : n === 1 ? "어제 기록" : `${n}일 전`;
 };
 // v705: 부관리자 화면 · 운영자의 「부관리자」 칸 (sub.js 는 열 때만 불러와요)
-const subCtx = () => ({ sync, esc, ago, toast, plainText, localDay, usePct, tmHow, MENU_KO, MENU_GROUPS, SCREEN_NM, openPost, openFb, reg: () => { regMode = true; regCount = 0; openScanner(); },
+const subCtx = () => ({ vvRows, vvTap, jcRows, jcTap, sync, esc, ago, toast, plainText, localDay, usePct, tmHow, MENU_KO, MENU_GROUPS, SCREEN_NM, openPost, openFb, reg: () => { regMode = true; regCount = 0; openScanner(); },
   view: (k, ref) => { if (k === "guest") loadBlog(ref).then((st) => openGuest(st)).catch(() => toast("불러오지 못했어요")); else if (k.startsWith("blog")) openBlogPost(ref); else openPost(ref); },
   changed: (a) => { if (a === "ar" || a === "undo") arMetaCache.clear(); if (a === "vd" || a === "undo") vd.rows = null; if (a === "rep" || a === "undo") boardLoaded = ""; if (a === "app") sync.loadCorners().then(() => paintSarRows()).catch(() => {}); } });
-$("setSub").addEventListener("click", async () => { $("settingsDialog").close("away"); try { (await import("./sub.js?v705")).openSub(subCtx()); } catch { toast("열지 못했어요. 인터넷 연결을 확인해 주세요"); } });
+$("setSub").addEventListener("click", async () => { $("settingsDialog").close("away"); try { (await import("./sub.js?v729")).openSub(subCtx()); } catch { toast("열지 못했어요. 인터넷 연결을 확인해 주세요"); } });
 /* v719: 승인코드 */
+const jcRows = (L) => L.map((x) => `<li><span><b>${esc(x.code)}</b><small>${x.memo ? `${esc(x.memo)} · ` : ""}${x.by_nick ? `${esc(x.by_nick)}님이 만듦 · ` : ""}${x.state === "done" ? `${admDay(x.done_at)} 가입했어요${x.nick ? ` (${esc(x.nick)})` : ""}` : x.state === "old" ? "기간이 지났어요" : `${admDay(x.exp_at)}까지`}</small></span>${x.state === "on" ? `<button type="button" data-jc="${esc(x.code)}">복사</button><button type="button" class="x" data-jx="${esc(x.code)}">취소</button>` : ""}</li>`).join("");
 async function paintJoinCodes() {
   try {
     const L = await sync.joinCodes(), on = L.filter((x) => x.state === "on").length;
     $("admJcSum").textContent = on ? `${on}개 기다리는 중` : "받은 분만 가입해요";
-    $("admJcList").innerHTML = L.map((x) => `<li><span><b>${esc(x.code)}</b><small>${x.memo ? `${esc(x.memo)} · ` : ""}${x.state === "done" ? `${admDay(x.done_at)} 가입했어요${x.nick ? ` (${esc(x.nick)})` : ""}` : x.state === "old" ? "기간이 지났어요" : `${admDay(x.exp_at)}까지`}</small></span>${x.state === "on" ? `<button type="button" data-jc="${esc(x.code)}">복사</button><button type="button" class="x" data-jx="${esc(x.code)}">취소</button>` : ""}</li>`).join("") || `<li class="muted">아직 만든 코드가 없어요</li>`;
+    $("admJcList").innerHTML = jcRows(L) || `<li class="muted">아직 만든 코드가 없어요</li>`;
   } catch { $("admJcList").innerHTML = `<li class="muted">불러오지 못했어요</li>`; }
 }
 const jcCopy = async (c) => { const t = `바나나북코드 승인코드: ${c}\nhttps://www.bananabookcode.com 첫 화면에 넣고 가입해 주세요. 한 번만 쓸 수 있고, 7일 뒤에는 못 써요.`; try { await navigator.clipboard.writeText(t); toast("코드와 주소를 복사했어요. 카톡에 붙여 넣어 보내 주세요", 3500); } catch { toast(c, 6000); } };
 $("admJcFold").addEventListener("toggle", () => { if ($("admJcFold").open) paintJoinCodes(); });
 $("admJcMake").addEventListener("click", async () => { const b = $("admJcMake"); b.disabled = true; try { const c = await sync.joinMake($("admJcMemo").value); $("admJcMemo").value = ""; await paintJoinCodes(); toast(`승인코드 ${c}를 만들었어요`, 3000); } catch { toast("만들지 못했어요. 다시 눌러 주세요"); } b.disabled = false; });
-$("admJcList").addEventListener("click", async (e) => {
-  const c = e.target.closest("[data-jc]"); if (c) { jcCopy(c.dataset.jc); return; }
+$("admJcList").addEventListener("click", (e) => {
+  jcTap(e, paintJoinCodes); });
+async function jcTap(e, after) { const c = e.target.closest("[data-jc]"); if (c) { jcCopy(c.dataset.jc); return; }
   const x = e.target.closest("[data-jx]"); if (!x || !confirm(`승인코드 ${x.dataset.jx}를 취소할까요?\n이 코드로는 가입할 수 없게 돼요.`)) return;
-  try { await sync.joinCancel(x.dataset.jx); await paintJoinCodes(); } catch { toast("취소하지 못했어요"); }
-});
-$("admSubFold").addEventListener("toggle", async () => { if (!$("admSubFold").open) return; try { (await import("./sub.js?v705")).paintSubAdmin(subCtx(), $("admSub")); } catch { $("admSub").innerHTML = `<p class="muted">불러오지 못했어요</p>`; } });
+  try { await sync.joinCancel(x.dataset.jx); await after(); } catch { toast("취소하지 못했어요"); }
+}
+$("admSubFold").addEventListener("toggle", async () => { if (!$("admSubFold").open) return; try { (await import("./sub.js?v729")).paintSubAdmin(subCtx(), $("admSub")); } catch { $("admSub").innerHTML = `<p class="muted">불러오지 못했어요</p>`; } });
 $("setAdmin").addEventListener("click", () => { $("settingsDialog").close(); openAdmin(); });
 async function openAdmin() {
   $("admList").innerHTML = `<li class="muted">불러오는 중…</li>`; $("admTiles").innerHTML = ""; $("admStore").textContent = ""; $("admMenu").innerHTML = `<p class="muted">불러오는 중…</p>`; $("admIsbn").hidden = true; admRepSum(null); paintAdmToday(); paintAdmEs();
@@ -13674,20 +13676,25 @@ $("admVdReq").addEventListener("click", async (e) => {
   catch { toast("처리하지 못했어요"); b.disabled = false; }
 });
 /* v725: 회원이 적어 준 영상 단계 — 단계 없는 영상을 적을 때 고른 것. 눌러야 모두에게 붙음 */
+const vvRows = (q) => q.map((x) => { const top = Math.max(...Object.values(x.lvs));
+      return `<li data-vv="${esc(x.k)}"><div><b>${esc(x.title)}</b><small>${Object.entries(x.lvs).map(([l, n]) => `V${l} ${n}집`).join(" · ")} · ${ago(x.at)}</small></div>
+      <span class="vv-b">${[1, 2, 3, 4, 5, 6].map((l) => `<button type="button" data-vvl="${l}"${String(l) === Object.keys(x.lvs).find((k) => x.lvs[k] === top) ? ' class="on"' : ""}>V${l}</button>`).join("")}</span>
+      <span class="vv-ok"><button type="button" class="btn mini ghost" data-vvno>안 쓰기</button><button type="button" class="btn mini" data-vvok>V<i>${Object.keys(x.lvs).find((l) => x.lvs[l] === top)}</i>로 확인</button></span></li>`; }).join("");
 async function paintVlVote() {
   const box = $("admVlVote");
   try {
     const q = await sync.adminVideoLvVotes(); admFbN("vv", q.length); box.hidden = !q.length;
-    box.innerHTML = `<details${q.length ? " open" : ""}><summary>🎧 회원이 적어 준 영상 단계 <b>${q.length}개</b></summary><p class="vv-p">누르면 그 단계가 모두에게 보여요</p><ul>${q.map((x) => { const top = Math.max(...Object.values(x.lvs));
-      return `<li data-vv="${esc(x.k)}"><div><b>${esc(x.title)}</b><small>${Object.entries(x.lvs).map(([l, n]) => `V${l} ${n}집`).join(" · ")} · ${ago(x.at)}</small></div>
-      <span class="vv-b">${[1, 2, 3, 4, 5, 6].map((l) => `<button type="button" data-vvl="${l}"${x.lvs[l] === top ? ' class="on"' : ""}>V${l}</button>`).join("")}<button type="button" class="link-btn" data-vvl="0">빼기</button></span></li>`; }).join("")}</ul></details>`;
+    box.innerHTML = `<details${q.length ? " open" : ""}><summary>🎧 회원이 적어 준 영상 단계 <b>${q.length}개</b></summary><p class="vv-p">확인을 눌러야 모두에게 보여요. 단계가 다르면 숫자를 바꾼 뒤 확인해 주세요</p><ul>${vvRows(q)}</ul></details>`;
   } catch { box.hidden = true; }
 }
-$("admVlVote").addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-vvl]"); if (!b) return; const n = Number(b.dataset.vvl) || null; b.disabled = true;
-  try { await sync.adminVideoLvSet(b.closest("[data-vv]").dataset.vv, n); toast(n ? `V${n} 단계를 붙였어요` : "목록에서 뺐어요"); vd.rows = null; paintVlVote(); }
-  catch { toast("처리하지 못했어요"); b.disabled = false; }
-});
+async function vvTap(e, after) { /* v727: 숫자는 고르기만, 「확인」을 눌러야 모두에게 보임 */
+  const v = e.target.closest("[data-vvl]"), b = e.target.closest("[data-vvok], [data-vvno]"), li = e.target.closest("[data-vv]");
+  if (v) { li.querySelectorAll("[data-vvl]").forEach((x) => x.classList.toggle("on", x === v)); li.querySelector("[data-vvok] i").textContent = v.dataset.vvl; return; }
+  if (!b) return; const n = b.matches("[data-vvok]") ? Number(li.querySelector("[data-vvl].on").dataset.vvl) : null; li.querySelectorAll("button").forEach((x) => { x.disabled = true; });
+  try { const r = await sync.adminVideoLvSet(li.dataset.vv, n); toast(r === "none" ? "이미 처리된 영상이에요" : n ? `V${n}로 확인했어요. 이제 모두에게 보여요` : "쓰지 않기로 했어요"); vd.rows = null; after(); }
+  catch { toast("처리하지 못했어요"); li.querySelectorAll("button").forEach((x) => { x.disabled = false; }); }
+}
+$("admVlVote").addEventListener("click", (e) => vvTap(e, paintVlVote));
 // 최근 7일 활용도 · 골라 보기 칩
 const ACT_K = [["books", "📖", "책"], ["pf_days", "📅", "포트폴리오", "일"], ["blogs", "✍️", "블로그"], ["posts", "📝", "게시판"], ["cmts", "💬", "댓글"], ["guest", "📒", "방명록"], ["likes", "❤️", "하트"], ["ar", "🔎", "AR"]];
 const ACT_F = [["", "전체"], ["books", "책 기록"], ["pf_days", "포트폴리오"], ["write", "블로그·게시판"], ["ar", "AR 적어 준 회원"], ["none", "이번 주 활동 없음"], ["idle", "활동한 적 없음"]];
@@ -14900,7 +14907,7 @@ async function paintAdmFb() {
   const box = $("admFb"); if (!box) return;
   let list = []; try { list = await sync.adminFeedback(); } catch { box.innerHTML = `<p class="muted">불러오지 못했어요</p>`; return; }
   admFbN("fb", list.filter((f) => !f.done).length);
-  box.innerHTML = list.length ? list.map((f) => `<div class="ca-card${f.done ? "" : " wait"}"><div class="ca-top"><b>${esc(f.profiles?.nick || "?")}</b><small class="muted">${esc(f.topic || "")} · ${ago(f.created_at)}</small></div><p class="ca-ex">${esc(f.body)}</p><div class="ca-btns"><button type="button" class="btn ghost" data-fbu="${esc(f.user_id)}">회원 보기</button><button type="button" class="btn ${f.done ? "ghost" : "dark"}" data-fbd="${f.id}" data-on="${f.done ? "0" : "1"}">${f.done ? "다시 열기" : "확인했어요"}</button></div></div>`).join("") : `<p class="muted">아직 알려준 것이 없어요</p>`;
+  box.innerHTML = list.length ? list.map((f) => `<div class="ca-card${f.done ? "" : " wait"}"><div class="ca-top"><b>${esc(f.profiles?.nick || "?")}</b><small class="muted">${esc(f.topic || "")} · ${ago(f.created_at)}</small></div><p class="ca-ex">${esc(f.body)}</p><div class="ca-btns"><button type="button" class="btn ghost" data-fbu="${esc(f.user_id)}">회원 보기</button><button type="button" class="btn ${f.done ? "ghost" : "dark"}" data-fbd="${f.id}" data-on="${f.done ? "0" : "1"}">${f.done ? "다시 열기" : "확인했어요"}</button></div></div>`).join("") : `<p class="muted">글로 보낸 의견은 없어요</p>`;
 }
 $("admFb").addEventListener("click", async (e) => {
   const u = e.target.closest("[data-fbu]"); if (u) { openAdmUser(u.dataset.fbu); return; }

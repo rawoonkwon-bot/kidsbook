@@ -18,7 +18,7 @@ export async function openSub(ctx) {
   await load();
 }
 async function load() {
-  try { H = await X.sync.subHome(); paint(); }
+  try { const [h, vv, jc] = await Promise.all([X.sync.subHome(), X.sync.adminVideoLvVotes().catch(() => []), X.sync.joinCodes().catch(() => null)]); H = h; H.vv = vv; H.jc = jc; paint(); }
   catch (e) { $("subBody").innerHTML = /not sub/.test(e?.message || "") ? `<p class="muted">부관리자로 등록된 분만 볼 수 있어요</p>` : FAIL; }
 }
 function first() {
@@ -30,6 +30,7 @@ function first() {
     ${`<details class="adm-r" data-sr="app"${w ? " open" : ""}><summary><b>팀방 신청</b>${w ? sum(w) : h.apps.length ? `<span>보류 ${h.apps.length}개</span>` : sum(0)}</summary>${h.apps.map(app).join("") || `<p class="muted">기다리는 신청이 없어요</p>`}${h.apps.length ? `<p class="s-one">거절은 운영자만 할 수 있어요</p>` : ""}</details>`}
     ${det("qna", "답글 없는 질문", h.qna.length, h.qna.map((x) => `<button type="button" class="m-row" data-sq="${esc(x.id)}"><span class="m-a"><b>${esc(x.title || "(제목 없음)")}</b><small>${ago(x.at)} · 눌러서 답글 쓰기</small></span><i class="go">›</i></button>`).join(""), "최근 30일 질문에 모두 답글이 있어요")}
     ${det("req", "AR · 영상 단계 요청", req, h.ar.map((x) => row(esc(x.title), `지금 AR ${x.now ?? "–"} → <em>${x.v}</em>${x.src ? ` · ${esc(x.src)}` : ""}`, btn("ar", 1, "고치기", true) + btn("ar", 0, "그대로"), ` data-id="${esc(x.id)}"`)).join("") + h.vd.map((x) => row(esc(x.title), `지금 ${x.now ? `V${x.now}` : "–"} → <em>V${x.v}</em>${x.why ? ` · ${esc(x.why)}` : ""}`, btn("vd", 1, "고치기", true) + btn("vd", 0, "그대로"), ` data-id="${esc(x.id)}"`)).join(""), "기다리는 요청이 없어요")}
+    ${det("vv", "회원이 적어 준 영상 단계", h.vv.length, `<p class="s-one">확인을 눌러야 모두에게 보여요. 단계가 다르면 숫자를 바꾼 뒤 확인해 주세요</p><div class="adm-arq vv-box s-vv"><ul>${X.vvRows(h.vv)}</ul></div>`, "기다리는 영상이 없어요")}
     ${det("rep", "신고된 글", h.rep.length, h.rep.map((x) => `<div class="s-ap" data-id="${esc(x.id)}" data-k="${esc(x.kind)}"><small>${KIND[x.kind] || ""} · 신고 ${x.n}번</small>${x.title ? `<b>${esc(x.title)}</b>` : ""}<p>${esc(X.plainText(x.body))}</p><span class="s-bs"><button type="button" class="s-b" data-sv="${esc(x.ref)}">글 보기</button>${btn("rep", 0, "그대로")}${btn("rep", 1, "숨기기", true)}</span></div>`).join("") + `<p class="s-one">숨긴 글은 지워지지 않아요. 운영자가 되돌릴 수 있어요</p>`, "신고된 글이 없어요")}
     <div class="adm-r"><b>서버 사용량</b><span>사진 ${X.usePct(h.use.files, h.use.files_max).toFixed(1)}% · 기록 ${X.usePct(h.use.db, h.use.db_max).toFixed(1)}%</span></div></section>`;
 }
@@ -41,9 +42,19 @@ function today() {
     <section class="adm-c td-n">${nums([["책 기록한 회원", `${t.rec}명`, `어제 하루 ${t.rec_y}명`], ...[["새 글", "post", "개"], ["댓글", "cmt", "개"], ["하트", "like", "개"], ["가입", "join", "명"]].map(([n, k, u]) => [n, num(k)[0] + u, `어제 ${num(k)[1]}${u}`])])}</section>
     ${pl.length ? `<section class="adm-c"><h3 class="adm-h3">많이 간 곳</h3>${pl.map((x) => `<div class="td-p"><span>${esc(x.name || X.MENU_KO[x.item] || x.item)}</span><u><i style="width:${(x.u / pm) * 100}%"></i></u><b>${x.u}명</b></div>`).join("")}</section>` : ""}`;
 }
+const jcN = () => (H.jc || []).filter((x) => x.state === "on").length;
+const jcList = () => (H.jc ? X.jcRows(H.jc) || `<li class="muted">아직 만든 코드가 없어요</li>` : `<li class="muted">불러오지 못했어요</li>`);
+const codes = () => `<details class="adm-fold adm-c" data-sj><summary class="adm-h">승인코드 <small id="subJcSum">${jcN() ? `${jcN()}개 기다리는 중` : "새 회원 들어오게 하기"}</small><span class="af-go">펼치기 ›</span></summary>
+  <p class="s-one">코드 하나로 한 분만 가입할 수 있고 7일 안에 써야 해요. 내가 만든 코드만 보여요</p><form class="jc-row jc-new" id="subJcF"><input class="sub-input" id="subJcMemo" maxlength="30" placeholder="누구에게 줄까요 (메모)" aria-label="메모" autocomplete="off"><button>코드 만들기</button></form><ul class="jc-l" id="subJcList">${jcList()}</ul></details>`;
+async function jcPaint() { try { H.jc = await X.sync.joinCodes(); } catch { H.jc = null; } $("subJcList").innerHTML = jcList(); $("subJcSum").textContent = jcN() ? `${jcN()}개 기다리는 중` : "새 회원 들어오게 하기"; }
+async function jcMake() {
+  const b = $("subJcF").querySelector("button"), m = $("subJcMemo"); b.disabled = true;
+  try { const c = await X.sync.joinMake(m.value); m.value = ""; await jcPaint(); X.toast(`승인코드 ${c}를 만들었어요`, 3000); }
+  catch (e) { X.toast(/too many/.test(e?.message || "") ? "하루에 20개까지 만들 수 있어요" : "만들지 못했어요. 다시 눌러 주세요"); } b.disabled = false;
+}
 function paint() {
   const [all, wk, act] = H.tiles;
-  $("subBody").innerHTML = first() + today() + fold("flow", "회원 흐름", "숫자만") + fold("menu", "메뉴 사용", "최근 7일")
+  $("subBody").innerHTML = first() + codes() + today() + fold("flow", "회원 흐름", "숫자만") + fold("menu", "메뉴 사용", "최근 7일")
     + `<section class="adm-c"><h3 class="adm-h3">이번 주 한눈에</h3><div class="adm-tiles"><div><b>${all}</b><small>전체 회원</small></div><div><b>${wk}</b><small>이번 주 가입</small></div><div><b>${act}</b><small>7일 들어온 회원</small></div></div></section>`
     + fold("dl", "자료 내려받기", "최근 30일") + fold("corner", "코너 통계", "최근 30일")
     + `<button type="button" class="adm-reg s-reg" data-so="reg"><span><b>책 등록 모드</b><small>도서관에서 바코드를 찍어 함께 쓰는 책 목록에 넣어요 (내 책장엔 안 남아요)</small></span></button>`
@@ -94,7 +105,10 @@ function wire() {
   if (wired) return; wired = true; const P = $("subPage"), go = (f) => { P.close(); f(); };
   $("subClose").addEventListener("click", () => P.close());
   P.addEventListener("toggle", (e) => { const d = e.target; if (d.open && d.dataset?.sf) fill(d); }, true);
+  P.addEventListener("submit", (e) => { e.preventDefault(); if (e.target.id === "subJcF") jcMake(); });
   P.addEventListener("click", (e) => {
+    if (e.target.closest(".s-vv")) { X.vvTap(e, load); return; }
+    if (e.target.closest("#subJcList")) { X.jcTap(e, jcPaint); return; }
     const t = (s) => e.target.closest(s); let b;
     if ((b = t("[data-sa]"))) { act(b); return; }
     if ((b = t("[data-sq]"))) { go(() => X.openPost(b.dataset.sq)); return; }
@@ -107,18 +121,18 @@ function wire() {
 }
 
 // ---------- 운영자 화면의 「부관리자」 칸 ----------
-const ACT = { hide: "글 숨김", keep: "신고 그대로 둠", ar: "AR 고침", ar_no: "AR 그대로", vd: "영상 단계 고침", vd_no: "영상 단계 그대로", app_open: "팀방 열기", app_hold: "팀방 보류" };
+const ACT = { hide: "글 숨김", keep: "신고 그대로 둠", ar: "AR 고침", ar_no: "AR 그대로", vd: "영상 단계 고침", vd_no: "영상 단계 그대로", app_open: "팀방 열기", app_hold: "팀방 보류", vv: "회원 영상 단계 확인", vv_no: "회원 영상 단계 안 씀", code: "승인코드 만듦", code_x: "승인코드 취소" };
 let boxWired = false;
 export async function paintSubAdmin(ctx, box) {
   X = ctx; const { esc, ago } = X;
   if (!boxWired) { boxWired = true; box.addEventListener("click", (e) => adminTap(e, box)); box.addEventListener("submit", (e) => { e.preventDefault(); find(box); }); }
   let r; try { r = await X.sync.adminSubList(); } catch { box.innerHTML = FAIL; return; }
   $("admSubSum").textContent = r.subs.length ? `${r.subs.length}명` : "아직 없어요";
-  const val = (l) => (l.act.startsWith("ar") ? ` · ${l.data.was ?? "–"} → ${l.data.v}` : l.act.startsWith("vd") ? ` · V${l.data.was ?? "–"} → V${l.data.v}` : "");
+  const val = (l) => (l.act.startsWith("ar") ? ` · ${l.data.was ?? "–"} → ${l.data.v}` : l.act === "vv" ? ` · V${l.data.v}` : l.act.startsWith("code") ? ` · ${esc(l.data.code)}` : l.act.startsWith("vd") ? ` · V${l.data.was ?? "–"} → V${l.data.v}` : "");
   box.innerHTML = `${r.subs.map((s) => row(esc(s.nick || "(별명 없음)"), `${ago(s.at)} 등록`, `<button type="button" class="s-b" data-soff="${esc(s.uid)}" data-nk="${esc(s.nick || "")}">빼기</button>`)).join("")}
     <form class="s-f"><input class="sub-input" id="admSubQ" type="search" placeholder="별명으로 찾기" autocomplete="off" aria-label="부관리자로 정할 회원 별명"><button class="s-b on">찾기</button></form><div id="admSubHit"></div>
     <p class="s-one">등록해도 알림은 안 가요. 그분이 앱을 다시 열면 설정에 「부관리자」가 보여요.</p>
-    ${r.log.length ? `<h3 class="adm-h3">부관리자가 한 일</h3>${r.log.map((l) => row(`${ACT[l.act] || l.act}`, `${esc(X.plainText(l.label || ""))}${val(l)}<br>${esc(l.nick || "?")} · ${ago(l.at)}${l.undone_at ? " · 되돌림" : ""}`, !l.undone_at && ["hide", "ar", "vd"].includes(l.act) ? `<button type="button" class="s-b" data-sundo="${esc(l.id)}">되돌리기</button>` : "")).join("")}` : ""}`;
+    ${r.log.length ? `<h3 class="adm-h3">부관리자가 한 일</h3>${r.log.map((l) => row(`${ACT[l.act] || l.act}`, `${esc(X.plainText(l.label || ""))}${val(l)}<br>${esc(l.nick || "?")} · ${ago(l.at)}${l.undone_at ? " · 되돌림" : ""}`, !l.undone_at && ["hide", "ar", "vd", "vv"].includes(l.act) ? `<button type="button" class="s-b" data-sundo="${esc(l.id)}">되돌리기</button>` : "")).join("")}` : ""}`;
 }
 async function find(box) {
   const q = $("admSubQ").value.trim(), out = $("admSubHit"); if (!q) return; out.innerHTML = `<p class="muted">찾는 중…</p>`;

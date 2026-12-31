@@ -7378,7 +7378,7 @@ body.winm > :is(header, main, .tabbar, .fab) { visibility: hidden; } body.winm :
 .vl-l button[aria-pressed="true"] { border-color: #8A3F12; background: #FBE3D2; } .vl-l button[aria-pressed="true"] em { background: #8A3F12; color: #fff; }
 #eVl { margin: 6px 0 2px; } #eVl[hidden] { display: none; }
 .vl-in .kp-h:focus { outline: 0; } @media (min-width: 700px) { #vlDlg { margin: auto; border-radius: 18px; } }
-#admVlVote .vv-p { margin: 0 0 4px; font-size: 12.5px; color: #6F6D62; } #admVlVote li { flex-wrap: wrap; } #admVlVote .vv-b { display: flex; flex-direction: row; flex-wrap: wrap; gap: 5px; align-items: center; }
+.vv-box .vv-p { margin: 0 0 4px; font-size: 12.5px; color: #6F6D62; } .vv-box li { flex-wrap: wrap; } .vv-box .vv-b { display: flex; flex-direction: row; flex-wrap: wrap; gap: 5px; align-items: center; }
 .vv-b button[data-vvl]:not(.link-btn) { min-width: 40px; min-height: 36px; padding: 0 6px; border: 0; border-radius: 9px; background: #EEE9DE; color: #5F5B50; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; } .vv-b button.on:not(.link-btn) { background: #8A3F12; color: #fff; }
 /* v727: 몰입데이 입장권 */
 .md-t { border: 2px solid #E9C64B; background: #FFF9E3; border-radius: 16px; padding: 18px 16px; text-align: center; color: #2B2A26; } .md-t > b { display: block; font-size: 19px; line-height: 1.35; overflow-wrap: anywhere; } .md-t p { margin: 6px 0 0; font-size: 14.5px; }
@@ -7398,3 +7398,6 @@ body.winm > :is(header, main, .tabbar, .fab) { visibility: hidden; } body.winm :
 .noc[data-cov] .ico { width: 18px; height: 18px; }
 .bl-hunt { background: #FFF6D6; box-shadow: var(--raise-s), inset 0 0 0 1.5px #EBD58B; }
 .bl-hunt .bl-sm-ch i { background: #DDEAF8; color: #1F4A78; } .bl-hunt .bl-sm-ch i:nth-child(2) { background: #FBD0BE; color: #8A3B1C; }
+/* v727: 영상 단계 확인 */
+.vv-box .vv-ok { display: flex; flex-direction: row; gap: 8px; flex-basis: 100%; justify-content: flex-end; margin-top: 2px; } .vv-ok .btn i { font-style: normal; } .vv-box .vv-ok .btn[data-vvno] { background: none; color: #6F6D62; border: 1px solid #D9D2C2; box-shadow: none; } .vv-box .vv-b { flex: 1 1 100%; min-width: 0; } .vv-box li > div { min-width: 0; }
+.s-vv { border: 0; background: none; padding: 0; margin: 0; }
