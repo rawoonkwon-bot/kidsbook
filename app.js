@@ -636,6 +636,16 @@ async function cvqLookup(t, a) {
   const byAu = an ? list.find((b) => (b.authors || []).some((x) => { const xn = cvqNorm(x); return xn && (xn.includes(an) || an.includes(xn)); })) : null;
   return (byAu || list[0]).cover;
 }
+// v753: 출판사까지 맞는 표지 (고전 놀이터의 읽은 고전) — 찾은 것은 이 기기에 기억
+async function pubCover(t, a, p) {
+  const n = cvqNorm(t), pn = cvqNorm(p).slice(0, 4), k = `${n}|${cvqNorm(a)}|${pn}`; if (n.length < 1 || pn.length < 2) return "";
+  if (cvqMap()[k] !== undefined) return cvqMap()[k];
+  const r = await fetch(`/api/search?q=${encodeURIComponent([String(t).replace(/\([^)]*\)|\[[^\]]*\]/g, " ").trim(), a, p].filter(Boolean).join(" "))}`);
+  if (!r.ok) throw new Error("search");
+  const l = ((await r.json()).results || []).filter((b) => b.cover && cvqNorm(b.publisher).startsWith(pn));
+  const url = (l.find((b) => cvqNorm(b.title) === n) || l.find((b) => cvqNorm(b.title).startsWith(n)))?.cover || await cvqLookup(t, a); // 출판사를 못 찾으면 같은 제목 책 표지
+  cvqMap()[k] = url; cvqSave(); return url;
+}
 function cvqPump() {
   while (cvqBusy < 2 && cvqQueue.length) {
     const k = cvqQueue.shift(), w = cvqWait.get(k); if (!w) continue;
@@ -13073,9 +13083,9 @@ $("cnBoard").addEventListener("click", async (e) => {
 // v389: 글방쪽지 세 탭 — 고전 빙고 · 같이 하기는 gbx.js 가 그려요
 let cnHead = false;
 const gbDate = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
-const gbMod = () => import("./gbx.js?v750");
+const gbMod = () => import("./gbx.js?v753");
 const gbRpc = (n, a) => sync.sbClient().then((c) => c.rpc(n, a)); // v401: sbClient()는 Promise
-const gbCtx = () => ({ kids: () => kids, activeKid: () => activeKid, setKid: (id) => { if (id && id !== activeKid) setKid(id); }, records: () => records, gradeOf, openRecord, findBook: () => openTitle(), toast, addMom: () => { openKids(); $("kAddMe").click(); $("kidsDialog").addEventListener("close", () => { const m = kids.find((k) => k.adult); if (!m) return; setKid(m.id); gbMod().then((x) => x.gbRefresh()).catch(() => {}); }, { once: true }); } });
+const gbCtx = () => ({ kids: () => kids, activeKid: () => activeKid, setKid: (id) => { if (id && id !== activeKid) setKid(id); }, records: () => records, gradeOf, openRecord, findBook: () => openTitle(), toast, pubCover, addMom: () => { openKids(); $("kAddMe").click(); $("kidsDialog").addEventListener("close", () => { const m = kids.find((k) => k.adult); if (!m) return; setKid(m.id); gbMod().then((x) => x.gbRefresh()).catch(() => {}); }, { once: true }); } });
 function gbTab(t) {
   for (const b of $("cnGbTabs").querySelectorAll("[data-gbtab]")) b.classList.toggle("on", b.dataset.gbtab === t);
   $("cnList").hidden = t !== "note"; $("cnWrite").hidden = t !== "note" || !cnHead; $("cnGb").hidden = t !== "bingo"; $("cnGbW").hidden = t !== "write";
