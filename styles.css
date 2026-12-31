@@ -7370,3 +7370,12 @@ body.winm > :is(header, main, .tabbar, .fab) { visibility: hidden; } body.winm :
 /* v724: 휴대폰에서 글에 붙인 포트폴리오가 글 상자 폭을 끝까지 쓰게 */
 @media (max-width: 640px) { :is(#pBody, #bvBody) > :is(.fo-day, .fo) { margin-inline: -16px; } :is(#pBody, #bvBody) > .fo-day { padding: 10px 6px; border-inline: 0; border-radius: 0; } :is(#pBody, #bvBody) .fo-dh { margin-inline: 10px; } :is(#pBody, #bvBody) .fo-day > .fo { padding-inline: 10px; } :is(#pBody, #bvBody) > .fo { padding-inline: 16px; border-radius: 0; } }
 @media (max-width: 640px) { :is(#postView, #blogView) > .page-in { padding-inline: 8px; } :is(#postView, #blogView) .page-top { margin-inline: -8px; padding-inline: 14px; } }
+/* v725: 영상 단계 고르기 창 */
+.vl-t { margin: 2px 0 6px; font-size: 16px; font-weight: 800; line-height: 1.35; color: #7A3510; }
+.vl-l { display: grid; gap: 7px; margin: 10px 0 14px; } .vl-l button { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 54px; padding: 7px 11px; border: 1.5px solid #F0D3BE; border-radius: 12px; background: #FFF7F0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.vl-l em { flex: none; width: 38px; line-height: 30px; border-radius: 8px; background: #FBE3D2; color: #8A3F12; font-style: normal; font-size: 14px; font-weight: 800; text-align: center; } .vl-l span { min-width: 0; font-size: 14.5px; line-height: 1.35; } .vl-l small { display: block; margin-top: 1px; font-size: 12px; line-height: 1.4; color: #6F6D62; }
+.vl-l button[aria-pressed="true"] { border-color: #8A3F12; background: #FBE3D2; } .vl-l button[aria-pressed="true"] em { background: #8A3F12; color: #fff; }
+#eVl { margin: 6px 0 2px; } #eVl[hidden] { display: none; }
+.vl-in .kp-h:focus { outline: 0; } @media (min-width: 700px) { #vlDlg { margin: auto; border-radius: 18px; } }
+#admVlVote .vv-p { margin: 0 0 4px; font-size: 12.5px; color: #6F6D62; } #admVlVote li { flex-wrap: wrap; } #admVlVote .vv-b { display: flex; flex-direction: row; flex-wrap: wrap; gap: 5px; align-items: center; }
+.vv-b button[data-vvl]:not(.link-btn) { min-width: 40px; min-height: 36px; padding: 0 6px; border: 0; border-radius: 9px; background: #EEE9DE; color: #5F5B50; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; } .vv-b button.on:not(.link-btn) { background: #8A3F12; color: #fff; }

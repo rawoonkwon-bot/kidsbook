@@ -656,7 +656,7 @@
       <div id="blVid" hidden><div class="bl-body"><aside class="lbx-side" id="vdSide"></aside><div class="lbx-main">
         <div class="bl-bar"><span class="lbx-cnt" id="vdCnt"></span><div class="bl-sort" id="vdSort" role="group" aria-label="순서"><button type="button" data-s="pop" aria-pressed="true">많이 본</button><button type="button" data-s="abc" aria-pressed="false">이름순</button></div></div>
         <details class="vd-gd" id="vdGuide" hidden><summary><span class="vd-gt"><b>V1~V6 단계 설명</b><small>숫자가 클수록 말이 빠르고 단어가 어려워요</small></span><i aria-hidden="true"></i></summary><p>보는 나이와는 달라요.<br>단계를 누르면 그 단계 영상만 보여요.</p><div id="vdGuideL"></div></details>
-        <p class="vd-rep-h" id="vdRepH" hidden>단계가 다른 것 같으면 V 글자를 눌러 알려 주세요</p>
+        <p class="vd-rep-h" id="vdRepH" hidden>단계가 다르거나 <b>?</b>인 영상은 그 글자를 눌러 알려 주세요</p>
         <ul class="vd-list" id="vdList"></ul><button type="button" class="btn ghost bl-more" id="vdMore" hidden>더 보기</button>
         <p class="vd-src">영화·TV 포스터: TMDB · 채널 그림: YouTube<br>This product uses the TMDB API but is not endorsed or certified by TMDB.<br>관람 등급: 영상물등급위원회 (2026년 12월 확인)</p>
       </div></div></div>
@@ -938,6 +938,7 @@
         <input id="eWhat" class="sub-input" />
       </label>
       <div class="e-book" id="eBook" hidden><img id="eBookImg" alt=""><button type="button" class="btn ghost ic-btn" id="eFind"><span data-ico="search"></span> <span id="eFindTxt">문제집 검색</span></button></div>
+      <button type="button" class="link-btn" id="eVl" hidden></button>
       <ul class="e-rows" id="eRows" hidden></ul>
       <div class="e-recent" id="eRecent" hidden></div>
       <label class="field" id="eAmountWrap">
@@ -1358,6 +1359,15 @@
       <div id="tnWho"></div>
       <p class="tn-p">한 사람씩 방명록 비밀글로 들어가요. 다른 팀원에게는 안 보여요.</p>
       <div class="kp-acts"><button type="button" class="btn" id="tnNo">닫기</button><button type="button" class="btn dark" id="tnGo" disabled>보내기</button></div>
+    </form>
+  </dialog>
+  <dialog id="vlDlg" class="sheet kp">
+    <form method="dialog" class="kp-in ls-in vl-in">
+      <p class="kp-h" tabindex="-1" autofocus>이 영상은 몇 단계쯤 될까요?</p>
+      <p class="vl-t" id="vlT"></p>
+      <p class="tn-p">단계가 없는 영상이에요. 느낌대로 눌러 주세요.<br>볼 나이가 아니라 <b>듣기 어려운 정도</b>예요.</p>
+      <div id="vlL" class="vl-l"></div>
+      <div class="kp-acts"><button type="button" class="btn" id="vlNo">잘 모르겠어요</button></div>
     </form>
   </dialog>
   <dialog id="lsDlg" class="sheet kp">
@@ -2010,6 +2020,7 @@
         <details class="adm-r"><summary><b>회원이 알려준 것</b><span id="admFbSum"></span></summary>
           <div class="adm-arq" id="admArReq" hidden></div>
           <div class="adm-arq" id="admVdReq" hidden></div>
+          <div class="adm-arq" id="admVlVote" hidden></div>
           <div class="adm-ws" id="admFb"><p class="muted">불러오는 중…</p></div></details>
         <button type="button" class="adm-r" id="admRep"></button>
         <div class="adm-r"><b>서버 사용량</b><span id="admStore"></span></div>

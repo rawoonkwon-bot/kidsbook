@@ -2071,6 +2071,8 @@ export const adminDeleteUser = (uid, confirm) => rpc("admin_delete_user", { uid,
 export const sendArRequest = (isbn, title, cur, ar, src) => rpc("send_ar_request", { p_isbn: isbn, p_title: title || "", p_cur: cur, p_ar: ar, p_src: src || "" });
 export const sendVideoReq = (k, lv, why) => rpc("send_lib_video_req", { p_k: k, p_lv: lv, p_why: why || "" }); // 영상 단계가 다르다고 알리기
 export const adminVideoReqs = async () => (await rpc("admin_lib_video_reqs")) || [];
+export const adminVideoLvVotes = async () => (await rpc("admin_video_lv_votes")) || []; // v725
+export const adminVideoLvSet = (k, lv) => rpc("admin_video_lv_set", { p_k: k, p_lv: lv });
 export const adminVideoResolve = (id, apply) => rpc("admin_lib_video_resolve", { p_id: id, p_apply: !!apply });
 export const adminArRequests = () => rpc("admin_ar_requests");
 export const adminIsbnTodo = () => rpc("admin_isbn_todo"); // v317: ISBN을 아직 안 찾아본 책 수
@@ -2376,4 +2378,5 @@ export async function worksPhoto(b64) {
 }
 
 // v712: 회원이 고른 한글책 학년 (비우면 지움). 두 집이 같게 고르면 밤에 book_grade 로
+export async function videoLvPick(t, lv, cover) { try { if (!t || !user) return; const c = await client(); await c.rpc("video_lv_pick", { p_t: t, p_lv: lv, p_cv: cover || "" }); } catch { /* 내 기록에는 이미 적었어요 */ } } // v725
 export async function gradePick(k, g) { try { if (!k || !user) return; const c = await client(); await c.rpc("grade_pick", { p_k: k, p_g: g || null }); } catch { /* 내 기록에는 이미 적었어요 */ } }

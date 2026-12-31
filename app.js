@@ -4453,7 +4453,7 @@ const mmEmpty = (j) => CAT[j.cat]?.kind === "note" && !j.what && !j.minutes && !
 const mmLinks = (t) => { const u = [...String(t).matchAll(/(?:https?:\/\/|www\.)[^\s<>"]+/gi)].map((x) => x[0]).filter((x) => !/youtu\.?be/i.test(x)); return ytCards(t).join("") + (u.length ? `<p class="mm-ln">${u.map((x) => linkHtml(esc(x))).join("<br>")}</p>` : ""); };
 const mmIn = (id, m) => m.t.map((x, i) => dxTa(`data-mt="${esc(id)}|${i}"`, x, 20000, "메모 쓰기") + mmLinks(x) + (m.p[i]?.length ? `<div class="ph-row dxp" data-dxp="${i}" data-paths="${esc(m.p[i].join("|"))}"></div>` : "")).join("");
 const mmRow = (j) => `<div class="day-item mm" data-mm="${esc(j?.id || "")}"><div class="grow">${mmIn(j?.id || "", mmSplit(j?.text, j?.photos))}</div>${j ? `<button type="button" class="x" data-del="${esc(j.id)}" aria-label="지우기">✕</button>` : ""}</div>`;
-const lsLv = (c, j) => (c.key === "listen" && !j.total && j.what ? vLvTag(j.what) : ""); /* 영어영상 제목 앞 듣기 단계 V1~V6 */
+const lsLv = (c, j) => (c.key === "listen" && !j.total && j.what ? vLvTag(j.what, j.vlv) : ""); /* 영어영상 제목 앞 듣기 단계 V1~V6 */
 const lsN = (c, j) => { /* 영어영상: 이 영상을 몇 번째 들었는지 작은 숫자 (책 줄과 같게) */
   if (c.key !== "listen" || j.total || !j.what) return ""; const n = tickGet("lsnth", () => lsNth()).get(j.id); return n ? `<i class="sib-n di-n li" title="${n}번째 들었어요">${n}</i>` : ""; };
 function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기" 창 (기록이 없어도 시간 줄을 보여 줌)
@@ -4746,7 +4746,7 @@ function openEntry(cat, entry = null, total = false) {
   eCover = entry?.cover || "";
   // 영어영상: 영화·TV를 검색해서 고르면 포스터가 함께 남아요
   const eMode = cat === "math" || /수학/.test(c.name) ? "workbook" : cat === "listen" ? "media" : c.kind === "time" && !DEFAULT_CATS.some((x) => x.key === cat) && BOOKISH_CAT.test(c.name || "") ? "anybook" : null; // v664: 직접 만든 공부·책 칸(책읽맘·어휘·리딩서…)도 책 검색 — 포트폴리오에만 남고 아이 책장·권수엔 안 들어가요
-  $("eBook").hidden = !eMode; $("eBook").dataset.mode = eMode || "";
+  $("eBook").hidden = !eMode; $("eBook").dataset.mode = eMode || ""; vlRow(entry);
   eMulti = (eMode === "workbook" || eMode === "anybook") && !entry && !entryTotal; eRows = []; $("eRows").hidden = true; $("eRows").innerHTML = ""; // v673: 새 기록은 여러 권을 한 번에
   $("eFindTxt").textContent = eMode === "media" ? "영상 검색" : eMode === "anybook" ? "책 검색" : "문제집 검색";
   paintECover();
@@ -5037,7 +5037,8 @@ $("entryDialog").addEventListener("close", async () => {
   if (!old) journal.push(entry);
   if (rows.length > 1) entry.sg = entry.id;
   for (const x of rows.slice(1)) journal.push({ sg: entry.id, id: crypto.randomUUID?.() || `${Date.now()}${Math.random()}`, day: entry.day, cat, ...(entry.book ? { book: entry.book } : {}), what: x.what, minutes: null, text: "", ...(x.cover ? { cover: x.cover } : {}) });
-  saveJournal(); render();
+  if (cat === "listen") vlFill(entry);
+  saveJournal(); render(); if (cat === "listen" && !old) vlAsk(entry);
   if (!picked.length || (entry.photos?.length || 0) === kept.length + picked.length) toast(`${CAT[cat].name} ${rows.length > 1 ? `${rows.length}권 ` : ""}${old ? "고쳤어요" : "기록했어요"}${entry.photos ? ` · 사진 ${entry.photos.length}장` : ""}`);
 });
 
@@ -8629,7 +8630,26 @@ function vLvOf(t) { /* 이름 → 1~6 (모르면 0). 「채널 · 영상 제목�
   const hit = (x) => { const k = vKey(x), a = vAlias(x); return k ? vLv.m[k] || (a && (vLv.m[a.k] || vLvAlM[a.k])) || 0 : 0; };
   return hit(t) || hit(t.replace(/\s*\([^()]*\)/g, "")) || (t.includes(" · ") ? hit(t.split(" · ")[0]) : 0);
 }
-const vLvTag = (t) => { let n = 0; try { n = vLvOf(t); } catch { /* 앱이 막 켜질 때 */ } return n ? `<span class="fo-lv day-lv vlv" title="영어 듣기 단계 V${n}">V${n}</span>` : ""; };
+const vLvTag = (t, my) => { let n = 0; try { n = vLvOf(t); } catch { /* 앱이 막 켜질 때 */ } n ||= my || 0; /* v725: 목록에 없으면 내가 고른 단계 */ return n ? `<span class="fo-lv day-lv vlv" title="영어 듣기 단계 V${n}">V${n}</span>` : ""; };
+/* v725: 단계를 모르는 영상을 처음 적으면 단계표 창을 띄워 직접 고르게 (한 번만 물음) */
+let vlCur = null; const vlSkip = () => { try { return JSON.parse(localStorage.getItem("kbc-vlskip") || "[]"); } catch { return []; } };
+const vlAble = (j) => !PEEK && !!j && j.cat === "listen" && !j.total && !!String(j.what || "").trim() && !vLvOf(j.what) && Object.keys(vLv.m).length > 0;
+function vlFill(j) { const k = vKey(j.what), p = vlAble(j) && journal.findLast((x) => x !== j && x.cat === "listen" && x.vlv && vKey(x.what) === k); if (p) j.vlv = p.vlv; else if (j.vlk !== k) delete j.vlv; if (j.vlv) j.vlk = k; else delete j.vlk; } /* 전에 고른 단계는 그대로 이어 씀 · 이름을 바꾸면 지움 */
+function vlAsk(j, force) {
+  if (!PEEK && !Object.keys(vLv.m).length && vLvWait && !force) { vLvWait.then(() => Object.keys(vLv.m).length && !document.querySelector("dialog[open]") && vlAsk(j)); return; } // 단계표를 아직 받는 중
+  if (!vlAble(j) || (!force && (j.vlv || vlSkip().includes(vKey(j.what))))) return;
+  vlCur = j; $("vlT").textContent = jW(j);
+  $("vlL").innerHTML = VD_LV.map((t, i) => `<button type="button" data-vl="${i + 1}" aria-pressed="${j.vlv === i + 1}"><em>V${i + 1}</em><span>${t}<small>${VD_EX[i]}</small></span></button>`).join("");
+  $("vlDlg").showModal(); $("vlDlg").scrollTop = 0;
+}
+$("vlL").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-vl]"); if (!b || !vlCur) return; const n = Number(b.dataset.vl), k = vKey(vlCur.what);
+  for (const x of journal) if (x.cat === "listen" && !x.total && vKey(x.what) === k) { x.vlv = n; x.vlk = k; }
+  saveJournal(); render(); sync.videoLvPick(vlCur.what, n, vlCur.cover); $("vlDlg").close(); toast(`V${n}(으)로 적었어요. 고마워요`.replace("(으)로", [3, 6].includes(n) ? "으로" : "로")); if ($("entryDialog").open) vlRow(vlCur);
+});
+$("vlNo").addEventListener("click", () => { if (vlCur && !vlCur.vlv) { try { localStorage.setItem("kbc-vlskip", JSON.stringify([...vlSkip(), vKey(vlCur.what)].slice(-300))); } catch { /* 기억만 못 함 */ } } $("vlDlg").close(); });
+const vlRow = (j) => { const on = vlAble(j); $("eVl").hidden = !on; if (on) $("eVl").textContent = j.vlv ? `듣기 단계 V${j.vlv} · 바꾸기` : "듣기 단계 고르기"; };
+$("eVl").addEventListener("click", () => vlAsk(editEntry, true));
 /* 영어영상 찾기: 회원들이 본 영상을 먼저 (폰에 하루 기억) */
 let vNm = (() => { try { return JSON.parse(localStorage.getItem("kbc-vnames") || "null"); } catch { return null; } })() || { d: "", l: [] }, vNmWait = null;
 function vNamesPull() {
@@ -9957,7 +9977,7 @@ function foGather(kid, d0, d1) {
       }
       const w = jW(j), g = byWhat.get(w) || { day: j.day, m: 0, c: "" };
       g.m += j.minutes || 0; if (j.day < g.day) g.day = j.day; if (j.cover && !g.c) g.c = j.cover;
-      if (many) g.m -= j.minutes || 0; if (tx) (g.tx ||= []).push(tx); if (ln.has(j.id)) g.q = Math.max(g.q || 0, ln.get(j.id)); (g.pp ||= []).push(...pp); g.v ||= c.key === "listen" ? foV(j.what) : 0; /* 여러 권을 한 번에 적은 시간은 「합해 몇 분」으로 */
+      if (many) g.m -= j.minutes || 0; if (tx) (g.tx ||= []).push(tx); if (ln.has(j.id)) g.q = Math.max(g.q || 0, ln.get(j.id)); (g.pp ||= []).push(...pp); g.v ||= c.key === "listen" ? foV(j.what) || j.vlv || 0 : 0; /* 여러 권을 한 번에 적은 시간은 「합해 몇 분」으로 */
       byWhat.set(w, g); (g.ids ||= []).push("j:" + j.id);
     }
     for (const [what, g] of byWhat) {
@@ -11959,7 +11979,7 @@ async function openAdmin() {
     admRepSum(reps.length); $("admMemSum").textContent = `${ms.length}명 · 찾기 · 골라 보기`;
     $("admGr").innerHTML = `<option value="">학년 전체</option>` + KG_ORDER.filter((g) => ms.length && admMembers.some((m) => m.grades.includes(g))).map((g) => `<option value="${g}"${admGr === g ? " selected" : ""}>${g === "?" ? "학년 모름" : g}</option>`).join("");
     paintAdmList();
-    paintArReq(); paintVdReq();
+    paintArReq(); paintVdReq(); paintVlVote();
     paintAdmMenu();
     paintAdmDl();
     paintAdmCorner();
@@ -13569,6 +13589,21 @@ $("admVdReq").addEventListener("click", async (e) => {
   try { await sync.adminVideoResolve(b.closest("[data-vq]").dataset.vq, b.dataset.vqa === "1"); toast(b.dataset.vqa === "1" ? "단계를 고쳤어요" : "그대로 두었어요"); vd.rows = null; paintVdReq(); }
   catch { toast("처리하지 못했어요"); b.disabled = false; }
 });
+/* v725: 회원이 적어 준 영상 단계 — 단계 없는 영상을 적을 때 고른 것. 눌러야 모두에게 붙음 */
+async function paintVlVote() {
+  const box = $("admVlVote");
+  try {
+    const q = await sync.adminVideoLvVotes(); admFbN("vv", q.length); box.hidden = !q.length;
+    box.innerHTML = `<details${q.length ? " open" : ""}><summary>🎧 회원이 적어 준 영상 단계 <b>${q.length}개</b></summary><p class="vv-p">누르면 그 단계가 모두에게 보여요</p><ul>${q.map((x) => { const top = Math.max(...Object.values(x.lvs));
+      return `<li data-vv="${esc(x.k)}"><div><b>${esc(x.title)}</b><small>${Object.entries(x.lvs).map(([l, n]) => `V${l} ${n}집`).join(" · ")} · ${ago(x.at)}</small></div>
+      <span class="vv-b">${[1, 2, 3, 4, 5, 6].map((l) => `<button type="button" data-vvl="${l}"${x.lvs[l] === top ? ' class="on"' : ""}>V${l}</button>`).join("")}<button type="button" class="link-btn" data-vvl="0">빼기</button></span></li>`; }).join("")}</ul></details>`;
+  } catch { box.hidden = true; }
+}
+$("admVlVote").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-vvl]"); if (!b) return; const n = Number(b.dataset.vvl) || null; b.disabled = true;
+  try { await sync.adminVideoLvSet(b.closest("[data-vv]").dataset.vv, n); toast(n ? `V${n} 단계를 붙였어요` : "목록에서 뺐어요"); vd.rows = null; paintVlVote(); }
+  catch { toast("처리하지 못했어요"); b.disabled = false; }
+});
 // 최근 7일 활용도 · 골라 보기 칩
 const ACT_K = [["books", "📖", "책"], ["pf_days", "📅", "포트폴리오", "일"], ["blogs", "✍️", "블로그"], ["posts", "📝", "게시판"], ["cmts", "💬", "댓글"], ["guest", "📒", "방명록"], ["likes", "❤️", "하트"], ["ar", "🔎", "AR"]];
 const ACT_F = [["", "전체"], ["books", "책 기록"], ["pf_days", "포트폴리오"], ["write", "블로그·게시판"], ["ar", "AR 적어 준 회원"], ["none", "이번 주 활동 없음"], ["idle", "활동한 적 없음"]];
@@ -14609,7 +14644,7 @@ function vdPaint() {
 }
 function vdRow(r) {
   const en = r.lang === "en", ag = vdAge(r), sub = [r.kind === "channel" ? r.grade : "", r.kind === "channel" ? "" : r.ott].filter(Boolean).join(" · ");
-  const lv = !en ? "" : !sync.amAdmin() ? (r.lv ? `<button type="button" class="vd-lv rd" data-vrep aria-label="${esc(r.title)} 듣기 단계 V${r.lv}. 다르면 알려 주기">V${r.lv}</button>` : `<span class="vd-lv no rd">–</span>`) : `<select class="vd-lv${r.lv ? "" : " no"}" data-k="${esc(r.k)}" aria-label="${esc(r.title)} 듣기 단계 바꾸기">${[0, 1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}"${n === (r.lv || 0) ? " selected" : ""}>${n ? `V${n}` : "–"}</option>`).join("")}</select>`;
+  const lv = !en ? "" : !sync.amAdmin() ? (r.lv ? `<button type="button" class="vd-lv rd" data-vrep aria-label="${esc(r.title)} 듣기 단계 V${r.lv}. 다르면 알려 주기">V${r.lv}</button>` : `<button type="button" class="vd-lv no rd" data-vrep aria-label="${esc(r.title)} 듣기 단계가 아직 없어요. 알려 주기">?</button>`) : `<select class="vd-lv${r.lv ? "" : " no"}" data-k="${esc(r.k)}" aria-label="${esc(r.title)} 듣기 단계 바꾸기">${[0, 1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}"${n === (r.lv || 0) ? " selected" : ""}>${n ? `V${n}` : "–"}</option>`).join("")}</select>`;
   return `<li data-k="${esc(r.k)}">${r.cover ? `<img class="vd-cv${r.kind === "channel" ? " ch" : ""}" src="${esc(r.cover)}" alt="" loading="lazy">` : `<span class="vd-cv vd-no${r.kind === "channel" ? " ch" : ""}" aria-hidden="true">${esc((r.ko || r.title).replace(/^the /i, "").slice(0, 1))}</span>`}${lv}`
     + `<button type="button" class="vd-tx" data-go><b>${esc(r.title)}${ag ? `<span class="vage${ag[1]}">${ag[0]}</span>` : ""}</b>${r.ko ? `<small class="vd-ko">${esc(r.ko)}</small>` : ""}${r.part ? `<small>${esc(r.part)}</small>` : ""}${r.note ? `<small>${esc(r.note)}</small>` : ""}${sub ? `<small class="vd-ott">${esc(sub)}</small>` : ""}</button>`
     + `${r.homes ? `<span class="vd-n">${r.homes}집</span>` : ""}</li>`;
@@ -14644,8 +14679,8 @@ $("vdList").addEventListener("click", async (e) => {
     old?.remove(); if (!r || same) return;
     if (!sync.myId()) { toast("로그인하면 알려 줄 수 있어요"); return; }
     const n = document.createElement("li"); n.className = "vd-repli"; n.dataset.for = r.k;
-    n.innerHTML = `<div class="ar-repf"><b>${esc(r.title)}, 단계가 다른가요?</b><div class="vd-pick" role="group" aria-label="맞는 단계">${[1, 2, 3, 4, 5, 6].map((i) => `<button type="button" data-rv="${i}" aria-pressed="false"${i === r.lv ? " disabled" : ""}>V${i}${i === r.lv ? "<small>지금</small>" : ""}</button>`).join("")}</div><p class="vd-pt" aria-live="polite">맞다고 생각하는 단계를 골라 주세요</p><div class="row"><input maxlength="80" placeholder="왜 그런가요? (선택) 예: 말이 더 빨라요" aria-label="왜 그런가요" /></div>
-      <small>관리자가 확인한 뒤 고쳐요. 보낸 사람 이름은 다른 회원에게 보이지 않아요.</small><div class="acts"><button type="button" class="btn mini ghost" data-x>닫기</button><button type="button" class="btn mini" data-send>보내기</button></div></div>`;
+    n.innerHTML = `<div class="ar-repf"><b>${esc(r.title)}, ${r.lv ? "단계가 다른가요?" : "몇 단계쯤 될까요?"}</b><div class="vd-pick" role="group" aria-label="맞는 단계">${[1, 2, 3, 4, 5, 6].map((i) => `<button type="button" data-rv="${i}" aria-pressed="false"${i === r.lv ? " disabled" : ""}>V${i}${i === r.lv ? "<small>지금</small>" : ""}</button>`).join("")}</div><p class="vd-pt" aria-live="polite">맞다고 생각하는 단계를 골라 주세요</p><div class="row"><input maxlength="80" placeholder="왜 그런가요? (선택) 예: 말이 더 빨라요" aria-label="왜 그런가요" /></div>
+      <small>관리자가 확인한 뒤 ${r.lv ? "고쳐요" : "단계를 붙여요"}. 보낸 사람 이름은 다른 회원에게 보이지 않아요.</small><div class="acts"><button type="button" class="btn mini ghost" data-x>닫기</button><button type="button" class="btn mini" data-send>보내기</button></div></div>`;
     li.after(n); n.scrollIntoView({ block: "nearest" }); return;
   }
   if (!f) return;
