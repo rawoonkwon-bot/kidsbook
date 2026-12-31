@@ -6447,13 +6447,14 @@ async function pfDaysHtml(kid, ym, sec = false) {
   const mine = (x) => x.kid === k.id || (!x.kid && k.id === kids[0]?.id), has = new Set();
   for (const j of allJournal) if (mine(j) && (sec || j.cat !== "secret") && j.day?.startsWith(ym)) has.add(j.day);
   const rs = []; for (const r of allRecords) if (mine(r)) { let on = false; for (const x of r.sessions) if (x.day?.startsWith(ym)) { has.add(x.day); on = true; } if (on) rs.push(r); }
-  await loadLvEst(rs).catch(() => {}); // 이 달 책만 물어봐요
+  const lc = new Map(); // v752: 표지가 없거나 표지 사이트에 그림이 없는 책은 도서관 표지로
+  await Promise.all([loadLvEst(rs).catch(() => {}), sync.bookFill(rs).then((f) => rs.forEach((x, i) => { const c = f.get(i)?.[5]; if (c) lc.set(x.isbn || x.title, c); })).catch(() => {})]); // 이 달 책만 물어봐요
   const ps = [], put = (it, paths) => { delete it.f; if (paths?.length) { it.f = [ps.length, paths.length]; ps.push(...paths); } }, days = [];
   for (let n = 1; n <= last; n++) {
     const day = D(n); if (!has.has(day)) continue;
     const boxes = [];
     for (const g of foGather(k.id, day, day, sec)) {
-      if (g.folio) { for (const { it, paths } of g.ph) put(it, paths); for (const it of g.folio.i) if (!it.c && it.n && ownSet().has(it.n)) it.c = `${COVER_OWN}isbn/${it.n}.webp`; boxes.push(g.folio); }
+      if (g.folio) { for (const { it, paths } of g.ph) put(it, paths); for (const it of g.folio.i) if (!it.c || /covers\.openlibrary\.org\/b\/isbn\//.test(it.c)) { const c = lc.get(it.n || it.t) || (it.n && ownSet().has(it.n) ? `${COVER_OWN}isbn/${it.n}.webp` : ""); if (c) it.c = c; } boxes.push(g.folio); }
       else for (const j of g.memo) { const it = foMemoBox(j, g.name); if (it) { it.n = g.name; put(it, j.photos); boxes.push(it); } }
     }
     if (boxes.length) days.push({ n, w: new Date(y, m - 1, n).getDay(), boxes });
@@ -6470,12 +6471,12 @@ async function pfDaysHtml(kid, ym, sec = false) {
 }
 // 표지가 다 열린 뒤에 저장할 수 있게 (먼저 누르면 표지가 빈칸으로 나와요). 안 열리는 표지는 빈칸
 async function pdfWait() {
-  const f = $("pdfFrame"), b = $("pdfPrint"), doc = f.contentDocument, my = f.srcdoc; if (!doc) return; b.disabled = true; b.textContent = "표지 여는 중…";
-  const all = [...doc.images].map((im) => new Promise((ok) => { const bad = () => { im.style.visibility = "hidden"; ok(); }; if (im.complete) return im.naturalWidth ? ok() : bad(); im.addEventListener("load", ok); im.addEventListener("error", bad); }));
-  await Promise.race([Promise.all(all), new Promise((ok) => setTimeout(ok, 15000))]);
-  if (f.srcdoc === my || !f.srcdoc) { b.disabled = false; b.textContent = "PDF로 저장"; }
+  const f = $("pdfFrame"), b = $("pdfPrint"), my = f.srcdoc, end = Date.now() + 15000; b.disabled = true; b.textContent = "표지 여는 중…";
+  while (Date.now() < end && f.srcdoc === my && !(f.contentDocument?.title && f.contentDocument.readyState === "complete")) await new Promise((ok) => setTimeout(ok, 150)); // 그림까지 다 열리면 complete
+  if (f.srcdoc !== my) return; // 그사이 닫았거나 다른 달을 열음
+  for (const im of f.contentDocument?.images || []) if (im.complete && im.naturalWidth <= 1) im.style.visibility = "hidden";
+  b.disabled = false; b.textContent = "PDF로 저장";
 }
-$("pdfFrame").addEventListener("load", pdfWait);
 // 내 블로그 글: 카테고리별, 최근 글부터
 function blogDocHtml(list, exportedAt, o = {}) {
   if (o.ym) list = list.filter((b) => localDay(new Date(b.created_at)).startsWith(o.ym)).sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -6569,7 +6570,7 @@ $("pdfMake").addEventListener("click", async () => {
     }
     toast("PDF 미리보기를 열었어요", 1500);
     $("pdfDialog").close();
-    $("pdfFrame").srcdoc = html;
+    $("pdfFrame").srcdoc = html; pdfWait();
     $("pdfView").dataset.name = `${pdfK === "port" ? "포트폴리오" : "블로그"}-${ym}`;
     $("pdfView").showModal();
   } catch { toast("만들지 못했어요. 다시 해 주세요", 3000); }
