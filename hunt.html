@@ -27,7 +27,7 @@ h1{margin:0;font-size:20px;letter-spacing:-.02em;color:#1F4027}.me{margin-left:a
 .mid{display:flex;flex-direction:column;gap:10px}
 .gh{display:flex;align-items:center;gap:10px}.gh button{display:flex;align-items:center;gap:8px;min-height:44px;border:0;background:none;padding:0;text-align:left;font-weight:700;font-size:18px;line-height:1.25}.gh button svg{flex:none;color:var(--g)}.gh select{flex:0 1 138px;padding:0 8px 0 12px}.gh small{flex:none;white-space:nowrap;font-size:15px;color:var(--mut);margin-right:auto}
 #list{list-style:none;margin:0;padding:2px 12px;background:var(--card);border-radius:18px;box-shadow:var(--sh);display:grid;grid-template-columns:minmax(0,1fr);column-gap:22px}#list:empty{display:none}
-#list li{border-bottom:1px solid var(--line)}#list li:last-child{border-bottom:0}
+#list li{border-bottom:1px solid var(--line)}#list li:last-child{border-bottom:0}#list .nb{grid-column:1/-1}
 .rw{display:flex;align-items:center;gap:12px;width:100%;min-height:65px;padding:6px;border:0;border-radius:10px;background:none;text-align:left}.rw[aria-current]{background:var(--sage)}
 .rw>span:not(.nc){flex:1}.rw b,.rw small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.35}.rw b{font-size:16px}.rw small{font-size:14px;color:var(--mut)}
 .rw em{flex:none;max-width:36%;font-style:normal;font-size:13.5px;font-weight:700;color:var(--g);text-align:right;line-height:1.25}.rw u{flex:none;text-decoration:none;font-size:15px;color:var(--mut)}.rw>svg{flex:none;color:#7B8278}
@@ -80,6 +80,7 @@ main{display:grid;grid-template-columns:210px minmax(0,1fr) 336px;column-gap:24p
 <li>제목과 지은이가 같은 책을 찾아 <b>BL</b> 옆 숫자를 AR 칸에 적어요. 예: BL: 2.4 → 2.4</li>
 <li>AR이 없으면 <b>웬디북 → 렉사일</b> 순서로 찾아보세요. 영국판 책은 렉사일에 꽤 있어요. AR과 렉사일 중 하나만 적어도 돼요.</li>
 <li>렉사일은 <a href="https://hub.lexile.com/registration" target="_blank" rel="noopener">무료로 한 번 가입</a>해야 많이 찾을 수 있어요.</li>
+<li><b>노부영</b>은 AR이나 렉사일이 거의 안 나와요. 없으면 「못 찾았어요」를 눌러 주세요.</li>
 <li>다른 분이 적은 숫자가 다르면 「달라요」를 눌러 맞는 숫자를 적어 주세요.</li>
 <li>짐작한 숫자는 적지 말고, 직접 찾은 숫자만 적어 주세요.</li>
 <li>다 찾아봐도 없으면 「못 찾았어요」를 눌러 주세요.</li><li>적은 숫자는 바나나 도서관에 바로 나와요.</li></ol><ol class="m-ko">
@@ -94,7 +95,7 @@ main{display:grid;grid-template-columns:210px minmax(0,1fr) 336px;column-gap:24p
 <div class="bar"><button data-s="left">남은 책</button><button data-s="all">모든 책</button><button data-s="my">내가 적은 책</button><span id="all"></span></div>
 <div class="side"><b id="sideT"></b><div class="tabs" id="tabs"></div><p class="note">한 권 채우면 <b>바나나 1개</b><br>하루 한 번 <b>바나나 추첨</b><br>제일 많이 채운 분께 <b>상품</b></p></div>
 <div class="fd"><input id="q" type="search" placeholder="제목 · 작가 · 시리즈" aria-label="책 찾기"><select id="see" aria-label="보일 책"><option value="left">남은 책</option><option value="all">모든 책</option><option value="my">내가 적은 책</option></select></div>
-<div class="mid"><div class="gh" id="gh" hidden></div><ul id="list"></ul><p id="none">책을 불러오는 중이에요…</p><nav class="pg" id="pg" aria-label="페이지" hidden></nav><p class="se an" id="all2" style="text-align:center"></p>
+<div class="mid"><div class="gh" id="gh" hidden></div><p class="se" id="gn" hidden></p><ul id="list"></ul><p id="none">책을 불러오는 중이에요…</p><nav class="pg" id="pg" aria-label="페이지" hidden></nav><p class="se an" id="all2" style="text-align:center"></p>
 <details id="adm" hidden><summary>누가 몇 권 찾았나요? (관리자만 보여요)</summary><div id="rank"></div></details></div>
 <div id="bg" hidden></div><section id="pan" tabindex="-1" aria-label="책 정보 적기" hidden></section>
 </main>
@@ -145,7 +146,7 @@ const bodyEn=i=>{
   if(g&&!ed)return [box,""];
   if(!g&&none.has(k)&&!ed)return [`<div class="ok"><b>못 찾았어요</b><span>내가 적음</span><button class="tx" data-a="ed">고치기</button></div>`+links(b),""];
   const s=g?.m?g:my,d=D[k]||(s?{ar:s.a!=null?Number(s.a).toFixed(1):"",lx:s.l||""}:{}),df=g&&!g.m;
-  return [(df?box:"")+links(b)+(on?`<div class="in"><label>${df?"내가 찾은 AR":"AR"}<input data-f="ar" inputmode="decimal" placeholder="예 2.4" autocomplete="off" value="${E(d.ar)}"></label><label>렉사일<input data-f="lx" placeholder="예 520L" autocomplete="off" autocapitalize="characters" value="${E(d.lx)}"></label></div>`:""),(df?'<button class="sb" data-a="x">그만두기</button>':'<button class="sb" data-a="no">못 찾았어요</button>')+'<button class="sv" data-a="sv">저장</button>'];
+  return [(df?box:"")+(b[7].startsWith(NB)?`<p class="se">${NBT}</p>`:"")+links(b)+(on?`<div class="in"><label>${df?"내가 찾은 AR":"AR"}<input data-f="ar" inputmode="decimal" placeholder="예 2.4" autocomplete="off" value="${E(d.ar)}"></label><label>렉사일<input data-f="lx" placeholder="예 520L" autocomplete="off" autocapitalize="characters" value="${E(d.lx)}"></label></div>`:""),(df?'<button class="sb" data-a="x">그만두기</button>':'<button class="sb" data-a="no">못 찾았어요</button>')+'<button class="sv" data-a="sv">저장</button>'];
 };
 const paint=()=>{
   const i=opn===null?-1:V.find(x=>key(x)===opn),p=$("pan");
@@ -162,7 +163,7 @@ const count=()=>{
   else{const g=Object.values(S.got);$("mine").textContent=g.filter(x=>x.m).length;a=`다 함께 채운 책 ${g.length.toLocaleString()} / ${B.length.toLocaleString()}권`}
   $("all").textContent=$("all2").textContent=on&&B.length?a:"";
 };
-const OT="그 밖의 책",grpd=()=>md==="en"&&(kind===0||kind===2),gof=b=>GN[b[0]+"|"+b[7]]>1?b[7]:OT;
+const OT="그 밖의 책",NB="노부영",NBT="노부영은 AR이나 렉사일이 거의 안 나와요. 찾아보고 없으면 「못 찾았어요」를 눌러 주세요.",grpd=()=>md==="en"&&(kind===0||kind===2),gof=b=>GN[b[0]+"|"+b[7]]>1?b[7]:OT;
 const sk=x=>{const m=/^(\D*)(\d*)(\+?)/.exec(x);return [x?0:1,m[1],+m[2]+(m[3]?.5:0)]},scmp=(a,b)=>{const x=sk(a),y=sk(b);return x[0]-y[0]||x[1].localeCompare(y[1])||x[2]-y[2]};
 const draw=()=>{
   const q=$("q").value.trim().toLowerCase(),see=$("see").value,my=see==="my",left=see==="left",L=[],KN=[0,0,0,0];
@@ -170,19 +171,21 @@ const draw=()=>{
     if(q&&!`${b[1]} ${b[2]} ${b[3]} ${b[7]||""}`.toLowerCase().includes(q))return;KN[b[0]]++;if(b[0]===kind||my||q)L.push(i)});
   $("tabs").innerHTML=KD.map((k,i)=>`<button data-k="${i}" aria-pressed="${i===kind&&!my&&!q}">${E(k)}<i>${KN[i].toLocaleString()}</i></button>`).join("");
   document.querySelectorAll(".bar [data-s]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===see));
-  const gm=grpd()&&!q&&!my,sr=gm&&gp===null;let R=L;
+  const pb=md==="en"&&kind===1&&!q&&!my,gm=(grpd()||pb&&gp!==null)&&!q&&!my,sr=gm&&gp===null;let R=L,nb=[];
+  if(pb&&gp===null){nb=L.filter(i=>B[i][7]===NB);R=L.filter(i=>B[i][7]!==NB)} // 그림책 맨 위에 노부영 한 줄 (v743)
   if(sr){const c={};L.forEach(i=>{const x=gof(B[i]),y=c[x]||(c[x]=[x,0,""]);y[1]++;y[2]=y[2]||B[i][9]});R=Object.values(c).sort((a,b)=>(a[0]===OT)-(b[0]===OT)||b[1]-a[1])}
   else if(gm){R=L.filter(i=>gof(B[i])===gp);const su=gp===OT?[]:[...new Set(R.map(i=>B[i][8]))].sort(scmp),t=R.length;if(!su.includes(gl))gl="";
     if(su.length>1)R=R.filter(i=>!gl||B[i][8]===gl).sort((a,b)=>scmp(B[a][8],B[b][8]));
     $("gh").innerHTML=`<button data-a="gb" aria-label="${E(gp)}, 시리즈 전체로">${AW(LA)}<span>${E(gp)}</span></button><small>${t.toLocaleString()}권</small>${su.length>1?`<select id="gl" aria-label="단계"><option value="">모든 단계</option>${su.filter(Boolean).map(x=>`<option${x===gl?" selected":""}>${E(x)}</option>`).join("")}</select>`:""}`}
-  $("gh").hidden=!gm||sr;
+  $("gh").hidden=!gm||sr;$("gn").hidden=!(gm&&!sr&&gp.startsWith(NB));$("gn").textContent=NBT;
   const z=wide.matches?(sr?24:16):mid2.matches?16:8;P=Math.max(1,Math.ceil(R.length/z));pn=Math.min(pn,P-1);const W=R.slice(pn*z,pn*z+z);V=sr?[]:W;
   if(!V.some(i=>key(i)===opn))opn=wide.matches&&V.length?key(V[0]):null;
   if(V.length)$("main").dataset.p=1;else delete $("main").dataset.p;
-  $("list").innerHTML=sr?W.map(x=>`<li><button class="rw" data-g="${E(x[0])}">${cv(x[2])}<span><b>${E(x[0])}</b></span><u>${x[1]}권</u>${AW(RA,18)}</button></li>`).join(""):W.map(i=>"<li>"+row(i)+"</li>").join("");
+  const gr=x=>`<button class="rw" data-g="${E(x[0])}">${cv(x[2])}<span><b>${E(x[0])}</b></span><u>${x[1]}권</u>${AW(RA,18)}</button></li>`;
+  $("list").innerHTML=sr?W.map(x=>"<li>"+gr(x)).join(""):(nb.length&&!pn?'<li class="nb">'+gr([NB,nb.length,B[nb.find(i=>B[i][9])??nb[0]][9]]):"")+W.map(i=>"<li>"+row(i)+"</li>").join("");
   const N=[...new Set([0,pn-1,pn,pn+1,P-1])].filter(x=>x>=0&&x<P).sort((a,b)=>a-b);
   $("pg").innerHTML=`<button class="ar" data-p="${pn-1}" aria-label="이전 페이지"${pn?"":" disabled"}>${AW(LA)}</button>`+N.map((x,i)=>(i&&x-N[i-1]>1?"<span>…</span>":"")+`<button data-p="${x}"${x===pn?' aria-current="page"':""}>${x+1}</button>`).join("")+`<button class="ar" data-p="${pn+1}" aria-label="다음 페이지"${pn<P-1?"":" disabled"}>${AW(RA)}</button>`;$("pg").hidden=P<2;
-  $("none").textContent=!B.length?"책을 불러오는 중이에요…":my?"아직 적은 책이 없어요.":"여기에 맞는 책이 없어요.";$("none").hidden=R.length>0;paint();count();
+  $("none").textContent=!B.length?"책을 불러오는 중이에요…":my?"아직 적은 책이 없어요.":"여기에 맞는 책이 없어요.";$("none").hidden=R.length+nb.length>0;paint();count();
 };
 const go=()=>{opn=edit=null;draw();const y=$("mode").getBoundingClientRect().top-64;if(y<0)scrollBy(0,y)};
 const rowEl=k=>[...$("list").querySelectorAll("[data-i]")].find(x=>key(x.dataset.i)===k);

@@ -14526,7 +14526,7 @@ const blMine = (b) => {
 function blCard(b) {
   if (b.ser && b.ser_n > 1 && !bl.ser && !bl.q && !blPub() && (bl.menu === "best" || bl.menu === "all")) { /* 시리즈는 한 칸 */
     const ar = b.ser_lo == null ? "" : Number(b.ser_lo) === 0 ? "AR 0점대" : `AR ${Number(b.ser_lo).toFixed(1)}${b.ser_hi > b.ser_lo ? `~${Number(b.ser_hi).toFixed(1)}` : ""}`;
-    const m = [b.ser_kind === "line" ? "단계별 읽기책" : b.author, b.ser_kind === "line" ? "" : bl.lang === "ko" ? "" : blSh(b.shelf), ar].filter(Boolean).join(" · ");
+    const m = [b.ser_kind === "line" ? "단계별 읽기책" : b.ser === "노부영" ? "노래로 부르는 영어 그림책" : b.author, b.ser_kind === "line" ? "" : bl.lang === "ko" ? "" : blSh(b.shelf), ar].filter(Boolean).join(" · ");
     return `<li data-k="${esc(b.k)}" data-ser="1"><div class="bl-stack">${b.cover ? `<img class="bl-cv" src="${esc(b.cover)}" alt="" loading="lazy">` : `<div class="bl-cv bl-nocv">${esc(b.ser)}</div>`}</div>`
       + `<div class="bl-tx"><b class="bl-t">${esc(b.ser)}</b><small class="bl-m">${esc(m)}</small><small class="bl-aw bl-sr">시리즈 ${b.ser_n}권 ›</small>${b.warn ? `<small class="bl-w">⚠ ${esc(b.warn)}</small>` : ""}</div></li>`;
   }
@@ -14540,7 +14540,7 @@ async function blLoad(more) {
   const pick = bl.menu === "pick";
   const tg = bl.menu === "tag", sv = !!bl.ser;
   $("blPick").hidden = !pick; $("blBooks").hidden = pick; $("blLang").hidden = bl.zone !== "lib"; $("blPick").dataset.l = bl.lang; /* 추천 목록도 한글책·영어책으로 나눔 (v598) */ $("blQw").hidden = pick || bl.zone !== "lib"; $("blTop").dataset.l = $("blLang").hidden ? "" : bl.lang;
-  $("blTagBar").hidden = !tg && !sv && !auOn(); $("blTagBack").textContent = auOn() ? "‹ 뒤로" : sv ? "‹ 목록" : "‹ 추천 목록"; if (auOn()) { $("blTagT").textContent = bl.q; $("blTagS").textContent = "작가의 책이에요"; } else if (sv) { $("blTagT").textContent = bl.ser; $("blTagS").textContent = bl.serLine ? "같은 단계 책이에요" : "시리즈를 권 순서로 보여 드려요"; } else if (tg) { $("blTagT").textContent = BL_TAG[bl.tag][0]; $("blTagS").textContent = BL_TAG[bl.tag][1]; }
+  $("blTagBar").hidden = !tg && !sv && !auOn(); $("blTagBack").textContent = auOn() ? "‹ 뒤로" : sv ? "‹ 목록" : "‹ 추천 목록"; if (auOn()) { $("blTagT").textContent = bl.q; $("blTagS").textContent = "작가의 책이에요"; } else if (sv) { $("blTagT").textContent = bl.ser; $("blTagS").textContent = bl.serLine ? "같은 단계 책이에요" : bl.ser === "노부영" ? "노부영으로 나온 그림책이에요" : "시리즈를 권 순서로 보여 드려요"; } else if (tg) { $("blTagT").textContent = BL_TAG[bl.tag][0]; $("blTagS").textContent = BL_TAG[bl.tag][1]; }
   if (pick) { blPickPaint(); return; }
   if (blIsLoc()) { $("blSide").hidden = false; $("blSort").querySelector('[data-s="new"]').hidden = bl.tag === "*dh"; $("blSort").hidden = !!BL_LOC[bl.tag].dyn; $("blSort").querySelector('[data-s="year"]').hidden = true; blLocLoad(more); return; }
   $("blSort").querySelector('[data-s="new"]').hidden = false;
