@@ -5645,7 +5645,7 @@ function openKids(first) {
   kidsFirst = first;
   kidDraft = kids.map((k) => ({ id: k.id, nick: k.nick, g: gradeIdx(k), sex: k.sex || "", ...(k.adult ? { adult: true } : {}) }));
   if (!kidDraft.length) kidDraft.push({ id: uid(), nick: "", g: -1, sex: "" });
-  $("kTitle").textContent = first ? "반가워요! 자녀를 등록해 주세요" : "자녀 관리";
+  $("kTitle").textContent = first ? "아이 별명과 학년을 정해 주세요" : "자녀 관리";
   $("kCancel").hidden = first;
   paintKids(); if (!first) kdLoad();
   $("kidsDialog").showModal();
@@ -5678,6 +5678,7 @@ $("kAdd").addEventListener("click", () => {
   const ins = $("kList").querySelectorAll("input"); ins[ins.length - 1].focus();
 });
 $("kidsDialog").addEventListener("cancel", (e) => { if (kidsFirst) e.preventDefault(); });
+$("kidsDialog").addEventListener("close", () => { if (kidsFirst && !kids.some((k) => !k.adult)) { $("kidsDialog").showModal(); toast("아이 별명과 학년을 정해야 시작할 수 있어요", 3000); } }); // v749
 $("kSave").addEventListener("click", () => {
   syncKids();
   const nicks = kidDraft.map((k) => k.nick.trim());
@@ -5704,7 +5705,7 @@ $("kSave").addEventListener("click", () => {
   if (!kids.some((k) => k.id === activeKid)) activeKid = kids[0].id;
   $("kidsDialog").close("saved");
   setKid(activeKid);
-  if (kidsFirst && !PEEK && !allRecords.length) kwOpen(); // v429: 처음 등록하면 첫 책 찍기 한 장
+  if (kidsFirst && !PEEK && !allRecords.length) openTutorial(kwOpen); // v749: 사용법 → v429: 첫 책 찍기 한 장
   else toast(kidsFirst ? `${kids.map((k) => k.nick).join(", ")} 등록 완료! 🎉` : "자녀 정보를 저장했어요");
 });
 // ---------- v708: 아이 기기 연결 (엄마가 번호를 만들고, 아이 기기에서 한 번 넣어요) ----------
@@ -6976,6 +6977,8 @@ function openNick(first = false) {
   setTimeout(() => $("nIn").focus(), 50);
 }
 $("nickDialog").addEventListener("cancel", (e) => { if (nickFirst) e.preventDefault(); });
+// v749: 휴대폰 뒤로 가기로 닫혀도 별명을 정할 때까지 다시 열려요
+$("nickDialog").addEventListener("close", () => { if (nickFirst && !sync.myNick()) { $("nickDialog").showModal(); toast("엄마 별명을 정해야 시작할 수 있어요", 3000); } });
 // v359: 예전 계정과 합치기 — 빈 새 계정을 지우고, 예전 이메일로 로그인하면 카카오를 그 계정에 연결
 const MERGE_KEY = "kbc:mergeKakao";
 $("nMerge").addEventListener("click", async () => {
@@ -7002,7 +7005,7 @@ $("nSave").addEventListener("click", async () => {
     $("nickDialog").close("saved");
     if (kids.some((k) => k.adult)) renderKids();
     toast(`반가워요, ${v}님!`);
-    if (nickFirst && !kids.length) openKids(true);
+    if (nickFirst) { nickFirst = false; if (kids.some((k) => !k.adult)) openTutorial(); else openKids(true); }
     boardLoaded = "";
     if (!$("postView").open && document.querySelector('.tab[data-tab="board"]:not([hidden])')) renderBoard();
   } catch (err) {
@@ -10412,7 +10415,7 @@ if (PEEK) {
     setTimeout(async () => { hideWelcome(); if (confirm("예전 계정으로 들어왔어요 🙂\n이제 카카오를 이 계정에 연결할까요?\n(카카오로 잠깐 갔다가 돌아와요)")) { try { await sync.linkWith("kakao"); } catch { toast("연결하지 못했어요. 설정 → 카카오 계정 연결에서 다시 해 주세요", 4000); } } }, 900);
   }
   else if (sync.RECOVERY) showAuth("newpw");
-  else if (PROFILE === null) setTimeout(async () => { if (!(await sync.joinPassed())) { joinStop(); return; } hideWelcome(); await askGuard(true); openTutorial(() => openNick(true)); }, 900); // 처음 가입: 사용법 → 엄마 별명 → 아이 등록
+  else if (PROFILE === null) setTimeout(async () => { if (!(await sync.joinPassed())) { joinStop(); return; } hideWelcome(); await askGuard(true); openNick(true); }, 900); // v749 처음 가입: 엄마 별명 → 아이 별명 → 사용법 (대장님 1/1)
   else if (!kids.length) setTimeout(async () => { hideWelcome(); await askGuard(true); openKids(true); }, 900);
   else if (PROFILE && PROFILE.tu_seen === false) setTimeout(async () => { hideWelcome(); await askGuard(false); openTutorial(); }, 900); // 이미 가입한 회원: 사용법 한 번
   else { welcome.addEventListener("click", hideWelcome); setTimeout(hideWelcome, 1300); setTimeout(() => maybeNews().finally(() => askGuard(false).finally(() => setTimeout(() => maybeA2(), 400))), 1500); }
