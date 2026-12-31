@@ -45,8 +45,8 @@ h2{font-size:18px;line-height:1.3;margin:0}.au{margin:2px 0 0}.se{margin:0;color
 .ok{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;background:var(--sage);border-radius:12px;padding:6px 14px;margin-top:10px;min-height:48px}
 .ok b{font-size:18px}.ok .tx{margin-left:auto;color:var(--g)}
 .more{display:block;margin:16px auto 0;border:0;border-radius:12px;background:var(--soft);min-height:48px;padding:0 26px;font-weight:700}
-.top{display:inline-flex;align-items:center;min-height:44px;color:var(--g);font-weight:700;text-decoration:none}
-main{padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:calc(env(safe-area-inset-bottom) + 60px)}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;margin:0 -16px 6px;padding:calc(env(safe-area-inset-top) + 8px) 16px 8px;background:var(--bg)}.top a{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;background:var(--card);box-shadow:2px 2px 6px #D9D2C3,-2px -2px 6px #fff;color:var(--ink);font-size:18px;text-decoration:none}.top b{font-size:17px}
+main{padding-top:0;padding-bottom:calc(env(safe-area-inset-bottom) + 60px)}
 .cnt{flex-wrap:wrap;justify-content:space-between}.cnt b{font-variant-numeric:tabular-nums}
 .login{background:#FAEEDA;border-radius:12px;padding:12px 16px}.login a{color:#7A450B;font-weight:700}
 .df{flex-basis:100%;color:#7A3B0B}.ok .tx+.tx{margin-left:0}
@@ -58,7 +58,7 @@ main{padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:calc(env(sa
 .lb{margin:10px 0 0;font-size:14px;color:var(--mut)}.kr{display:flex;align-items:center;gap:16px}.kr a{color:var(--g);font-weight:700}
 body[data-m=en] .m-ko,body[data-m=ko] .m-en{display:none}
 </style></head><body data-m="en"><main>
-<a class="top" href="/">‹ 바나나북코드</a>
+<div class="top"><a href="/#lib" aria-label="닫고 바나나 도서관으로">✕</a><b>바나나 도서관</b></div>
 <h1>책 정보 함께 채우기</h1>
 <div class="mode" id="mode" role="group" aria-label="무엇을 채울까요"><button data-m="en">영어책 AR</button><button data-m="ko">한글책 수준·분야</button></div>
 <p class="lead" id="lead"></p>

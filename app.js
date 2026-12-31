@@ -6824,6 +6824,7 @@ sync.onRemote(() => { if (PEEK) return; loadState(); renderKids(); render(); });
 renderKids();
 render();
 /* v706: 포트폴리오에서 새로 열면 아래쪽 함수들이 준비된 뒤에 그려요 (전에는 오늘 기록이 있으면 여기서 멈춰 시작 화면만 보였음) */
+const LIB_BACK = location.hash === "#lib"; // v734: 책 정보 함께 채우기를 ✕로 닫고 온 것
 if (location.hash === "#port") queueMicrotask(() => go("port")); else go(KID ? "shelf" : ["port", "stats", "board", "blog", "shelf"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "home");
 warmUpDetector();
 // v364: 서비스워커가 "우리 보관함에 없는 표지"를 알려 주면, 로그인한 폰이 작게 줄여(200px webp) 한 번만 올려 둠 → 다음부터 모두 빨리
@@ -14813,6 +14814,7 @@ function blAuthor(n, lg, book) { /* v671: 작가 책 모아 보기 = 전체에�
   $("blQ").value = n; blView("lib");
 }
 $("blSmall").addEventListener("click", () => blView("print"));
+if (LIB_BACK) { setTimeout(() => { if (!document.querySelector("dialog[open]")) $("listsOpen").click(); }, 400); } /* v734: 함께 채우기를 닫으면 바나나 도서관으로 */
 $("blHunt").hidden = !!KID; $("blHunt").addEventListener("click", () => { location.href = "/hunt.html"; }); // v727: AR · 수준 함께 채우기
 /* v684: 영어책 → 추천 목록 → 무료 영어 읽을거리 — 더할 때는 이 목록에 한 줄. t 주제 · n 이름 · u 주소 · d 설명 · g 누구에게 · m 바로 가는 곳 */
 const SITES = [
