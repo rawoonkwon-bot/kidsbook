@@ -15211,8 +15211,15 @@ const sarList = () => sync.cornersAll().filter((x) => !x.hidden || sync.amAdmin(
 const tmBadge = (x) => { const st = TM_ST?.[x.key], bg = TM_BEG?.[x.key];
   return st === "go" ? "진행 중" : st === "on" ? "모집 중" : st === "full" ? (bg ? `마감 · ${tmMd(bg)} 시작` : "마감") : st === "end" ? "끝남 · 포폴에 보관" : esc(x.note || ""); };
 function sarRe() { paintSarRows(); if (sarLat) sarDots(true); } // 다시 그려도 빨간 점은 그대로
+// v737: 앱을 열 때 팀방 칸이 서너 번 다시 그려지며 꿀렁이던 것 — 지난번 상태를 먼저 쓰고, 바뀐 것이 없으면 다시 그리지 않음
+const TM_CK = "kbc:tmst"; let sarSig = "", TM_MINE = null; // TM_MINE: 지난번에 「내 팀방」이던 코너 (새로 받기 전까지만)
+function tmKeep() { if (!AUTH.user || PEEK || !TM_ST) return; try { localStorage.setItem(TM_CK, JSON.stringify({ u: sync.myId(), st: TM_ST, beg: TM_BEG, end: TM_END, tg: TM_TG, ty: TM_TY, my: [...TM_MY], mine: MT ? [...new Set([...MT.filter((x) => !x.out).map((x) => x.corner), ...sync.myCorners()])] : TM_MINE || [] })); } catch { /* 기억만 못 함 */ } }
+function tmRecall() { if (TM_ST || !AUTH.user) return; try { const v = JSON.parse(localStorage.getItem(TM_CK) || "null"); if (!v || v.u !== sync.myId()) return; TM_ST = v.st; TM_BEG = v.beg || {}; TM_END = v.end || {}; TM_TG = v.tg || {}; TM_TY = v.ty || {}; TM_MY = new Set(v.my || []); TM_MINE = v.mine || []; } catch { /* 없으면 처음처럼 */ } }
 function paintSarRows() {
   const box = document.querySelector("#sarWrap .sar-rows"); if (!box) return;
+  tmRecall();
+  { const sg = JSON.stringify([sarList().map((x) => [x.key, x.name, x.icon, x.note, x.link, x.hidden]), TM_ST, TM_BEG, TM_TG, TM_TY, [...new Set([...(MT || []).filter((x) => !x.out).map((x) => x.corner), ...sync.myCorners(), ...TM_MY, ...(MT ? [] : TM_MINE || [])])].sort(), kids.map((x) => gradeOf(x)), !!AUTH.user, !!PEEK, !!AUTH.offline, nbBadge(), localDay()]);
+    if (sg === sarSig && document.querySelector("#sarWrap .sar-row[data-sar]")) return; sarSig = sg; }
   const ap = $("sarApply"); if (ap) ap.hidden = !AUTH.user || PEEK || AUTH.offline; // v398: 코너 신청서
   // v456: 사랑방 = 신문 · 글방쪽지 / 그 밖의 코너(팀방 · 모임)는 아래 「바나나 팀방」 상자로
   const tbx = $("sarTeamRows"), ms = $("cpRow"); // v466: 코너 줄은 고전 놀이터 위에
@@ -15223,7 +15230,7 @@ function paintSarRows() {
     (main ? box : tbx).insertBefore(Object.assign(document.createElement("div"), { innerHTML: `<button type="button" class="sar-row${x.hidden ? " is-prep" : rec && main ? " is-new" : ""}" data-sar="${esc(x.key)}"><span class="sar-ic${x.icon === "heart" ? " is-heart" : ""}" aria-hidden="true">${x.key === "gb" ? GB_LOGO : icHtml(x.icon)}</span><span class="sar-t">${esc(x.name)}</span><span class="sar-soon">${x.hidden ? "준비 중 · 회원에겐 안 보여요" : x.key === NB ? nbBadge() : main ? esc(x.note || "") : TM_ST || !AUTH.user ? tmBadge(x) : ""}</span></button>` }).firstChild, main ? ms : null);
   }
   { // 팀방 기호 = 종류(햇살 매일 · 달력 일주일 · 고리 링크), 상자 분홍 바탕 = 우리 집이 참가 중 (대장님 A안 12/29). 종류를 모르면 원래 기호 그대로
-    const my = new Set([...(MT || []).filter((x) => !x.out).map((x) => x.corner), ...sync.myCorners(), ...TM_MY]); // 우리 집 아이 누구든 참가 중이거나 내가 팀장인 방 (대장님 12/29) · TM_MY = 팀장에게 링크를 받은 링크 팀방
+    const my = new Set([...(MT || []).filter((x) => !x.out).map((x) => x.corner), ...sync.myCorners(), ...TM_MY, ...(MT ? [] : TM_MINE || [])]); // 우리 집 아이 누구든 참가 중이거나 내가 팀장인 방 (대장님 12/29) · TM_MY = 팀장에게 링크를 받은 링크 팀방
     for (const r of tbx?.querySelectorAll(".sar-row[data-sar]") || []) {
       const k = r.dataset.sar, ic = r.querySelector(".sar-ic"), ty = TM_TY[k], mine = my.has(k) && !["old", "end"].includes(TM_ST?.[k]); if (mine) r.dataset.my = "1";
       if (ty) { ic.classList.remove("is-heart"); ic.innerHTML = `<i class="ti ti-${ty}"></i>`; }
@@ -15258,7 +15265,7 @@ var MT = null, MT_PG = 0;
 function mtLoad(open) {
   const box = $("myTeams"); if (!box) return;
   if (!AUTH.user || AUTH.offline || PEEK) { box.hidden = true; return; }
-  sync.myTeams().then((d) => { MT = Array.isArray(d) ? d : []; mtPaint(); sarRe(); if (open && !box.hidden) { box.open = true; box.scrollIntoView({ block: "start", behavior: "smooth" }); } }).catch(() => {});
+  sync.myTeams().then((d) => { MT = Array.isArray(d) ? d : []; mtPaint(); tmKeep(); sarRe(); if (open && !box.hidden) { box.open = true; box.scrollIntoView({ block: "start", behavior: "smooth" }); } }).catch(() => {});
 }
 function mtPaint() {
   const box = $("myTeams"); if (!box || !MT) return;
@@ -15307,7 +15314,7 @@ function tmGrTx(k) { // 모집 학년 짧게: 초1,2 · 초3-5 · 초5~ (고3까
 const tmGrOk = (k) => { const t = TM_TG[k]; return !t || t === "전체" || !kids.some((x) => gradeOf(x)) || kids.some((x) => t.split("·").includes(gradeOf(x))); }; // 우리 집 아이가 들어갈 수 있는 학년인지
 var TM_BEG = {}; // v584: 코너키 → 시작하는 날
 var TM_END = {}; // v559: 코너키 → 끝나는 날
-function tmStLoad() { if (!AUTH.user || AUTH.offline) return; sync.teamStatus().then((d) => { if (!Array.isArray(d)) return; const m = {}; for (const x of d) { m[x.corner] = x.st === "full" && x.start && x.start <= localDay() ? "go" : x.st; /* v584: 마감된 방은 시작하는 날부터 진행 중 */ if (x.end) TM_END[x.corner] = x.end; if (x.start) TM_BEG[x.corner] = x.start; TM_TG[x.corner] = x.target || ""; TM_TY[x.corner] = x.mode === "link" ? "link" : x.mode === "checkin" ? { weekly: "week", daily: "day", weekday: "day" }[x.days] || "" : ""; if (x.my) TM_MY.add(x.corner); else TM_MY.delete(x.corner); } const sg = JSON.stringify([m, TM_TG, TM_TY, [...TM_MY]]), ch = sg !== TM_SG; TM_SG = sg; TM_ST = m; if (ch) sarRe(); else pastBtn(); }).catch(() => {}); }
+function tmStLoad() { if (!AUTH.user || AUTH.offline) return; sync.teamStatus().then((d) => { if (!Array.isArray(d)) return; const m = {}; for (const x of d) { m[x.corner] = x.st === "full" && x.start && x.start <= localDay() ? "go" : x.st; /* v584: 마감된 방은 시작하는 날부터 진행 중 */ if (x.end) TM_END[x.corner] = x.end; if (x.start) TM_BEG[x.corner] = x.start; TM_TG[x.corner] = x.target || ""; TM_TY[x.corner] = x.mode === "link" ? "link" : x.mode === "checkin" ? { weekly: "week", daily: "day", weekday: "day" }[x.days] || "" : ""; if (x.my) TM_MY.add(x.corner); else TM_MY.delete(x.corner); } const sg = JSON.stringify([m, TM_TG, TM_TY, [...TM_MY]]), ch = sg !== TM_SG; TM_SG = sg; TM_ST = m; tmKeep(); if (ch) sarRe(); else pastBtn(); }).catch(() => {}); }
 setTimeout(tmStLoad, 1500); addEventListener("kbc:corners", () => setTimeout(tmStLoad, 300));
 paintSarRows();
 matchMedia("(min-width: 900px)").addEventListener?.("change", () => paintSarMore());
