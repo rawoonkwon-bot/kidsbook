@@ -61,6 +61,18 @@ main{display:grid;grid-template-columns:210px minmax(0,1fr) 336px;column-gap:24p
 .mid{grid-column:2/-1}main[data-p] .mid{grid-column:2}#list{padding:4px 16px}main:not([data-p]) #list{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:30px}main:not([data-p]) #list li:nth-child(n){border-bottom:1px solid var(--line)}
 #pan{position:static;grid-column:3;max-height:none;border-radius:20px;box-shadow:var(--sh);padding:18px}.hd .cv,.hd .nc{width:102px;height:136px}#bg,.x{display:none}.an{display:none}}
 @media(prefers-reduced-motion:no-preference){@media(max-width:999px){#pan:not([hidden]){animation:up .18s ease-out}@keyframes up{from{transform:translateY(40px)}}}}
+/* v741: 하루 한 번 바나나 추첨 */
+.dr{display:flex;align-items:center;gap:10px;margin:0;padding:8px 8px 8px 16px;border-radius:14px;background:#FFF3C4;font-weight:700}.dr button{flex:none;margin-left:auto;border:0;border-radius:11px;background:var(--g);color:#fff;font-weight:700;min-height:44px;padding:0 16px}
+#dw{border:0;padding:20px 18px 18px;width:min(400px,calc(100vw - 28px));max-height:calc(100dvh - 20px);overflow:hidden auto;border-radius:24px;background:var(--card);color:var(--ink);text-align:center}#dw::backdrop{background:rgba(30,36,32,.5)}
+#dw .x{position:absolute;right:8px;top:8px;margin:0;display:grid;z-index:3}#dw h2{margin:0;padding:0 34px;font-size:24px;line-height:1.3;letter-spacing:-.02em;color:#1F4027}#dw>p{margin:2px 0 0;color:var(--mut)}
+.dst{position:relative;height:356px;margin:6px 0 16px}.dst canvas{display:block;margin:auto;width:320px;max-width:100%;height:356px;object-fit:contain}
+.dou{position:absolute;inset:0;display:grid;justify-items:center;align-content:center;gap:10px;background:var(--card)}.dou strong{font-size:28px;line-height:1.3;letter-spacing:-.02em}.dou p{margin:0;color:#4F584F}
+.dba{width:168px;height:168px;border-radius:50%;display:grid;place-items:center;font-size:84px;font-weight:800;line-height:1;border:5px solid rgba(30,36,32,.16);box-shadow:inset -12px -14px 0 rgba(30,36,32,.07),inset 14px 14px 0 rgba(255,255,255,.5)}.dba.z{font-size:62px}
+.dbs{display:flex;gap:5px;color:#9A6400}.dbs span{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#FFD94F}
+.dcf{position:absolute;top:-14px;width:9px;height:14px;border-radius:2px;pointer-events:none;z-index:2;display:none}
+#dw .sv{width:100%;min-height:54px;font-size:18px}
+@media(min-width:1000px){.dr{grid-column:1/-1}}
+@media(prefers-reduced-motion:no-preference){.dba{animation:dp .55s cubic-bezier(.2,1.5,.4,1)}@keyframes dp{from{transform:translateY(74px) scale(.18)}}.dbs span{animation:db .4s backwards cubic-bezier(.2,1.6,.4,1)}@keyframes db{from{transform:scale(0)}}.dcf{display:block;animation:dc 1.9s forwards ease-in}@keyframes dc{to{transform:translateY(620px) rotate(620deg);opacity:.5}}}
 </style></head><body data-m="en"><main id="main">
 <div class="top"><a href="/#lib" id="back" aria-label="뒤로 가기"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h1>책 정보 함께 채우기</h1><span class="me"><i>내가 채운 책 </i><b id="mine">0</b>권</span><button class="hw" id="how" aria-expanded="false" aria-controls="howBox"><i>채우는 </i>방법</button></div>
 <div class="how" id="howBox" hidden><p id="lead"></p><ol class="m-en">
@@ -77,14 +89,16 @@ main{display:grid;grid-template-columns:210px minmax(0,1fr) 336px;column-gap:24p
 <li>「시리즈 9권」이라고 적힌 줄은 시리즈 전체를 한 번에 정해요.</li>
 <li>모르는 책은 그냥 넘어가 주세요.</li></ol></div>
 <p class="login" id="login" hidden></p>
+<div class="dr" id="dr" hidden><span>오늘의 바나나 추첨을 할 수 있어요</span><button id="drGo">추첨하기</button></div>
 <div class="mode" id="mode" role="group" aria-label="무엇을 채울까요"><button data-m="ko">한글책</button><button data-m="en">영어책</button></div>
 <div class="bar"><button data-s="left">남은 책</button><button data-s="all">모든 책</button><button data-s="my">내가 적은 책</button><span id="all"></span></div>
-<div class="side"><b id="sideT"></b><div class="tabs" id="tabs"></div><p class="note">한 권 채우면 <b>바나나 1개</b><br>제일 많이 채운 분께 <b>상품</b></p></div>
+<div class="side"><b id="sideT"></b><div class="tabs" id="tabs"></div><p class="note">한 권 채우면 <b>바나나 1개</b><br>하루 한 번 <b>바나나 추첨</b><br>제일 많이 채운 분께 <b>상품</b></p></div>
 <div class="fd"><input id="q" type="search" placeholder="제목 · 작가 · 시리즈" aria-label="책 찾기"><select id="see" aria-label="보일 책"><option value="left">남은 책</option><option value="all">모든 책</option><option value="my">내가 적은 책</option></select></div>
 <div class="mid"><div class="gh" id="gh" hidden></div><ul id="list"></ul><p id="none">책을 불러오는 중이에요…</p><nav class="pg" id="pg" aria-label="페이지" hidden></nav><p class="se an" id="all2" style="text-align:center"></p>
 <details id="adm" hidden><summary>누가 몇 권 찾았나요? (관리자만 보여요)</summary><div id="rank"></div></details></div>
 <div id="bg" hidden></div><section id="pan" tabindex="-1" aria-label="책 정보 적기" hidden></section>
 </main>
+<dialog id="dw" aria-labelledby="dwT"><button class="x" id="dwX" aria-label="닫기"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><h2 id="dwT"></h2><p id="dwS"></p><div class="dst"><canvas id="dwC" aria-hidden="true"></canvas><div class="dou" id="dwO" role="status" hidden></div></div><button class="sv" id="dwG"></button></dialog>
 <script type="module">
 const LIB="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm";
 const $=i=>document.getElementById(i), E=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";"), Q=encodeURIComponent;
@@ -188,16 +202,16 @@ async function send(f,a){
   try{
     await memo(k);const r=await rpc(f,a);if(r.got)S.got[k]=r.got;else delete S.got[k];
     if(r.st==="none")none.add(k);else if(r.st!=="taken")none.delete(k);
-    if(opn!==k){if(r.st!=="taken"){delete D[k];keep()}rep(k);return count()}
+    if(opn!==k){if(r.st==="new")drawChk(true);if(r.st!=="taken"){delete D[k];keep()}rep(k);return count()}
     if(r.st==="taken"){edit=k;one();return fail(li,`방금 ${r.got.n}님이 먼저 적었어요. 숫자가 다르면 「저장」을 한 번 더 눌러 주세요.`)}
-    delete D[k];keep();edit=null;one();if(S.admin)rank();
+    if(r.st==="new")drawChk(true);delete D[k];keep();edit=null;one();if(S.admin)rank();
   }catch(e){if(opn===k)fail(li,ERR(e))}
 }
 async function saveKo(){
   const li=$("pan"),k=opn,d=D[k]||KO[k]?.my||{};
   if(!d.lv&&!d.fd){if((DM[k]||"").trim())return onlyMemo();return fail(li,"수준이나 분야를 하나 골라 주세요.")}
   lock();
-  try{await memo(k);KO[k]=await rpc("ko_hunt_save",{p_k:k,p_lv:d.lv||null,p_fd:d.fd||null});delete D[k];keep();if(opn!==k){rep(k);return count()}edit=null;one();if(S.admin)rank()}catch(e){if(opn===k)fail(li,ERR(e))}
+  try{await memo(k);KO[k]=await rpc("ko_hunt_save",{p_k:k,p_lv:d.lv||null,p_fd:d.fd||null});drawChk(true);delete D[k];keep();if(opn!==k){rep(k);return count()}edit=null;one();if(S.admin)rank()}catch(e){if(opn===k)fail(li,ERR(e))}
 }
 async function onlyMemo(){const k=opn;lock();try{const y=await memo(k);if(opn===k){one();const p=$("pan").querySelector(".er");p.textContent=y?"메모를 저장했어요":"메모를 적어 주세요";p.className=y?"er y":"er";p.hidden=false}else rep(k)}catch(e){if(opn===k)fail($("pan"),ERR(e))}}
 const save=()=>{
@@ -242,6 +256,49 @@ document.addEventListener("visibilitychange",async()=>{
   try{await pull()}catch{return}
   for(const li of [...$("list").querySelectorAll("[data-i]")])rep(key(li.dataset.i));if(opn!==null&&edit!==opn&&!D[opn]&&DM[opn]==null)paint();count();
 });
+// v741: 하루 한 번 바나나 추첨. 결과는 서버(hunt_draw_go)가 정하고, 화면은 그 공이 나오게만 함
+const DAY=()=>new Date(Date.now()+324e5).toISOString().slice(0,10);let drDone="",dwOpen=()=>{};
+async function drawChk(pop){if(!on||drDone===DAY())return;let c=false;try{c=await rpc("hunt_draw_can")}catch{return}$("dr").hidden=!c;if(c&&pop&&!$("dw").open)dwOpen()}
+{
+  const BNI='<svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.2 6 C 18.2 6, 21 9.6, 20.6 13.6 C 20.1 18.4, 15.4 21.4, 9.6 21.4 C 5.6 21.4, 2.6 20, 2.8 17.8 C 3 16.2, 4.8 15.6, 6.8 15.2 C 10.6 14.4, 12.6 11.8, 12.9 8.8 C 13 7.2, 12.9 6.2, 14.2 6 Z"/><path d="M12.6 2.8 L 16.2 2.4 M 14.4 2.6 L 14.3 6"/><path d="M13.6 15.9 Q 14.7 16.7 15.8 15.8" stroke-width="1.8"/></svg>';
+  const COL=["#D8D3C6","#FFE77A","#BFE6E2","#F9CBBE","#CBDFF6","#FFBE5C"],d=$("dw"),c=$("dwC"),x=c.getContext("2d"),W=320,H=356,CX=160,CY=138,R=126,r=22;
+  let bs=[],mode="",t0=0,pick=null,win=null,raf=0,fin=false;
+  const step=p=>{
+    for(const b of bs){b.vy+=.32;if(p){b.vx+=(Math.random()-.5)*2.6-(b.y-CY)*.004;if(b.y>CY+20)b.vy-=1.1+Math.random()*2.3;b.vy+=(b.x-CX)*.004}b.vx*=.985;b.vy*=.985;const v=Math.hypot(b.vx,b.vy);if(v>11){b.vx*=11/v;b.vy*=11/v}b.x+=b.vx;b.y+=b.vy;b.a+=b.vx*.02}
+    for(let q=0;q<3;q++){
+      for(let i=0;i<bs.length;i++)for(let j=i+1;j<bs.length;j++){const a=bs[i],b=bs[j],dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||.01,o=2*r-l;if(o<=0)continue;const nx=dx/l,ny=dy/l;a.x-=nx*o/2;a.y-=ny*o/2;b.x+=nx*o/2;b.y+=ny*o/2;const m=((b.vx-a.vx)*nx+(b.vy-a.vy)*ny)*.8;if(m<0){a.vx+=nx*m;a.vy+=ny*m;b.vx-=nx*m;b.vy-=ny*m}}
+      for(const b of bs){const dx=b.x-CX,dy=b.y-CY,l=Math.hypot(dx,dy),m=R-r-4;if(l<=m)continue;const nx=dx/l,ny=dy/l,v=b.vx*nx+b.vy*ny;b.x=CX+nx*m;b.y=CY+ny*m;if(v>0){b.vx-=1.55*v*nx;b.vy-=1.55*v*ny}}}
+  };
+  const fill=()=>{bs=[1,2,1,0,3,1,2,4,1,3,2,5,1,2].map((n,i)=>({n,x:CX-75+(i%5)*37+(i%2)*4,y:CY-40+Math.floor(i/5)*46,vx:0,vy:0,a:(i*1.7)%1-.5}));for(let k=0;k<400;k++)step(0)};
+  const ball=(b,z=r)=>{x.save();x.translate(b.x,b.y);x.beginPath();x.arc(0,0,z-1,0,7);x.fillStyle=COL[b.n];x.fill();x.lineWidth=2;x.strokeStyle="rgba(30,36,32,.28)";x.stroke();x.beginPath();x.arc(-z*.36,-z*.42,z*.2,0,7);x.fillStyle="rgba(255,255,255,.75)";x.fill();x.rotate(b.a);x.fillStyle="#1E2420";x.font="800 "+(b.n?z*1.05:z*.85)+'px Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';x.textAlign="center";x.textBaseline="middle";x.fillText(b.n||"꽝",0,1);x.restore()};
+  const box=(a,b,w,h,q,f)=>{x.beginPath();x.moveTo(a+q,b);x.arcTo(a+w,b,a+w,b+h,q);x.arcTo(a+w,b+h,a,b+h,q);x.arcTo(a,b+h,a,b,q);x.arcTo(a,b,a+w,b,q);x.fillStyle=f;x.fill()}; // roundRect 없는 옛 휴대폰도 되게
+  const pic=()=>{x.clearRect(0,0,W,H);x.beginPath();x.arc(CX,CY,R,0,7);x.fillStyle="#EAF4F2";x.fill();bs.forEach(b=>ball(b));x.beginPath();x.arc(CX,CY,R,0,7);x.lineWidth=6;x.strokeStyle="#A9CDC8";x.stroke();x.beginPath();x.arc(CX,CY,R-16,3.5,4.4);x.lineWidth=8;x.lineCap="round";x.strokeStyle="rgba(255,255,255,.75)";x.stroke();box(62,252,196,86,20,"#2F5D3A");box(48,246,224,24,12,"#24492D");box(124,284,72,60,16,"#1B3722");box(40,336,240,18,9,"#24492D");if(win)ball(win,win.r)};
+  const done=()=>{
+    const n=pick;mode="";fin=true;
+    $("dwT").textContent="오늘의 바나나 추첨";$("dwS").textContent="하루 한 번, 첫 책을 채우면 할 수 있어요";
+    $("dwO").innerHTML=`<div class="dba${n?"":" z"}" style="background:${COL[n]}" aria-hidden="true">${n||"꽝"}</div>`+(n?`<div class="dbs">${Array.from({length:n},(_,i)=>`<span style="animation-delay:${.35+i*.12}s">${BNI}</span>`).join("")}</div><strong>바나나 ${n}개!</strong><p>${n===5?"제일 큰 바나나가 나왔어요!":"바나나 통장에 넣어 드렸어요."}</p>`:"<strong>아쉽지만 꽝이에요</strong><p>책을 채운 바나나 1개는 받았어요.<br>내일 또 만나요!</p>");$("dwO").hidden=false;
+    if(n)for(let i=0;i<(n===5?60:14+n*5);i++){const e=document.createElement("i");e.className="dcf";e.style.cssText=`left:${Math.random()*98}%;background:${["#FFD94F","#2F5D3A","#F28C6A","#7CC5BD"][i%4]};animation-delay:${Math.random()*.6}s`;d.append(e);setTimeout(()=>e.remove(),2700)}
+    $("dwG").disabled=false;$("dwG").textContent="다음 책 채우러 가기";$("dwG").focus({preventScroll:true});
+  };
+  const loop=t=>{
+    if(!d.open||!mode)return;if(!t0)t0=t;const e=t-t0;
+    if(mode==="spin"){const s=e<2300||pick===null;for(let k=0;k<2;k++)step(s);if(e>2500&&pick!==null){mode="drop";t0=t;bs.splice(bs.findIndex(b=>b.n===pick),1);win={n:pick,x:CX,y:276,a:0,r}}}
+    else{step(0);const p=Math.min(1,e/650);win.y=276+46*(p<.7?(p/.7)**2:1-Math.sin((p-.7)/.3*Math.PI)*.12);win.r=r+p*5;if(e>1050)return done()}
+    pic();raf=requestAnimationFrame(loop);
+  };
+  const ready=m=>{cancelAnimationFrame(raf);mode="";win=null;pick=null;fin=false;fill();pic();$("dwO").hidden=true;$("dwT").textContent="오늘의 바나나 추첨";$("dwS").textContent=m||"오늘 첫 책을 채워 주셔서 고마워요!";$("dwG").disabled=false;$("dwG").textContent="추첨하기"};
+  dwOpen=()=>{const z=Math.min(3,devicePixelRatio||1);c.width=W*z;c.height=H*z;x.setTransform(z,0,0,z,0,0);ready();d.showModal();$("dwG").focus({preventScroll:true})};
+  $("dwG").onclick=async()=>{
+    if(fin){d.close();if(!wide.matches&&opn!==null)shut();return}
+    $("dwG").disabled=true;$("dwG").textContent="추첨하고 있어요";$("dwT").textContent="오늘의 바나나는?";$("dwS").textContent="공이 하나 나와요";
+    const still=matchMedia("(prefers-reduced-motion:reduce)").matches;if(!still){mode="spin";t0=0;raf=requestAnimationFrame(loop)}
+    try{const v=await rpc("hunt_draw_go");drDone=DAY();$("dr").hidden=true;pick=v.n;if(still)done()}
+    catch(e){if(e?.message==="nodraw"){$("dr").hidden=true;ready("오늘 책을 한 권 채우면 추첨할 수 있어요.");$("dwG").disabled=true}else ready("추첨하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.")}
+  };
+  $("dwX").onclick=()=>d.close();$("drGo").onclick=()=>dwOpen();
+  d.onkeydown=e=>{if(e.key==="Escape")e.stopPropagation()}; // 뒤의 적는 칸까지 같이 닫히지 않게
+  d.onclose=()=>{cancelAnimationFrame(raf);mode="";d.querySelectorAll(".dcf").forEach(e=>e.remove())};
+}
 const say=h=>{$("login").innerHTML=h;$("login").hidden=false};
 // 영어 제목에서 찾을 말만 남김: 시리즈·단계 머리말, 「with CD」 같은 꼬리말을 뗌
 const OV={"The Good Egg Presents":"The Great Eggscape","Baby Brains":"Baby Brains","Frozen":"Big Snowman Little Snowman","Ant-Man":"This is Ant-Man","Avengers":"These are the Avengers","Black Widow":"This is Black Widow","Captain America":"This is Captain America","Falcon":"This is Falcon","Hawkeye":"This is Hawkeye","Hulk":"This is Hulk","Iron Man":"This is Iron Man","Spider-Man":"The Story of Spider-Man","Food":"The Birthday Cake","My Family":"Go to Bed","Pets":"Paco's Pet","Toys and Games":"Shoo Mouse, Shoo","I'm Alive!":"I Can Move","Stage 11+ Time Chronicles: Tyler":"Tyler His Story","Little Number Stories":"Subtraction","Zootopia":"Super Animals","The Chicken Squad":"The Chicken Squad","Narwhal":"Narwhal Unicorn of the Sea","The Bad Guys":"The Bad Guys","Star Wars":"Death Star Battle","Rapunzel":"Kingdom of Color","The Cat in the Hat":"Beginner Book Dictionary","Lewis and Clark":"A Prairie Dog for the President","Fly Guy Presents":null,"Henry and Mudge":null,"Don't Push the Button!":null,"My Home":null};
@@ -255,7 +312,7 @@ const findT=(L)=>{const PC={};for(const b of L){const i=b[1].indexOf(":");if(i>=
   return L.map(b=>{const a=b[2].split(",")[0].trim();return [b[0],b[1],b[2],b[3],f(b[1],b[3]),/[가-힣]/.test(a)?"":a,b[4],b[5]||"",b[6]||"",b[7]||""]})};
 async function show(m){
   md=m;document.body.dataset.m=m;document.querySelectorAll("#mode button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===m));
-  $("lead").innerHTML=(m==="en"?"AR을 아직 모르는 영어책이에요. 찾은 숫자를 바로 적어 주세요.":"수준이 아직 확실하지 않은 한글책이에요. 읽혀 본 책을 골라 주세요.")+" 한 권에 바나나 1개를 드리고, <b>제일 많이 채운 분께는 상품</b>을 드려요.";
+  $("lead").innerHTML=(m==="en"?"AR을 아직 모르는 영어책이에요. 찾은 숫자를 바로 적어 주세요.":"수준이 아직 확실하지 않은 한글책이에요. 읽혀 본 책을 골라 주세요.")+" 한 권에 바나나 1개를 드리고, 하루 한 번 첫 책을 채우면 <b>바나나 추첨</b>도 해요. <b>제일 많이 채운 분께는 상품</b>을 드려요.";
   $("sideT").textContent=m==="en"?"종류":"분야";$("q").value="";$("see").value="left";kind=0;pn=0;gp=null;gl="";edit=opn=null;B=[];KD=[];$("rank").innerHTML="";draw();
   try{if(!ALL[m]){const L=await rpc("hunt_list",{p_l:m});ALL[m]=m==="en"?findT(L):L.map(b=>[b[0],b[1],b[2],b[3],b[1].replace(/\s*\([^)]*\)\s*$/,"").trim()||b[1],b[4],"","","",b[7]||""])}}catch{if(md===m)$("none").textContent="책을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.";return}
   if(md!==m)return;KD=m==="en"?["리더스","그림책","챕터북·소설","지식책·만화"]:["그림책","동화·이야기","지식책","만화·사전"];B=m==="en"?ALL[m].filter(b=>!skip.has(b[6])):ALL[m];GN={};if(m==="en")for(const b of B)if(b[7]){const x=b[0]+"|"+b[7];GN[x]=(GN[x]||0)+1}draw();if(S.admin)rank();
@@ -269,7 +326,7 @@ document.body.dataset.m=md;
 try{
   const {data}=await (await client()).auth.getSession();
   if(!data?.session)say('바나나북코드에 로그인하면 적을 수 있어요. <a href="/">로그인하러 가기</a> (로그인한 뒤 바나나 도서관에서 다시 들어와 주세요)');
-  else{await pull();if(S.kid)say("아이 기기에서는 볼 수만 있어요. 엄마 아빠 기기에서 적어 주세요.")}
+  else{await pull();if(on)drawChk();if(S.kid)say("아이 기기에서는 볼 수만 있어요. 엄마 아빠 기기에서 적어 주세요.")}
 }catch{say("지금은 적을 수 없어요. 잠시 뒤 다시 열어 주세요.")}
 show(md);
 </script></body></html>
