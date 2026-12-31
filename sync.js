@@ -505,7 +505,7 @@ export async function joinPassed() {
     const ok = (await withTimeout(rpc("join_claim", { p_key: k }), 8000)) === true; if (ok) ls.removeItem(JKEY); return ok;
   } catch { return true; }
 }
-export const joinCodes = () => rpc("join_code_list").then((d) => d || []), joinMake = (memo) => rpc("join_code_make", { p_memo: memo }), joinCancel = (code) => rpc("join_code_cancel", { p_code: code }), adminIdle = () => rpc("admin_idle").then((d) => d || []);
+export const joinCodes = () => rpc("join_code_list").then((d) => d || []), joinMake = (memo) => rpc("join_code_make", { p_memo: memo }), joinMemo = (code, memo) => rpc("join_code_memo", { p_code: code, p_memo: memo }), joinCancel = (code) => rpc("join_code_cancel", { p_code: code }), adminIdle = () => rpc("admin_idle").then((d) => d || []);
 // 가입: 인증 메일이 가면 true
 export async function signUp(email, password) {
   const c = await client();

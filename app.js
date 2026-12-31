@@ -11964,7 +11964,7 @@ const subCtx = () => ({ vvRows, vvTap, jcRows, jcTap, sync, esc, ago, toast, pla
   changed: (a) => { if (a === "ar" || a === "undo") arMetaCache.clear(); if (a === "vd" || a === "undo") vd.rows = null; if (a === "rep" || a === "undo") boardLoaded = ""; if (a === "app") sync.loadCorners().then(() => paintSarRows()).catch(() => {}); } });
 $("setSub").addEventListener("click", async () => { $("settingsDialog").close("away"); try { (await import("./sub.js?v729")).openSub(subCtx()); } catch { toast("열지 못했어요. 인터넷 연결을 확인해 주세요"); } });
 /* v719: 승인코드 */
-const jcRows = (L) => L.map((x) => `<li><span><b>${esc(x.code)}</b><small>${x.memo ? `${esc(x.memo)} · ` : ""}${x.by_nick ? `${esc(x.by_nick)}님이 만듦 · ` : ""}${x.state === "done" ? `${admDay(x.done_at)} 가입했어요${x.nick ? ` (${esc(x.nick)})` : ""}` : x.state === "old" ? "기간이 지났어요" : `${admDay(x.exp_at)}까지`}</small></span>${x.state === "on" ? `<button type="button" data-jc="${esc(x.code)}">복사</button><button type="button" class="x" data-jx="${esc(x.code)}">취소</button>` : ""}</li>`).join("");
+const jcRows = (L) => L.map((x) => `<li><span><b>${esc(x.code)}</b><small>${x.memo ? `${esc(x.memo)} · ` : ""}${x.by_nick ? `${esc(x.by_nick)}님이 만듦 · ` : ""}${x.state === "done" ? `${admDay(x.done_at)} 가입했어요${x.nick ? ` (${esc(x.nick)})` : ""}` : x.state === "old" ? "기간이 지났어요" : `${admDay(x.exp_at)}까지`}</small></span>${x.state === "on" ? `<button type="button" data-jc="${esc(x.code)}">복사</button><button type="button" class="x" data-jx="${esc(x.code)}">취소</button>` : ""}<button type="button" data-jm="${esc(x.code)}" data-memo="${esc(x.memo || "")}">${x.memo ? "메모 고치기" : "메모 적기"}</button></li>`).join("");
 async function paintJoinCodes() {
   try {
     const L = await sync.joinCodes(), on = L.filter((x) => x.state === "on").length;
@@ -11977,7 +11977,17 @@ $("admJcFold").addEventListener("toggle", () => { if ($("admJcFold").open) paint
 $("admJcMake").addEventListener("click", async () => { const b = $("admJcMake"); b.disabled = true; try { const c = await sync.joinMake($("admJcMemo").value); $("admJcMemo").value = ""; await paintJoinCodes(); toast(`승인코드 ${c}를 만들었어요`, 3000); } catch { toast("만들지 못했어요. 다시 눌러 주세요"); } b.disabled = false; });
 $("admJcList").addEventListener("click", (e) => {
   jcTap(e, paintJoinCodes); });
+/* v738: 코드를 만든 뒤 · 가입한 뒤에도 메모를 고침 */
+function jcMemo(b, after) {
+  const li = b.closest("li"), code = b.dataset.jm; li.className = "jc-ed";
+  li.innerHTML = `<b>${esc(code)}</b><div class="jc-row"><input class="sub-input" maxlength="30" placeholder="누구인가요 (메모)" aria-label="${esc(code)} 메모" autocomplete="off" value="${esc(b.dataset.memo)}" /><button type="button" data-ok>저장</button><button type="button" class="x" data-no>닫기</button></div>`;
+  const inp = li.querySelector("input"), ok = li.querySelector("[data-ok]");
+  const save = async () => { if (ok.disabled) return; ok.disabled = true; try { await sync.joinMemo(code, inp.value); await after(); toast("메모를 고쳤어요"); } catch { ok.disabled = false; toast("고치지 못했어요. 다시 눌러 주세요"); } };
+  ok.onclick = save; li.querySelector("[data-no]").onclick = () => after(); inp.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); save(); } };
+  inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+}
 async function jcTap(e, after) { const c = e.target.closest("[data-jc]"); if (c) { jcCopy(c.dataset.jc); return; }
+  const jm = e.target.closest("[data-jm]"); if (jm) { jcMemo(jm, after); return; }
   const x = e.target.closest("[data-jx]"); if (!x || !confirm(`승인코드 ${x.dataset.jx}를 취소할까요?\n이 코드로는 가입할 수 없게 돼요.`)) return;
   try { await sync.joinCancel(x.dataset.jx); await after(); } catch { toast("취소하지 못했어요"); }
 }

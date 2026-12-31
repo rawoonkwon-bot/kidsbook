@@ -7360,6 +7360,7 @@ body.winm > :is(header, main, .tabbar, .fab) { visibility: hidden; } body.winm :
 .jc-l li:first-child { border-top: 0; }
 .jc-l li > span { flex: 1; min-width: 0; } .jc-l b { letter-spacing: .08em; } .jc-l small { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
 .jc-l button { border: 0; background: none; padding: 8px; color: var(--forest); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; } .jc-l button.x { color: var(--muted); font-weight: 500; }
+.jc-l li > span ~ button { white-space: nowrap; flex: none; } .jc-l li.jc-ed { display: block; } .jc-ed .jc-row { margin-top: 6px; } .jc-l .jc-ed .jc-row button { min-height: 44px; padding: 0 14px; font-size: 14.5px; color: #F3EFE6; background: var(--forest); } .jc-l .jc-ed .jc-row button.x { background: none; color: var(--muted); padding: 0 6px; } /* v738 */
 .jc-cnt { margin: 2px 2px 8px; font-size: 13px; }
 /* v720: 기록하기 — 단계 · 분야 */
 .r-lc { display: flex; gap: 6px; }
