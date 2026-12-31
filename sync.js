@@ -816,6 +816,12 @@ export async function koLvOf(isbn, title) { // v722: 우리 표의 한글책 단
   const { data: d, error } = await withTimeout((await client()).rpc("ko_lv_of", { p_isbn: isbn || "", p_title: title || "" }), 6000);
   return error || !d || d.also || !KL_G[d.lv] ? null : { g: KL_G[d.lv], sure: !!d.sure, src: d.src || "" };
 }
+export async function enKindOf(isbn, title, series, pages) { // v726: 영어책 종류 · 시리즈 (우리가 정함, 모르면 비움)
+  if (!user) return null;
+  const { data: d, error } = await withTimeout((await client()).rpc("en_kind_of", { p_isbn: isbn || "", p_title: title || "", p_series: series || "", p_pages: pages > 0 ? Math.round(pages) : null }), 6000);
+  if (error) throw error;
+  return d ? { kind: d.kind || "", ser: d.ser || "", no: d.no || "" } : null;
+}
 // v640: 바깥에서 찾은 책 정보를 우리 DB에 (빈 칸만 채움) → 다음부터는 바깥에 안 물어봄
 export async function infoSave(isbn, b) {
   if (!user || !/^\d{13}$/.test(isbn || "") || !b?.title) return;

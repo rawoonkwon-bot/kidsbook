@@ -1733,10 +1733,23 @@ $("rOrig").addEventListener("click", () => {
 });
 const lcRec = () => { const r0 = rec.existing, b = rec.book || {}; return { title: rec.self ? $("rTitle").value.trim() : r0?.title || b.title || "", isbn: rec.isbn || r0?.isbn || "", series: r0?.series || b.series || "", authors: r0?.authors || (b.authors || []).join(", "), publisher: r0?.publisher || b.publisher || "", category: r0?.category || b.category || "", shelf: "ko", gr: r0?.gr }; };
 const lcKo = (t) => chosenShelf === "ko" || (chosenShelf === "focus" && isKoTitle(t));
+/* v726: 영어책 종류(그림책 · 리더스 · 챕터북…)와 시리즈는 우리가 정해서 보여 주기만 해요. 모르면 비워 두고, 기록에는 안 남겨요 */
+function paintKind(ko, r) {
+  const el = $("rKind"), mine = rec, k = r.isbn + "|" + r.title; el.hidden = true;
+  if (rec.enSer) { rec.enSer = false; paintRecSeries(); }
+  if (ko || PEEK || !r.title) return;
+  const put = (v) => {
+    if (rec !== mine || lcKo(lcRec().title) || !v) return;
+    el.textContent = v.kind; el.hidden = !v.kind;
+    if (v.ser && !recSeries()) { rec.enSer = true; $("rSerTag").innerHTML = `${BK_B} ${esc(v.ser)}${v.no ? ` · ${esc(v.no)}권` : ""}`; $("rSerTag").hidden = false; $("rSerSug").hidden = true; }
+  };
+  if (rec.ekK === k) { put(rec.ek); return; }
+  sync.enKindOf(r.isbn, r.title, r.series, rec.existing?.totalPages || rec.book?.pages).then((v) => { if (rec === mine && lcRec().title === r.title) { rec.ekK = k; rec.ek = v; put(v); } }).catch(() => {});
+}
 function paintLc(asked) {
   if (!rec) return; if (!asked) paintOrig();
   const mine = rec, r = lcRec(), ko = lcKo(r.title), g1 = ko ? koGrade(r) : "", soft = !!g1 && !r.gr && koDb(r).every((x) => x === "어른"), kl = rec.kl, g0 = (kl?.g && (!KO_GR.includes(g1) || soft) ? kl.g : g1), est = ko && rec.lcGr == null && !!kl?.g && g0 === kl.g && g0 !== g1 && !kl.sure, g = rec.lcGr ?? (KO_GR.includes(g0) ? g0 : ""), c = rec.lcCat ?? (BOOK_CATS.includes(r.category) ? r.category : "");
-  $("rLcRow").hidden = !!PEEK; $("rLv").hidden = !ko; $("rLcT").textContent = ko ? "단계" : "분야";
+  $("rLcRow").hidden = !!PEEK || !ko; paintKind(ko, r); /* v726: 영어책 · 청독은 고르는 칸 없이 종류를 저절로 보여 줌 */
   const opt = (name, list, v) => `<option value="">${name}</option>` + list.map((x) => `<option${x === v ? " selected" : ""}>${x}</option>`).join("");
   $("rLv").innerHTML = opt("단계", KO_GR, g); $("rCat").innerHTML = opt("분야", BOOK_CATS, c);
   $("rLv").classList.toggle("none", !g); $("rCat").classList.toggle("none", !c);

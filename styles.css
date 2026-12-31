@@ -7364,6 +7364,7 @@ body.winm > :is(header, main, .tabbar, .fab) { visibility: hidden; } body.winm :
 .r-lc { display: flex; gap: 6px; }
 .r-lc .st-sel { flex: 1; min-width: 0; min-height: 42px; font-size: 16px; font-weight: 700; background-color: #FFF6D6; border: 1.5px solid #E9C449; border-radius: 12px; color: #5A4500; } .r-lc .st-sel[hidden] { display: none; }
 .r-lc .st-sel.none { background-color: #FDEBD9; border-color: #EFB98A; color: #8A4A12; } /* v722: 안 고른 칸은 살구색 */
+.r-kind { display: inline-block; margin: 0 6px 4px 0; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #DDF0EF; color: #1F4B48; } .r-kind[hidden] { display: none; } /* v726: 영어책 종류 (자동) */
 .r-lcest { grid-column: 2; font-size: 12px; color: var(--muted); } .r-lcest[hidden] { display: none; }
 .r-orig { align-self: stretch; margin-left: 50px; border: 0; background: none; padding: 4px 2px; text-align: left; font: inherit; font-size: 13.5px; color: var(--muted); cursor: pointer; } .r-orig[hidden] { display: none; }
 .r-orig b { display: block; margin-top: 1px; color: var(--forest); font-size: 14.5px; }
