@@ -11175,6 +11175,8 @@ function alText(a) {
   if (a.src === "tnote") return `<span>📌 <b>${esc(a.body || "팀방")}</b> 공지가 올라왔어요 · ${esc(a.title || "")}</span>`; // v455
   if (a.src === "tgate") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 대문글을 열었어요 · ${esc(a.title || "")}</span>`;
   if (a.src === "qna") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 질문 게시판에 글을 올렸어요 · ${esc(a.title || "")}</span>`; // v538: 관리자만
+  if (a.src === "gjq") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님${a.title ? `(${esc(a.title)})` : ""}이 재미있는 책을 골라 달래요 📮</span>`; // v750: 고전 놀이터
+  if (a.src === "gja") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님${a.body ? `(${esc(a.body)})` : ""}이 「<b>${esc(a.title || "")}</b>」을 추천해 줬어요 🎁</span>`;
   if (a.src === "bnew") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 새 블로그 글을 올렸어요${a.body ? ` (오늘 ${esc(a.body)}개)` : ""}</span>`; // v488
   if (a.src === "join") return `<span>새 회원 <b>${esc(a.nick || "(별명 없음)")}</b> 님이 들어왔어요</span>`;
   if (a.src === "nick") return `<span><b>${esc(a.nick || "(별명 없음)")}</b> 님이 별명을 변경했어요</span>`; // v346: 관리자만
@@ -11190,7 +11192,7 @@ function paintAlerts() {
   // v451: 읽은 알림은 최근 것 15개까지만 펼쳐 둠 (관리자처럼 알림이 많은 집)
   const wk = Date.now() - 7 * 864e5, keep = new Set(alerts.filter((a) => alDone(a) && Date.parse(a.created_at) >= wk).sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at)).slice(0, 15));
   const alFold = (a) => alDone(a) && !keep.has(a);
-  const AL_TEAM = new Set(["cao", "tgw", "tgw2", "tg8", "tg10", "tstart1", "tstart0", "tsched", "tabs2", "tabs2h", "tj", "tq", "tqd", "tnote"]); // v571: 팀방 알림은 윗줄에 이름·날짜가 다 있어서 아랫줄은 시간만
+  const AL_TEAM = new Set(["cao", "tgw", "tgw2", "tg8", "tg10", "tstart1", "tstart0", "tsched", "tabs2", "tabs2h", "tj", "tq", "tqd", "tnote", "gjq", "gja"]); // v571: 팀방 알림은 윗줄에 이름·날짜가 다 있어서 아랫줄은 시간만
   const nDone = alerts.filter(alFold).length, shown = alShowRead ? alerts : alerts.filter((a) => !alFold(a));
   $("alList").innerHTML = shown.map((a) => `<li><button type="button" class="al-row${alNew(a) ? " new" : " read"}" data-src="${a.src}" data-ref="${esc(a.ref)}" data-k="${esc(alKey(a))}">
       <span class="al-ic${AL_QUIET.has(a.src) ? " heart" : a.src === "join" || a.src === "nick" ? " join" : ""}">${ico({ blog: "notebook", guest: "book", cheer: "thumb-up", rcmt: "message-circle", follow: "heart", arty: "thumb-up", lpost: "heart", lblog: "heart", bnew: "notebook", lrec: "heart", lday: "heart", join: "user-plus", nick: "pencil", nwread: "news", cnew: "news", gbw: "pencil" }[a.src] || "message-circle")}</span>
@@ -11257,6 +11259,7 @@ $("alList").addEventListener("click", async (e) => {
   if (b.dataset.k && !alRead.has(b.dataset.k)) { alRead.add(b.dataset.k); saveAlRead(); paintBell(); }
   $("alertPage").close();
   const { src, ref } = b.dataset;
+  if (src === "gjq" || src === "gja") { $("cpPage").showModal(); $("cpPage").scrollTop = 0; cpTab("bingo"); return; } // v750
   if (src === "blog" || src === "lblog" || src === "bnew") openBlogPost(ref);
   else if (src === "lpost") openPost(ref);
   else if (src === "lrec") { go("home"); openView(ref.replace(/^note:/, "")); }
@@ -12994,7 +12997,7 @@ $("cnBoard").addEventListener("click", async (e) => {
 // v389: 글방쪽지 세 탭 — 고전 빙고 · 같이 하기는 gbx.js 가 그려요
 let cnHead = false;
 const gbDate = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
-const gbMod = () => import("./gbx.js?v669");
+const gbMod = () => import("./gbx.js?v750");
 const gbRpc = (n, a) => sync.sbClient().then((c) => c.rpc(n, a)); // v401: sbClient()는 Promise
 const gbCtx = () => ({ kids: () => kids, activeKid: () => activeKid, setKid: (id) => { if (id && id !== activeKid) setKid(id); }, records: () => records, gradeOf, openRecord, findBook: () => openTitle(), toast, addMom: () => { openKids(); $("kAddMe").click(); $("kidsDialog").addEventListener("close", () => { const m = kids.find((k) => k.adult); if (!m) return; setKid(m.id); gbMod().then((x) => x.gbRefresh()).catch(() => {}); }, { once: true }); } });
 function gbTab(t) {
