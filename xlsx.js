@@ -1,8 +1,8 @@
 // 책 기록 → 엑셀(.xlsx) 파일. 기기 안에서만 만들어요 (다른 부품 없이).
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const COLS = [
-  ["다 읽은 날", 16], ["책장", 9], ["제목", 40], ["지은이", 16], ["출판사", 16], ["분야", 10], ["학년 · AR", 10],
-  ["쪽수", 7], ["읽은 횟수", 9], ["별점", 9], ["한줄평", 34], ["우리 집 책", 10], ["ISBN", 15],
+  ["다 읽은 날", 16], ["책장", 9], ["제목", 40], ["지은이", 16], ["출판사", 16], ["분야", 10], ["수준", 10], ["AR", 7],
+  ["쪽수", 7], ["읽은 횟수", 9], ["별점", 9], ["한줄평", 34], ["우리 집 책", 10], ["ISBN", 15], ["수준이 어림", 11],
 ];
 const SUM_COLS = [["아이", 12], ["전체 책", 9], ["다 읽은 책", 11], ["읽는 중", 9], ["한글책", 9], ["영어책", 9], ["청독", 10], ["다 읽은 쪽수", 13]];
 
@@ -56,8 +56,8 @@ export function bookRows(recs, h) {
     const fin = (r.finishes || []).length || (r.done ? 1 : 0);
     const upto = Math.max(0, ...(r.sessions || []).map((s) => Number(s.to) || 0));
     const when = r.done ? (r.doneDay || day(r)) : `읽는 중${upto ? ` (${upto}쪽까지)` : ""}`;
-    return { r, row: [when, h.shelfName(r), r.title || "", r.authors || "", r.publisher || "", r.category || "", h.level(r) || "",
-      Number(r.totalPages) || "", fin || "", stars(Number(r.score) || 0), h.plain(r.note || "").replace(/\s+/g, " ").trim().slice(0, 500), r.home ? "O" : "", r.isbn || ""] };
+    return { r, row: [when, h.shelfName(r), r.title || "", h.by(r), h.pub(r), r.category || "", h.level(r) || "", h.ar(r),
+      Number(r.totalPages) || "", fin || "", stars(Number(r.score) || 0), h.plain(r.note || "").replace(/\s+/g, " ").trim().slice(0, 500), r.home ? "O" : "", r.isbn || "", h.guess(r) ? "어림" : ""] };
   }).reverse().map((x) => x.row);
 }
 export function buildBookXlsx(kids, records, h) {
@@ -66,7 +66,7 @@ export function buildBookXlsx(kids, records, h) {
   const sheets = [], sum = [];
   list.forEach((k, i) => {
     const recs = records.filter((r) => (kids.length ? r.kid === k.id : true));
-    sheets.push({ name: names[i], xml: sheetXml(COLS, bookRows(recs, h), [3, 3, 2, 2, 2, 3, 3, 4, 3, 5, 2, 3, 3]) });
+    sheets.push({ name: names[i], xml: sheetXml(COLS, bookRows(recs, h), [3, 3, 2, 2, 2, 3, 3, 3, 4, 3, 5, 2, 3, 3, 3]) });
     const done = recs.filter((r) => r.done || (r.finishes || []).length);
     const by = (s) => recs.filter((r) => h.shelfKey(r) === s).length;
     sum.push([k.nick || "", recs.length, done.length, recs.length - done.length, by("ko"), by("en"), by("focus"),

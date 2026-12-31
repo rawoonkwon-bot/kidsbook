@@ -6425,6 +6425,57 @@ function portfolioHtml(d, o = {}) {
   if (o.ym) return docPage(`${list[0]?.nick || ""} ${monLabel(o.ym)} 포트폴리오`.trim(), `${list[0] && gradeOf(list[0]) ? `${gradeOf(list[0])} · ` : ""}바나나북코드 · ${new Date().toLocaleDateString("ko-KR")}에 만듦`, body);
   return docPage("바나나북코드 포트폴리오", `${new Date(d.exportedAt).toLocaleString("ko-KR")}에 내려받음 · 카테고리별로 달마다 모았어요 · 인쇄하면 PDF로 저장할 수 있어요`, body);
 }
+// v750: 한 달치 포트폴리오를 날마다 한 상자로 — 팀방 글에 붙인 포폴과 같은 것(표지 · 단계 · 쪽수 · 한줄평 · 메모 · 사진). 비공개 메모는 고른 때만 (대장님 1/1)
+const PF_CSS = `*{box-sizing:border-box}body{margin:0 auto;max-width:860px;padding:18px 14px;background:#fff;color:#1E2420;font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-size:13.5px;line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+p,ul{margin:0;padding:0}ul{list-style:none}
+.top{display:flex;align-items:center;gap:12px;padding-bottom:12px}.top img{width:46px;height:46px}.top h1{margin:0;font-size:23px;line-height:1.25;letter-spacing:-.02em}.top p{color:#6F6D62;font-size:13px}
+.tot{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}.tot span{padding:5px 11px;border-radius:9px;background:#EEF3EA;color:#27472F}.tot b{margin-right:5px}
+.day{margin:0 0 14px;padding:10px;border-radius:14px;background:#F7F4EC;-webkit-box-decoration-break:clone;box-decoration-break:clone}.day h2{margin:0 2px 8px;font-size:17px;color:#1F4027;break-after:avoid;page-break-after:avoid}.day h2 small{margin-left:5px;font-size:13px;font-weight:600;color:#6F6D62}.day h2 small.w0{color:#B3261E}.day h2 small.w6{color:#2C62A6}
+.fo{padding:9px 11px;border-radius:10px;background:#fff}.fo+.fo{margin-top:6px}.fo-h{margin-bottom:5px;font-size:14px;break-after:avoid;page-break-after:avoid}.fo-h span{margin-left:7px;font-size:12.5px;color:#6F6D62}
+.fo-ls{display:grid;grid-template-columns:1fr;gap:7px 16px}.fo-ls li{display:flex;gap:9px;min-width:0;break-inside:avoid;page-break-inside:avoid}.fo-ls li.fo-kl{display:block;grid-column:1/-1}
+@media(min-width:600px){.fo-ls{grid-template-columns:1fr 1fr}}@media print{.fo-ls{grid-template-columns:1fr 1fr}body{padding:0;max-width:none}}
+.fo-t,.fo-t0{flex:none;width:38px;height:54px;border-radius:4px;background:#E9E4D8;overflow:hidden}.fo-t img{display:block;width:100%;height:100%;object-fit:cover}.fo-li{min-width:0;overflow-wrap:anywhere}
+.fo-lv{display:inline-block;margin-right:5px;padding:0 6px;border-radius:6px;background:#FBEFC4;color:#7A5A00;font-size:11px;font-weight:700;line-height:1.6}.fo-lv.vlv{background:#FBE3D2;color:#8A3F12}.fo-b{display:inline-block;width:15px;height:15px;margin-left:4px;border-radius:50%;background:#FC0;color:#5A4300;font:800 9.5px/15px Arial,sans-serif;text-align:center}
+.sib-n{display:inline-block;min-width:14px;height:14px;margin-left:5px;padding:0 3px;border-radius:7px;font:800 9.5px/14px Arial,sans-serif;text-align:center;background:#2F6B3E;color:#fff}.sib-n.en{background:#A9DDD8;color:#0F4A45}.sib-n.fo{padding:0 3px;border-radius:7px;background:#B8892E}.sib-n.li{background:#F3C3A3;color:#6B2F0E}
+.dm{display:inline-block;width:11px;height:11px;margin-left:5px;color:#2F6B3E}.dm-en{color:#45AFA6}.dm-fo{color:#B8892E}.dm svg{display:block}.dm circle{fill:none;stroke:currentColor;stroke-width:1.8}.dm path{fill:currentColor}
+.di-sc{margin-left:5px;font-style:normal;font-size:12px;font-weight:700;color:#A8660B}.fo-p{display:block;font-size:12px;color:#6F6D62}.fo-w,.fo-k,.fo-m{display:block;margin-top:3px;white-space:pre-wrap;overflow-wrap:anywhere}.fo-w{font-size:13px}
+.fo-memo{background:#FFF8E8}.fo-memo .fo-h b{color:#7A5A14}a{color:inherit}
+.ph{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0 3px}.ph img{display:block;width:auto;max-width:100%;height:150px;border-radius:6px;object-fit:contain;break-inside:avoid;page-break-inside:avoid}@media(min-width:600px){.ph img{height:185px}}@media print{.ph img{height:185px}}
+.none{padding:40px 0;text-align:center;color:#6F6D62}@page{margin:12mm}`;
+async function pfDaysHtml(kid, ym, sec = false) {
+  const k = kids.find((x) => x.id === kid) || kids[0], [y, m] = ym.split("-").map(Number), last = new Date(y, m, 0).getDate(), D = (n) => `${ym}-${String(n).padStart(2, "0")}`;
+  const mine = (x) => x.kid === k.id || (!x.kid && k.id === kids[0]?.id), has = new Set();
+  for (const j of allJournal) if (mine(j) && (sec || j.cat !== "secret") && j.day?.startsWith(ym)) has.add(j.day);
+  const rs = []; for (const r of allRecords) if (mine(r)) { let on = false; for (const x of r.sessions) if (x.day?.startsWith(ym)) { has.add(x.day); on = true; } if (on) rs.push(r); }
+  await loadLvEst(rs).catch(() => {}); // 이 달 책만 물어봐요
+  const ps = [], put = (it, paths) => { delete it.f; if (paths?.length) { it.f = [ps.length, paths.length]; ps.push(...paths); } }, days = [];
+  for (let n = 1; n <= last; n++) {
+    const day = D(n); if (!has.has(day)) continue;
+    const boxes = [];
+    for (const g of foGather(k.id, day, day, sec)) {
+      if (g.folio) { for (const { it, paths } of g.ph) put(it, paths); for (const it of g.folio.i) if (!it.c && it.n && ownSet().has(it.n)) it.c = `${COVER_OWN}isbn/${it.n}.webp`; boxes.push(g.folio); }
+      else for (const j of g.memo) { const it = foMemoBox(j, g.name); if (it) { it.n = g.name; put(it, j.photos); boxes.push(it); } }
+    }
+    if (boxes.length) days.push({ n, w: new Date(y, m - 1, n).getDay(), boxes });
+  }
+  const ph = sync.canUpload() ? await smallPhotos([...new Set(ps)]) : {};
+  const t = document.createElement("template");
+  t.innerHTML = days.map((d) => `<section class="day"><h2>${m}월 ${d.n}일<small class="w${d.w}">${"일월화수목금토"[d.w]}요일</small></h2>${d.boxes.map((b) => folioHtml(b, 0, ps)).join("")}</section>`).join("");
+  for (const row of t.content.querySelectorAll(".ph-row")) { const im = (row.dataset.paths || "").split("|").filter((p) => ph[p]); const box = document.createElement("div"); box.className = "ph"; box.innerHTML = im.map((p) => `<img src="${ph[p]}" alt="">`).join(""); if (im.length) row.replaceWith(box); else row.remove(); }
+  for (const b of t.content.querySelectorAll("button.fo-t")) { const src = b.querySelector("img")?.getAttribute("src") || "", li = b.closest("li"), it = document.createElement("span"); it.className = "fo-t"; it.innerHTML = src ? `<img src="${esc(src)}" alt="">` : ""; b.replaceWith(it); li?.removeAttribute("data-fi"); }
+  for (const h of t.content.querySelectorAll(".fo-memo .fo-h b")) h.textContent = h.textContent.replace("📝 ", "");
+  const sum = foGather(k.id, D(1), D(last), sec).map((g) => `<span><b>${esc(g.name)}</b>${esc(g.folio ? g.folio.s : `${g.memo.length}개`)}</span>`).join("");
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(`${k.nick} ${monLabel(ym)} 포트폴리오`)}</title><style>${PF_CSS}</style></head><body><header class="top"><img src="/logo.svg" alt=""><div><h1>${esc(k.nick)} · ${monLabel(ym)}</h1><p>${[gradeOf(k), "포트폴리오", "바나나북코드"].filter(Boolean).map(esc).join(" · ")}</p></div></header>
+<div class="tot"><span><b>기록한 날</b>${days.length}일</span>${sum}</div>${t.innerHTML || '<p class="none">이 달에는 기록이 없어요</p>'}</body></html>`;
+}
+// 표지가 다 열린 뒤에 저장할 수 있게 (먼저 누르면 표지가 빈칸으로 나와요). 안 열리는 표지는 빈칸
+async function pdfWait() {
+  const f = $("pdfFrame"), b = $("pdfPrint"), doc = f.contentDocument, my = f.srcdoc; if (!doc) return; b.disabled = true; b.textContent = "표지 여는 중…";
+  const all = [...doc.images].map((im) => new Promise((ok) => { const bad = () => { im.style.visibility = "hidden"; ok(); }; if (im.complete) return im.naturalWidth ? ok() : bad(); im.addEventListener("load", ok); im.addEventListener("error", bad); }));
+  await Promise.race([Promise.all(all), new Promise((ok) => setTimeout(ok, 15000))]);
+  if (f.srcdoc === my || !f.srcdoc) { b.disabled = false; b.textContent = "PDF로 저장"; }
+}
+$("pdfFrame").addEventListener("load", pdfWait);
 // 내 블로그 글: 카테고리별, 최근 글부터
 function blogDocHtml(list, exportedAt, o = {}) {
   if (o.ym) list = list.filter((b) => localDay(new Date(b.created_at)).startsWith(o.ym)).sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -6454,7 +6505,7 @@ function pdfMonths() {
   const ms = new Set();
   if (pdfK === "port") {
     const kid = $("pdfKid").value;
-    for (const j of allJournal) if ((j.kid || kids[0]?.id) === kid && j.cat !== "secret") ms.add(j.day.slice(0, 7));
+    for (const j of allJournal) if ((j.kid || kids[0]?.id) === kid && (j.cat !== "secret" || $("pdfSec").checked)) ms.add(j.day.slice(0, 7));
     for (const r of allRecords) if ((r.kid || kids[0]?.id) === kid) for (const s of r.sessions) ms.add(s.day.slice(0, 7));
   } else for (const b of pdfBlogs || []) ms.add(localDay(new Date(b.created_at)).slice(0, 7));
   return [...ms].sort().reverse();
@@ -6468,7 +6519,7 @@ async function openPdf(kind, ym) {
   pdfK = kind;
   [...$("pdfKind").children].forEach((x) => x.setAttribute("aria-checked", String(x.dataset.k === kind)));
   $("pdfKid").innerHTML = kids.map((k) => `<option value="${esc(k.id)}"${k.id === activeKid ? " selected" : ""}>${esc(k.nick)}</option>`).join("");
-  $("pdfKidRow").hidden = kind !== "port" || kids.length < 2;
+  $("pdfKidRow").hidden = kind !== "port" || kids.length < 2; $("pdfSecRow").hidden = kind !== "port"; $("pdfSec").checked = false;
   if (kind === "blog") { try { await pdfBlogList(); } catch { toast("블로그 글을 불러오지 못했어요. 인터넷 연결을 확인해 주세요", 3000); return; } }
   paintPdfMonths(ym);
   $("pdfDialog").showModal();
@@ -6478,18 +6529,18 @@ $("pdfKind").addEventListener("click", async (e) => {
   if (b.dataset.k === "blog" && (!sync.myId() || AUTH.offline)) { toast("블로그는 인터넷에 연결돼 있을 때 받을 수 있어요"); return; }
   pdfK = b.dataset.k;
   [...$("pdfKind").children].forEach((x) => x.setAttribute("aria-checked", String(x === b)));
-  $("pdfKidRow").hidden = pdfK !== "port" || kids.length < 2;
+  $("pdfKidRow").hidden = pdfK !== "port" || kids.length < 2; $("pdfSecRow").hidden = pdfK !== "port";
   if (pdfK === "blog") { try { await pdfBlogList(); } catch { toast("블로그 글을 불러오지 못했어요", 3000); } }
   paintPdfMonths($("pdfMon").value);
 });
-$("pdfKid").addEventListener("change", () => paintPdfMonths($("pdfMon").value));
+$("pdfKid").addEventListener("change", () => paintPdfMonths($("pdfMon").value)); $("pdfSec").addEventListener("change", () => paintPdfMonths($("pdfMon").value));
 $("setPdf").addEventListener("click", () => { $("settingsDialog").close(); openPdf("port", calYM); });
 // 사진을 긴 쪽 600px로 줄여 문서 안에 넣음 (인쇄할 때 링크가 끊겨도 보이게)
 async function smallPhotos(paths) {
   const out = {}; if (!paths.length) return out;
   let urls = []; try { urls = await sync.photoUrls(paths); } catch { return out; }
   let n = 0;
-  await Promise.all(paths.map(async (p, i) => {
+  const one = async (p, i) => {
     const u = urls[i]; if (!u) return;
     try {
       const blob = await (await fetch(u)).blob();
@@ -6500,7 +6551,8 @@ async function smallPhotos(paths) {
       out[p] = cv.toDataURL("image/jpeg", 0.72);
     } catch { out[p] = u; }
     toast(`사진 줄이는 중 ${++n}/${paths.length}`, 20000);
-  }));
+  };
+  let at = 0; await Promise.all([0, 1, 2, 3].map(async () => { while (at < paths.length) { const i = at++; await one(paths[i], i); } })); // v750: 네 장씩
   return out;
 }
 $("pdfMake").addEventListener("click", async () => {
@@ -6509,9 +6561,8 @@ $("pdfMake").addEventListener("click", async () => {
   try {
     let html;
     if (pdfK === "port") {
-      const d = backupData(), kid = $("pdfKid").value || kids[0]?.id;
-      const paths = d.journal.filter((j) => (j.kid || kids[0]?.id) === kid && j.day.startsWith(ym) && j.cat !== "secret").flatMap((j) => j.photos || []);
-      html = portfolioHtml(d, { kid, ym, ph: sync.canUpload() ? await smallPhotos(paths) : {} });
+      toast("하루씩 모으는 중이에요…", 20000); await new Promise((ok) => setTimeout(ok, 60));
+      saveRecords(); saveJournal(); html = await pfDaysHtml($("pdfKid").value || kids[0]?.id, ym, $("pdfSec").checked);
     } else {
       const list = (await pdfBlogList()).filter((b) => localDay(new Date(b.created_at)).startsWith(ym));
       html = blogDocHtml(list, new Date().toISOString(), { ym, ph: await smallPhotos(list.flatMap((b) => b.photos || [])) });
@@ -6585,36 +6636,58 @@ async function saveFile(blob, name) {
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   const file = new File([blob], name, { type: blob.type });
   if (standalone && navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e.name === "AbortError") return; }
+    try { await navigator.share({ files: [file], title: name }); return true; } catch (e) { if (e.name === "AbortError") return false; }
   }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = name;
   document.body.append(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
+  return true;
 }
+// v750: 기록이 많으면 만드는 데 오래 걸려요. 그동안 창을 보여 주고, 홈 화면 앱에서는 다 된 뒤 「저장하기」를 눌러야 공유 창이 열려요 (누른 지 오래되면 아이폰이 막음)
+let mkF = null, mkN = 0;
+const mkOpen = async (t, p) => { const n = ++mkN; mkF = null; $("mkT").textContent = t; $("mkP").textContent = p; $("mkBar").hidden = false; $("mkSave").hidden = true; if (!$("mkDialog").open) $("mkDialog").showModal(); await new Promise((ok) => setTimeout(ok, 80)); return n; };
+const mkSaved = () => { const f = mkF; mkF = null; $("mkDialog").close(); f?.after?.(); };
+async function mkReady(n, blob, name, after) {
+  if (n !== mkN || !$("mkDialog").open) return; // 그사이 닫았으면 그만
+  mkF = { blob, name, after }; $("mkBar").hidden = true;
+  if (!(matchMedia("(display-mode: standalone)").matches || navigator.standalone)) { if (await saveFile(blob, name)) mkSaved(); return; }
+  $("mkT").textContent = "다 만들었어요"; $("mkP").textContent = "「저장하기」를 누른 뒤 「파일에 저장」을 고르거나 카톡으로 보내세요."; $("mkSave").hidden = false; $("mkSave").focus();
+}
+$("mkSave").addEventListener("click", async () => { if (mkF && await saveFile(mkF.blob, mkF.name)) mkSaved(); });
+$("mkDialog").addEventListener("close", () => { mkN++; mkF = null; });
 // 책 기록 → 엑셀
-async function bookXlsx() {
-  saveRecords(); await loadLvEst(allRecords).catch(() => {});
+async function bookXlsx(list) {
+  saveRecords();
+  // v751: 비어 있는 지은이 · 출판사와 우리가 매긴 수준을 도서관에서 (대장님 1/1). 인터넷이 없으면 기록에 있는 것만
+  let fill = new Map(), off = false; if (AUTH.user && !AUTH.offline) { try { fill = await sync.bookFill(list); } catch { off = true; } } else off = true;
+  if (off) await loadLvEst(list).catch(() => {});
+  const F = new Map(list.map((r, i) => [r, fill.get(i) || []])), KN = { "초1~2": "초저", "초3~4": "초중", "초5~6": "초고" };
+  const lvOf = (r) => { const f = F.get(r); if (isKoTitle(r.title)) { const g = f[2] || recLevel(r).g; return KN[g] || g || ""; } const n = arMine(r) ?? f[4]; return n != null ? arHalf(Number(n)) : f[2] || foLevel(r)[0] || ""; };
   const { buildBookXlsx } = await import("./xlsx.js");
-  return buildBookXlsx(kids, allRecords, { shelfName: (r) => SHELVES[shelfOf(r)] || "", shelfKey: (r) => shelfOf(r), plain: (t) => plainText(t || ""), level: (r) => recLevel(r).g });
+  return buildBookXlsx(kids, list, { shelfName: (r) => SHELVES[shelfOf(r)] || "", shelfKey: (r) => shelfOf(r), plain: (t) => plainText(t || ""), level: lvOf, guess: (r) => !!F.get(r)[3] && isKoTitle(r.title), ar: (r) => { const n = arMine(r) ?? F.get(r)[4]; return isKoTitle(r.title) || n == null ? "" : Number(n); }, by: (r) => r.authors || F.get(r)[0] || "", pub: (r) => r.publisher || F.get(r)[1] || "" });
 }
 $("setXlsx").addEventListener("click", async () => {
   if (!allRecords.length) { toast("아직 기록한 책이 없어요"); return; }
+  const n = await mkOpen("엑셀 파일을 만들고 있어요", "책 기록을 모으고 있어요");
   try {
-    const bytes = await bookXlsx();
-    await saveFile(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `바나나북코드-책기록-${localDay()}.xlsx`);
-    toast(`📗 책 기록 ${allRecords.length}권을 엑셀로 저장했어요`);
-  } catch { toast("엑셀 파일을 만들지 못했어요. 앱을 껐다 켜고 다시 해 주세요"); }
+    const list = allRecords.filter((r) => !isJamRec(r)), cnt = list.length.toLocaleString(); // 잠수네에서 가져온 기록은 빼요 (대장님 1/1)
+    if (!list.length) { $("mkDialog").close(); toast("앱에서 기록한 책이 아직 없어요. 가져온 기록은 엑셀에 안 들어가요", 3500); return; }
+    $("mkP").textContent = `책 기록 ${cnt}권`;
+    const bytes = await bookXlsx(list);
+    await mkReady(n, new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `바나나북코드-책기록-${localDay()}.xlsx`, () => toast(`📗 책 기록 ${cnt}권을 엑셀로 저장했어요`));
+  } catch { if (n === mkN) $("mkDialog").close(); toast("엑셀 파일을 만들지 못했어요. 앱을 껐다 켜고 다시 해 주세요"); }
 });
 async function exportAll() {
-  toast("기록 파일을 만드는 중이에요…", 20000);
+  const mn = await mkOpen("기록 파일을 만들고 있어요", "책 기록과 포트폴리오, 블로그 글을 모으고 있어요");
+  try {
   const d = backupData();
-  let xl = null; try { if (allRecords.length) xl = await bookXlsx(); } catch { /* 엑셀 없이 */ }
+  let xl = null; try { const own = allRecords.filter((r) => !isJamRec(r)); if (own.length) xl = await bookXlsx(own); } catch { /* 엑셀 없이 */ }
   let blogs = null; // 블로그 글은 서버에 있어서 인터넷이 될 때만
   if (sync.myId() && !AUTH.offline) { try { blogs = await sync.blogList(sync.myId(), true); } catch { blogs = null; } }
   const json = JSON.stringify(d, null, 2);
   const readme = `바나나북코드 기록 파일 (${localDay()})\r\n\r\n` +
-    (xl ? `1_책장_도서목록.xlsx : 책장에 있는 책을 엑셀로 정리했어요. 아이마다 시트 한 장, 마지막 시트에 합계가 있어요.\r\n` : "") +
+    (xl ? `1_책장_도서목록.xlsx : 책장에 있는 책을 엑셀로 정리했어요(잠수네에서 가져온 기록은 빼고). 아이마다 시트 한 장, 마지막 시트에 합계가 있어요.\r\n` : "") +
     `2_포트폴리오.html : 포트폴리오를 아이 → 카테고리 → 달 순서로 정리한 문서예요. 브라우저로 열어 인쇄하면 PDF로 저장돼요.\r\n` +
     (blogs?.length ? `3_블로그.html : 내 블로그 글을 카테고리별로 모았어요.\r\n` : "") +
     `4_날짜별_기록장.html : 책과 포트폴리오 기록을 날짜순으로 일기처럼 볼 수 있어요.\r\n\r\n` +
@@ -6629,10 +6702,12 @@ async function exportAll() {
     { name: "바나나북코드-백업.json", data: json },
     { name: "읽어주세요.txt", data: readme },
   ]);
-  await saveFile(blob, `바나나북코드-기록-${localDay()}.zip`);
-  store.setItem(EXPORT_KEY, localDay());
-  $("lastExport").textContent = `마지막으로 내려받은 날: ${localDay()}`;
-  toast("💾 기록 파일을 내려받았어요");
+  await mkReady(mn, blob, `바나나북코드-기록-${localDay()}.zip`, () => {
+    store.setItem(EXPORT_KEY, localDay());
+    $("lastExport").textContent = `마지막으로 내려받은 날: ${localDay()}`;
+    toast("💾 기록 파일을 내려받았어요");
+  });
+  } catch { if (mn === mkN) $("mkDialog").close(); toast("기록 파일을 만들지 못했어요. 앱을 껐다 켜고 다시 해 주세요", 3000); }
 }
 function mergeBackup(d) {
   saveRecords(); saveJournal();
@@ -9963,13 +10038,13 @@ const foMemoBox = (j, name) => { // 메모 글 + 사진이 있던 자리(MARK)
 // v691: 한줄평은 그 기간에 다 읽은 책에만 (며칠 읽은 책에 날마다 되풀이되지 않게)
 const foNote = (r, inR) => { const v = plainText(r.note || "").trim().slice(0, 600); return v && (r.finishes || []).some((f) => inR(f.day)) ? { v } : {}; };
 // 그 아이의 그 기간 기록을 카테고리마다 한 묶음으로 (비공개 메모는 뺌)
-function foGather(kid, d0, d1) {
+function foGather(kid, d0, d1, sec = false) { // sec: 비공개 메모 · 나만 보기 글방쪽지도 (내 PDF에서 고른 때만)
   const mine = (x) => x.kid === kid || (!x.kid && kid === kids[0]?.id);
   const inR = (day) => !!day && day >= d0 && day <= d1;
   const recs = allRecords.filter(mine), jr = allJournal.filter((j) => mine(j) && inR(j.day));
   const out = [], ix = tickGet("nthk|" + kid, () => nthIndex(recs)), ln = tickGet("lsnk|" + kid, () => lsNth(allJournal.filter(mine)));
   for (const c of catsFor(kid).map((x) => decorate(x))) {
-    if (c.key === "secret") continue;
+    if (c.key === "secret" && !sec) continue;
     const js = jr.filter((j) => j.cat === c.key);
     if (c.kind === "note") {
       const memo = js.filter((j) => (j.text || "").trim() || j.photos?.length).sort((a, b) => a.day.localeCompare(b.day));
@@ -9994,7 +10069,7 @@ function foGather(kid, d0, d1) {
     const byWhat = new Map();
     for (const j of js) {
       if (j.total) day(j.day).tot = (day(j.day).tot || 0) + (j.minutes || 0); else day(j.day).etc += j.minutes || 0;
-      if (j.gbPost && j.gbPub !== true) continue; // 나만 보기로 쓴 글방쪽지 글은 안 붙여요
+      if (j.gbPost && j.gbPub !== true && !sec) continue; // 나만 보기로 쓴 글방쪽지 글은 안 붙여요
       const sg = sgOf(j, js), many = sg.length > 1, end = !many || sg.at(-1) === j, tx = j.total || (c.book && j.book) || !end ? "" : many ? sgTx(sg) : String(j.text || "").trim();
       const pp = end && !j.total ? (many ? sg[0] : j).photos || [] : [];
       if (!j.what) { // 이름 없이 메모만 쓴 기록도 그대로

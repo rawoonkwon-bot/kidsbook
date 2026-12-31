@@ -1191,8 +1191,8 @@
       </details>
       <details class="set-box set-fold"><summary class="set-row"><span class="si" data-ico="download"></span><span class="st"><b>내 기록 내려받기 · 올리기</b><small>엑셀 · 한 달치 PDF · 모두 내려받기 · 파일로 복원</small></span><span class="sf-go">›</span></summary>
         <button type="button" class="set-row" id="setAny" hidden><!-- v713: 잠수네 기록을 올릴 수 있어 숨겨 둠 (대장님 12/30). hidden 만 빼면 다시 보여요 --><span class="si" data-ico="upload"></span><span class="st"><b>다른 앱·엑셀 기록 가져오기</b><small>개인 엑셀(.xlsx)·CSV의 책 기록을 아이 기록으로 옮겨요</small></span><span>›</span></button>
-        <button type="button" class="set-row" id="setXlsx"><span class="si" data-ico="download"></span><span class="st"><b>책 기록 엑셀로 받기</b><small>아이마다 시트 한 장 · 엑셀(.xlsx) 파일로 저장해요</small></span><span>›</span></button>
-        <button type="button" class="set-row" id="setPdf"><span class="si" data-ico="download"></span><span class="st"><b>한 달치 PDF로 받기</b><small>포트폴리오 · 블로그를 달마다 PDF로 · 사진은 작게 한 줄에 3장</small></span><span>›</span></button>
+        <button type="button" class="set-row" id="setXlsx"><span class="si" data-ico="download"></span><span class="st"><b>책 기록 엑셀로 받기</b><small>아이마다 시트 한 장 · 잠수네에서 가져온 기록은 빠져요</small></span><span>›</span></button>
+        <button type="button" class="set-row" id="setPdf"><span class="si" data-ico="download"></span><span class="st"><b>한 달치 PDF로 받기</b><small>날마다 책 표지와 사진까지 · 블로그도 받을 수 있어요</small></span><span>›</span></button>
         <button type="button" class="set-row" id="setExport"><span class="si" data-ico="download"></span><span class="st"><b>내 기록 모두 내려받기</b><small id="lastExport">모든 자녀의 기록을 파일 하나(ZIP)로 저장해요</small></span><span>›</span></button>
         <button type="button" class="set-row" id="setImport"><span class="si" data-ico="upload"></span><span class="st"><b>기록 파일 다시 올리기</b><small>내려받은 파일(.zip 또는 .json)로 복원해요</small></span><span>›</span></button>
       </details>
@@ -1623,10 +1623,23 @@
       </div>
       <label class="field" id="pdfKidRow"><span>아이</span><select id="pdfKid" class="sub-input"></select></label>
       <label class="field"><span>달</span><select id="pdfMon" class="sub-input"></select></label>
-      <p class="muted pdf-tip">사진은 작게 줄여서 한 줄에 3장씩 넣어요. 다음 화면에서 'PDF로 저장'을 누르고, 인쇄 창에서 PDF로 저장을 고르면 돼요.</p>
+      <label class="pdf-sec" id="pdfSecRow"><input type="checkbox" id="pdfSec" /><span><b>비공개 메모도 넣기</b><small>나만 볼 PDF일 때 켜세요. 남에게 보낼 때는 꺼 주세요</small></span></label>
+      <p class="muted pdf-tip">포트폴리오는 날마다 책 표지, 메모, 사진까지 들어가요. 다음 화면에서 'PDF로 저장'을 누르고, 인쇄 창에서 PDF로 저장을 고르면 돼요.</p>
       <div class="row">
         <button class="btn ghost" value="cancel" formnovalidate>취소</button>
         <button type="button" class="btn dark" id="pdfMake">PDF 만들기</button>
+      </div>
+    </form>
+  </dialog>
+  <!-- v750: 엑셀 · 기록 파일 만드는 동안 -->
+  <dialog id="mkDialog">
+    <form method="dialog" class="sheet">
+      <h3 id="mkT">파일을 만들고 있어요</h3>
+      <p class="muted" id="mkP" role="status"></p>
+      <div class="mk-bar" id="mkBar" aria-hidden="true"><i></i></div>
+      <div class="row">
+        <button class="btn ghost" value="cancel" formnovalidate>닫기</button>
+        <button type="button" class="btn dark" id="mkSave" hidden>저장하기</button>
       </div>
     </form>
   </dialog>

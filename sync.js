@@ -810,6 +810,11 @@ export async function ourBook(isbn) {
   return { title: d.title || "", authors: d.authors ? d.authors.split(", ").filter(Boolean) : [], publisher: d.publisher || "", cover: d.cover || "", pages: d.pages > 0 ? d.pages : null,
     description: d.description || "", category: d.category || "", series: d.series || "", source: "우리 DB", lib: d.src === "lib", asked: !!d.asked };
 }
+export async function bookFill(list) { // v751: 엑셀로 받을 때 우리 도서관의 지은이 · 출판사 · 수준 · AR → Map(순서 → [지은이, 출판사, 수준, 어림, AR])
+  const out = new Map(); if (!user) return out; const c = await client();
+  for (let a = 0; a < list.length; a += 1500) { const { data, error } = await c.rpc("book_fill", { p: list.slice(a, a + 1500).map((r, i) => [a + i, r.isbn || "", r.title || ""]) }); if (error) throw error; for (const [i, ...v] of data || []) out.set(i, v); }
+  return out;
+}
 const KL_G = { 초저: "초1~2", 초중: "초3~4", 초고: "초5~6", 청소년: "중등", "고등+": "고등+" };
 export async function koLvOf(isbn, title) { // v722: 우리 표의 한글책 단계 (그림책처럼 유아일 수도 있는 책은 비워 둠)
   if (!user) return null;
