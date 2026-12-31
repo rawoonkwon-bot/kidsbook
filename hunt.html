@@ -83,6 +83,7 @@ main{display:grid;grid-template-columns:210px minmax(0,1fr) 336px;column-gap:24p
 <li><b>노부영</b>은 AR이나 렉사일이 거의 안 나와요. 없으면 「못 찾았어요」를 눌러 주세요.</li>
 <li>다른 분이 적은 숫자가 다르면 「달라요」를 눌러 맞는 숫자를 적어 주세요.</li>
 <li>짐작한 숫자는 적지 말고, 직접 찾은 숫자만 적어 주세요.</li>
+<li>렉사일은 <b>앞의 영어 글자까지 그대로</b> 적어 주세요. AD200L을 200L로 줄이면 안 돼요. BR10L처럼 BR이 붙은 책은 0L보다 쉬운 책이에요.</li>
 <li>다 찾아봐도 없으면 「못 찾았어요」를 눌러 주세요.</li><li>적은 숫자는 바나나 도서관에 바로 나와요.</li></ol><ol class="m-ko">
 <li>읽혀 본 책의 수준과 분야를 고르고 「저장」을 눌러 주세요. 하나만 골라도 돼요.</li>
 <li><b>서로 다른 두 집이 같은 것을 고르면</b> 정해지고, 바나나 도서관에 바로 나와요.</li>
@@ -146,7 +147,7 @@ const bodyEn=i=>{
   if(g&&!ed)return [box,""];
   if(!g&&none.has(k)&&!ed)return [`<div class="ok"><b>못 찾았어요</b><span>내가 적음</span><button class="tx" data-a="ed">고치기</button></div>`+links(b),""];
   const s=g?.m?g:my,d=D[k]||(s?{ar:s.a!=null?Number(s.a).toFixed(1):"",lx:s.l||""}:{}),df=g&&!g.m;
-  return [(df?box:"")+(b[7].startsWith(NB)?`<p class="se">${NBT}</p>`:"")+links(b)+(on?`<div class="in"><label>${df?"내가 찾은 AR":"AR"}<input data-f="ar" inputmode="decimal" placeholder="예 2.4" autocomplete="off" value="${E(d.ar)}"></label><label>렉사일<input data-f="lx" placeholder="예 520L" autocomplete="off" autocapitalize="characters" value="${E(d.lx)}"></label></div>`:""),(df?'<button class="sb" data-a="x">그만두기</button>':'<button class="sb" data-a="no">못 찾았어요</button>')+'<button class="sv" data-a="sv">저장</button>'];
+  return [(df?box:"")+(b[7].startsWith(NB)?`<p class="se">${NBT}</p>`:"")+links(b)+(on?`<div class="in"><label>${df?"내가 찾은 AR":"AR"}<input data-f="ar" inputmode="decimal" placeholder="예 2.4" autocomplete="off" value="${E(d.ar)}"></label><label>렉사일<input data-f="lx" placeholder="예 AD520L" autocomplete="off" autocapitalize="characters" value="${E(d.lx)}"></label></div><p class="se">렉사일은 <b>앞의 영어 글자까지</b> 꼭 적어 주세요. 예: AD200L, BR10L</p>`:""),(df?'<button class="sb" data-a="x">그만두기</button>':'<button class="sb" data-a="no">못 찾았어요</button>')+'<button class="sv" data-a="sv">저장</button>'];
 };
 const paint=()=>{
   const i=opn===null?-1:V.find(x=>key(x)===opn),p=$("pan");
@@ -223,8 +224,8 @@ const save=()=>{
   let ar=f("ar").replace(",","."),lx=f("lx").toUpperCase().replace(/\s/g,"");
   if(!ar&&!lx)return (DM[k]||"").trim()?onlyMemo():fail(li,"AR이나 렉사일 중 하나를 적어 주세요.");
   if(ar&&(!/^\d{1,2}(\.\d)?$/.test(ar)||+ar<.1||+ar>14))return fail(li,"AR은 0.1부터 14.0 사이 숫자예요. 예: 2.4");
-  if(/^\d+$/.test(lx)||/^(BR|AD|GN|HL|IG|NC)\d+$/.test(lx))lx+="L";
-  if(lx&&!/^((BR|AD|GN|HL|IG|NC)?\d{1,4}L|NP|BR)$/.test(lx))return fail(li,"렉사일은 520L, BR100L, NP처럼 적어 주세요.");
+  lx=lx.replace(/^[-−–](?=\d)/,"BR");if(/^\d+$/.test(lx)||/^(BR|AD|GN|HL|IG|NC)\d+$/.test(lx))lx+="L";
+  if(lx&&!/^((BR|AD|GN|HL|IG|NC)?\d{1,4}L|NP|BR)$/.test(lx))return fail(li,"렉사일은 앞의 영어 글자까지 적어 주세요. 예: 520L, AD200L, BR10L, NP");
   send("ar_hunt_save",{p_k:k,p_ar:ar?+ar:null,p_lex:lx||null,p_diff:!!(g&&!g.m)});
 };
 $("tabs").onclick=e=>{const b=e.target.closest("button");if(b){kind=+b.dataset.k;pn=0;gp=null;gl="";$("q").value="";if($("see").value==="my")$("see").value="left";go()}};
