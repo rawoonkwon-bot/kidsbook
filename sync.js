@@ -2078,6 +2078,7 @@ export const sendArRequest = (isbn, title, cur, ar, src) => rpc("send_ar_request
 export const sendVideoReq = (k, lv, why) => rpc("send_lib_video_req", { p_k: k, p_lv: lv, p_why: why || "" }); // 영상 단계가 다르다고 알리기
 export const adminVideoReqs = async () => (await rpc("admin_lib_video_reqs")) || [];
 export const adminVideoLvVotes = async () => (await rpc("admin_video_lv_votes")) || []; // v725
+export const videoLvSigned = async () => (await rpc("video_lv_signed")) || []; // v747
 export const adminVideoLvSet = (k, lv) => rpc("admin_video_lv_set", { p_k: k, p_lv: lv });
 export const adminVideoResolve = (id, apply) => rpc("admin_lib_video_resolve", { p_id: id, p_apply: !!apply });
 export const adminArRequests = () => rpc("admin_ar_requests");
@@ -2180,6 +2181,7 @@ export async function alertsBundle(since) {
 }
 export const adminPickStats = (days = 7) => rpc("admin_pick_stats", { p_days: days });
 // v705: 부관리자 — 설정을 열 때 한 번만 물어봐요 (등록된 분만 화면이 열리고, 숫자와 처리할 일만 와요)
+export const admTodo = () => rpc("adm_todo"); // v747
 let subOk = null; export const isSub = async () => { if (!user) return false; if (subOk?.[0] !== user.id) { const id = user.id, v = !!(await rpc("is_sub")); subOk = [id, v]; } return subOk[1]; };
 export const subHome = () => rpc("sub_home"), subFlow = (day = null) => rpc("sub_flow", { p_day: day }), subStat = (what, days = 7) => rpc("sub_stat", { p_what: what, p_days: days });
 export const subApp = (id, st, memo = "") => rpc("sub_app", { p_id: id, p_status: st, p_memo: memo }), subAr = (id, on) => rpc("sub_ar", { p_id: id, p_apply: on }), subVd = (id, on) => rpc("sub_vd", { p_id: id, p_apply: on }), subRep = (k, id, hide) => rpc("sub_rep", { p_kind: k, p_id: id, p_hide: hide });

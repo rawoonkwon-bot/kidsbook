@@ -18,19 +18,19 @@ export async function openSub(ctx) {
   await load();
 }
 async function load() {
-  try { const [h, vv, jc] = await Promise.all([X.sync.subHome(), X.sync.adminVideoLvVotes().catch(() => []), X.sync.joinCodes().catch(() => null)]); H = h; H.vv = vv; H.jc = jc; paint(); }
+  try { const [h, vv, jc, dn] = await Promise.all([X.sync.subHome(), X.sync.adminVideoLvVotes().catch(() => []), X.sync.joinCodes().catch(() => null), X.sync.videoLvSigned().catch(() => [])]); H = h; H.vv = vv; H.jc = jc; H.dn = dn; paint(); }
   catch (e) { $("subBody").innerHTML = /not sub/.test(e?.message || "") ? `<p class="muted">부관리자로 등록된 분만 볼 수 있어요</p>` : FAIL; }
 }
 function first() {
   const { esc, ago } = X, h = H, det = (k, t, n, body, none) => `<details class="adm-r" data-sr="${k}"${n ? " open" : ""}><summary><b>${t}</b>${sum(n)}</summary>${n ? body : `<p class="muted">${none}</p>`}</details>`;
-  const w = h.apps.filter((a) => a.status === "wait").length, req = h.ar.length + h.vd.length;
+  const w = h.apps.filter((a) => a.status === "wait").length, req = h.ar.length + X.vvTodo(h.vd), vt = X.vvTodo(h.vv);
   const app = (a) => `<div class="s-ap" data-id="${esc(a.id)}"><b>${esc(a.name)}</b><small>${esc(a.nick || "?")} · ${md(a.start)}~${md(a.end)}${a.mode === "checkin" ? ` · ${X.tmHow(a.days, a.wday)} · 대문글 ${a.gate === "head" ? "팀장 혼자" : "돌아가며"}` : ""}${a.cap ? ` · ${a.cap}명` : ""}${a.target ? ` · ${esc(a.target)}` : ""}${a.status === "hold" ? " · 보류 중" : ""}</small>
     ${a.intro ? `<p>${esc(a.intro)}</p>` : ""}${a.explain ? `<p>${esc(a.explain)}</p>` : ""}<span class="s-bs">${a.status === "wait" ? btn("app", "hold", "보류") : ""}${btn("app", "open", "열기", true)}</span></div>`;
   return `<h2 class="page-title">먼저 볼 것</h2><section class="adm-c adm-first">
     ${`<details class="adm-r" data-sr="app"${w ? " open" : ""}><summary><b>팀방 신청</b>${w ? sum(w) : h.apps.length ? `<span>보류 ${h.apps.length}개</span>` : sum(0)}</summary>${h.apps.map(app).join("") || `<p class="muted">기다리는 신청이 없어요</p>`}${h.apps.length ? `<p class="s-one">거절은 운영자만 할 수 있어요</p>` : ""}</details>`}
     ${det("qna", "답글 없는 질문", h.qna.length, h.qna.map((x) => `<button type="button" class="m-row" data-sq="${esc(x.id)}"><span class="m-a"><b>${esc(x.title || "(제목 없음)")}</b><small>${ago(x.at)} · 눌러서 답글 쓰기</small></span><i class="go">›</i></button>`).join(""), "최근 30일 질문에 모두 답글이 있어요")}
-    ${det("req", "AR · 영상 단계 요청", req, h.ar.map((x) => row(esc(x.title), `지금 AR ${x.now ?? "–"} → <em>${x.v}</em>${x.src ? ` · ${esc(x.src)}` : ""}`, btn("ar", 1, "고치기", true) + btn("ar", 0, "그대로"), ` data-id="${esc(x.id)}"`)).join("") + h.vd.map((x) => row(esc(x.title), `지금 ${x.now ? `V${x.now}` : "–"} → <em>V${x.v}</em>${x.why ? ` · ${esc(x.why)}` : ""}`, btn("vd", 1, "고치기", true) + btn("vd", 0, "그대로"), ` data-id="${esc(x.id)}"`)).join(""), "기다리는 요청이 없어요")}
-    ${det("vv", "회원이 적어 준 영상 단계", h.vv.length, `<p class="s-one">확인을 눌러야 모두에게 보여요. 단계가 다르면 숫자를 바꾼 뒤 확인해 주세요</p><div class="adm-arq vv-box s-vv"><ul>${X.vvRows(h.vv)}</ul></div>`, "기다리는 영상이 없어요")}
+    ${det("req", "AR · 영상 단계 요청", req, h.ar.map((x) => row(esc(x.title), `지금 AR ${x.now ?? "–"} → <em>${x.v}</em>${x.src ? ` · ${esc(x.src)}` : ""}`, btn("ar", 1, "고치기", true) + btn("ar", 0, "그대로"), ` data-id="${esc(x.id)}"`)).join("") + h.vd.map((x) => row(esc(x.title), `지금 ${x.now ? `V${x.now}` : "–"} → <em>V${x.v}</em>${x.why ? ` · ${esc(x.why)}` : ""}${X.vvSg(x.sg, (l) => (l ? `V${l}로 고치기` : "그대로"))}`, btn("vd", 1, "고치기", true) + btn("vd", 0, "그대로"), ` data-id="${esc(x.id)}"`)).join(""), "기다리는 요청이 없어요")}
+    ${`<details class="adm-r" data-sr="vv"${vt ? " open" : ""}><summary><b>회원이 적어 준 영상 단계</b>${vt ? sum(vt) : h.vv.length ? `<span>관리자를 기다려요 ${h.vv.length}개</span>` : sum(0)}</summary>${h.vv.length ? `<p class="s-one">${X.VV_P}</p>` : `<p class="muted">기다리는 영상이 없어요</p>`}<div class="adm-arq vv-box s-vv"><ul>${X.vvRows(h.vv)}</ul>${X.vvDone(H.dn)}</div></details>`}
     ${det("rep", "신고된 글", h.rep.length, h.rep.map((x) => `<div class="s-ap" data-id="${esc(x.id)}" data-k="${esc(x.kind)}"><small>${KIND[x.kind] || ""} · 신고 ${x.n}번</small>${x.title ? `<b>${esc(x.title)}</b>` : ""}<p>${esc(X.plainText(x.body))}</p><span class="s-bs"><button type="button" class="s-b" data-sv="${esc(x.ref)}">글 보기</button>${btn("rep", 0, "그대로")}${btn("rep", 1, "숨기기", true)}</span></div>`).join("") + `<p class="s-one">숨긴 글은 지워지지 않아요. 운영자가 되돌릴 수 있어요</p>`, "신고된 글이 없어요")}
     <div class="adm-r"><b>서버 사용량</b><span>사진 ${X.usePct(h.use.files, h.use.files_max).toFixed(1)}% · 기록 ${X.usePct(h.use.db, h.use.db_max).toFixed(1)}%</span></div></section>`;
 }
@@ -97,7 +97,7 @@ async function act(b) {
   w.querySelectorAll("button").forEach((x) => { x.disabled = true; });
   try {
     const r = a === "app" ? await X.sync.subApp(id, v, memo.trim()) : a === "ar" ? await X.sync.subAr(id, v === "1") : a === "vd" ? await X.sync.subVd(id, v === "1") : await X.sync.subRep(w.dataset.k, id, v === "1");
-    X.toast(r === "ok" ? (a === "app" ? (v === "open" ? "팀방을 열었어요" : "보류했어요") : a === "rep" ? (v === "1" ? "글을 숨겼어요" : "신고를 정리했어요") : v === "1" ? "고쳤어요" : "그대로 두었어요") : r === "mine" ? "내가 쓴 글이나 신청은 운영자만 처리할 수 있어요" : r === "bad" ? "값이 이상해서 고치지 못했어요" : "이미 처리된 일이에요", 3000);
+    X.toast(a === "vd" && (r === "wait" || r === "differ") ? (r === "wait" ? "골랐어요. 관리자도 같게 고르면 끝나요" : "골랐어요. 관리자와 달라서 아직 안 바뀌었어요") : r === "ok" ? (a === "app" ? (v === "open" ? "팀방을 열었어요" : "보류했어요") : a === "rep" ? (v === "1" ? "글을 숨겼어요" : "신고를 정리했어요") : v === "1" ? "고쳤어요" : "그대로 두었어요") : r === "mine" ? "내가 쓴 글이나 신청은 운영자만 처리할 수 있어요" : r === "bad" ? "값이 이상해서 고치지 못했어요" : "이미 처리된 일이에요", 3000);
     if (r === "ok") X.changed(a); await load();
   } catch { X.toast("처리하지 못했어요. 인터넷 연결을 확인해 주세요"); w.querySelectorAll("button").forEach((x) => { x.disabled = false; }); }
 }
@@ -121,7 +121,7 @@ function wire() {
 }
 
 // ---------- 운영자 화면의 「부관리자」 칸 ----------
-const ACT = { hide: "글 숨김", keep: "신고 그대로 둠", ar: "AR 고침", ar_no: "AR 그대로", vd: "영상 단계 고침", vd_no: "영상 단계 그대로", app_open: "팀방 열기", app_hold: "팀방 보류", vv: "회원 영상 단계 확인", vv_no: "회원 영상 단계 안 씀", code: "승인코드 만듦", code_x: "승인코드 취소" };
+const ACT = { hide: "글 숨김", keep: "신고 그대로 둠", ar: "AR 고침", ar_no: "AR 그대로", vd: "영상 단계 고침", vd_no: "영상 단계 그대로", app_open: "팀방 열기", app_hold: "팀방 보류", vv: "영상 단계 둘 다 승인", vv_no: "영상 단계 둘 다 안 쓰기", code: "승인코드 만듦", code_x: "승인코드 취소" };
 let boxWired = false;
 export async function paintSubAdmin(ctx, box) {
   X = ctx; const { esc, ago } = X;
