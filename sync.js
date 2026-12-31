@@ -1674,6 +1674,13 @@ export async function setBlogCats(list) {
   if (error) throw error;
   if (profile) profile.blog_cats = list;
 }
+// v747: 서버에 있는 지금 카테고리 목록 받아 오기 (다른 기기에서 바꾼 것까지)
+export async function pullBlogCats() {
+  const c = await client();
+  const { data, error } = await c.from("profiles").select("blog_cats").eq("user_id", user.id).maybeSingle();
+  if (error) throw error;
+  if (profile && data) profile.blog_cats = data.blog_cats;
+}
 // 이웃: 내가 추가한 엄마들 (상대 허락 없이, 나만 보는 목록)
 export async function myFollows() {
   const c = await client();

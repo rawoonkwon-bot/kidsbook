@@ -8431,9 +8431,8 @@ const seeLoad = (paint) => { paint(); if (followsLoaded && followers.size) retur
 const blogCountText = (st) => { const sh = st.list.filter(isShort).length; return st.me ? `글 ${st.list.length - sh}${sh ? ` · 바나나그램 ${sh}` : ""} · 공개 ${st.list.filter((b) => b.is_public).length}` : sh && sh >= Math.max(st.total || 0, st.list.length) ? `바나나그램 ${sh}` : `글 ${Math.max(st.total || 0, st.list.length) - sh}${sh ? ` · 바나나그램 ${sh}` : ""} · 공개 ${st.list.filter((b) => b.is_public).length}`; };
 async function loadBlog(uid) {
   const me = uid === sync.myId(), known = momCache.get(uid);
-  if (me) ensureJinCats().catch(() => {});
   const [prof, data, list, total] = await Promise.all([
-    me ? { nick: sync.myNick(), face: sync.myFace(), blog_cats: jinCats() } : sync.profileOf(uid).catch(() => known?.nick ? known : null),
+    me ? ensureJinCats().catch(() => {}).then(() => ({ nick: sync.myNick(), face: sync.myFace(), blog_cats: jinCats() })) : sync.profileOf(uid).catch(() => known?.nick ? known : null),
     me ? null : prefetchPeek(uid),
     sync.blogList(uid),
     me ? null : sync.blogCount(uid).catch(() => null),
@@ -8484,9 +8483,11 @@ function jinCats() {
 // 바뀐 게 있으면 저장해 둠 (다른 회원도 카테고리 이름을 볼 수 있게)
 async function ensureJinCats() {
   if (!AUTH.user || AUTH.offline || !sync.myNick()) return;
+  await sync.pullBlogCats(); // v747: 다른 기기에서 만든 카테고리를 옛 목록으로 덮어쓰지 않게, 늘 서버 것을 먼저 받아요
   const list = jinCats();
-  if (JSON.stringify(list) !== JSON.stringify(sync.myBlogCats())) await sync.setBlogCats(list);
+  if (catsKey(list) !== catsKey(sync.myBlogCats())) await sync.setBlogCats(list);
 }
+const catsKey = (l) => JSON.stringify(l.map((c) => Object.entries(c).sort(([a], [b]) => (a < b ? -1 : 1)))); // 서버는 칸 순서를 바꿔 돌려주므로 순서 없이 견줘요
 // v745: 글 목록 제목 위 카테고리 이름표 — 색은 카테고리 순서대로 (대장님 12/31)
 const catTag = (st, b) => { const i = st.cats.findIndex((c) => c.id === b.cat); return i < 0 ? "" : `<i class="bl-ct bl-ct${i % 6}">${esc(st.cats[i].name)}</i>`; };
 const catOf = (st, b) => (b.cat && st.cats.some((c) => c.id === b.cat) ? b.cat : NOCAT);
@@ -9260,7 +9261,9 @@ function paintBcEdit() {
 let bcMoves = new Map(); // v561: 글 옮기기 (저장할 때 한꺼번에) — 글 id → 옮겨 갈 카테고리 id ("" = 미분류)
 const bcCatOf = (b) => (bcMoves.has(b.id) ? bcMoves.get(b.id) : b.cat || "");
 const bcPosts = (id) => (myBlog?.list || []).filter((b) => bcCatOf(b) === id);
-function openBcEdit() {
+async function openBcEdit() {
+  await ensureJinCats().catch(() => {}); // v747: 고치기 전에 서버의 지금 목록부터
+  if ($("bcEdit").open) return;
   bcDraft = jinCats().map((c) => ({ ...c, fixed: !!c.kid })); // 아이 진행글은 고정
   bcMoves = new Map(); bcMvC = null; $("bcMv").hidden = true;
   bcSig0 = ""; bcSort(); bcSig0 = bcSig();

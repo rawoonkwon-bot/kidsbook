@@ -6057,18 +6057,19 @@ dialog.hunt-page { box-sizing: border-box; padding: env(safe-area-inset-top) 0 0
 /* v563: 카테고리 N 표시 작게 */
 .cl-n { width: 14px; height: 14px; font-size: 9px; font-weight: 800; vertical-align: 2px; margin-left: 2px; }
 /* v563: 네이버 모바일과 같게 — 위 칸 보통 글씨 · 하위는 연한 글씨, 맨 앞에 연한 ㄴ */
-.cl-list button { font-weight: 500; color: #222; }
-.cl-list button small { font-weight: 500; color: #222; }
-.cl-list button.sub { padding-left: 4px; font-weight: 400; color: #a39c8c; }
-.cl-list button.sub small { color: #a39c8c; font-weight: 400; }
-.cl-list button.sub i { display: inline-block; width: 22px; color: #cfc7b2; font-size: 13px; margin: 0; }
+:root { --cat-top: #2B4468; } /* v747: 위 카테고리 색 */
+.cl-list button { font-weight: 700; color: var(--cat-top); }
+.cl-list button small { font-weight: 500; color: #5A5448; }
+.cl-list button.sub { padding-left: 4px; font-weight: 500; color: #5A5448; }
+.cl-list button.sub small { color: #5A5448; font-weight: 500; }
+.cl-list button.sub i { display: inline-block; width: 22px; color: #A39C8C; font-size: 13px; margin: 0; }
 .cl-list button.on, .cl-list button.on small, .cl-list button.sub.on, .cl-list button.sub.on small { color: #2F8A3E; font-weight: 800; }
 @media (min-width: 900px) {
-  .bl-side .bl-catsec .bl-cats button { font-weight: 500; color: #222; }
-  .bl-side .bl-catsec .bl-cats button small { font-weight: 500; color: #222; }
-  .bl-side .bl-catsec .bl-cats button.sub { padding-left: 2px; font-weight: 400; color: #a39c8c; }
-  .bl-side .bl-catsec .bl-cats button.sub small { color: #a39c8c; font-weight: 400; }
-  .bl-side .bl-catsec .bl-cats button.sub .cs-sub { display: inline-block; width: 18px; margin: 0; color: #cfc7b2; font-size: 12px; }
+  .bl-side .bl-catsec .bl-cats button { font-weight: 700; color: var(--cat-top); }
+  .bl-side .bl-catsec .bl-cats button small { font-weight: 500; color: #5A5448; }
+  .bl-side .bl-catsec .bl-cats button.sub { padding-left: 2px; font-weight: 500; color: #5A5448; }
+  .bl-side .bl-catsec .bl-cats button.sub small { color: #5A5448; font-weight: 500; }
+  .bl-side .bl-catsec .bl-cats button.sub .cs-sub { display: inline-block; width: 18px; margin: 0; color: #A39C8C; font-size: 12px; }
   .bl-side .bl-catsec .bl-cats button.on, .bl-side .bl-catsec .bl-cats button.on small, .bl-side .bl-catsec .bl-cats button.sub.on, .bl-side .bl-catsec .bl-cats button.sub.on small { color: #2F8A3E; font-weight: 800; }
 }
 /* v563: 카테고리 목록 글씨 한 단계 작게 */
@@ -6077,9 +6078,9 @@ dialog.hunt-page { box-sizing: border-box; padding: env(safe-area-inset-top) 0 0
 .cl-list button.sub { font-size: 13.5px; }
 .cl-head b { font-size: 18px; }
 @media (min-width: 900px) {
-  .bl-side .bl-catsec .bl-cats button { font-size: 13px; padding: 6px 2px; }
-  .bl-side .bl-catsec .bl-cats button small { font-size: 12px; }
-  .bl-side .bl-catsec .bl-cats button.sub { font-size: 12.5px; }
+  .bl-side .bl-catsec .bl-cats button { font-size: 14px; padding: 6px 2px; }
+  .bl-side .bl-catsec .bl-cats button small { font-size: 12.5px; }
+  .bl-side .bl-catsec .bl-cats button.sub { font-size: 13.5px; }
 }
 /* v564: 사진 꾸미기 */
 .pe-dlg { background: #151515; color: #fff; }
