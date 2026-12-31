@@ -7367,3 +7367,6 @@ body.winm > :is(header, main, .tabbar, .fab) { visibility: hidden; } body.winm :
 .r-lcest { grid-column: 2; font-size: 12px; color: var(--muted); } .r-lcest[hidden] { display: none; }
 .r-orig { align-self: stretch; margin-left: 50px; border: 0; background: none; padding: 4px 2px; text-align: left; font: inherit; font-size: 13.5px; color: var(--muted); cursor: pointer; } .r-orig[hidden] { display: none; }
 .r-orig b { display: block; margin-top: 1px; color: var(--forest); font-size: 14.5px; }
+/* v724: 휴대폰에서 글에 붙인 포트폴리오가 글 상자 폭을 끝까지 쓰게 */
+@media (max-width: 640px) { :is(#pBody, #bvBody) > :is(.fo-day, .fo) { margin-inline: -16px; } :is(#pBody, #bvBody) > .fo-day { padding: 10px 6px; border-inline: 0; border-radius: 0; } :is(#pBody, #bvBody) .fo-dh { margin-inline: 10px; } :is(#pBody, #bvBody) .fo-day > .fo { padding-inline: 10px; } :is(#pBody, #bvBody) > .fo { padding-inline: 16px; border-radius: 0; } }
+@media (max-width: 640px) { :is(#postView, #blogView) > .page-in { padding-inline: 8px; } :is(#postView, #blogView) .page-top { margin-inline: -8px; padding-inline: 14px; } }
