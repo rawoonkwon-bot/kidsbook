@@ -1371,6 +1371,26 @@
       <div class="kp-acts"><button type="button" class="btn" id="vlNo">잘 모르겠어요</button></div>
     </form>
   </dialog>
+  <dialog id="mdDlg" class="sheet kp"><div class="kp-in" id="mdIn"></div></dialog>
+  <dialog id="mhDlg" class="sheet kp">
+    <form method="dialog" class="kp-in ls-in">
+      <p class="kp-h" id="mhH" tabindex="-1" autofocus></p>
+      <p class="kp-t" id="mhTeam"></p>
+      <div id="mhNew">
+        <p class="tn-p">바나나 10개를 쓴 집에만 게임판이 열려요</p>
+        <label for="mhTitle">몰입데이 이름</label><input id="mhTitle" class="sub-input" maxlength="40" autocomplete="off">
+        <label for="mhLink">게임판 링크 <small>https:// 로 시작</small></label><input id="mhLink" class="sub-input" maxlength="400" inputmode="url" autocomplete="off">
+        <label for="mhUntil">언제까지 들어올 수 있나요?</label><input id="mhUntil" class="sub-input" type="datetime-local">
+      </div>
+      <div class="tn-h"><b>받을 분</b> <span id="mhCnt"></span><button type="button" class="link-btn" id="mhAll"></button></div>
+      <div id="mhWho" class="mh-who"></div>
+      <div class="mh-f"><input id="mhNames" class="sub-input" maxlength="1500" placeholder="팀원이 아닌 분은 별명으로 찾기" aria-label="별명으로 찾기"><button type="button" class="btn" id="mhFind">찾기</button></div>
+      <label for="mhBody">보낼 말 <small id="mhN"></small></label><textarea id="mhBody" rows="4" maxlength="220"></textarea>
+      <p class="tn-p">입장권 링크는 글 끝에 저절로 붙고, 한 사람씩 방명록 비밀글로 들어가요</p>
+      <div class="kp-acts"><button type="button" class="btn" id="mhNo">닫기</button><button type="button" class="btn dark" id="mhGo" disabled></button></div>
+      <div id="mhHist" hidden><p class="kp-h mh-hh">보낸 입장권</p><div id="mhList"></div></div>
+    </form>
+  </dialog>
   <dialog id="lsDlg" class="sheet kp">
     <form method="dialog" class="kp-in ls-in">
       <p class="kp-h">팀원에게 링크 보내기</p>
@@ -2100,7 +2120,7 @@
 
   <dialog id="cornerPage" class="page">
     <div class="page-in">
-      <div class="page-top"><button type="button" class="x-btn" id="cnClose" aria-label="닫기">✕</button><span class="cn-acts"><button type="button" class="link-btn cn-edit" id="cnSendBtn" hidden><i class="ti ti-link" aria-hidden="true"></i> 링크 보내기</button><button type="button" class="link-btn cn-edit" id="cnEditBtn" hidden><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#2F5D43" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 19.5l1-4.2L16 4.8a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.7 18.5z"/><path d="M14 7l3 3"/></svg> 안내 고치기</button></span></div>
+      <div class="page-top"><button type="button" class="x-btn" id="cnClose" aria-label="닫기">✕</button><span class="cn-acts"><button type="button" class="link-btn cn-edit" id="cnSendBtn" hidden><i class="ti ti-link" aria-hidden="true"></i> 링크 보내기</button><button type="button" class="link-btn cn-edit" id="cnMdBtn" hidden>몰입데이</button><button type="button" class="link-btn cn-edit" id="cnEditBtn" hidden><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#2F5D43" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 19.5l1-4.2L16 4.8a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.7 18.5z"/><path d="M14 7l3 3"/></svg> 안내 고치기</button></span></div>
       <div class="nb-logo" id="cnLogo" role="img" aria-label="Claire's Bookclub" hidden></div>
       <h2 class="page-title" id="cnTitle"></h2>
       <p class="cn-intro" id="cnIntro" hidden></p>
@@ -2146,7 +2166,7 @@
       <div class="cne-2"><label>시작 날짜<input id="caStart" type="date" /></label><label>끝 날짜 (최대 한 달)<input id="caEnd" type="date" /></label></div>
       <label id="caCapL">인원 (10~30명)<input id="caCap" type="number" inputmode="numeric" min="10" max="30" step="1" value="15" /></label>
       <div class="lb-like">진행 방식</div>
-      <div class="ca-modes" id="caModes"><button type="button" data-m="link">신청 링크로</button><button type="button" data-m="checkin" class="on">날짜별 인증</button><button type="button" data-m="special">특별한 코너 (관리자와 상의)</button></div>
+      <div class="ca-modes" id="caModes"><button type="button" data-m="link">링크로 (몰입데이)</button><button type="button" data-m="checkin" class="on">날짜별 인증</button><button type="button" data-m="special">특별한 코너 (관리자와 상의)</button></div>
       <p class="ca-mdesc" id="caMDesc">날짜마다 글을 올려 인증하는 팀방이에요.</p>
       <div id="caDaysBox"><div class="lb-like">대문글은 얼마나 자주?</div>
       <div class="ca-modes" id="caDays"><button type="button" data-d="weekday" class="on">평일마다</button><button type="button" data-d="daily">매일</button><button type="button" data-d="weekly">일주일에 한 번</button></div>
