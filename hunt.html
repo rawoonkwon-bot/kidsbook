@@ -117,7 +117,8 @@ async function client(){
   const {createClient}=await import(LIB);
   return sb=createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
 }
-const rpc=async(f,a)=>{const {data,error}=await (await client()).rpc(f,a);if(error)throw error;return data};
+const BUSY=e=>/^(57014|55P03|40P01)$/.test(e?.code||"");
+const rpc=async(f,a)=>{const c=await client();let r=await c.rpc(f,a);if(BUSY(r.error)&&/_save$/.test(f)){await new Promise(x=>setTimeout(x,1500));r=await c.rpc(f,a)}if(r.error)throw r.error;return r.data}; /* 서버가 바빠서 못 하면 저장은 한 번 더 */
 const val=g=>[g.a!=null?"AR "+Number(g.a).toFixed(1):"",g.l||""].filter(Boolean).join(" · ");
 const links=b=>`<div class="go"><a href="https://www.arbookfind.com/Search?q=${Q((b[4]+" "+b[5]).trim())}" target="_blank" rel="noopener">AR 찾기</a><a href="https://www.wendybook.com/search/result?term=${Q(b[4])}" target="_blank" rel="noopener">웬디북</a><a href="https://hub.lexile.com/find-a-book/results?field%5Blabel%5D=Titles&amp;field%5Bvalue%5D=title&amp;term=${Q('"'+b[4]+'"')}" target="_blank" rel="noopener">렉사일 찾기</a></div>`;
 const key=i=>B[i][md==="en"?6:5];
@@ -196,7 +197,7 @@ const openB=k=>{const o=opn;opn=k;edit=null;rep(o);rep(k);paint();if(!wide.match
 const shut=()=>{const k=opn;opn=edit=null;rep(k);paint();rowEl(k)?.focus({preventScroll:true})};
 const next=()=>{const n=V.findIndex(i=>key(i)===opn);if(V[n+1]!=null)return openB(key(V[n+1]));if(pn<P-1){pn++;opn=edit=null;draw();if(V.length)openB(key(V[0]))}else shut()};
 const fail=(li,m)=>{const p=li.querySelector(".er");p.textContent=m;p.hidden=false;li.querySelectorAll("button").forEach(b=>b.disabled=false)};
-const ERR=e=>({login:"로그인이 풀렸어요. 바나나북코드에서 다시 로그인해 주세요.",kid:"아이 기기에서는 적을 수 없어요.",banned:"지금은 적을 수 없어요.",book:"이 책은 지금 적을 수 없어요. 다른 책을 골라 주세요."})[String(e?.message||"").trim()]||"저장하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.";
+const ERR=e=>({login:"로그인이 풀렸어요. 바나나북코드에서 다시 로그인해 주세요.",kid:"아이 기기에서는 적을 수 없어요.",banned:"지금은 적을 수 없어요.",book:"이 책은 지금 적을 수 없어요. 다른 책을 골라 주세요."})[String(e?.message||"").trim()]||(BUSY(e)?"지금 서버가 바빠요. 잠시 뒤 다시 눌러 주세요.":navigator.onLine===false||/fetch|load failed|network/i.test(String(e?.message||""))?"인터넷이 잠깐 끊긴 것 같아요. 확인하고 다시 눌러 주세요.":"저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
 const lock=()=>$("pan").querySelectorAll("button").forEach(b=>b.disabled=true);
 // 메모: 다음에 보는 분께도 보임. 비우면 지워짐
 async function memo(k){const l=md,M=MM[l],t=(DM[k]??"").trim(),o=(M[k]||[]).find(x=>x.m)?.t||"";if(DM[k]==null)return false;if(t===o){delete DM[k];return false}
