@@ -2311,6 +2311,16 @@ export async function deleteRecComment(id) {
 // 신청 링크 팀방 팀장: 별명으로 회원 찾기 · 방명록 비밀글로 한꺼번에
 export async function linkFind(corner, names) { const c = await client(); const { data, error } = await c.rpc("link_find", { p_corner: corner, p_names: names }); if (error) throw error; return data || []; }
 export async function teamNote(corner, users, body) { const c = await client(); const { data, error } = await c.rpc("team_note_send", { p_corner: corner, p_users: users, p_body: body }); if (error) throw error; return data || 0; } // v709: 팀장 → 팀원 쪽지
+// v727: 몰입데이 입장권
+const mdRpc = async (f, o) => { const c = await client(); const { data, error } = await c.rpc(f, o); if (error) throw error; return data; };
+export const mdGet = (id) => mdRpc("md_get", { p_id: id });
+export const mdPay = (id) => mdRpc("md_pay", { p_id: id });
+export const mdList = (k) => mdRpc("md_list", { p_corner: k });
+export const mdMake = (k, title, link, until) => mdRpc("md_make", { p_corner: k, p_title: title, p_link: link, p_until: until });
+export const mdSend = (id, users, body) => mdRpc("md_send", { p_id: id, p_users: users, p_body: body });
+export const mdPeople = (k) => mdRpc("md_people", { p_corner: k });
+export const mdUntil = (id, until) => mdRpc("md_until", { p_id: id, p_until: until });
+export const mdCancel = (id) => mdRpc("md_cancel", { p_id: id });
 export async function linkSend(corner, users, body) { const c = await client(); const { data, error } = await c.rpc("link_send", { p_corner: corner, p_users: users, p_body: body }); if (error) throw error; return data || 0; }
 
 // ---------- 내 댓글·답글 고치기 (게시판 · 블로그 · 방명록 · 책 기록) ----------
