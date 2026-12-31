@@ -260,6 +260,7 @@ const BOOK_CATS = ["문학", "자연과학", "사회과학", "역사", "예술",
 const SHELVES = { ko: "한글책", en: "영어책", focus: "청독" };
 // v288: 잠수네에서 옮긴 기록(ISBN·표지 없음)은 언제 읽은 책인지 표지로 헷갈리지 않게 책장 그림에서 빼고 목록으로만 보여 줘요
 const isImp = (r) => !r.isbn && !r.cover;
+const nocHtml = (r) => (PEEK ? `<span class="noc"></span>` : `<span class="noc" data-cov="${esc(r.id)}" role="button" aria-label="표지 사진 넣기">${ico("camera")}</span>`); // v727: 빈 표지 칸을 누르면 표지 사진
 var scGo = false, SCRAP = "_scrap", scr = { list: null, set: new Set(), at: 0 }; // v310: 내 스크랩 (맨 위에 두어 첫 화면에서도 쓸 수 있게)
 function scrKey(k, id) { return `${k}:${id}`; }
 const IMP = ":imp";
@@ -4485,7 +4486,7 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
         const tj = c.book ? journalOn(day, c.key).filter((j) => j.book === r.id && j.minutes) : [];
         const chips = tj.map((j) => `<button type="button" class="t-chip" data-edit="${j.id}" aria-label="읽은 시간 고치기">${fmtMin(j.minutes)}</button>`).join("");
         rows += `<div class="day-item link" data-view="${r.id}">
-          ${r.cover ? `<img ${cvAttr(r.cover, r.isbn)} alt="">` : isImp(r) ? "" : `<span class="noc"></span>`}
+          ${r.cover ? `<img ${cvAttr(r.cover, r.isbn)} alt="">` : isImp(r) ? "" : nocHtml(r)}
           <div class="grow"><span class="di-t"><b>${dayLv(r)}${esc(r.title)}${kbMark(r.isbn, r.title)}</b>${dayNth(r, ss, tickGet("nth", () => nthIndex(records)))}${dayScore(r)}</span><small>${sessionsText(ss)}${chips}</small>${dxFin(r, day) ? own && plainText(r.note) === r.note ? `<div class="dx-n">${dxTa(`data-dn="${esc(r.id)}"`, r.note, 250, "한줄평").replace(/<\/div>$/, () => `<i class="dx-m" aria-hidden="true"><s>${esc(r.note)}</s>${DX_CHIP}</i></div>`)}</div>` : dxNote(r.note) : ""}${own ? rmDayOwn(r, ss) : rmDayHtml(ss)}</div></div>${slot("r:" + r.id)}`; // v290: 잠수네에서 옮긴 기록은 표지 네모 없이 글자만
       }
     }
@@ -8873,7 +8874,7 @@ function pfPane(st, kl, kid) {
   }
   const pdm = st.pday ? pfDayMins(groups(st.pday)) : { all: 0, by: [] };
   const dayHtml = st.pday ? groups(st.pday).map(({ c, rows, tot, dx }) => `<section class="day-group"><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(tot)}</span>` : ""}${rows.length ? `<small>${rows.length}</small>` : ""}</h4>${dxSee(dx, "")}${rows.map((x) => {
-      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img ${cvAttr(x.r.cover, x.r.isbn)} alt="">` : isImp(x.r) ? "" : `<span class="noc"></span>`}<div class="grow"><span class="di-t"><b>${dayLv(x.r)}${esc(x.r.title)}</b>${dayNth(x.r, x.ss, tickGet("nth|" + st.uid + "|" + kid, () => nthIndex(kidRecs(st, kl, kid))))}${dayScore(x.r)}</span><small>${sessionsText(x.ss)}${byBookMins(x)}</small>${dxFin(x.r, st.pday) ? dxNote(x.r.note) : ""}</div></div>${dxSee(dx, "r:" + x.r.id)}`;
+      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img ${cvAttr(x.r.cover, x.r.isbn)} alt="">` : isImp(x.r) ? "" : nocHtml(r)}<div class="grow"><span class="di-t"><b>${dayLv(x.r)}${esc(x.r.title)}</b>${dayNth(x.r, x.ss, tickGet("nth|" + st.uid + "|" + kid, () => nthIndex(kidRecs(st, kl, kid))))}${dayScore(x.r)}</span><small>${sessionsText(x.ss)}${byBookMins(x)}</small>${dxFin(x.r, st.pday) ? dxNote(x.r.note) : ""}</div></div>${dxSee(dx, "r:" + x.r.id)}`;
       const j = x.j, mins = j.minutes ? fmtMin(j.minutes) : "", note = c.kind === "note" && !j.what, sg = sgOf(j, rows.map((y) => y.j).filter(Boolean)), many = sg.length > 1;
       const main = jW(j) || mins || c.name, sub = many ? "" : j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
       return `<div class="day-item${wbAble(j) ? ` link" data-act="wbgo" data-w="${esc(j.what)}` : ""}">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(j.text || "")}</small>` : `<b>${lsLv(c, j)}${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}`}${j.photos?.length && !many ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}${docsHtml(j.files)}</div></div>${many && sg.at(-1) === j && (sgTx(sg) || sg[0].photos?.length) ? `<div class="day-item sg-sum"><div class="grow"><small>${esc(sgTx(sg))}</small>${sg[0].photos?.length ? `<div class="ph-row" data-paths="${esc(sg[0].photos.join("|"))}"></div>` : ""}</div></div>` : ""}${dxSee(dx, "j:" + j.id)}`;
@@ -10646,7 +10647,6 @@ $("qrPrint").addEventListener("click", () => { if (!qrReady()) { toast("시리�
 $("qrPage").addEventListener("close", () => document.body.classList.remove("printing-qr"));
 addEventListener("afterprint", () => document.body.classList.remove("printing-qr"));
 // 폰 기본 카메라로 찍어서 들어온 경우 (?qr=O2-06)
-{ const md = PARAMS.get("md"); if (md) { history.replaceState(null, "", location.pathname + location.hash); if (!KID && !PEEK) setTimeout(() => mdOpen(md), 700); } } // v727: 몰입데이 입장권 링크
 { const qc = PARAMS.get("qr"); if (qc) { history.replaceState(null, "", location.pathname + location.hash); setTimeout(() => openQrBook(qc), 700); } }
 $("wsClose").addEventListener("click", () => $("wsPage").close());
 $("wsGrades").addEventListener("click", (e) => {
@@ -12169,8 +12169,7 @@ async function openCorner(cn) {
   { const kn = kids.filter((k) => !k.adult && k.nick); $("cnKidNick").hidden = !lk || cn === NB || PEEK || !kn.length; /* v559: 바깥 신청 링크 위에 우리 아이 별명 (눌러서 복사) */
     if (lk && kn.length) { const mn = sync.myNick(), v = (k) => (mn ? `${k.nick} · ${mn}` : k.nick); /* v609: 같은 별명 아이가 있어 엄마 별명도 같이 복사 */
       $("cnKidNick").innerHTML = `<p>아이 이름 칸에 <b>엄마 별명까지</b> 같이 적어 주세요</p><div>${kn.map((k) => `<button type="button" class="cn-kn-b" data-kn="${esc(v(k))}">${esc(v(k))} <small>복사</small></button>`).join("")}</div>`; } }
-  $("cnSendBtn").hidden = true; // v727: 링크는 「몰입데이」 입장권으로 보냄
-  $("cnMdBtn").hidden = !head || old || cn === NB; // v727: 몰입데이 입장권 (매일·주간·링크 팀방 모두)
+  $("cnSendBtn").hidden = !head || old || cn === NB || info?.mode !== "link"; // 신청 링크 팀방: 팀원에게 링크 보내기
   $("cnEditBtn").hidden = !head || old; // v395: 코너장·관리자는 코너 화면에서 안내·링크 고치기
   const ck = !old && info?.mode === "checkin"; $("cnBoard").hidden = !ck; // v398: 날짜별 인증 코너
   if (ck) { if (!list.length) $("cnList").innerHTML = ""; cnbLoad(cn, head); }
@@ -12182,7 +12181,7 @@ async function openCorner(cn) {
   $("cnLogo").hidden = cn !== NB;
   $("cornerPage").classList.toggle("nbk", cn === NB); if (cn === NB) $("cnLinkNote").after($("cnLink")); else $("cnLinkNote").before($("cnLink")); // 북클럽은 설명 먼저, 블로그 단추는 그 아래
   if (cn === NB) { const tx = info?.link_note || ""; if (tx) { $("cnLinkNote").hidden = false; nbDescPaint(tx.trim(), false); } $("cornerPage").classList.add("wkly"); $("cnList").hidden = true; $("cnWrite").hidden = true; $("cnPast").hidden = true; await nbLoad(); }
-  if (!old && cn !== NB) tmLoad(cn).then((t) => { if (!t || t === "link") return; $("cnBoard").hidden = true; $("cnList").hidden = true; $("cnWrite").hidden = true; $("cornerPage").classList.add("is-team"); tbLoad(cn); }); // v422: 팀방이면 모집·참가 신청 · v423: 팀방 보드
+  if (!old && cn !== NB) tmLoad(cn).then((t) => { if (!t) return; $("cnBoard").hidden = true; $("cnList").hidden = true; $("cnWrite").hidden = true; $("cornerPage").classList.add("is-team"); tbLoad(cn); }); // v422: 팀방이면 모집·참가 신청 · v423: 팀방 보드
   if (!$("cornerPage").open) $("cornerPage").showModal();
   tmFit();
   return true;
@@ -12293,8 +12292,7 @@ const tmMd = (d) => (d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : "");
 async function tmLoad(cn) {
   tm.k = cn; let info = null;
   try { info = await sync.cornerJoinInfo(cn); } catch { return false; }
-  if (cnNow !== cn || (!info?.team && !info?.link)) return false;
-  if (info.link) { tm.info = info; tm.board = null; tmPaint(); $("cnTeam").hidden = false; $("cnLink").hidden = true; $("cnKidNick").hidden = true; return "link"; } // v727: 링크 팀방(2027년부터)도 우리 앱에서 참가 신청 — 대문글·출석은 없음
+  if (cnNow !== cn || !info?.team) return false;
   // v423: 팀장은 저절로 참가 — 학년이 맞는 아이(없으면 첫 아이)로
   if (info.head && !PEEK && !(info.members || []).some((m) => m.mine) && kids.length) {
     const tg = !info.target || info.target === "전체" ? null : info.target.split("·");
@@ -12312,7 +12310,7 @@ const tmBanTxt = (b) => `${esc(b.name || "팀방")}에서 결석 3번으로 탈�
 function tmAsk(o) { // 신청하기 전에 한 번 더 — o: { nm, sub, days, wday, open }
   return new Promise((ok) => {
     let d = $("tmAskDlg"); if (!d) { d = document.createElement("dialog"); d.id = "tmAskDlg"; d.className = "tg-dlg"; document.body.append(d); }
-    const w = o.days === "weekly" || o.link, L = o.link ? [["링크는 쪽지로 와요", "팀장님이 방명록 비밀글로 입장권을 보내 드려요."], ["들어갈 때 바나나 10개를 써요", "한 집에 한 번이에요. 지금은 빠지지 않아요."]] : w ? [["일주일에 한 번 출석글을 써요", "그 주 안에 편한 날 쓰면 돼요. 결석해도 탈락은 없어요."]]
+    const w = o.days === "weekly", L = w ? [["일주일에 한 번 출석글을 써요", "그 주 안에 편한 날 쓰면 돼요. 결석해도 탈락은 없어요."]]
       : [[`${o.days === "daily" ? "날마다" : "평일마다"} 출석글을 써요`, "대문글이 올라온 날, 그날 밤 12시까지예요. 공휴일은 쉬어요."],
         ["결석 3번이면 탈락이에요", "들어가 있는 다른 팀방에서도 모두 빠져요."],
         ["탈락하면 한 달 동안 쉬어요", "그동안 모든 팀방을 신청하거나 새로 열 수 없어요."],
@@ -12324,7 +12322,6 @@ function tmAsk(o) { // 신청하기 전에 한 번 더 — o: { nm, sub, days, w
   });
 }
 function tmHowHtml(i) { // 신청하는 분들께: 어떤 팀방인지
-  if (i.link) return `<div class="tm-how"><p class="tm-how-t"><span>🎉 링크로 들어가는 팀방이에요</span></p><dl>${[["신청", "여기서 아이를 골라 신청해요"], ["링크", "팀장님이 방명록 비밀글로 입장권을 보내 드려요"], ["바나나", "입장권을 누르고 들어갈 때 10개 · 한 집에 한 번"]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl></div>`; // v727
   const w = i.days === "weekly", solo = i.gate === "head", L = [];
   if (w) L.push(["대문글", `${solo ? "팀장님이" : "돌아가며"} 매주 ${tmDow(i.wday)}요일에 올려요`], ["출석글", "그 주 안에 편한 날 한 번만 쓰면 돼요"], ["결석", "표시만 하고 탈락은 없어요"]);
   else L.push(["대문글", `${solo ? "팀장님이" : "팀원이 돌아가며"} ${i.days === "daily" ? "날마다" : "평일마다"} 올려요`], ["출석글", "대문글이 올라온 날, 그날 밤 12시까지 써요"], ["결석", tmPen(i.start) ? "3번이면 탈락이고, 한 달 동안 모든 팀방을 신청할 수 없어요 · 공휴일은 쉬어요" : "3번이면 탈락이에요 · 공휴일은 쉬어요"]);
@@ -12337,23 +12334,23 @@ function tmPaint() {
   const can = (k) => (tg ? tg.includes(gradeOf(k)) : true);
   const ks = kids.filter((k) => !k.adult || !tg);
   const qOf = (id) => (i.members || []).find((m) => m.mine && m.kid_id === id)?.q || null; // v514: 내 아이 취소 쪽지
-  let h = `<div class="tm-sum"><span class="tm-st ${i.end && t > i.end ? "end" : !open ? "go" : full ? "full" : "on"}">${i.end && t > i.end ? "끝남" : !open ? "진행 중" : full ? "마감" : "모집 중"}</span>${i.lead_nick ? `<span class="tm-lead-n">팀장 <b>${esc(i.lead_nick)}</b></span>` : ""}<span><b>${i.n}</b>${i.cap ? ` / ${i.cap}` : ""}명</span><span>${tg ? esc(tg.join("·")) : "전체 학년"}</span><span>${tmMd(i.start)} ~ ${tmMd(i.end)}</span></div>`;
+  let h = `<div class="tm-sum"><span class="tm-st ${i.end && t > i.end ? "end" : !open ? "go" : full ? "full" : "on"}">${i.end && t > i.end ? "끝남" : !open ? "진행 중" : full ? "마감" : "모집 중"}</span>${i.lead_nick ? `<span class="tm-lead-n">팀장 <b>${esc(i.lead_nick)}</b></span>` : ""}<span><b>${i.n}</b> / ${i.cap || "-"}명</span><span>${tg ? esc(tg.join("·")) : "전체 학년"}</span><span>${tmMd(i.start)} ~ ${tmMd(i.end)}</span></div>`;
   $("cornerPage").classList.toggle("wkly", i.days === "weekly");
   if (i.days && !(i.end && t > i.end)) h += tmHowHtml(i);
   if (i.end && t > i.end) h += `<p class="tm-ended">🏁 끝난 팀방이에요 · <b>「지난 팀방」</b>에 보관돼요 · ${pastCmtTxt(i.end, (i.members || []).some((m) => m.mine && !m.out))}</p>`; // v559
   if (i.cap) h += `<div class="tm-bar"><i style="width:${Math.min(100, (i.n / i.cap) * 100)}%"></i></div>`;
-  const ban = AUTH.user && !PEEK && i.ban && !i.link && !(i.end && t > i.end) ? `<p class="tm-ended tm-ban">${tmBanTxt(i.ban)}</p>` : ""; // v651: 본인에게만
+  const ban = AUTH.user && !PEEK && i.ban && !(i.end && t > i.end) ? `<p class="tm-ended tm-ban">${tmBanTxt(i.ban)}</p>` : ""; // v651: 본인에게만
   if (open && ban) h += ban;
   else if (open && AUTH.user && !PEEK) {
-    h += `<p class="tm-h">${full ? "자리가 다 찼어요" : `어느 아이로 참가할까요?${i.cap ? " <small>선착순이에요</small>" : ""}`}</p><div class="tm-kids">${ks.map((k) => { const m = mine.has(k.id), ok = can(k);
-      return `<button type="button" class="tm-kid${m ? " in" : ""}" data-tk="${esc(k.id)}"${!m && (!ok || full) ? " disabled" : ""}><span><b>${esc(k.nick)}</b><small>${esc(gradeOf(k) || "학년 없음")}${!m && !ok ? " · 학년이 안 맞아요" : ""}</small></span><em>${m ? (qOf(k.id)?.st === "ask" ? "· 취소 쪽지 보냄" : i.head || i.link ? "· 참가 중 ✕" : "· 참가 중") : full ? "· 마감" : ok ? "+ 참가 신청" : ""}</em></button>`; }).join("") || `<small class="muted">아이를 먼저 등록해 주세요</small>`}</div>`;
+    h += `<p class="tm-h">${full ? "자리가 다 찼어요" : "어느 아이로 참가할까요? <small>선착순이에요</small>"}</p><div class="tm-kids">${ks.map((k) => { const m = mine.has(k.id), ok = can(k);
+      return `<button type="button" class="tm-kid${m ? " in" : ""}" data-tk="${esc(k.id)}"${!m && (!ok || full) ? " disabled" : ""}><span><b>${esc(k.nick)}</b><small>${esc(gradeOf(k) || "학년 없음")}${!m && !ok ? " · 학년이 안 맞아요" : ""}</small></span><em>${m ? (qOf(k.id)?.st === "ask" ? "· 취소 쪽지 보냄" : i.head ? "· 참가 중 ✕" : "· 참가 중") : full ? "· 마감" : ok ? "+ 참가 신청" : ""}</em></button>`; }).join("") || `<small class="muted">아이를 먼저 등록해 주세요</small>`}</div>`;
   } else if (!open) h += `<p class="tm-h">모집이 끝났어요${mine.size ? " · 참가 중이에요" : ""}</p>`;
   const ms = i.members || [];
   h += `<details class="tm-ms"${ms.length && ms.length <= 12 ? " open" : ""}><summary>참가자 ${ms.length}명</summary>${ms.length ? `<ol>${ms.map((m) => `<li${m.mine ? ' class="me"' : ""}><b>${esc(m.nick || "?")}</b>${m.lead ? ` <span class="tm-lead">팀장</span>` : ""} <small>${esc(m.kid || "")} · ${esc(m.grade || "")}</small></li>`).join("")}</ol>` : `<p class="muted">아직 아무도 없어요. 첫 참가자가 되어 보세요!</p>`}</details>`;
   // v582: 자리가 다 찼거나 모집이 끝나면 한 줄로 접어요 — 누르면 원래 내용(참가자 · 참가 취소)이 펴져요
   const box = $("cnTeam"), end = i.end && t > i.end, fold = !end && (full || !open);
   box.classList.toggle("fold", fold);
-  $("cornerPage").classList.toggle("tm-shut", fold && !i.link); $("cornerPage").classList.toggle("tm-in", fold && ms.some((m) => m.mine && !m.out)); // v583: 마감·진행 중이면 모바일에서 팀소개를 빼고, 참가 중인 분은 마감 줄도 빼요
+  $("cornerPage").classList.toggle("tm-shut", fold); $("cornerPage").classList.toggle("tm-in", fold && ms.some((m) => m.mine && !m.out)); // v583: 마감·진행 중이면 모바일에서 팀소개를 빼고, 참가 중인 분은 마감 줄도 빼요
   if (fold) {
     const was = box.dataset.k === String(tm.k) && !!box.querySelector(".tm-fold")?.open;
     const my = [...new Set(ms.filter((m) => m.mine && !m.out).map((m) => m.kid).filter(Boolean))];
@@ -12362,23 +12359,23 @@ function tmPaint() {
   if (ban && !(open && !fold)) h = ban + h.replace(ban, "");
   box.dataset.k = String(tm.k); box.innerHTML = h;
   // v584: 마감되면 「신청 받는 중」 안내 대신 시작하는 날만, 시작하면 그것도 빼요 (모집 중이면 적어 둔 안내 그대로)
-  if (fold && !i.link) { const ln = $("cnLinkNote"), pre = !!i.start && t < i.start; ln.hidden = !pre; ln.classList.toggle("st", pre); ln.textContent = pre ? tmSd(i.start) : ""; }
+  if (fold) { const ln = $("cnLinkNote"), pre = !!i.start && t < i.start; ln.hidden = !pre; ln.classList.toggle("st", pre); ln.textContent = pre ? tmSd(i.start) : ""; }
 }
 $("cnTeam").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-tk]"); if (!b || b.disabled) return;
   const k = kids.find((x) => x.id === b.dataset.tk); if (!k) return;
   const inn = (tm.info.members || []).some((m) => m.mine && m.kid_id === k.id);
-  if (inn && !tm.info.head && !tm.info.link) { // v514: 참가 취소는 팀장 권한 — 팀장에게 쪽지로 부탁
+  if (inn && !tm.info.head) { // v514: 참가 취소는 팀장 권한 — 팀장에게 쪽지로 부탁
     const q = (tm.info.members || []).find((m) => m.mine && m.kid_id === k.id)?.q;
     b.disabled = true;
     try {
       if (q?.st === "ask") { if (confirm(`${k.nick} 취소 쪽지를 거둘까요?`)) { await sync.teamQuitCancel(q.id); toast("쪽지를 거뒀어요"); } }
       else { const msg = prompt(`${k.nick} 참가 취소는 팀장이 해 줘요.\n팀장에게 쪽지를 보낼게요. 남길 말 (안 적어도 돼요)`, ""); if (msg !== null) { await sync.teamQuitAsk(tm.k, k.id, msg); toast("팀장에게 쪽지를 보냈어요"); } }
     } catch { toast("처리하지 못했어요. 다시 해 주세요"); }
-    if (await tmLoad(tm.k) === true) tbLoad(tm.k); return;
+    await tmLoad(tm.k); tbLoad(tm.k); return;
   }
   if (inn && !confirm(`${k.nick} 참가를 취소할까요? 자리가 다시 나요.`)) return;
-  if (!inn && !(await tmAsk({ nm: sync.cornerInfo(tm.k)?.name || "팀방", sub: `${k.nick} · ${stMd(tm.info.start)} ~ ${stMd(tm.info.end)}`, days: tm.info.days, link: tm.info.link }))) return;
+  if (!inn && !(await tmAsk({ nm: sync.cornerInfo(tm.k)?.name || "팀방", sub: `${k.nick} · ${stMd(tm.info.start)} ~ ${stMd(tm.info.end)}`, days: tm.info.days }))) return;
   b.disabled = true;
   try {
     if (inn) { await sync.cornerLeave(tm.k, k.id); toast("참가를 취소했어요"); }
@@ -12387,7 +12384,7 @@ $("cnTeam").addEventListener("click", async (e) => {
     const m = String(err?.message || err);
     toast(/\bban\b/.test(m) ? "탈락한 뒤 한 달 동안은 팀방을 신청할 수 없어요" : m.includes("full") ? "아쉽게도 자리가 다 찼어요" : m.includes("grade") ? "이 팀방 학년이 아니에요" : m.includes("closed") || m.includes("started") ? "모집이 끝났어요" : "처리하지 못했어요. 다시 해 주세요");
   }
-  if (await tmLoad(tm.k) === true) tbLoad(tm.k);
+  await tmLoad(tm.k); tbLoad(tm.k);
 });
 // ===== v423: 팀방 보드 — 그날 대문글 + 진행글 · 순서 달력 · 출석부 · 예약결석 · 순서 바꾸기(팀장) =====
 // v581: 글이 올라갈 수 있는 시간 — 대문글 전날 16시 ~ 전날 밤 22시(v582) · 출석글은 대문글이 올라오면 바로(전날부터 미리) ~ 그날 밤 12시 (공지는 없음)
@@ -12799,7 +12796,7 @@ function caPaintGr() {
   $("caWho").textContent = !sel.length ? "참가할 학년을 하나 이상 눌러 주세요" : sel.length === CA_GALL.length ? "전체 학년 — 누구나 참가할 수 있어요" : `${sel.join(" · ")} 아이만 참가할 수 있어요`;
 }
 const caTarget = () => { const sel = CA_GALL.filter((g) => caOn.has(g)); return sel.length === CA_GALL.length ? "전체" : sel.join("·"); };
-const CA_MDESC = { link: "🎉 몰입데이처럼 짧은 이벤트예요. 신청은 우리 앱에서 받고, 링크는 팀장님이 「몰입데이」 입장권으로 팀원에게 보내요. 대문글 순서·인증·결석은 없어요.", checkin: "날짜마다 글을 올려 인증하는 팀방이에요.", special: "한 권 깊이 읽기처럼 다양한 아이디어예요. 방법은 관리자와 상의해요." };
+const CA_MDESC = { link: "🎉 몰입데이처럼 짧은 이벤트예요. 신청 링크로 사람을 모아요. 대문글 순서·인증·결석은 없고, 승인되면 「안내 고치기」에서 신청 링크와 안내 글을 적어요.", checkin: "날짜마다 글을 올려 인증하는 팀방이에요.", special: "한 권 깊이 읽기처럼 다양한 아이디어예요. 방법은 관리자와 상의해요." };
 async function openCa() {
   const t = localDay(); $("caStart").min = caAdd(t, 1); $("caStart").max = caAdd(t, 14); if (!$("caStart").value || $("caStart").value < caAdd(t, 1) || $("caStart").value > caAdd(t, 14)) $("caStart").value = caAdd(t, 10);
   caEndRange();
@@ -13147,7 +13144,6 @@ function openCnEdit(k, head = false) {
     $("cneIntroT").textContent = n ? "짧은 소개 (제목 바로 아래)" : "코너 안내 (코너에 들어가면 맨 위에)"; $("cneLinkT").textContent = n ? "내 블로그 링크 (안 써도 돼요 · https:// 로 시작)" : "신청 링크 (https:// 로 시작)";
     $("cneLinkNoteT").textContent = n ? "자세한 설명 (줄 바꿈 그대로 · 2,000자까지)" : "링크 아래 안내 글 (줄 바꿈 그대로)"; $("cneLinkLabel").placeholder = n ? "준나린 블로그" : "신청하기";
     $("cneLinkNote").placeholder = n ? "예: 어떤 책을 어떻게 읽는지, 매주 어디까지 읽는지" : "예: 신청할 때 이렇게 적어 주세요"; $("cneIntro").placeholder = n ? "예: 한 달에 한 권, 뉴베리를 같이 읽어요" : "예: 한 달에 한 번, 아이들과 테트리스처럼 몰입해서 공부하는 날이에요"; }
-  { const l = !!(k && tm.k === k && tm.info?.link); for (const id of ["cneLink", "cneLinkLabel"]) $(id).closest("label").hidden = l; if (l) $("cneLinkNoteT").textContent = "안내 글 (줄 바꿈 그대로)"; } // v727: 링크 팀방은 우리 앱에서 신청
   cneMark = x?.lead_mark || 0; $("cneMarkBox").hidden = !cneMark; $("cneMarks").innerHTML = cneMark ? leadPick(cneMark) : "";
   $("cnEdit").showModal();
 }
@@ -13194,71 +13190,6 @@ $("cnEditBtn").addEventListener("click", () => openCnEdit(cnNow, true));
     $("lsGo").disabled = true;
     try { const n = await sync.linkSend(cn, [...on.keys()], $("lsBody").value.trim()); $("lsDlg").close(); toast(n < on.size ? `${n}명에게 보냈어요 · 같은 글을 이미 받은 분은 뺐어요` : `${n}명에게 보냈어요 💌`, 4000); }
     catch (x) { toast(/too many/.test(x?.message) ? "오늘 보낼 수 있는 수를 넘었어요" : "보내지 못했어요. 잠시 뒤 다시 해 주세요"); paint(); }
-  });
-}
-// v727: 몰입데이 입장권 — 바깥 게임판 링크 대신 우리 입장권을 보내고, 누르면 바나나 10개(한 집에 한 번)를 쓰고 바로 들어감 (대장님 12/31)
-const mdT = (t) => new Date(t).toLocaleString("ko-KR", { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).replace(/\. (\d+)\. \((.)\)/, "/$1 ($2)");
-let mdNow = null;
-function mdPaint() {
-  const t = mdNow, go = t.link && !t.canceled;
-  $("mdIn").innerHTML = `<p class="kp-h" tabindex="-1" autofocus>몰입데이 입장권</p><div class="md-t"><b>${esc(t.title)}</b>${go ? `<p>${t.paid ? "참여 완료 ✓" : "내가 만든 입장권이에요"}</p>` : t.canceled ? `<span class="md-lim o">취소된 몰입데이예요</span>` : `<span class="md-lim${t.open ? "" : " o"}">${t.open ? `${mdT(t.until)}까지 참여할 수 있어요` : "참여할 수 있는 시간이 끝났어요"}</span><div class="md-p">${BN_SVG}바나나 ${t.n}개</div>`}</div>
-    ${go ? `<a class="btn dark md-go" href="${esc(t.link)}" target="_blank" rel="noopener noreferrer">게임판 들어가기 ›</a>` : t.canceled || !t.open ? `<p class="md-m">${t.canceled && t.paid ? "쓴 바나나는 돌려 드렸어요" : "바나나는 빠지지 않았어요"}</p>` : `<button type="button" class="btn dark md-go" id="mdPay">바나나 ${t.n}개 쓰고 들어가기</button><p class="md-m">지금 내 바나나 ${Number(t.total || 0).toLocaleString()}개 · 한 집에 한 번만 써요<br>아이가 여럿이어도 ${t.n}개예요</p>`}`;
-}
-async function mdOpen(id) {
-  if (!AUTH.user) { toast("로그인한 다음 쪽지의 링크를 다시 눌러 주세요"); return; }
-  try { mdNow = await sync.mdGet(id); } catch { toast("입장권을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요"); return; }
-  if (!mdNow) { toast("없는 입장권이에요"); return; }
-  mdNow.id = id; mdPaint(); if (!$("mdDlg").open) $("mdDlg").showModal();
-}
-$("mdDlg").addEventListener("click", async (e) => {
-  if (e.target === $("mdDlg")) { $("mdDlg").close(); return; }
-  const b = e.target.closest("#mdPay"); if (!b) return; b.disabled = true;
-  const w = window.open("", "_blank"); /* 누른 바로 그때 열어야 막히지 않음 */
-  try {
-    const x = await sync.mdPay(mdNow.id);
-    if (x?.ok) { Object.assign(mdNow, { paid: true, link: x.link }); mdPaint(); if (w) { w.opener = null; w.location.href = x.link; } toast(`바나나 ${mdNow.n}개로 참여했어요 🍌`); bnLoad(); return; }
-    w?.close(); if (x?.why === "short") { b.disabled = false; bnNeed(mdNow.n, x.total, "몰입데이에 참여하려면"); } else await mdOpen(mdNow.id);
-  } catch { w?.close(); b.disabled = false; toast("참여하지 못했어요. 바나나는 빠지지 않았어요"); }
-});
-document.addEventListener("click", (e) => { const a = e.target.closest?.('a[href*="?md="]'); if (!a) return; let u; try { u = new URL(a.href, location.href); } catch { return; } if (!/(^|\.)bananabookcode\.com$/.test(u.hostname) && u.host !== location.host) return; e.preventDefault(); e.stopPropagation(); if (!KID && !PEEK) mdOpen(u.searchParams.get("md")); }, true);
-{ let cn = "", list = [], all = [], on = new Map(), to = null; // to: 이미 만든 입장권에 더 보낼 때
-  const loc = (d) => new Date(d - new Date(d).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  const who = () => { $("mhWho").innerHTML = all.map((x) => `<button type="button" class="kp-kid${on.has(x.u) ? " on" : ""}" data-mhu="${esc(x.u)}" aria-pressed="${on.has(x.u)}">${esc(x.nick)}${on.has(x.u) ? `<i aria-hidden="true">✓</i>` : ""}</button>`).join(""); $("mhCnt").textContent = `${on.size}명 골랐어요`; $("mhAll").hidden = !all.length; $("mhAll").textContent = all.length && all.every((x) => on.has(x.u)) ? "모두 빼기" : "모두 고르기"; ok(); };
-  const ok = () => { const L = /^https:\/\/\S+$/.test($("mhLink").value.trim()), T = $("mhTitle").value.trim(), U = Date.parse($("mhUntil").value) > Date.now(), B = $("mhBody").value.trim(); $("mhN").textContent = `${$("mhBody").value.length}/220`;
-    const why = to ? (!on.size ? "받을 분을 골라 주세요" : !B ? "보낼 말을 적어 주세요" : "") : !T ? "이름을 적어 주세요" : !L ? "게임판 링크를 넣어 주세요" : !U ? "기한을 지금보다 뒤로 정해 주세요" : !on.size ? "받을 분을 골라 주세요" : !B ? "보낼 말을 적어 주세요" : ""; $("mhGo").disabled = !!why; $("mhGo").textContent = why || `${on.size}명에게 입장권 보내기`; };
-  const hist = () => { $("mhList").innerHTML = list.map((t) => { const op = !t.canceled && Date.parse(t.until) > Date.now(); return `<details class="mh-i" data-mh="${esc(t.id)}"><summary><b>${esc(t.title)}</b><small>${t.canceled ? "취소함 · 바나나 돌려줌" : `${mdT(t.until)}까지${op ? "" : " · 끝남"}`} · 낸 집 ${t.paid.length} · 아직 ${t.wait.length}</small></summary>
-      ${t.paid.length ? `<p class="mh-h">낸 집</p><ul>${t.paid.map((x) => `<li>${esc(x.nick || "?")}<small>${mdT(x.at)}</small></li>`).join("")}</ul>` : ""}${t.wait.length ? `<p class="mh-h">아직</p><p class="mh-w">${t.wait.map((x) => esc(x || "?")).join(", ")}</p>` : ""}
-      ${t.canceled ? "" : `<div class="mh-a"><button type="button" class="btn" data-mha="more">더 보내기</button><button type="button" class="btn" data-mha="time">기한 바꾸기</button><button type="button" class="link-btn mh-c" data-mha="cancel">취소하고 바나나 돌려주기</button></div><div class="mh-tm" hidden><input type="datetime-local" value="${loc(Date.parse(t.until))}" aria-label="새 기한"><button type="button" class="btn dark" data-mha="save">바꾸기</button></div>`}</details>`; }).join(""); $("mhHist").hidden = !list.length; };
-  const load = async () => { try { list = (await sync.mdList(cn)) || []; } catch { list = []; } hist(); };
-  const form = () => { $("mhNew").hidden = !!to; $("mhH").textContent = to ? `「${to.title}」 입장권 더 보내기` : "몰입데이 입장권 보내기"; };
-  $("cnMdBtn").addEventListener("click", async () => {
-    cn = cnNow; to = null; on = new Map(); list = []; all = [];
-    $("mhTitle").value = ""; $("mhLink").value = ""; $("mhNames").value = ""; const d = new Date(); d.setHours(21, 0, 0, 0); if (d < Date.now()) d.setDate(d.getDate() + 1); $("mhUntil").value = loc(+d);
-    $("mhBody").value = "몰입데이 입장권이에요 🎉\n아래 링크를 누르면 바나나 10개로 바로 들어가요. 한 집에 한 번만 써요."; $("mhTeam").textContent = sync.cornerInfo(cn)?.name || "팀방"; form(); who(); hist(); $("mhDlg").showModal(); $("mhDlg").scrollTop = 0; load();
-    const k = cn, me = sync.myId(); try { const b = await sync.mdPeople(k); if (cn !== k) return; for (const x of b || []) if (x.u !== me && !all.some((y) => y.u === x.u)) all.push({ u: x.u, nick: x.nick || "?" }); who(); } catch { toast("팀원 이름을 불러오지 못했어요. 창을 닫았다 다시 열어 주세요", 4000); } // 늘 그 팀방의 지금 팀원 모두 (링크 팀방도 우리 앱에서 신청한 분)
-  });
-  for (const i of ["mhTitle", "mhLink", "mhUntil", "mhBody"]) $(i).addEventListener("input", ok);
-  $("mhFind").addEventListener("click", async () => {
-    const names = [...new Set($("mhNames").value.split(/[,\n]+/).map((x) => x.trim()).filter(Boolean))].slice(0, 40); if (!names.length) { toast("별명을 먼저 적어 주세요"); return; }
-    try { const me = sync.myId(), f = (await sync.linkFind(cn, names)).filter((x) => x.uid !== me), miss = names.filter((n) => !f.some((x) => x.q === n)); for (const x of f) { if (!all.some((y) => y.u === x.uid)) all.push({ u: x.uid, nick: x.nick }); if (f.filter((y) => y.q === x.q).length === 1) on.set(x.uid, x.nick); } who(); toast(miss.length ? `못 찾은 별명: ${miss.join(", ")}` : "찾았어요 · 받을 분을 확인해 주세요", 4000); }
-    catch { toast("찾지 못했어요. 잠시 뒤 다시 해 주세요"); }
-  });
-  $("mhDlg").addEventListener("click", async (e) => {
-    const b = e.target.closest("[data-mhu]"); if (b) { const x = all.find((y) => y.u === b.dataset.mhu); if (!on.delete(x.u)) on.set(x.u, x.nick); who(); return; }
-    if (e.target.closest("#mhAll")) { on = all.every((x) => on.has(x.u)) ? new Map() : new Map(all.map((x) => [x.u, x.nick])); who(); return; }
-    if (e.target.closest("#mhNo") || e.target === $("mhDlg")) { $("mhDlg").close(); return; }
-    const a = e.target.closest("[data-mha]"); if (a) {
-      const box = a.closest("[data-mh]"), t = list.find((x) => x.id === box.dataset.mh), k = a.dataset.mha;
-      if (k === "more") { to = t; on = new Map(); form(); who(); $("mhDlg").scrollTop = 0; return; }
-      if (k === "time") { box.querySelector(".mh-tm").hidden = !box.querySelector(".mh-tm").hidden; return; }
-      if (k === "cancel" && !confirm(`「${t.title}」을 취소할까요?\n낸 ${t.paid.length}집에 바나나 ${t.n}개씩 돌려주고, 되돌릴 수 없어요.`)) return;
-      a.disabled = true; try { if (k === "save") { const u = Date.parse(box.querySelector(".mh-tm input").value); if (!(u > Date.now())) { toast("지금보다 뒤로 정해 주세요"); a.disabled = false; return; } await sync.mdUntil(t.id, new Date(u).toISOString()); toast("기한을 바꿨어요"); } else { await sync.mdCancel(t.id); toast("취소하고 바나나를 돌려줬어요"); } await load(); } catch { toast("처리하지 못했어요"); a.disabled = false; } return; }
-    if (!e.target.closest("#mhGo") || $("mhGo").disabled) return;
-    if (!confirm(`${[...on.values()].join(", ")}\n\n${on.size}명의 방명록에 비밀글로 입장권을 보낼까요?`)) return;
-    $("mhGo").disabled = true;
-    try { if (!to) { const id = await sync.mdMake(cn, $("mhTitle").value.trim(), $("mhLink").value.trim(), new Date($("mhUntil").value).toISOString()); to = { id, title: $("mhTitle").value.trim() }; }
-      const n = await sync.mdSend(to.id, [...on.keys()], $("mhBody").value.trim()); toast(`${n}명에게 입장권을 보냈어요 💌`, 4000); to = null; on = new Map(); $("mhTitle").value = $("mhLink").value = ""; form(); who(); await load(); }
-    catch (x) { form(); who(); await load(); toast(/too many/.test(x?.message) ? "오늘 보낼 수 있는 수를 넘었어요" : "보내지 못했어요. 잠시 뒤 다시 눌러 주세요", 4000); }
   });
 }
 // v709: 팀방 팀장이 팀원 모두에게 쪽지 — 각자 방명록에 비밀글로 한 통씩 (처음엔 모두 골라져 있고, 뺄 수도 있어요)
@@ -14804,6 +14735,7 @@ function blAuthor(n, lg, book) { /* v671: 작가 책 모아 보기 = 전체에�
   $("blQ").value = n; blView("lib");
 }
 $("blSmall").addEventListener("click", () => blView("print"));
+$("blHunt").hidden = !!KID; $("blHunt").addEventListener("click", () => { location.href = "/hunt.html"; }); // v727: AR · 수준 함께 채우기
 /* v684: 영어책 → 추천 목록 → 무료 영어 읽을거리 — 더할 때는 이 목록에 한 줄. t 주제 · n 이름 · u 주소 · d 설명 · g 누구에게 · m 바로 가는 곳 */
 const SITES = [
   { t: "과학", c: "#CFE3F2", n: "Science Journal for Kids", u: "https://www.sciencejournalforkids.org/", d: "진짜 과학 논문을 쉬운 영어로 고쳐 쓴 글이에요. 쉬운 판과 어려운 판이 같이 있는 글도 있어요", g: "초고~고등 · 영어 · 무료", m: ["두 가지 수준 글만 보기", "https://www.sciencejournalforkids.org/key-word/dual-reading-level/"] },
@@ -15117,7 +15049,7 @@ async function bnLoad(announce = false) {
 }
 // v431: 바나나 모으는 법 · 쓰는 곳
 const BN_HOW = `<div class="bn-rule"><b>모으는 법</b><br>책장 첫 책 +10 <small>(아이마다)</small> · 게시판 글 +5 · 블로그 글 +3 <small>(200자 이상, 질문 게시판은 빼고)</small><br>바나나그램 +1 · 한줄평 +1 <small>(20자 이상)</small> · 포트폴리오 기록한 날 +1 · AR·렉사일 처음 넣기 +1<br>팀방 참가 +10 · 팀방 끝까지 마치면 +10 · 팀장: 팀방 열면 +50, 끝까지 마치면 +100<br>뉴베리 인증글 +1 <small>(하루에 한 번)</small></div>
-    <div class="bn-rule use"><b>쓰는 곳</b><br>신문 PDF 보기 −2 <small>(한 호에 한 번, 다시 보면 무료)</small> · 연산 학습지 인쇄 −1 <small>(한 번 뽑을 때마다)</small><br>한자·사자성어 학습지 인쇄 −1 · 한자 그림 카드 &amp; 게임, 사자성어 카드 −1 <small>(각각 하루에 한 번)</small><br>뉴베리 워크북 받기 −3 <small>(한 주에 한 번, 다시 받으면 무료)</small> · 몰입데이 참여 −10 <small>(한 집에 한 번)</small></div>`;
+    <div class="bn-rule use"><b>쓰는 곳</b><br>신문 PDF 보기 −2 <small>(한 호에 한 번, 다시 보면 무료)</small> · 연산 학습지 인쇄 −1 <small>(한 번 뽑을 때마다)</small><br>한자·사자성어 학습지 인쇄 −1 · 한자 그림 카드 &amp; 게임, 사자성어 카드 −1 <small>(각각 하루에 한 번)</small><br>뉴베리 워크북 받기 −3 <small>(한 주에 한 번, 다시 받으면 무료)</small></div>`;
 // v431: 바나나가 모자랄 때 — 모으는 법 안내
 function bnNeed(need, have, what) {
   let d = $("bnNeedDlg");
@@ -15339,6 +15271,25 @@ $("focusRow").insertAdjacentHTML("afterend", `<div class="field" id="rmWrap"><sp
   w.className = "cv-pick"; img.parentNode.insertBefore(w, img); w.append(img);
   w.insertAdjacentHTML("beforeend", `<span class="cv-cam" id="rmCam">${ico("camera")}표지 사진</span><input type="file" id="rmCovIn" accept="image/*" hidden>`);
   w.addEventListener("click", (e) => { if (PEEK || e.target.tagName === "INPUT") return; $("rmCovIn").click(); });
+})();
+/* v727: 책 화면 · 포트폴리오의 빈 표지 칸을 누르면 바로 표지 사진 (찍기 · 고르기). 표지가 있는 책은 그대로, 내가 찍은 표지는 다시 찍을 수 있어요 */
+let covFor = null;
+const covMine = (s) => String(s || "").startsWith("data:image/jpeg"), covBlank = (s) => !s || String(s).startsWith("data:image/gif");
+(() => {
+  const img = $("vCover"), w = document.createElement("div");
+  w.className = "cv-pick"; w.id = "vCovPick"; img.parentNode.insertBefore(w, img); w.append(img);
+  w.insertAdjacentHTML("beforeend", `<span class="cv-cam" id="vCam" hidden>${ico("camera")}표지 사진</span><input type="file" id="covIn" accept="image/*" hidden>`);
+  const ui = () => { const s = img.getAttribute("src") || "", b = !PEEK && covBlank(s), on = b || (!PEEK && covMine(s)); $("vCam").hidden = !b; w.classList.toggle("on", on); if (on) { w.tabIndex = 0; w.setAttribute("role", "button"); w.setAttribute("aria-label", b ? "표지 사진 넣기" : "표지 사진 다시 찍기"); } else { w.removeAttribute("tabindex"); w.removeAttribute("role"); w.removeAttribute("aria-label"); } };
+  img.addEventListener("load", ui);
+  w.addEventListener("click", (e) => { if (e.target.tagName === "INPUT" || !w.classList.contains("on") || !viewing) return; covFor = viewing.id; $("covIn").click(); });
+  w.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); w.click(); } });
+  document.addEventListener("click", (e) => { const c = e.target.closest?.("[data-cov]"); if (!c || PEEK) return; e.preventDefault(); e.stopPropagation(); covFor = c.dataset.cov; $("covIn").click(); }, true);
+  $("covIn").addEventListener("change", async () => {
+    const f = $("covIn").files[0], r = records.find((x) => x.id === covFor); $("covIn").value = ""; covFor = null; if (!f || !r) return;
+    try { r.cover = await tinyCover(f); } catch { toast("사진을 열지 못했어요"); return; }
+    saveRecords(); render(); if (viewing?.id === r.id && $("viewDialog").open) setImg($("vCover"), r.cover); if (openDayKey && $("dayDialog").open) fillDay(openDayKey);
+    toast("✓ 표지 사진을 넣었어요");
+  });
 })();
 $("rMemo").addEventListener("input", (e) => { const t = e.target; t.style.height = "auto"; t.style.height = Math.max(104, t.scrollHeight + 2) + "px"; }); // v534: 쓰는 만큼 늘어나요
 function rmCovUI() { const s = $("rCover").getAttribute("src") || ""; $("rmCam").hidden = !!s && !s.startsWith("data:image/gif"); } // 빈 표지(투명 그림)일 때만 「표지 사진」
@@ -15569,7 +15520,7 @@ function fmtUnder(root) {
 $("bCnNote").addEventListener("click", (e) => { const b = e.target.closest("[data-cn]"); if (b) { sync.pickLogAdd("sar_" + b.dataset.cn); openCorner(b.dataset.cn); } });
 
 // v534: 포트폴리오에서 띄우는 창마다 오른쪽 위에 작은 ✕ (맨 아래 「취소」까지 안 내려가도 되게)
-for (const id of ["entryDialog", "titleDialog", "manualDialog", "mbDialog", "pdfDialog", "folioDialog", "kidPick", "finishSheet", "libCat", "lsDlg", "tnDlg", "mhDlg", "mdDlg"]) {
+for (const id of ["entryDialog", "titleDialog", "manualDialog", "mbDialog", "pdfDialog", "folioDialog", "kidPick", "finishSheet", "libCat", "lsDlg", "tnDlg"]) {
   const d = $(id); if (!d || d.querySelector(":scope > .dlg-x")) continue;
   const x = document.createElement("button"); x.type = "button"; x.className = "dlg-x"; x.setAttribute("aria-label", "닫기"); x.textContent = "✕";
   x.addEventListener("click", () => d.close("")); d.prepend(x); d.classList.add("has-x");

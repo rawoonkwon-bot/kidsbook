@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex" />
+<title>책 정보 함께 채우기 · 바나나북코드</title>
+<link rel="icon" href="/icon.svg" />
+<!-- v727: AR·렉사일 함께 찾기 이벤트. 책은 DB hunt_book, 적은 값은 DB ar_hunt·ko_hunt에서 도서관으로 바로 이어짐 -->
+<style>
+:root{color-scheme:light;--bg:#F3EFE6;--card:#FBF9F4;--soft:#ECE7DC;--line:#DDD6C7;--ink:#1E2420;--mut:#5F685F;--g:#2F5D3A;--sage:#DDE5D3}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all}
+main{max-width:760px;margin:auto;padding:20px 16px 60px}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid #7FA58A;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+
+.samp{margin:0 0 14px;font-size:14px;color:var(--mut)}
+h1{font-size:32px;line-height:1.15;margin:0 0 6px;letter-spacing:-.03em}
+.lead{margin:0 0 14px}
+.cnt{display:flex;gap:20px;align-items:baseline;background:var(--g);color:#fff;border-radius:16px;padding:14px 18px;margin-bottom:12px}
+.cnt b{font-size:28px;line-height:1.1}
+details{background:var(--card);border-radius:16px;padding:0 16px;margin-bottom:16px}
+summary{padding:12px 0;font-weight:700;cursor:pointer;min-height:44px}
+details ol{margin:0;padding:0 0 14px 20px}details li{margin:4px 0}details a{color:var(--g);font-weight:700}
+
+
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.tabs button{border:0;border-radius:99px;background:var(--soft);padding:0 16px;min-height:44px;font-weight:700}
+.tabs button[aria-pressed=true]{background:var(--g);color:#fff}
+#q{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;background:#fff;padding:0 14px}
+.see{display:flex;flex-wrap:wrap;gap:4px 18px;margin:6px 0 8px}
+.see label{display:flex;align-items:center;gap:7px;min-height:44px}.see input{width:19px;height:19px;accent-color:var(--g)}
+#list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+#list li{background:var(--card);border-radius:16px;padding:14px 16px}
+h2{font-size:18px;line-height:1.3;margin:0}.au{margin:2px 0 0}.se{margin:0;color:var(--mut);font-size:14px}
+.go{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.go a{display:grid;place-items:center;min-height:46px;border-radius:12px;text-decoration:none;font-weight:700;font-size:15px;background:#E6F1FB;color:#0C447C}
+.go a:nth-child(2){background:#E1EEE1;color:#27592F}.go a:nth-child(3){background:#FAEEDA;color:#7A450B}
+.in{display:grid;grid-template-columns:1fr 1.25fr auto;gap:8px;align-items:end}
+.in label{font-size:14px;color:var(--mut)}.in input{display:block;width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;background:#fff;padding:0 12px;color:var(--ink);font-size:16px}
+.sv{border:0;border-radius:12px;background:var(--g);color:#fff;font-weight:700;min-height:46px;padding:0 20px}
+.tx{border:0;background:none;text-decoration:underline;text-underline-offset:3px;color:var(--mut);min-height:44px;padding:0;font-size:15px}
+.er{margin:8px 0 0;color:#A3301F;font-size:15px}
+.ok{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;background:var(--sage);border-radius:12px;padding:6px 14px;margin-top:10px;min-height:48px}
+.ok b{font-size:18px}.ok .tx{margin-left:auto;color:var(--g)}
+.more{display:block;margin:16px auto 0;border:0;border-radius:12px;background:var(--soft);min-height:48px;padding:0 26px;font-weight:700}
+.top{display:inline-flex;align-items:center;min-height:44px;color:var(--g);font-weight:700;text-decoration:none}
+main{padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:calc(env(safe-area-inset-bottom) + 60px)}
+.cnt{flex-wrap:wrap;justify-content:space-between}.cnt b{font-variant-numeric:tabular-nums}
+.login{background:#FAEEDA;border-radius:12px;padding:12px 16px}.login a{color:#7A450B;font-weight:700}
+.df{flex-basis:100%;color:#7A3B0B}.ok .tx+.tx{margin-left:0}
+#rank table{width:100%;border-collapse:collapse;margin-bottom:12px}#rank td,#rank th{text-align:left;padding:8px 4px;border-top:1px solid var(--line)}#rank td+td,#rank th+th{text-align:right}
+.sv:disabled{opacity:.5}
+.mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--soft);border-radius:16px;padding:5px;margin:12px 0}
+.mode button{border:0;border-radius:12px;background:none;min-height:48px;font-weight:700;font-size:17px}.mode [aria-pressed=true]{background:#fff;color:var(--g)}
+.ch{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}.ch button{border:1.5px solid var(--line);background:#fff;border-radius:99px;min-height:44px;padding:0 14px;font-size:15px}.ch [aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff;font-weight:700}
+.lb{margin:10px 0 0;font-size:14px;color:var(--mut)}.kr{display:flex;align-items:center;gap:16px}.kr a{color:var(--g);font-weight:700}
+body[data-m=en] .m-ko,body[data-m=ko] .m-en{display:none}
+</style></head><body data-m="en"><main>
+<a class="top" href="/">‹ 바나나북코드</a>
+<h1>책 정보 함께 채우기</h1>
+<div class="mode" id="mode" role="group" aria-label="무엇을 채울까요"><button data-m="en">영어책 AR</button><button data-m="ko">한글책 수준·분야</button></div>
+<p class="lead" id="lead"></p>
+<div class="cnt"><span>내가 채운 책 <b id="mine">0</b>권</span><span id="all"></span></div>
+<details class="m-en"><summary>어떻게 찾아요?</summary><ol>
+<li>「AR 찾기」를 누르면 제목이 들어간 채로 바로 열려요. 처음 한 번만 <b>Parent</b>를 눌러 주세요.</li>
+<li>제목과 지은이가 같은 책을 찾아 <b>BL</b> 옆 숫자를 AR 칸에 적어요. 예: BL: 2.4 → 2.4</li>
+<li>AR이 없으면 렉사일이나 웬디북에서 찾아보세요. 둘 중 하나만 적어도 돼요.</li>
+<li>렉사일은 <a href="https://hub.lexile.com/registration" target="_blank" rel="noopener">무료로 한 번 가입</a>해야 많이 찾을 수 있어요.</li>
+<li>다른 분이 적은 숫자가 다르면 「달라요」를 눌러 맞는 숫자를 적어 주세요.</li>
+<li>짐작한 숫자는 적지 말고, 직접 찾은 숫자만 적어 주세요.</li>
+<li>다 찾아봐도 없으면 「못 찾았어요」를 눌러 주세요.</li><li>적은 숫자는 바나나 도서관에 바로 나와요.</li></ol></details>
+<details class="m-ko"><summary>어떻게 골라요?</summary><ol>
+<li>읽혀 본 책의 수준과 분야를 고르고 「저장」을 눌러 주세요. 하나만 골라도 돼요.</li>
+<li><b>서로 다른 두 집이 같은 것을 고르면</b> 정해지고, 바나나 도서관에 바로 나와요.</li>
+<li>수준은 아이가 혼자 읽는 때 기준이에요. 유아 책만 읽어 주는 때로 골라 주세요.</li>
+<li>「시리즈 9권」이라고 적힌 줄은 시리즈 전체를 한 번에 정해요.</li>
+<li>모르는 책은 그냥 넘어가 주세요.</li></ol></details>
+
+<p class="login" id="login" hidden></p>
+<details id="adm" hidden><summary>누가 몇 권 찾았나요? (관리자만 보여요)</summary><div id="rank"></div></details>
+<div class="tabs" id="tabs"></div>
+<input id="q" type="search" placeholder="제목 · 지은이 · 시리즈 찾기" aria-label="책 찾기">
+<div class="see"><label><input type="checkbox" id="left" checked><span id="leftT"></span></label><label><input type="checkbox" id="my">내가 적은 책만</label></div>
+<ul id="list"></ul>
+<p id="none">책을 불러오는 중이에요…</p>
+<button class="more" id="more" hidden>더 보기</button>
+</main>
+<script type="module">
+const LIB="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm";
+const $=i=>document.getElementById(i), E=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";"), Q=encodeURIComponent;
+const DK="kbc:arhunt";
+const ALL={en:null,ko:null},LV=["유아","초저","초중","초고","청소년","고등+"],LN=["","1~2학년","3~4학년","5~6학년"],FD=["이야기","과학·수학","사회·역사","인물·예술","사전·도감","학습만화"];
+let md=location.hash==="#ko"?"ko":"en",KO={},skip=new Set();
+let sb=null,B=[],KD=[],kind=0,n=20,edit=null,S={admin:false,kid:false,got:{},none:[]},on=false,none=new Set(),D={},at=0;
+try{D=JSON.parse(localStorage.getItem(DK))||{}}catch{}
+const keep=()=>{try{localStorage.setItem(DK,JSON.stringify(D))}catch{}};
+async function client(){
+  if(sb)return sb;
+  let cfg=null;try{cfg=JSON.parse(localStorage.getItem("kbc:sbcfg"))}catch{}
+  try{const r=await fetch("/api/config",{cache:"no-store"});if(r.ok){cfg=await r.json();localStorage.setItem("kbc:sbcfg",JSON.stringify(cfg))}}catch{}
+  const {createClient}=await import(LIB);
+  return sb=createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+}
+const rpc=async(f,a)=>{const {data,error}=await (await client()).rpc(f,a);if(error)throw error;return data};
+const val=g=>[g.a!=null?"AR "+Number(g.a).toFixed(1):"",g.l||""].filter(Boolean).join(" · ");
+const links=b=>`<div class="go"><a href="https://www.arbookfind.com/Search?q=${Q((b[4]+" "+b[5]).trim())}" target="_blank" rel="noopener">AR 찾기</a><a href="https://hub.lexile.com/find-a-book/results?field%5Blabel%5D=Titles&amp;field%5Bvalue%5D=title&amp;term=${Q('"'+b[4]+'"')}" target="_blank" rel="noopener">렉사일 찾기</a><a href="https://www.wendybook.com/search/result?term=${Q(b[4])}" target="_blank" rel="noopener">웬디북</a></div>`;
+const key=i=>B[i][md==="en"?6:5];
+const chip=(l,v,f,sub)=>`<div class="ch" role="group" aria-label="${f==="lv"?"수준":"분야"}">${l.map((x,i)=>`<button data-c="${f}" data-v="${E(x)}" aria-pressed="${x===v}">${E(x)}${sub?.[i]?` <small>${sub[i]}</small>`:""}</button>`).join("")}</div>`;
+const rowKo=i=>{
+  const b=B[i],k=b[5],g=KO[k],my=g?.my,ed=edit===k,d=D[k]||my||{},done=g&&(g.lv||g.fd);
+  const head=`<h2>${E(b[1])}</h2>${b[2]?`<p class="au">${E(b[2])}</p>`:""}${b[3]?`<p class="se">${E(b[3])}</p>`:""}`;
+  const fix=done?`<div class="ok"><b>${E([g.lv,g.fd].filter(Boolean).join(" · "))}</b><span>${g.n}집이 골라 정해졌어요</span></div>`:"";
+  if(my&&!ed)return head+fix+`<div class="ok"><span>내가 고른 것: <b>${E([my.lv,my.fd].filter(Boolean).join(" · "))}</b></span><button class="tx" data-a="ed">고치기</button>${done?"":`<span class="df">${g.n<2?"한 집만 더 같으면 정해져요":"아직 두 집이 같지 않아요"}</span>`}</div>`;
+  return head+fix+(g&&!done&&!my?`<p class="se">벌써 ${g.n}집이 골랐어요</p>`:"")+`<p class="lb">수준</p>${chip(LV,d.lv,"lv",LN)}<p class="lb">분야</p>${chip(FD,d.fd,"fd")}<div class="kr">${on?'<button class="sv" data-a="svk">저장</button>':""}<a href="https://search.kyobobook.co.kr/search?keyword=${Q(b[4])}" target="_blank" rel="noopener">교보에서 보기</a></div><p class="er" role="alert" hidden></p>`;
+};
+const row=i=>{
+  if(md==="ko")return rowKo(i);
+  const b=B[i],k=b[6],g=S.got[k],ed=edit===k,my=g?.d?.find(x=>x.m),head=`<h2>${E(b[1])}</h2>${b[2]?`<p class="au">${E(b[2])}</p>`:""}${b[3]?`<p class="se">${E(b[3])}</p>`:""}`;
+  const ds=g?.d?.length?`<span class="df">달라요: ${g.d.map(x=>E(val(x))+(x.m?" (내가 적음)":"")).join(", ")}</span>`:"";
+  const box=g?`<div class="ok"><b>${E(val(g))}</b><span>${g.m?"내가 적음":E(g.n)}</span>${!on||ed?"":`<button class="tx" data-a="ed">${g.m||my?"고치기":"달라요"}</button>`}${ds}</div>`:"";
+  if(g&&!ed)return head+box;
+  if(!g&&none.has(k)&&!ed)return head+`<div class="ok"><b>못 찾았어요</b><span>내가 적음</span><button class="tx" data-a="ed">고치기</button></div>`;
+  const s=g?.m?g:my,d=D[k]||(s?{ar:s.a!=null?Number(s.a).toFixed(1):"",lx:s.l||""}:{}),df=g&&!g.m;
+  return head+(df?box:"")+links(b)+(on?`<div class="in"><label>${df?"내가 찾은 AR":"AR"}<input id="a_${i}" data-f="ar" inputmode="decimal" placeholder="예 2.4" autocomplete="off" value="${E(d.ar)}"></label><label>렉사일<input id="l_${i}" data-f="lx" placeholder="예 520L" autocomplete="off" autocapitalize="characters" value="${E(d.lx)}"></label><button class="sv" data-a="sv">저장</button></div><p class="er" role="alert" hidden></p>${df?`<button class="tx" data-a="x">그만두기</button>`:`<button class="tx" data-a="no">못 찾았어요</button>`}`:"");
+};
+const count=()=>{if(md==="ko"){const g=Object.values(KO);$("mine").textContent=g.filter(x=>x.my).length;$("all").textContent=on?`정해진 책 ${g.filter(x=>x.lv||x.fd).length.toLocaleString()} / ${B.length.toLocaleString()}`:"";return}const g=Object.values(S.got);$("mine").textContent=g.filter(x=>x.m).length;$("all").textContent=on?`다 함께 ${g.length.toLocaleString()} / ${B.length.toLocaleString()}권`:""};
+const draw=()=>{
+  const q=$("q").value.trim().toLowerCase();
+  $("tabs").innerHTML=KD.map((k,i)=>`<button data-k="${i}" aria-pressed="${i===kind}">${E(k)}</button>`).join("");
+  const my=$("my").checked,L=[];
+  B.forEach((b,i)=>{const k=key(i),g=md==="en"?S.got[k]:null;if(b[0]!==kind&&!my&&!q)return;if(q&&!`${b[1]} ${b[2]} ${b[3]}`.toLowerCase().includes(q))return;if(md==="ko"){const h=KO[k];if(my){if(!h?.my)return}else if($("left").checked&&(h?.my||(h?.lv&&h?.fd))&&!q)return}else if(my){if(!(g?.m||g?.d?.some(x=>x.m)||none.has(k)))return}else if($("left").checked&&g&&!q)return;L.push(i)});
+  $("list").innerHTML=L.slice(0,n).map(i=>`<li data-i="${i}">${row(i)}</li>`).join("");
+  $("none").textContent=my?"아직 적은 책이 없어요.":!B.length?"책을 불러오는 중이에요…":"여기에 맞는 책이 없어요.";$("none").hidden=L.length>0;$("more").hidden=L.length<=n;count();
+};
+const one=li=>{li.innerHTML=row(+li.dataset.i);count()};
+const fail=(li,m)=>{const p=li.querySelector(".er");if(p){p.textContent=m;p.hidden=false}li.querySelectorAll("button").forEach(b=>b.disabled=false)};
+const ERR=e=>({login:"로그인이 풀렸어요. 바나나북코드에서 다시 로그인해 주세요.",kid:"아이 기기에서는 적을 수 없어요.",banned:"지금은 적을 수 없어요.",book:"이 책은 지금 적을 수 없어요. 다른 책을 골라 주세요."})[String(e?.message||"").trim()]||"저장하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.";
+async function send(li,f,a){
+  const k=key(li.dataset.i);li.querySelectorAll("button").forEach(b=>b.disabled=true);
+  try{
+    const r=await rpc(f,a);if(r.got)S.got[k]=r.got;else delete S.got[k];
+    if(r.st==="none")none.add(k);else if(r.st!=="taken")none.delete(k);
+    if(r.st==="taken"){edit=k;one(li);return fail(li,`방금 ${r.got.n}님이 먼저 적었어요. 숫자가 다르면 「저장」을 한 번 더 눌러 주세요.`)}
+    delete D[k];keep();edit=null;one(li);if(S.admin)rank();
+  }catch(e){fail(li,ERR(e))}
+}
+async function saveKo(li){
+  const k=key(li.dataset.i),d=D[k]||KO[k]?.my||{};
+  if(!d.lv&&!d.fd)return fail(li,"수준이나 분야를 하나 골라 주세요.");
+  li.querySelectorAll("button").forEach(b=>b.disabled=true);
+  try{KO[k]=await rpc("ko_hunt_save",{p_k:k,p_lv:d.lv||null,p_fd:d.fd||null});delete D[k];keep();edit=null;one(li);if(S.admin)rank()}catch(e){fail(li,ERR(e))}
+}
+const save=li=>{
+  const f=k=>li.querySelector(`[data-f=${k}]`).value.trim(),k=key(li.dataset.i),g=S.got[k];
+  if(li.querySelector(".sv").disabled)return;
+  let ar=f("ar").replace(",","."),lx=f("lx").toUpperCase().replace(/\s/g,"");
+  if(!ar&&!lx)return fail(li,"AR이나 렉사일 중 하나를 적어 주세요.");
+  if(ar&&(!/^\d{1,2}(\.\d)?$/.test(ar)||+ar<.1||+ar>14))return fail(li,"AR은 0.1부터 14.0 사이 숫자예요. 예: 2.4");
+  if(/^\d+$/.test(lx)||/^(BR|AD|GN|HL|IG|NC)\d+$/.test(lx))lx+="L";
+  if(lx&&!/^((BR|AD|GN|HL|IG|NC)?\d{1,4}L|NP|BR)$/.test(lx))return fail(li,"렉사일은 520L, BR100L, NP처럼 적어 주세요.");
+  send(li,"ar_hunt_save",{p_k:k,p_ar:ar?+ar:null,p_lex:lx||null,p_diff:!!(g&&!g.m)});
+};
+$("tabs").onclick=e=>{const b=e.target.closest("button");if(b){kind=+b.dataset.k;n=20;$("q").value="";$("my").checked=false;draw()}};
+$("q").oninput=$("left").onchange=$("my").onchange=()=>{n=20;draw()};
+$("more").onclick=()=>{n+=20;draw()};
+$("list").onclick=e=>{
+  const c=e.target.closest("[data-c]");
+  if(c){const li=c.closest("li"),k=key(li.dataset.i),d=D[k]={...(D[k]||KO[k]?.my||{})},f=c.dataset.c;d[f]=d[f]===c.dataset.v?"":c.dataset.v;if(!d.lv&&!d.fd&&!KO[k]?.my)delete D[k];keep();c.parentNode.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===d[f]));return}
+  const b=e.target.closest("[data-a]");if(!b)return;const li=b.closest("li"),k=key(li.dataset.i),a=b.dataset.a;
+  if(a==="svk")saveKo(li);
+  else if(a==="sv")save(li);
+  else if(a==="no")send(li,"ar_hunt_none_set",{p_k:k});
+  else{const p=edit;edit=a==="x"?null:k;if(a==="x"){delete D[k];keep()}one(li);if(p&&p!==k){const o=[...$("list").children].find(x=>key(x.dataset.i)===p);if(o)one(o)}if(a==="ed")li.querySelector("input")?.focus()}
+};
+$("list").oninput=e=>{if(!e.target.dataset.f)return;const li=e.target.closest("li"),k=key(li.dataset.i);D[k]={ar:li.querySelector("[data-f=ar]").value,lx:li.querySelector("[data-f=lx]").value};if(!D[k].ar&&!D[k].lx)delete D[k];keep()};
+$("list").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing&&e.target.dataset.f)save(e.target.closest("li"))};
+async function rank(){try{const r=(await rpc("ar_hunt_rank"))[md];$("rank").innerHTML=r.length?`<table><tr><th>별명</th><th>${md==="en"?"찾은 책":"고른 책"}</th>${md==="en"?"<th>그중 「달라요」</th>":""}</tr>${r.map(x=>`<tr><td>${E(x.n)}</td><td>${x.c}</td>${md==="en"?`<td>${x.d}</td>`:""}</tr>`).join("")}</table>`:"<p>아직 적은 사람이 없어요.</p>"}catch{}}
+async function pull(){const s=await rpc("ar_hunt_state");at=Date.now();if(!s)return;S=s;KO=s.ko||{};skip=new Set(s.skip||[]);none=new Set(s.none);on=!s.kid;if(s.admin){$("adm").hidden=false;rank()}}
+// AR 누리집을 보고 돌아왔을 때 다른 분이 적은 것만 바꿔 그림 (적던 칸은 그대로)
+document.addEventListener("visibilitychange",async()=>{
+  if(document.hidden||!on||Date.now()-at<30000)return;at=Date.now();const old=S.got,oldK=KO;
+  try{await pull()}catch{return}
+  for(const li of $("list").children){const k=key(li.dataset.i);const a=md==="en"?[old,S.got]:[oldK,KO];if(JSON.stringify(a[0][k])!==JSON.stringify(a[1][k])&&edit!==k&&!D[k])one(li)}count();
+});
+const say=h=>{$("login").innerHTML=h;$("login").hidden=false};
+// 영어 제목에서 찾을 말만 남김: 시리즈·단계 머리말, 「with CD」 같은 꼬리말을 뗌
+const OV={"The Good Egg Presents":"The Great Eggscape","Baby Brains":"Baby Brains","Frozen":"Big Snowman Little Snowman","Ant-Man":"This is Ant-Man","Avengers":"These are the Avengers","Black Widow":"This is Black Widow","Captain America":"This is Captain America","Falcon":"This is Falcon","Hawkeye":"This is Hawkeye","Hulk":"This is Hulk","Iron Man":"This is Iron Man","Spider-Man":"The Story of Spider-Man","Food":"The Birthday Cake","My Family":"Go to Bed","Pets":"Paco's Pet","Toys and Games":"Shoo Mouse, Shoo","I'm Alive!":"I Can Move","Stage 11+ Time Chronicles: Tyler":"Tyler His Story","Little Number Stories":"Subtraction","Zootopia":"Super Animals","The Chicken Squad":"The Chicken Squad","Narwhal":"Narwhal Unicorn of the Sea","The Bad Guys":"The Bad Guys","Star Wars":"Death Star Battle","Rapunzel":"Kingdom of Color","The Cat in the Hat":"Beginner Book Dictionary","Lewis and Clark":"A Prairie Dog for the President","Fly Guy Presents":null,"Henry and Mudge":null,"Don't Push the Button!":null,"My Home":null};
+const cleanT=t=>t.replace(/^\s*\[\s*(J|JK)\s*(\d{1,2}|-)?\s*\]\s*/i,"").replace(/\s*\([^)]*\)\s*$/,"").replace(/\s*[:,-]?\s*\b(?:(?:book|books)\s*(?:and|&|\+|with)\s*(?:cd|audio\s*cd|dvd)|with\s+(?:audio\s+)?cd|boxed\s+set|box\s+set|paperback|hardcover|board\s+book)\b\.?\s*$/i,"").trim();
+const LVP=/^(more\s+)?((first|patterned|sparrow|wordless)\s+)?(stories|sentences|words)(\s+[a-f])?$|^(more\s+)?(a\s+)?decode and develop$|^[a-f]$|^(stage|level|step)\s*[0-9a-z]+\+?.*$|^oxford reading tree.*$/i;
+const findT=(L)=>{const PC={};for(const b of L){const i=b[1].indexOf(":");if(i>=0){const a=b[1].slice(0,i).trim().toLowerCase();PC[a]=(PC[a]||0)+1}}
+  const f=(T,s)=>{for(const k in OV)if(T.startsWith(k+":"))return k==="My Home"?cleanT(T.slice(T.indexOf(":")+1)):OV[k]||cleanT(T).replaceAll(":"," ").replace(/\s+/g," ").trim();
+    let t=cleanT(T)||T;while(t.includes(":")){const i=t.indexOf(":"),a=t.slice(0,i).trim(),b=t.slice(i+1).trim(),l=a.toLowerCase();
+      if(LVP.test(a)||(s&&l===s.toLowerCase())||(PC[l]>=2&&!a.includes("!")&&l!=="my home")){t=b;continue}t=a.length>3?a:t.replaceAll(":"," ");break}
+    return t.replaceAll('"'," ").replace(/\s+/g," ").trim()};
+  return L.map(b=>{const a=b[2].split(",")[0].trim();return [b[0],b[1],b[2],b[3],f(b[1],b[3]),/[가-힣]/.test(a)?"":a,b[4]]})};
+async function show(m){
+  md=m;document.body.dataset.m=m;document.querySelectorAll("#mode button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===m));
+  $("lead").innerHTML=(m==="en"?"AR을 아직 모르는 영어책이에요. 찾은 숫자를 바로 적어 주세요.":"수준이 아직 확실하지 않은 한글책이에요. 읽혀 본 책을 골라 주세요.")+" 한 권에 바나나 1개를 드리고, <b>제일 많이 채운 분께는 상품</b>을 드려요.";
+  $("leftT").textContent=m==="en"?"아직 못 찾은 책만":"아직 안 고른 책만";$("q").value="";$("my").checked=false;kind=0;n=20;edit=null;B=[];KD=[];$("rank").innerHTML="";draw();
+  try{if(!ALL[m]){const L=await rpc("hunt_list",{p_l:m});ALL[m]=m==="en"?findT(L):L.map(b=>[b[0],b[1],b[2],b[3],b[1].replace(/\s*\([^)]*\)\s*$/,"").trim()||b[1],b[4]])}}catch{if(md===m)$("none").textContent="책을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.";return}
+  if(md!==m)return;KD=m==="en"?["리더스","그림책","챕터북·소설","지식책·만화"]:["그림책","동화·이야기","지식책","만화·사전"];B=m==="en"?ALL[m].filter(b=>!skip.has(b[6])):ALL[m];draw();if(S.admin)rank();
+}
+$("mode").onclick=e=>{const b=e.target.closest("button");if(b&&b.dataset.m!==md){history.replaceState(null,"",b.dataset.m==="ko"?"#ko":location.pathname);show(b.dataset.m)}};
+addEventListener("hashchange",()=>{const m=location.hash==="#ko"?"ko":"en";if(m!==md)show(m)});
+document.body.dataset.m=md;
+try{
+  const {data}=await (await client()).auth.getSession();
+  if(!data?.session)say('바나나북코드에 로그인하면 적을 수 있어요. <a href="/">로그인하러 가기</a> (로그인한 뒤 바나나 도서관에서 다시 들어와 주세요)');
+  else{await pull();if(S.kid)say("아이 기기에서는 볼 수만 있어요. 엄마 아빠 기기에서 적어 주세요.")}
+}catch{say("지금은 적을 수 없어요. 잠시 뒤 다시 열어 주세요.")}
+show(md);
+</script></body></html>

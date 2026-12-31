@@ -7380,12 +7380,12 @@ body.winm > :is(header, main, .tabbar, .fab) { visibility: hidden; } body.winm :
 .vl-in .kp-h:focus { outline: 0; } @media (min-width: 700px) { #vlDlg { margin: auto; border-radius: 18px; } }
 #admVlVote .vv-p { margin: 0 0 4px; font-size: 12.5px; color: #6F6D62; } #admVlVote li { flex-wrap: wrap; } #admVlVote .vv-b { display: flex; flex-direction: row; flex-wrap: wrap; gap: 5px; align-items: center; }
 .vv-b button[data-vvl]:not(.link-btn) { min-width: 40px; min-height: 36px; padding: 0 6px; border: 0; border-radius: 9px; background: #EEE9DE; color: #5F5B50; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; } .vv-b button.on:not(.link-btn) { background: #8A3F12; color: #fff; }
-/* v727: 몰입데이 입장권 */
-.md-t { border: 2px solid #E9C64B; background: #FFF9E3; border-radius: 16px; padding: 18px 16px; text-align: center; color: #2B2A26; } .md-t > b { display: block; font-size: 19px; line-height: 1.35; overflow-wrap: anywhere; } .md-t p { margin: 6px 0 0; font-size: 14.5px; }
-.md-lim { display: inline-block; margin-top: 10px; background: #8A3F12; color: #fff; border-radius: 999px; padding: 5px 13px; font-size: 13px; font-weight: 800; } .md-lim.o { background: #6F6D62; }
-.md-p { display: flex; align-items: center; justify-content: center; gap: 6px; border-top: 2px dashed #E9C64B; margin: 14px -16px 0; padding: 14px 16px 0; font-size: 17px; font-weight: 800; color: #6B4E00; } .md-p svg { width: 24px; height: 24px; }
-.md-go { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 50px; margin: 14px 0 0; text-decoration: none; } .md-m { margin: 10px 0 0; text-align: center; font-size: 12.5px; line-height: 1.55; color: #6F6D62; } #mdIn .kp-h { margin: 2px 0 16px; } #mdIn .kp-h:focus, #mhH:focus { outline: 0; } #mhDlg .kp-acts #mhNo { flex: 0 0 88px; }
-.mh-who { display: flex; flex-wrap: wrap; gap: 6px; } .mh-f { display: flex; gap: 7px; margin-top: 9px; } .mh-f input { flex: 1; min-width: 0; } #mhDlg .sub-input { width: 100%; box-sizing: border-box; } .mh-hh { margin-top: 22px; }
-.mh-i { border-top: 1px solid #E3DAC6; padding: 10px 0; } .mh-i summary { cursor: pointer; list-style: none; } .mh-i summary::-webkit-details-marker { display: none; } .mh-i summary small { display: block; margin-top: 2px; font-size: 12.5px; color: #6F6D62; } .mh-h { margin: 10px 0 2px; font-size: 13px; font-weight: 800; } .mh-i ul { list-style: none; margin: 0; padding: 0; } .mh-i li { display: flex; justify-content: space-between; padding: 5px 0; font-size: 14px; } .mh-i li small { color: #6F6D62; } .mh-w { margin: 0; font-size: 14px; line-height: 1.5; }
-.mh-a, .mh-tm { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin-top: 10px; } .mh-tm[hidden] { display: none; } .mh-tm input { flex: 1; min-width: 0; min-height: 42px; padding: 0 10px; border: 1px solid #E3DAC6; border-radius: 10px; font: inherit; font-size: 16px; } .mh-c { color: #A03A1E; }
-@media (min-width: 700px) { #mdDlg, #mhDlg { margin: auto; border-radius: 18px; } }
+/* v727: 빈 표지 칸 누르면 표지 사진 · 책 정보 함께 채우기 */
+#viewDialog .s-book > .cv-pick { cursor: default; line-height: 0; }
+#viewDialog .s-book > .cv-pick.on { cursor: pointer; }
+#viewDialog .s-book > .cv-pick img { width: 92px; height: auto; max-height: 136px; object-fit: cover; border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+#viewDialog .cv-cam { line-height: 1.3; }
+.noc[data-cov] { display: inline-flex; align-items: center; justify-content: center; color: #5F685F; cursor: pointer; }
+.noc[data-cov] .ico { width: 18px; height: 18px; }
+.bl-hunt { background: #FFF6D6; box-shadow: var(--raise-s), inset 0 0 0 1.5px #EBD58B; }
+.bl-hunt .bl-sm-ch i { background: #DDEAF8; color: #1F4A78; } .bl-hunt .bl-sm-ch i:nth-child(2) { background: #FBD0BE; color: #8A3B1C; }
