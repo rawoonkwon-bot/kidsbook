@@ -7418,3 +7418,23 @@ body.winm > :is(header, main, .tabbar, .fab) { visibility: hidden; } body.winm :
 .pm-w{position:relative;flex:none}.pm-b{width:44px;height:44px;border:0;border-radius:50%;background:var(--card);box-shadow:var(--raise-s);color:var(--forest-d);display:grid;place-items:center;cursor:pointer}.pm-m{position:absolute;right:0;top:50px;z-index:30;min-width:186px;background:#fff;border:1px solid #E8E2D4;border-radius:16px;padding:6px;box-shadow:0 10px 28px rgba(40,34,20,.18);display:grid}.pm-m[hidden]{display:none}.pm-m button{display:flex;align-items:center;gap:10px;border:0;background:none;border-radius:11px;padding:12px;font:inherit;font-size:15px;font-weight:700;color:var(--ink);text-align:left;cursor:pointer;white-space:nowrap}.pm-m button:hover,.pm-m button:focus-visible{background:var(--soft)}.pm-m .ico{width:20px;height:20px;color:var(--forest)}
 body.peek .pm-m .own{display:none}
 .gm-h { margin-top: 18px; } .gm-c .td-p { grid-template-columns: 40px minmax(0, 1fr) 66px; min-height: 28px; } .gm-c .td-p b, .gm-m .td-p b { text-align: right; white-space: nowrap; } .gm-m .td-p { grid-template-columns: minmax(0, 1fr) 44px; gap: 3px 10px; padding: 6px 0; } .gm-m .td-p > span { grid-column: 1 / -1; white-space: normal; } .gm-b { flex-wrap: wrap; margin-bottom: 6px; }
+.rm-pub { display: block; font-size: 13px; color: #5F685F; } #recordPage #rmWrap > .rm-pub { grid-column: 2 / -1; }
+.cv-chg { position: absolute; right: 4px; bottom: 4px; display: inline-flex; align-items: center; gap: 3px; padding: 4px 8px; border-radius: 99px; background: rgba(31,46,34,.82); color: #fff; font-size: 12px; font-weight: 700; line-height: 1.2; pointer-events: none; } .cv-chg[hidden] { display: none; } .cv-chg .ico, .cv-chg svg { width: 14px; height: 14px; }
+.cov-d { border: 0; border-radius: 22px; padding: 20px; width: min(320px, calc(100vw - 40px)); background: #FBFAF5; text-align: center; } .cov-d::backdrop { background: rgba(0,0,0,.45); } .cov-d[open] { display: grid; gap: 10px; } .cov-d > b { font-size: 18px; } .cov-d img { justify-self: center; width: 110px; max-height: 165px; object-fit: cover; border-radius: 10px; } .cov-d p { margin: 0; font-size: 14px; line-height: 1.55; color: #4F574F; } .cov-d .btn { min-height: 46px; } .cov-d .btn[hidden] { display: none; }
+.cvq { display: flex; align-items: center; gap: 12px; margin: 8px 0; } .cvq figure { margin: 0; text-align: center; } .cvq img, .cvq i { display: grid; place-items: center; width: 92px; height: 136px; object-fit: cover; border-radius: 8px; background: #EEE9DD; font-size: 13px; font-style: normal; color: #6B665A; } .cvq figcaption { margin-top: 4px; font-size: 12.5px; color: #5F685F; }
+#admCvReq li { flex-wrap: wrap; } #admCvReq li > div:first-child { flex: 1 1 100%; } #admCvReq li > span { flex: 1 1 110px; } #admCvReq .btn.mini { min-height: 42px; }
+#admCvReq .btn.mini.ghost { background: #fff; color: #1F2420; border: 1px solid #CFC8B6; }
+#entryDialog #eTextWrap textarea#eText { min-height: 84px; height: 96px; }
+/* v767: 포폴의 메모 · 바로 쓴 글 · 한줄평을 한 모양으로 — 책 제목 줄에 맞춰 들여 쓰고 같은 크기 (대장님 1/1) */
+.day-group .day-item .rm-memo, .day-group .dx-s, .day-group .day-item .dx-s { font-size: var(--pf-t, 13.5px); line-height: 1.6; color: var(--ink, #1E2420); }
+.day-group > .dx::after, .day-group > .dx textarea, .day-group .day-item:not(.mm) .dx::after, .day-group .day-item:not(.mm) .dx textarea, .day-group .dx-n .dx-m { font-size: var(--pf-t, 13.5px); line-height: 1.6; color: var(--ink, #1E2420); }
+.day-group > .dx.dx-b::after, .day-group > .dx.dx-b textarea { padding-left: 44px; } .day-group > .dx.dx-b + .dxp, .day-group > div.dx-b:not(.dx) { padding-left: 38px; }
+.day-group > .dx.dx-b + .dxp { padding-left: 44px; }
+.day-group > .dx:not(:focus-within) textarea::placeholder { color: transparent; }
+ul.fo-ls li:has(> :is(.fo-t, .fo-t0)) + li.fo-kl, ul.fo-ls li:has(> :is(.fo-t, .fo-t0)) + li.fo-kl + li.fo-kl { padding-left: 34px; }
+.fo-w, .fo-k { font-size: 13.5px; line-height: 1.6; }
+.day-group > .dx.dx-b:not(.e), .day-group > div.dx-b:not(.dx) { margin-top: -7px; } .day-group > div.dx-b:not(.dx) .dx-s { padding-top: 1px; } .day-group > .dx.dx-b:not(.e)::after, .day-group > .dx.dx-b:not(.e) textarea { padding-top: 1px; }
+.day-group .day-item.mm .dx::after, .day-group .day-item.mm .dx textarea, .day-group .pf-note { font-size: var(--pf-t, 13.5px); }
+@media (min-width: 900px) { /* 컴퓨터는 눈에서 멀어 한 단계 크게 · 글이 제목보다 커지지 않게 제목도 조금 (대장님 1/2) */
+  .day-group { --pf-t: 14.5px; } .day-group .dg-head > b { font-size: 15.5px; } .day-group .day-item .di-t > b, .day-group .day-item .grow > b { font-size: 15px; } .day-group .day-item .grow > small:not(.rm-memo, .pf-note) { font-size: 12.5px; } .fo-w, .fo-k { font-size: 14.5px; }
+}

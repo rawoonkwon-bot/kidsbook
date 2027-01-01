@@ -500,7 +500,7 @@ const ownSet = () => OWN || (OWN = (() => { try { const v = JSON.parse(localStor
 const ownAdd = (isbn) => { ownSet().add(isbn); try { localStorage.setItem(OWN_KEY, JSON.stringify({ d: JSON.parse(localStorage.getItem(OWN_KEY) || "{}").d || "", l: [...OWN] })); } catch { /* 기억만 못 함 */ } };
 const cvAttr = (src, isbn) => {
   const i = /^\d{13}$/.test(isbn || "") ? isbn : "";
-  if (i && src && !String(src).startsWith(COVER_OWN) && ownSet().has(i)) return `src="${COVER_OWN}isbn/${i}.webp" data-isbn="${i}" data-own="1" data-orig="${esc(src)}"`;
+  if (i && src && !/^data:image\/jpeg/.test(src) && !String(src).startsWith(COVER_OWN) && ownSet().has(i)) return `src="${COVER_OWN}isbn/${i}.webp" data-isbn="${i}" data-own="1" data-orig="${esc(src)}"`;
   return `src="${esc(src || "")}"${i ? ` data-isbn="${i}"` : ""}`;
 };
 const ownIsbn = (im) => { const i = im.dataset.isbn || (String(im.currentSrc || im.src).match(/covers\.openlibrary\.org\/b\/isbn\/(\d{13})/) || [])[1] || ""; return /^\d{13}$/.test(i) && !String(im.src).startsWith(COVER_OWN) ? i : ""; };
@@ -3907,6 +3907,7 @@ const DEFAULT_CATS = [
   { key: "en", icon: "abc", name: "영어책", kind: "book" },
   { key: "listen", icon: "headphones", name: "영어영상", kind: "time" },
   { key: "focus", icon: "ear", name: "청독", kind: "focus" },
+  { key: "math", icon: "math-symbols", name: "수학", kind: "time" }, // v767: 새 회원은 수학도 처음부터 (대장님 1/1)
   { key: "memo", icon: "pencil", name: "메모", kind: "note" },
   { key: "secret", icon: "lock", name: "비공개 메모", kind: "note" },
 ];
@@ -3940,7 +3941,7 @@ if (Array.isArray(catList)) { const n = catList.map(catTerm); if (JSON.stringify
 if (!Array.isArray(catList)) {
   // 처음 한 번: 기본 5개 + 이미 기록이 있는 예전 카테고리(수학·기타)
   catList = [...DEFAULT_CATS];
-  for (const c of LEGACY_CATS) if (allJournal.some((j) => j.cat === c.key)) catList.splice(catList.length - 1, 0, c);
+  for (const c of LEGACY_CATS) if (!catList.some((x) => x.key === c.key) && allJournal.some((j) => j.cat === c.key)) catList.splice(catList.length - 1, 0, c);
   store.setItem(CATS_KEY, JSON.stringify(catList));
 }
 // 기록은 있는데 목록에 없는 예전 카테고리는 다시 넣어 둠 (기록이 안 보이게 되는 일 방지)
@@ -4470,7 +4471,9 @@ const dgPen = (rows, c) => (rows.includes('class="dx dx-l') ? `<span class="dg-a
 /* v697: 칸에 바로 넣은 사진 — doc.ph = { 글 자리: [사진 주소] }, doc.photos = 모두 이은 것 */
 const phRowH = (ps) => (ps?.length ? `<div class="ph-row" data-paths="${esc(ps.join("|"))}"></div>` : "");
 const dxpRow = (k, ps) => (ps?.length ? `<div class="ph-row dxp" data-dxp="${esc(k)}" data-paths="${esc(ps.join("|"))}"></div>` : "");
-const dxSee = (doc, k) => dxRead(doc?.at?.[k]) + phRowH(doc?.ph?.[k]);
+const DX_END = "~"; /* v767: 상자 맨 아래 글(그날 전체 이야기) — 책 아래 글은 들여 쓰고, 이 자리는 들여 쓰지 않아요 (대장님 1/1) */
+const dxIn = (h) => (h ? `<div class="dx-b">${h}</div>` : "");
+const dxSee = (doc, k, b) => { const h = dxRead(doc?.at?.[k]) + phRowH(doc?.ph?.[k]); return b ? dxIn(h) : h; };
 const dxSeeTail = (doc, keys) => dxRead(dxTail(doc?.at, keys)) + phRowH(Object.entries(doc?.ph || {}).filter(([k]) => k && !keys.has(k)).flatMap(([, v]) => v));
 const DX_CHIP = `<span class="dx-c">한줄평</span>`; /* v695: 「한줄평」 표시는 글 맨 뒤에 */
 const dxNote = (t) => { const h = dxRead(plainText(t)); return h && `<div class="dx-n">${h.replace(/<\/div>$/, () => `${DX_CHIP}</div>`)}</div>`; };
@@ -4498,7 +4501,7 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
   for (const c of CATS) {
     let rows = "", n = 0;
     const doc = c.kind === "note" ? null : dxDoc(journal, day, c.key), at = doc?.at || {}, dk = new Set();
-    const slot = (k) => { dk.add(k); return own ? dxTa(`data-dx="${esc(k)}"`, String(at[k] || ""), DX_MAX, "글 쓰기") + dxpRow(k, doc?.ph?.[k]) : dxSee(doc, k); }, fresh = own && dxNew === `${day}|${activeKid || ""}|${c.key}`;
+    const slot = (k, b) => { dk.add(k); return own ? (b ? dxTa(`data-dx="${esc(k)}"`, String(at[k] || ""), DX_MAX, "이 기록에 대한 글", c.book || c.hybrid ? "이 책 이야기" : c.key === "listen" ? "이 영상 이야기" : "이 기록 이야기").replace('class="dx', 'class="dx dx-b') : dxTa(`data-dx="${esc(k)}"`, String(at[k] || ""), DX_MAX, k === DX_END ? "전체 이야기" : "글 쓰기", k === DX_END ? `오늘 ${esc(c.name)} 전체 이야기` : "")) + dxpRow(k, doc?.ph?.[k]) : dxSee(doc, k, b); }, fresh = own && dxNew === `${day}|${activeKid || ""}|${c.key}`;
     if (c.book || c.hybrid) {
       const byBook = new Map(); // 같은 책은 한 줄로
       for (const x of booksOn(day, c.key)) { const g = byBook.get(x.r.id); if (g) g.ss.push(x.s); else byBook.set(x.r.id, { r: x.r, ss: [x.s] }); }
@@ -4509,7 +4512,7 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
         const chips = tj.map((j) => `<button type="button" class="t-chip" data-edit="${j.id}" aria-label="읽은 시간 고치기">${fmtMin(j.minutes)}</button>`).join("");
         rows += `<div class="day-item link" data-view="${r.id}">
           ${r.cover ? `<img ${cvAttr(r.cover, r.isbn)} alt="">` : isImp(r) ? "" : nocHtml(r)}
-          <div class="grow"><span class="di-t"><b>${dayLv(r)}${esc(r.title)}${kbMark(r.isbn, r.title)}</b>${dayNth(r, ss, tickGet("nth", () => nthIndex(records)))}${dayScore(r)}</span><small>${sessionsText(ss)}${chips}</small>${dxFin(r, day) ? own && plainText(r.note) === r.note ? `<div class="dx-n">${dxTa(`data-dn="${esc(r.id)}"`, r.note, 250, "한줄평").replace(/<\/div>$/, () => `<i class="dx-m" aria-hidden="true"><s>${esc(r.note)}</s>${DX_CHIP}</i></div>`)}</div>` : dxNote(r.note) : ""}${own ? rmDayOwn(r, ss) : rmDayHtml(ss)}</div></div>${slot("r:" + r.id)}`; // v290: 잠수네에서 옮긴 기록은 표지 네모 없이 글자만
+          <div class="grow"><span class="di-t"><b>${dayLv(r)}${esc(r.title)}${kbMark(r.isbn, r.title)}</b>${dayNth(r, ss, tickGet("nth", () => nthIndex(records)))}${dayScore(r)}</span><small>${sessionsText(ss)}${chips}</small>${dxFin(r, day) ? own && plainText(r.note) === r.note ? `<div class="dx-n">${dxTa(`data-dn="${esc(r.id)}"`, r.note, 250, "한줄평").replace(/<\/div>$/, () => `<i class="dx-m" aria-hidden="true"><s>${esc(r.note)}</s>${DX_CHIP}</i></div>`)}</div>` : dxNote(r.note) : ""}${own ? rmDayOwn(r, ss) : rmDayHtml(ss)}</div></div>${slot("r:" + r.id, !!r.cover || !isImp(r))}`; // v290: 잠수네에서 옮긴 기록은 표지 네모 없이 글자만
       }
     }
     {
@@ -4522,17 +4525,18 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
         const note = c.kind === "note" && !j.what;
         if (own && note && mmOk(j)) { rows += mmRow(j); continue; }
         const main = j.total ? `${c.key === "listen" || c.kind === "focus" ? "전체 들은 시간" : c.kind === "book" ? "전체 읽은 시간" : "전체 한 시간"} ${mins}` : jW(j) || mins || c.name;
-        const sub = many ? "" : j.total ? j.text || "" : j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
+        const sub = !many && !j.total && j.what ? mins : "", memo = !many && !note && (j.total || j.what || mins) ? String(j.text || "").trim() : ""; // v767: 메모는 책 메모처럼 아래 줄에
         rows += `<div class="day-item link" data-edit="${j.id}">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}
-          <div class="grow">${note ? richHtml(j.text, j.photos || [], "ph-row", "dn-text") + docsHtml(j.files) : `${lsN(c, j) ? `<span class="di-t"><b>${lsLv(c, j)}${esc(main)}</b>${lsN(c, j)}</span>` : `<b>${lsLv(c, j)}${esc(main)}</b>`}${sub ? `<small>${esc(sub)}</small>` : ""}${j.photos?.length && !many ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}`}</div>
+          <div class="grow">${note ? richHtml(j.text, j.photos || [], "ph-row", "dn-text") + docsHtml(j.files) : `${lsN(c, j) ? `<span class="di-t"><b>${lsLv(c, j)}${esc(main)}</b>${lsN(c, j)}</span>` : `<b>${lsLv(c, j)}${esc(main)}</b>`}${sub ? `<small>${esc(sub)}</small>` : ""}${memo ? `<small class="rm-memo">${esc(memo)}</small>` : ""}${j.photos?.length && !many ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}`}</div>
           <button type="button" class="x" data-del="${j.id}" aria-label="지우기">✕</button></div>`;
         if (many && sg.at(-1) === j && (sgTx(sg) || sg[0].photos?.length)) rows += `<div class="day-item link sg-sum" data-edit="${sg[0].id}"><div class="grow"><small>${esc(sgTx(sg))}</small>${sg[0].photos?.length ? `<div class="ph-row" data-paths="${esc(sg[0].photos.join("|"))}"></div>` : ""}</div></div>`;
-        if (c.kind !== "note") rows += slot("j:" + j.id);
+        if (c.kind !== "note") rows += slot("j:" + j.id, !!j.cover);
       }
     }
     if (c.kind === "note" && own) { if (fresh && !rows.includes("data-mm=")) rows += mmRow(null); rows = rows.replace(/<div class="dx( e)?"(?![\s\S]*<div class="dx[ "])/, `<div class="dx dx-l$1"`); }
     if (c.kind !== "note" && (n || doc || fresh || journalOn(day, c.key).some((j) => j.total))) { // 맨 위 글 + 줄마다 다음 글 + 맨 아래 넉넉한 빈 줄
-      for (const k of new Set([...Object.keys(at), ...Object.keys(doc?.ph || {})])) if (k && !dk.has(k) && (String(at[k] || "").trim() || doc.ph?.[k]?.length)) rows += slot(k); // 지운 책 다음에 쓴 글도 남겨요
+      for (const k of new Set([...Object.keys(at), ...Object.keys(doc?.ph || {})])) if (k && k !== DX_END && !dk.has(k) && (String(at[k] || "").trim() || doc.ph?.[k]?.length)) rows += slot(k); // 지운 책 다음에 쓴 글도 남겨요
+      if (rows.includes("day-item") || at[DX_END] || doc?.ph?.[DX_END]) rows += slot(DX_END);
       rows = slot("") + rows; if (own) rows = rows.replace(/<div class="dx( e)?"(?![\s\S]*<div class="dx[ "])/, `<div class="dx dx-l$1"`);
     }
     if (c.tot) { // 한글책·영어책·청독·영어영상·수학(v567): 제목 줄에서 그날 전체 시간을 바로 적기 (기록이 없는 날도 칸은 보여요)
@@ -4794,7 +4798,8 @@ function openEntry(cat, entry = null, total = false) {
   $("eText").rows = c.kind === "note" ? 9 : c.text ? 5 : 2;
   eRich.photos().forEach((p) => p.file && URL.revokeObjectURL(p.url));
   const isNote = c.kind === "note";
-  $("eTextWrap").hidden = isNote || !(entry?.text || entry?.photos?.length); /* v697: 글 · 사진은 포폴 칸에 바로 (예전 메모가 있는 기록만 보여요) */ $("eRichWrap").hidden = !isNote;
+  const mathM = !entryTotal && ["math", "listen", "focus"].includes(cat); // v767: 기본 칸은 책처럼 창에도 메모 칸 (대장님 1/1). 직접 만든 칸은 포폴 칸에 바로
+  $("eTextWrap").hidden = isNote || !(mathM || entry?.text || entry?.photos?.length); /* v697: 나머지 글 · 사진은 포폴 칸에 바로 (예전 메모가 있는 기록만 보여요) */ if (mathM) { $("eTextLabel").textContent = "메모"; $("eText").placeholder = cat === "math" ? "어려웠던 문제, 잘한 점을 짧게" : "재미있던 장면, 아이가 한 말을 짧게"; } $("eRichWrap").hidden = !isNote;
   const items = (entry?.photos || []).map((path) => ({ path, url: "" }));
   eRich.set(isNote ? entry?.text || "" : "", items);
   eBox.set(isNote ? entry?.files || [] : []);
@@ -8927,7 +8932,7 @@ function blTabDefault(st, kl) { return st.data && kl.length ? "sh" : "bl"; } // 
 const ymOf = (d) => d.slice(0, 7);
 // 이웃 블로그 포트폴리오: 내 포트폴리오 화면과 같은 모양 (보기만)
 function pfCats(st, kid) {
-  const list = Array.isArray(st.data?.cats) && st.data.cats.length ? st.data.cats : [...DEFAULT_CATS, ...LEGACY_CATS];
+  const list = Array.isArray(st.data?.cats) && st.data.cats.length ? st.data.cats : [...DEFAULT_CATS, ...LEGACY_CATS.filter((c) => !DEFAULT_CATS.some((x) => x.key === c.key))];
   return catsFor(kid, list).filter((c) => !c.hidden && c.key !== "secret").map(decorate);
 }
 function pfDayData(st, kl, kid, cats) {
@@ -8979,10 +8984,10 @@ function pfPane(st, kl, kid) {
   }
   const pdm = st.pday ? pfDayMins(groups(st.pday)) : { all: 0, by: [] };
   const dayHtml = st.pday ? groups(st.pday).map(({ c, rows, tot, dx }) => `<section class="day-group"><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(tot)}</span>` : ""}${rows.length ? `<small>${rows.length}</small>` : ""}</h4>${dxSee(dx, "")}${rows.map((x) => {
-      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img ${cvAttr(x.r.cover, x.r.isbn)} alt="">` : isImp(x.r) ? "" : `<span class="noc"></span>`}<div class="grow"><span class="di-t"><b>${dayLv(x.r)}${esc(x.r.title)}</b>${dayNth(x.r, x.ss, tickGet("nth|" + st.uid + "|" + kid, () => nthIndex(kidRecs(st, kl, kid))))}${dayScore(x.r)}</span><small>${sessionsText(x.ss)}${byBookMins(x)}</small>${dxFin(x.r, st.pday) ? dxNote(x.r.note) : ""}</div></div>${dxSee(dx, "r:" + x.r.id)}`;
+      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img ${cvAttr(x.r.cover, x.r.isbn)} alt="">` : isImp(x.r) ? "" : `<span class="noc"></span>`}<div class="grow"><span class="di-t"><b>${dayLv(x.r)}${esc(x.r.title)}</b>${dayNth(x.r, x.ss, tickGet("nth|" + st.uid + "|" + kid, () => nthIndex(kidRecs(st, kl, kid))))}${dayScore(x.r)}</span><small>${sessionsText(x.ss)}${byBookMins(x)}</small>${dxFin(x.r, st.pday) ? dxNote(x.r.note) : ""}${rmDayHtml(x.ss)}</div></div>${dxSee(dx, "r:" + x.r.id, !!x.r.cover || !isImp(x.r))}`; // v767: 책 메모도 보여요 (대장님 1/1)
       const j = x.j, mins = j.minutes ? fmtMin(j.minutes) : "", note = c.kind === "note" && !j.what, sg = sgOf(j, rows.map((y) => y.j).filter(Boolean)), many = sg.length > 1;
-      const main = jW(j) || mins || c.name, sub = many ? "" : j.what ? [mins, j.text || ""].filter(Boolean).join(" · ") : mins ? j.text || "" : "";
-      return `<div class="day-item${wbAble(j) ? ` link" data-act="wbgo" data-w="${esc(j.what)}` : ""}">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(j.text || "")}</small>` : `<b>${lsLv(c, j)}${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}`}${j.photos?.length && !many ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}${docsHtml(j.files)}</div></div>${many && sg.at(-1) === j && (sgTx(sg) || sg[0].photos?.length) ? `<div class="day-item sg-sum"><div class="grow"><small>${esc(sgTx(sg))}</small>${sg[0].photos?.length ? `<div class="ph-row" data-paths="${esc(sg[0].photos.join("|"))}"></div>` : ""}</div></div>` : ""}${dxSee(dx, "j:" + j.id)}`;
+      const main = jW(j) || mins || c.name, sub = !many && j.what ? mins : "", memo = !many && !note && (j.what || mins) ? String(j.text || "").trim() : "";
+      return `<div class="day-item${wbAble(j) ? ` link" data-act="wbgo" data-w="${esc(j.what)}` : ""}">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(j.text || "")}</small>` : `<b>${lsLv(c, j)}${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${memo ? `<small class="rm-memo">${esc(memo)}</small>` : ""}`}${j.photos?.length && !many ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}${docsHtml(j.files)}</div></div>${many && sg.at(-1) === j && (sgTx(sg) || sg[0].photos?.length) ? `<div class="day-item sg-sum"><div class="grow"><small>${esc(sgTx(sg))}</small>${sg[0].photos?.length ? `<div class="ph-row" data-paths="${esc(sg[0].photos.join("|"))}"></div>` : ""}</div></div>` : ""}${dxSee(dx, "j:" + j.id, !!j.cover)}`;
     }).join("")}${dxSeeTail(dx, new Set(rows.map((x) => (x.r ? "r:" + x.r.id : "j:" + x.j.id))))}</section>`).join("") : "";
   const attHtml = attOtherHas(st.uid, `${kid}|${st.pm}|month`) ? ` · <b class="att-ok">${attMedal(m)}개근!</b>` : ""; // v570: 다른 집 달력에도 개근 도장
   const momCal = !!kl.find((k) => k.id === kid)?.adult; // v577: 다른 집도 엄마(어른) 달력은 분홍 (내 포트폴리오와 같게)
@@ -12141,7 +12146,7 @@ async function openAdmin() {
     admRepSum(reps.length); $("admMemSum").textContent = `${ms.length}명 · 찾기 · 골라 보기`;
     $("admGr").innerHTML = `<option value="">학년 전체</option>` + KG_ORDER.filter((g) => ms.length && admMembers.some((m) => m.grades.includes(g))).map((g) => `<option value="${g}"${admGr === g ? " selected" : ""}>${g === "?" ? "학년 모름" : g}</option>`).join("");
     paintAdmList();
-    paintArReq(); paintVdReq(); paintVlVote();
+    paintArReq(); paintCvReq(); paintVdReq(); paintVlVote();
     paintAdmMenu();
     paintAdmDl();
     paintAdmCorner();
@@ -13799,6 +13804,20 @@ async function paintAdmWs() {
 }
 $("admWs").addEventListener("click", (e) => { const b = e.target.closest("[data-wsd]"); if (!b) return; admWsDays = +b.dataset.wsd; paintAdmWs().then(() => { const d = $("admWs").querySelector("details"); if (d) d.open = true; }); });
 // AR 고쳐 달라는 요청 (v238)
+async function paintCvReq() { // v767: 회원이 바꾼 표지 — 지금 것과 나란히 보고 도서관에 쓸지 정해요
+  const box = $("admCvReq");
+  try {
+    const q = await sync.adminCoverReqs(); admFbN("cv", q.length); box.hidden = !q.length;
+    box.innerHTML = `<details${q.length ? " open" : ""}><summary>📕 회원이 바꾼 표지 <b>${q.length}개</b></summary><ul>${q.map((x) => `<li data-cvq="${esc(x.id)}"><div><b>${esc(x.title)}</b><small>${esc(x.nick || "(별명 없음)")} · ${ago(x.at)}${x.inlib ? ` · ${x.houses || 0}집이 읽은 책` : " · 도서관에는 내일부터 나오는 책"}</small></div>
+      <div class="cvq"><figure>${x.now ? `<img src="${esc(x.now)}" alt="지금 표지">` : `<i>표지 없음</i>`}<figcaption>지금</figcaption></figure><span>→</span><figure><img src="${esc(x.img)}" alt="새 표지"><figcaption>새 표지</figcaption></figure></div>
+      <span><button type="button" class="btn mini" data-cvqa="1">도서관에 쓰기</button><button type="button" class="btn mini ghost" data-cvqa="0">그대로 두기</button></span></li>`).join("")}</ul></details>`;
+    box._q = q;
+  } catch { box.hidden = true; }
+}
+$("admCvReq").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-cvqa]"); if (!b) return; const id = b.closest("[data-cvq]").dataset.cvq, x = $("admCvReq")._q.find((y) => y.id === id), on = b.dataset.cvqa === "1"; b.disabled = true;
+  try { const r = on ? await sync.adminCoverUse(id, x.img) : await sync.adminCoverKeep(id); toast(r === "ok" ? "도서관 표지를 바꿨어요" : r === "kept" ? "도서관은 그대로 두었어요. 그 회원 책장에는 남아요" : "이미 처리한 표지예요", 3000); paintCvReq(); } catch { toast("처리하지 못했어요. 잠시 뒤 다시 눌러 주세요"); b.disabled = false; }
+});
 async function paintArReq() {
   const box = $("admArReq");
   try {
@@ -15544,7 +15563,7 @@ const RM_MAX = 5;
 $("focusRow").insertAdjacentHTML("afterend", `<div class="field" id="rmWrap"><span>메모</span>
   <textarea id="rMemo" class="rm-ta" maxlength="300" rows="2" placeholder="오늘 읽으며 든 생각, 아이가 한 말을 짧게"></textarea>
   <div class="rm-ph" id="rmPh"></div>
-  <small class="rm-hint">표지가 없는 책은 첫 사진이 표지 자리에 작게 들어가요</small>
+  <small class="rm-hint">표지가 없는 책은 첫 사진이 표지 자리에 작게 들어가요</small><small class="rm-pub">공개한 포트폴리오면 다른 집도 볼 수 있어요</small>
   <input type="file" id="rmIn" accept="image/*" multiple hidden></div>`);
 (() => { // 표지 칸을 누르면 표지 사진 고르기
   const img = $("rCover"), w = document.createElement("div");
@@ -15554,21 +15573,30 @@ $("focusRow").insertAdjacentHTML("afterend", `<div class="field" id="rmWrap"><sp
 })();
 /* v727: 책 화면 · 포트폴리오의 빈 표지 칸을 누르면 바로 표지 사진 (찍기 · 고르기). 표지가 있는 책은 그대로, 내가 찍은 표지는 다시 찍을 수 있어요 */
 let covFor = null;
+const covShow = (r) => { saveRecords(); render(); if (viewing?.id === r.id && $("viewDialog").open) setImg($("vCover"), r.cover); if (openDayKey && $("dayDialog").open) fillDay(openDayKey); };
+function covSheet(r) { // v767: 표지 바꾸기 창
+  let d = $("covDlg"); if (!d) { document.body.insertAdjacentHTML("beforeend", `<dialog id="covDlg" class="cov-d"><b>표지 바꾸기</b><img id="covNow" alt="지금 표지"><p>내 책장에는 바로 바뀌어요.<br>도서관에는 관리자가 확인한 뒤 보여요.</p><button type="button" class="btn dark" data-cvb="pick">사진 찍기 · 고르기</button><button type="button" class="btn ghost" data-cvb="back">원래 표지로</button><button type="button" class="btn ghost" data-cvb="x">닫기</button></dialog>`); d = $("covDlg");
+    d.addEventListener("click", (e) => { const b = e.target.closest("[data-cvb]"); if (!b) { if (e.target === d) d.close(); return; } const x = records.find((y) => y.id === covFor); d.close(); if (b.dataset.cvb === "pick") $("covIn").click(); else if (b.dataset.cvb === "back" && x && "cover0" in x) { x.cover = x.cover0; delete x.cover0; covShow(x); sync.coverAskOff(x.title).catch(() => {}); toast("원래 표지로 돌렸어요"); } }); }
+  setImg($("covNow"), r.cover); d.querySelector("[data-cvb=back]").hidden = !("cover0" in r); d.showModal();
+}
 const covMine = (s) => String(s || "").startsWith("data:image/jpeg"), covBlank = (s) => !s || String(s).startsWith("data:image/gif");
 (() => {
   const img = $("vCover"), w = document.createElement("div");
   w.className = "cv-pick"; w.id = "vCovPick"; img.parentNode.insertBefore(w, img); w.append(img);
-  w.insertAdjacentHTML("beforeend", `<span class="cv-cam" id="vCam" hidden>${ico("camera")}표지 사진</span><input type="file" id="covIn" accept="image/*" hidden>`);
-  const ui = () => { const s = img.getAttribute("src") || "", b = !PEEK && covBlank(s), on = b || (!PEEK && covMine(s)); $("vCam").hidden = !b; w.classList.toggle("on", on); if (on) { w.tabIndex = 0; w.setAttribute("role", "button"); w.setAttribute("aria-label", b ? "표지 사진 넣기" : "표지 사진 다시 찍기"); } else { w.removeAttribute("tabindex"); w.removeAttribute("role"); w.removeAttribute("aria-label"); } };
+  w.insertAdjacentHTML("beforeend", `<span class="cv-cam" id="vCam" hidden>${ico("camera")}표지 사진</span><span class="cv-chg" id="vChg" hidden>${ico("camera")}바꾸기</span><input type="file" id="covIn" accept="image/*" hidden>`);
+  /* v767: 표지가 있는 책도 눌러서 바꿔요. 내 책장은 바로, 도서관은 관리자가 확인한 뒤 (케일런님 · 대장님 1/1) */
+  const ui = () => { const s = img.getAttribute("src") || "", b = !PEEK && covBlank(s), on = !PEEK; $("vCam").hidden = !b; $("vChg").hidden = b || !on; w.classList.toggle("on", on); if (on) { w.tabIndex = 0; w.setAttribute("role", "button"); w.setAttribute("aria-label", b ? "표지 사진 넣기" : "표지 바꾸기"); } else { w.removeAttribute("tabindex"); w.removeAttribute("role"); w.removeAttribute("aria-label"); } };
   img.addEventListener("load", ui);
-  w.addEventListener("click", (e) => { if (e.target.tagName === "INPUT" || !w.classList.contains("on") || !viewing) return; covFor = viewing.id; $("covIn").click(); });
+  w.addEventListener("click", (e) => { if (e.target.tagName === "INPUT" || !w.classList.contains("on") || !viewing) return; covFor = viewing.id; if (covBlank(img.getAttribute("src"))) $("covIn").click(); else covSheet(viewing); });
   w.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); w.click(); } });
   document.addEventListener("click", (e) => { const c = e.target.closest?.("[data-cov]"); if (!c || PEEK) return; e.preventDefault(); e.stopPropagation(); covFor = c.dataset.cov; $("covIn").click(); }, true);
   $("covIn").addEventListener("change", async () => {
     const f = $("covIn").files[0], r = records.find((x) => x.id === covFor); $("covIn").value = ""; covFor = null; if (!f || !r) return;
-    try { r.cover = await tinyCover(f); } catch { toast("사진을 열지 못했어요"); return; }
-    saveRecords(); render(); if (viewing?.id === r.id && $("viewDialog").open) setImg($("vCover"), r.cover); if (openDayKey && $("dayDialog").open) fillDay(openDayKey);
-    toast("✓ 표지 사진을 넣었어요");
+    let t, big; try { t = await tinyCover(f); big = await tinyCover(f, 400); } catch { toast("사진을 열지 못했어요"); return; }
+    if (!("cover0" in r)) r.cover0 = covMine(r.cover) ? "" : r.cover || ""; // 원래 표지 기억
+    r.cover = t; covShow(r);
+    let a = ""; if (!KID) { try { a = await sync.coverAsk({ title: r.title, isbn: r.isbn || "", lang: r.shelf === "ko" ? "ko" : "en", old: r.cover0 || "", img: big }); } catch { /* 내 책장에는 들어갔어요 */ } }
+    toast(a === "ok" ? "✓ 내 책장 표지를 바꿨어요. 도서관에는 관리자가 확인한 뒤 보여요" : "✓ 내 책장 표지를 바꿨어요", 3500);
   });
 })();
 $("rMemo").addEventListener("input", (e) => { const t = e.target; t.style.height = "auto"; t.style.height = Math.max(104, t.scrollHeight + 2) + "px"; }); // v534: 쓰는 만큼 늘어나요
@@ -15584,9 +15612,9 @@ function rmPaint() {
     + (RM.files.length < RM_MAX ? `<button type="button" class="rm-add" id="rmAdd">${ico("camera")}사진</button>` : "");
 }
 // 아주 작은 표지 (가로 120): 기록 안에 바로 넣어 어디서나 표지처럼 보임
-async function tinyCover(file) {
+async function tinyCover(file, W = 120) {
   const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file));
-  const s = Math.min(1, 120 / bmp.width, 180 / bmp.height);
+  const s = Math.min(1, W / bmp.width, (W * 1.5) / bmp.height);
   const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s);
   cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close?.();
   return cv.toDataURL("image/jpeg", 0.72);
@@ -15750,7 +15778,7 @@ $("vsDel").addEventListener("click", () => {
 });
 // 영어영상 · 수학 등 (일기가 아닌 칸): 한 줄 메모 아래 사진
 var EJ = [];
-$("eTextWrap").insertAdjacentHTML("beforeend", `<div class="rm-ph" id="ejPh"></div><input type="file" id="ejIn" accept="image/*" multiple hidden>`);
+$("eTextWrap").insertAdjacentHTML("beforeend", `<small class="rm-pub">공개한 포트폴리오면 다른 집도 볼 수 있어요</small><div class="rm-ph" id="ejPh"></div><input type="file" id="ejIn" accept="image/*" multiple hidden>`);
 function ejLoad(paths) { EJ = (paths || []).map((path) => ({ path, url: "" })); const paint = () => phPick(EJ, $("ejPh"), "ejAdd"); paint(); phUrls(EJ, paint); }
 const ejItems = () => EJ.slice();
 $("ejPh").addEventListener("click", (e) => {

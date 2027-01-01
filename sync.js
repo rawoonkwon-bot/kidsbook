@@ -2216,6 +2216,17 @@ export async function coverPut(key, blob) {
   return !error || /exist|duplicate/i.test(error.message || "");
 }
 
+// v767: 회원이 바꾼 표지 — 관리자가 확인한 뒤 도서관에 (확인 전 그림은 공개 보관함에 안 올려요)
+export const coverAsk = (x) => rpc("cover_ask", { p_title: x.title, p_isbn: x.isbn, p_lang: x.lang, p_old: x.old, p_img: x.img });
+export const coverAskOff = (t) => rpc("cover_ask_off", { p_title: t });
+export const adminCoverReqs = () => rpc("admin_cover_reqs");
+export const adminCoverKeep = (id) => rpc("admin_cover_done", { p_id: id, p_key: null });
+export async function adminCoverUse(id, img) {
+  const c = await client(), b = await (await fetch(img)).blob(), key = `mem/${[...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, "0")).join("")}.webp`;
+  const { error } = await c.storage.from("covers").upload(key, b, { contentType: b.type, cacheControl: "31536000", upsert: false }); if (error) throw error;
+  return rpc("admin_cover_done", { p_id: id, p_key: key });
+}
+
 // ---------- 엄마 얼굴 사진 (작게 줄여서 avatars 버킷의 내 폴더에) ----------
 export async function uploadAvatar(blob) {
   const c = await client();
