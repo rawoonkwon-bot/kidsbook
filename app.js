@@ -9938,7 +9938,7 @@ const planAmt = (day, key) => { // 그날 그 분류에 남긴 기록 수 (책 �
 const planCtx = () => ({ kids: () => kids, kid: kidNow, setKid: (id) => { if (id !== activeKid) setKid(id); }, kidDev: !!KID, toast, cats: () => CATS.filter((c) => c.key !== "secret" || !KID), cat: (k) => CAT[k] || null, amount: planAmt,
   seeDay: (d) => { selDay = d; calYM = d.slice(0, 7); go("port"); renderCalendar(); $("dayInline").scrollIntoView({ block: "start", behavior: "smooth" }); },
   record: (d, k) => { openDay(d); if (dayPanel !== k) $("dayCats").querySelector(`[data-cat="${CSS.escape(k)}"]`)?.click(); } });
-const planMod = () => import("./plan.js?v756");
+const planMod = () => import("./plan.js?v757");
 $("portPlan").addEventListener("click", async () => {
   if (PEEK) return; if (!AUTH.user) { toast("로그인하면 계획을 세울 수 있어요"); return; } if (!kids.length) { toast("먼저 아이를 등록해 주세요"); return; } if (!kidNow()) setKid(kids[0].id);
   dxSave(); try { (await planMod()).openPlan(planCtx()); } catch { toast("열지 못했어요. 인터넷 연결을 확인해 주세요"); }
