@@ -21,6 +21,7 @@ h1{margin:0;font-size:20px;letter-spacing:-.02em;color:#1F4027}.me{margin-left:a
 .how{background:var(--card);border-radius:16px;padding:14px 18px}.how p{margin:0 0 8px}.how ol{margin:0;padding-left:20px}.how li{margin:4px 0}.how a,.login a{color:var(--g);font-weight:700}
 .login{margin:0;background:#FAEEDA;border-radius:12px;padding:12px 16px}
 .mode{display:flex;gap:5px;margin-bottom:-10px}.mode button{flex:1;min-height:46px;border:0;border-radius:15px 15px 0 0;background:var(--soft);font-weight:700;font-size:16px;color:#5B5A4F}.mode [aria-pressed=true]{background:var(--tab);color:var(--ink)}
+.dn{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin:0 0 10px;padding:11px 16px;border-radius:16px;background:#E6F0E1;color:#1F4A28;font-size:16px}.dn b{font-size:20px}.dn small{font-size:13.5px;color:#4A5A48}.dn[hidden]{display:none}
 .rw em.wt{padding:5px 10px;border-radius:99px;white-space:nowrap;background:#FFE9A8;color:#5A4300}.wtp{margin:0 0 8px;padding:9px 12px;border-radius:12px;background:#FFF4D1;color:#5A4300;font-weight:700}
 .bar{display:none}.side>b,.note,.tabs i{display:none}
 .tabs{display:flex;background:var(--tab);border-radius:0 0 15px 15px;padding:6px}.tabs button{flex:1 1 auto;border:0;border-radius:99px;background:none;min-height:44px;padding:0 4px;font-size:14.5px;white-space:nowrap}.tabs [aria-pressed=true]{background:#fff;font-weight:700}
@@ -96,10 +97,10 @@ main{display:grid;grid-template-columns:210px minmax(0,1fr) 336px;column-gap:24p
 <p class="login" id="login" hidden></p>
 <div class="dr" id="dr" hidden><span>오늘의 바나나 추첨을 할 수 있어요</span><button id="drGo">추첨하기</button></div>
 <div class="mode" id="mode" role="group" aria-label="무엇을 채울까요"><button data-m="ko">한글책</button><button data-m="en">영어책</button></div>
-<div class="bar"><button data-s="left">남은 책</button><button data-s="all">모든 책</button><button data-s="my">내가 적은 책</button><span id="all"></span></div>
+<div class="bar"><button data-s="left">남은 책</button><button data-s="all">모든 책</button><button data-s="my">내가 적은 책</button></div>
 <div class="side"><b id="sideT"></b><div class="tabs" id="tabs"></div><p class="note">한 권 채우면 <b>바나나 1개</b><br>하루 한 번 <b>바나나 추첨</b><br>제일 많이 채운 분께 <b>상품</b></p></div>
 <div class="fd"><input id="q" type="search" placeholder="제목 · 작가 · 시리즈" aria-label="책 찾기"><select id="see" aria-label="보일 책"><option value="left">남은 책</option><option value="all">모든 책</option><option value="my">내가 적은 책</option></select></div>
-<div class="mid"><div class="t5" id="t5" hidden></div><div class="gh" id="gh" hidden></div><p class="se" id="gn" hidden></p><ul id="list"></ul><p id="none">책을 불러오는 중이에요…</p><nav class="pg" id="pg" aria-label="페이지" hidden></nav><p class="se an" id="all2" style="text-align:center"></p>
+<div class="mid"><p class="dn" id="dn" role="status" hidden></p><div class="t5" id="t5" hidden></div><div class="gh" id="gh" hidden></div><p class="se" id="gn" hidden></p><ul id="list"></ul><p id="none">책을 불러오는 중이에요…</p><nav class="pg" id="pg" aria-label="페이지" hidden></nav>
 <details id="adm" hidden><summary>누가 몇 권 찾았나요? (관리자만 보여요)</summary><div id="rank"></div></details></div>
 <div id="bg" hidden></div><section id="pan" tabindex="-1" aria-label="책 정보 적기" hidden></section>
 </main>
@@ -135,7 +136,10 @@ const AW=(d,z=20)=>'<svg viewBox="0 0 24 24" width="'+z+'" height="'+z+'" fill="
 const wide=matchMedia("(min-width:1000px)"),mid2=matchMedia("(min-width:700px)");
 let MM={en:{},ko:{}},DM={},V=[],P=1;
 // v765: 한글책은 두 집이 같아야 정해져요. 먼저 고른 집이 있는 책을 맨 앞으로
-const wt=i=>{if(md!=="ko")return 0;const g=KO[key(i)];return !g||g.my||g.lv&&g.fd?0:g.n};
+const wt=i=>{if(md!=="ko")return 0;const g=KO[key(i)];return !g||g.my||g.lv?0:g.n};
+// v766: 「남은 책」에서는 정해진 책 · 내가 채운 책이 바로 빠져요 (수준이 정해지면 정해진 책)
+let RR=[];const isOut=k=>k!=null&&$("see").value==="left"&&!$("q").value.trim()&&!!(md==="ko"?KO[k]?.my||KO[k]?.lv:S.got[k]);
+const out=k=>{if(isOut(k))rowEl(k)?.closest("li")?.remove()};
 const row=i=>{
   const b=B[i],k=key(i),ko=md==="ko",g=ko?KO[k]:S.got[k],tag=!ko?(g?val(g):none.has(k)?"못 찾았어요":""):g?.lv||g?.fd?[nm(g.lv),g.fd].filter(Boolean).join(" · "):g?.my?"내가 고름":wt(i)?"한 집만 더!":"";
   return `<button class="rw" data-i="${i}"${opn===k?' aria-current="true"':""}>${cv(b[9])}<span><b>${E(b[1])}</b><small>${E([b[2],b[8]||(ko&&b[3]?"시리즈":"")].filter(Boolean).join(" · "))}</small></span>${tag||MM[md][k]?`<em${wt(i)?' class="wt"':""}>${E(tag||"메모")}</em>`:""}${AW(RA,18)}</button>`;
@@ -166,15 +170,16 @@ const paint=()=>{
    +'<p class="er" role="alert" hidden></p>'+(on?'<div class="bt">'+(a||'<button class="sb" data-a="mm">메모 저장</button>')+'</div>':"")+'<button class="tx nx" data-a="nx">'+(a?"건너뛰고 다음 책 ›":"다음 책 ›")+'</button>';
 };
 const count=()=>{
-  let a;if(md==="ko"){const g=Object.values(KO);$("mine").textContent=g.filter(x=>x.my).length;a=`다 함께 정한 책 ${g.filter(x=>x.lv||x.fd).length.toLocaleString()} / ${B.length.toLocaleString()}권`}
-  else{const g=Object.values(S.got);$("mine").textContent=g.filter(x=>x.m).length;a=`다 함께 채운 책 ${g.length.toLocaleString()} / ${B.length.toLocaleString()}권`}
-  $("all").textContent=$("all2").textContent=on&&B.length?a:"";
+  const n=x=>x.toLocaleString();let h="",m,d;
+  if(md==="ko"){const g=Object.values(KO),w=B.reduce((a,b,i)=>a+(wt(i)?1:0),0);m=g.filter(x=>x.my).length;d=g.filter(x=>x.lv).length;h=`지금까지 <b>${n(d)}권</b> 정해졌어요${w?`<small>한 집만 더 고르면 정해질 책 ${n(w)}권</small>`:""}`}
+  else{const g=Object.values(S.got);m=g.filter(x=>x.m).length;d=g.length;h=`지금까지 <b>${n(d)}권</b> 채웠어요<small>남은 책 ${n(Math.max(0,B.filter(b=>!S.got[b[6]]).length))}권</small>`}
+  $("mine").textContent=m;$("dn").hidden=!(on&&B.length);if($("dn").innerHTML!==h)$("dn").innerHTML=h;
 };
 const OT="그 밖의 책",NB="노부영",NBT="노부영은 AR이나 렉사일이 거의 안 나와요. 찾아보고 없으면 「못 찾았어요」를 눌러 주세요.",grpd=()=>md==="en"&&(kind===0||kind===2),gof=b=>GN[b[0]+"|"+b[7]]>1?b[7]:OT;
 const sk=x=>{const m=/^(\D*)(\d*)(\+?)/.exec(x);return [x?0:1,m[1],+m[2]+(m[3]?.5:0)]},scmp=(a,b)=>{const x=sk(a),y=sk(b);return x[0]-y[0]||x[1].localeCompare(y[1])||x[2]-y[2]};
 const draw=()=>{
   const q=$("q").value.trim().toLowerCase(),see=$("see").value,my=see==="my",left=see==="left",L=[],KN=[0,0,0,0,0];
-  B.forEach((b,i)=>{const k=key(i);if(md==="ko"){const h=KO[k];if(my?!h?.my:left&&(h?.my||(h?.lv&&h?.fd))&&!q)return}else{const g=S.got[k];if(my?!(g?.m||g?.d?.some(x=>x.m)||none.has(k)):left&&g&&!q)return}
+  B.forEach((b,i)=>{const k=key(i);if(md==="ko"){const h=KO[k];if(my?!h?.my:left&&(h?.my||h?.lv)&&!q)return}else{const g=S.got[k];if(my?!(g?.m||g?.d?.some(x=>x.m)||none.has(k)):left&&g&&!q)return}
     if(q&&!`${b[1]} ${b[2]} ${b[3]} ${b[7]||""}`.toLowerCase().includes(q))return;KN[b[0]]++;if(b[0]===kind||my||q)L.push(i)});
   $("tabs").innerHTML=KD.map((k,i)=>`<button data-k="${i}" aria-pressed="${i===kind&&!my&&!q}">${E(k)}<i>${KN[i].toLocaleString()}</i></button>`).join("");
   document.querySelectorAll(".bar [data-s]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===see));
@@ -185,7 +190,7 @@ const draw=()=>{
     if(su.length>1)R=R.filter(i=>!gl||B[i][8]===gl).sort((a,b)=>scmp(B[a][8],B[b][8]));
     $("gh").innerHTML=`<button data-a="gb" aria-label="${E(gp)}, 시리즈 전체로">${AW(LA)}<span>${E(gp)}</span></button><small>${t.toLocaleString()}권</small>${su.length>1?`<select id="gl" aria-label="단계"><option value="">모든 단계</option>${su.filter(Boolean).map(x=>`<option${x===gl?" selected":""}>${E(x)}</option>`).join("")}</select>`:""}`}
   t5vis();$("gh").hidden=!gm||sr;$("gn").hidden=!(gm&&!sr&&gp.startsWith(NB));$("gn").textContent=NBT;
-  const z=wide.matches?(sr?24:16):mid2.matches?16:8;P=Math.max(1,Math.ceil(R.length/z));pn=Math.min(pn,P-1);const W=R.slice(pn*z,pn*z+z);V=sr?[]:W;
+  const z=wide.matches?(sr?24:16):mid2.matches?16:8;P=Math.max(1,Math.ceil(R.length/z));pn=Math.min(pn,P-1);const W=R.slice(pn*z,pn*z+z);V=sr?[]:W;RR=sr?[]:R;
   if(!V.some(i=>key(i)===opn))opn=wide.matches&&V.length?key(V[0]):null;
   if(V.length)$("main").dataset.p=1;else delete $("main").dataset.p;
   const gr=x=>`<button class="rw" data-g="${E(x[0])}">${cv(x[2])}<span><b>${E(x[0])}</b></span><u>${x[1]}권</u>${AW(RA,18)}</button></li>`;
@@ -198,9 +203,9 @@ const go=()=>{opn=edit=null;draw();const y=$("mode").getBoundingClientRect().top
 const rowEl=k=>[...$("list").querySelectorAll("[data-i]")].find(x=>key(x.dataset.i)===k);
 const rep=k=>{const o=rowEl(k);if(o)o.outerHTML=row(+o.dataset.i)};
 const one=()=>{rep(opn);paint();count()};
-const openB=k=>{const o=opn;opn=k;edit=null;rep(o);rep(k);paint();if(!wide.matches)$("pan").focus({preventScroll:true})};
-const shut=()=>{const k=opn;opn=edit=null;rep(k);paint();rowEl(k)?.focus({preventScroll:true})};
-const next=()=>{const n=V.findIndex(i=>key(i)===opn);if(V[n+1]!=null)return openB(key(V[n+1]));if(pn<P-1){pn++;opn=edit=null;draw();if(V.length)openB(key(V[0]))}else shut()};
+const openB=k=>{const o=opn;if(isOut(o)&&o!==k){opn=k;edit=null;draw();if(!wide.matches)$("pan").focus({preventScroll:true});return}opn=k;edit=null;rep(o);rep(k);paint();if(!wide.matches)$("pan").focus({preventScroll:true})};
+const shut=()=>{const k=opn;if(isOut(k)){opn=edit=null;draw();return}opn=edit=null;rep(k);paint();rowEl(k)?.focus({preventScroll:true})};
+const next=()=>{if(isOut(opn)){const j=RR[RR.findIndex(i=>key(i)===opn)+1],nk=j==null?null:key(j);edit=null;opn=nk;draw();if(nk&&opn!==nk){pn++;opn=nk;draw()}if(nk&&!wide.matches){$("pan").scrollTop=0;$("pan").focus({preventScroll:true})}return}const n=V.findIndex(i=>key(i)===opn);if(V[n+1]!=null)return openB(key(V[n+1]));if(pn<P-1){pn++;opn=edit=null;draw();if(V.length)openB(key(V[0]))}else shut()};
 const fail=(li,m)=>{const p=li.querySelector(".er");p.textContent=m;p.hidden=false;li.querySelectorAll("button").forEach(b=>b.disabled=false)};
 const ERR=e=>({login:"로그인이 풀렸어요. 바나나북코드에서 다시 로그인해 주세요.",kid:"아이 기기에서는 적을 수 없어요.",banned:"지금은 적을 수 없어요.",book:"이 책은 지금 적을 수 없어요. 다른 책을 골라 주세요."})[String(e?.message||"").trim()]||(BUSY(e)?"지금 서버가 바빠요. 잠시 뒤 다시 눌러 주세요.":navigator.onLine===false||/fetch|load failed|network/i.test(String(e?.message||""))?"인터넷이 잠깐 끊긴 것 같아요. 확인하고 다시 눌러 주세요.":"저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
 const lock=()=>$("pan").querySelectorAll("button").forEach(b=>b.disabled=true);
@@ -212,16 +217,16 @@ async function send(f,a){
   try{
     await memo(k);const r=await rpc(f,a);if(r.got)S.got[k]=r.got;else delete S.got[k];
     if(r.st==="none")none.add(k);else if(r.st!=="taken")none.delete(k);
-    if(opn!==k){if(r.st==="new"){drawChk(true);top5()}if(r.st!=="taken"){delete D[k];keep()}rep(k);return count()}
+    if(opn!==k){if(r.st==="new"){drawChk(true);top5()}if(r.st!=="taken"){delete D[k];keep()}rep(k);out(k);return count()}
     if(r.st==="taken"){edit=k;one();return fail(li,`방금 ${r.got.n}님이 먼저 적었어요. 숫자가 다르면 「저장」을 한 번 더 눌러 주세요.`)}
-    if(r.st==="new"){drawChk(true);top5()}delete D[k];keep();edit=null;one();if(S.admin)rank();
+    if(r.st==="new"){drawChk(true);top5()}delete D[k];keep();edit=null;one();out(k);if(S.admin)rank();
   }catch(e){if(opn===k)fail(li,ERR(e))}
 }
 async function saveKo(){
   const li=$("pan"),k=opn,d=D[k]||KO[k]?.my||{};
   if(!d.lv&&!d.fd){if((DM[k]||"").trim())return onlyMemo();return fail(li,"수준이나 분야를 하나 골라 주세요.")}
   lock();
-  try{await memo(k);KO[k]=await rpc("ko_hunt_save",{p_k:k,p_lv:d.lv||null,p_fd:d.fd||null});drawChk(true);top5();delete D[k];keep();if(opn!==k){rep(k);return count()}edit=null;one();if(S.admin)rank()}catch(e){if(opn===k)fail(li,ERR(e))}
+  try{await memo(k);KO[k]=await rpc("ko_hunt_save",{p_k:k,p_lv:d.lv||null,p_fd:d.fd||null});drawChk(true);top5();delete D[k];keep();if(opn!==k){rep(k);out(k);return count()}edit=null;one();out(k);if(S.admin)rank()}catch(e){if(opn===k)fail(li,ERR(e))}
 }
 async function onlyMemo(){const k=opn;lock();try{const y=await memo(k);if(opn===k){one();const p=$("pan").querySelector(".er");p.textContent=y?"메모를 저장했어요":"메모를 적어 주세요";p.className=y?"er y":"er";p.hidden=false}else rep(k)}catch(e){if(opn===k)fail($("pan"),ERR(e))}}
 const save=()=>{
@@ -267,7 +272,7 @@ async function pull(){const [s,mm]=await Promise.all([rpc("ar_hunt_state"),rpc("
 document.addEventListener("visibilitychange",async()=>{
   if(document.hidden||!on||Date.now()-at<30000)return;at=Date.now();const old=S.got,oldK=KO;
   try{await pull()}catch{return}
-  for(const li of [...$("list").querySelectorAll("[data-i]")])rep(key(li.dataset.i));if(opn!==null&&edit!==opn&&!D[opn]&&DM[opn]==null)paint();count();
+  for(const li of [...$("list").querySelectorAll("[data-i]")]){const k=key(li.dataset.i);rep(k);if(k!==opn)out(k)}if(opn!==null&&edit!==opn&&!D[opn]&&DM[opn]==null)paint();count();
 });
 // v741: 하루 한 번 바나나 추첨. 결과는 서버(hunt_draw_go)가 정하고, 화면은 그 공이 나오게만 함
 const DAY=()=>new Date(Date.now()+324e5).toISOString().slice(0,10);let drDone="",dwOpen=()=>{};
