@@ -9931,7 +9931,7 @@ $("portMenu").addEventListener("click", () => pmShow(false));
 document.addEventListener("pointerdown", (e) => { if (!$("portMenu").hidden && !e.target.closest?.(".pm-w")) pmShow(false); }, true); // 바깥을 누르면 닫혀요
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("portMenu").hidden) { pmShow(false); $("portMore").focus(); } });
 const planCtx = () => ({ kids: () => kids, kid: kidNow, setKid: (id) => { if (id !== activeKid) setKid(id); }, toast });
-const planMod = () => import("./plan.js?v758");
+const planMod = () => import("./plan.js?v759");
 $("portPlan").addEventListener("click", async () => {
   if (PEEK) return; if (!AUTH.user) { toast("로그인하면 계획을 세울 수 있어요"); return; } if (!kids.length) { toast("먼저 아이를 등록해 주세요"); return; } if (!kidNow()) setKid(kids[0].id);
   dxSave(); try { (await planMod()).openPlan(planCtx()); } catch { toast("열지 못했어요. 인터넷 연결을 확인해 주세요"); }
