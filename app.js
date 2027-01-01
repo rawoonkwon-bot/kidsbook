@@ -45,7 +45,7 @@ function midLabel(title, authors, publisher = "") {
   const pb = String(publisher || "").replace(/[^0-9a-zA-Z가-힣]/g, "");
   const pubOk = (x) => x.length >= 2 && pb.length >= 2 && (pb.includes(x) || x.includes(pb)); // 지은이를 모르는 짧은 제목은 출판사로 맞춤
   const fmt = (ls) => { // 수준(초저~고등)은 한데 묶어 "○○ 수준", 그 뒤에 주제 (주제는 네 개까지)
-    const lv = MID_LV.filter((x) => ls.includes(x)), tp = [...new Set(ls.filter((x) => !MID_LV.includes(x) && !MID_HIDE.has(x)))].slice(0, 4);
+    const pic = ls.includes("그림책"), lv = MID_LV.filter((x) => ls.includes(x) && !(pic && /^[중고]등$/.test(x))), tp = [...new Set(ls.filter((x) => !MID_LV.includes(x) && !MID_HIDE.has(x)))].slice(0, 4);
     return [lv.length ? `${koGr(lv)} 수준` : "", ...tp].filter(Boolean).join(" · ");
   };
   const en = enLabels(title, authors);
@@ -140,9 +140,9 @@ function infoRowsHtml(x, ar, extra = []) {
   if (en && ar.show && ar.lex) { const L = ar.lex; rows.push(["렉사일", L.txt ? `<b class="bi-lex">${esc(L.txt)}</b>${L.txt === "NP" ? `<small class="bi-ref">숫자를 매기지 않는 책</small>` : ""}${L.ref ? `<small class="bi-ref">참고값</small>` : ""}${L.edit ? `<button type="button" class="bi-put" data-lexno aria-label="렉사일 고치기">✏️</button>` : ""}` : `<span class="bi-und">미정</span><a class="bi-find" data-lexfind data-t="${esc(title)}" href="https://hub.lexile.com/find-a-book" target="_blank" rel="noopener">렉사일 찾기 ↗</a>${L.edit ? `<button type="button" class="bi-put" data-lexno>적기</button>` : ""}`]); }
   const ml = midLabel(title, authors, publisher), parts = ml ? ml.split(" · ") : [];
   const lv = (parts.find((p) => /수준$/.test(p)) || "").replace(/\s*수준$/, ""), tp = parts.filter((p) => p && !/수준$/.test(p));
-  const lx = en ? lvLine(title, authors) : "";
-  if (!(en && ar.has) && !ey && (lv || lx)) rows.push([en ? "수준" : "학년", [en ? lv : grP(lv), lx].filter(Boolean).map(esc).join(" · ")]); // 영어책은 AR이 있으면 수준 줄은 빼요
-  else if (!en && !lv) { const k = koEst(title, ar.again, x.series, isbn); if (k) rows.push(["학년", `<b class="bi-lvest">${esc(grP(k))}</b>`]); } // v712: 도서번호(ISBN) 대상 · 교과 연계 · 사서 추천 등으로 정한 학년
+  const lx = en ? lvLine(title, authors) : "", kg = en ? "" : koEst(title, ar.again, x.series, isbn) || ""; /* v772: 한글책 학년은 우리 도서관이 먼저 · 추천 목록(중학교 선생님들이 권한 그림책 등)은 모를 때만 */
+  if (!(en && ar.has) && !ey && (lv || lx)) rows.push([en ? "수준" : "학년", [en ? lv : kg && kg !== "어른" ? grP(kg) : grP(lv), lx].filter(Boolean).map(esc).join(" · ")]); // 영어책은 AR이 있으면 수준 줄은 빼요
+  else if (!en && !lv) { const k = kg; if (k) rows.push(["학년", `<b class="bi-lvest">${esc(grP(k))}</b>`]); } // v712: 도서번호(ISBN) 대상 · 교과 연계 · 사서 추천 등으로 정한 학년
   { const g = genreOf(isbn, title, ar.again); if (g) rows.push(["분류", `<span class="bi-gen">${esc(g)}</span><small class="bi-ref">도서관 분류</small>`]); } // v576
   const bf = en ? bftLine(title, authors).split(" · ") : [];
   if (bf[0]) rows.push(["분야", esc(bf[0])]);
