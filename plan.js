@@ -1,6 +1,6 @@
-// v756: 계획 — 포트폴리오 「⋯」 안. PC: 왼쪽 작은 달력 · 오늘 · 할 것 목록, 오른쪽 월 · 주 · 일(시간대). 휴대폰(v757): 위에 작은 달력, 아래에 고른 날의 카드. 색깔 띠는 분류 색, 다 한 것은 노란 형광펜. 분류를 고른 것은 포트폴리오에 기록하면 저절로 ✓
-// 서버 kid_plan (우리 집만 읽고 씀) data = { t: [{ id, t: 제목, c: 분류("" = 없음), l: 분류가 없을 때 색 번호, s · z: 시작 · 끝(분, 없으면 종일), m: 메모,
-//   d: 날("" = 안 정함, "2027-01" = 그 달에 할 것, 반복이면 시작한 날), r: ""|"d" 매일|"w" 매주|"m" 매월|"y" 매년, e: 반복이 끝나는 날, x: { 날: 1 } 반복에서 뺀 날 }], k: { "id@날": 1 } } — k 는 분류 없는 것을 눌러서 한 ✓
+// v756: 계획 — 포트폴리오 「⋯」 안. PC: 왼쪽 작은 달력 · 오늘 · 할 것 목록, 오른쪽 월 · 주 · 일(시간대). 휴대폰(v757): 위에 작은 달력, 아래에 고른 날의 카드. 띠 색은 골라요, 다 한 것은 노란 형광펜. 포트폴리오 기록과는 이어지지 않아요 (v758, 대장님 1/1)
+// 서버 kid_plan (우리 집만 읽고 씀) data = { t: [{ id, t: 제목, l: 색 번호 (v756 · 757에서 적은 것엔 c: 분류가 남아 있을 수 있어 색만 물려받아요), s · z: 시작 · 끝(분, 없으면 종일), m: 메모,
+//   d: 날("" = 안 정함, "2027-01" = 그 달에 할 것, 반복이면 시작한 날), r: ""|"d" 매일|"w" 매주|"m" 매월|"y" 매년, e: 반복이 끝나는 날, x: { 날: 1 } 반복에서 뺀 날 }], k: { "id@날": 1 } } — k 는 눌러서 한 ✓
 import { sbClient, myId } from "./sync.js";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const WD = "일월화수목금토", PC = matchMedia("(min-width: 900px)");
@@ -76,25 +76,17 @@ function save() {
 // ---------- 셈 ----------
 const P = () => data[ctx.kid()?.id] || fix(null), nid = () => Math.random().toString(36).slice(2, 8);
 const on = (i, day) => (!i.r || isM(day) ? !(i.r && isM(day)) && i.d === day : i.d <= day && !(i.e && day > i.e) && !i.x?.[day] && (i.r === "d" || (i.r === "w" ? wd(i.d) === wd(day) : i.r === "m" ? i.d.slice(8) === day.slice(8) : i.d.slice(5) === day.slice(5))));
-const catOf = (i) => (i.c && ctx.cat(i.c) ? i.c : ""), timed = (i) => Number.isFinite(i.s);
-function dayList(day) { // 종일 → 시간 차례. 분류가 있는 것은 그날 그 분류에 기록한 수만큼 위에서부터 ✓
-  const used = {}, T = today(), m = isM(day);
-  return P().t.filter((i) => (day ? on(i, day) : !i.r && !i.d)).sort((a, b) => (timed(a) ? a.s : -1) - (timed(b) ? b.s : -1)).map((i) => {
-    const c = m || !day ? "" : catOf(i); if (!c) return { i, c, ok: !!P().k[`${i.id}@${day}`] };
-    used[c] ??= { n: 0, m: day > T ? 0 : ctx.amount(day, c) }; return { i, c, ok: used[c].n++ < used[c].m };
-  });
-}
+const timed = (i) => Number.isFinite(i.s);
+const dayList = (day) => P().t.filter((i) => (day ? on(i, day) : !i.r && !i.d)).sort((a, b) => (timed(a) ? a.s : -1) - (timed(b) ? b.s : -1)).map((i) => ({ i, ok: !!P().k[`${i.id}@${day}`] })); // 종일 → 시간 차례
 const late = () => { const T = today(), L = []; for (let n = 7; n > 0; n--) { const day = add(T, -n); for (const y of dayList(day)) if (!y.ok && y.i.r !== "d") L.push({ i: y.i, day }); } return L; }; // 지난 일주일에 못 한 것 (매일 하는 것은 빼고)
 function moveTo(i, from, to) { // 반복하는 것은 그날만 빼고 따로 하나 만들어요
   if (!i.r) { delete P().k[`${i.id}@${from}`]; i.d = to; return i; }
   (i.x ||= {})[from] = 1; const n = { ...i, id: nid(), d: to, r: "" }; delete n.x; delete n.e; P().t.push(n); return n;
 }
 // 색: 대장님이 고른 부드러운 파스텔 (1/1 16:34 · 16:39 사진). 노란 형광펜은 다 한 것에만 써요
-const CC = { ko: "#CDEBD3", en: "#C6E6F7", listen: "#FBDDC3", focus: "#CBEBE6", math: "#CCD7FA", memo: "#DDD1F8" }, PAL = ["#F9D2E3", "#E3EDBF", "#EBD3F2", "#F8D0CA", "#E4E8E3"], LC = ["#F9D2E3", "#DDD1F8", "#C6E6F7", "#CDEBD3", "#FBDDC3", "#E4E8E3"];
-const col = (c) => CC[c] || PAL[Math.max(0, ctx.cats().filter((y) => !CC[y.key]).findIndex((y) => y.key === c)) % PAL.length], clr = (i) => (catOf(i) ? col(i.c) : LC[i.l || 0] || LC[0]);
+const LC = ["#CDEBD3", "#C6E6F7", "#FBDDC3", "#F9D2E3", "#DDD1F8", "#E4E8E3"], OLD = { ko: 0, en: 1, listen: 2, focus: 1, math: 4, memo: 4 };
+const lc = (i) => (LC[i.l] ? i.l : i.c ? OLD[i.c] ?? 3 : 0), clr = (i) => LC[lc(i)];
 const TICK = `<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 6.3l2.3 2.3 4.5-5"/></svg>`, ring = (ok) => `<i class="wpl-ck">${ok ? TICK : ""}</i>`;
-const ALIAS = { ko: ["한책", "한글책", "그림책"], en: ["영책", "영어책"], listen: ["영어영상", "흘듣", "흘려듣기"], focus: ["청독", "집듣", "집중듣기"] };
-const guess = (t) => { const s = t.replace(/\s/g, ""); for (const c of ctx.cats()) if (c.key !== "secret" && [c.name.replace(/\s/g, ""), ...(ALIAS[c.key] || [])].some((w) => w && s.includes(w))) return c.key; return ""; }; // 「영책」이라고 적으면 영어책
 const at = (y, day) => `data-i="${esc(y.i.id)}" data-day="${day}"${y.ok ? "" : ' draggable="true"'}`, hl = (y) => (y.ok ? `<mark>${esc(y.i.t)}</mark>` : esc(y.i.t)), ck = (y) => `<span data-ck role="button" aria-label="${y.ok ? "했어요" : "하기"}" style="flex:none">${ring(y.ok)}</span>`;
 const todo = (y, day, info) => `<div class="wpt" ${at(y, day)}>${ck(y)}<div>${hl(y)}${info ? `<small>${esc(info)}</small>` : ""}</div>${day && !isM(day) ? `<i class="q" style="--c:${clr(y.i)}"></i>` : ""}</div>`;
 
@@ -157,17 +149,17 @@ function show(html) {
 function form(day, i, s) { // i 가 있으면 고치기
   const b = i || {}, t = i ? timed(i) : s != null;
   S.day = day;
-  S.f = { id: b.id || "", t: b.t || "", c: i ? catOf(i) : "", l: b.l || 0, auto: !i, all: !t, s: t ? (i ? i.s : s) : 16 * 60, z: t ? (i ? i.z : Math.min(s + 60, 1439)) : 17 * 60, d: day, r: b.r || "", e: b.e || "", m: b.m || "", more: [], open: false };
+  S.f = { id: b.id || "", t: b.t || "", l: lc(b), auto: !i, all: !t, s: t ? (i ? i.s : s) : 16 * 60, z: t ? (i ? i.z : Math.min(s + 60, 1439)) : 17 * 60, d: day, r: b.r || "", e: b.e || "", m: b.m || "", more: [], open: false };
   paintForm(); if (!i) sh.querySelector("#plT").focus();
 }
-const cats = () => { const f = S.f; return `<p>분류를 고르면 포트폴리오에 기록할 때 저절로 ✓ 돼요</p>${ctx.cats().filter((c) => c.key !== "secret").map((c) => `<button type="button" data-c="${esc(c.key)}" style="--c:${col(c.key)}"${f.c === c.key ? ' class="on"' : ""}><u></u>${esc(c.name)}</button>`).join("")}${f.c ? "" : `<p style="margin-top:5px">색</p>${LC.map((x, n) => `<button type="button" class="cl${f.l === n ? " on" : ""}" data-l="${n}" style="--c:${x}" aria-label="색 ${n + 1}"><u></u></button>`).join("")}`}`; };
+const cols = () => LC.map((x, n) => `<button type="button" class="cl${S.f.l === n ? " on" : ""}" data-l="${n}" style="--c:${x}" aria-label="색 ${n + 1}" aria-pressed="${S.f.l === n}"><u></u></button>`).join("");
 function paintForm() {
   const f = S.f, ed = f.id && P().t.find((i) => i.id === f.id), real = f.d && !isM(f.d), y = ed && dayList(S.day).find((x) => x.i === ed), T = today(), ym = isM(f.d) ? f.d : (f.d || T).slice(0, 7);
   let mc = "";
   if (real && f.open) { const [Y, M] = S.cal.split("-").map(Number); mc = `<div class="wpl-mc"><div><button type="button" data-cal="-1" aria-label="이전 달">‹</button>${Y}년 ${M}월<button type="button" data-cal="1" aria-label="다음 달">›</button></div><section>${[...WD].map((w) => `<span>${w}</span>`).join("")}${"<i></i>".repeat(wd(`${S.cal}-01`))}${Array.from({ length: new Date(Y, M, 0).getDate() }, (_, n) => { const d = `${S.cal}-${p2(n + 1)}`; return `<button type="button" data-more="${d}" class="${d === f.d ? "me" : f.more.includes(d) ? "on" : ""}">${n + 1}</button>`; }).join("")}</section></div>`; }
   show(`<header><button type="button" data-a="back" aria-label="닫기">✕</button><h3>${ed ? "계획 고치기" : "새 계획"}</h3><button type="button" class="ok" data-a="save" aria-label="저장">${TICK}</button></header>
-${y ? `<button type="button" class="wpl-big" data-a="do">${y.c ? (y.ok ? "포트폴리오에서 보기" : "포트폴리오에 기록하기") : y.ok ? "안 한 것으로 되돌리기" : "다 했어요"}</button>` : ""}
-<div class="wpl-f"><label><input type="text" id="plT" maxlength="60" value="${esc(f.t)}" placeholder="제목" aria-label="제목" autocomplete="off" enterkeyhint="done"></label><div class="wpl-cs" id="plC">${cats()}</div></div>
+${y ? `<button type="button" class="wpl-big" data-a="do">${y.ok ? "안 한 것으로 되돌리기" : "다 했어요"}</button>` : ""}
+<div class="wpl-f"><label><input type="text" id="plT" maxlength="60" value="${esc(f.t)}" placeholder="제목" aria-label="제목" autocomplete="off" enterkeyhint="done"></label><div class="wpl-cs" id="plC">${cols()}</div></div>
 <div class="wpl-f"><label><span class="k">언제</span><select data-f="kind">${[["d", "날짜 정하기"], ["m", `${+ym.slice(5)}월에 할 것`], ["", "날 안 정함"]].map(([v, n]) => `<option value="${v}"${(real ? "d" : f.d ? "m" : "") === v ? " selected" : ""}>${n}</option>`).join("")}</select></label>
 ${real ? `<label><span class="k">날짜</span><input type="date" data-f="d" value="${f.d}"></label><label><span class="k">종일</span><input type="checkbox" class="sw" data-f="all"${f.all ? " checked" : ""}></label>${f.all ? "" : `<div class="rw"><span class="k">시간</span><input type="time" data-f="s" value="${hm(f.s)}" aria-label="시작"> ~ <input type="time" data-f="z" value="${hm(f.z)}" aria-label="끝"></div>`}` : ""}</div>
 ${real ? `<div class="wpl-f"><button type="button" class="rw" data-a="open"><span class="k">여러 날</span><span class="v">${f.more.length ? `${f.more.length + 1}일` : "없음"} ${f.open ? "⌃" : "›"}</span></button>${mc}<label><span class="k">반복</span><select data-f="r">${Object.entries(REP).map(([v, n]) => `<option value="${v}"${f.r === v ? " selected" : ""}>${n}</option>`).join("")}</select></label>${f.r ? `<label><span class="k">끝나는 날</span>${f.e ? "" : `<span class="v">없음</span>`}<input type="date" data-f="e" value="${f.e}" min="${f.d}"></label>` : ""}</div>` : ""}
@@ -176,7 +168,7 @@ ${ed ? (ed.r ? `<p class="wpl-n">제목 · 시간을 고치면 반복하는 날�
 }
 function onField(e) {
   const t = e.target, f = S.f, k = t.dataset.f; if (!f) return;
-  if (t.id === "plT") { f.t = t.value; if (f.auto) { const g = guess(f.t); if (g !== f.c) { f.c = g; sh.querySelector("#plC").innerHTML = cats(); } } return; }
+  if (t.id === "plT") { f.t = t.value; const o = f.auto && P().t.filter((i) => i.t === f.t.trim()).pop(); if (o && lc(o) !== f.l) { f.l = lc(o); sh.querySelector("#plC").innerHTML = cols(); } return; } // 전에 적은 제목이면 그때 색으로
   if (t.id === "plM") { f.m = t.value; return; }
   if (!k || e.type !== "change") return;
   if (k === "kind") { const T = today(); f.d = t.value === "d" ? (S.day && !isM(S.day) ? S.day : T) : t.value === "m" ? (isM(f.d) ? f.d : (f.d || S.at || T).slice(0, 7)) : ""; if (t.value !== "d") { f.r = ""; f.more = []; f.all = true; } }
@@ -192,7 +184,7 @@ function saveItem() {
   if (real && !f.all && f.z <= f.s) { ctx.toast("끝나는 시간이 시작보다 늦어야 해요"); return; }
   if (f.r && f.e && f.e < f.d) { ctx.toast("끝나는 날이 시작보다 늦어야 해요"); return; }
   if (p.t.length + f.more.length >= 600) { ctx.toast("계획이 너무 많아요. 지난 것을 지워 주세요"); return; }
-  const b = { t, c: f.c, l: f.c ? 0 : f.l, m: f.m.trim() }, put = (i, x) => { Object.assign(i, b, x); if (real && !f.all) { i.s = f.s; i.z = f.z; } else { delete i.s; delete i.z; } if (!i.r) { delete i.e; delete i.x; } else if (!i.e) delete i.e; if (!i.m) delete i.m; if (!i.l) delete i.l; return i; };
+  const b = { t, l: f.l, m: f.m.trim() }, put = (i, x) => { Object.assign(i, b, x); delete i.c; if (real && !f.all) { i.s = f.s; i.z = f.z; } else { delete i.s; delete i.z; } if (!i.r) { delete i.e; delete i.x; } else if (!i.e) delete i.e; if (!i.m) delete i.m; if (!i.l) delete i.l; return i; };
   const ed = f.id && p.t.find((i) => i.id === f.id), moved = f.d !== S.day;
   if (!ed) p.t.push(put({ id: nid() }, { d: f.d, r: f.r, e: f.e }));
   else if (!ed.r) { if (moved) moveTo(ed, S.day, f.d); put(ed, { r: f.r, e: f.e }); }
@@ -203,19 +195,15 @@ function saveItem() {
 }
 const leave = () => sh.close();
 function check(i, day) {
-  const c = isM(day) || !day ? "" : catOf(i);
   if (day && day > (isM(day) ? today().slice(0, 7) : today())) { ctx.toast(isM(day) ? "그 달이 되면 할 수 있어요" : "그날이 되면 할 수 있어요"); return; }
-  if (!c) { const k = `${i.id}@${day}`, p = P(); if (p.k[k]) delete p.k[k]; else p.k[k] = 1; save(); if (sh?.open) leave(); else paint(); return; }
-  const ok = dayList(day).find((y) => y.i === i)?.ok; if (sh?.open) sh.close();
-  if (ok) { dlg.close(); ctx.seeDay(day); } else ctx.record(day, c); // 포트폴리오에 기록하면 ✓
+  const k = `${i.id}@${day}`, p = P(); if (p.k[k]) delete p.k[k]; else p.k[k] = 1; save(); if (sh?.open) leave(); else paint();
 }
 function onSheet(e) {
   if (e.target === sh) { if (!S.f) sh.close(); return; } // 적는 중에는 바깥을 눌러도 안 닫혀요
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset, f = S.f, p = P(), ed = f && p.t.find((i) => i.id === f.id);
   if (d.a === "back") { leave(); return; }
   if (!f) return;
-  if (d.c != null) { f.auto = false; f.c = f.c === d.c ? "" : d.c; sh.querySelector("#plC").innerHTML = cats(); return; }
-  if (d.l != null) { f.l = +d.l; sh.querySelector("#plC").innerHTML = cats(); return; }
+  if (d.l != null) { f.l = +d.l; f.auto = false; sh.querySelector("#plC").innerHTML = cols(); return; }
   if (d.a === "open") { f.open = !f.open; S.cal = f.d.slice(0, 7); paintForm(); return; }
   if (d.cal) { S.cal = addM(S.cal, +d.cal); paintForm(); return; }
   if (d.more) { if (d.more !== f.d) f.more = f.more.includes(d.more) ? f.more.filter((x) => x !== d.more) : [...f.more, d.more].sort(); paintForm(); return; }
@@ -268,4 +256,4 @@ export function openPlan(c) {
   }
   S.v = "w"; go(today()); S.top = null; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; start();
 }
-export const planPaint = () => { if (dlg?.open && data[ctx.kid()?.id]) paint(); };
+
