@@ -8903,7 +8903,7 @@ function paintBlog(root, st) {
   if (st.me && st.cat === SCRAP) { const secs = root.querySelectorAll(".bl-main > section"); if (secs.length) secs[secs.length - 1].outerHTML = scrapPaneHtml(); }
   root.classList.toggle("sc-on", !!st.me && st.cat === SCRAP); // v647: 휴대폰은 스크랩을 볼 때 방명록·바나나그램 줄을 접어 바로 보이게
   fillTopicImgs(root); fillSnImgs(root);
-  if (!st.gb) loadGuest(st).then(() => { for (const s of root.querySelectorAll(".gb-sec")) s.innerHTML = gbPreview(st, s.classList.contains("gb-pc") ? 3 : undefined); });
+  if (!st.gb) loadGuest(st).then(() => { if (!stHere(root, st)) return; for (const s of root.querySelectorAll(".gb-sec")) s.innerHTML = gbPreview(st, s.classList.contains("gb-pc") ? 3 : undefined); });
 }
 const blogTops = blogTopics;
 // 블로그 바나나그램: 인기글처럼 사진만 한 줄 (전체글에서는 빠짐)
@@ -9053,7 +9053,7 @@ function paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n) {
     <div class="bl-pane">${pane}</div></div>`;
   fillTopicImgs(root); fillPhotoRows(root).catch(() => {}); fillSnImgs(root);
   if (t === "pf") { const rx = root.querySelector(".day-inline [data-rx]"); if (rx) fillReacts(rx.parentElement); pfCheer(root, st, kidSel); }
-  if (!st.gb) loadGuest(st).then(() => { const s = root.querySelector(".gb-sec"); if (s) s.innerHTML = gbPreview(st); const c = root.querySelector('.bl-tabs [data-t="gb"] span'); if (c) c.innerHTML = `방명록 <small>${st.gb ? st.gb.filter((g) => !g.parent_id).length : ""}</small>`; });
+  if (!st.gb) loadGuest(st).then(() => { if (!stHere(root, st)) return; const s = root.querySelector(".gb-sec"); if (s) s.innerHTML = gbPreview(st); const c = root.querySelector('.bl-tabs [data-t="gb"] span'); if (c) c.innerHTML = `방명록 <small>${st.gb ? st.gb.filter((g) => !g.parent_id).length : ""}</small>`; });
 }
 
 // ---------- 방명록: 블로그 옆에 최근 글 2개 + 전체보기 ----------
@@ -9070,6 +9070,7 @@ function gbPreview(st, n = st.me || st.full ? 2 : 10) { // v556: 남의 집 「�
   return head + `<ul class="gb-mini">${top.slice(0, n).map((g) => `<li><button type="button" data-act="guest">${avatar(g.nick, g.face, "av sm")}<span><b>${esc(g.nick)}</b>${g.secret ? `<i class="lk">${ico("lock")}</i>` : ""}<em>${g.photo ? "📷 " : ""}${esc(g.body.length > 50 ? g.body.slice(0, 50) + "…" : g.body)}</em></span></button></li>`).join("")}</ul>`;
 }
 let gbNow = null, gbReply = null;
+const stHere = (root, st) => (root === $("myBlog") ? myBlog : momNow) === st; // v764: 이 화면에 지금 떠 있는 집인지 (늦게 온 앞집 방명록이 다음 집에 그려지지 않게)
 async function openGuest(st) {
   gbNow = st; gbReply = null;
   $("gbHead").textContent = st.me ? "내 방명록" : `${st.nick}님의 방명록`;
@@ -9102,7 +9103,7 @@ $("gbCam").addEventListener("click", () => $("gbFile").click());
 $("gbFile").addEventListener("change", () => { const f = pickImages($("gbFile"))[0]; $("gbFile").value = ""; if (f) gbPicSet({ file: f, url: URL.createObjectURL(f) }); });
 $("gbPv").addEventListener("click", async (e) => { const b = e.target.closest("[data-pv]"); if (!b || !gbPic) return; if (b.dataset.pv === "x") { gbPicSet(null); return; } const nf = await peEdit(gbPic); if (nf) gbPicSet({ file: nf, url: URL.createObjectURL(nf) }); });
 $("gbClose").addEventListener("click", () => $("gbPage").close());
-$("gbPage").addEventListener("close", () => { if (gbNow) for (const r of [$("myBlog"), $("momBlog")]) { for (const s of r.querySelectorAll(".gb-sec")) if (gbNow === myBlog || gbNow === momNow) s.innerHTML = gbPreview(gbNow, s.classList.contains("gb-pc") ? 3 : undefined); } });
+$("gbPage").addEventListener("close", () => { if (gbNow) for (const r of [$("myBlog"), $("momBlog")]) { if (!stHere(r, gbNow)) continue; /* v764: 남의 방명록을 닫으면 내 블로그 방명록 칸에도 그 집 글이 그려지던 것 */ for (const s of r.querySelectorAll(".gb-sec")) s.innerHTML = gbPreview(gbNow, s.classList.contains("gb-pc") ? 3 : undefined); } });
 $("gbForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const body = $("gbIn").value.trim(); if (!body || !gbNow) return;
