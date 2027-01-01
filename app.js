@@ -13838,7 +13838,7 @@ const vvMsg = (r, n) => { const o = VVN[vvSide() === "a" ? "s" : "a"]; return r 
 async function paintVlVote() {
   const box = $("admVlVote");
   try {
-    const [q, dn] = await Promise.all([sync.adminVideoLvVotes(), sync.videoLvSigned().catch(() => [])]), n = vvTodo(q); w = q.filter((x) => !x.hold).length; admFbN("vv", n); box.hidden = !q.length && !dn.length;
+    const [q, dn] = await Promise.all([sync.adminVideoLvVotes(), sync.videoLvSigned().catch(() => [])]), n = vvTodo(q), w = q.filter((x) => !x.hold).length; admFbN("vv", n); box.hidden = !q.length && !dn.length;
     box.innerHTML = `${w ? `<details open><summary>🎧 회원이 적어 준 영상 단계 <b>${w}개</b></summary><p class="vv-p">${VV_P}${w > n ? ` · 부관리자를 기다리는 것 ${w - n}개` : ""}</p><ul>${vvRows(q)}</ul></details>` : ""}${vvHeld(q)}${vvDone(dn)}`;
   } catch { box.hidden = true; }
 }
