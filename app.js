@@ -9784,11 +9784,23 @@ function beKb() {
   const vv = window.visualViewport; if (!vv) return;
   const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
   $("blogEdit").style.setProperty("--kb", kb + "px");
-  $("blogEdit").classList.toggle("kb-open", kb > 60);
+  $("blogEdit").classList.toggle("kb-open", kb > 60); beSeeCaret();
 }
+/* v770: 쓰는 줄이 도구 막대 뒤에 가리지 않게 — 아이폰은 자판 위까지만 올려 주고 그 위 막대는 모름 */
+let beSeeT = 0;
+function beSeeCaret() {
+  cancelAnimationFrame(beSeeT); beSeeT = requestAnimationFrame(() => {
+    const d = $("blogEdit"), s = getSelection(); if (!d.open || innerWidth >= 1000 || !s.rangeCount || !s.isCollapsed || !$("beRich").contains(s.focusNode) || !$("beRich").contains(document.activeElement)) return;
+    let r = s.getRangeAt(0).getClientRects(); r = r[r.length - 1];
+    if (!r || !r.height) { const n = s.focusNode, e = n.nodeType === 1 ? n.childNodes[s.focusOffset] || n.lastChild || n : n.parentElement; r = (e.nodeType === 1 && e.getBoundingClientRect().height ? e : e.parentElement).getBoundingClientRect(); if (r.height > 120) return; }
+    const over = r.bottom + 14 - $("beDock").getBoundingClientRect().top; if (over > 0) d.scrollTop += over;
+  });
+}
+$("beRich").addEventListener("input", beSeeCaret); $("beRich").addEventListener("compositionupdate", beSeeCaret);
+document.addEventListener("selectionchange", () => { if ($("blogEdit").open) beSeeCaret(); });
 window.visualViewport?.addEventListener("resize", beKb);
 window.visualViewport?.addEventListener("scroll", beKb);
-$("beFmtBtn").addEventListener("click", () => { const on = $("beFmt").hidden; $("beFmt").hidden = !on; $("beFmtBtn").setAttribute("aria-expanded", String(on)); });
+$("beFmtBtn").addEventListener("click", () => { const on = $("beFmt").hidden; $("beFmt").hidden = !on; $("beFmtBtn").setAttribute("aria-expanded", String(on)); beSeeCaret(); });
 $("bePhotoAdd").addEventListener("mousedown", (e) => e.preventDefault()); // 글 쓰던 자리를 놓치지 않게
 $("bePhotoAdd").addEventListener("click", () => $("bePhotoFile").click());
 $("bePhotoFile").addEventListener("change", () => {
