@@ -136,9 +136,9 @@ const AW=(d,z=20)=>'<svg viewBox="0 0 24 24" width="'+z+'" height="'+z+'" fill="
 const wide=matchMedia("(min-width:1000px)"),mid2=matchMedia("(min-width:700px)");
 let MM={en:{},ko:{}},DM={},V=[],P=1;
 // v765: 한글책은 두 집이 같아야 정해져요. 먼저 고른 집이 있는 책을 맨 앞으로
-const wt=i=>{if(md!=="ko")return 0;const g=KO[key(i)];return !g||g.my||g.lv?0:g.n};
-// v766: 「남은 책」에서는 정해진 책 · 내가 채운 책이 바로 빠져요 (수준이 정해지면 정해진 책)
-let RR=[];const isOut=k=>k!=null&&$("see").value==="left"&&!$("q").value.trim()&&!!(md==="ko"?KO[k]?.my||KO[k]?.lv:S.got[k]);
+const wt=i=>{if(md!=="ko")return 0;const g=KO[key(i)];return !g||g.my||g.lv||g.n>1?0:g.n};
+// v766: 「남은 책」에서는 정해진 책 · 내가 채운 책이 바로 빠져요 (수준이 정해졌거나 두 집이 골랐으면 · 대장님 1/2. 두 집 수준이 갈린 책은 대장님이 정함)
+let RR=[];const isOut=k=>k!=null&&$("see").value==="left"&&!$("q").value.trim()&&!!(md==="ko"?KO[k]?.my||KO[k]?.lv||KO[k]?.n>1:S.got[k]);
 const out=k=>{if(isOut(k))rowEl(k)?.closest("li")?.remove()};
 const row=i=>{
   const b=B[i],k=key(i),ko=md==="ko",g=ko?KO[k]:S.got[k],tag=!ko?(g?val(g):none.has(k)?"못 찾았어요":""):g?.lv||g?.fd?[nm(g.lv),g.fd].filter(Boolean).join(" · "):g?.my?"내가 고름":wt(i)?"한 집만 더!":"";
@@ -179,7 +179,7 @@ const OT="그 밖의 책",NB="노부영",NBT="노부영은 AR이나 렉사일이
 const sk=x=>{const m=/^(\D*)(\d*)(\+?)/.exec(x);return [x?0:1,m[1],+m[2]+(m[3]?.5:0)]},scmp=(a,b)=>{const x=sk(a),y=sk(b);return x[0]-y[0]||x[1].localeCompare(y[1])||x[2]-y[2]};
 const draw=()=>{
   const q=$("q").value.trim().toLowerCase(),see=$("see").value,my=see==="my",left=see==="left",L=[],KN=[0,0,0,0,0];
-  B.forEach((b,i)=>{const k=key(i);if(md==="ko"){const h=KO[k];if(my?!h?.my:left&&(h?.my||h?.lv)&&!q)return}else{const g=S.got[k];if(my?!(g?.m||g?.d?.some(x=>x.m)||none.has(k)):left&&g&&!q)return}
+  B.forEach((b,i)=>{const k=key(i);if(md==="ko"){const h=KO[k];if(my?!h?.my:left&&(h?.my||h?.lv||h?.n>1)&&!q)return}else{const g=S.got[k];if(my?!(g?.m||g?.d?.some(x=>x.m)||none.has(k)):left&&g&&!q)return}
     if(q&&!`${b[1]} ${b[2]} ${b[3]} ${b[7]||""}`.toLowerCase().includes(q))return;KN[b[0]]++;if(b[0]===kind||my||q)L.push(i)});
   $("tabs").innerHTML=KD.map((k,i)=>`<button data-k="${i}" aria-pressed="${i===kind&&!my&&!q}">${E(k)}<i>${KN[i].toLocaleString()}</i></button>`).join("");
   document.querySelectorAll(".bar [data-s]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===see));
@@ -199,7 +199,9 @@ const draw=()=>{
   $("pg").innerHTML=`<button class="ar" data-p="${pn-1}" aria-label="이전 페이지"${pn?"":" disabled"}>${AW(LA)}</button>`+N.map((x,i)=>(i&&x-N[i-1]>1?"<span>…</span>":"")+`<button data-p="${x}"${x===pn?' aria-current="page"':""}>${x+1}</button>`).join("")+`<button class="ar" data-p="${pn+1}" aria-label="다음 페이지"${pn<P-1?"":" disabled"}>${AW(RA)}</button>`;$("pg").hidden=P<2;
   $("none").textContent=!B.length?"책을 불러오는 중이에요…":my?"아직 적은 책이 없어요.":"여기에 맞는 책이 없어요.";$("none").hidden=R.length+nb.length>0;paint();count();
 };
-const go=()=>{opn=edit=null;draw();const y=$("mode").getBoundingClientRect().top-64;if(y<0)scrollBy(0,y)};
+// v768: 그사이 다른 분이 정한 책도 칸을 바꾸거나 쪽을 넘길 때 바로 빠지게 (45초에 한 번까지만 서버에 물어봄)
+const fresh=async()=>{if(!on||Date.now()-at<45000)return;at=Date.now();try{await pull()}catch{return}if((opn===null||wide.matches&&!D[opn]&&DM[opn]==null)&&edit===null)draw()};
+const go=()=>{opn=edit=null;draw();fresh();const y=$("mode").getBoundingClientRect().top-64;if(y<0)scrollBy(0,y)};
 const rowEl=k=>[...$("list").querySelectorAll("[data-i]")].find(x=>key(x.dataset.i)===k);
 const rep=k=>{const o=rowEl(k);if(o)o.outerHTML=row(+o.dataset.i)};
 const one=()=>{rep(opn);paint();count()};
