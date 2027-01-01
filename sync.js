@@ -2091,6 +2091,7 @@ export const sendVideoReq = (k, lv, why) => rpc("send_lib_video_req", { p_k: k, 
 export const adminVideoReqs = async () => (await rpc("admin_lib_video_reqs")) || [];
 export const adminVideoLvVotes = async () => (await rpc("admin_video_lv_votes")) || []; // v725
 export const videoLvSigned = async () => (await rpc("video_lv_signed")) || []; // v747
+export const videoLvHold = (k, on, why) => rpc("video_lv_hold_set", { p_k: k, p_on: !!on, p_why: why || "" }); // 보류
 export const adminVideoLvSet = (k, lv) => rpc("admin_video_lv_set", { p_k: k, p_lv: lv });
 export const adminVideoResolve = (id, apply) => rpc("admin_lib_video_resolve", { p_id: id, p_apply: !!apply });
 export const adminArRequests = () => rpc("admin_ar_requests");

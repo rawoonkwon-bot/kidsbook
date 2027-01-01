@@ -12089,7 +12089,7 @@ const agoText = (t) => {
   const n = Math.floor(ms / DAY); return n <= 0 ? "오늘 기록" : n === 1 ? "어제 기록" : `${n}일 전`;
 };
 // v705: 부관리자 화면 · 운영자의 「부관리자」 칸 (sub.js 는 열 때만 불러와요)
-const subCtx = () => ({ vvRows, vvTap, vvSg, vvTodo, vvDone, vvMsg, VV_P, jcRows, jcTap, sync, esc, ago, toast, plainText, localDay, usePct, tmHow, MENU_KO, MENU_GROUPS, SCREEN_NM, openPost, openFb, reg: () => { regMode = true; regCount = 0; openScanner(); },
+const subCtx = () => ({ vvRows, vvHeld, vvTap, vvSg, vvTodo, vvDone, vvMsg, VV_P, jcRows, jcTap, sync, esc, ago, toast, plainText, localDay, usePct, tmHow, MENU_KO, MENU_GROUPS, SCREEN_NM, openPost, openFb, reg: () => { regMode = true; regCount = 0; openScanner(); },
   view: (k, ref) => { if (k === "guest") loadBlog(ref).then((st) => openGuest(st)).catch(() => toast("불러오지 못했어요")); else if (k.startsWith("blog")) openBlogPost(ref); else openPost(ref); },
   changed: (a) => { if (a === "ar" || a === "undo") arMetaCache.clear(); if (a === "vd" || a === "undo") vd.rows = null; if (a === "rep" || a === "undo") boardLoaded = ""; if (a === "app") sync.loadCorners().then(() => paintSarRows()).catch(() => {}); } });
 $("setSub").addEventListener("click", async () => { $("settingsDialog").close("away"); try { (await import("./sub.js?v747")).openSub(subCtx()); } catch { toast("열지 못했어요. 인터넷 연결을 확인해 주세요"); } });
@@ -13824,26 +13824,30 @@ $("admVdReq").addEventListener("click", async (e) => {
 const vvSide = () => (sync.amAdmin() ? "a" : "s"), VVN = { a: "관리자", s: "부관리자" };
 const vvSg = (g, f = (l) => (l ? `V${l}` : "안 쓰기")) => { const d = g?.a && g?.s && g.a.lv !== g.s.lv;
   return `<p class="vv-sg${d ? " d" : ""}">${["a", "s"].map((k) => `<span class="${g?.[k] ? "y" : ""}">${VVN[k]} <b>${g?.[k] ? `✓ ${f(g[k].lv)}` : "아직"}</b></span>`).join("")}${d ? "<em>의견이 달라요 · 한 분이 바꾸면 올라가요</em>" : ""}</p>`; };
-const vvTodo = (q) => q.filter((x) => !x.sg?.[vvSide()] || (x.sg.a && x.sg.s)).length; // 내가 할 것
+const vvTodo = (q) => q.filter((x) => !x.hold && (!x.sg?.[vvSide()] || (x.sg.a && x.sg.s))).length; // 내가 할 것 (보류는 뺌)
 const vvBtn = (l, my) => (my == null ? `V${l}로 승인` : my === l ? `V${l} 승인함` : `V${l}로 바꾸기`);
-const vvRows = (q) => { const me = vvSide(), ot = me === "a" ? "s" : "a"; return [...q].sort((x, y) => !!x.sg?.[me] - !!y.sg?.[me]).map((x) => { const top = Math.max(...Object.values(x.lvs)), my = x.sg?.[me]?.lv ?? null;
+const vvRows = (q) => { const me = vvSide(), ot = me === "a" ? "s" : "a"; return q.filter((x) => !x.hold).sort((x, y) => !!x.sg?.[me] - !!y.sg?.[me]).map((x) => { const top = Math.max(...Object.values(x.lvs)), my = x.sg?.[me]?.lv ?? null;
       const on = my || x.sg?.[ot]?.lv || Number(Object.keys(x.lvs).find((k) => x.lvs[k] === top));
       return `<li data-vv="${esc(x.k)}" data-my="${my ?? ""}"><div><b>${esc(x.title)}</b><small>회원 ${Object.entries(x.lvs).map(([l, n]) => `V${l} ${n}집`).join(" · ")} · ${ago(x.at)}</small></div>${vvSg(x.sg)}
       <span class="vv-b">${[1, 2, 3, 4, 5, 6].map((l) => `<button type="button" data-vvl="${l}"${l === on ? ' class="on"' : ""}>V${l}</button>`).join("")}</span>
-      <span class="vv-ok"><button type="button" class="btn mini ghost" data-vvno${my === 0 ? " disabled" : ""}>${my === 0 ? "안 쓰기로 함" : "안 쓰기"}</button><button type="button" class="btn mini" data-vvok${my === on ? " disabled" : ""}>${vvBtn(on, my)}</button></span></li>`; }).join(""); };
+      <span class="vv-ok"><button type="button" class="btn mini ghost" data-vvhold>보류</button><button type="button" class="btn mini ghost" data-vvno${my === 0 ? " disabled" : ""}>${my === 0 ? "안 쓰기로 함" : "안 쓰기"}</button><button type="button" class="btn mini" data-vvok${my === on ? " disabled" : ""}>${vvBtn(on, my)}</button></span></li>`; }).join(""); };
+const vvHeld = (q) => { const L = q.filter((x) => x.hold); return L.length ? `<details class="vv-dn vv-hd"><summary>보류한 영상 ${L.length}개</summary><ul>${L.map((x) => `<li data-vv="${esc(x.k)}"><div><b>${esc(x.title)}</b><small>회원 ${Object.entries(x.lvs).map(([l, n]) => `V${l} ${n}집`).join(" · ")} · ${VVN[x.hold.side] || "관리자"}가 보류 · ${ago(x.hold.at)}</small>${x.hold.why ? `<p class="vv-why">${esc(x.hold.why)}</p>` : ""}</div><button type="button" class="btn mini ghost" data-vvback>다시 보기</button></li>`).join("")}</ul></details>` : ""; }; // 보류: 둘 다에게 안 보채고 여기 모아 둠
 const vvDone = (L) => (L?.length ? `<details class="vv-dn"><summary>둘 다 승인한 영상 ${L.length}개</summary><ul>${L.map((x) => `<li><div><b>${esc(x.title || "")}</b> <b class="v">${x.lv ? `V${x.lv}` : "안 쓰기"}</b><small>${[x.a_at && "관리자 ✓", x.s_at && "부관리자 ✓"].filter(Boolean).join(" · ")}</small></div></li>`).join("")}</ul></details>` : "");
 const VV_P = "관리자와 부관리자가 같은 단계로 둘 다 승인해야 모두에게 보여요";
 const vvMsg = (r, n) => { const o = VVN[vvSide() === "a" ? "s" : "a"]; return r === "none" ? "이미 처리된 영상이에요" : r === "wait" ? `${n ? "승인했어요" : "안 쓰기를 골랐어요"}. ${o}도 같게 고르면 끝나요` : r === "differ" ? `골랐어요. ${o}와 달라서 아직 안 올라갔어요` : n ? "둘 다 승인했어요. 이제 모두에게 보여요" : "둘 다 안 쓰기로 했어요"; };
 async function paintVlVote() {
   const box = $("admVlVote");
   try {
-    const [q, dn] = await Promise.all([sync.adminVideoLvVotes(), sync.videoLvSigned().catch(() => [])]), n = vvTodo(q); admFbN("vv", n); box.hidden = !q.length && !dn.length;
-    box.innerHTML = `${q.length ? `<details open><summary>🎧 회원이 적어 준 영상 단계 <b>${q.length}개</b></summary><p class="vv-p">${VV_P}${q.length > n ? ` · 부관리자를 기다리는 것 ${q.length - n}개` : ""}</p><ul>${vvRows(q)}</ul></details>` : ""}${vvDone(dn)}`;
+    const [q, dn] = await Promise.all([sync.adminVideoLvVotes(), sync.videoLvSigned().catch(() => [])]), n = vvTodo(q); w = q.filter((x) => !x.hold).length; admFbN("vv", n); box.hidden = !q.length && !dn.length;
+    box.innerHTML = `${w ? `<details open><summary>🎧 회원이 적어 준 영상 단계 <b>${w}개</b></summary><p class="vv-p">${VV_P}${w > n ? ` · 부관리자를 기다리는 것 ${w - n}개` : ""}</p><ul>${vvRows(q)}</ul></details>` : ""}${vvHeld(q)}${vvDone(dn)}`;
   } catch { box.hidden = true; }
 }
 async function vvTap(e, after) { /* v727: 숫자는 고르기만, 단추를 눌러야 승인 */
   const v = e.target.closest("[data-vvl]"), b = e.target.closest("[data-vvok], [data-vvno]"), li = e.target.closest("[data-vv]");
   if (v) { const l = Number(v.dataset.vvl), my = li.dataset.my === "" ? null : Number(li.dataset.my), k = li.querySelector("[data-vvok]"); li.querySelectorAll("[data-vvl]").forEach((x) => x.classList.toggle("on", x === v)); k.textContent = vvBtn(l, my); k.disabled = my === l; return; }
+  const hd = e.target.closest("[data-vvhold], [data-vvback]");
+  if (hd) { const on = hd.matches("[data-vvhold]"), why = on ? prompt("보류하는 까닭 (안 적어도 돼요)", "") : ""; if (why === null) return; hd.disabled = true;
+    try { await sync.videoLvHold(li.dataset.vv, on, why); toast(on ? "보류했어요. 아래 「보류한 영상」에 있어요" : "다시 목록에 올렸어요", 3000); after(); } catch { toast("처리하지 못했어요"); hd.disabled = false; } return; }
   if (!b) return; const n = b.matches("[data-vvok]") ? Number(li.querySelector("[data-vvl].on").dataset.vvl) : null; li.querySelectorAll("button").forEach((x) => { x.disabled = true; });
   try { const r = await sync.adminVideoLvSet(li.dataset.vv, n); toast(vvMsg(r, n), 3500); if (r === "ok") vd.rows = null; after(); }
   catch { toast("처리하지 못했어요"); li.querySelectorAll("button").forEach((x) => { x.disabled = false; }); }
