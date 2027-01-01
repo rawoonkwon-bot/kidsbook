@@ -54,7 +54,7 @@ async function jcMake() {
 }
 function paint() {
   const [all, wk, act] = H.tiles;
-  $("subBody").innerHTML = first() + codes() + today() + fold("flow", "회원 흐름", "숫자만") + fold("menu", "메뉴 사용", "최근 7일")
+  $("subBody").innerHTML = first() + codes() + today() + fold("flow", "회원 흐름", "숫자만") + fold("menu", "메뉴 사용", "최근 7일") + fold("gm", "학년별", "아이 수 · 많이 가는 곳")
     + `<section class="adm-c"><h3 class="adm-h3">이번 주 한눈에</h3><div class="adm-tiles"><div><b>${all}</b><small>전체 회원</small></div><div><b>${wk}</b><small>이번 주 가입</small></div><div><b>${act}</b><small>7일 들어온 회원</small></div></div></section>`
     + fold("dl", "자료 내려받기", "최근 30일") + fold("corner", "코너 통계", "최근 30일")
     + `<button type="button" class="adm-reg s-reg" data-so="reg"><span><b>책 등록 모드</b><small>도서관에서 바코드를 찍어 함께 쓰는 책 목록에 넣어요 (내 책장엔 안 남아요)</small></span></button>`
@@ -66,12 +66,14 @@ function paint() {
 const devRow = (k, t, s) => `<button type="button" class="m-row" data-so="${k}"><span class="m-a"><b>${t}</b><small>${s}</small></span><i class="go">›</i></button>`;
 const li = (a) => (a.length ? `<ol class="aw-l">${a.map(([t, s]) => `<li>${X.esc(t)} <small>${s}</small></li>`).join("")}</ol>` : `<p class="muted">아직 없어요</p>`);
 const days = (cur) => `<div class="aw-days">${[7, 30].map((d) => `<button type="button" data-sd="${d}" aria-pressed="${d === cur}">${d}일</button>`).join("")}</div>`;
+const GM = { r: null, d: 14, b: 1 };
 async function fill(el, arg) { // 펼칠 때만 서버에 물어봐요
   const k = el.dataset.sf, b = el.querySelector(".sf-b"); if (k === "dev" || (el.dataset.ok && arg == null)) return; el.dataset.ok = "1";
   if (!b.innerHTML.trim()) b.innerHTML = `<p class="muted">불러오는 중…</p>`;
   try {
     if (k === "flow") b.innerHTML = flowHtml(await X.sync.subFlow(FD));
     else if (k === "menu") b.innerHTML = menuHtml(await X.sync.subStat("menu", arg || 7), arg || 7);
+    else if (k === "gm") { GM.d = arg || GM.d; GM.r = await X.sync.gradeMenu(GM.d); b.innerHTML = X.gmHtml(GM.r, GM.d, GM.b); }
     else if (k === "dl") { const l = await X.sync.subStat("dl", 30); b.innerHTML = l.length ? `<div class="td-n s-n">${nums(l.map((x) => [X.esc(x.label || "이름 없는 파일"), `${x.n}번`, `회원 ${x.u}명`]))}</div>` : `<p class="muted">아직 기록이 없어요</p>`; }
     else if (k === "corner") { const l = await X.sync.subStat("corner", 30); b.innerHTML = l.length ? `<div class="td-n s-n">${nums(l.map((x) => [X.esc(x.name), `${x.u}명`, `${x.n}번`]))}</div>` : `<p class="muted">아직 기록이 없어요</p>`; }
     else if (k === "db") { const r = await X.sync.subStat("db"); b.innerHTML = `<p class="s-one">회원 기록은 없고 이름만 있어요</p>${(r.tables || []).map((x) => `<details class="s-tb"><summary>${X.esc(x.t)}</summary><small>${X.esc(x.c)}</small></details>`).join("")}<p class="aw-h">함수 ${(r.fns || []).length}개</p><p class="s-fn">${(r.fns || []).map(X.esc).join(" · ")}</p>`; }
@@ -114,6 +116,8 @@ function wire() {
     if ((b = t("[data-sq]"))) { go(() => X.openPost(b.dataset.sq)); return; }
     if ((b = t("[data-sv]"))) { const k = b.closest("[data-k]").dataset.k; go(() => X.view(k, b.dataset.sv)); return; }
     if ((b = t("[data-sd]"))) { fill(b.closest("[data-sf]"), +b.dataset.sd); return; }
+    if ((b = t("[data-gmb]"))) { GM.b = +b.dataset.gmb; b.closest(".sf-b").innerHTML = X.gmHtml(GM.r, GM.d, GM.b); return; }
+    if ((b = t("[data-gmd]"))) { fill(b.closest("[data-sf]"), +b.dataset.gmd); return; }
     if ((b = t("[data-fd]"))) { const v = +b.dataset.fd, z = new Date((FD || X.localDay()) + "T00:00:00"); z.setDate(z.getDate() + v); const k = X.localDay(z); FD = !v || k >= X.localDay() ? null : k; fill(b.closest("[data-sf]"), 1); return; }
     if ((b = t("[data-so]"))) { const k = b.dataset.so;
       if (k === "reg") go(X.reg); else if (k === "idea") X.openFb("부관리자 제안"); else if (k === "guide") { if (/^https:\/\//.test(H.guide)) open(H.guide, "_blank", "noopener"); } else open(`https://github.com/rawoonkwon-bot/kidsbook${k === "log" ? "/commits/main" : ""}`, "_blank", "noopener"); }

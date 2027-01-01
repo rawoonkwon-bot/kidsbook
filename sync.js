@@ -2196,7 +2196,7 @@ export const adminPickStats = (days = 7) => rpc("admin_pick_stats", { p_days: da
 // v705: 부관리자 — 설정을 열 때 한 번만 물어봐요 (등록된 분만 화면이 열리고, 숫자와 처리할 일만 와요)
 export const admTodo = () => rpc("adm_todo"); // v747
 let subOk = null; export const isSub = async () => { if (!user) return false; if (subOk?.[0] !== user.id) { const id = user.id, v = !!(await rpc("is_sub")); subOk = [id, v]; } return subOk[1]; };
-export const subHome = () => rpc("sub_home"), subFlow = (day = null) => rpc("sub_flow", { p_day: day }), subStat = (what, days = 7) => rpc("sub_stat", { p_what: what, p_days: days });
+export const subHome = () => rpc("sub_home"), gradeMenu = (days = 14) => rpc("grade_menu", { p_days: days }), subFlow = (day = null) => rpc("sub_flow", { p_day: day }), subStat = (what, days = 7) => rpc("sub_stat", { p_what: what, p_days: days });
 export const subApp = (id, st, memo = "") => rpc("sub_app", { p_id: id, p_status: st, p_memo: memo }), subAr = (id, on) => rpc("sub_ar", { p_id: id, p_apply: on }), subVd = (id, on) => rpc("sub_vd", { p_id: id, p_apply: on }), subRep = (k, id, hide) => rpc("sub_rep", { p_kind: k, p_id: id, p_hide: hide });
 export const adminSubList = () => rpc("admin_sub_list"), adminSubFind = (q) => rpc("admin_sub_find", { p_nick: q }), adminSubSet = (uid, on) => rpc("admin_sub_set", { p_uid: uid, p_on: on }), adminSubUndo = (id) => rpc("admin_sub_undo", { p_id: id });
 export const adminMenuStats = (days = 7) => rpc("admin_menu_stats", { p_days: days }); // v334: 메뉴 사용
@@ -2306,11 +2306,12 @@ export async function recComments(owner, recId) {
 // v414: 회원 → 관리자 '알려주세요'
 export async function feedbackAdd(topic, body) { const c = await client(); const { error } = await c.from("feedback").insert({ topic: String(topic || "").slice(0, 60), body: String(body).slice(0, 1000) }); if (error) throw error; }
 export async function adminFeedback() {
-  const c = await client(); const { data, error } = await c.from("feedback").select("id, user_id, topic, body, created_at, done").order("created_at", { ascending: false }).limit(30); if (error) throw error;
+  const c = await client(); const { data, error } = await c.from("feedback").select("id, user_id, topic, body, created_at, done, reply, reply_at").order("done").order("created_at", { ascending: false }).limit(50); if (error) throw error;
   const ids = [...new Set((data || []).map((f) => f.user_id))], nk = new Map();
   if (ids.length) { const { data: ps } = await c.from("profiles").select("user_id, nick").in("user_id", ids); for (const p of ps || []) nk.set(p.user_id, p.nick); }
   return (data || []).map((f) => ({ ...f, profiles: { nick: nk.get(f.user_id) || "" } }));
 }
+export async function feedbackReply(id, reply) { const c = await client(); const { error } = await c.from("feedback").update({ reply: String(reply).slice(0, 3000), reply_at: new Date().toISOString(), done: true }).eq("id", id); if (error) throw error; } // v765: 답글을 보내면 확인한 것으로
 export async function feedbackDone(id, done) { const c = await client(); const { error } = await c.from("feedback").update({ done }).eq("id", id); if (error) throw error; }
 export async function addRecComment(owner, recId, title, body) {
   const c = await client();

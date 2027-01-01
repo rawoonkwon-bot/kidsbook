@@ -12090,7 +12090,7 @@ const agoText = (t) => {
   const n = Math.floor(ms / DAY); return n <= 0 ? "오늘 기록" : n === 1 ? "어제 기록" : `${n}일 전`;
 };
 // v705: 부관리자 화면 · 운영자의 「부관리자」 칸 (sub.js 는 열 때만 불러와요)
-const subCtx = () => ({ vvRows, vvHeld, vvTap, vvSg, vvTodo, vvDone, vvMsg, VV_P, jcRows, jcTap, sync, esc, ago, toast, plainText, localDay, usePct, tmHow, MENU_KO, MENU_GROUPS, SCREEN_NM, openPost, openFb, reg: () => { regMode = true; regCount = 0; openScanner(); },
+const subCtx = () => ({ gmHtml, vvRows, vvHeld, vvTap, vvSg, vvTodo, vvDone, vvMsg, VV_P, jcRows, jcTap, sync, esc, ago, toast, plainText, localDay, usePct, tmHow, MENU_KO, MENU_GROUPS, SCREEN_NM, openPost, openFb, reg: () => { regMode = true; regCount = 0; openScanner(); },
   view: (k, ref) => { if (k === "guest") loadBlog(ref).then((st) => openGuest(st)).catch(() => toast("불러오지 못했어요")); else if (k.startsWith("blog")) openBlogPost(ref); else openPost(ref); },
   changed: (a) => { if (a === "ar" || a === "undo") arMetaCache.clear(); if (a === "vd" || a === "undo") vd.rows = null; if (a === "rep" || a === "undo") boardLoaded = ""; if (a === "app") sync.loadCorners().then(() => paintSarRows()).catch(() => {}); } });
 $("setSub").addEventListener("click", async () => { $("settingsDialog").close("away"); try { (await import("./sub.js?v747")).openSub(subCtx()); } catch { toast("열지 못했어요. 인터넷 연결을 확인해 주세요"); } });
@@ -12236,6 +12236,19 @@ async function paintAdmMenu() {
       <p class="muted mn-note">아래 메뉴·버튼은 12월 10일부터, 내 책장은 12월 30일부터 세요 · 같은 메뉴를 10초 안에 또 누르면 한 번으로 · 관리자 계정은 빼고 셈</p>`;
   } catch { box.innerHTML = `<p class="muted">불러오지 못했어요</p>`; }
 }
+// v765: 학년별 아이 수 · 학년별 많이 가는 곳 — 숫자만. 운영자와 부관리자가 같은 칸을 봐요
+function gmHtml(r, d, b = 1) {
+  const gm = Math.max(1, ...r.g.map((x) => x[1])), t = r.b[b], bar = (n, w, v) => `<div class="td-p"><span>${n}</span><u><i style="width:${w}%"></i></u><b>${v}</b></div>`;
+  return `<p class="s-one">아이 ${r.kids}명 · ${r.homes}집. 누구인지는 안 나오고 숫자만 보여요</p><h3 class="adm-h3">학년별 아이</h3><div class="gm-c">${r.g.map(([n, c]) => bar(n, c > 0 ? (c / gm) * 100 : c ? 2 : 0, c < 0 ? "5명 미만" : `${c}명`)).join("")}</div>
+    <h3 class="adm-h3 gm-h">많이 가는 곳</h3><div class="aw-days gm-b">${r.b.map((x, i) => `<button type="button" data-gmb="${i}" aria-pressed="${i === b}">${x.t}</button>`).join("")}</div>
+    <div class="aw-days">${[7, 14, 30].map((x) => `<button type="button" data-gmd="${x}" aria-pressed="${x === d}">${x}일</button>`).join("")}<small>${t.t} 아이가 있는 ${t.n}집 중</small></div>
+    <div class="gm-m">${t.m.map(([k, nm, u, p]) => bar(esc(nm || MENU_KO[k] || k), p, `${p}%`)).join("") || `<p class="muted">아직 숫자가 적어서 안 보여 드려요</p>`}</div>
+    <p class="muted mn-note">홈 · 포트폴리오처럼 모두 쓰는 메뉴는 빼고 셌어요. 아이가 둘이면 두 학년에 다 들어가요</p>`;
+}
+let gmR = null, gmD = 14, gmB = 1;
+async function paintAdmGm() { const box = $("admGm"); try { gmR = await sync.gradeMenu(gmD); box.innerHTML = gmHtml(gmR, gmD, gmB); } catch { box.innerHTML = `<p class="muted">불러오지 못했어요</p>`; } }
+$("admGmF").addEventListener("toggle", (e) => { if (e.target.open && !gmR) paintAdmGm(); });
+$("admGm").addEventListener("click", (e) => { const b = e.target.closest("[data-gmb], [data-gmd]"); if (!b) return; if (b.dataset.gmb) { gmB = +b.dataset.gmb; $("admGm").innerHTML = gmHtml(gmR, gmD, gmB); } else { gmD = +b.dataset.gmd; paintAdmGm(); } });
 $("admMenu").addEventListener("click", (e) => { const b = e.target.closest("[data-mnd]"); if (b) { admMenuDays = +b.dataset.mnd; paintAdmMenu(); } });
 // v358: 자료 내려받기 — 신문 PDF · 게시판 · 블로그 첨부 파일을 누른 횟수 (관리자 빼고)
 let admDlDays = 30;
@@ -15071,14 +15084,29 @@ $("fbSend").addEventListener("click", async () => {
   $("fbSend").disabled = false;
 });
 const admFbC = {}; const admFbN = (k, n) => { admFbC[k] = n; admSum("admFbSum", Object.values(admFbC).reduce((a, b) => a + b, 0)); }; // 의견 + AR 고침 + 영상 단계 고침
+let fbList = [];
+const fbQuote = (f) => { const t = String(f.body || "").replace(/\s+/g, " ").trim(); return `보내 주신 의견 「${t.slice(0, 24)}${t.length > 24 ? "…" : ""}」에 답해요.\n\n`; }; // 방명록에서 무슨 답인지 알게
 async function paintAdmFb() {
   const box = $("admFb"); if (!box) return;
   let list = []; try { list = await sync.adminFeedback(); } catch { box.innerHTML = `<p class="muted">불러오지 못했어요</p>`; return; }
   admFbN("fb", list.filter((f) => !f.done).length);
-  box.innerHTML = list.length ? list.map((f) => `<div class="ca-card${f.done ? "" : " wait"}"><div class="ca-top"><b>${esc(f.profiles?.nick || "?")}</b><small class="muted">${esc(f.topic || "")} · ${ago(f.created_at)}</small></div><p class="ca-ex">${esc(f.body)}</p><div class="ca-btns"><button type="button" class="btn ghost" data-fbu="${esc(f.user_id)}">회원 보기</button><button type="button" class="btn ${f.done ? "ghost" : "dark"}" data-fbd="${f.id}" data-on="${f.done ? "0" : "1"}">${f.done ? "다시 열기" : "확인했어요"}</button></div></div>`).join("") : `<p class="muted">글로 보낸 의견은 없어요</p>`;
+  // v765: 확인한 의견은 접어 두고(다시 보기), 답글은 보낸 분 방명록에 비밀글로 (대장님 1/1)
+  const card = (f) => `<div class="ca-card${f.done ? "" : " wait"}" data-fb="${esc(f.id)}"><div class="ca-top"><b>${esc(f.profiles?.nick || "?")}</b><small class="muted">${esc(f.topic || "")} · ${ago(f.created_at)}</small></div><p class="ca-ex">${esc(f.body)}</p>${f.reply ? `<p class="fb-re"><b>보낸 답글 · ${ago(f.reply_at)}</b>${esc(f.reply)}</p>` : ""}<div class="ca-btns"><button type="button" class="btn ghost" data-fbu="${esc(f.user_id)}">회원 보기</button><button type="button" class="btn ghost" data-fbr>${f.reply ? "답글 더 쓰기" : "답글"}</button><button type="button" class="btn ${f.done ? "ghost" : "dark"}" data-fbd="${f.id}" data-on="${f.done ? "0" : "1"}">${f.done ? "위로 올리기" : "확인했어요"}</button></div></div>`;
+  const wait = list.filter((f) => !f.done), dn = list.filter((f) => f.done), op = box.querySelector(".fb-dn")?.open; fbList = list;
+  box.innerHTML = list.length ? `${wait.length ? wait.map(card).join("") : `<p class="muted">새로 온 의견은 없어요</p>`}${dn.length ? `<details class="fb-dn"${op ? " open" : ""}><summary>확인한 의견 ${dn.length}개 다시 보기</summary>${dn.map(card).join("")}</details>` : ""}` : `<p class="muted">글로 보낸 의견은 없어요</p>`;
 }
 $("admFb").addEventListener("click", async (e) => {
   const u = e.target.closest("[data-fbu]"); if (u) { openAdmUser(u.dataset.fbu); return; }
+  const rb = e.target.closest("[data-fbr]"), go = e.target.closest("[data-fbs]"), cd = e.target.closest("[data-fb]");
+  if (rb) { const o = cd.querySelector(".fb-rb"); if (o) { o.remove(); return; }
+    const f = fbList.find((x) => x.id === cd.dataset.fb); if (!f) return;
+    cd.insertAdjacentHTML("beforeend", `<div class="fb-rb"><textarea rows="3" maxlength="${300 - fbQuote(f).length}" placeholder="답글을 적어 주세요" aria-label="답글"></textarea><small>${esc(f.profiles?.nick || "")}님 방명록에 비밀글로 가고, 알림도 떠요</small><button type="button" class="btn dark" data-fbs>보내기</button></div>`);
+    cd.querySelector(".fb-rb textarea").focus(); return; }
+  if (go) { const f = fbList.find((x) => x.id === cd.dataset.fb), t = cd.querySelector(".fb-rb textarea").value.trim(); if (!f || !t) { toast("답글을 적어 주세요"); return; }
+    go.disabled = true;
+    try { await sync.addGuest(f.user_id, fbQuote(f) + t, true); } catch { toast("답글을 보내지 못했어요. 잠시 뒤 다시 눌러 주세요"); go.disabled = false; return; }
+    try { await sync.feedbackReply(f.id, f.reply ? `${f.reply}\n\n${t}` : t); } catch { toast("답글은 갔어요. 여기 기록만 못 남겼어요", 3500); cd.querySelector(".fb-rb").remove(); return; }
+    toast("답글을 보냈어요"); paintAdmFb(); return; }
   const d = e.target.closest("[data-fbd]"); if (!d) return;
   try { await sync.feedbackDone(d.dataset.fbd, d.dataset.on === "1"); paintAdmFb(); } catch { toast("바꾸지 못했어요"); }
 });
