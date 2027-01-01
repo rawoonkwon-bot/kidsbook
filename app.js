@@ -9924,6 +9924,26 @@ $("rEs").addEventListener("click", async () => {
   try { (await import("./essay.js?v705")).openShelf(esCtx(), { kid: x.kid || activeKid, title: x.title, authors: x.authors || "", publisher: x.publisher || "", cover: x.cover || "", isbn: x.isbn || "" }); } catch { alert("바나나문집을 못 열었어요. 인터넷 연결을 확인해 주세요."); }
 });
 $("setGb").addEventListener("click", async () => { try { (await import("./essay.js?v705")).openGlbang(esCtx()); } catch { alert("글방 연결을 못 열었어요. 인터넷 연결을 확인해 주세요."); } });
+// v756: 포트폴리오 「⋯」 — 계획(주 · 달) · 모아보기 · 카테고리 편집
+const pmShow = (on) => { $("portMenu").hidden = !on; $("portMore").setAttribute("aria-expanded", on); };
+$("portMore").addEventListener("click", () => pmShow($("portMenu").hidden));
+$("portMenu").addEventListener("click", () => pmShow(false));
+document.addEventListener("pointerdown", (e) => { if (!$("portMenu").hidden && !e.target.closest?.(".pm-w")) pmShow(false); }, true); // 바깥을 누르면 닫혀요
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("portMenu").hidden) { pmShow(false); $("portMore").focus(); } });
+const planAmt = (day, key) => { // 그날 그 분류에 남긴 기록 수 (책 · 글 · 시간)
+  const c = CAT[key]; if (!c) return 0; const js = journalOn(day, key).filter((j) => !(c.kind === "note" && mmEmpty(j)));
+  const n = new Set((c.book || c.hybrid ? booksOn(day, key) : []).map((x) => x.r.id)).size + js.filter((j) => !j.total && !j.book).length; if (n) return n;
+  const d = dxDoc(journal, day, key); return js.length || (d && (Object.values(d.at || {}).some((v) => String(v).trim()) || Object.keys(d.ph || {}).length)) ? 1 : 0;
+};
+const planCtx = () => ({ kids: () => kids, kid: kidNow, setKid: (id) => { if (id !== activeKid) setKid(id); }, kidDev: !!KID, toast, cats: () => CATS.filter((c) => c.key !== "secret" || !KID), cat: (k) => CAT[k] || null, amount: planAmt,
+  seeDay: (d) => { selDay = d; calYM = d.slice(0, 7); go("port"); renderCalendar(); $("dayInline").scrollIntoView({ block: "start", behavior: "smooth" }); },
+  record: (d, k) => { openDay(d); if (dayPanel !== k) $("dayCats").querySelector(`[data-cat="${CSS.escape(k)}"]`)?.click(); } });
+const planMod = () => import("./plan.js?v756");
+$("portPlan").addEventListener("click", async () => {
+  if (PEEK) return; if (!AUTH.user) { toast("로그인하면 계획을 세울 수 있어요"); return; } if (!kids.length) { toast("먼저 아이를 등록해 주세요"); return; } if (!kidNow()) setKid(kids[0].id);
+  dxSave(); try { (await planMod()).openPlan(planCtx()); } catch { toast("열지 못했어요. 인터넷 연결을 확인해 주세요"); }
+});
+for (const id of ["dayDialog", "entryDialog", "recordPage", "scanSheet"]) $(id).addEventListener("close", () => { if ($("planPage")?.open) planMod().then((m) => m.planPaint()).catch(() => {}); }); // 기록하고 돌아오면 ✓
 $("portMb").addEventListener("click", () => {
   if (!kids.length) { toast("먼저 아이를 등록해 주세요"); return; }
   if (!kids.some((k) => k.id === mb.kid)) mb.kid = activeKid || kids[0].id;
