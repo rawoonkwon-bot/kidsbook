@@ -1092,7 +1092,12 @@ for (const id of ["stampStripH"]) $(id).addEventListener("click", (e) => { const
 // ---------- 1) 스캔 후 책 정보 시트 ----------
 let sheet = null; // { isbn, book, existing, fo }
 // 같은 책이라도 "읽은 기록"과 "청독 기록"은 따로 둬요 (영어책은 듣고 나서 또 읽기도 하니까)
-const recsOf = (isbn) => { const all = isbn ? records.filter((r) => r.isbn === isbn) : []; return { read: all.find((r) => !isFo(r)) || null, fo: all.find(isFo) || null }; };
+// 같은 책 다른 판: 서버(book_find)가 알려 준 묶음의 제목 열쇠로 내 기록을 찾음 — 기록은 바꾸지 않음
+const SAME = new Map(); // ISBN → { k: 제목 열쇠들, a: 지은이 성 }
+const smKey = (t) => String(t || "").toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, "").replace(/[^0-9a-z가-힣]/g, "");
+const sameRec = (r, isbn) => { const g = SAME.get(isbn); if (!g || r.isbn === isbn || !g.k.has(smKey(r.title))) return false; const a = String(r.authors || "").toLowerCase(); return !a || !g.a || /[가-힣]/.test(a) || a.includes(g.a) || smKey(r.title).length >= 14 || /scholastic|books|usborne|penguin|barefoot|random house|child.?s play|disney|licens|publish/.test(a); };
+const ourBk = async (isbn) => { const d = await sync.ourBook(isbn); if (d?.same?.k?.length) SAME.set(isbn, { k: new Set(d.same.k), a: d.same.a || "" }); return d; };
+const recsOf = (isbn) => { const all = isbn ? records.filter((r) => r.isbn === isbn) : [], al = SAME.has(isbn) ? records.filter((r) => r.isbn && sameRec(r, isbn)) : []; const f = (t) => all.find(t) || al.find(t) || null; return { read: f((r) => !isFo(r)), fo: f(isFo) }; };
 const bookOfRec = (r) => (r ? { title: r.title, authors: r.authors ? [r.authors] : [], publisher: r.publisher, category: r.category, pages: r.totalPages, cover: r.cover, description: r.description } : null);
 // 교과서 수록도서에서 열 때(info): 기록하기 없이 책 소개 + 읽은 친구들 별점만
 function sheetMode(info) {
@@ -1406,7 +1411,7 @@ const dbMix = (d, b) => {
 };
 const dbKeep = (isbn, b, d) => { if (!PEEK && b?.title && !d?.asked) sync.infoSave(isbn, b).catch(() => {}); };
 async function bookGet(isbn, opt = {}) { // 책 한 권 정보 { book, ms, cached }
-  const t0 = performance.now(), d = PEEK ? null : await sync.ourBook(isbn).catch(() => null);
+  const t0 = performance.now(), d = PEEK ? null : await ourBk(isbn).catch(() => null);
   if (dbDone(d)) return { book: { ...d }, ms: performance.now() - t0, cached: false };
   const r = await lookupBook(isbn, { ...opt, needDescription: true, noGoogle: dbFour(d) });
   dbKeep(isbn, r.book, d);
@@ -1470,8 +1475,9 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   if (opts.info) paintRates(isbn, opts.title);
   if (opts.snu != null) paintSnu(opts.snu);
   if (opts.us != null) paintUs(opts.us);
-  const { read: existing, fo: foRec } = recsOf(isbn);
-  const ex0 = existing || foRec; // 화면에 보여 줄 내 기록
+  let { read: existing, fo: foRec } = recsOf(isbn);
+  let ex0 = existing || foRec; // 화면에 보여 줄 내 기록
+  const sameAgain = () => { if (!SAME.has(isbn) || sheet?.isbn !== isbn) return; ({ read: existing, fo: foRec } = recsOf(isbn)); ex0 = existing || foRec; sheet.existing = existing; sheet.fo = foRec; }; // 다른 판으로 적은 내 기록
   sheet = { isbn, book: null, existing, fo: foRec };
   paintSib(isbn, ex0?.title);
   $("sSeries").hidden = true; $("sSeries")._tok = ($("sSeries")._tok || 0) + 1; $("sSerBtn").hidden = true; $("sSeries").classList.remove("open");
@@ -1490,8 +1496,9 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   const withFix = (b, f) => (b && f ? { ...b, title: f.title, ...(f.series ? { series: f.series } : {}) } : b);
   // 제목·표지를 먼저 보여 주고(빠른 조회), 쪽수·소개는 전체 조회가 끝나면 채움
   // v632: 맨 먼저 우리 DB → 있으면 바로 보여 주고, 바깥 검색은 그다음에 빈 곳(소개·분류 등)만 채움
-  const tDb = performance.now(), dbP = PEEK ? Promise.resolve(null) : sync.ourBook(isbn).catch(() => null);
+  const tDb = performance.now(), dbP = PEEK ? Promise.resolve(null) : ourBk(isbn).catch(() => null);
   const db0 = await Promise.race([dbP, new Promise((ok) => setTimeout(() => ok(null), 1500))]);
+  sameAgain();
   const full = dbDone(db0) ? Promise.resolve({ book: null, ms: performance.now() - tDb, cached: false }) : lookupBook(isbn, { needDescription: true, noGoogle: dbFour(db0) }); // v640: 다 아는 책은 바깥에 안 물음
   let fullDone = false; full.then(() => { fullDone = true; }, () => {});
   if (!ex0) (db0?.title ? Promise.resolve(db0) : lookupQuick(isbn)).then((qb) => {
@@ -1512,6 +1519,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
   { // 우리 DB에 있는 값이 먼저, 빈 칸만 바깥에서 찾은 값으로 · 바깥에서 찾은 값은 우리 DB에 남김
     const d = db0 || await dbP;
     dbKeep(isbn, book, d); book = dbMix(d, book);
+    if (!db0) sameAgain();
   }
   // 그래도 쪽수가 없으면, 제목·지은이로 쌓인 쪽수에서 채움
   if (book && !book.pages && !PEEK) { const sb = await sync.pagesFind(isbn, book.title, (book.authors || []).join(", ")).catch(() => null); if (sb?.pages) book = { ...book, pages: sb.pages, pagesBy: "member", ...(sb.src === "title" ? { pgGuess: true } : {}) }; }
@@ -1542,6 +1550,7 @@ async function openSheet(isbn, scanInfo, opts = {}) {
     return;
   }
   const b = book || {};
+  if (ex0 && ex0.isbn && ex0.isbn !== isbn) ex0 = { ...ex0, title: b.title || ex0.title, cover: b.cover || ex0.cover, publisher: b.publisher || ex0.publisher, totalPages: b.pages || ex0.totalPages }; // 표지 · 쪽수는 손에 든 판으로
   if (opts.us == null) usChip(usHit(isbn, ex0?.title || b.title, ex0?.authors || b.authors));
   $("sCat").textContent = b.category || ex0?.category || (isKoTitle(b.title || ex0?.title) ? "한글책" : "영어책");
   $("sTitle").textContent = jOff(String(ex0?.title || b.title || "")); paintMid("sMid", ex0?.title || b.title, ex0?.authors || b.authors, isbn, ex0?.publisher || b.publisher);
@@ -1592,17 +1601,17 @@ async function openSheet(isbn, scanInfo, opts = {}) {
 const jamKey = (t) => String(t || "").replace(/\[[^\]]*\]|\([^)]*\)|\{[^}]*\}|〈[^〉]*〉|<[^>]*>/g, " ").toLowerCase().replace(/[^a-z0-9가-힣:]/g, "");
 const jamKeys = (t) => { const k = jamKey(t), a = k.split(":")[0]; return [...new Set([k.replace(/:/g, ""), a].filter((x) => x.length >= 2))]; };
 // 똑같은 제목(exact)이 먼저, 없으면 부제를 뺀 앞부분만 같은 책(비슷한 제목)
-function jamFind(title) {
+function jamFind(title, isbn) {
   const full = jamKey(title).replace(/:/g, ""); if (full.length < 2) return { hits: [], exact: false };
   const imp = records.filter(isImp);
-  const exact = imp.filter((r) => jamKey(r.title).replace(/:/g, "") === full);
+  const exact = imp.filter((r) => jamKey(r.title).replace(/:/g, "") === full || sameRec(r, isbn));
   if (exact.length) return { hits: sortByLastDay(exact), exact: true };
   const ks = jamKeys(title);
   return { hits: sortByLastDay(imp.filter((r) => jamKeys(r.title).some((k) => ks.includes(k)))), exact: false };
 }
 let jamHit = null, jamSame = [];
 function paintJam(isbn, b) {
-  const { hits, exact } = jamFind(b?.title); jamHit = hits[0] || null; jamSame = exact ? hits : jamHit ? [jamHit] : [];
+  const { hits, exact } = jamFind(b?.title, isbn); jamHit = hits[0] || null; jamSame = exact ? hits : jamHit ? [jamHit] : [];
   $("sJam").hidden = !jamHit; if (!jamHit) return;
   // 같은 책을 잠수네에서 여러 번 적었으면(줄이 여러 개거나 한 줄에 여러 번) 모두 더해서 "○번 읽음"
   const d = lastDay(jamHit) || "", n = Math.max(1, timesOf(exact ? hits : [jamHit]));
@@ -1662,7 +1671,7 @@ function sibHtml(isbn, title) {
   const key = jamKey(title).replace(/:/g, ""), by = new Map(ks.map((k) => [k.id, []]));
   for (const r of allRecords) {
     if (!r.kid || !by.has(r.kid)) continue;
-    if (r.isbn === isbn || (key.length >= 2 && isImp(r) && jamKey(r.title).replace(/:/g, "") === key)) by.get(r.kid).push(r);
+    if (r.isbn === isbn || sameRec(r, isbn) || (key.length >= 2 && isImp(r) && jamKey(r.title).replace(/:/g, "") === key)) by.get(r.kid).push(r);
   }
   return ks.map((kd) => {
     // v533: 같은 책 기록이 여러 줄이어도(잠수네에서 따로 적은 것) 들음·읽음 한 번씩 더해서 보여 줘요
@@ -2960,7 +2969,7 @@ const blAuHtml = (a) => { const n = sync.myId() ? auOne(a) : "", i = n ? String(
 const bpAuthors = (a) => (Array.isArray(a) ? a.join(", ") : String(a || ""));
 function bpPaintHead() {
   const b0 = bpNow.book || {}, r = bpNow.peekRec;
-  const myRec = !PEEK && bpNow.isbn ? (recsOf(bpNow.isbn).read || recsOf(bpNow.isbn).fo) : null; // v243: 책 자료가 늦거나 없으면 내 기록으로 채워요
+  const mr0 = !PEEK && bpNow.isbn ? (recsOf(bpNow.isbn).read || recsOf(bpNow.isbn).fo) : null, myRec = mr0 && mr0.isbn && mr0.isbn !== bpNow.isbn ? { ...mr0, title: "", cover: "" } : mr0; // v243: 책 자료가 늦거나 없으면 내 기록으로 채워요
   const b = myRec ? { ...b0, title: b0.title || myRec.title, authors: b0.authors?.length ? b0.authors : myRec.authors ? [myRec.authors] : b0.authors, pages: b0.pages || myRec.totalPages, series: b0.series || myRec.series, description: b0.description || myRec.description, publisher: b0.publisher || myRec.publisher } : b0;
   // v521: 회원이 기록한 제목·표지가 먼저 (같은 ISBN이 다른 나라판으로 나오는 책: Dick Whittington → 「Akıllı Çocuk」)
   const title = r?.title || myRec?.title || bpNow.title || b.title || "책 정보";

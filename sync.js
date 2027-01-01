@@ -808,7 +808,7 @@ export async function ourBook(isbn) {
   if (error) throw error;
   if (!d) return null;
   return { title: d.title || "", authors: d.authors ? d.authors.split(", ").filter(Boolean) : [], publisher: d.publisher || "", cover: d.cover || "", pages: d.pages > 0 ? d.pages : null,
-    description: d.description || "", category: d.category || "", series: d.series || "", source: "우리 DB", lib: d.src === "lib", asked: !!d.asked };
+    description: d.description || "", category: d.category || "", series: d.series || "", source: "우리 DB", lib: d.src === "lib", asked: !!d.asked, same: d.same || null };
 }
 export async function bookFill(list) { // v751: 엑셀로 받을 때 우리 도서관의 지은이 · 출판사 · 수준 · AR → Map(순서 → [지은이, 출판사, 수준, 어림, AR])
   const out = new Map(); if (!user) return out; const c = await client();
