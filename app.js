@@ -6430,6 +6430,11 @@ article{margin:14px 0 22px;padding-bottom:14px;border-bottom:1px solid #E7E8EE}a
 @page{margin:14mm}@media print{body{padding:0;max-width:none}h3{break-after:avoid}h4{break-after:avoid}}`;
 // 사진 칸: ph = { 경로: 작게 줄인 사진 주소 } (한 달치 PDF에서만)
 const phGrid = (paths, ph) => (ph && paths?.length ? `<div class="ph">${paths.filter((p) => ph[p]).map((p) => `<img src="${ph[p]}" alt="">`).join("")}</div>` : "");
+/* 모아보기 · 문서의 메모: 사진을 글 속 제자리에 (사진 자리 표시가 네모 글자로 찍히던 것 고침, 대장님 1/2). 자리 없는 사진은 맨 아래 */
+const docNote = (j, ph) => { const P = j.photos || []; let i = 0, h = "", tx = [], ps = [];
+  const putT = () => { const t = plainText(tx.join("\n")).replaceAll(MARK, ""); if (t.trim()) h += `<div class="memo">${esc(t)}</div>`; tx = []; }, putP = () => { if (ps.length) h += phGrid(ps, ph); ps = []; };
+  for (const l of String(j.text || "").split("\n")) { if (l.trim() === MARK) { putT(); if (i < P.length) ps.push(P[i++]); } else { if (l.trim()) putP(); tx.push(l); } }
+  putT(); ps.push(...P.slice(i)); putP(); return h; };
 const docPage = (title, sub, body) => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${DOC_CSS}</style></head><body><h1>🍌 ${esc(title)}</h1><p class="sub">${sub}</p>${body}</body></html>`;
 const monLabel = (ym) => `${Number(ym.slice(0, 4))}년 ${Number(ym.slice(5, 7))}월`;
 // 포트폴리오: 아이 → 카테고리 → 월
@@ -9028,7 +9033,7 @@ function pfPane(st, kl, kid) {
       if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img ${cvAttr(x.r.cover, x.r.isbn)} alt="">` : isImp(x.r) ? "" : `<span class="noc"></span>`}<div class="grow"><span class="di-t"><b>${dayLv(x.r)}${esc(x.r.title)}</b>${dayNth(x.r, x.ss, tickGet("nth|" + st.uid + "|" + kid, () => nthIndex(kidRecs(st, kl, kid))))}${dayScore(x.r)}</span><small>${sessionsText(x.ss)}${byBookMins(x)}</small>${dxFin(x.r, st.pday) ? dxNote(x.r.note) : ""}${rmDayHtml(x.ss)}</div></div>${dxSee(dx, "r:" + x.r.id, !!x.r.cover || !isImp(x.r))}`; // v767: 책 메모도 보여요 (대장님 1/1)
       const j = x.j, mins = j.minutes ? fmtMin(j.minutes) : "", note = c.kind === "note" && !j.what, sg = sgOf(j, rows.map((y) => y.j).filter(Boolean)), many = sg.length > 1;
       const main = jW(j) || mins || c.name, sub = !many && j.what ? mins : "", memo = !many && !note && (j.what || mins) ? String(j.text || "").trim() : "";
-      return `<div class="day-item${wbAble(j) ? ` link" data-act="wbgo" data-w="${esc(j.what)}` : ""}">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(j.text || "")}</small>` : `<b>${lsLv(c, j)}${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${memo ? `<small class="rm-memo">${esc(memo)}</small>` : ""}`}${j.photos?.length && !many ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}${docsHtml(j.files)}</div></div>${many && sg.at(-1) === j && (sgTx(sg) || sg[0].photos?.length) ? `<div class="day-item sg-sum"><div class="grow"><small>${esc(sgTx(sg))}</small>${sg[0].photos?.length ? `<div class="ph-row" data-paths="${esc(sg[0].photos.join("|"))}"></div>` : ""}</div></div>` : ""}${dxSee(dx, "j:" + j.id, !!j.cover)}`;
+      return `<div class="day-item${wbAble(j) ? ` link" data-act="wbgo" data-w="${esc(j.what)}` : ""}">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(plainText(j.text).replaceAll(MARK, ""))}</small>` : `<b>${lsLv(c, j)}${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${memo ? `<small class="rm-memo">${esc(memo)}</small>` : ""}`}${j.photos?.length && !many ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}${docsHtml(j.files)}</div></div>${many && sg.at(-1) === j && (sgTx(sg) || sg[0].photos?.length) ? `<div class="day-item sg-sum"><div class="grow"><small>${esc(sgTx(sg))}</small>${sg[0].photos?.length ? `<div class="ph-row" data-paths="${esc(sg[0].photos.join("|"))}"></div>` : ""}</div></div>` : ""}${dxSee(dx, "j:" + j.id, !!j.cover)}`;
     }).join("")}${dxSeeTail(dx, new Set(rows.map((x) => (x.r ? "r:" + x.r.id : "j:" + x.j.id))))}</section>`).join("") : "";
   const attHtml = attOtherHas(st.uid, `${kid}|${st.pm}|month`) ? ` · <b class="att-ok">${attMedal(m)}개근!</b>` : ""; // v570: 다른 집 달력에도 개근 도장
   const momCal = !!kl.find((k) => k.id === kid)?.adult; // v577: 다른 집도 엄마(어른) 달력은 분홍 (내 포트폴리오와 같게)
@@ -9989,8 +9994,8 @@ $("portMore").addEventListener("click", () => pmShow($("portMenu").hidden));
 $("portMenu").addEventListener("click", () => pmShow(false));
 document.addEventListener("pointerdown", (e) => { if (!$("portMenu").hidden && !e.target.closest?.(".pm-w")) pmShow(false); }, true); // 바깥을 누르면 닫혀요
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("portMenu").hidden) { pmShow(false); $("portMore").focus(); } });
-const planCtx = () => ({ kids: () => kids, kid: kidNow, setKid: (id) => { if (id !== activeKid) setKid(id); }, toast });
-const planMod = () => import("./plan.js?v760");
+const planCtx = () => ({ kids: () => kids, kid: kidNow, setKid: (id) => { if (id !== activeKid) setKid(id); }, toast, openK1: () => k1Open(), k1: () => { const c = k1Cur(); if (!c || k1End(c) < localDay()) return null; const N = k1N(c); return { t: `${K1_W[c.sh]} ${N}권 읽기`, s: `읽기 도전 · ${k1Day(k1End(c))}까지`, n: k1Events(c).length, N }; } });
+const planMod = () => import("./plan.js?v779");
 $("portPlan").addEventListener("click", async () => {
   if (PEEK) return; if (!AUTH.user) { toast("로그인하면 계획을 세울 수 있어요"); return; } if (!kids.length) { toast("먼저 아이를 등록해 주세요"); return; } if (!kidNow()) setKid(kids[0].id);
   dxSave(); try { (await planMod()).openPlan(planCtx()); } catch { toast("열지 못했어요. 인터넷 연결을 확인해 주세요"); }
@@ -10018,7 +10023,7 @@ $("mbGo").addEventListener("click", async () => {
     const ph = sync.canUpload() && paths.length ? await smallPhotos(paths) : {};
     const sum = picks.map((g) => `<tr><th>${esc(g.name)}</th><td>${g.memo ? `${g.n}개` : esc(g.folio?.s || "")}</td></tr>`).join("");
     const body = `<table class="sum">${sum}</table>` + picks.map((g) => {
-      if (g.memo) return `<h3>${esc(g.name)} <small>${g.n}개</small></h3><ul>${g.memo.map((j) => `<li class="it"><span class="d">${wd(j.day)}</span>${j.what ? esc(j.what) : ""}${(j.text || "").trim() ? `<div class="memo">${esc(j.text.trim())}</div>` : ""}${phGrid(j.photos, ph)}</li>`).join("")}</ul>`;
+      if (g.memo) return `<h3>${esc(g.name)} <small>${g.n}개</small></h3><ul>${g.memo.map((j) => `<li class="it"><span class="d">${wd(j.day)}</span>${j.what ? esc(j.what) : ""}${docNote(j, ph)}</li>`).join("")}</ul>`;
       const cov = (g.rows || []).some((x) => x.it.c); // v655: 운동·코딩처럼 표지가 하나도 없는 칸은 빈 표지 자리를 안 둠
       return `<h3>${esc(g.name)} <small>${esc(g.folio?.s || "")}</small></h3><ul>${(g.rows || []).map((x) => `<li class="it"><div style="display:flex"><span class="d" style="flex:none">${wd(x.day)}</span>${cov ? mbCov(x.it.c) : ""}<span style="flex:1;min-width:0">${esc(x.it.t)}${x.it.l ? ` <small style="color:#3E7CB1">${esc(x.it.l)}${x.it.e ? " 추정" : ""}</small>` : ""}${x.it.b ? ` <small style="color:#B8860B;font-weight:800">B 교과연계</small>` : ""}${x.it.m ? ` <small style="color:#7C7F8A">${esc(x.it.m)}</small>` : ""}${x.it.a ? `<div class="bk" style="color:#7C7F8A">${esc(x.it.a)}</div>` : ""}</span></div>${mbMemo(x, d0, d1, ph)}</li>`).join("")}</ul>`;
     }).join("");
