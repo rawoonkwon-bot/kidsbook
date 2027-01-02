@@ -1514,7 +1514,7 @@ export async function videoInfoFind(title) {
     const c = await client(); const { data } = await c.auth.getSession(); const tok = data?.session?.access_token;
     const r = await fetch(`/api/ytsearch?info=1&q=${encodeURIComponent(title)}`, { headers: tok ? { Authorization: `Bearer ${tok}` } : {} });
     const j = await r.json().catch(() => null); if (!r.ok || !j || j.error) return null;
-    c.rpc("video_info_put", { p_title: title, p_about: j.about || "", p_src: j.src || "", p_url: j.url || "", p_cover: j.cover || "", p_ott: j.ott || [] }).then(() => {}, () => {});
+    c.rpc("video_info_put", { p_title: title, p_about: j.about || "", p_src: j.mv ? "tmdbmv" : j.src || "", p_url: j.url || "", p_cover: j.cover || "", p_ott: j.ott || [] }).then(() => {}, () => {});
     return j;
   } catch { return null; }
 }

@@ -7946,22 +7946,35 @@ function vpRecord(v) {
   openDayKey = returnDay = localDay(); openEntry("listen");
   $("eWhat").value = v.title; eCover = v.cover || ""; paintECover();
 }
+/* v773: 영화는 유튜브보다 넷플릭스·디즈니+·쿠팡플레이가 먼저. 볼 곳을 알면 그곳 기호, 모르면 네 곳 기호 (누르면 제목을 복사해 줌) */
+const VP_IC = "https://image.tmdb.org/t/p/w92/", VP_FV = (d) => `https://www.google.com/s2/favicons?domain=${d}&sz=128`;
+const VP_OTT = [[/^netflix|넷플릭스/i, "넷플릭스", (q) => `https://www.netflix.com/search?q=${q}`, VP_IC + "gkBLKY6aHLKHmlyUlZW21l6hW4X.png"], [/disney|디즈니/i, "디즈니+", () => "https://www.disneyplus.com/ko-kr", VP_IC + "iLCmLLMD70OxdD9URgc9pHUpwV.png"], [/coupang|쿠팡/i, "쿠팡플레이", () => "https://www.coupangplay.com/", VP_FV("www.coupangplay.com")], [/wavve|웨이브/i, "웨이브", () => "https://www.wavve.com/", VP_FV("www.wavve.com")], [/tving|티빙/i, "티빙", () => "https://www.tving.com/", VP_IC + "eN8tQq0DZPXjy6YTxXh2ZHA0GmZ.png"], [/watcha|왓챠/i, "왓챠", () => "https://watcha.com/", VP_FV("watcha.com")]];
+function vpMovie(v, info, ott) {
+  const mv = !!info?.mv, t = vKo(v.title) || v.title, q = encodeURIComponent(t), seen = new Set();
+  $("vidPage").classList.toggle("vp-mv", mv); $("vpWhere").hidden = !mv; if (!mv) { $("vpWhere").innerHTML = ""; return false; }
+  const l = ott.filter((o) => !o.till || o.till >= localDay()).map((o) => ({ o, i: VP_OTT.findIndex((x) => x[0].test(o.n || "")) })).filter((x) => x.i >= 0 && !seen.has(x.i) && seen.add(x.i)).sort((a, b) => a.i - b.i), ok = l.length > 0, s = ok ? l : [0, 1, 2, 3].map((i) => ({ o: {}, i })), pay = l.filter((x) => x.o.m).map((x) => VP_OTT[x.i][1]);
+  $("vpWhere").innerHTML = `<p class="vp-bt">${ok ? "볼 수 있는 곳" : "어디서 볼 수 있는지 찾아보세요"}</p><div class="vp-wl">${s.map(({ o, i }) => { const x = VP_OTT[i], go = /^https:\/\//.test(o.u || ""); return `<a href="${esc(go ? o.u : x[2](q))}" target="_blank" rel="noopener" aria-label="${esc(x[1])}에서 ${ok ? "보기" : "찾기"}"${go ? "" : ` data-vq="${esc(t)}"`}><img${i === 2 || i === 5 ? ` class="pd"` : ""} src="${esc(x[3])}" alt=""><small>${esc(x[1])}</small></a>`; }).join("")}</div>${pay.length ? `<p class="vp-pay">${pay.length === l.length ? "" : `${esc(pay.join("·"))}는 `}빌리거나 사서 봐요</p>` : ""}`;
+  return true;
+}
+$("vpWhere").addEventListener("click", (e) => { const a = e.target.closest("[data-vq]"); if (!a) return; try { navigator.clipboard?.writeText(a.dataset.vq).then(() => toast("제목을 복사했어요. 찾기 칸에 붙여 넣으세요"), () => {}); } catch { /* 복사 못 해도 링크는 그대로 */ } });
 function vpPaint(v, d, info, loading) {
   const cv = v.cover || info?.cover || "";
   $("vpCv").innerHTML = cv ? `<img src="${esc(cv)}" alt="">` : `<em>${esc(vEn(v.title))}</em>`;
   $("vpT").textContent = vEn(v.title);
-  $("vpSub").textContent = [vKo(v.title), info?.src === "tmdb" ? "만화·영화" : "유튜브 채널"].filter(Boolean).join(" · ");
+  $("vpSub").textContent = [vKo(v.title), info?.mv ? "영화" : info?.src === "tmdb" ? "만화·영화" : "유튜브 채널"].filter(Boolean).join(" · ");
   const n = d?.n ?? v.n; $("vpN").textContent = n ? `${n}집이 봤어요` : "";
   const ab = info?.about || "";
   $("vpAbout").className = "vp-about" + (ab ? "" : " muted");
   $("vpAbout").innerHTML = ab ? `${esc(ab)}${info.src === "yt" ? "<small>유튜브 채널 소개를 옮겼어요</small>" : ""}` : (loading ? "소개를 찾고 있어요…" : "아직 소개가 없어요");
   const ott = (Array.isArray(info?.ott) ? info.ott : []).filter((o) => !/with\s+ads$/i.test(o.n || "")); // v507: 광고 요금제는 같은 곳이라 빼기
-  $("vpOtt").hidden = !ott.length;
+  const mv = vpMovie(v, info, ott);
+  $("vpOtt").hidden = mv || !ott.length;
   $("vpOtt").innerHTML = ott.length ? `볼 수 있는 곳 ${ott.map((o) => `<b>${o.logo ? `<img src="${esc(o.logo)}" alt="">` : ""}${esc(o.n)}</b>`).join("")}` : "";
   const bs = d?.bands || {}, mx = Math.max(1, ...Object.values(bs));
   const rows = Object.keys(VB_NAME).filter((k) => bs[k]);
   $("vpBands").innerHTML = rows.length ? `<p class="vp-bt">어느 학년 친구들이 보나요</p><div class="vp-bars">${rows.map((k) => `<span>${VB_NAME[k]}</span><i style="width:${Math.round(bs[k] / mx * 100)}%"></i><span>${bs[k]}</span>`).join("")}</div>` : "";
-  $("vpYt").href = info?.url || `https://www.youtube.com/results?search_query=${encodeURIComponent(vEn(v.title))}`;
+  $("vpYt").href = (!mv && info?.url) || `https://www.youtube.com/results?search_query=${encodeURIComponent(vEn(v.title) + (mv ? " movie trailer" : ""))}`;
+  $("vpYt").lastChild.textContent = mv ? "유튜브에서 예고편 찾기" : "유튜브에서 보기";
 }
 async function openVidPage(v) {
   vpCur = v; const seq = ++vpSeq;
@@ -7971,10 +7984,10 @@ async function openVidPage(v) {
   if (seq !== vpSeq) return;
   let info = d?.info || null;
   vpPaint(v, d, info, !info?.about);
-  if (!info?.about) {
+  if (!info?.about || (info.mv && Date.now() - Date.parse(info.at) > 30 * 864e5)) { /* v773: 영화는 볼 곳이 바뀌니 한 달마다 다시 */
     const j = await sync.videoInfoFind(v.title);
     if (seq !== vpSeq) return;
-    if (j) info = { ...(info || {}), ...j, about: j.about || info?.about || "" };
+    if (j) info = { ...(info || {}), ...j, about: info?.about || j.about || "", ott: [...(info?.ott || []).filter((o) => o.u), ...(j.ott || [])] };
     vpPaint(v, d, info, false);
   }
 }

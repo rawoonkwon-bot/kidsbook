@@ -77,6 +77,8 @@ main{display:grid;grid-template-columns:210px minmax(0,1fr) 336px;column-gap:24p
 #dw .sv{width:100%;min-height:54px;font-size:18px}
 @media(min-width:1000px){.dr{grid-column:1/-1}}
 @media(prefers-reduced-motion:no-preference){.dba{animation:dp .55s cubic-bezier(.2,1.5,.4,1)}@keyframes dp{from{transform:translateY(74px) scale(.18)}}.dbs span{animation:db .4s backwards cubic-bezier(.2,1.6,.4,1)}@keyframes db{from{transform:scale(0)}}.dcf{display:block;animation:dc 1.9s forwards ease-in}@keyframes dc{to{transform:translateY(620px) rotate(620deg);opacity:.5}}}
+/* v773: 표지 없는 책에 회원이 표지 넣기 (관리자가 확인한 뒤 도서관에) */
+.cvb{display:flex;align-items:center;gap:12px;margin:12px 0 0;padding:10px 12px;border-radius:14px;background:#FFF3C4}.cvb span{flex:1;line-height:1.4;font-size:15px}.cvb b{display:block;font-size:16px}.cvb button{flex:none;border:0;border-radius:11px;background:var(--g);color:#fff;font-weight:700;min-height:44px;padding:0 16px}.hd .cvm{object-fit:contain;background:#E9E1CF}
 </style></head><body data-m="en"><main id="main">
 <div class="top"><a href="/#lib" id="back" aria-label="뒤로 가기"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h1>책 정보 함께 채우기</h1><span class="me"><i>내가 채운 책 </i><b id="mine">0</b>권</span><button class="hw" id="how" aria-expanded="false" aria-controls="howBox"><i>채우는 </i>방법</button></div>
 <div class="how" id="howBox" hidden><p id="lead"></p><ol class="m-en">
@@ -97,13 +99,14 @@ main{display:grid;grid-template-columns:210px minmax(0,1fr) 336px;column-gap:24p
 <p class="login" id="login" hidden></p>
 <div class="dr" id="dr" hidden><span>오늘의 바나나 추첨을 할 수 있어요</span><button id="drGo">추첨하기</button></div>
 <div class="mode" id="mode" role="group" aria-label="무엇을 채울까요"><button data-m="ko">한글책</button><button data-m="en">영어책</button></div>
-<div class="bar"><button data-s="left">남은 책</button><button data-s="all">모든 책</button><button data-s="my">내가 적은 책</button></div>
+<div class="bar"><button data-s="left">남은 책</button><button data-s="all">모든 책</button><button data-s="nc">표지 없는 책</button><button data-s="my">내가 적은 책</button></div>
 <div class="side"><b id="sideT"></b><div class="tabs" id="tabs"></div><p class="note">한 권 채우면 <b>바나나 1개</b><br>하루 한 번 <b>바나나 추첨</b><br>제일 많이 채운 분께 <b>상품</b></p></div>
-<div class="fd"><input id="q" type="search" placeholder="제목 · 작가 · 시리즈" aria-label="책 찾기"><select id="see" aria-label="보일 책"><option value="left">남은 책</option><option value="all">모든 책</option><option value="my">내가 적은 책</option></select></div>
+<div class="fd"><input id="q" type="search" placeholder="제목 · 작가 · 시리즈" aria-label="책 찾기"><select id="see" aria-label="보일 책"><option value="left">남은 책</option><option value="all">모든 책</option><option value="nc">표지 없는 책</option><option value="my">내가 적은 책</option></select></div>
 <div class="mid"><p class="dn" id="dn" role="status" hidden></p><div class="t5" id="t5" hidden></div><div class="gh" id="gh" hidden></div><p class="se" id="gn" hidden></p><ul id="list"></ul><p id="none">책을 불러오는 중이에요…</p><nav class="pg" id="pg" aria-label="페이지" hidden></nav>
 <details id="adm" hidden><summary>누가 몇 권 찾았나요? (관리자만 보여요)</summary><div id="rank"></div></details></div>
 <div id="bg" hidden></div><section id="pan" tabindex="-1" aria-label="책 정보 적기" hidden></section>
 </main>
+<input type="file" id="cvF" accept="image/*" hidden>
 <dialog id="dw" aria-labelledby="dwT"><button class="x" id="dwX" aria-label="닫기"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><h2 id="dwT"></h2><p id="dwS"></p><div class="dst"><canvas id="dwC" aria-hidden="true"></canvas><div class="dou" id="dwO" role="status" hidden></div></div><button class="sv" id="dwG"></button></dialog>
 <script type="module">
 const LIB="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm";
@@ -140,6 +143,17 @@ const wt=i=>{if(md!=="ko")return 0;const g=KO[key(i)];return !g||g.my||g.lv?0:g.
 // v766: 「남은 책」에서는 정해진 책 · 내가 채운 책이 바로 빠져요 (v769: 수준이 갈린 책은 「의견이 갈려요!」로 남겨 더 물어봄. 유아/초저로 갈리면 서버가 둘 다로 정함 · 대장님 1/2)
 let RR=[];const isOut=k=>k!=null&&$("see").value==="left"&&!$("q").value.trim()&&!!(md==="ko"?KO[k]?.my||KO[k]?.lv:S.got[k]);
 const out=k=>{if(isOut(k))rowEl(k)?.closest("li")?.remove()};
+let CW={};const CM={},noCv=b=>!b[9]&&!String(b[md==="en"?6:5]).startsWith("ser:"); // CW: 확인을 기다리는 표지, CM: 방금 내가 넣은 그림
+const cvBox=(b,k)=>!on||!noCv(b)?"":CW[k]?`<div class="cvb"><span><b>${CM[k]||CW[k]===2?"표지를 넣어 주셨어요. 고마워요!":"다른 분이 표지를 넣어 주셨어요"}</b>관리자가 확인하면 도서관에 나와요</span></div>`:'<div class="cvb"><span><b>표지가 없어요</b>집에 있으면 표지만 꽉 차게 찍어 주세요</span><button data-a="cv">표지 넣기</button></div>';
+const shrink=async f=>{const m=await createImageBitmap(f,{imageOrientation:"from-image"}).catch(()=>createImageBitmap(f)),z=Math.min(1,400/m.width,600/m.height),c=document.createElement("canvas");c.width=Math.round(m.width*z);c.height=Math.round(m.height*z);c.getContext("2d").drawImage(m,0,0,c.width,c.height);m.close?.();return c.toDataURL("image/jpeg",.72)};
+let cvK=null;$("cvF").onchange=async()=>{
+  const f=$("cvF").files[0],k=cvK,l=md,b=B.find((_,i)=>key(i)===k);$("cvF").value="";if(!f||!b)return;const bt=$("pan").querySelector("[data-a=cv]");if(bt){bt.disabled=true;bt.textContent="넣는 중…"}
+  let t="사진을 열지 못했어요. 다른 사진으로 해 보세요.";
+  try{const img=await shrink(f);t="표지를 보내지 못했어요. 잠시 뒤 다시 눌러 주세요.";const r=await rpc("cover_ask",{p_title:b[1],p_isbn:l==="ko"?b[12]||"":"",p_lang:l,p_old:"",p_img:img});
+    if(r==="ok"){CW[k]=2;CM[k]=img;if(md===l){if($("see").value==="nc")rowEl(k)?.closest("li")?.remove();if(opn===k)one()}return}
+    t=r==="many"?"오늘은 30권까지 넣으셨어요. 내일 또 부탁드려요!":r==="img"?"사진이 너무 커요. 표지만 다시 찍어 주세요.":t}catch{}
+  if(opn===k){one();fail($("pan"),t)}
+};
 const row=i=>{
   const b=B[i],k=key(i),ko=md==="ko",g=ko?KO[k]:S.got[k],tag=!ko?(g?val(g):none.has(k)?"못 찾았어요":""):wt(i)?(g.vs?"의견이 갈려요!":"한 집만 더!"):g?.lv||g?.fd?[nm(g.lv),fj(g.fd)].filter(Boolean).join(" · "):g?.my?"내가 고름":"";
   return `<button class="rw" data-i="${i}"${opn===k?' aria-current="true"':""}>${cv(b[9])}<span><b>${E(b[1])}</b><small>${E([ko&&b[10],b[2],b[8]||(ko&&b[3]?"시리즈":"")].filter(Boolean).join(" · "))}</small></span>${tag||MM[md][k]?`<em${wt(i)?` class="wt${g.vs?" vs":""}"`:""}>${E(tag||"메모")}</em>`:""}${AW(RA,18)}</button>`;
@@ -164,7 +178,7 @@ const paint=()=>{
   if(!(i>=0)){p.hidden=$("bg").hidden=true;p.innerHTML="";return}
   const b=B[i],k=opn,[h,a]=(md==="ko"?bodyKo:bodyEn)(i),M=MM[md][k]||[],mine=M.find(x=>x.m),oth=M.filter(x=>!x.m);
   p.dataset.i=i;p.hidden=false;$("bg").hidden=wide.matches;
-  p.innerHTML=`<div class="hd">${cv(b[9])}<div><h2>${E(b[1])}</h2>${b[2]?`<p>${E(b[2])}</p>`:""}${md==="ko"&&(b[10]||b[11])?`<p class="pb">${E([b[10],b[11]?b[11]+"쪽":""].filter(Boolean).join(" · "))}</p>`:""}${b[3]||b[7]?`<p class="se">${E(b[3]||b[7])}</p>`:""}</div><button class="x" data-a="cl" aria-label="닫기">${AW("M6 6l12 12M18 6L6 18",22)}</button></div>${h}`
+  p.innerHTML=`<div class="hd">${CM[k]?`<img class="cv cvm" alt="내가 넣은 표지" src="${CM[k]}">`:cv(b[9])}<div><h2>${E(b[1])}</h2>${b[2]?`<p>${E(b[2])}</p>`:""}${md==="ko"&&(b[10]||b[11])?`<p class="pb">${E([b[10],b[11]?b[11]+"쪽":""].filter(Boolean).join(" · "))}</p>`:""}${b[3]||b[7]?`<p class="se">${E(b[3]||b[7])}</p>`:""}</div><button class="x" data-a="cl" aria-label="닫기">${AW("M6 6l12 12M18 6L6 18",22)}</button></div>${cvBox(b,k)}${h}`
    +(oth.length?`<ul class="mm">${oth.map((x)=>`<li><span><b>${E(x.n)}</b>${E(x.t)}</span>${x.u?`<button data-a="md" data-u="${E(x.u)}" aria-label="${E(x.n)}님 메모 지우기">✕</button>`:""}</li>`).join("")}</ul>`:"")
    +(on?`<label>메모 (안 적어도 돼요)<input data-f="mm" maxlength="100" autocomplete="off" placeholder="${md==="en"?"예: 웬디북에도 없어요":"예: 1학년도 잘 읽어요"}" value="${E(DM[k]??mine?.t??"")}"></label>`:"")
    +'<p class="er" role="alert" hidden></p>'+(on?'<div class="bt">'+(a||'<button class="sb" data-a="mm">메모 저장</button>')+'</div>':"")+'<button class="tx nx" data-a="nx">'+(a?"건너뛰고 다음 책 ›":"다음 책 ›")+'</button>';
@@ -179,7 +193,7 @@ const OT="그 밖의 책",NB="노부영",NBT="노부영은 AR이나 렉사일이
 const sk=x=>{const m=/^(\D*)(\d*)(\+?)/.exec(x);return [x?0:1,m[1],+m[2]+(m[3]?.5:0)]},scmp=(a,b)=>{const x=sk(a),y=sk(b);return x[0]-y[0]||x[1].localeCompare(y[1])||x[2]-y[2]};
 const draw=()=>{
   const q=$("q").value.trim().toLowerCase(),see=$("see").value,my=see==="my",left=see==="left",L=[],KN=[0,0,0,0,0];
-  B.forEach((b,i)=>{const k=key(i);if(md==="ko"){const h=KO[k];if(my?!h?.my:left&&(h?.my||h?.lv)&&!q)return}else{const g=S.got[k];if(my?!(g?.m||g?.d?.some(x=>x.m)||none.has(k)):left&&g&&!q)return}
+  B.forEach((b,i)=>{const k=key(i);if(see==="nc"&&(!noCv(b)||CW[k]))return;if(md==="ko"){const h=KO[k];if(my?!h?.my:left&&(h?.my||h?.lv)&&!q)return}else{const g=S.got[k];if(my?!(g?.m||g?.d?.some(x=>x.m)||none.has(k)):left&&g&&!q)return}
     if(q&&!`${b[1]} ${b[2]} ${b[3]} ${b[7]||""} ${md==="ko"?b[10]:""}`.toLowerCase().includes(q))return;KN[b[0]]++;if(b[0]===kind||my||q)L.push(i)});
   $("tabs").innerHTML=KD.map((k,i)=>`<button data-k="${i}" aria-pressed="${i===kind&&!my&&!q}">${E(k)}<i>${KN[i].toLocaleString()}</i></button>`).join("");
   document.querySelectorAll(".bar [data-s]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===see));
@@ -259,7 +273,7 @@ $("pan").onclick=async e=>{
   const c=e.target.closest("[data-c]"),k=opn;
   if(c){if(!on)return;const d=D[k]={...(D[k]||KO[k]?.my||{})},f=c.dataset.c;const v=c.dataset.v;if(f==="fd"){const a=fs(B[+$("pan").dataset.i]?.[0]===4?fs(d.fd).map(ft).join("+"):d.fd);d.fd=(a.includes(v)?a.filter(x=>x!==v):[...a.slice(0,1),v]).join("+")}else d[f]=d[f]===v?"":v;if(!d.lv&&!d.fd&&!KO[k]?.my)delete D[k];keep();c.parentNode.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",f==="fd"?fs(d.fd).includes(x.dataset.v):x.dataset.v===d[f]));return}
   const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a;
-  if(a==="cl")shut();else if(a==="nx")next();else if(a==="svk")saveKo();else if(a==="sv")save();else if(a==="no")send("ar_hunt_none_set",{p_k:k});else if(a==="mm")onlyMemo();
+  if(a==="cv"){cvK=k;$("cvF").click()}else if(a==="cl")shut();else if(a==="nx")next();else if(a==="svk")saveKo();else if(a==="sv")save();else if(a==="no")send("ar_hunt_none_set",{p_k:k});else if(a==="mm")onlyMemo();
   else if(a==="md"){if(!confirm("이 메모를 지울까요?"))return;try{const l=md;await rpc("hunt_memo_del",{p_l:l,p_k:k,p_uid:b.dataset.u});MM[l][k]=MM[l][k].filter(x=>x.u!==b.dataset.u);if(!MM[l][k].length)delete MM[l][k];if(opn===k)one()}catch(x){fail($("pan"),ERR(x))}}
   else{edit=a==="x"?null:k;if(a==="x"){delete D[k];keep()}one();if(a==="ed")$("pan").querySelector("input")?.focus()}
 };
@@ -269,7 +283,7 @@ $("pan").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing&&e.target.dataset.f){e
 let T5=null;const t5vis=()=>{$("t5").hidden=!T5||gp!==null||!!$("q").value.trim()};
 async function top5(){const m=md;let r;try{r=await rpc("hunt_top",{p_l:m})}catch{return}if(md!==m)return;T5=r&&r.top.length?r:null;if(T5)$("t5").innerHTML=`<b>${m==="en"?"영어책":"한글책"}을 많이 채워 주신 분들</b><ol>${r.top.map(([n,c,me],i)=>`<li${me?' class="on"':""}>${["🥇","🥈","🥉","4위","5위"][i]} ${E(n)} <strong>${c}</strong>권</li>`).join("")}</ol>${r.me?`<p>나는 ${r.me.r}위 · ${r.me.c}권 · 5위까지 ${r.me.gap}권 남았어요</p>`:r.top.length<5?"<p>한 권만 채워도 여기에 이름이 올라와요!</p>":""}`;t5vis()}
 async function rank(){try{const r=(await rpc("ar_hunt_rank"))[md];$("rank").innerHTML=r.length?`<table><tr><th>별명</th><th>${md==="en"?"찾은 책":"고른 책"}</th>${md==="en"?"<th>그중 「달라요」</th>":""}</tr>${r.map(x=>`<tr><td>${E(x.n)}</td><td>${x.c}</td>${md==="en"?`<td>${x.d}</td>`:""}</tr>`).join("")}</table>`:"<p>아직 적은 사람이 없어요.</p>"}catch{}}
-async function pull(){const [s,mm]=await Promise.all([rpc("ar_hunt_state"),rpc("hunt_memos").catch(()=>null)]);at=Date.now();if(!s)return;if(mm){MM={en:{},ko:{}};for(const [l,k,n,t,m,u] of mm)(MM[l][k]=MM[l][k]||[]).push({n,t,m,u})}S=s;KO=s.ko||{};skip=new Set(s.skip||[]);none=new Set(s.none);on=!s.kid;if(s.admin){$("adm").hidden=false;rank()}}
+async function pull(){const [s,mm,cw]=await Promise.all([rpc("ar_hunt_state"),rpc("hunt_memos").catch(()=>null),rpc("hunt_cv_wait").catch(()=>null)]);if(cw)CW=cw;at=Date.now();if(!s)return;if(mm){MM={en:{},ko:{}};for(const [l,k,n,t,m,u] of mm)(MM[l][k]=MM[l][k]||[]).push({n,t,m,u})}S=s;KO=s.ko||{};skip=new Set(s.skip||[]);none=new Set(s.none);on=!s.kid;if(s.admin){$("adm").hidden=false;rank()}}
 // AR 누리집을 보고 돌아왔을 때 다른 분이 적은 것만 바꿔 그림 (적던 칸은 그대로)
 document.addEventListener("visibilitychange",async()=>{
   if(document.hidden||!on||Date.now()-at<30000)return;at=Date.now();const old=S.got,oldK=KO;

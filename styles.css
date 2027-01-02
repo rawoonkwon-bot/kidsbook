@@ -5357,6 +5357,16 @@ div.lb-cv { display: block; overflow: hidden; background: #E9E2D2; font-size: 0;
 .vp-acts > * { height: 50px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font: inherit; font-size: 12.5px; font-weight: 700; text-decoration: none; border: 1px solid #E3DAC6; background: #fff; color: #2B2A26; }
 .vp-acts .vp-rec { background: #E1F5EE; border-color: #0F6E56; color: #085041; }
 .vp-ic { font-size: 17px; line-height: 1; }
+/* v773: 영화 — 볼 곳 기호가 먼저, 유튜브는 맨 아래 작은 글씨 */
+.vp-wl { display: flex; flex-wrap: wrap; gap: 10px 6px; margin-left: -4px; }
+.vp-wl a { display: grid; justify-items: center; gap: 3px; width: 50px; min-height: 48px; align-content: center; color: #2B2A26; text-decoration: none; }
+.vp-wl img { width: 34px; height: 34px; border-radius: 9px; object-fit: cover; background: #fff; box-shadow: 0 1px 4px rgba(60, 50, 30, .25); }
+.vp-wl img.pd { padding: 6px; box-sizing: border-box; object-fit: contain; }
+.vp-wl small { font-size: 11px; white-space: nowrap; }
+.vp-pay { margin: 8px 0 0; font-size: 12.5px; color: var(--muted, #8A8070); }
+.vp-mv .vp-acts { grid-template-columns: 1fr; }
+.vp-mv .vp-acts .vp-yt { height: auto; min-height: 36px; border: 0; background: none; flex-direction: row; gap: 6px; font-weight: 400; color: var(--muted, #8A8070); text-decoration: underline; }
+.vp-mv .vp-acts .vp-yt .vp-ic { font-size: 11px; }
 
 /* v508: 닫힌 영상 창이 홈 아래에 보이던 것 고침 (.sheet의 display:flex가 dialog를 덮음) */
 dialog.vp:not([open]) { display: none; }
