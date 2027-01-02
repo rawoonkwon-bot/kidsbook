@@ -7441,8 +7441,10 @@ body.peek .pm-m .own{display:none}
 /* v767: 포폴의 메모 · 바로 쓴 글 · 한줄평을 한 모양으로 — 책 제목 줄에 맞춰 들여 쓰고 같은 크기 (대장님 1/1) */
 .day-group .day-item .rm-memo, .day-group .dx-s, .day-group .day-item .dx-s { font-size: var(--pf-t, 13.5px); line-height: 1.6; color: var(--ink, #1E2420); }
 .day-group > .dx::after, .day-group > .dx textarea, .day-group .day-item:not(.mm) .dx::after, .day-group .day-item:not(.mm) .dx textarea, .day-group .dx-n .dx-m { font-size: var(--pf-t, 13.5px); line-height: 1.6; color: var(--ink, #1E2420); }
-.day-group > .dx.dx-b::after, .day-group > .dx.dx-b textarea { padding-left: 44px; } .day-group > .dx.dx-b + .dxp, .day-group > div.dx-b:not(.dx) { padding-left: 38px; }
-.day-group > .dx.dx-b + .dxp { padding-left: 44px; }
+.day-group > .dx.dx-b::after, .day-group > .dx.dx-b textarea { padding-left: 50px; } .day-group > .dx.dx-b + .dxp, .day-group > div.dx-b:not(.dx) { padding-left: 44px; }
+.day-group > .dx.dx-b + .dxp { padding-left: 50px; }
+/* 포폴 표지 36×50 (대장님 1/2): 위아래가 덜 잘리게. 바로 아래 글이 있으면 그 글이 표지 옆으로 올라와 줄이 안 길어짐 */
+.day-group .day-item > :is(img, .noc) { width: 36px; height: 50px; aspect-ratio: auto; } .day-group .day-item:has(+ .dx-b:not(.e)) > :is(img, .noc) { margin-bottom: -14px; } .day-group > div.dx-b:not(.dx) > .ph-row { margin-left: 6px; }
 .day-group > .dx:not(:focus-within) textarea::placeholder { color: transparent; }
 ul.fo-ls li:has(> :is(.fo-t, .fo-t0)) + li.fo-kl, ul.fo-ls li:has(> :is(.fo-t, .fo-t0)) + li.fo-kl + li.fo-kl { padding-left: 34px; }
 .fo-w, .fo-k { font-size: 13.5px; line-height: 1.6; }
