@@ -135,7 +135,7 @@ async function flatten() {
 async function onClick(e) {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.pe === "cancel") return finish(null);
-  if (b.dataset.pe === "done") { b.disabled = true; try { const cv = await flatten(); const blob = await new Promise((ok) => cv.toBlob(ok, "image/jpeg", 0.9)); finish(blob ? new File([blob], (S.name || "photo").replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : null); } finally { b.disabled = false; } return; }
+  if (b.dataset.pe === "done") { if (S.ask && !confirm(S.ask)) return; b.disabled = true; try { const cv = await flatten(); const blob = await new Promise((ok) => cv.toBlob(ok, "image/jpeg", 0.9)); finish(blob ? new File([blob], (S.name || "photo").replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : null); } finally { b.disabled = false; } return; }
   if (b.dataset.tab) { if (S.tab === "crop" && b.dataset.tab !== "crop") D.querySelector("#peCrop").hidden = true; S.tab = b.dataset.tab; D.querySelectorAll(".pe-tabs button").forEach((x) => x.classList.toggle("on", x === b));
     if (S.tab === "crop") { S.src = await flatten(); fit(); paintSt(); S.crop = { x: 0.05, y: 0.05, w: 0.9, h: 0.9 }; S.crop = arFix(S.crop); paintCrop(); }
     tray(); return; }
@@ -157,10 +157,10 @@ async function onClick(e) {
 }
 let done = null;
 function finish(v) { if (D?.open) D.close(); const d = done; done = null; S = null; d?.(v); }
-export async function editPhoto(file) {
+export async function editPhoto(file, ask = "") { // ask: 「다 됐어요」 전에 한 번 묻는 글 (v782)
   if (!D) build();
   let img; try { img = await decode(file); } catch { return null; }
-  S = { src: toCanvas(img), name: file.name || "photo", tab: "st", sts: [], sel: -1, crop: { x: 0, y: 0, w: 1, h: 1 }, ar: 0, chars: charSvgs(), imgs: {} };
+  S = { ask, src: toCanvas(img), name: file.name || "photo", tab: "st", sts: [], sel: -1, crop: { x: 0, y: 0, w: 1, h: 1 }, ar: 0, chars: charSvgs(), imgs: {} };
   D.querySelectorAll(".pe-tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === "st"));
   D.querySelector("#peCrop").hidden = true; tray();
   D.showModal(); requestAnimationFrame(() => { fit(); paintSt(); });

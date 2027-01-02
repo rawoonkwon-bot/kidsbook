@@ -6,9 +6,9 @@ import { jamItem } from "./jam.js"; // v443: 가져온 잠수네 기록 알아�
 import { ico, toIcon, ICON_EMOJI, PICK } from "./icons.js";
 import { faceSvg, validFace, FACE_COLORS, FACE_COUNT, LEAD_MARKS, leadSvg, attSvg } from "./faces.js";
 import { clipParts, clipLoad, makeRich, makeRichCE, richHtml, plainText, folioHtml, folioSig, linkHtml, ytCards, MARK } from "./rich.js";
-import { editPhoto } from "./photoedit.js?v565";
+import { editPhoto } from "./photoedit.js?v782";
 // v564: 사진 꾸미기 — 이미 올린 사진이면 받아 와서 고쳐요
-async function peEdit(p) { try { let f = p.file; if (!f) { const b = await (await fetch(p.url)).blob(); f = new File([b], "photo.jpg", { type: b.type || "image/jpeg" }); } return await editPhoto(f); } catch { toast("이 사진은 꾸미지 못했어요"); return null; } }
+async function peEdit(p, ask) { try { let f = p.file; if (!f) { const b = await (await fetch(p.url)).blob(); f = new File([b], "photo.jpg", { type: b.type || "image/jpeg" }); } return await editPhoto(f, ask); } catch { toast("이 사진은 꾸미지 못했어요"); return null; } }
 import { TEXTBOOK, MID_TB } from "./textbook.js";
 import { MID, MID_LABELS } from "./mid.js";
 import { EN, EN_LABELS } from "./enrec.js";
@@ -4635,17 +4635,17 @@ async function fillPhotoRows(root) {
     const [urls, small] = await Promise.all([sync.photoUrls(ps), big ? null : sync.thumbUrls(ps)]);
     const ws = (row.dataset.w || "").split("|").map(Number); // v495: 사진 크기 (%)
     const del = row.dataset.dxp != null; if (del && row.dataset.paths !== ps.join("|")) continue;
-    row.innerHTML = urls.map((u, i) => (del ? `<span class="dxp-w">` : "") + (u ? `<button type="button" class="ph-thumb"${ws[i] >= 20 && ws[i] < 100 ? ` style="width:${Math.round(ws[i])}%"` : ""} data-full="${esc(u)}"><img src="${esc(small?.[i] || u)}" alt="일기 사진" loading="lazy"></button>` : `<span class="ph-thumb off"></span>`) + (del ? `<button type="button" class="dxp-x" data-dxx="${esc(ps[i])}" aria-label="사진 빼기">✕</button></span>` : "")).join("");
+    row.innerHTML = urls.map((u, i) => (del ? `<span class="dxp-w">` : "") + (u ? `<button type="button" class="ph-thumb"${ws[i] >= 20 && ws[i] < 100 ? ` style="width:${Math.round(ws[i])}%"` : ""} data-full="${esc(u)}" data-p="${esc(ps[i])}"><img src="${esc(small?.[i] || u)}" alt="일기 사진" loading="lazy"></button>` : `<span class="ph-thumb off"></span>`) + (del ? `<button type="button" class="dxp-x" data-dxx="${esc(ps[i])}" aria-label="사진 빼기">✕</button></span>` : "")).join("");
   }
 }
 document.addEventListener("click", (e) => {
   const t = e.target.closest(".ph-thumb[data-full]"); if (!t) return;
-  const all = [...t.parentElement.querySelectorAll("[data-full]")].map((x) => x.dataset.full);
-  openPhoto(all, all.indexOf(t.dataset.full));
+  const row = t.closest(".ph-row") || t.parentElement, ts = [...row.querySelectorAll("[data-full]")];
+  openPhoto(ts.map((x) => x.dataset.full), ts.indexOf(t), ts.map((x) => x.dataset.p || ""));
 });
-let photoList = [], photoAt = 0;
-function openPhoto(list, i) {
-  photoList = list; photoAt = i;
+let photoList = [], photoAt = 0, photoPs = []; // photoPs: 사진 보관함 주소 (포폴 사진 꾸미기용)
+function openPhoto(list, i, ps = []) {
+  photoList = list; photoAt = i; photoPs = ps;
   showPhoto();
   if (!$("photoView").open) $("photoView").showModal();
 }
@@ -4654,7 +4654,31 @@ function showPhoto() {
   $("pvImg").src = photoList[photoAt];
   $("pvCount").textContent = photoList.length > 1 ? `${photoAt + 1} / ${photoList.length}` : "";
   $("pvPrev").hidden = $("pvNext").hidden = photoList.length < 2;
+  $("pvEdit").hidden = PEEK || !!KID || !pvMine(photoPs[photoAt]);
 }
+// v782: 포폴 사진 꾸미기 — 크게 본 화면에서 (그날 메모 · 칸에 넣은 사진 · 책 메모 사진). 꾸민 사진으로 바꾸고 원래 사진은 지워요
+const pvHas = (x, p) => !!x.photos?.includes(p);
+const pvMine = (p) => !!p && (journal.some((j) => pvHas(j, p)) || records.some((r) => (r.sessions || []).some((s) => pvHas(s, p))));
+$("pvEdit").addEventListener("click", async () => {
+  const at = photoAt, old = photoPs[at], b = $("pvEdit"); if (!pvMine(old)) return;
+  if (!sync.canUpload()) { toast("사진은 인터넷에 연결돼 있을 때 꾸밀 수 있어요", 3000); return; }
+  b.disabled = true;
+  try {
+    const f = await peEdit({ url: photoList[at] }, "꾸민 사진으로 바꿀까요?\n원래 사진은 지워져서 되돌릴 수 없어요."); if (!f) return;
+    toast("사진 바꾸는 중…", 60000);
+    let neu = ""; try { neu = await upPhoto(f, old.includes("/private/") ? "private" : ""); } catch { /* 아래에서 알려요 */ }
+    if (!neu) { toast("사진을 바꾸지 못했어요. 원래 사진은 그대로 있어요", 3500); return; }
+    dxSave(); const sw = (l) => l.map((x) => (x === old ? neu : x)); let nj = 0, nr = 0;
+    for (const j of journal) if (pvHas(j, old)) { j.photos = sw(j.photos); if (j.ph) for (const k of Object.keys(j.ph)) j.ph[k] = sw(j.ph[k]); nj++; }
+    for (const r of records) for (const s of r.sessions || []) if (pvHas(s, old)) { s.photos = sw(s.photos); nr++; }
+    if (!nj && !nr) { sync.deletePhotos([neu]); toast("그사이 사진이 바뀌어서 꾸미지 못했어요", 3000); return; }
+    if (nj) saveJournal(); if (nr) saveRecords(); sync.deletePhotos([old]);
+    photoPs[at] = neu; try { photoList[at] = (await sync.photoUrls([neu]))[0] || photoList[at]; } catch { /* 닫으면 새 사진 */ }
+    if ($("photoView").open) showPhoto();
+    if (dxOn()) dxOn().blur(); render(); if (openDayKey && $("dayDialog").open) fillDay(openDayKey); if (viewing && $("viewDialog").open && nr) fillView(viewing);
+    toast("꾸민 사진으로 바꿨어요");
+  } finally { b.disabled = false; }
+});
 $("pvPrev").addEventListener("click", () => { photoAt = (photoAt + photoList.length - 1) % photoList.length; showPhoto(); });
 $("pvNext").addEventListener("click", () => { photoAt = (photoAt + 1) % photoList.length; showPhoto(); });
 // 한 번 누르면 닫기 (두 번 눌러 확대할 수 있게 잠깐 기다렸다가)
