@@ -5607,6 +5607,10 @@ async function origFind(q, n = 6) { // → { rows: [책], one: 책 한 권으로
   if (!rows.length) { try { const r = await fetch(`/api/search?q=${encodeURIComponent(bare(ps[0]))}`); rows = r.ok ? ((await r.json()).results || []).filter((b) => ok(b) && enNo(b.isbn)) : []; } catch { rows = []; } }
   return { rows: rows.slice(0, n), one: !m?.[2] };
 }
+async function libFind(q, n = 5) { // 우리 도서관에서 제목 · 작가로 (한글책 · 영어책 함께, 많이 읽은 순)
+  const L = (await Promise.all(["ko", "en"].map((lang) => sync.libList({ lang, q }, 0, 15).catch(() => null)))).flatMap((x) => x?.rows || []), k = normTitle(q), hit = (b) => (normTitle(b.title).startsWith(k) ? 0 : normTitle(b.title).includes(k) ? 1 : 2);
+  return L.map((b, i) => [hit(b), i, b]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, n).map(([, , b]) => ({ title: b.title, authors: b.author ? [b.author] : [], publisher: b.ed?.[0] || "", isbn: b.isbn || "", cover: b.cover || "", pages: null }));
+}
 async function tSearch() {
   const q = $("tIn").value.trim(), my = ++tSeq;
   if (q.length < (tMode === "media" ? 1 : 2)) { $("tFound").innerHTML = ""; return; }
@@ -5614,10 +5618,14 @@ async function tSearch() {
   $("tFound").innerHTML = `<small>찾는 중…</small>`;
   try {
     const enP = tMode === "book" && (preferShelf === "focus" || preferShelf === "en") ? Promise.race([origFind(q, 9), new Promise((ok) => setTimeout(() => ok({ rows: [] }), 6000))]).catch(() => ({ rows: [] })) : { rows: [] }; // v720
-    const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`), found = r.ok ? (await r.json()).results || [] : [], en = (await enP).rows, list = [...en, ...found];
+    const libP = tMode === "book" ? Promise.race([libFind(q), new Promise((ok) => setTimeout(() => ok([]), 5000))]).catch(() => []) : []; // 우리 도서관 먼저 (대장님 1/2)
+    const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`).catch(() => null), all = r?.ok ? (await r.json()).results || [] : [], en = (await enP).rows, lib = (await libP).filter((b) => !en.some((x) => x.isbn && x.isbn === b.isbn));
+    if (!r && !lib.length && !en.length) throw 0;
+    for (const b of lib) { const o = b.isbn && all.find((x) => x.isbn === b.isbn); if (o) { b.pages = b.pages || o.pages; b.publisher = b.publisher || o.publisher; b.cover = b.cover || o.cover; } }
+    const found = all.filter((b) => !b.isbn || !lib.some((x) => x.isbn === b.isbn)), list = [...en, ...lib, ...found];
     if (my !== tSeq) return; // 그 사이 다시 친 글자가 있으면 버림
     tFoundList = list;
-    $("tFound").innerHTML = list.length ? `<small>${en.length ? "영어책" : "찾은 책"} · 눌러서 골라요</small>` + list.map((b, i) => `${en.length && i === en.length ? "<small>한글책</small>" : ""}<button type="button" class="find-item" data-f="${i}">
+    $("tFound").innerHTML = list.length ? `<small>${en.length ? "영어책" : lib.length ? "우리 도서관" : "찾은 책"} · 눌러서 골라요</small>` + list.map((b, i) => `${en.length && i === en.length && lib.length ? "<small>우리 도서관</small>" : i && i === en.length + lib.length ? `<small>${en.length && !lib.length ? "한글책" : "다른 곳에서 찾은 책"}</small>` : ""}<button type="button" class="find-item" data-f="${i}">
         ${b.cover ? `<img ${cvAttr(b.cover, b.isbn)} alt="" loading="lazy">` : `<span class="noimg"></span>`}
         <span><b>${esc(b.title)}</b><small>${esc([(b.authors || []).join(", "), b.publisher, b.pages && `${b.pages}쪽`].filter(Boolean).join(" · "))}</small></span></button>`).join("")
       : `<small>찾지 못했어요. 아래 버튼으로 ${tMode === "book" ? "제목만 적어 기록할" : "이름을 그대로 적을"} 수 있어요.</small>`;
