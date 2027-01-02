@@ -400,6 +400,7 @@ export async function kidJoin(code, name) {
 }
 export const kidCodeNew = (kid, del) => rpc("kid_code_new", { p_kid: kid, p_del: !!del });
 export const kidList = () => rpc("kid_list");
+export const kidNewsOpen = async () => { const d = await rpc("kid_news_open"); return { all: !!d?.all, paths: d?.paths || [] }; }; // v790: 우리 집이 이미 연 신문
 export const kidCut = (id) => rpc("kid_cut", { p_id: id });
 export async function boot() {
   await takeMove();

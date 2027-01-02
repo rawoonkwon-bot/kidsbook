@@ -5874,7 +5874,7 @@ $("knList").addEventListener("click", (e) => {
   recSave(); viewRecords(); render(); toast(b.dataset.kn === "ok" ? "한줄평을 공개했어요" : "지웠어요");
 });
 // 아이 기기 화면 · 보기만 하는 창: 열 수 있는 창을 정해 둬요
-const KID_OK = new Set("scanSheet recordPage scSheet attDlg kidWelcome firstCheer finishSheet activityPage orchardPage stampPage k1Page certPage qrPage bookPage shelfPage viewDialog dayDialog entryDialog manualDialog rpDialog titleDialog photoView lexGo esPage esEdit esRd esSp".split(" "));
+const KID_OK = new Set("kidNews scanSheet recordPage scSheet attDlg kidWelcome firstCheer finishSheet activityPage orchardPage stampPage k1Page certPage qrPage bookPage shelfPage viewDialog dayDialog entryDialog manualDialog rpDialog titleDialog photoView lexGo esPage esEdit esRd esSp".split(" "));
 const WIN_NO = new Set("scanSheet recordPage finishSheet activityPage entryDialog manualDialog titleDialog postEdit blogEdit shortEdit bulkDialog kidsDialog catsDialog settingsDialog stampSizePage anyDialog sujuDialog jinDialog kidPick tutorial guardDialog newsDialog a2Dialog devDialog kidDevDialog nickDialog esEdit".split(" "));
 if (KID || WIN) {
   const open0 = HTMLDialogElement.prototype.showModal;
@@ -16168,3 +16168,43 @@ $("k1Box").addEventListener("click", (e) => {
     $("certPage").showModal(); $("certPage").scrollTop = 0;
   }
 });
+
+// ===== v790: 아이 기기 신문 — 엄마가 연 호(바나나 2개를 낸 호)만 열려요. 여기서는 바나나가 안 빠져요 =====
+if (KID) {
+  const kn = { posts: null, open: null, ed: "", busy: false };
+  const pdfOf = (p) => (p.topic?.files || []).find((x) => /\.pdf$/i.test(x.name || x.path));
+  const isOpen = (p) => !!kn.open && (kn.open.all || kn.open.paths.includes(pdfOf(p).path));
+  const list = (ed) => (kn.posts || []).filter((p) => (p.topic.news.ed || "kid") === ed);
+  const num = (p) => `제${p.topic.news.no || ""}호`;
+  document.querySelector(".strip-tri").insertAdjacentHTML("afterend", `<button type="button" class="kwn-go" id="kwnGo"><span class="kwn-i">📰</span><span class="kwn-t"><b>신문</b><small id="kwnSub">신문 읽어주는 엄마</small></span><span aria-hidden="true">›</span></button>`);
+  const load = async () => {
+    const [ps, op] = await Promise.all([sync.listCornerPosts("news"), sync.kidNewsOpen()]);
+    kn.posts = ps.filter((p) => p.topic?.news && pdfOf(p) && Date.parse(p.created_at) <= Date.now()); kn.open = op;
+    const l = list(kn.ed).find(isOpen); $("kwnSub").textContent = l ? `${NW_ED[kn.ed]} ${num(l)} 읽을 수 있어요` : "신문 읽어주는 엄마";
+  };
+  const paint = () => {
+    const box = $("kwnBox");
+    if (!kn.posts) { box.innerHTML = `<p class="muted">신문을 불러오는 중…</p>`; return; }
+    const l = list(kn.ed);
+    box.innerHTML = `<div class="nw-pan">${["kid", "teen"].map((e) => `<button type="button" data-ked="${e}" class="${e === kn.ed ? "on" : ""}">${NW_ED[e]}</button>`).join("")}</div>`
+      + (l.length ? `<div class="nf-list">${l.map((p) => { const ok = isOpen(p), N = p.topic.news;
+        return `<button type="button" class="nf${ok ? "" : " shut"}" data-kpd="${p.id}"><span class="nf-th">${nwTile(p)}</span><span class="nf-tx"><b>${NW_ED[kn.ed]} ${num(p)}</b><span class="nf-m">${nwDayTxt(N.day, kn.ed)}</span><span class="nf-p">${esc((N.items || []).map((x) => x.t).join(" · "))}</span><span class="kwn-s">${ok ? "읽기 ›" : "엄마가 먼저 열어 주세요"}</span></span></button>`; }).join("")}</div>` : `<div class="nw-empty">아직 올라온 신문이 없어요.</div>`);
+    fillSnImgs(box);
+  };
+  kn.ed = nwTeen(kids.find((k) => k.id === KID.kid)) ? "teen" : "kid";
+  $("kwnGo").addEventListener("click", async () => {
+    $("kidNews").showModal(); paint();
+    try { await load(); paint(); } catch { if (!kn.posts) $("kwnBox").innerHTML = `<div class="nw-empty">신문을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</div>`; }
+  });
+  $("kwnClose").addEventListener("click", () => $("kidNews").close());
+  $("kwnBox").addEventListener("click", async (e) => {
+    const t = e.target.closest("[data-ked]"); if (t) { kn.ed = t.dataset.ked; paint(); return; }
+    const b = e.target.closest("[data-kpd]"), p = b && kn.posts.find((x) => x.id === b.dataset.kpd); if (!p || kn.busy) return;
+    if (!isOpen(p)) { toast("엄마 휴대폰에서 이 신문을 한 번 열면 여기서도 볼 수 있어요", 3500); return; }
+    kn.busy = true; const w = window.open("", "_blank");
+    try { const u = await sync.fileViewUrl(pdfOf(p).path); if (w) w.location.href = u; else location.href = u; }
+    catch { w?.close(); toast("신문을 열지 못했어요. 인터넷 연결을 확인해 주세요", 3000); }
+    kn.busy = false;
+  });
+  setTimeout(() => load().catch(() => {}), 2500);
+}
