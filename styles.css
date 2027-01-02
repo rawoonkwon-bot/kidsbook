@@ -7456,3 +7456,10 @@ ul.fo-ls li:has(> :is(.fo-t, .fo-t0)) + li.fo-kl, ul.fo-ls li:has(> :is(.fo-t, .
 #recordPage #rState #rWish .ico { display: block; width: 17px; height: 17px; margin: 0; color: inherit; }
 #recordPage #rState > .home { min-height: 44px; }
 @media (max-width: 420px) { #recordPage .min-row { gap: 4px; } #recordPage .min-row input { width: 42px; min-width: 0; padding-inline: 4px; text-align: center; } #recordPage .min-row .t-add { margin-left: 0; gap: 2px; } #recordPage .min-row .t-add button { padding: 2px 5px; } } /* +60이 화면 밖으로 잘리던 것 */
+
+/* 출판사마다 나눈 책: 학년 · 출판사 한 줄 */
+.bl-ed { font-size: 11.5px; line-height: 1.35; color: var(--ink); display: block; }
+.bl-ed b { display: inline-block; margin-right: 5px; padding: 0 6px; border-radius: 6px; background: #FBEFC4; color: #7A5A00; font-size: 11px; line-height: 1.6; }
+.bl-grid.lbx-list .bl-ed { order: 3; flex: 1 0 100%; font-size: 12.5px; }
+.bl-grid:not(.lbx-list) .bl-ed { font-size: 11px; word-break: keep-all; }
+.bl-grid:not(.lbx-list) .bl-ed b { display: block; width: fit-content; margin: 1px 0 2px; }

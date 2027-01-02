@@ -14832,6 +14832,9 @@ const blMine = (b) => {
   const r = recMatch(is, nt, a0, false, (x) => x.done); if (!r) return "";
   return BL_CK; /* v689: 글씨 없이 체크만 (다 읽은 책 · 다 들은 책) */
 };
+/* 같은 제목을 출판사(판)마다 나눈 책: 학년 · 출판사 (대장님 1/2, 걸리버 여행기처럼) */
+const blEd = (b) => { if (!b.ed?.length) return ""; const g = (b.grade || []).filter((x) => x !== "성인").map(grP), n = b.ed.length - 1;
+  return `<small class="bl-ed">${g.length ? `<b>${esc(g.length > 1 ? `${g[0]}·${g.at(-1)}` : g[0])}</b>` : ""}${esc(b.ed[0])}${n ? ` 외 ${n}곳` : ""}</small>`; };
 function blCard(b) {
   if (b.ser && b.ser_n > 1 && !bl.ser && !bl.q && !blPub() && (bl.menu === "best" || bl.menu === "all")) { /* 시리즈는 한 칸 */
     const ar = b.ser_lo == null ? "" : Number(b.ser_lo) === 0 ? "AR 0점대" : `AR ${Number(b.ser_lo).toFixed(1)}${b.ser_hi > b.ser_lo ? `~${Number(b.ser_hi).toFixed(1)}` : ""}`;
@@ -14842,7 +14845,7 @@ function blCard(b) {
   const lab = bl.lang === "ko" ? [b.sub || b.shelf].filter(Boolean).join(" · ")
     : [blSh(b.shelf), b.ar != null ? `AR ${Number(b.ar).toFixed(1)}` : b.ar_est != null ? Number(b.ar_est) < 0.5 ? "AR 0점대" : `AR ${Number(b.ar_est).toFixed(1)}쯤` : earlyOf(b.title)].filter(Boolean).join(" · ");
   return `<li data-k="${esc(b.k)}">${b.cover ? `<img class="bl-cv" src="${esc(b.cover)}" alt="" loading="lazy">` : `<div class="bl-cv bl-nocv">${esc(blT(b.title))}</div>`}`
-    + `<div class="bl-tx">${blMine(b)}${bl.menu !== "tag" && (b.tag || []).includes("사서추천") ? `<small class="bl-aw bl-tg">📖 사서추천</small>` : ""}${b.awd && b.awd.length ? `<small class="bl-aw">${esc(blAwd(b.awd).map(blAw).join(" · "))}</small>` : ""}<b class="bl-t">${esc(blT(b.title))}</b>${b.author ? `<small class="bl-a">${blAuHtml(b.author)}</small>` : ""}${lab ? `<small class="bl-l">${esc(lab)}</small>` : ""}<small class="bl-m">${[b.author && blAuHtml(b.author), lab && esc(lab)].filter(Boolean).join(" · ")}</small>`
+    + `<div class="bl-tx">${blMine(b)}${bl.menu !== "tag" && (b.tag || []).includes("사서추천") ? `<small class="bl-aw bl-tg">📖 사서추천</small>` : ""}${b.awd && b.awd.length ? `<small class="bl-aw">${esc(blAwd(b.awd).map(blAw).join(" · "))}</small>` : ""}<b class="bl-t">${esc(blT(b.title))}</b>${b.author ? `<small class="bl-a">${blAuHtml(b.author)}</small>` : ""}${lab ? `<small class="bl-l">${esc(lab)}</small>` : ""}<small class="bl-m">${[b.author && blAuHtml(b.author), lab && esc(lab)].filter(Boolean).join(" · ")}</small>${blEd(b)}`
     + `${b.warn ? `<small class="bl-w">⚠ ${esc(b.warn)}</small>` : ""}</div></li>`;
 }
 async function blLoad(more) {

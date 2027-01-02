@@ -687,7 +687,7 @@ export async function libPhrase(p, n = 40) { // v720: 제목이나 시리즈에 
 export async function libList(o, from = 0, n = 60) { // o: { lang, best, shelf, sub, grade, ar, q, sort }
   try {
     const c = await client();
-    let q = c.from("lib_book").select("k,title,author,isbn,series,cover,pub_date,shelf,sub,grade,ar,best,src,warn,aw,awd,aw_year,tag,ser,ser_n,ser_no,ser_top,ser_kind,ser_lo,ser_hi,ar_est", from ? {} : { count: "exact" }).eq("lang", o.lang);
+    let q = c.from("lib_book").select("k,title,author,isbn,series,cover,pub_date,shelf,sub,grade,ar,best,src,warn,aw,awd,aw_year,tag,ser,ser_n,ser_no,ser_top,ser_kind,ser_lo,ser_hi,ar_est,ed", from ? {} : { count: "exact" }).eq("lang", o.lang);
     if (o.serIn) q = q.in("ser", o.serIn).eq("ser_dup", false); /* v717: 출판사 단계 하나(시리즈 이름 여러 개) */
     else if (o.ser) q = q.eq("ser", o.ser).eq("ser_dup", false); /* 시리즈 하나 펼쳐 보기 */
     else if (!o.tag && !o.prize && !o.q) q = q.eq("ser_top", true); /* 목록에서는 시리즈를 한 칸으로 */
