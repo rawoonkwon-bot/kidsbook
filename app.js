@@ -179,7 +179,7 @@ function koKeys(title, series, isbn) {
 function koEst(title, again, series, isbn) {
   const t = String(title || ""), keys = koKeys(t, series, isbn), mk = "ko:" + keys.join("|");
   if (!EST.has(mk)) { EST.set(mk, undefined); sync.bookEst("ko", keys).then((v) => { EST.set(mk, v); if (v) again?.(); }); return null; }
-  return EST.get(mk) || null;
+  return EST.get(mk)?.replace("?", "쯤") || null;
 }
 function paintSInfo(force) {
   const el = $("sInfo"), x = sInfoArgs; if (!el) return;
@@ -1774,12 +1774,12 @@ function paintKind(ko, r) {
 }
 function paintLc(asked) {
   if (!rec) return; if (!asked) paintOrig();
-  const mine = rec, r = lcRec(), ko = lcKo(r.title), g1 = ko ? koGrade(r) : "", soft = !!g1 && !r.gr && koDb(r).every((x) => x === "어른"), kl = rec.kl, g0 = (kl?.g && (!KO_GR.includes(g1) || soft) ? kl.g : g1), est = ko && rec.lcGr == null && !!kl?.g && g0 === kl.g && g0 !== g1 && !kl.sure, g = rec.lcGr ?? (KO_GR.includes(g0) ? g0 : ""), c = rec.lcCat ?? (BOOK_CATS.includes(r.category) ? r.category : "");
+  const mine = rec, r = lcRec(), ko = lcKo(r.title), g1 = ko ? koGrade(r) : "", soft = !!g1 && !r.gr && koDb(r).every((x) => x === "어른"), kl = rec.kl, g0 = (kl?.g && (!KO_GR.includes(g1) || soft) ? kl.g : g1), est = ko && rec.lcGr == null && !!kl?.g && g0 === kl.g && g0 !== g1 && !kl.sure || ko && rec.lcGr == null && g0 === g1 && koGradeX(r)[1], g = rec.lcGr ?? (KO_GR.includes(g0) ? g0 : ""), c = rec.lcCat ?? (BOOK_CATS.includes(r.category) ? r.category : "");
   $("rLcRow").hidden = !!PEEK || !ko; paintKind(ko, r); /* v726: 영어책 · 청독은 고르는 칸 없이 종류를 저절로 보여 줌 */
   const opt = (name, list, v) => `<option value="">${name}</option>` + list.map((x) => `<option${x === v ? " selected" : ""}>${x}</option>`).join("");
   $("rLv").innerHTML = opt("단계", KO_GR, g); $("rCat").innerHTML = opt("분야", BOOK_CATS, c);
   $("rLv").classList.toggle("none", !g); $("rCat").classList.toggle("none", !c);
-  $("rLcEst").hidden = !est; $("rLcEst").textContent = est ? (kl.src === "loan" ? "어림한 단계 · 자료 국립중앙도서관 도서관 정보나루" : "어림한 단계예요. 다르면 바꿔 주세요") : "";
+  $("rLcEst").hidden = !est; $("rLcEst").textContent = est ? (kl?.src === "loan" && g0 === kl.g ? "어림한 단계 · 자료 국립중앙도서관 도서관 정보나루" : "어림한 단계예요. 다르면 바꿔 주세요") : "";
   /* v722: 회원 · 추천 목록에 없으면 우리 표(ko_lv)의 단계로 채워 둠. 고르지 않으면 기록에는 안 남아요 */
   if (ko && (!g || soft) && r.title && !asked) { const k = r.isbn + "|" + r.title, again = () => { if (rec === mine && document.activeElement !== $("rLv")) paintLc(true); };
     Promise.all([loadLvEst([r]).catch(() => {}), rec.klK === k ? 0 : sync.koLvOf(r.isbn, r.title).then((v) => { if (rec === mine) { rec.klK = k; rec.kl = v; } }).catch(() => {})]).then(again); }
@@ -3257,8 +3257,8 @@ function fillView(r) {
   $("vEditBtn").hidden = !!PEEK; $("vEditBox").hidden = true;
   paintMid("vMid", r.title, r.authors, r.isbn, r.publisher);
   { const ko = isKoTitle(r.title) || shelfOf(r) === "ko"; $("vLevel").innerHTML = ""; // v712: 한글책 학년 — 모르거나 다르면 회원이 골라요
-    const put = () => { const el = $("vLevel"); if (!ko || viewing?.id !== r.id || el.querySelector("#vGr:not([hidden])")) return; const g = koGrade(r);
-      el.innerHTML = `<span class="v-gr">${esc(g || "학년 모름")}</span>${PEEK ? "" : `<button type="button" class="jk-ed" id="vGrEd">${KO_GR.includes(g) ? "고치기" : "학년 고르기"}</button><select id="vGr" hidden aria-label="학년"><option value="">${r.gr ? "내가 고른 것 지우기" : "학년 고르기"}</option>${KO_GR.map((x) => `<option${x === grP(r.gr) ? " selected" : ""}>${x}</option>`).join("")}</select>`}`; };
+    const put = () => { const el = $("vLevel"); if (!ko || viewing?.id !== r.id || el.querySelector("#vGr:not([hidden])")) return; const [g, q] = koGradeX(r);
+      el.innerHTML = `<span class="v-gr">${esc(g ? g + (q ? "쯤" : "") : "학년 모름")}</span>${PEEK ? "" : `<button type="button" class="jk-ed" id="vGrEd">${KO_GR.includes(g) ? "고치기" : "학년 고르기"}</button><select id="vGr" hidden aria-label="학년"><option value="">${r.gr ? "내가 고른 것 지우기" : "학년 고르기"}</option>${KO_GR.map((x) => `<option${x === grP(r.gr) ? " selected" : ""}>${x}</option>`).join("")}</select>`}`; };
     put(); if (ko) loadLvEst([r]).then(put).catch(() => {}); }
   // v522: 책 정보는 같은 모양 꼬리표 한 줄 (책장 · 쪽수 · 시간 · 단계 · 우리 집 책) — v526: 독서 포인트는 뺌 (쪽수와 헷갈려요 · 통계에 합계가 있어요)
   $("vMeta").innerHTML = [SHELVES[shelfOf(r)], r.totalPages && `${r.totalPages}쪽`, (minsOf(r) + bookMins(r)) && fmtMin(minsOf(r) + bookMins(r))].filter(Boolean).map((x) => `<span class="v-chip">${esc(x)}</span>`).join("");
@@ -5246,13 +5246,16 @@ function recLex(r) {
   const L = r.isbn ? lxSrvMap().get(r.isbn) : null; return L != null ? L : lvLexN(r);
 }
 // v712: 한글책 학년 — ① 내가 고른 학년 ② 우리 DB에서 학년을 아는 책 ③ 추천 목록 ④ 도서번호(ISBN) 대상(어린이 · 청소년 · 어른)
-const koDb = (r) => koKeys(r.title, r.series, r.isbn).map((x) => lvEst.ko.get(x)).filter((x) => KO_G.includes(grP(x))); /* 「어른」은 도서번호만 보고 붙은 것이라 아는 학년이 있으면 그것 먼저 */
-function koGrade(r) {
-  if (KO_GR.includes(grP(r.gr))) return grP(r.gr);
-  const d = koDb(r), a = d.find((x) => x !== "어른" && KO_GR.includes(grP(x))); if (a) return grP(a);
+const koDbQ = (r) => koKeys(r.title, r.series, r.isbn).map((x) => lvEst.ko.get(x)).filter((x) => KO_G.includes(grP(String(x || "").replace("?", "")))); /* 「초3~4?」는 도서번호가 「어린이」뿐이라 도서관 학년으로 어림한 것 */
+const koDb = (r) => koDbQ(r).map((x) => x.replace("?", "")); /* 「어른」은 도서번호만 보고 붙은 것이라 아는 학년이 있으면 그것 먼저 */
+function koGradeX(r) { // → [학년, 어림인지]
+  if (KO_GR.includes(grP(r.gr))) return [grP(r.gr), false];
+  const d = koDbQ(r), a = d.find((x) => x !== "어른" && KO_GR.includes(grP(x))); if (a) return [grP(a), false];
   let s = ""; try { s = midLabel(r.title, r.authors, r.publisher) || ""; } catch { /* 목록을 아직 못 읽음 */ }
-  return grP((s.includes(" 수준") && koGr1(s.split(" 수준")[0])) || d[0]);
+  const m = s.includes(" 수준") && koGr1(s.split(" 수준")[0]); if (m) return [grP(m), false];
+  const q = d.find((x) => x.endsWith("?")); return q ? [grP(q.slice(0, -1)), true] : [grP(d[0]), false];
 }
+const koGrade = (r) => koGradeX(r)[0];
 let estWait = Promise.resolve();
 async function loadLvEst(recs) { // 진짜 값 없는 책만, 처음 한 번 서버에 물어봐요
   if (!AUTH.user || AUTH.offline) return;
@@ -10074,7 +10077,7 @@ function foFix(fs, again) {
       if (y.n && (!y.l || y.e)) need.push(y.n);
     } else if (y.t) { // v480: 예전에 붙인 한글책도 추천 목록 수준 · DB 단계표(잠수네 기준) 어림으로 보여 줌
       const r = { title: y.t, authors: y.a || "", isbn: y.n || "", publisher: "", shelf: "ko" };
-      try { y.l = foLevel(r)[0] || ""; delete y.e; } catch { /* 없음 */ } // v712: 예전 단계는 지우고 새 학년으로 (저장된 글은 그대로)
+      try { const [l, e] = foLevel(r); y.l = l || ""; if (e) y.e = 1; else delete y.e; } catch { /* 없음 */ } // v712: 예전 단계는 지우고 새 학년으로 (저장된 글은 그대로)
       if (!foKoTried.has(y.t)) { foKoTried.add(y.t); koNeed.push({ r, was: y.l || "" }); }
     }
     return y;
@@ -10115,7 +10118,7 @@ function foLevel(r) { // → [단계 글씨, 어림인지]
     let s = ""; try { s = midLabel(r.title, r.authors, r.publisher) || ""; } catch { /* 목록을 아직 못 읽음 */ }
     return [s.includes(" 수준") ? s.split(" 수준")[0] : "", false];
   }
-  return [koGrade(r), false]; // v712
+  return koGradeX(r); // v712
 }
 
 // v688: 책마다 적은 그날 메모 (그 기간 것만)
@@ -14884,7 +14887,7 @@ function blPickPaint() {
   });
 }
 function blView(v) {
-  bl.zone = v;
+  bl.zone = v; if (v === "lib") bl.seen = true;
   $("blTitle").textContent = BL_VIEW[v][0]; $("blSubt").textContent = BL_VIEW[v][1]; $("blSubt").hidden = !BL_VIEW[v][1];
   $("blHub").hidden = v !== "hub"; $("blLib").hidden = v !== "lib"; $("blPrint").hidden = v !== "print"; $("blVidTab").hidden = !sync.myId(); wbTab(); if (vd.on) vdLeave(); if (wb.on) wbShow(false); $("blBack").hidden = v === "hub";
   $("blLang").hidden = v !== "lib"; $("blQw").hidden = v !== "lib" || bl.menu === "pick"; $("listsPage").dataset.zone = v;
@@ -15101,7 +15104,7 @@ function blAuthor(n, lg, book) { /* v671: 작가 책 모아 보기 = 전체에�
 }
 $("blSmall").addEventListener("click", () => blView("print"));
 if (LIB_BACK) { setTimeout(() => { if (!document.querySelector("dialog[open]")) $("listsOpen").click(); }, 400); } /* v734: 함께 채우기를 닫으면 바나나 도서관으로 */
-$("blHunt").hidden = !!KID; $("blHunt").addEventListener("click", () => { const f = $("huntFrame"); if (!f.dataset.on) { f.dataset.on = "1"; f.contentWindow.location.replace("/hunt.html"); } $("huntPage").showModal(); }); // v727: AR · 수준 함께 채우기 · v736: 도서관 위에 겹쳐 열어, 닫으면 보던 도서관 그대로
+$("blHunt").hidden = !!KID; $("blHunt").addEventListener("click", () => { const f = $("huntFrame"); const l = bl.seen ? bl.lang : ""; /* 방금 보던 책장(한글책 · 영어책) 쪽으로 */ if (!f.dataset.on) { f.dataset.on = "1"; f.contentWindow.location.replace("/hunt.html" + (l === "ko" ? "#ko" : "")); } else if (l && l !== f.dataset.l) f.contentWindow.postMessage({ t: "hunt-lang", l }, location.origin); if (l) f.dataset.l = l; $("huntPage").showModal(); }); // v727: AR · 수준 함께 채우기 · v736: 도서관 위에 겹쳐 열어, 닫으면 보던 도서관 그대로
 addEventListener("message", (e) => { if (e.origin === location.origin && e.source === $("huntFrame").contentWindow && e.data?.t === "hunt-close") $("huntPage").close(); });
 /* v684: 영어책 → 추천 목록 → 무료 영어 읽을거리 — 더할 때는 이 목록에 한 줄. t 주제 · n 이름 · u 주소 · d 설명 · g 누구에게 · m 바로 가는 곳 */
 const SITES = [

@@ -646,6 +646,7 @@ export async function classBooks(grade) {
   } catch { return null; }
 }
 const estMem = new Map();
+const koGr = async (c, keys) => { const { data, error } = await c.rpc("book_grade_of", { p: keys }); return { data: (data || []).map(([k, lv]) => ({ k, lv })), error }; }; // 한글책 학년 · 「초3~4?」는 어림
 export async function bookEst(kind, keys) { // kind "ko" → "초중" 같은 글자, "en" → J 단계 숫자
   keys = [...new Set((keys || []).filter((k) => k && k.length >= 2))];
   if (!keys.length) return null;
@@ -653,7 +654,7 @@ export async function bookEst(kind, keys) { // kind "ko" → "초중" 같은 글
   if (estMem.has(mk)) return estMem.get(mk);
   try {
     const c = await client();
-    const q = kind === "ko" ? c.from("book_grade").select("k,lv:g").in("k", keys) : c.from("book_jlv").select("k,jk").in("k", keys);
+    const q = kind === "ko" ? koGr(c, keys) : c.from("book_jlv").select("k,jk").in("k", keys);
     const { data, error } = await withTimeout(q, 4000);
     if (error) return null;
     let v = null;
@@ -755,7 +756,7 @@ export async function bookEstMany(kind, keys) { // v483: 60개씩(한글 주소�
       while (at < parts.length) {
         const part = parts[at++];
         try {
-          const q = kind === "ko" ? c.from("book_grade").select("k,lv:g").in("k", part) : c.from("book_jlv").select("k,jk").in("k", part);
+          const q = kind === "ko" ? koGr(c, part) : c.from("book_jlv").select("k,jk").in("k", part);
           const { data, error } = await withTimeout(q, 8000);
           if (error) continue;
           for (const r of data || []) out.set(r.k, kind === "ko" ? r.lv : r.jk);
