@@ -2362,9 +2362,8 @@ div.hr-cv { display: flex; align-items: center; justify-content: center; padding
 /* v205 스캔 시트 AR: 찾아보기 크게, 나중에 볼 책 작게 */
 .s-ar { margin: 6px 0 0; }
 .s-ar .ar-badge { margin: 0; }
-.s-acts { display: flex; gap: 8px; margin: 4px 0 8px; }
-.s-acts .s-wish { width: auto; flex: 1; margin: 0; }
-.s-acts.has-ar .s-wish { flex: 0 0 auto; padding: 10px 12px; font-size: 13px; }
+.s-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
+.s-acts .s-wish { flex: 1 1 100%; margin: 0; } /* 영어책도 한글책처럼 「나중에 볼 책」 긴 단추 (대장님 1/2) */
 .s-arbtn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 14px; padding: 14px 12px; font-size: 16px; font-weight: 700; background: #E6F1FB; color: #0C447C; border: 1.5px solid #85B7EB; text-decoration: none; }
 .s-arbtn[hidden] { display: none; }
 
@@ -2658,10 +2657,6 @@ div.hr-cv { display: flex; align-items: center; justify-content: center; padding
 }
 
 /* 스캔 창: AR 단추 둘과 나란히 있을 때 「나중에 볼 책」은 책갈피 그림만 (네모 단추) */
-.s-acts.has-ar .s-wish { flex: 0 0 52px; width: 52px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 14px; }
-.s-acts.has-ar .s-wish .w-tx { display: none; }
-.s-acts.has-ar .s-wish svg { width: 22px; height: 22px; }
-.s-acts.has-ar .s-wish.on svg { fill: currentColor; }
 .bp-info .ar-form input { width: 54px; padding: 5px 4px; }
 .bp-info .ar-find { padding: 6px 9px; font-size: 12.5px; }
 .bp-info #bpArOk { padding: 6px 10px; font-size: 13px; }
