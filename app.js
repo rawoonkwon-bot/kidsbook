@@ -201,7 +201,24 @@ function paintSInfo(force) {
   el.innerHTML = infoRowsHtml(x, { show: !$("sAr").hidden, has, val: arB.textContent.replace(/^AR\s*/, ""), nu, find: $("sArFind").getAttribute("href") || "", lex, put: !!sync.myId(), edit: arCanEd("s"), again: () => { if (sInfoArgs === x) sInfoLater(); } });
   el.hidden = !el.innerHTML;
 }
+// 영어책 「Read Aloud」 — 유튜브에서 「제목 작가 read aloud」를 찾은 화면을 열어요 (하트민트님 문의 1/2). AR 4 아래 · AR을 모르는 책만, 아이 기기에는 없음
+const RA = {};
+const raUrl = (t, au) => {
+  const s = jamOff(t), a1 = String(Array.isArray(au) ? au[0] || "" : au || "").split(/[,;&]/)[0].replace(/\([^)]*\)/g, "").trim();
+  const nm = (ortName(s) || s).replace(/\s*[([][^)\]]*[)\]]/g, " ").replace(/\s+/g, " ").trim() || s;
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent([nm, /[가-힣]/.test(a1) ? "" : a1, "read aloud"].filter(Boolean).join(" "))}`;
+};
+function raPaint(id, title, authors, isbn, ar) { // id: sMid(찍은 뒤) · rMid(기록) · vMid(내 기록) · bpArRow(책 화면)
+  const at = $(id); if (!at) return; let p = RA[id];
+  if (!p) { p = RA[id] = document.createElement("p"); p.className = "ra-row"; at.after(p); }
+  const v = arNum(ar) ?? arNum(isbn && arSrvMap().get(isbn)) ?? (title ? arNum(arRef(title, Array.isArray(authors) ? authors.join(", ") : authors || "")) : null);
+  p._a = [title, authors, isbn];
+  p.hidden = !!KID || !title || isKoTitle(title) || !/[a-z]{2}/i.test(title) || (v != null && v >= 4);
+  p.innerHTML = p.hidden ? "" : `<a class="ra-btn" href="${esc(raUrl(title, authors))}" target="_blank" rel="noopener" aria-label="유튜브에서 Read Aloud 영상 찾기"><i aria-hidden="true">▶</i>Read Aloud</a>`;
+}
+const raAr = (id, ar) => { const p = RA[id]; if (p?._a && arNum(ar)) raPaint(id, ...p._a, ar); }; // AR이 나중에 왔을 때
 function paintMid(id, title, authors, isbn, publisher) {
+  try { raPaint(id, title, authors, isbn); } catch { /* 단추만 없음 */ }
   const el = $(id); if (!el) return;
   if (id === "sMid") { sInfoArgs = { title, authors, isbn, publisher }; sInfoLater(); paintSAvg(isbn, title); }
   if (id === "sMid" && title) { // 추천 도서 목록(book_intros)에 있으면 책 정보 표에 "추천" 한 줄 — 창은 먼저 열고 찾는 대로 채움
@@ -1191,7 +1208,7 @@ for (const id of ["sRates", "vRates"]) $(id).addEventListener("click", (e) => {
 // AR 배지 + "AR 적기": 읽은 기록이 없어도 책의 AR 값만 남길 수 있어요 (p = "s" 스캔 시트, "bp" 책 페이지)
 const arBadge = (p, ar) => {
   const b = p === "s" ? $("sArB") : $("bpAr");
-  b.hidden = !ar; if (ar) b.textContent = `AR ${Number(ar).toFixed(1)}`;
+  b.hidden = !ar; if (ar) b.textContent = `AR ${Number(ar).toFixed(1)}`; raAr(p === "s" ? "sMid" : "bpArRow", ar);
   $(p + "ArEd").textContent = ar ? "✏️ 고치기" : "✏️ AR 적기";
   if (p === "s") $("sWendy").hidden = !!ar || !$("sWendyA").getAttribute("href");
   if (p === "s") $("sArNo").hidden = !!ar || $("sAr").hidden; // v243: 책 정보 창은 AR 없으면 한 줄만 → 책 페이지에서 찾고 적기
@@ -2019,7 +2036,7 @@ function kindSwitch(to) {
 // 제목·작가가 바뀌면 AR을 그 책 기준으로 다시 채움 — 칸이 비었거나 자동으로 채운 값 그대로일 때만 (직접 적은 값은 두고, 함께 쓰는 값으로 잠긴 책도 그대로)
 function refreshRecAr() {
   if (!rec || rec.arLock) return;
-  const t = $("rTitle").value.trim(), au = $("rAuthor").value.trim(), cur = $("rAr").value.trim();
+  const t = $("rTitle").value.trim(), au = $("rAuthor").value.trim(), cur = $("rAr").value.trim(); raPaint("rMid", t, au, rec.isbn);
   if (!cur || (rec.arAuto != null && String(rec.arAuto) === cur)) {
     const rf = t && !isKoTitle(t) ? arRef(t, au) : null;
     $("rAr").value = rf || ""; rec.arAuto = rf || null; rec.arShared = rf || null;
@@ -2209,7 +2226,7 @@ function openRecord({ existing = null, isbn = null, book = null, self = false, r
     sync.bookAr(rec.isbn).then((ar) => {
       if (rec !== mine || ar == null) return;
       // 이미 AR이 있는 책: 칸은 감추고 함께 쓰는 값을 기록에 넣어요
-      rec.arShared = ar; rec.arLock = true; $("rAr").value = ar; $("arRow").hidden = true;
+      rec.arShared = ar; raAr("rMid", ar); rec.arLock = true; $("rAr").value = ar; $("arRow").hidden = true;
     });
   }
   paintState();
@@ -2418,7 +2435,7 @@ $("rFindList").addEventListener("click", (e) => {
   refreshRecAr();
   if (nIsbn) {
     const mine = rec, want = nIsbn;
-    sync.bookAr(nIsbn).then((ar) => { if (rec === mine && rec.isbn === want && ar != null) { rec.arShared = ar; rec.arLock = true; $("rAr").value = ar; $("arRow").hidden = true; } }).catch(() => {});
+    sync.bookAr(nIsbn).then((ar) => { if (rec === mine && rec.isbn === want && ar != null) { rec.arShared = ar; raAr("rMid", ar); rec.arLock = true; $("rAr").value = ar; $("arRow").hidden = true; } }).catch(() => {});
   }
   $("rFindList").hidden = true;
   syncDone();
@@ -3009,7 +3026,7 @@ function bpPaintHead() {
   const own = bpNow.ar ?? myAr ?? r?.ar ?? null, refV = own == null && en ? arRef(title, au) : null;
   const ar = own ?? refV ?? null;
   const xi = bpIsbn();
-  $("bpArRow").hidden = !en; $("bpArEd").hidden = !xi || !$("bpArForm").hidden;
+  raPaint("bpArRow", en ? title : "", au, xi, ar); $("bpArRow").hidden = !en; $("bpArEd").hidden = !xi || !$("bpArForm").hidden;
   if (arCur.bp?.isbn !== xi) $("bpArCred").hidden = true;
   arCur.bp = { isbn: xi, ar, ref: refV != null }; arBadge("bp", ar);
   $("bpArFind").hidden = !en; if (en) $("bpArFind").href = arFindUrl(xi, title, au);
