@@ -789,7 +789,11 @@ const cardHtml = (r) => `
       ${r.home ? `<span class="home-badge" aria-label="우리 집 책장에 있는 책"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M6 1.2 1 5.6h1.6V11h2.9V7.6h1V11h2.9V5.6H11z" fill="currentColor"/></svg></span>` : ""}
     </li>`;
 
+/* v778: 켤 때 자료(교과서 표시·영어책 단계 등)가 하나씩 올 때마다 다시 그리던 것을 한 번으로 모음. 그사이 다른 일로 그리면 그걸로 끝 */
+let rsT = 0;
+const renderSoon = () => { if (!rsT) rsT = setTimeout(() => { try { render(); } catch { /* 다음에 그릴 때 */ } }, 200); };
 function render() {
+  clearTimeout(rsT); rsT = 0;
   const month = localDay().slice(0, 7);
   const inMonth = (r, m) => r.sessions.some((s) => s.day.startsWith(m));
   // 숫자 링
@@ -3983,10 +3987,19 @@ const refreshCats = () => {
 };
 refreshCats();
 
-const booksOn = (day, shelf) => records.flatMap((r) =>
+/* v778: 달력처럼 여러 날을 이어서 셀 때는 그 기간 기록만 날짜별로 한 번 모아 두고 씀 (날마다 기록 전체를 훑어 수천 권 집에서 멈칫했음). f 안에서는 기록을 고치지 않기 */
+let dayIx = null;
+const withDays = (d0, d1, f) => {
+  const r = new Map(), j = new Map(), put = (m, d, x) => { const a = m.get(d); if (!a) m.set(d, [x]); else if (a[a.length - 1] !== x) a.push(x); };
+  for (const x of records) for (const s of x.sessions) if (s.day >= d0 && s.day <= d1) put(r, s.day, x);
+  for (const x of journal) if (x.day >= d0 && x.day <= d1) put(j, x.day, x);
+  dayIx = { r, j }; try { return f(); } finally { dayIx = null; }
+};
+const recsAt = (day) => (dayIx ? dayIx.r.get(day) || [] : records), jourAt = (day) => (dayIx ? dayIx.j.get(day) || [] : journal);
+const booksOn = (day, shelf) => recsAt(day).flatMap((r) =>
   r.sessions.filter((s) => s.day === day && shelfOf(r) === shelf).map((s) => ({ r, s })));
 // 청독(hybrid)는 스캔한 책 기록 + 직접 적은 기록을 모두 보여 줌
-const journalOn = (day, cat) => journal.filter((j) => j.day === day && j.cat === cat);
+const journalOn = (day, cat) => jourAt(day).filter((j) => j.day === day && j.cat === cat);
 // v299: 포트폴리오 활동 총 시간 — 그날(또는 그 달) 모든 활동 시간을 더함
 // 카테고리마다: 제목 줄에 "그날 전체 시간"을 적은 날은 그 시간, 아니면 책·기록마다 적은 시간을 더함 (모아보기와 같은 규칙)
 function actMins(d0, d1) {
@@ -4001,7 +4014,7 @@ function actMins(d0, d1) {
 }
 // 책 기록이 있는 날, 그 책에 따로 적은 읽은 시간 → 책 줄에 합쳐 보여 줌
 const mergedTime = (day, c, j) => !!(c.book && j.book && j.minutes && booksOn(day, c.key).some(({ r }) => r.id === j.book));
-const countOn = (day, c) => (c.book || c.hybrid ? booksOn(day, c.key).length : 0) + journalOn(day, c.key).filter((j) => !mergedTime(day, c, j) && !(c.tot && j.total)).length || (c.kind !== "note" && journal.some((j) => j.day === day && j.cat === `dx:${c.key}`) ? 1 : 0); /* v697: 칸에 바로 쓴 글 · 사진만 있는 날도 달력에 */
+const countOn = (day, c) => (c.book || c.hybrid ? booksOn(day, c.key).length : 0) + journalOn(day, c.key).filter((j) => !mergedTime(day, c, j) && !(c.tot && j.total)).length || (c.kind !== "note" && jourAt(day).some((j) => j.day === day && j.cat === `dx:${c.key}`) ? 1 : 0); /* v697: 칸에 바로 쓴 글 · 사진만 있는 날도 달력에 */
 /* v654: 달력 칸 — 첫 줄은 한글책·영어책·청독·영어영상 색 점(순서 늘 같게), 둘째 줄은 나머지 기호 3개까지 */
 const CAL_DOT = ["ko", "en", "focus", "listen"];
 const calMarks = (cs) => {
@@ -4021,7 +4034,7 @@ async function loadCalCheer(y, m) {
   if (calCheer.key === key) return;
   calCheer = { key, set: new Set() };
   const days = []; const last = new Date(y, m, 0).getDate();
-  for (let d = 1; d <= last; d++) { const day = localDay(new Date(y, m - 1, d)); if (catsOn(day).length) days.push(day); }
+  withDays(localDay(new Date(y, m - 1, 1)), localDay(new Date(y, m - 1, last)), () => { for (let d = 1; d <= last; d++) { const day = localDay(new Date(y, m - 1, d)); if (catsOn(day).length) days.push(day); } });
   if (!days.length) return;
   try {
     const res = await sync.recReacts(owner, days.map((day) => `day:${activeKid || "-"}:${day}`));
@@ -4132,6 +4145,7 @@ function renderCalendar() {
   const start = new Date(y, m - 1, 1 - first.getDay());
   const today = localDay();
   let html = "", count = 0;
+  withDays(`${calYM}-01`, `${calYM}-31`, () => {
   for (let i = 0; i < 42; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i);
     if (i >= 35 && d.getMonth() !== m - 1) break;
@@ -4143,6 +4157,7 @@ function renderCalendar() {
     html += `<button type="button" class="${cls}" data-day="${day}" ${day > today || out ? "disabled" : ""} aria-label="${prettyDay(day)}${cats.length ? ` · ${cats.map((c) => c.name).join(", ")}` : ""}">
       <span class="dn">${d.getDate()}</span>${calMarks(cats)}${cats.length && calCheer.set.has(day) ? CHEER_SVG : ""}</button>`;
   }
+  });
   $("calGrid").innerHTML = html;
   loadCalCheer(y, m);
   $("calLegend").innerHTML = calKey(CATS) + (count ? `이번 달 <b>${count}</b>일 기록했어요` : "이 달에는 아직 기록이 없어요") + attLine(y, m, count);
@@ -7917,7 +7932,7 @@ function paintVidRow() {
 }
 async function paintVids() {
   if (Date.now() - vidAt < 10 * 60e3 && vidTop.length) return;
-  const had = vAl.l.length; vHidePull(); vAliasPull().then(() => { if (!had && vAl.l.length) { paintVidRow(); render(); } }); /* 짝 표를 처음 받은 폰은 한 번 다시 그림 */
+  const had = vAl.l.length; vHidePull(); vAliasPull().then(() => { if (!had && vAl.l.length) { paintVidRow(); renderSoon(); } }); /* 짝 표를 처음 받은 폰은 한 번 다시 그림 */
   let list; try { list = await sync.homeVideos(30, 10); } catch { list = null; }
   if (!list) return; vidAt = Date.now(); vidTop = list;
   for (const v of list) if (!v.cover) { const c = chCover(v.title); if (c) v.cover = c; } // v494: 그림 없는 영상은 유튜브 채널 대표 사진
@@ -11736,9 +11751,9 @@ function usPick(i) {
   paintRates("", t);
 }
 // 책장 표지의 작은 국기 · 스캔 칩에 쓰려고 미리 불러 둬요
-import("./us.js").then((m) => { usLoaded(m); try { render(); } catch {} }).catch(() => {});
-sync.kbList().then((o) => { if (!o?.bi) return; KB_BI = new Set(o.bi || []); KB_BK = new Set(o.bk || []); try { render(); } catch {} }).catch(() => {}); // 노란 B
-sync.enEarly().then((o) => { if (!o) return; EN_EARLY = new Map([...(o.b || []).map((k) => [k, "보드북"]), ...(o.y || []).map((k) => [k, "유아"])]); EN_PUBLV = new Map((o.p || []).flatMap(([n, ks]) => ks.map((k) => [k, n]))); EN_FAM = o.f || []; if ($("listsPage")?.open && bl.lang === "en" && !vd.on && !wb.on) blSidePaint(); try { render(); renderDayInline(); } catch {} }).catch(() => {}); // v717
+import("./us.js").then((m) => { usLoaded(m); renderSoon(); }).catch(() => {});
+sync.kbList().then((o) => { if (!o?.bi) return; KB_BI = new Set(o.bi || []); KB_BK = new Set(o.bk || []); renderSoon(); }).catch(() => {}); // 노란 B
+sync.enEarly().then((o) => { if (!o) return; EN_EARLY = new Map([...(o.b || []).map((k) => [k, "보드북"]), ...(o.y || []).map((k) => [k, "유아"])]); EN_PUBLV = new Map((o.p || []).flatMap(([n, ks]) => ks.map((k) => [k, n]))); EN_FAM = o.f || []; if ($("listsPage")?.open && bl.lang === "en" && !vd.on && !wb.on) blSidePaint(); renderSoon(); }).catch(() => {}); // v717
 document.addEventListener("click", (e) => { if (!e.target.closest?.(".kb-mk")) return; e.preventDefault(); e.stopPropagation(); toast("교과서·교과연계 도서예요"); }, true);
 
 // ---------- 하트 · 댓글 (인스타처럼 간결한 기호) ----------
