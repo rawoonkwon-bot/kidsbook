@@ -7975,6 +7975,7 @@ function vpPaint(v, d, info, loading) {
   $("vpT").textContent = vEn(v.title);
   $("vpSub").textContent = [vKo(v.title), info?.mv ? "영화" : info?.src === "tmdb" ? "만화·영화" : "유튜브 채널"].filter(Boolean).join(" · ");
   const n = d?.n ?? v.n; $("vpN").textContent = n ? `${n}집이 봤어요` : "";
+  const lv = vLvTag(v.title), nt = d?.vn || ""; $("vpNote").hidden = !lv && !nt; $("vpNote").innerHTML = lv || nt ? `${lv}<span>${esc(nt || VD_LV[vLvOf(v.title) - 1] || "")}</span>` : ""; /* v777: 도서관에 적어 둔 듣기 설명 */
   const ab = info?.about || "";
   $("vpAbout").className = "vp-about" + (ab ? "" : " muted");
   $("vpAbout").innerHTML = ab ? `${esc(ab)}${info.src === "yt" ? "<small>유튜브 채널 소개를 옮겼어요</small>" : ""}` : (loading ? "소개를 찾고 있어요…" : "아직 소개가 없어요");
