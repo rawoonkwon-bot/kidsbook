@@ -5237,7 +5237,7 @@ function recLevel(r) { // → { sh, g }  v712: 잠수네 단계는 쓰지 않아
   const s0 = shelfOf(r), sh = s0 === "en" || (s0 !== "ko" && !isKoTitle(r.title)) ? "en" : "ko"; // v483: 청독 영어책도 영어 단계로
   if (sh === "en") {
     const a = arMine(r) || arNum(arRef(r.title, r.authors)); if (a) return { sh, g: arGrade(a) };
-    const L = recLex(r); return { sh, g: L != null ? lexAr(L).replace("AR", "AR ").replace("AR 6", "AR 6+") : "" }; // 렉사일이 있으면 AR로 바꿔서
+    const L = recLex(r), n = L == null ? enLine(r.title, r.authors) : null; return { sh, g: L != null ? lexAr(L).replace("AR", "AR ").replace("AR 6", "AR 6+") : n != null ? arGrade(n) : "" }; // 렉사일이 있으면 AR로 바꿔서
   }
   return { sh, g: koGrade(r) };
 }
@@ -6721,7 +6721,7 @@ async function bookXlsx(list) {
   const F = new Map(list.map((r, i) => [r, fill.get(i) || []])), KN = { "초1~2": "초저", "초3~4": "초중", "초5~6": "초고" };
   const lvOf = (r) => { const f = F.get(r); if (isKoTitle(r.title)) { const g = f[2] || recLevel(r).g; return KN[g] || g || ""; } const n = arMine(r) ?? f[4]; return n != null ? arHalf(Number(n)) : f[2] || foLevel(r)[0] || ""; };
   const { buildBookXlsx } = await import("./xlsx.js");
-  return buildBookXlsx(kids, list, { shelfName: (r) => SHELVES[shelfOf(r)] || "", shelfKey: (r) => shelfOf(r), plain: (t) => plainText(t || ""), level: lvOf, guess: (r) => !!F.get(r)[3] && isKoTitle(r.title), ar: (r) => { const n = arMine(r) ?? F.get(r)[4]; return isKoTitle(r.title) || n == null ? "" : Number(n); }, by: (r) => r.authors || F.get(r)[0] || "", pub: (r) => r.publisher || F.get(r)[1] || "" });
+  return buildBookXlsx(kids, list, { shelfName: (r) => SHELVES[shelfOf(r)] || "", shelfKey: (r) => shelfOf(r), plain: (t) => plainText(t || ""), level: lvOf, guess: (r) => (isKoTitle(r.title) ? !!F.get(r)[3] : arMine(r) == null && F.get(r)[4] == null && foLevel(r)[1]), ar: (r) => { const n = arMine(r) ?? F.get(r)[4]; return isKoTitle(r.title) || n == null ? "" : Number(n); }, by: (r) => r.authors || F.get(r)[0] || "", pub: (r) => r.publisher || F.get(r)[1] || "" });
 }
 $("setXlsx").addEventListener("click", async () => {
   if (!allRecords.length) { toast("아직 기록한 책이 없어요"); return; }
@@ -9971,7 +9971,8 @@ async function rpOpen() {
     if (need2.length && AUTH.user && !AUTH.offline) srvLex = await sync.bookLexMany(need2);
   } catch { /* 못 찾아도 리포트는 보여요 */ }
   const usLex = (r) => { try { const i = usHit(r.isbn, r.title, r.authors); const m = i >= 0 && /^(?:HL|AD|GN)?(-?\d+)$/.exec(US_LEX[i] || ""); return m ? Number(m[1]) : null; } catch { return null; } };
-  const arOf = (r) => arMine(r) || arNum(arRef(r.title, r.authors)) || arNum(srvAr.get(r.isbn)) || lexToAr(srvLex.get(r.isbn) ?? usLex(r));
+  const arSure = (r) => arMine(r) || arNum(arRef(r.title, r.authors)) || arNum(srvAr.get(r.isbn)) || lexToAr(srvLex.get(r.isbn) ?? usLex(r)), arOf = (r) => arSure(r) || enLine(r.title, r.authors);
+  arOf.est = (r) => !arSure(r) && enLine(r.title, r.authors) != null;
   try { const { reportHtml } = await import("./report.js"); rpArgs = [reportHtml, kn, arOf]; $("rpBody").innerHTML = reportHtml(records, shelfOf, kn, localDay(), arOf); }
   catch { toast("리포트를 열지 못했어요. 인터넷 연결을 확인해 주세요"); return; }
   if (!$("rpDialog").open) $("rpDialog").showModal();
@@ -10067,6 +10068,7 @@ function foFix(fs, again) {
       try {
         const [l, e] = foLevel({ title: y.t, authors: y.a || "", isbn: y.n || "", publisher: "", shelf: "en" });
         if (l && !e && (!y.l || y.e || (/^AR/.test(l) && !/^AR/.test(y.l)))) { y.l = l; delete y.e; }
+        else if (l && e) { y.l = l; y.e = 1; }
         else if (y.e) { delete y.l; delete y.e; } // v712: 어림한 단계는 안 보여 줘요
       } catch { /* 없음 */ }
       if (y.n && (!y.l || y.e)) need.push(y.n);
@@ -10095,6 +10097,11 @@ function lvLexN(r) {
 // v499: 꽉 찬 AR 칸은 앞·뒤 반으로 — 3.0~3.4는 「AR3」, 3.5~3.9는 「AR3+」 (어림한 점선 칸은 그대로 정수)
 const arHalf = (a) => { const f = Math.floor(a); return `AR${f}${a - f >= 0.5 - 1e-9 ? "+" : ""}`; };
 // v717: AR이 없는 쉬운 영어책은 「보드북」 · 「유아」 (시리즈 이름과 출판사 단계로 우리가 고른 목록, DB en_early)
+var EN_LINE = null; /* 단계별 리더스에서 AR 모르는 책: 제목 → 같은 단계 가운데 AR (대장님 1/2, ORT·Step into Reading 등 잘 맞는 시리즈만) */
+function enLine(title, authors) { // 흔한 제목(짧은 것)은 작가까지 맞을 때만
+  const x = EN_LINE?.get(nT(title)); if (!x) return null; const [a, au] = x, w = String(authors || "").toLowerCase();
+  return !au || w.includes(au) || (au === "hunt" && /헌트/.test(w)) ? a : null;
+}
 var EN_EARLY = null, EN_PUBLV = null, EN_FAM = []; // EN_PUBLV: 제목 → 출판사 단계(「I Can Read! Level 2」) · EN_FAM: [[이름, [[단계, [시리즈…], 권수], …]], …] 도서관 거르기
 function earlyOf(title) { const t = String(title || ""); return /board ?books?\b|보드북/i.test(t) && !/storyboard/i.test(t) ? "보드북" : EN_EARLY?.get(nT(t)) || ""; }
 function foLevel(r) { // → [단계 글씨, 어림인지]
@@ -10104,6 +10111,7 @@ function foLevel(r) { // → [단계 글씨, 어림인지]
     { const a = arNum(r.ar) ?? arNum(arRef(r.title, r.authors)); if (a != null) return [arHalf(a), false]; } // v575: 진짜 AR이 있으면 잠수네 어림(점선)보다 먼저 (Number the Stars AR 4.5인데 점선 AR4로 나오던 것)
     { const L = recLex(r); if (L != null) return [lexAr(L), false]; } // 렉사일(목록 · 회원이 적은 것 · 제목으로 찾은 것)을 AR로
     { const y = earlyOf(r.title); if (y) return [y, false]; } // v717
+    { const a = enLine(r.title, r.authors); if (a != null) return [arHalf(a), true]; } // 단계별 리더스는 같은 단계 가운데 값으로 (점선)
     let s = ""; try { s = midLabel(r.title, r.authors, r.publisher) || ""; } catch { /* 목록을 아직 못 읽음 */ }
     return [s.includes(" 수준") ? s.split(" 수준")[0] : "", false];
   }
@@ -11758,7 +11766,7 @@ function usPick(i) {
 // 책장 표지의 작은 국기 · 스캔 칩에 쓰려고 미리 불러 둬요
 import("./us.js").then((m) => { usLoaded(m); renderSoon(); }).catch(() => {});
 sync.kbList().then((o) => { if (!o?.bi) return; KB_BI = new Set(o.bi || []); KB_BK = new Set(o.bk || []); renderSoon(); }).catch(() => {}); // 노란 B
-sync.enEarly().then((o) => { if (!o) return; EN_EARLY = new Map([...(o.b || []).map((k) => [k, "보드북"]), ...(o.y || []).map((k) => [k, "유아"])]); EN_PUBLV = new Map((o.p || []).flatMap(([n, ks]) => ks.map((k) => [k, n]))); EN_FAM = o.f || []; if ($("listsPage")?.open && bl.lang === "en" && !vd.on && !wb.on) blSidePaint(); renderSoon(); }).catch(() => {}); // v717
+sync.enEarly().then((o) => { if (!o) return; EN_EARLY = new Map([...(o.b || []).map((k) => [k, "보드북"]), ...(o.y || []).map((k) => [k, "유아"])]); EN_PUBLV = new Map((o.p || []).flatMap(([n, ks]) => ks.map((k) => [k, n]))); EN_FAM = o.f || []; EN_LINE = new Map((o.e || []).flatMap(([a, ks, au]) => ks.map((k) => [k, [a, au || ""]]))); if ($("listsPage")?.open && bl.lang === "en" && !vd.on && !wb.on) blSidePaint(); renderSoon(); }).catch(() => {}); // v717
 document.addEventListener("click", (e) => { if (!e.target.closest?.(".kb-mk")) return; e.preventDefault(); e.stopPropagation(); toast("교과서·교과연계 도서예요"); }, true);
 
 // ---------- 하트 · 댓글 (인스타처럼 간결한 기호) ----------
@@ -14796,7 +14804,7 @@ function blCard(b) {
       + `<div class="bl-tx"><b class="bl-t">${esc(b.ser)}</b><small class="bl-m">${esc(m)}</small><small class="bl-aw bl-sr">시리즈 ${b.ser_n}권 ›</small>${b.warn ? `<small class="bl-w">⚠ ${esc(b.warn)}</small>` : ""}</div></li>`;
   }
   const lab = bl.lang === "ko" ? [b.sub || b.shelf].filter(Boolean).join(" · ")
-    : [blSh(b.shelf), b.ar != null ? `AR ${Number(b.ar).toFixed(1)}` : b.ar_est != null ? `AR ${Number(b.ar_est).toFixed(1)}쯤` : earlyOf(b.title)].filter(Boolean).join(" · ");
+    : [blSh(b.shelf), b.ar != null ? `AR ${Number(b.ar).toFixed(1)}` : b.ar_est != null ? Number(b.ar_est) < 0.5 ? "AR 0점대" : `AR ${Number(b.ar_est).toFixed(1)}쯤` : earlyOf(b.title)].filter(Boolean).join(" · ");
   return `<li data-k="${esc(b.k)}">${b.cover ? `<img class="bl-cv" src="${esc(b.cover)}" alt="" loading="lazy">` : `<div class="bl-cv bl-nocv">${esc(blT(b.title))}</div>`}`
     + `<div class="bl-tx">${blMine(b)}${bl.menu !== "tag" && (b.tag || []).includes("사서추천") ? `<small class="bl-aw bl-tg">📖 사서추천</small>` : ""}${b.awd && b.awd.length ? `<small class="bl-aw">${esc(blAwd(b.awd).map(blAw).join(" · "))}</small>` : ""}<b class="bl-t">${esc(blT(b.title))}</b>${b.author ? `<small class="bl-a">${blAuHtml(b.author)}</small>` : ""}${lab ? `<small class="bl-l">${esc(lab)}</small>` : ""}<small class="bl-m">${[b.author && blAuHtml(b.author), lab && esc(lab)].filter(Boolean).join(" · ")}</small>`
     + `${b.warn ? `<small class="bl-w">⚠ ${esc(b.warn)}</small>` : ""}</div></li>`;

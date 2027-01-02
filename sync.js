@@ -626,12 +626,12 @@ export function kbList() {
 }
 // v717: AR이 없는 쉬운 영어책 — en_early() → { b: 보드북 제목 열쇠, y: 유아 제목 열쇠 } · 하루 보관
 export async function enEarly() {
-  const U = "/__en_early_v1"; let old = null;
+  const U = "/__en_early_v2"; let old = null;
   try { const c = await caches.open("kbc-data-v1"), r = await c.match(U); if (r) { old = await r.json(); if (Date.now() - (old.at || 0) < 864e5) return old; } } catch {}
   try {
     const c = await client(), { data, error } = await withTimeout(c.rpc("en_early"), 8000);
     if (error || !data?.y) throw error;
-    const o = { at: Date.now(), b: data.b || [], y: data.y, p: data.p || [], f: data.f || [] };
+    const o = { at: Date.now(), b: data.b || [], y: data.y, p: data.p || [], f: data.f || [], e: data.e || [] };
     try { const cc = await caches.open("kbc-data-v1"); await cc.put(U, new Response(JSON.stringify(o), { headers: { "content-type": "application/json" } })); } catch {}
     return o;
   } catch { return old; }

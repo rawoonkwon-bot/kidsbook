@@ -31,6 +31,7 @@ function mergeBooks(recs, shelfOf) {
 }
 function build(recs0, shelfOf0, kidName, today, arOf0, year0) {
   const recs = mergeBooks(recs0, shelfOf0), shelfOf = (r) => r._sh;
+  const arSure = (r) => [r, ...(r._more || [])].some((x) => arOf0(x) && !arOf0.est(x)); // 어림이 아닌 진짜 AR
   const arOf = (r) => arOf0(r) || (r._more || []).reduce((a, x) => a || arOf0(x), null);
   const ALL = year0 === "all", year = ALL ? "" : year0;
   const ym = year ? (today.startsWith(year) ? today.slice(0, 7) : `${year}-12`) : today.slice(0, 7), yr = year || today.slice(0, 4);
@@ -42,7 +43,7 @@ function build(recs0, shelfOf0, kidName, today, arOf0, year0) {
   let pMin = 0; const pDays = new Set();
   const byM = new Map(months.map((k) => [k, { ko: 0, en: 0, focus: 0 }]));
   const cnt = { ko: 0, en: 0, focus: 0 }, au = new Map(), se = new Map();
-  let mBooks = 0, yBooks = 0, mMin = 0, yMin = 0, all = 0; const mDays = new Set(), yDays = new Set(), stars = [], band = BANDS.map(() => 0), unk = []; let enAll = 0;
+  let mBooks = 0, yBooks = 0, mMin = 0, yMin = 0, all = 0; const mDays = new Set(), yDays = new Set(), stars = [], band = BANDS.map(() => 0), unk = []; let enAll = 0, enEst = 0;
   for (const r of recs) {
     const sh = shelfOf(r), fin0 = (r.finishes || []).filter((f) => f.day && inP(f.day)), fin = fin0.length ? [fin0[fin0.length - 1]] : []; /* v574: 한 권은 그 기간 마지막 다 읽은 날 한 번 */
     if (!fin.length && !(r.sessions || []).some((x) => x.day && inP(x.day))) continue;
@@ -62,7 +63,7 @@ function build(recs0, shelfOf0, kidName, today, arOf0, year0) {
       const s = String(r.series || "").trim(); if (s) se.set(s, (se.get(s) || 0) + 1);
       const last = fin[fin.length - 1].day;
       if (r.score === 5) stars.push({ t: r.title, d: last, sh });
-      if (sh === "en") { enAll++; const ar = arOf(r); if (ar) band[Math.min(6, Math.floor(ar))]++; else unk.push({ id: r.id, t: r.title, d: last }); }
+      if (sh === "en") { enAll++; const ar = arOf(r); if (ar && arOf0.est && !arSure(r)) enEst++; if (ar) band[Math.min(6, Math.floor(ar))]++; else unk.push({ id: r.id, t: r.title, d: last }); }
     }
   }
   const max = Math.max(1, ...months.map((k) => { const v = byM.get(k); return v.ko + v.en + v.focus; }));
@@ -80,7 +81,7 @@ function build(recs0, shelfOf0, kidName, today, arOf0, year0) {
   if (enAll) {
     const bmax = Math.max(1, ...band); // v497: 막대는 AR 아는 책끼리 견줘요 (모름이 많아도 막대가 안 작아지게)
     const rows = band.map((n, i) => (n ? `<div class="rp-lv"><span>${BANDS[i]}</span><i><em style="width:${(n / bmax) * 100}%;background:${BC[i]}"></em></i><b>${n.toLocaleString()}권</b></div>` : "")).join("");
-    arHtml = `<h4 class="rp-h rp-arh">영어책 AR 단계 <small>${ALL ? "지금까지" : year ? `${year}년` : "최근 12달"} 다 읽은 영어책 ${enAll.toLocaleString()}권</small>%%YD%%</h4>
+    arHtml = `<h4 class="rp-h rp-arh">영어책 AR 단계 <small>${ALL ? "지금까지" : year ? `${year}년` : "최근 12달"} 다 읽은 영어책 ${enAll.toLocaleString()}권</small>%%YD%%</h4>${enEst ? `<p class="rp-none rp-est">리더스 ${enEst.toLocaleString()}권은 같은 단계 AR로 어림</p>` : ""}
   <div class="rp-lvs">${rows}${unk.length ? `<button type="button" class="rp-lv rp-unk" data-rpunk><span>AR 모름</span><i><em style="width:${Math.min(100, (unk.length / bmax) * 100)}%"></em></i><b>${unk.length.toLocaleString()}권 ›</b></button>` : ""}</div>
   ${unk.length ? `<div class="rp-unkl" id="rpUnk" hidden><p class="rp-none">책을 누르면 기록이 열려요. AR을 적으면 리포트에 바로 들어가고, 다른 집 같은 책에도 채워져요. 바나나북코드가 매일 새벽 모르는 책의 AR도 찾아서 채워요.</p><ol class="rp-ol rp-st">${unk.sort((a, b) => b.d.localeCompare(a.d)).slice(0, 300).map((x) => `<li><button type="button" data-rpid="${esc(x.id)}"><span>${esc(x.t)}</span><b>${md(x.d)}</b></button></li>`).join("")}</ol></div>` : ""}`;
   }
