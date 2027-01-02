@@ -6218,9 +6218,6 @@ dialog.hunt-page { box-sizing: border-box; padding: env(safe-area-inset-top) 0 0
 .att-ok { color: #C8372D; }
 .att-badge { display: inline-block; font-size: 10.5px; font-weight: 800; line-height: 1; padding: 3px 6px; border-radius: 999px; background: #C8372D; color: #fff; vertical-align: 1px; margin-left: 2px; letter-spacing: -.2px; }
 /* v571: 아이 이름 밑 개근 표시 */
-.kid:has(.att-sub) { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; padding-top: 5px; padding-bottom: 5px; }
-.att-sub { display: block; font-size: 10.5px; font-weight: 800; color: #C8372D; letter-spacing: -.2px; margin-top: 1px; cursor: pointer; }
-.kid.on .att-sub { color: #FFD7D2; }
 
 /* v571: 시작 쪽 연필 · 블로그 새 글 +N개 */
 #recordPage .pp-txt .pp-pen { display: inline-flex; vertical-align: -2px; margin-left: 2px; color: #8A7F68; }
@@ -6992,6 +6989,11 @@ dialog.hunt-page { box-sizing: border-box; padding: env(safe-area-inset-top) 0 0
 .at-h { display: flex; align-items: center; gap: 8px; min-height: 46px; font-size: 14.5px; cursor: pointer; list-style: none; }
 .at-h::-webkit-details-marker { display: none; }
 .at-h .ico { width: 16px; height: 16px; color: var(--muted); transition: transform .2s; } .at-bd[open] .at-h .ico { transform: rotate(180deg); }
+.at-t { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; } .at-t b { white-space: nowrap; } .at-t .at-nv { flex: none; } .at-t small { margin-left: auto; text-align: right; word-break: keep-all; } .at-t[hidden], .at-in[hidden] { display: none; } /* v775: 해 넘기기 */
+.at-nv { width: 32px; height: 32px; margin: -6px 0; border: 0; border-radius: 50%; background: var(--bg, #F4EFE6); color: inherit; font: inherit; font-size: 17px; line-height: 1; cursor: pointer; } .at-nv:disabled { opacity: .3; cursor: default; }
+.pm-b.dot, .pm-m .dot { position: relative; } .pm-b.dot::after { content: ""; position: absolute; top: 3px; right: 3px; width: 9px; height: 9px; border-radius: 50%; background: #E5484D; } .pm-m .dot::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #E5484D; margin-left: auto; }
+.at-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; } .at-hd b { font-size: 18px; } .at-x { width: 38px; height: 38px; border: 0; border-radius: 50%; background: var(--card); color: inherit; font: inherit; font-size: 15px; cursor: pointer; }
+.at-bd.flat { margin: 4px 0 0; } .at-bd.flat .at-h { cursor: default; } .at-p { margin: 12px 4px 0; font-size: 13px; line-height: 1.55; color: var(--muted); word-break: keep-all; } #calLegend .att-ok { cursor: pointer; }
 .at-in { display: grid; grid-template-columns: minmax(0, 1fr) 74px; gap: 8px; align-items: center; padding: 2px 0 13px; }
 .at-h small { margin-left: auto; font-size: 12.5px; color: var(--muted); }
 .at-g { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 2px; }

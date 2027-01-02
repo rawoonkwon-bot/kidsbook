@@ -4030,7 +4030,7 @@ async function loadCalCheer(y, m) {
     if (calCheer.set.size) renderCalendar();
   } catch { /* 다음에 */ }
 }
-// ---------- v498: 개근 도장 — 한 달을 다 채우면 (다음 달 5일까지 채울 수 있어요 · 6일 0시에 서버가 판정, 바나나 +3 · 1년 개근 +50) ----------
+// ---------- v498: 개근 도장 — 한 달을 다 채우면 (31일까지 다 채웠으면 다음 달 1일 0시, 5일까지 마저 채운 집은 6일 0시에 서버가 판정, 바나나 +3 · 1년 개근 +50 · v775) ----------
 let attMap = null, attOwner = null, attBusy = false;
 const ATT_SEEN = "kbc-att-seen";
 function attLoad() {
@@ -4050,20 +4050,12 @@ function attOtherSet(uid) {
 }
 const attOtherHas = (uid, key) => !!attOtherSet(uid)?.has(key);
 const attYearOf = (uid, kid) => { const y = new Date().getFullYear(); return attOtherHas(uid, `${kid}|${y - 1}|year`) ? String(y - 1) : attOtherHas(uid, `${kid}|${y}|year`) ? String(y) : ""; };
-// v571: 아이 이름 밑 「개근 N년」(1년 개근이 있으면) 또는 「개근 N달」 — 누르면 개근한 해·달 목록
+// v571 · v775: 아이 이름 단추의 개근 표시는 뺐어요 — 달력 아래 「개근!」과 개근판으로
 function attSum(set, kid) {
   if (!set) return null; const ys = [], ms = [];
   for (const k of set) { const [kd, ym, kind] = k.split("|"); if (kd !== kid) continue; if (kind === "year") ys.push(ym); else if (kind === "month") ms.push(ym); }
   if (!ys.length && !ms.length) return null;
   return { ys: ys.sort(), ms: ms.sort(), text: ys.length ? `${ys.length}년` : `${ms.length}달` };
-}
-const attSub = (set, kid) => { const a = attSum(set, kid); return a ? `<small class="att-sub" data-att="${esc(kid)}">🏅 ${a.text}</small>` : ""; };
-function attPop(set, kid, nick) {
-  const a = attSum(set, kid); if (!a) return;
-  const yl = a.ys.length ? `1년 개근: ${a.ys.map((y) => y + "년").join(" · ")}\n` : "";
-  const byY = {}; for (const ym of a.ms) { const [y, m] = ym.split("-"); (byY[y] ||= []).push(+m); }
-  const ml = Object.keys(byY).sort().map((y) => `${y}년 ${byY[y].map((m) => m + "월").join(" ")}`).join("\n");
-  alert(`🏅 ${nick} 개근\n\n${yl}한 달 개근 ${a.ms.length}번\n${ml}`);
 }
 // 1년 개근 뱃지: 지난해(또는 올해) 1년 도장이 있으면 아이 이름 옆에 🏅 (1년 동안)
 const attYear = (kid) => { if (!attMap) return ""; const y = new Date().getFullYear(); return attMap.has(`${kid}|${y - 1}|year`) ? String(y - 1) : attMap.has(`${kid}|${y}|year`) ? String(y) : ""; };
@@ -4073,6 +4065,7 @@ function attLine(y, m, count) {
   if (today.slice(0, 7) === ym) { // 이번 달: 지금까지 하루도 안 빠졌을 때만
     const d = Number(today.slice(8, 10)), upto = count - (catsOn(today).length ? 1 : 0);
     if (upto >= d - 1 && d < last) return `<br><small class="att-go">개근까지 ${last - d + (catsOn(today).length ? 0 : 1)}일 남았어요</small>`;
+    if (d === last && count >= last) return `<br><small class="att-go">다 채웠어요! 내일 개근 도장이 찍혀요</small>`;
     return "";
   }
   const nx = new Date(y, m, 1), nxYm = localDay(nx).slice(0, 7);
@@ -4082,17 +4075,42 @@ function attLine(y, m, count) {
   }
   return "";
 }
-/* v654: 달력 아래 「개근!」 앞의 작은 얼굴과 한 해 개근판. 판은 2027년 1월부터 — 개근은 2026년 12월부터 셌어요 */
+/* v654: 달력 아래 「개근!」 앞의 작은 얼굴과 한 해 개근판. 개근은 2026년 12월부터 세어서 2026년 판은 12월 한 칸 (v775) */
 const attMedal = (m) => `<span class="at-md" aria-hidden="true">${attSvg(m, 26)}</span>`;
 let atOpen = false; /* 접어 두고, 펴면 다른 날을 눌러도 펴진 채로 */
 document.addEventListener("toggle", (e) => { if (e.target.classList?.contains("at-bd")) atOpen = e.target.open; }, true);
-const attBoard = (y, has) => { if (y < 2027) return ""; const on = Array.from({ length: 12 }, (_, i) => has(`${y}-${String(i + 1).padStart(2, "0")}|month`)), n = on.filter(Boolean).length, yr = has(`${y}|year`);
-  return `<details class="at-bd"${atOpen ? " open" : ""}><summary class="at-h"><b>${y}년 개근</b><small>${yr ? "연 개근 축하해요!" : n ? `${n}번 개근했어요` : "한 달을 다 채우면 받아요"}</small>${ico("chevron-down")}</summary><div class="at-in"><div class="at-g">${on.map((x, i) => `<span class="${x ? "on" : ""}" aria-label="${i + 1}월${x ? " 개근" : ""}"><i>${x ? attSvg(i + 1, 32) : ""}</i>${i + 1}월</span>`).join("")}</div><div class="at-y${yr ? " on" : ""}">${attSvg("y", 62)}<small>연 개근</small></div></div></details>`; };
+const attBoard = (y, has, flat) => { // v775: 해마다 한 판, 제목 옆 ‹ › 로 옆으로 넘겨 봐요
+  const y0 = has("2026-12|month") ? 2026 : 2027, y1 = Math.max(new Date().getFullYear(), y0); if (y < y0) return ""; y = Math.min(y, y1);
+  const nav = (v, d) => y1 > y0 ? `<button type="button" class="at-nv" data-aty="${v}" aria-label="${d < 0 ? "지난해" : "다음 해"} 개근"${v < y0 || v > y1 ? " disabled" : ""}>${d < 0 ? "‹" : "›"}</button>` : "";
+  const one = (v) => { const m0 = v === 2026 ? 12 : 1, on = Array.from({ length: 13 - m0 }, (_, i) => has(`${v}-${String(i + m0).padStart(2, "0")}|month`)), n = on.filter(Boolean).length, yr = has(`${v}|year`);
+    return { h: `<span class="at-t" data-aty1="${v}"${v === y ? "" : " hidden"}>${nav(v - 1, -1)}<b>${v}년 개근</b>${nav(v + 1, 1)}<small>${yr ? "연 개근 축하해요!" : n ? `${n}번 개근했어요` : flat ? "" : "한 달을 다 채우면 받아요"}</small></span>`,
+      b: `<div class="at-in" data-aty1="${v}"${v === y ? "" : " hidden"}><div class="at-g">${on.map((x, i) => `<span class="${x ? "on" : ""}" aria-label="${i + m0}월${x ? " 개근" : ""}"><i>${x ? attSvg(i + m0, 32) : ""}</i>${i + m0}월</span>`).join("")}</div>${v === 2026 ? "" : `<div class="at-y${yr ? " on" : ""}">${attSvg("y", 62)}<small>연 개근</small></div>`}</div>` }; };
+  const all = Array.from({ length: y1 - y0 + 1 }, (_, i) => one(y0 + i));
+  if (flat) return `<div class="at-bd flat"><div class="at-h">${all.map((x) => x.h).join("")}</div>${all.map((x) => x.b).join("")}</div>`;
+  return `<details class="at-bd"${atOpen ? " open" : ""}><summary class="at-h">${all.map((x) => x.h).join("")}${ico("chevron-down")}</summary>${all.map((x) => x.b).join("")}</details>`; };
+document.addEventListener("click", (e) => { const b = e.target.closest?.(".at-nv"); if (!b) return; e.preventDefault(); const bd = b.closest(".at-bd"); if (bd.tagName === "DETAILS") bd.open = true; bd.querySelectorAll("[data-aty1]").forEach((x) => { x.hidden = x.dataset.aty1 !== b.dataset.aty; }); });
+// v775: 새 개근 도장을 아직 안 봤으면 「⋯」과 「개근」에 빨간 점. 개근판을 열면 없어져요 (고른 아이 것만)
+const ATT_DOT = "kbc-att-dot";
+const attMine = () => attMap && !kidNow()?.adult ? [...attMap].filter((k) => k.startsWith(`${activeKid}|`)).map((k) => `${attOwner}|${k}`) : [];
+const attDotSeen = () => { try { return JSON.parse(localStorage.getItem(ATT_DOT) || "[]"); } catch { return []; } };
+function attDot() {
+  const seen = attDotSeen(), on = !PEEK && attMine().some((k) => !seen.includes(k));
+  $("portMore").classList.toggle("dot", on); $("portAtt").classList.toggle("dot", on); $("portAtt").hidden = !!kidNow()?.adult;
+  $("portMore").setAttribute("aria-label", on ? "더 보기 · 새 개근 도장이 있어요" : "더 보기");
+}
+function attSheet(y) {
+  if (kidNow()?.adult) return;
+  $("attIn").innerHTML = `<div class="at-hd"><b>${esc(kidNow()?.nick || "")} 개근</b><button type="button" class="at-x" aria-label="닫기">✕</button></div>${attBoard(y || new Date().getFullYear(), (k) => !!attMap?.has(`${activeKid}|${k}`), true)}<p class="at-p">한 달을 다 채우면 다음 달 1일에, 5일까지 마저 채우면 6일에 도장과 바나나 3개를 받아요</p>`;
+  if (!$("attDlg").open) $("attDlg").showModal();
+  if (!PEEK && attMap) { const s = attDotSeen(), a = attMine().filter((k) => !s.includes(k)); if (a.length) try { localStorage.setItem(ATT_DOT, JSON.stringify([...s, ...a].slice(-400))); } catch { /* 기억만 못 함 */ } attDot(); }
+}
+$("portAtt").addEventListener("click", () => attSheet());
+$("attDlg").addEventListener("click", (e) => { if (e.target === $("attDlg") || e.target.closest(".at-x")) $("attDlg").close(); });
+$("calLegend").addEventListener("click", (e) => { if (e.target.closest(".att-ok")) attSheet(Number(calYM.slice(0, 4))); }); // 달력 아래 「개근!」을 눌러도
 function paintAttStamp(y, m) {
   attLoad();
   const box = $("calGrid").closest(".port-cal") || $("calGrid").parentElement, ym = `${y}-${String(m).padStart(2, "0")}`;
-  box.querySelectorAll(".at-bd").forEach((x) => x.remove());
-  if (!kidNow()?.adult) $("calLegend").insertAdjacentHTML("afterend", attBoard(y, (k) => !!attMap?.has(`${activeKid}|${k}`)));
+  attDot(); // v775: 내 개근판은 「⋯ → 개근」에서
   if (!attMap?.has(`${activeKid}|${ym}|month`)) return;
   const key = `${attOwner}|${activeKid}|${ym}`;
   let seen = []; try { seen = JSON.parse(localStorage.getItem(ATT_SEEN) || "[]"); } catch { /* 없음 */ }
@@ -5635,7 +5653,7 @@ function renderKids() {
   attLoad(); // v571: 아이 이름 밑 개근 표시
   if (!PEEK && sync.myNick()) { let ch = false; for (const k of kids) if (k.adult && k.nick !== sync.myNick()) { k.nick = sync.myNick(); ch = true; } if (ch) saveKids(); } // v244: 엄마 별명을 바꾸면 엄마 이름 줄도 따라가요
   $("kidBar").hidden = !kids.length;
-  $("kidBar").innerHTML = kids.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}${attSub(attMap, k.id)}</button>`).join("") +
+  $("kidBar").innerHTML = kids.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === activeKid ? " on" : ""}" data-kid="${k.id}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("") +
     `<button type="button" class="kid add" data-kid="+" aria-label="자녀 추가·관리">＋</button>`;
 }
 function setKid(id) {
@@ -5650,13 +5668,6 @@ function setKid(id) {
 $("statKids").addEventListener("click", (e) => {
   const b = e.target.closest("[data-kid]"); if (b && b.dataset.kid !== activeKid) setKid(b.dataset.kid);
 });
-// v571: 「🏅 개근 N달」을 누르면 개근한 해·달 목록 (내 집 · 다른 집)
-document.addEventListener("click", (e) => {
-  const s = e.target.closest?.(".att-sub[data-att]"); if (!s) return;
-  e.preventDefault(); e.stopPropagation();
-  const mine = !!s.closest("#kidBar"), nick = (s.closest("button")?.childNodes[0]?.textContent || "").trim();
-  attPop(mine ? attMap : attOtherSet(momNow?.uid), s.dataset.att, nick);
-}, true);
 $("kidBar").addEventListener("click", (e) => {
   const b = e.target.closest("[data-kid]"); if (!b) return;
   if (b.dataset.kid === "+") openKids(false);
@@ -5783,7 +5794,7 @@ $("knList").addEventListener("click", (e) => {
   recSave(); viewRecords(); render(); toast(b.dataset.kn === "ok" ? "한줄평을 공개했어요" : "지웠어요");
 });
 // 아이 기기 화면 · 보기만 하는 창: 열 수 있는 창을 정해 둬요
-const KID_OK = new Set("scanSheet recordPage scSheet kidWelcome firstCheer finishSheet activityPage orchardPage stampPage k1Page certPage qrPage bookPage shelfPage viewDialog dayDialog entryDialog manualDialog rpDialog titleDialog photoView lexGo esPage esEdit esRd esSp".split(" "));
+const KID_OK = new Set("scanSheet recordPage scSheet attDlg kidWelcome firstCheer finishSheet activityPage orchardPage stampPage k1Page certPage qrPage bookPage shelfPage viewDialog dayDialog entryDialog manualDialog rpDialog titleDialog photoView lexGo esPage esEdit esRd esSp".split(" "));
 const WIN_NO = new Set("scanSheet recordPage finishSheet activityPage entryDialog manualDialog titleDialog postEdit blogEdit shortEdit bulkDialog kidsDialog catsDialog settingsDialog stampSizePage anyDialog sujuDialog jinDialog kidPick tutorial guardDialog newsDialog a2Dialog devDialog kidDevDialog nickDialog esEdit".split(" "));
 if (KID || WIN) {
   const open0 = HTMLDialogElement.prototype.showModal;
@@ -9044,7 +9055,7 @@ function paintBlogTabs(root, st, kl, kidSel, nb, shown, pop, tops, tags, n) {
   if (!st.tab) st.tab = blTabDefault(st, kl);
   const t = st.tab, gbN = st.gb ? st.gb.filter((g) => !g.parent_id).length : "";
   const tab = (k, icon, label, c = "") => `<button type="button" role="tab" data-act="btab" data-t="${k}" aria-selected="${t === k}" class="${t === k ? "on" : ""}">${k === "sh" ? BOOKS_IC : ico(icon)}<span>${label}${c !== "" ? ` <small>${c}</small>` : ""}</span></button>`;
-  const kids = kl.length ? `<div class="browse">${kl.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === kidSel ? " on" : ""}" data-act="kidpick" data-k="${esc(k.id)}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}${attSub(attOtherSet(st.uid), k.id)}</button>`).join("")}</div>` : "";
+  const kids = kl.length ? `<div class="browse">${kl.map((k) => `<button type="button" class="kid${kidSx(k)}${k.id === kidSel ? " on" : ""}" data-act="kidpick" data-k="${esc(k.id)}">${esc(k.nick)}${gradeOf(k) ? ` <small class="grade">${gradeOf(k)}</small>` : ""}</button>`).join("")}</div>` : "";
   const locked = `<p class="muted bl-msg">${st.data ? "아직 등록한 아이가 없어요." : "책장을 나만 보기로 해 둔 집이에요."}</p>`;
   let pane = "";
   if (t === "gb") pane = `<section class="gb-sec">${gbPreview(st)}</section>${st.gb && st.gb.filter((g) => !g.parent_id).length > 10 ? `<button type="button" class="link-btn kb-all" data-act="guest">방명록 전체 보기 ›</button>` : ""}`;
@@ -11316,6 +11327,8 @@ function alText(a) {
   if (a.src === "qna") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 질문 게시판에 글을 올렸어요 · ${esc(a.title || "")}</span>`; // v538: 관리자만
   if (a.src === "gjq") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님${a.title ? `(${esc(a.title)})` : ""}이 재미있는 책을 골라 달래요 📮</span>`; // v750: 고전 놀이터
   if (a.src === "gja") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님${a.body ? `(${esc(a.body)})` : ""}이 「<b>${esc(a.title || "")}</b>」을 추천해 줬어요 🎁</span>`;
+  if (a.src === "att") { const [kid, ym, kind] = String(a.ref).split("|"), n = kids.find((k) => k.id === kid)?.nick || "아이"; return kind === "year" ? `<span><b>${esc(n)}</b> ${esc(ym)}년 연 개근 도장을 받았어요! 바나나 +50</span>` : `<span><b>${esc(n)}</b> ${+ym.slice(5)}월 개근 도장을 받았어요! 바나나 +3</span>`; } // v775
+  if (a.src === "attn") { const [kid, ym] = String(a.ref).split("|"), n = kids.find((k) => k.id === kid)?.nick || "아이", m = +ym.slice(5), d = Number(a.body) || 1; return `<span><b>${esc(n)}</b> ${m}월 개근까지 ${d === 1 ? "하루" : `${d}일`}만 더 쓰면 돼요! ${m % 12 + 1}월 5일까지 빈 날을 채워 주세요</span>`; } // v775: 1~5일 모자란 집에
   if (a.src === "bnew") return `<span><b>${esc(a.nick || "(알 수 없음)")}</b> 님이 새 블로그 글을 올렸어요${a.body ? ` (오늘 ${esc(a.body)}개)` : ""}</span>`; // v488
   if (a.src === "join") return `<span>새 회원 <b>${esc(a.nick || "(별명 없음)")}</b> 님이 들어왔어요</span>`;
   if (a.src === "nick") return `<span><b>${esc(a.nick || "(별명 없음)")}</b> 님이 별명을 변경했어요</span>`; // v346: 관리자만
@@ -11331,10 +11344,10 @@ function paintAlerts() {
   // v451: 읽은 알림은 최근 것 15개까지만 펼쳐 둠 (관리자처럼 알림이 많은 집)
   const wk = Date.now() - 7 * 864e5, keep = new Set(alerts.filter((a) => alDone(a) && Date.parse(a.created_at) >= wk).sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at)).slice(0, 15));
   const alFold = (a) => alDone(a) && !keep.has(a);
-  const AL_TEAM = new Set(["cao", "tgw", "tgw2", "tg8", "tg10", "tstart1", "tstart0", "tsched", "tabs2", "tabs2h", "tj", "tq", "tqd", "tnote", "gjq", "gja"]); // v571: 팀방 알림은 윗줄에 이름·날짜가 다 있어서 아랫줄은 시간만
+  const AL_TEAM = new Set(["cao", "tgw", "tgw2", "tg8", "tg10", "tstart1", "tstart0", "tsched", "tabs2", "tabs2h", "tj", "tq", "tqd", "tnote", "gjq", "gja", "att", "attn"]); // v571: 팀방 알림은 윗줄에 이름·날짜가 다 있어서 아랫줄은 시간만
   const nDone = alerts.filter(alFold).length, shown = alShowRead ? alerts : alerts.filter((a) => !alFold(a));
   $("alList").innerHTML = shown.map((a) => `<li><button type="button" class="al-row${alNew(a) ? " new" : " read"}" data-src="${a.src}" data-ref="${esc(a.ref)}" data-k="${esc(alKey(a))}">
-      <span class="al-ic${AL_QUIET.has(a.src) ? " heart" : a.src === "join" || a.src === "nick" ? " join" : ""}">${ico({ blog: "notebook", guest: "book", cheer: "thumb-up", rcmt: "message-circle", follow: "heart", arty: "thumb-up", lpost: "heart", lblog: "heart", bnew: "notebook", lrec: "heart", lday: "heart", join: "user-plus", nick: "pencil", nwread: "news", cnew: "news", gbw: "pencil" }[a.src] || "message-circle")}</span>
+      <span class="al-ic${AL_QUIET.has(a.src) ? " heart" : a.src === "join" || a.src === "nick" ? " join" : ""}"${/^attn?$/.test(a.src) ? ` style="background:none${a.src === "attn" ? ";opacity:.5;filter:grayscale(1)" : ""}"` : ""}>${/^attn?$/.test(a.src) ? attSvg(/year$/.test(a.ref) ? "y" : +String(a.ref).split("|")[1].slice(5), 36) : ico({ blog: "notebook", guest: "book", cheer: "thumb-up", rcmt: "message-circle", follow: "heart", arty: "thumb-up", lpost: "heart", lblog: "heart", bnew: "notebook", lrec: "heart", lday: "heart", join: "user-plus", nick: "pencil", nwread: "news", cnew: "news", gbw: "pencil" }[a.src] || "message-circle")}</span>
       <span class="al-tx">${alText(a)}
         <small>${a.title && !AL_TEAM.has(a.src) ? `「${esc(a.title)}」 · ` : ""}${ago(a.created_at)}</small>${a.body && a.src !== "cnew" && a.src !== "gbw" && !AL_TEAM.has(a.src) ? `<em>${esc(a.body.length > 60 ? a.body.slice(0, 60) + "…" : a.body)}</em>` : ""}</span></button>${a.src === "follow" ? `<button type="button" class="al-fb${follows.has(a.ref) ? " on" : ""}" data-fb="${esc(a.ref)}" data-n="${esc(a.nick || "")}">${follows.has(a.ref) ? "♥ 서로 이웃" : "＋ 서로 이웃 추가"}</button>` : ""}</li>`).join("")
     || `<li class="muted">${nDone ? "최근 7일 동안 새 소식이 없어요" : "최근 30일 동안 새 소식이 없어요"}</li>`;
@@ -11399,6 +11412,7 @@ $("alList").addEventListener("click", async (e) => {
   $("alertPage").close();
   const { src, ref } = b.dataset;
   if (src === "gjq" || src === "gja") { $("cpPage").showModal(); $("cpPage").scrollTop = 0; cpTab("bingo"); return; } // v750
+  if (src === "att" || src === "attn") { const [kid, ym] = ref.split("|"); if (kid !== activeKid && kids.some((k) => k.id === kid)) setKid(kid); calYM = ym.length === 4 ? `${ym}-12` : ym; { const [y, m] = calYM.split("-").map(Number); selDay = localDay(new Date(y, m, 0)); } go("port"); renderCalendar(); if (src === "attn") return; const w = sync.myId(); sync.attStamps(w).then((rows) => { attMap = new Set(rows.map((r) => `${r.kid}|${r.ym}|${r.kind}`)); attOwner = w; renderCalendar(); if (activeKid === kid) attSheet(Number(calYM.slice(0, 4))); }).catch(() => {}); return; } // v775: 그 아이 그 달 달력과 개근판
   if (src === "blog" || src === "lblog" || src === "bnew") openBlogPost(ref);
   else if (src === "lpost") openPost(ref);
   else if (src === "lrec") { go("home"); openView(ref.replace(/^note:/, "")); }
