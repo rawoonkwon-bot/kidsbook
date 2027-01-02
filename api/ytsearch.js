@@ -60,7 +60,7 @@ async function vInfo(req, res, q) {
       const x = r.ok ? ((await r.json()).results || []).find((v) => (v.media_type === "tv" || v.media_type === "movie") && !v.adult
         && [v.title, v.name, v.original_title, v.original_name].some((t) => t && vnorm(t) === nk)) : null;
       if (x) {
-        const ty = x.media_type; out.src = "tmdb";
+        const ty = x.media_type; out.src = "tmdb"; out.mv = ty === "movie"; // v773: 영화는 유튜브 채널을 안 붙임
         out.about = String(x.overview || "").trim();
         if (x.poster_path) out.cover = "https://image.tmdb.org/t/p/w185" + x.poster_path;
         if (!out.about) { const e = await fetch(`https://api.themoviedb.org/3/${ty}/${x.id}?language=en-US`, H); if (e.ok) out.about = String((await e.json()).overview || "").trim(); }
@@ -77,7 +77,7 @@ async function vInfo(req, res, q) {
       }
     } catch { /* 다음으로 */ }
   }
-  if (yk) {
+  if (yk && !out.mv) {
     try {
       const r = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&maxResults=1&safeSearch=strict&q=${encodeURIComponent(q)}&key=${encodeURIComponent(yk)}`);
       const x = r.ok ? ((await r.json()).items || [])[0] : null;
