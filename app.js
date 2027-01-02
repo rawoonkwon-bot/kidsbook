@@ -210,10 +210,17 @@ const raUrl = (t, au) => {
 };
 function raPaint(id, title, authors) { // id: sMid(찍은 뒤) · rMid(기록) · vMid(내 기록) · bpArRow(책 화면)
   const at = $(id); if (!at) return; let p = RA[id];
-  if (!p) { p = RA[id] = document.createElement("p"); p.className = "ra-row"; at.after(p); }
+  if (!p) { p = RA[id] = document.createElement("p"); p.className = "ra-row"; const av = id === "sMid" ? "sAvg" : id === "bpArRow" ? "bpAvg" : ""; if (av) $(av).parentElement.append(p); else at.after(p); } // 찍은 뒤 · 책 화면은 별점 줄에
   p.hidden = !!KID || !title || isKoTitle(title) || !/[a-z]{2}/i.test(title);
   p.innerHTML = p.hidden ? "" : `<a class="ra-btn" href="${esc(raUrl(title, authors))}" target="_blank" rel="noopener" aria-label="유튜브에서 Read Aloud 영상 찾기"><i aria-hidden="true">▶</i>Read Aloud</a>`;
 }
+/* 찍은 뒤 화면: 「제목: 권 제목: 긴 설명」이면 마지막 설명은 작은 글씨로 (글자는 그대로) */
+function sTitleTidy() {
+  const el = $("sTitle"), n = el.firstChild; if (n?.nodeType !== 3 || el.querySelector(".s-sub")) return;
+  const m = n.data.length > 40 && n.data.match(/^(.+?\s*:\s*.+?)(\s*:\s*)([^:]+)$/); if (!m) return;
+  const x = document.createElement("small"); x.className = "s-sub"; x.innerHTML = `<i>${esc(m[2])}</i>${esc(m[3])}`; n.data = m[1].replace(/\s+:/g, ":"); n.after(x);
+}
+new MutationObserver(sTitleTidy).observe(document.getElementById("sTitle"), { childList: true });
 function paintMid(id, title, authors, isbn, publisher) {
   try { raPaint(id, title, authors); } catch { /* 단추만 없음 */ }
   const el = $(id); if (!el) return;
@@ -4568,7 +4575,7 @@ function dayGroupsHtml(day, sheet = false) { // sheet: "이 날 기록 더하기
         const chips = tj.map((j) => `<button type="button" class="t-chip" data-edit="${j.id}" aria-label="읽은 시간 고치기">${fmtMin(j.minutes)}</button>`).join("");
         rows += `<div class="day-item link" data-view="${r.id}">
           ${r.cover ? `<img ${cvAttr(r.cover, r.isbn)} alt="">` : isImp(r) ? "" : nocHtml(r)}
-          <div class="grow"><span class="di-t"><b>${dayLv(r)}${esc(r.title)}${kbMark(r.isbn, r.title)}</b>${dayNth(r, ss, tickGet("nth", () => nthIndex(records)))}${dayScore(r)}</span><small>${sessionsText(ss)}${chips}</small>${dxFin(r, day) ? own && plainText(r.note) === r.note ? `<div class="dx-n">${dxTa(`data-dn="${esc(r.id)}"`, r.note, 250, "한줄평").replace(/<\/div>$/, () => `<i class="dx-m" aria-hidden="true"><s>${esc(r.note)}</s>${DX_CHIP}</i></div>`)}</div>` : dxNote(r.note) : ""}${own ? rmDayOwn(r, ss) : rmDayHtml(ss)}</div></div>${slot("r:" + r.id, !!r.cover || !isImp(r))}`; // v290: 잠수네에서 옮긴 기록은 표지 네모 없이 글자만
+          <div class="grow"><span class="di-t"><b>${dayLv(r)}${esc(r.title)}${kbMark(r.isbn, r.title)}</b>${dayNth(r, ss, tickGet("nth", () => nthIndex(records)))}${dayScore(r)}</span><small>${sessionsText(ss)}${chips}</small>${dxFin(r, day) ? own && plainText(r.note) === r.note ? `<div class="dx-n">${dxTa(`data-dn="${esc(r.id)}"`, r.note, 250, "한줄평").replace(/<\/div>$/, () => `<i class="dx-m" aria-hidden="true"><s>${esc(r.note)}</s>${DX_CHIP}</i></div>`)}</div>` : dxNote(r.note) : ""}${own ? rmDayOwn(r, ss) : rmDayHtml(ss)}</div>${rmDayPh(ss)}</div>${slot("r:" + r.id, !!r.cover || !isImp(r))}`; // v290: 잠수네에서 옮긴 기록은 표지 네모 없이 글자만
       }
     }
     {
@@ -9088,7 +9095,7 @@ function pfPane(st, kl, kid) {
   }
   const pdm = st.pday ? pfDayMins(groups(st.pday)) : { all: 0, by: [] };
   const dayHtml = st.pday ? groups(st.pday).map(({ c, rows, tot, dx }) => `<section class="day-group"><h4 class="dg-head" style="color:${c.color}">${c.svg}<b>${esc(c.name)}</b>${tot ? `<span class="dg-tot ro">${ico("clock")} ${fmtMin(tot)}</span>` : ""}${rows.length ? `<small>${rows.length}</small>` : ""}</h4>${dxSee(dx, "")}${rows.map((x) => {
-      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img ${cvAttr(x.r.cover, x.r.isbn)} alt="">` : isImp(x.r) ? "" : `<span class="noc"></span>`}<div class="grow"><span class="di-t"><b>${dayLv(x.r)}${esc(x.r.title)}</b>${dayNth(x.r, x.ss, tickGet("nth|" + st.uid + "|" + kid, () => nthIndex(kidRecs(st, kl, kid))))}${dayScore(x.r)}</span><small>${sessionsText(x.ss)}${byBookMins(x)}</small>${dxFin(x.r, st.pday) ? dxNote(x.r.note) : ""}${rmDayHtml(x.ss)}</div></div>${dxSee(dx, "r:" + x.r.id, !!x.r.cover || !isImp(x.r))}`; // v767: 책 메모도 보여요 (대장님 1/1)
+      if (x.r) return `<div class="day-item link" data-act="kbook" data-r="${esc(x.r.id)}">${x.r.cover ? `<img ${cvAttr(x.r.cover, x.r.isbn)} alt="">` : isImp(x.r) ? "" : `<span class="noc"></span>`}<div class="grow"><span class="di-t"><b>${dayLv(x.r)}${esc(x.r.title)}</b>${dayNth(x.r, x.ss, tickGet("nth|" + st.uid + "|" + kid, () => nthIndex(kidRecs(st, kl, kid))))}${dayScore(x.r)}</span><small>${sessionsText(x.ss)}${byBookMins(x)}</small>${dxFin(x.r, st.pday) ? dxNote(x.r.note) : ""}${rmDayHtml(x.ss)}</div>${rmDayPh(x.ss)}</div>${dxSee(dx, "r:" + x.r.id, !!x.r.cover || !isImp(x.r))}`; // v767: 책 메모도 보여요 (대장님 1/1)
       const j = x.j, mins = j.minutes ? fmtMin(j.minutes) : "", note = c.kind === "note" && !j.what, sg = sgOf(j, rows.map((y) => y.j).filter(Boolean)), many = sg.length > 1;
       const main = jW(j) || mins || c.name, sub = !many && j.what ? mins : "", memo = !many && !note && (j.what || mins) ? String(j.text || "").trim() : "";
       return `<div class="day-item${wbAble(j) ? ` link" data-act="wbgo" data-w="${esc(j.what)}` : ""}">${j.cover ? `<img src="${esc(j.cover)}" alt="">` : ""}<div class="grow">${note ? `<small class="pf-note">${esc(plainText(j.text).replaceAll(MARK, ""))}</small>` : `<b>${lsLv(c, j)}${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${memo ? `<small class="rm-memo">${esc(memo)}</small>` : ""}`}${j.photos?.length && !many ? `<div class="ph-row" data-paths="${esc(j.photos.join("|"))}"></div>` : ""}${docsHtml(j.files)}</div></div>${many && sg.at(-1) === j && (sgTx(sg) || sg[0].photos?.length) ? `<div class="day-item sg-sum"><div class="grow"><small>${esc(sgTx(sg))}</small>${sg[0].photos?.length ? `<div class="ph-row" data-paths="${esc(sg[0].photos.join("|"))}"></div>` : ""}</div></div>` : ""}${dxSee(dx, "j:" + j.id, !!j.cover)}`;
@@ -15808,13 +15815,11 @@ function rmAttach(session) { // 저장할 때: 메모는 바로, 사진은 뒤�
 function rmCover(r) { if (RM.cover) r.cover = RM.cover; else if (!r.cover && RM.auto) r.cover = RM.auto; }
 // 포트폴리오 그날 칸: 책 줄 아래 메모 · 사진
 const rmDayHtml = (ss) => {
-  const memos = ss.map((s) => s.memo).filter(Boolean), ps = ss.flatMap((s) => s.photos || []);
-  return (memos.length ? `<small class="rm-memo">${memos.map(esc).join("<br>")}</small>` : "") + (ps.length ? `<div class="ph-row" data-paths="${esc(ps.join("|"))}"></div>` : "");
+  const memos = ss.map((s) => s.memo).filter(Boolean);
+  return memos.length ? `<small class="rm-memo">${memos.map(esc).join("<br>")}</small>` : "";
 };
-const rmDayOwn = (r, ss) => { // v692: 내 포폴에서는 책 메모도 그 자리에서 고쳐요
-  const ps = ss.flatMap((s) => s.photos || []);
-  return ss.filter((s) => s.memo).map((s) => dxTa(`data-dm="${esc(r.id)}|${r.sessions.indexOf(s)}"`, s.memo, 300, "책 메모")).join("") + (ps.length ? `<div class="ph-row" data-paths="${esc(ps.join("|"))}"></div>` : "");
-};
+const rmDayOwn = (r, ss) => ss.filter((s) => s.memo).map((s) => dxTa(`data-dm="${esc(r.id)}|${r.sessions.indexOf(s)}"`, s.memo, 300, "책 메모")).join(""); // v692: 내 포폴에서는 책 메모도 그 자리에서 고쳐요
+const rmDayPh = (ss) => { const ps = ss.flatMap((s) => s.photos || []); return ps.length ? `<div class="di-ph"><div class="ph-row" data-paths="${esc(ps.join("|"))}"></div></div>` : ""; }; // 메모 사진은 표지보다 아래 줄에 (대장님 1/2)
 // 모아보기: 책 표지 · 그 기간의 메모 · 사진
 const mbCov = (c) => (c ? `<img src="${esc(c)}" alt="" style="flex:none;width:30px;height:43px;object-fit:cover;margin-right:8px;border-radius:4px">` : `<span style="flex:none;width:30px;height:43px;margin-right:8px;border-radius:4px;background:#EEE9DD"></span>`);
 function mbSessions(x, d0, d1) {
