@@ -2100,8 +2100,17 @@ function paintState() {
   $("stReadB").textContent = fo ? "듣고 있는 책" : "읽고 있는 책"; $("stReadS").textContent = fo ? "지금 듣는 중" : "지금 읽는 중";
   $("rSvR").textContent = fo ? "듣는 중" : "읽는 중"; $("rSvD").textContent = fo ? "다 들음" : "다 읽음"; // v569
   const on = { done: $("rDone").checked, reading: !$("rDone").checked, home: $("rHome").checked };
-  [...$("rState").children].forEach((b) => b.setAttribute("aria-pressed", String(!!on[b.dataset.s])));
+  [...$("rState").querySelectorAll("[data-s]")].forEach((b) => b.setAttribute("aria-pressed", String(!!on[b.dataset.s])));
+  paintRWish();
 }
+/* 제목으로 찾은 책도 기록하지 않고 「나중에 볼 책」에 담기 (희살님 문의, 대장님 1/2). 새로 적는 책에서만 */
+const rWishInfo = () => { const r = lcRec(); return { isbn: r.isbn, title: r.title, authors: (rec.self && $("rAuthor").value.trim()) || r.authors, cover: /^https?:/.test($("rCover").getAttribute("src") || "") ? $("rCover").getAttribute("src") : rec.book?.cover || "" }; };
+function paintRWish() {
+  const b = $("rWish"), i = rec && !rec.existing && !PEEK ? rWishInfo() : null; b.hidden = !i || !i.title; if (b.hidden) return;
+  const on = wishKidsOf(i).size > 0; b.setAttribute("aria-pressed", String(on)); b.innerHTML = `${ico("bookmark")}<b>${on ? "나중에 볼 책 ✓" : "나중에 볼 책"}</b>`;
+}
+$("rWish").addEventListener("click", async () => { const mine = rec, got = await wishAsk(rWishInfo(), ""); if (rec !== mine) return; if (got) $("recordPage").close(); else paintRWish(); });
+$("rTitle").addEventListener("input", () => paintRWish());
 $("rState").addEventListener("click", (e) => {
   const b = e.target.closest("[data-s]"); if (!b) return;
   const s = b.dataset.s;
